@@ -67,10 +67,7 @@ function oid(text) {
   }
   return der(0x06, Buffer.from(out));
 }
-/* A DER INTEGER IS MINIMAL: leading zero bytes go (all but one), and a zero byte goes back in front only where the high bit is set.
-   A random serial whose first byte came out zero was otherwise written non-minimal, which workerd's TLS refuses (INVALID_INTEGER). */
-const int = (buf) => { let i = 0; while (i < buf.length - 1 && buf[i] === 0) i++; const b = buf.subarray(i);
-  return der(0x02, b[0] & 0x80 ? Buffer.concat([Buffer.from([0]), b]) : b); };
+const int = buf => der(0x02, buf[0] & 0x80 ? Buffer.concat([Buffer.from([0]), buf]) : buf);
 const utc = ms => der(0x17, Buffer.from(new Date(ms).toISOString().replace(/[-:T]/g, "").slice(2, 14) + "Z"));
 const name = cn => seq(der(0x31, seq(oid("2.5.4.3"), der(0x0c, Buffer.from(cn)))));
 const ext = (id, critical, value) => seq(oid(id), ...(critical ? [der(0x01, Buffer.from([0xff]))] : []), der(0x04, value));
