@@ -27,6 +27,7 @@
  *   cwd8   a Jump in the fold lands on the field it names in this window: the language the finding is in, the window still shown
  *   cwd9   typing in the Reply field brings the bubble up to the words in place; a save that mends a finding takes its row out of
  *          the fold in place
+ *   cwdr   the Shown for line stands once: under the Reply field while the fold is closed, in the fold alone while it is open
  *   cwdz  every leg ran
  *
  * WHAT IT CANNOT SEE, said rather than implied: how the bubble and the folds look, and the in-place paint on a live page (the stand-in
@@ -53,7 +54,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-window-desk");
-const EXPECTED = 21;
+const EXPECTED = 23;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const source = process.env.CARD_WINDOW_DESK_APP ? fs.readFileSync(path.resolve(process.env.CARD_WINDOW_DESK_APP), "utf8") : undefined;
 
@@ -277,6 +278,20 @@ async function main(argv) {
     "cwd9 typing in the Reply field brings the bubble up in place, and a save that mends the finding takes its row out of the fold: "
     + J({ desk: deskNow.slice(0, 90), checks: checksNow.slice(0, 90) }));
 
+  /* ---- cwdr: the line stands once ---- */
+  await land(Two);
+  await press("pick", { "data-id": Two.c1 });
+  const outside = (html) => { const f = foldOf(html, "desk"); return (html.replace(f, "").match(/class="vr-for"/g) || []).length; };
+  const inside = (html) => (foldOf(html, "desk").match(/class="vr-for"/g) || []).length;
+  const shownShut = card(), cOut = outside(shownShut), cShut = /class="ce-fold-b" hidden/.test(foldOf(shownShut, "desk"));
+  await press("ce-fold", { "data-v": "desk" });
+  const shownOpen = card(), oOut = outside(shownOpen), oIn = inside(shownOpen), oShown = !/class="ce-fold-b" hidden/.test(foldOf(shownOpen, "desk"));
+  await press("ce-fold", { "data-v": "desk" });
+  const shownBack = card();
+  check(cOut === 1 && cShut && oOut === 0 && oIn === 1 && oShown && outside(shownBack) === 1,
+    "cwdr the Shown for line stands once: under the Reply field while the On the desk fold is closed, in the fold alone while it is open, back under the field when it shuts: "
+    + J({ closed: { under: cOut, foldShut: cShut }, open: { under: oOut, inFold: oIn }, shut: outside(shownBack) }));
+
   /* ---- plants -------------------------------------------------------------------------------------------------------------------- */
   copyPlants({
     root: ROOT, self: SELF, label: "card-window-desk", onlyVar: "CARD_WINDOW_DESK_ONLY", check, skip,
@@ -289,6 +304,7 @@ async function main(argv) {
       { mark: "cwd-card", leg: "cwd6", rel: "ui/app.js", line: "    return all;" },
       { mark: "cwd-none", leg: "cwd7", rel: "ui/app.js", line: "    if (key === \"checks\") { const n = cardChecks(c).length; return esc(C(n, \"{N} finding\", \"{N} findings\")); }" },
       { mark: "cwd-jump", leg: "cwd8", rel: "ui/app.js", line: "    void 0;" },
+      { mark: "cwd-once", leg: "cwdr", rel: "ui/app.js", line: "    return vrInlineHtml(body) + vrForHtml(t)" },
       { mark: "cwd-live", leg: "cwd9", rel: "ui/app.js", line: "    void 0;" },
       { mark: "cwd-live-desk", leg: "cwd9", rel: "ui/app.js", line: "    void 0;" },
     ],

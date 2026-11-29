@@ -2987,11 +2987,14 @@
       return val ? '<span class="vr-pair">' + chip + '<span class="vr-val">' + esc(val) + "</span></span>" : chip;
     }).join("");
     if (!v) return '<div class="chips" style="margin-top:6px">' + chips + "</div>";
-    return vrInlineHtml(body) + vrForHtml(t)
+    return vrInlineHtml(body) + (deskOpen() ? "" : vrForHtml(t)) /* plant:cwd-once */
       + '<div class="chips" style="margin-top:6px">' + chips + "</div>";
   }
+  /** The card window's On the desk fold is open. */
+  const deskOpen = () => { const w = ceWin(); return !!(w && w.id && w.folds && w.folds.desk); };
   /** The line naming the test customer a reply is shown for, with Another customer: under the Reply field's chips, and over the
-   *  bubbles of the card window's On the desk fold (board 1018, piece K), both turned by the one act. */
+   *  bubbles of the card window's On the desk fold (board 1018, piece K), both turned by the one act. THE LINE STANDS ONCE: the fold
+   *  carries it while it is open, and the Reply field's own is left out then (a toggle of the fold draws the window again). */
   function vrForHtml(t) {
     const req = vrIntentOf(t);
     return '<div class="vr-for">' + esc(T("Shown for {NAME} ({GENDER}), {DAY} {TIME}, {INTENT}", { NAME: t.name,
