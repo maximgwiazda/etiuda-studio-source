@@ -2749,6 +2749,8 @@
     "This team holds no catalog.": "Ten zespół nie ma żadnego katalogu.",
     "The catalog is off the team, and it publishes nowhere until it is given a team.": "Katalog jest już odłączony od zespołu i nie będzie nigdzie publikowany, dopóki nie otrzyma zespołu.",
     "This catalog is on no team, so it publishes nowhere yet. Put it on a team, or make one first.": "Ten katalog nie należy do żadnego zespołu, więc nigdzie jeszcze nie jest publikowany. Dodaj go do zespołu albo najpierw utwórz zespół.",
+    /* The publishing refusal opens with its outcome, as Studio's refusals do (the copywriter, 2026-11-29); the page's own line above keeps the state's wording. */
+    "Nothing was published: this catalog is on no team yet. Put it on a team, or make a team first.": "Nic nie opublikowano: ten katalog nie należy jeszcze do żadnego zespołu. Wystarczy dodać go do zespołu albo najpierw utworzyć zespół.",
     "Move {CATALOG} to another team": "Przeniesienie katalogu {CATALOG} do innego zespołu",
     "Teammates on {FROM} working in this catalog now, each keeping the edition it has: {N}.": "Członkowie zespołu {FROM}, którzy teraz pracują w tym katalogu i zachowają swoje wydanie: {N}.",
     "Teammates on {FROM} with changes to it waiting in review, which are withdrawn once it leaves: {N}.": "Członkowie zespołu {FROM} ze zmianami czekającymi na przegląd, które zostaną wycofane, gdy katalog odejdzie: {N}.",

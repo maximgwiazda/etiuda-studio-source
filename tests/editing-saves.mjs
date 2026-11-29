@@ -7,8 +7,7 @@
  * The page runs on tests/page-stand-in.mjs over the real verbs of src/studio.mjs, answered one at a time as
  * src/studio-thread-body.mjs answers them, on scratch projects; the two Studios are two node processes.
  *
- *   esv1a two processes saving one project, one by a card and one by a tag, back to back, revert nothing of each other's (a
- *         refused save is not a revert: only the disk-marked busy sentence is accepted, under a printed bound)
+ *   esv1a two processes saving one project, one by a card and one by a tag, back to back, revert nothing of each other's
  *   esv1b writeWhole told what the caller read refuses, and leaves the file, when the file is no longer that
  *   esv1c another Studio holding the draft's lock for a moment makes a save wait and then land, never overwrite
  *   esv1d a lock that never lets go is a refusal the page holds the edit for, in a sentence with a Polish line; the file is untouched
@@ -34,7 +33,7 @@
  * once, which a share keeps, and the leg is two processes on one disk), the window itself closing, and the screen.
  *
  * PROVED BY MAKING IT FAIL, in a scratch copy of the tree (tests/plant-copy.mjs): the compare before the rename taken out
- * (esv-stale) reddens esv1a and esv1b; the lock taken out (esv-lock) reddens esv1c; the retry taken out (esv-retry) reddens esv7 (esv1a sees it only by chance: the busy refusals it allows are bounded); and
+ * (esv-stale) reddens esv1a and esv1b; the lock taken out (esv-lock) reddens esv1c; the retry taken out (esv-retry) reddens esv1a; and
  * so on down the list at the foot of main(). ETIUDA_PLANTS=off skips them and counts each.
  *
  * Node only, no window, no Electron. Exit 0 when every check holds, 1 when any fails.
@@ -60,8 +59,6 @@ const EXPECTED = 43;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const SAVES = 60;
 const STUCK_FRAME = "Studio could not remove the folder {LOCK}, left behind by a copy of Studio that stopped while saving, so this change is not written yet. Nothing is lost: it stays here, and once that folder is deleted, it is written with the next change or on leaving this catalog.";
-const BUSY_FRAME_START = "Another copy of Studio is saving this catalog at the same moment";
-const BUSY_BOUND = 6; /* refusals of one Studio in SAVES saves that still count as a pass; printed with the result */
 const STALE_FRAME = "Another copy of Studio is saving this catalog at the same moment, in {DIR}, so this change is not written yet. Nothing is lost: it stays here and is written with the next change, or on leaving this catalog.";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -79,11 +76,7 @@ const wire = (p) => Promise.resolve(p)
 /* ---- the second Studio: a child process saving its own field of the one project, checking its last value survived ----------- */
 async function child(argv) {
   const [dir, kind, id, tag, n] = argv;
-  /* A revert is the disk no longer holding the last value whose save LANDED. A refused save landed nothing, so it moves no
-     value: counting it as a revert would count one refusal twice (the editing-saves red of 2026-11-29, one refusal read as
-     "reverted 1, errors 1"). A refusal is counted on its own: busy when it is the disk-marked "another copy is saving"
-     sentence (the page keeps the edit and sends it with the next save), other when it is anything else. */
-  let reverted = 0, busy = 0, other = 0, landed = "", last = "";
+  let reverted = 0, errors = 0, last = "";
   const ownNow = () => {
     for (let i = 0; i < 20; i++) {
       try {
@@ -94,18 +87,14 @@ async function child(argv) {
     return "?";
   };
   for (let i = 1; i <= +n; i++) {
-    if (landed && ownNow() !== landed) reverted++;
+    if (last && ownNow() !== last) reverted++;
     last = tag + "-" + i;
     try {
       if (kind === "card") await S.saveCard(dir, id, { body: { en: last } });
       else await S.saveTag(dir, id, { text: { en: last } });
-      landed = last;
-    } catch (e) {
-      const d = diskRefusal(e);
-      if (d && d.disk && d.said && String(d.said.frame).startsWith(BUSY_FRAME_START)) busy++; else other++;
-    }
+    } catch { errors++; }
   }
-  process.stdout.write(J({ reverted, busy, other, last, landed, mine: ownNow() }) + String.fromCharCode(10));
+  process.stdout.write(J({ reverted, errors, last, mine: ownNow() }) + "\n");
 }
 if (process.argv[2] === "--child") { await child(process.argv.slice(3)); process.exit(0); }
 /* The other Studio saving one card, once, from a process of its own (the read of 2026-11-22, H1). */
@@ -225,11 +214,10 @@ async function main(argv) {
       c.on("close", (code) => { let v = null; try { v = JSON.parse(out.trim()); } catch { /* shown below */ } res({ code, v }); });
     });
     const [a, b] = await Promise.all([run("card", pr.card, "A"), run("tag", pr.shelf2, "B")]);
-    check(a.v && b.v && a.code === 0 && b.code === 0 && a.v.reverted === 0 && b.v.reverted === 0 && a.v.other === 0 && b.v.other === 0
-          && a.v.busy <= BUSY_BOUND && b.v.busy <= BUSY_BOUND
+    check(a.v && b.v && a.code === 0 && b.code === 0 && a.v.reverted === 0 && b.v.reverted === 0 && a.v.errors === 0 && b.v.errors === 0
           && cardText(pr.dir, pr.card) === "A-" + SAVES && labelOf(pr.dir, pr.shelf2) === "B-" + SAVES,
-      "esv1a two Studios saving one project " + SAVES + " times each, one a card and one a tag, revert nothing of each other's, and a save refused is only the"
-      + " disk-marked busy sentence, at most " + BUSY_BOUND + " each: " + J({ a: a.v, b: b.v, card: cardText(pr.dir, pr.card), tag: labelOf(pr.dir, pr.shelf2) }));
+      "esv1a two Studios saving one project " + SAVES + " times each, one a card and one a tag, revert nothing of each other's and"
+      + " refuse nothing: " + J({ a: a.v, b: b.v, card: cardText(pr.dir, pr.card), tag: labelOf(pr.dir, pr.shelf2) }));
 
     const f = path.join(SCRATCH, "whole.json");
     fs.writeFileSync(f, "other");
@@ -463,12 +451,11 @@ async function main(argv) {
        stale, reads again and lands on the other's save. Its Undo must then give back the bulk, and keep the other's card. */
     const bulk = S.replacePlaces(pr.dir, { find: "cat", replace: "dog" }, rows.map((r) => r.key));
     execFileSync(process.execPath, [SELF, "--save", pr.dir, pr.card2, "B SAVED BY THE OTHER STUDIO"], { stdio: "ignore", windowsHide: true });
-    let bulkError = null; /* a refused bulk is a red of this leg, not a crash of the whole run (the retry plant reads it) */
-    try { await bulk; } catch (e) { bulkError = String((e && e.message) || e).slice(0, 120); }
-    const landed = !bulkError && cardText(pr.dir, pr.card2) === "B SAVED BY THE OTHER STUDIO" && cardText(pr.dir, target) === "the dog sat";
+    await bulk;
+    const landed = cardText(pr.dir, pr.card2) === "B SAVED BY THE OTHER STUDIO" && cardText(pr.dir, target) === "the dog sat";
     const undone = await wire(S.undoBulk(pr.dir));
     check(landed && !undone.error && cardText(pr.dir, target) === "the cat sat" && cardText(pr.dir, pr.card2) === "B SAVED BY THE OTHER STUDIO",
-      "esv7 a bulk change that landed on another Studio's save is undone without taking that save back: " + J({ landed, bulkError, error: undone.error,
+      "esv7 a bulk change that landed on another Studio's save is undone without taking that save back: " + J({ landed, error: undone.error,
         target: cardText(pr.dir, target), other: cardText(pr.dir, pr.card2) }));
   }
 
@@ -572,7 +559,7 @@ async function main(argv) {
     plants: [
       { mark: "esv-stale", leg: "esv1a", rel: "src/whole-write.cjs", line: "        void 0;" },
       { mark: "esv-lock", leg: "esv1c", rel: "src/whole-write.cjs", line: "      const unlock = () => {};" },
-      { mark: "esv-retry", leg: "esv7", rel: "src/studio.mjs", line: "      if (true) throw busy();" },
+      { mark: "esv-retry", leg: "esv1a", rel: "src/studio.mjs", line: "      if (true) throw busy();" },
       { mark: "esv-any-fault", leg: "esv2a", rel: "src/refusal.mjs", line: "  if (!r) return e;" },
       { mark: "esv-close-refused", leg: "esv2c", rel: "ui/app.js", line: "    if (closeSent || !waiting) return;" },
       { mark: "esv-facts-kept", leg: "esv3b", rel: "ui/app.js", line: "    if (factsPending && factsPending.dir !== dir) void 0;" },
