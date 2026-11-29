@@ -287,83 +287,6 @@ function whoOf(jwt) {
   return crypto.createHash("sha256").update(String(c.iss || "") + "\n" + String(c.sub || "")).digest("hex");
 }
 
-/* ---- THE ACCOUNT'S PICTURE AND NAME ------------------------------------------------------------------------------------------
- * Where Studio stands for the person signed in (the band's account button, its panel, Settings' Account) it draws that account's
- * picture where there is one, else its initial, and on the card its full name, as the desk does. Both come from the provider alone and
- * stay on this computer: the name from the ID token's own claims, kept in licence-service.json as signinName beside a hash standing for
- * the account (signinPerson); the picture fetched by the shell's one door (src/wire.cjs identityPicture), its bytes kept in
- * account-picture.json for that account. Neither is sent anywhere, and a sign-out forgets both.
- * - GOOGLE's picture is the `picture` claim its token already carries under the profile scope; it is fetched at the sign-in, and at a
- *   renewal only when the token names an address other than the one kept.
- * - MICROSOFT's comes from Graph with an access token for PICTURE_SCOPE, asked in the first sign-in's own request off the managed
- *   path. Where the organisation refuses that request for the scope (pictureRefused), the same window is sent on without it and the
- *   sign-in goes on with the initial; the shell remembers the refusal for PICTURE_OFF_MS on this computer and asks without it until
- *   then, then once more. A 404 from Graph is no photo.
- * The bytes are judged by their own first bytes (JPEG, PNG, GIF, WebP) and read to PICTURE_MAX at most; anything else leaves the initial
- * and nothing is said. */
-const PICTURE_SCOPE = "User.Read";
-const PICTURE_OFF_MS = 30 * 24 * 60 * 60 * 1000;
-const PICTURE_MAX = 256 * 1024;
-const NAME_MAX = 120;
-/** What an ID token says of its account for this computer's drawing: {person, name, picture}, `person` a 32-hex hash standing for the
- *  account (whoOf), `name` its full name ("" where none), `picture` the address its token names ("" where none; the door judges it). */
-function accountOf(jwt) {
-  const c = claimsOf(jwt) || {};
-  const plain = (v) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim() : "");
-  const given = plain(c.given_name), family = plain(c.family_name);
-  const name = (plain(c.name) || (given + " " + family).trim()).slice(0, NAME_MAX); /* plant:st-account-name */
-  const picture = typeof c.picture === "string" && c.picture.length <= 2048 ? c.picture : "";
-  return { person: whoOf(jwt).slice(0, 32), name, picture };
-}
-/** The state `st` with the account `account` (accountOf's) kept: its name and the hash standing for it; none given leaves it as it was. */
-function accountKept(st, account) {
-  const next = Object.assign({}, st);
-  if (!account || !/^[0-9a-f]{32}$/.test(String(account.person))) return next;
-  next.signinPerson = account.person;
-  if (account.name) next.signinName = String(account.name).slice(0, NAME_MAX); else delete next.signinName;
-  return next;
-}
-/** Whether Microsoft refused a sign-in request `pending` that asked PICTURE_SCOPE for its consent (the organisation's, an administrator's
- *  approval, or the scope itself), which the sign-in asks again without it; the person's own decline (AADSTS65004) is not. */
-function pictureRefused(provider, pending, query) {
-  if (!provider || provider.id !== "microsoft" || !pending) return false;
-  if ((new URL(pending.url).searchParams.get("scope") || "").split(" ").indexOf(PICTURE_SCOPE) < 0) return false; /* plant:st-picture-retry-once */
-  const q = new URLSearchParams(String(query || "")), error = q.get("error") || "", said = q.get("error_description") || "";
-  if (!sameText(q.get("state") || "", pending.state) || DECLINED_CODE.test(said)) return false;
-  return error === "consent_required" || (error === "invalid_scope" && /User\.Read/.test(said)) || CONSENT_CODES.test(said);
-}
-/** Microsoft's access token in a sign-in's token answer `res` where it names PICTURE_SCOPE among its scopes, for the picture alone; else "". */
-function pictureTokenOf(res) {
-  let j = null;
-  try { j = JSON.parse(Buffer.from(res && res.bytes ? res.bytes : []).toString("utf8")); } catch { j = null; }
-  const scopes = j && typeof j.scope === "string" ? j.scope.split(" ") : [];
-  const named = scopes.some((x) => x === PICTURE_SCOPE || x.endsWith("/" + PICTURE_SCOPE));
-  return named && typeof j.access_token === "string" && j.access_token.length <= 8192 ? j.access_token : "";
-}
-/** An image's type by its own first bytes, "" for anything else. */
-function pictureType(b) {
-  const x = Buffer.from(b || []);
-  if (x.length > 3 && x[0] === 0xff && x[1] === 0xd8 && x[2] === 0xff) return "jpeg";
-  if (x.length > 8 && x.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
-  if (x.length > 6 && /^GIF8[79]a$/.test(x.subarray(0, 6).toString("latin1"))) return "gif";
-  if (x.length > 12 && x.subarray(0, 4).toString("latin1") === "RIFF" && x.subarray(8, 12).toString("latin1") === "WEBP") return "webp";
-  return "";
-}
-/** The account's picture through `io.picture` (the shell's door): {url, source} where it answered an image, a data: address of its
- *  bytes; {none: true} where Microsoft says there is no photo; null where nothing is to change (unreached, refused, past the cap, or
- *  bytes that are no image). Never rejects, and the token handed in goes nowhere else. */
-async function pictureFetch(io, provider, given) {
-  if (!given || !io || typeof io.picture !== "function") return null;
-  let res = null;
-  try { res = await io.picture(provider, given); } catch { return null; }
-  if (!res) return null;
-  if (provider === "microsoft" && res.status === 404) return { none: true }; /* plant:st-picture-none */
-  const bytes = res.status === 200 && res.bytes && res.bytes.length <= PICTURE_MAX ? Buffer.from(res.bytes) : null;
-  const type = bytes ? pictureType(bytes) : ""; /* plant:st-picture-type */
-  if (!type) return null;
-  return { url: "data:image/" + type + ";base64," + bytes.toString("base64"), source: provider === "google" ? String(given) : "graph" };
-}
-
 /* THE PROVIDERS THIS STUDIO OFFERS: the two above, with no client id as shipped; in a development Studio started with
    ETIUDA_SIGNIN_LAB (src/signin-lab.cjs), or a test service build, with the client ids its file names and none where it names
    none, their addresses unchanged, and the lab's provider as a third where it names one. An ordinary installed Studio, or one
@@ -451,16 +374,13 @@ function providerOf(id, list = PROVIDERS_NOW, packed) {
 /** One sign-in's request for the browser: {url, state, nonce, seed, verifier, redirect}, `port` the loopback's, `lead` the
  *  public half of the key that will sign the sign-in, `rand(n)` n random bytes. The nonce is bound to that key (requests.mjs
  *  signinNonce of the lead and a fresh seed), so the service refuses the token with any other key (the join of stages 1 and 2).
- *  `extra`, the managed path's service scope (managedScope), is asked after today's scopes; without it the address is today's.
- *  `picture` true asks Microsoft for PICTURE_SCOPE after today's scopes, never beside `extra` (one access token answers one
- *  resource) and never of another provider (THE ACCOUNT'S PICTURE AND NAME, below). */
-async function authorizeRequest(provider, port, lead, rand = crypto.randomBytes, extra, picture) {
+ *  `extra`, the managed path's service scope (managedScope), is asked after today's scopes; without it the address is today's. */
+async function authorizeRequest(provider, port, lead, rand = crypto.randomBytes, extra) {
   const verifier = b64url(rand(32)), state = b64url(rand(32)), seed = Buffer.from(rand(32)).toString("hex");
   const nonce = await Q.signinNonce(String(lead), seed);
   const redirect = "http://127.0.0.1:" + Math.floor(Number(port));
   const asked = String(extra || ""); /* plant:ma-scope */
-  const withPicture = picture === true && !asked && provider.id === "microsoft" ? " " + PICTURE_SCOPE : ""; /* plant:st-picture-scope */
-  const q = new URLSearchParams(Object.assign({ client_id: provider.clientId, response_type: "code", redirect_uri: redirect, scope: (asked ? provider.scope + " " + asked : provider.scope) + withPicture,
+  const q = new URLSearchParams(Object.assign({ client_id: provider.clientId, response_type: "code", redirect_uri: redirect, scope: asked ? provider.scope + " " + asked : provider.scope,
     state, nonce, code_challenge: b64url(crypto.createHash("sha256").update(verifier).digest()), code_challenge_method: "S256" }, provider.extra || {}));
   return { url: provider.authorize + "?" + q.toString(), state, nonce, seed, verifier, redirect };
 }
@@ -724,11 +644,8 @@ async function signInFlow(io, provider, open, clock, same, remembered) {
   const clean = "/" + crypto.randomBytes(8).toString("hex");
   const loop = await io.listen((kind) => io.page(kind), (query) => loopbackEnds(query, pending), clean);
   const extra = managedScope(provider, remembered);
-  /* Microsoft's picture needs User.Read in this first request, off the managed path, unless Microsoft refused it on this computer
-     within PICTURE_OFF_MS (the shell's `pictureOff`). */
-  const askPicture = provider.id === "microsoft" && !extra && io.pictureOff !== true; /* plant:st-picture-off-asked */
   try {
-    pending = await authorizeRequest(provider, loop.port, open.public, io.rand, extra, askPicture);
+    pending = await authorizeRequest(provider, loop.port, open.public, io.rand, extra);
     /* The browser's opening is awaited: one that will not open is said at once, not after the loopback's wait. */
     let opened = false;
     try { opened = !!(await io.openPage(pending.url)); } catch { opened = false; }
@@ -740,31 +657,12 @@ async function signInFlow(io, provider, open, clock, same, remembered) {
       trace(io, provider.id, "browser", why);
       return { answer: { ok: false, reason: why }, refreshSealed: "" };
     }
-    let back = loopbackAnswer(query, pending), dropped = false;
-    /* THE PICTURE'S SCOPE REFUSED by the organisation (its consent, an administrator's approval, or the scope itself): the same window
-       is sent once more to Microsoft without it, through the loopback's onward step, and the sign-in goes on with the initial. The
-       second request asks no User.Read, so it is never asked a third time; the person's own decline is theirs, and is not asked again. */
-    if (!back.ok && pictureRefused(provider, pending, query) && typeof loop.onward === "function") { /* plant:st-picture-retry */
-      const was = pending;
-      pending = await authorizeRequest(provider, loop.port, open.public, io.rand, extra, false);
-      const next = loop.onward(pending.url);
-      if (!next) pending = was;
-      else {
-        dropped = true;
-        trace(io, provider.id, "authorize", "picture-dropped");
-        try { query = await next; } catch (err) {
-          const why = err && err.closed ? "signin-cancelled" : "signin-timeout";
-          trace(io, provider.id, "browser", why);
-          return { answer: { ok: false, reason: why }, refreshSealed: "", pictureDropped: true };
-        }
-        back = loopbackAnswer(query, pending);
-      }
-    }
+    const back = loopbackAnswer(query, pending);
     if (!back.ok) {
       const q = new URLSearchParams(String(query || ""));
       trace(io, provider.id, "authorize", back.reason, back.reason === "signin-state" ? {} : { error: q.get("error") || "", error_description: q.get("error_description") || "" },
         [q.get("code") || "", pending.verifier, provider.clientSecret]);
-      return Object.assign({ answer: back, refreshSealed: "" }, dropped ? { pictureDropped: true } : {});
+      return { answer: back, refreshSealed: "" };
     }
     const hide = [back.code, pending.verifier, provider.clientSecret];
     let res = null;
@@ -825,16 +723,6 @@ async function signInFlow(io, provider, open, clock, same, remembered) {
     const out = { answer, refreshSealed: answer.ok === true ? io.seal(refreshToken) : "", seed: pending.seed,
       org: answer.ok === true && !card ? orgOf(provider, got.idToken) || "" : "", admin: !!card };
     if (same) out.who = who;
-    if (dropped) out.pictureDropped = true;
-    /* Who the account is, for this computer's own drawing of it (THE ACCOUNT'S PICTURE AND NAME): its full name and a hash standing for
-       it, and its picture fetched only when asked (`picture()`), so the browser's landing never waits on it; none of it goes to the
-       service. */
-    if (answer.ok === true) {
-      const account = accountOf(got.idToken), token = askPicture && !dropped ? pictureTokenOf(res) : ""; /* plant:st-picture-token */
-      out.account = { person: account.person, name: account.name };
-      const given = provider.id === "google" ? account.picture : provider.id === "microsoft" ? token : "";
-      if (given) out.picture = () => pictureFetch(io, provider.id, given);
-    }
     if (answer.ok === true && !card && (answered || (remembered === true && !!got.accessToken))) out.access = true;
     return out;
   } finally {
@@ -901,9 +789,6 @@ async function renewSignIn(io, provider, open, sealed, clock, remembered, post =
   answer = accessLeft(answer);
   trace(io, provider.id, "service", answer.ok === true ? "ok" : answer.reason, traceAnswer(answer), hide);
   const out = { answer, refreshSealed: refreshToken ? io.seal(refreshToken) || sealed : sealed };
-  /* The refreshed token's account, so a Studio signed in before its name and picture were kept learns them at its next renewal; Google's
-     picture is the address its token names, Microsoft's waits for the next sign-in (no User.Read token is asked at a renewal). */
-  if (answer.ok === true) out.account = accountOf(got.idToken); /* plant:st-renew-account */
   if (answer.ok === true && (answered || (remembered === true && !!got.accessToken))) out.access = true;
   else if (remembered === true && !answered && answer.reason !== "unreached") out.access = false; /* plant:ma-clear */
   return out;
@@ -1064,7 +949,7 @@ async function afterCheckOf(io, provider, a, st, open, clock) {
   if (r.answer && r.answer.ok === true) {
     delete next.signinAsk;
     delete next.signinNoRole;
-    return Object.assign({ answer: withRevoked(r.answer), state: accountKept(keepWho(next, r.answer), r.account) }, r.account ? { account: r.account } : {});
+    return { answer: withRevoked(r.answer), state: keepWho(next, r.answer) };
   }
   /* The service found the account without an Etiuda role (a licence whose seats follow Entra): its relay refusal reads as a removal. */
   if (r.answer && r.answer.reason === "signin-no-role") next.signinNoRole = true; /* plant:c1-no-role */
@@ -1357,5 +1242,4 @@ export { quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS, ENDED, PAID_E
   tokensOf, signIn, signInRenew, sealRefresh, signInFlow, renewSignIn, keepWho, afterCheck, seatList, nameLead, nameLeadAddress, nameLeadPerson, withdrawNaming,
   confirmLead, invitePerson, withdrawInvite, admitAsk, refuseAsk, addressForm, acceptNaming, setOrgDesks, freeSeat, SEAT_REFUSED, STAY_REFUSED, seatStay, SEAT_CODE,
   listPeople, admitPerson, withdrawPerson, setDoors, licenceAdmin, adminCard, adminCheck, SIGNIN_SECRET_FILE, SIGNIN_SECRET_SHAPE, signinSecretRead, setSigninPacked, signinSecretPart, traceLine,
-  setSigninPolicy, pinnedProviders, pinRefuses, whoOf, serviceScopeOf, ACCESS_MAX,
-  PICTURE_SCOPE, PICTURE_OFF_MS, PICTURE_MAX, accountOf, accountKept, pictureRefused, pictureTokenOf, pictureType, pictureFetch };
+  setSigninPolicy, pinnedProviders, pinRefuses, whoOf, serviceScopeOf, ACCESS_MAX };

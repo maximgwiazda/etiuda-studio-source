@@ -24,10 +24,11 @@ async function answer(m) {
   }
 }
 
-/* A VERB THAT WRITES WAITS FOR THE ONE BEFORE IT; THE TWO LONG READS DO NOT. The inbox's listing
-   and the desks' statistics look and never write, and a save asked for while one of them reads a
+/* A VERB THAT WRITES WAITS FOR THE ONE BEFORE IT; THE LONG READS DO NOT. The inbox's listing, the
+   desks' statistics and a catalog's review count (the listing, the checks and the drafts' file,
+   read and never written) look and never write, and a save asked for while one of them reads a
    share runs at its next pause rather than after it. */
-const READS = new Set(["listProposals", "statsFor", "readAllTeams"]);
+const READS = new Set(["listProposals", "reviewCounts", "statsFor", "readAllTeams"]);
 let queue = Promise.resolve();
 parentPort.on("message", (m) => {
   if (READS.has(m.verb)) answer(m);

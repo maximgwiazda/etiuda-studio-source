@@ -4002,6 +4002,8 @@
        placeholders, in her pattern, until she has read them: the head's three totals besides the cards, and the Overview tab's title. */
     "Your open catalogs, the teams they are published to, and what waits for you in each.": "Otwarte katalogi tego Studia, zespoły, do których trafiają, i to, co w każdym z nich czeka.",
     "catalogs needing you: {N}": "katalogi wymagające uwagi: {N}",
+    "catalogs needing you: still counting": "katalogi wymagające uwagi: trwa liczenie",
+    "catalogs needing you: not all counted": "katalogi wymagające uwagi: nie wszystkie policzone",
     "nothing needs you": "nic nie wymaga uwagi",
     "cards: {N}": "karty: {N}",
     "rev {N} · {DATE}": "wersja {N} · {DATE}",
@@ -4009,7 +4011,7 @@
     "to {TEAM}": "do zespołu: {TEAM}",
     "to its team": "do swojego zespołu",
     "Review: {N}": "Do przejrzenia: {N}",
-    "check errors and warnings: {N}": "błędy i ostrzeżenia z kontroli: {N}",
+    "Review: not counted": "Do przejrzenia: nie policzono",
     "on no team yet": "jeszcze bez zespołu",
     "desks: {N}": "stanowiska: {N}",
     "Desks with the new edition: {K} of {N}": "Stanowiska z nowym wydaniem: {K} z {N}",

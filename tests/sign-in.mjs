@@ -867,20 +867,13 @@ await leg("si13", async () => {
   const ms = C.SIGN_IN_PROVIDERS.find((p) => p.id === "microsoft"), gg = C.SIGN_IN_PROVIDERS.find((p) => p.id === "google");
   const mq = new URL((await C.authorizeRequest(MS, 54321, open.public)).url).searchParams;
   const gq = new URL((await C.authorizeRequest(GG, 54321, open.public)).url).searchParams;
-  /* The first sign-in's own request with the picture asked (signInFlow askPicture; tests/account-picture.mjs ap4). */
-  const mqPic = new URL((await C.authorizeRequest(MS, 54321, open.public, undefined, "", true)).url).searchParams;
   const clientText = fs.readFileSync(path.join(ROOT, "src", "licence-client.mjs"), "utf8");
-  /* MOVED FOR THE ACCOUNT'S PICTURE. Old: "the first sign-in asks Microsoft for openid profile email offline_access and Google for openid
-     email profile with no consent page forced; a renewal asks Microsoft openid profile email offline_access and Google nothing". New: the
-     first sign-in asks Microsoft for those and User.Read after them, for the account's picture (off the managed path, and not while a
-     refusal of it is remembered); the provider's table, Google's scopes and every renewal are as before. */
+  
   check(ms.scope === "openid profile email offline_access" && ms.refreshScope === "openid profile email offline_access" && C.GOOGLE_HD_NEEDS_EMAIL === undefined
     && gg.scope === "openid email profile" && gg.refreshScope === "" && mq.get("scope") === "openid profile email offline_access" && gq.get("scope") === "openid email profile"
-    && mqPic.get("scope") === "openid profile email offline_access User.Read"
     && gq.get("prompt") === "select_account" && gq.get("access_type") === null && !/GOOGLE_HD_NEEDS_EMAIL/.test(clientText),
-    "si14 the first sign-in asks Microsoft for openid profile email offline_access, with User.Read after them for the account's picture, and Google for openid email profile with no"
-    + " consent page forced; a renewal asks Microsoft openid profile email offline_access and Google nothing: microsoft=" + JSON.stringify(ms.scope) + "/" + JSON.stringify(ms.refreshScope)
-    + " first=" + JSON.stringify(mqPic.get("scope"))
+    "si14 the first sign-in asks Microsoft for openid profile email offline_access and Google for openid email profile with no consent page forced; a renewal asks Microsoft"
+    + " openid profile email offline_access and Google nothing: microsoft=" + JSON.stringify(ms.scope) + "/" + JSON.stringify(ms.refreshScope)
     + " google=" + JSON.stringify(gg.scope) + " prompt=" + gq.get("prompt") + " access_type=" + gq.get("access_type"));
 }
 
@@ -1422,11 +1415,6 @@ await leg("si27", async () => {
 });
 
 /* ---- si28, nothing from the provider in any page text ---------------------------------------------------------------------- */
-/* MOVED FOR THE ACCOUNT'S PICTURE. Old sentence: "nothing from the provider is shown: a token carrying a name and addresses goes to the
-   licence service as the token, and the flow, what is kept, the shell's answer to the page and every place the page draws the sign-in hold
-   none of them, only the provider's name". New: the account's full name and picture are shown, kept under their own fields (signinName,
-   accountName, picture; tests/account-picture.mjs ap8, ap9, ap12); the addresses (email, username) are kept and shown nowhere, and a
-   name under any other field is still handed on and drawn nowhere, which is what this leg reads. */
 await leg("si28", async () => {
   const NAME = "Ada Nowak-Harbourlamp", EMAIL = "ada.nowak@harbourlamp.example", UPN = "anowak@harbourlamp.example";
   const setNonce = standIn(MS, { service: { ok: true, me: CODE1, owner: false, licence: null, grant: null },
@@ -1454,15 +1442,13 @@ await leg("si28", async () => {
   const unsignedFed = await studio(Object.assign({}, HELD0, { name: NAME, email: EMAIL }));
   shown.push(unsignedFed.main(), unsignedFed.sx());
   const parts = {
-    /* Moved with the sentence above: old, nothing of the token in what the flow hands back; new, its full name under account.name alone. */
-    flowKeepsNone: r.answer && r.answer.ok === true && tokenCarried && !leaks(JSON.stringify(Object.assign({}, r, { account: undefined })))
-      && !!r.account && r.account.name === NAME && !leaks(JSON.stringify(Object.assign({}, r.account, { name: "" }))) && !leaks(JSON.stringify(keptState)),
+    flowKeepsNone: r.answer && r.answer.ok === true && tokenCarried && !leaks(JSON.stringify(r)) && !leaks(JSON.stringify(keptState)),
     shellHandsNone: !!licence && !licence.error && !leaks(JSON.stringify(licence)),
     pageShowsNone: shown.every((h) => !leaks(h)) && shown[0].indexOf("Signed in with Microsoft") >= 0,
   };
   check(Object.values(parts).every(Boolean),
-    "si28 nothing from the provider is shown but the account's full name under its own field (tests/account-picture.mjs): a token carrying a name and addresses goes to"
-    + " the licence service as the token, the addresses are in nothing kept or shown, and a name under any other field is handed on and drawn nowhere (no code, board 1017): "
+    "si28 nothing from the provider is shown: a token carrying a name and addresses goes to the licence service as the token, and the flow, what is kept,"
+    + " the shell's answer to the page and every place the page draws the sign-in hold none of them, only the provider's name (no code, board 1017): "
     + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
 });
 
@@ -3569,6 +3555,7 @@ await leg("si77", async () => {
       if (state) fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(state));
       said.stats = await sh.ask("studio:stats", TEAM_DIR);
       said.proposals = await sh.ask("studio:proposals", TEAM_DIR);
+      said.count = await sh.ask("studio:review-count", TEAM_DIR); /* the Overview's count for each card: the same stop as the listing it reads */
       said.open = await sh.ask("studio:proposal-open", TEAM_DIR, "p.json", "en");
       said.decide = await sh.ask("studio:proposal-decide", TEAM_DIR, "p.json", {}, "", null);
       said.flag = await sh.ask("studio:flag-keep", TEAM_DIR, "c1");
@@ -3578,7 +3565,7 @@ await leg("si77", async () => {
   };
   const stopped = (r) => !!r && !!r.error && !!r.said && r.said.why === "stopped";
   const allStopped = (x) => Object.values(x.said).every(stopped);
-  const READ = /statsFor|listProposals|openProposal|decideProposal|flagKeep|publishProject/;
+  const READ = /statsFor|listProposals|reviewCounts|openProposal|decideProposal|flagKeep|publishProject/;
   const PREVIEW = { ETIUDA_SIGNIN_PREVIEW: "1" };
   const team = { team: { id: TEAM_ID } };
   const waits = await run(PREVIEW, null, team, undefined, true);
@@ -3591,14 +3578,14 @@ await leg("si77", async () => {
   const signed = await run(PREVIEW, null, team);
   const parts = {
     stats: stopped(waits.said.stats),
-    proposals: ["proposals", "open", "decide"].every((k) => stopped(waits.said[k])),
+    proposals: ["proposals", "count", "open", "decide"].every((k) => stopped(waits.said[k])),
     flag: stopped(waits.said.flag),
     publish: stopped(waits.said.publish),
     readNothing: !waits.calls.some((v) => READ.test(v)),
     noTeamPublishes: allStopped(noTeam) && noTeam.calls.indexOf("publishProject") < 0,
     activated: allStopped(byKey) && !byKey.calls.some((v) => READ.test(v)),
     noProvider: bareTree.planted && allStopped(offered) && !offered.calls.some((v) => READ.test(v)),
-    signedIn: !Object.values(signed.said).some(stopped) && signed.calls.indexOf("statsFor") >= 0,
+    signedIn: !Object.values(signed.said).some(stopped) && signed.calls.indexOf("statsFor") >= 0 && signed.calls.indexOf("reviewCounts") >= 0,
   };
   check(Object.values(parts).every(Boolean),
     "si77 the shell refuses, as a stop and with nothing read, statistics, the three proposal calls, a flag's answer and publishing for a Studio nobody"
@@ -3753,29 +3740,17 @@ await leg("si81", async () => {
       const q = new URL(sh.opened[seen] || "https://x.invalid/").searchParams, redirect = q.get("redirect_uri") || "http://127.0.0.1:1";
       setNonce(q.get("nonce"));
       const back = await getWhole(redirect + "/?" + reply(q.get("state") || ""));
-      let page = await getWhole(redirect + String(back.headers.location || "/none"));
-      /* Moved for the account's picture (tests/account-picture.mjs ap5): Microsoft's first request asks User.Read, so the
-         organisation's refusal of it sends the same window on, once, without it; refused again, it lands as before. Old: the
-         refusal landed at once. New: the loopback's own path answers 303 to Microsoft's page once more, whose refusal lands. */
-      let onward = 0;
-      if (page.status === 303 && /^https:\/\/login\.microsoftonline\.com\//.test(String(page.headers.location || ""))) {
-        onward = 1;
-        const q2 = new URL(String(page.headers.location)).searchParams;
-        const back2 = await getWhole(redirect + "/?" + reply(q2.get("state") || ""));
-        page = await getWhole(redirect + String(back2.headers.location || "/none"));
-      }
+      const page = await getWhole(redirect + String(back.headers.location || "/none"));
       const said = await press;
-      runs[name] = { back: back.status, at: String(back.headers.location || ""), page, why: said && said.said ? said.said.why : "", onward };
+      runs[name] = { back: back.status, at: String(back.headers.location || ""), page, why: said && said.said ? said.said.why : "" };
     }
   } finally { sh.done(); }
   const ok = (r, kind, why) => !!r && r.back === 303 && /^\/[0-9a-f]{16}$/.test(r.at) && r.page.status === 200 && landIs(r.page.body, kind, "en")
     && policyHolds(r.page.headers["content-security-policy"], r.page.body) && r.why === why;
   const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
   const parts = { planted: once, refused: ok(runs.refused, "appfail", "signin-no-licence"), cancelled: ok(runs.cancelled, "cancelled", "signin-cancelled"),
-    org: ok(runs.org, "org", "signin-org") && runs.org.onward === 1 && runs.refused.onward === 0 && runs.cancelled.onward === 0,
-    /* Moved for the account's picture: old, the taken sign-in's handler was one line, land then return v; new, it lands the seat first,
-       then waits a bounded while for the account's picture, then returns v; the refusal's landing is the same line as before. */
-    seat: /\}, \(\) => kept, provider\.id\)\.then\(async \(v\) => \{\s*land\(v && v\.by === "admin" \? "back" : "seat"\);[\s\S]{0,600}?return Object\.assign\(v, \{ picture: pictureNow\(readServiceState\(\)\) \}\);\s*\}, \(err\) => \{ land\(signInLanding\(flowed, managedHere\(\)\)\); throw err; \}\)/.test(mainText) };
+    org: ok(runs.org, "org", "signin-org"),
+    seat: /\}, \(\) => kept, provider\.id\)\.then\(\(v\) => \{ land\(v && v\.by === "admin" \? "back" : "seat"\); return v; \}, \(err\) => \{ land\(signInLanding\(flowed, managedHere\(\)\)\); throw err; \}\)/.test(mainText) };
   check(Object.values(parts).every(Boolean),
     "si81 the shell's press lands the loopback with how the sign-in ended: the service's refusal could-not-finish, the person's Cancel and the organisation's"
     + " refusal at the provider each their own page, under the page's policy, after a 303 to the loopback's own path; a sign-in taken lands the seat: "
