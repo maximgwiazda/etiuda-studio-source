@@ -92,7 +92,6 @@ import { relayWorld, makeVault, keyPair, labDir, put, read, hex, placeGrant, GRA
 import { copyPlants } from "./plant-copy.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 
-import { publishAt } from "./plain-publish.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = fileURLToPath(import.meta.url);
 const ONLY = process.env.FOLLOW_ONLY || "";
@@ -334,7 +333,7 @@ LEGS["962s7d"] = async () => {
   const p = await S.newProject(root, "Quay signals", [{ code: "en", name: "English" }]);
   const shelf = await S.addTag(p.dir, "shelf", { en: "General" });
   await S.addCard(p.dir, (shelf.tag || shelf).id, "Signal lamp", "Raise the signal lamp at dusk.");
-  await publishAt(S, p.dir, ownShare, { notes: "own", ...(await licensedOpts()) });
+  await S.publishProject(p.dir, { folder: ownShare, notes: "own", ...(await licensedOpts()) });
   await kicks(w.f, 2);
   const place = filesIn(path.join(w.c.mirror, "desks", me));
   const only = place.length >= 1 && place.every((n) => n === "join.json" || n === "in-use.ec") && place.indexOf("in-use.ec") >= 0;

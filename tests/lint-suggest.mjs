@@ -20,7 +20,6 @@ import { DRAFT_FILE, json } from "../src/publish.mjs";
 import * as Engine from "../src/engine.mjs";
 import crypto from "node:crypto";
 
-import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "lint-suggest");
@@ -139,7 +138,7 @@ async function main(argv) {
       "ls2a the publish plan counts the suggestions beside no errors: " + JSON.stringify([plan.lint.errors,
         plan.lint.warnings, plan.lint.suggestions]));
     let pub = null, why = "";
-    try { pub = await publishAt(S, dir, share, { notes: "with suggestions" }); }
+    try { pub = await S.publishProject(dir, { folder: share, notes: "with suggestions" }); }
     catch (e) { why = e && e.message; }
     check(pub && pub.ec && fs.existsSync(pub.ec),
       "ls2b a publish with suggestions and no errors goes out with no note asked for: " + (pub ? path.basename(pub.ec) : why));

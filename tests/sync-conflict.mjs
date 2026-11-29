@@ -27,7 +27,6 @@ import { suggestFileName, publishFull, editionsIn, ARCHIVE, CATALOG_IN_ARCHIVE }
 import { makeKeyFile, readKeyFile, unlockKey, signDocument } from "../src/sign.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
-import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
@@ -123,7 +122,7 @@ async function published(root, share, name) {
   const dir = made.dir;
   const shelf = (await S.addTag(dir, "shelf", { en: "General" })).tag.id;
   await S.addCard(dir, shelf, "Lamp", "The lamp answer, in full.");
-  const pub = await publishAt(S, dir, share, { notes: "Edition 1.", now: "2026-10-28T09:00:00.000Z" });
+  const pub = await S.publishProject(dir, { folder: share, notes: "Edition 1.", now: "2026-10-28T09:00:00.000Z" });
   const eds = editionsIn(dir);
   const from = readJson(path.join(dir, ARCHIVE, eds[eds.length - 1], CATALOG_IN_ARCHIVE));
   return { dir, share, pub, from, id: from.id };
@@ -452,7 +451,7 @@ async function runAll() {
     fs.copyFileSync(ec, sib);
     const before = sha(sib);
     fs.unlinkSync(ec);
-    const pub = await publishAt(S, scene2.dir, scene2.share, { notes: "Edition 2.", now: "2026-10-28T10:00:00.000Z" });
+    const pub = await S.publishProject(scene2.dir, { folder: scene2.share, notes: "Edition 2.", now: "2026-10-28T10:00:00.000Z" });
     const ok = pub && !pub.refused && pub.rev === 2 && fs.existsSync(ec) && readJson(ec).rev === 2 && sha(sib) === before;
     if (!ok) process.stderr.write("       f3m " + JSON.stringify(pub && { rev: pub.rev, refused: pub.refused, file: fixed }) + NL);
     return ok;

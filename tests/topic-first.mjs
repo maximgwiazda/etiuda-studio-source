@@ -37,7 +37,6 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 
-import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
@@ -173,7 +172,7 @@ async function main(argv) {
   const n3 = names(P2, again);
   check(JSON.stringify(n3) === JSON.stringify(n1),
     "tpf8a reopened, the page names the intents as it did: " + JSON.stringify(n3));
-  const pub = await publishAt(S, dir, share, { notes: "topics" });
+  const pub = await S.publishProject(dir, { folder: share, notes: "topics" });
   const ed = pub && pub.ec ? readJson(pub.ec) : { tags: [] };
   check(JSON.stringify(tag(ed, r1) && tag(ed, r1).topic) === JSON.stringify({ en: "Berth change", pl: "Zmiana miejsca" })
         && JSON.stringify(tag(ed, r3) && tag(ed, r3).topic) === JSON.stringify({ en: "Harbour fee" })

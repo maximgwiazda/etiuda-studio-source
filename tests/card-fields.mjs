@@ -46,7 +46,6 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 
-import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
@@ -144,7 +143,7 @@ async function main(argv) {
   check(J(oc(ca)) === J(wantA) && J(oc(cb)) === J(wantB) && opened.offered && J(opened.offered.address) === J(Engine.addressForms()),
     "cfl6 reopened, the draft carries every field, and the answer the forms a card may take: " + J([oc(ca), oc(cb), opened.offered && opened.offered.address]));
 
-  const pub = await publishAt(S, dir, share, { notes: "card fields" });
+  const pub = await S.publishProject(dir, { folder: share, notes: "card fields" });
   const ed = pub && pub.ec ? readJson(pub.ec) : { cards: [] };
   const ec = (id) => pick(ed.cards.find((c) => c.id === id) || {});
   check(J(ec(ca)) === J(wantA) && J(ec(cb)) === J(wantB),

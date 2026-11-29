@@ -56,7 +56,6 @@ import * as Pub from "../src/publish.mjs";
 import * as Studio from "../src/studio.mjs";
 import { clearScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
-import { publishAt } from "./plain-publish.mjs";
 import { olderFolderTeam } from "./older-folder-team.mjs"; /* the folder team is made by the fixture, not by Studio (the folder team's removal) */
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -157,16 +156,16 @@ async function world(tag, o) {
     Store.chooseSealed(tf, teamY, true, share2, sy.written);
   } else Store.forgetTeam(tf, teamY);
   const signed = { leadKey: keyPath, key: keyPath, passphrase: PASS, userData: ud, ...(await licensedOpts()) };
-  await publishAt(Studio, A, share, Object.assign({ notes: "A one.", now: "2026-11-09T07:00:00.000Z", teamKeys }, signed));
-  if (!opts.noY) await publishAt(Studio, C, share2, Object.assign({ notes: "C one.", now: "2026-11-09T07:02:00.000Z", teamKeys }, signed));
-  await publishAt(Studio, B, own, Object.assign({ notes: "B one.", now: "2026-11-09T07:05:00.000Z", teamKeys: {} }, signed));
+  await Studio.publishProject(A, Object.assign({ folder: share, notes: "A one.", now: "2026-11-09T07:00:00.000Z", teamKeys }, signed));
+  if (!opts.noY) await Studio.publishProject(C, Object.assign({ folder: share2, notes: "C one.", now: "2026-11-09T07:02:00.000Z", teamKeys }, signed));
+  await Studio.publishProject(B, Object.assign({ folder: own, notes: "B one.", now: "2026-11-09T07:05:00.000Z", teamKeys: {} }, signed));
   const idOf = (dir) => String(Pub.readProject(dir).draft.id);
   const w = { ud, projects, keyPath, keyDoc, share, share2, own, A, B, C, tf, teamId, teamKey, teamY, keyY, teamKeys, idA: idOf(A), idB: idOf(B), idC: idOf(C) };
   if (!opts.noChoose) {
     const r = await Studio.chooseTeam(B, chooseOpts(w));
     Store.chooseSealed(tf, teamId, true, share, r.written);
     /* B publishes once on its team, so the head names both catalogs (a choose leaves the folder's head as the last publish wrote it). */
-    await publishAt(Studio, B, share, Object.assign({ notes: "B two.", now: "2026-11-09T07:10:00.000Z", teamKeys }, signed));
+    await Studio.publishProject(B, Object.assign({ folder: share, notes: "B two.", now: "2026-11-09T07:10:00.000Z", teamKeys }, signed));
     Store.chooseSealed(tf, teamId, true, share, (await Team.heldTeam(share, { key: keyPath })).team);
   }
   return w;
@@ -457,7 +456,7 @@ await leg("962s6d a publish with no sealing is refused into a sealed team's plac
   const signedFor = (w) => ({ leadKey: w.keyPath, key: w.keyPath, passphrase: PASS, teamKeys: w.teamKeys, userData: w.ud, now: "2026-11-09T08:00:00.000Z", ...LIC });
   const refusedInto = async (w, folder, extra) => {
     const was = snap({ f: folder, b: w.B });
-    const r = await refusedBy(publishAt(Studio, w.B, folder, Object.assign({ notes: "B two." }, signedFor(w), extra || {})), CLEAR);
+    const r = await refusedBy(Studio.publishProject(w.B, Object.assign({ folder, notes: "B two." }, signedFor(w), extra || {})), CLEAR);
     return r === true && snap({ f: folder, b: w.B }) === was ? true : r;
   };
   /* 1. This Studio's own sealed team, not listing B. */
@@ -490,10 +489,10 @@ await leg("962s6d a publish with no sealing is refused into a sealed team's plac
   fs.writeFileSync(Team.teamPath(w4.share), plainBytes);
   Store.chooseSealed(w4.tf, w4.teamId, false, w4.share);
   let plain = null;
-  try { plain = await publishAt(Studio, w4.B, w4.share, Object.assign({ notes: "B plain." }, signedFor(w4), { unsealed: [w4.teamId] })); } catch (e) { plain = said(e); }
+  try { plain = await Studio.publishProject(w4.B, Object.assign({ folder: w4.share, notes: "B plain." }, signedFor(w4), { unsealed: [w4.teamId] })); } catch (e) { plain = said(e); }
   out.plainLands = !!plain && typeof plain === "object" && !plain.refused && fs.existsSync(String(plain.ec || "")) ? true : String(plain).slice(0, 160);
   let free = null;
-  try { free = await publishAt(Studio, w.B, w.own, Object.assign({ notes: "B free." }, signedFor(w))); } catch (e) { free = said(e); }
+  try { free = await Studio.publishProject(w.B, Object.assign({ folder: w.own, notes: "B free." }, signedFor(w))); } catch (e) { free = said(e); }
   out.noTeamLands = !!free && typeof free === "object" && !free.refused && fs.existsSync(String(free.ec || "")) ? true : String(free).slice(0, 160);
   const ok = Object.values(out).every((v) => v === true);
   if (!ok) process.stderr.write("962s6d " + JSON.stringify(out).slice(0, 1200) + NL);
@@ -650,7 +649,7 @@ await leg("lgt1 a project naming a relay team this Studio holds no keys for list
     out.opens = ["opened", "draft,opened"].indexOf(differing(was, opened)) >= 0;
     const mirror = Store.relayMirror(w.tf, s.rt);
     const kept = lookAt(w, s);
-    out.publishRefused = (await refusedBy(Studio.publishProject(s.dir, Object.assign({ notes: "No team.", userData: w.ud, teamKeys: w.teamKeys },
+    out.publishRefused = (await refusedBy(Studio.publishProject(s.dir, Object.assign({ folder: mirror, notes: "No team.", userData: w.ud, teamKeys: w.teamKeys },
       { leadKey: w.keyPath, key: w.keyPath, passphrase: PASS, ...(await licensedOpts()) })), "has published sealed for team")) === true
       && lookAt(w, s) === kept && !fs.existsSync(mirror) && !fs.existsSync(s.old);
     const facts = await Studio.teamFacts(s.dir, { key: w.keyPath, userData: w.ud });

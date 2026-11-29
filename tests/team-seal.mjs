@@ -29,7 +29,6 @@ import { publishFull, editionsIn, ARCHIVE, CATALOG_IN_ARCHIVE, DRAFT_FILE } from
 import { makeKeyFile, readKeyFile, unlockKey, signDocument } from "../src/sign.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
-import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "team-seal");
@@ -102,7 +101,7 @@ async function main(argv) {
   const shelf = ((await S.addTag(dir, "shelf", { en: "General" })).tag).id;
   const ids = {};
   for (const k of ["x", "y", "z"]) ids[k] = (await S.addCard(dir, shelf, "Card " + k, "The " + k + " answer, in full.")).card.id;
-  const first = await publishAt(S, dir, SHARE, { notes: "Edition 1.", now: "2026-10-01T09:00:00.000Z" });
+  const first = await S.publishProject(dir, { folder: SHARE, notes: "Edition 1.", now: "2026-10-01T09:00:00.000Z" });
   const ec = first.ec, rev1 = readJson(path.join(dir, ARCHIVE, editionsIn(dir)[0], CATALOG_IN_ARCHIVE));
   const projectId = rev1.id;
 
@@ -316,7 +315,7 @@ async function main(argv) {
     + " (red where it is published in the clear)", async () =>
     await unmoved(() => pub({ now: "2026-10-05T09:00:00.000Z" }), /does not hold the team's current key/)
     && await unmoved(() => pub({ teamKeys: { [team.id]: { 2: LK } }, now: "2026-10-05T09:00:00.000Z" }), /does not hold the team's current key/)
-    && await unmoved(() => publishAt(S, dir, SHARE, { now: "2026-10-05T09:00:00.000Z" }), /seals this catalog/));
+    && await unmoved(() => S.publishProject(dir, { folder: SHARE, now: "2026-10-05T09:00:00.000Z" }), /seals this catalog/));
   await leg("ts2d a team file at the folder that seals this catalog and is not this Studio's own, signed by another lead"
     + " key or changed after signing, or one that does not read whole, writes nothing (red where it is published in the"
     + " clear)", async () => {
@@ -420,7 +419,7 @@ async function main(argv) {
   await leg("ts3f the window's own publish, handed the lead's key file for its public half alone and the team key after signed"
     + " editions, is refused before anything is written, saying earlier editions were signed (red where it writes an unsigned sealed copy)", async () => {
     putTeam(teamText);
-    return await unmoved(() => publishAt(S, dir, SHARE, { leadKey: keyAt, teamKeys: K3, now: "2026-10-08T09:00:00.000Z" }),
+    return await unmoved(() => S.publishProject(dir, { folder: SHARE, leadKey: keyAt, teamKeys: K3, now: "2026-10-08T09:00:00.000Z" }),
       /earlier editions of this catalog were signed/i);
   });
   await leg("ts3A THE CONTROL: the lead's own Plain, handed in as unsealed with the team file saying so, publishes in the"

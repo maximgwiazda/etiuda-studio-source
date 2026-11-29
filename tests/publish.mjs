@@ -45,7 +45,6 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { engineRepo, gitText, blob } from "../tools/engine-fetch.mjs";
 import { writeSpan } from "../src/stats.mjs";
 
-import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "publish-legs");
@@ -838,7 +837,8 @@ async function main(argv) {
   /* THE SCREEN'S VERB CARRIES IT: publishProject is what the shell calls for the page, and it
      must pass the table on to the publisher rather than drop it. */
   const verbDir = lead("lead-verb");
-  const viaVerb = await publishAt(Studio, verbDir, path.join(verbDir, "out"), { now: CLOCK, notes: "archive words", leadNotes: { en: NOTE_EN, pl: NOTE_PL } });
+  const viaVerb = await Studio.publishProject(verbDir, { folder: path.join(verbDir, "out"),
+    now: CLOCK, notes: "archive words", leadNotes: { en: NOTE_EN, pl: NOTE_PL } });
   const verbDoc = read(viaVerb.ec);
   check(!!verbDoc.notes && verbDoc.notes.en === NOTE_EN.trim() && verbDoc.notes.pl === NOTE_PL
         && V2.v2Problems(verbDoc).length === 0,
@@ -848,7 +848,7 @@ async function main(argv) {
      the shell now hands them, publishProject passes both to the publisher, whose signature verifies against the key; 7n's
      edition, published with neither, carries none. */
   const signVerbDir = lead("lead-verb-signed");
-  const viaSigned = await publishAt(Studio, signVerbDir, path.join(signVerbDir, "out"), { now: CLOCK,
+  const viaSigned = await Studio.publishProject(signVerbDir, { folder: path.join(signVerbDir, "out"), now: CLOCK,
     key: keyAt, passphrase: PASS });
   const verbSigned = read(viaSigned.ec);
   check(verbSigned.sig && verbSigned.sig.keyId === open.keyId && !verbDoc.sig

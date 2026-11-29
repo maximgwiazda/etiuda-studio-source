@@ -300,7 +300,7 @@ async function main() {
   const sealedHere = (await heldTeam(mirror, { key: keyAt })).team;
   await writeTeam(mirror, withChannel(sealedHere, { kind: "relay", rt, url: Relay.RELAY_URL }, { format: 1, kind: "etiuda-ring", keys: [] }),
     { key: keyAt, passphrase: PASS });
-  const pub1 = await Studio.publishProject(proj, { notes: "Edition one.", now: "2026-10-18T07:00:00.000Z",
+  const pub1 = await Studio.publishProject(proj, { folder: mirror, notes: "Edition one.", now: "2026-10-18T07:00:00.000Z",
     leadKey: keyAt, teamKeys: K.teamKeysOf(teamsFile, vault), key: keyAt, passphrase: PASS, ...(await licensedOpts()) });
   const st = world.transport("studio"), studioSaid = [];
   /* Two knobs for re7, idle until then: Studio's uploads held (its POSTs to the relay still answered), and its clock moved on. */
@@ -444,7 +444,7 @@ async function main() {
   K.keepTeamKey(teamsFile, vault, teamId, r2.team.epoch, Buffer.from(r2.teamKey));
   if (r2.removedDesk) K.markRemoved(teamsFile, teamId, r2.removedDesk, r2.removedAt, r2.team.epoch, r2.removedFiles);
   await Studio.addCard(proj, shelf, "Second opening", "Good evening from Lantern Quay.");
-  const pub3 = await Studio.publishProject(proj, { notes: "Edition three.", now: "2026-10-18T08:30:00.000Z",
+  const pub3 = await Studio.publishProject(proj, { folder: mirror, notes: "Edition three.", now: "2026-10-18T08:30:00.000Z",
     leadKey: keyAt, teamKeys: K.teamKeysOf(teamsFile, vault), key: keyAt, passphrase: PASS, ...(await licensedOpts()) });
   await sync();
   D.t.down = false;
@@ -538,7 +538,7 @@ async function answers() {
   const sealedHere = (await heldTeam(mirror, { key: keyAt })).team;
   await writeTeam(mirror, withChannel(sealedHere, { kind: "relay", rt, url: Relay.RELAY_URL }, { format: 1, kind: "etiuda-ring", keys: [] }),
     { key: keyAt, passphrase: PASS });
-  const pub1 = await Studio.publishProject(proj, { notes: "Edition one.", now: "2026-10-19T07:00:00.000Z",
+  const pub1 = await Studio.publishProject(proj, { folder: mirror, notes: "Edition one.", now: "2026-10-19T07:00:00.000Z",
     leadKey: keyAt, teamKeys: K.teamKeysOf(teamsFile, vault), key: keyAt, passphrase: PASS, ...(await licensedOpts()) });
   const st = world.transport("studio"), studioSaid = [];
   let skew = 0;

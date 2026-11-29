@@ -132,7 +132,6 @@ import { makeKeyFile } from "../src/sign.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 
-import { publishAt } from "./plain-publish.mjs";
 const SELF = fileURLToPath(import.meta.url);
 const NL = String.fromCharCode(10);
 const HERE = path.dirname(SELF);
@@ -1990,7 +1989,7 @@ async function main() {
         const c2 = (await Studio.addCard(fDir, sh, "Parcel lockers", "A parcel locker holds the lamp for 48 hours.")).card.id;
         await Studio.saveCard(fDir, c1, { title: { pl: "Okres zwrotu" }, body: { pl: "Lampę można zwrócić w ciągu 30 dni od dostawy." } });
         await Studio.saveCard(fDir, c2, { title: { pl: "Paczkomaty" }, body: { pl: "Paczkomat przechowuje lampę przez 48 godzin." } });
-        const pub = await publishAt(Studio, fDir, shareDir, { notes: "Ed 1", now: "2026-11-16T01:00:00.000Z", key: keyAt, passphrase: PASS, ...(await licensedOpts()) });
+        const pub = await Studio.publishProject(fDir, { folder: shareDir, notes: "Ed 1", now: "2026-11-16T01:00:00.000Z", key: keyAt, passphrase: PASS, ...(await licensedOpts()) });
         if (pub.refused) throw new Error("flag publish refused: " + JSON.stringify(pub));
         const eds = editionsIn(fDir);
         const ed1 = JSON.parse(fs.readFileSync(path.join(fDir, ARCHIVE, eds[eds.length - 1], CATALOG_IN_ARCHIVE), "utf8"));

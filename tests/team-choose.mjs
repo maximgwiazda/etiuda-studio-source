@@ -45,7 +45,6 @@ import * as Pub from "../src/publish.mjs";
 import * as Studio from "../src/studio.mjs";
 import { clearScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
-import { publishAt } from "./plain-publish.mjs";
 import { olderFolderTeam } from "./older-folder-team.mjs"; /* the folder team is made by the fixture, not by Studio (the folder team's removal) */
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -124,8 +123,8 @@ async function folderWorld(tag, o) {
   const sealed = await olderFolderTeam(A, { key: keyPath, passphrase: PASS, teamId, teamKeys });
   Store.chooseSealed(tf, teamId, true, share, sealed.written);
   const signed = { leadKey: keyPath, key: keyPath, passphrase: PASS, ...(await licensedOpts()) };
-  if (!(o && o.quietA)) await publishAt(Studio, A, share, Object.assign({ notes: "A one.", now: "2026-11-08T07:00:00.000Z", teamKeys }, signed));
-  await publishAt(Studio, B, own, Object.assign({ notes: "B one.", now: "2026-11-08T07:05:00.000Z", teamKeys: {} }, signed));
+  if (!(o && o.quietA)) await Studio.publishProject(A, Object.assign({ folder: share, notes: "A one.", now: "2026-11-08T07:00:00.000Z", teamKeys }, signed));
+  await Studio.publishProject(B, Object.assign({ folder: own, notes: "B one.", now: "2026-11-08T07:05:00.000Z", teamKeys: {} }, signed));
   const idOf = (dir) => String(Pub.readProject(dir).draft.id);
   return { ud, projects, keyPath, keyDoc, share, own, A, B, tf, teamId, teamKey, teamKeys, idA: idOf(A), idB: idOf(B) };
 }

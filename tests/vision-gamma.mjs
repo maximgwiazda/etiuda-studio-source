@@ -12,7 +12,6 @@ import { DRAFT_FILE, archivedCatalog, editionsIn } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 
-import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "vision-gamma");
@@ -330,7 +329,7 @@ async function main(argv) {
     c5[key] = (await S.addCard(dir5, s5a, title, body)).card.id;
   const share5 = path.join(SCRATCH, "share5");
   fs.mkdirSync(share5, { recursive: true });
-  await publishAt(S, dir5, share5, { notes: "first" });
+  await S.publishProject(dir5, { folder: share5, notes: "first" });
   /* An edition an older Studio published carries the mark it stamped; this one is put back the way that Studio wrote it. */
   const edition5 = editionsIn(dir5).slice(-1)[0], at5 = path.join(dir5, "archive", edition5, "catalog.ec");
   const older5 = JSON.parse(fs.readFileSync(at5, "utf8"));
@@ -398,7 +397,7 @@ async function main(argv) {
   await V.ACTS["chg-undo"](el({ "data-n": String(nOf(/Opening hours/)) }));
   check(byId(draftOf(dir5), c5.c).body.en === "We are open until six.", "g5h and undoing it puts back the edition's words");
 
-  await publishAt(S, dir5, share5, { notes: "second" });
+  await S.publishProject(dir5, { folder: share5, notes: "second" });
   Object.assign(V.S, { open: await wire(S.openProject(dir5)) });
   await V.chgLoad(); V.paint();
   check(/The draft is the same as rev\s2/.test(chg()) && V.S.open.changes === 0, "g5i a publish starts the list again");
@@ -445,7 +444,7 @@ async function main(argv) {
   const dir7 = (await S.newProject(root, "Rest", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }])).dir;
   const s7 = (await S.addTag(dir7, "shelf", { en: "Delivery", pl: "Dostawa" })).tag.id;
   await S.addCard(dir7, s7, "Parcel today", "The parcel goes today.");
-  await publishAt(S, dir7, share5, { notes: "first" });
+  await S.publishProject(dir7, { folder: share5, notes: "first" });
   const tags7 = JSON.stringify(draftOf(dir7).tags);
   const renamed7 = await S.renameTag(dir7, s7, { en: "Shipping", pl: "Wysyłka" });
   Object.assign(V.S, { open: await wire(S.openProject(dir7)), screen: "project", section: "changes", lang: "en", chgSel: null });

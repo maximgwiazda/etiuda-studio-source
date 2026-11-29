@@ -28,7 +28,6 @@ import { makeKeyFile } from "../src/sign.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 
-import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "desk-queue");
@@ -117,13 +116,13 @@ async function main(argv) {
   }
   for (let rev = 1; rev <= 4; rev++) {
     await S.saveCard(dir, ids.u, { body: { en: "The u answer, edition " + rev + "." } });
-    await publishAt(S, dir, SHARE, { notes: "Edition " + rev + ".", now: "2026-10-0" + rev + "T09:00:00.000Z" });
+    await S.publishProject(dir, { folder: SHARE, notes: "Edition " + rev + ".", now: "2026-10-0" + rev + "T09:00:00.000Z" });
   }
   const eds = editionsIn(dir);
   const rev4 = readJson(path.join(dir, ARCHIVE, eds[eds.length - 1], CATALOG_IN_ARCHIVE));
   /* Since rev 4 the lead changed z and published rev 5, and then changed w and did not publish. */
   await S.saveCard(dir, ids.z, { body: { en: "The z answer, as the lead rewrote it." } });
-  await publishAt(S, dir, SHARE, { notes: "Edition 5.", now: "2026-10-05T09:00:00.000Z" });
+  await S.publishProject(dir, { folder: SHARE, notes: "Edition 5.", now: "2026-10-05T09:00:00.000Z" });
   await S.saveCard(dir, ids.w, { body: { en: "The w answer, as the lead rewrote it today." } });
   const projectId = rev4.id;
   const deskDir = (desk) => path.join(SHARE, "desks", desk.id);
