@@ -513,7 +513,7 @@ async function running1618(rec) {
      build, so the installer's close signal reaches the same running copy. STUDIO_TEST_OFFSCREEN=1 keeps the window offscreen
      without closing immediately (unlike STUDIO_GATE=1). */
   const docs = path.join(LAB, "documents");
-  fs.mkdirSync(docs);
+  fs.mkdirSync(docs, { recursive: true }); /* ts-cycle, which runs before this leg now, makes the same folder in the lab */
   const args = ["--user-data-dir=" + path.join(process.env.APPDATA, T.packageName)];
   const env = Object.assign({}, process.env, { STUDIO_TEST_OFFSCREEN: "1", ETIUDA_TEST_DOCUMENTS: docs });
   delete env.STUDIO_PROJECTS;
@@ -607,19 +607,22 @@ const samePath = (a, b) => !!a && !!b && P.samePath(a, b);
 const keyName = (k) => k.split("\\")[0] + ":" + k.replace(/^.*\\/, "");
 /* The names the sample catalog is landed under (src/studio.mjs SAMPLE_NAMES, by the interface language of the person's account). */
 const SAMPLE_CATALOG_NAMES = ["Sample catalog", "Przykładowy katalog"];
-/** Whether a project folder is the sample catalog: its project.json's name is one of the names the sample is landed under. */
+/** Whether a project folder is the sample catalog. The seed names the FOLDER for the catalog (seedSample lands it under the file stem of
+    one of SAMPLE_CATALOG_NAMES) and writes no display name into project.json, so the folder's own name is what is read, with
+    project.json standing in it. */
 function isSampleCatalog(dir) {
-  try { const pj = JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8")); return SAMPLE_CATALOG_NAMES.indexOf(String(pj.displayName || pj.name || "")) > -1; } catch (e) { return false; }
+  return SAMPLE_CATALOG_NAMES.some((n) => n.toLowerCase() === path.basename(dir).toLowerCase()) && fs.existsSync(path.join(dir, "project.json"));
 }
-/** What a person's default catalogs folder holds: "absent", "empty", "the sample catalog" (exactly one project, the sample by its name),
-    or "N project(s)" for anything else. Staging folders of a landing in progress (.seeding-) are not catalogs. */
+/** What a person's default catalogs folder holds: "absent", "empty", "the sample catalog" (exactly one project folder, the sample by its
+    name), or "N project(s)" with the folder names found, for anything else. Staging folders of a landing in progress (.seeding-) are
+    not catalogs. */
 function catalogsSaid(dir) {
   if (!fs.existsSync(dir)) return "absent";
   let held = [];
   try { held = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".seeding-")); } catch (e) { return "unreadable"; }
   if (!held.length) return "empty";
   if (held.length === 1 && isSampleCatalog(path.join(dir, held[0].name))) return "the sample catalog";
-  return held.length + " project(s)";
+  return held.length + " project(s) (folders " + held.map((e) => JSON.stringify(e.name)).join(", ") + ")";
 }
 
 async function systemPush(rec) {
