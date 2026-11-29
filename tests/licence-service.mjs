@@ -373,7 +373,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 1402; /* fold 97: 1329 + 6 (Buy) + 42 (the service people mends) + 4 (PM15, PM16) + 21 (the relay door) */
+const EXPECTED = 1414; /* fold 97: 1329 + 6 (Buy) + 42 (the service people mends) + 4 (PM15, PM16) + 21 (the relay door); the code routes go: + 6 (CR1, CR2) + 6 (their plants) */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -1434,6 +1434,7 @@ async function legs(K, ck) {
     if (Qm.leadNameAddressBytes) Object.assign(each, { leadNameAddress: Qm.leadNameAddressBytes({ address: "x@y.z", lead: "l", t: 1 }),
       leadNamePerson: Qm.leadNamePersonBytes({ person: "p", lead: "l", t: 1 }), leadNameWithdraw: Qm.leadNameWithdrawBytes({ naming: "n", lead: "l", t: 1 }),
       leadConfirm: Qm.leadConfirmBytes({ naming: "n", person: "p", lead: "l", t: 1 }), inviteWithdrawHandle: Qm.inviteWithdrawHandleBytes({ invite: "i", lead: "l", t: 1 }) });
+    if (Qm.personAdmitPersonBytes) each.personAdmitPerson = Qm.personAdmitPersonBytes({ person: "p", lead: "l", t: 1 });
     ck(Object.entries(each).every(([name, b]) => Buffer.from(b).toString("utf8").startsWith(Qm.DOMAINS[name] + "\n")),
       "s15d every live route's signed bytes begin with its own line: " + Object.keys(each).join(" "));
     /* The retired routes' lines stay reserved (requests.mjs), so no signature over a live route's bytes is ever one for them. */
@@ -1514,8 +1515,8 @@ async function legs(K, ck) {
     ck(lead.pub === V.lead.pub && proof.pub === V.proof.pub && !!root && root.pub === V.root.pub && !!desk && desk.pub === V.desk.pub
       && !!service && service.pub === V.service.pub && !!V.certificate && V.certificate.sig.keyId === service.id, "s21a the vector's keys come from its seeds");
     const made = await vectorEntries(V, K.Q || RQ);
-    ck(V.entries.length === 38 && made.length === 38 && made.every((m, i) => m.text === V.entries[i].text && m.domain === V.entries[i].domain),
-      "s21b requests.mjs reproduces all thirty-eight signed bytes byte for byte, the vendor's admin/address (2026-11-22) among them, board 1017's five (a naming by address, from the licence's people, its"
+    ck(V.entries.length === 40 && made.length === 40 && made.every((m, i) => m.text === V.entries[i].text && m.domain === V.entries[i].domain),
+      "s21b requests.mjs reproduces all forty signed bytes byte for byte, the code routes' two replacements (an admission and a lead seat freed by pseudonym) among them, the vendor's admin/address (2026-11-22) among them, board 1017's five (a naming by address, from the licence's people, its"
       + " withdrawal, a confirmation, an invitation withdrawn by its handle) among them, the one act's nine (an ask, its status, its taking back, a refusal, a pass, an"
       + " invitation and its withdrawal, an Accept by an ask, a doors' set naming its teams) among them, stage H's renewal, list, lead free and organisation, the desk's own"
       + " sign-in, the admission by code, the seat certificate, the desk's sign-out, the lead's list of people, the withdrawal, the doors' set,"
@@ -2583,11 +2584,13 @@ async function legs(K, ck) {
     const coSeats = coList.body && Array.isArray(coList.body.seats) ? coList.body.seats : [];
     ck(refusedList.every(r => r.status === 404 && r.text === NO_SEAT) && forged.status === 403 && forged.body.reason === "signature"
       && coList.status === 200 && coList.body.counts === undefined && coSeats.length === 2
-      && coSeats.every(x => Object.keys(x).sort().join() === (x.you ? "code,team,you" : x.code === t.body.me ? "code,owner,you" : "code,you"))
+      /* MOVED for board 1017 (the code routes go): old, each row's keys code,team,you / code,owner,you / code,you; new, each with the person's
+         pseudonym on the licence beside its code (CR2a holds the pseudonym's value). */
+      && coSeats.every(x => Object.keys(x).sort().join() === (x.you ? "code,person,team,you" : x.code === t.body.me ? "code,owner,person,you" : "code,person,you"))
       && coSeats.some(x => x.code === t.body.me && x.you === false && x.owner === true) && JSON.stringify(Object.keys(coList.body).sort()) === '["desks","ok","seats"]'
       && coSeats.some(x => x.code === s1.body.me && x.you === true),
       "s64c seat/list is the owner's in full; another lead of the licence is answered the lead seats' codes, which is theirs and their own"
-      + " team's size alone (decision 29 (b)); a key a purchase key bound and a stranger are refused alike, and an unsigned ask as unsigned: "
+      + " team's size alone (decision 29 (b)), and (moved for board 1017) each seat's pseudonym on the licence beside its code; a key a purchase key bound and a stranger are refused alike, and an unsigned ask as unsigned: "
       + refusedList.map(r => r.status).concat(forged.status, coList.status).join(" ") + " " + coList.text.slice(0, 120));
     const other = newKey(), oc = await signin(w, other, MS, msToken(w, { tid: TENANT_B, sub: "s64-other" }));
     const refusedFree = [await freeSeat(w, k1, "lead", t.body.me), await freeSeat(w, ko, "lead", "0000000000000000"),
@@ -3496,6 +3499,93 @@ async function legs(K, ck) {
       && admitted(personHash(w, G, "s87-freed")) && K.core.LIMITS["person/withdraw"] && K.core.LIMITS["person/withdraw"].lead === K.core.LIMITS["person/admit"].lead,
       "s87f refused alike as a key with no seat, the admission kept: a stranger's key, a key a purchase key bound, a lead whose proof lapsed;"
       + " unsigned refused as such; rate limited as person/admit: " + refusals.concat(lapsed, unsigned).map(x => x.status).join(" "));
+  });
+
+  /* ---- THE CODE ROUTES GO (a lead is named by email address and no code shows on any screen; person/admit takes the pseudonym in a
+     new signed shape, built with the code routes' removal):
+     a lead admits by the pseudonym its lists give, the owner frees a lead seat by it, and another lead learns each lead seat by it. ------- */
+  const admitByPerson = (w, lead, person, o) => { const t = (o && o.t) || tq(w);
+    return w.call("person/admit", { person, lead: lead.pub, t, sig: ((o && o.signer) || lead).sign(RQ.personAdmitPersonBytes({ person, lead: lead.pub, t })) }); };
+  await leg("CR1", async () => {
+    const w = world(K), lead = newKey();
+    const own = await signin(w, lead, MS, msToken(w, { sub: "cr1-lead" }));
+    const lic = await attach(w, { tenant: TENANT_A, leadSeats: 3, seats: 9, order: "INV-CR1", owner: own.body.me });
+    await check_(w, lead, { t: w.clock.now + 1 });
+    /* Colleagues are seated by name alone here, so an admission is what seats one, and the owner's list names one who signed in. */
+    w.db.raw.prepare("UPDATE licences SET org_desks = 0 WHERE id = ?").run(lic.id);
+    const P = personHash(w, msIss(TENANT_A), "cr1-colleague"), pseud = personOn(w, lic.id, P);
+    const admitted = p => !!w.db.raw.prepare("SELECT 1 AS a FROM admits WHERE licence = ? AND org = ?").get(lic.id, "person:" + p);
+    hadTrial(w, P);
+    const d0 = await deskSignin(w, msToken(w, { sub: "cr1-colleague" }), { desk: "cr1-c" });
+    const listed = await listPeople(w, lead);
+    const onList = !!(listed.body && Array.isArray(listed.body.people) && listed.body.people.some(x => x.person === pseud));
+    const forged = await admitByPerson(w, lead, pseud, { signer: newKey() });
+    const forgedWrote = admitted(P);
+    const t = tq(w), body = { person: pseud, lead: lead.pub, t, sig: lead.sign(RQ.personAdmitPersonBytes({ person: pseud, lead: lead.pub, t })) };
+    const yes = await w.call("person/admit", body);
+    const replay = await w.call("person/admit", body);
+    const d1 = await deskSignin(w, msToken(w, { sub: "cr1-colleague" }), { renew: true, desk: "cr1-c", t: w.clock.now + 1 });
+    ck(d0.status === 200 && d0.body.certificate === null && onList && yes.status === 200
+      && JSON.stringify(yes.body) === JSON.stringify({ ok: true, admitted: pseud, person: pseud }) && admitted(P)
+      && !!w.db.raw.prepare("SELECT 1 AS a FROM admitted_by WHERE licence = ? AND person = ?").get(lic.id, P)
+      && d1.status === 200 && certHolds(d1.body.certificate) && d1.body.certificate.person === pseud,
+      "CR1a a lead admits a colleague by the pseudonym its list gave (person/admit {person, lead, t, sig}, signed over its own line): the"
+      + " admission by name is written and kept as this lead's, the answer names them by that pseudonym and carries no code, and their next"
+      + " sign-in is seated: " + [d0.status, d0.body.certificate === null, onList, yes.text.slice(0, 120), admitted(P), d1.status].join(" "));
+    ck(forged.status === 403 && forged.body.reason === "signature" && !forgedWrote && replay.status === 403 && replay.body.reason === "replayed",
+      "CR1b refused: the same request signed by another key, as unsigned, writing nothing; the good request sent again, as replayed: "
+      + [forged.status, forged.text, replay.status, replay.text].join(" "));
+    /* Nobody off the lists: a personal account that signed in on a desk and was admitted nowhere, a pseudonym of nobody, another licence's
+       pseudonym of a colleague, and a key holding no seat, all answered as a key with no seat, as a code nobody holds is. */
+    const G = "https://accounts.google.com", guest = personHash(w, G, "cr1-guest");
+    hadTrial(w, guest);
+    await deskSignin(w, googleToken(w, { sub: "cr1-guest" }), { desk: "cr1-g" });
+    const offList = [await admitByPerson(w, lead, personOn(w, lic.id, guest)), await admitByPerson(w, lead, "ab".repeat(32)),
+      await admitByPerson(w, lead, personOn(w, "other-licence", P)), await admitByPerson(w, newKey(), pseud)];
+    ck(offList.every(r => r.status === 404 && r.text === NO_SEAT) && !admitted(guest),
+      "CR1c a pseudonym of nobody on the licence's lists (a personal account admitted nowhere, a pseudonym of nobody, another licence's) and"
+      + " a key with no seat are refused alike as a key with no seat, nothing written: " + offList.map(r => r.status).join(" "));
+    /* Its shape: the pseudonym beside a code, a code where the pseudonym goes, and a request signed over the code's line are no admission. */
+    const t2 = tq(w), both = await w.call("person/admit", { person: pseud, code: "7K3MQ9TV2XRBHN4W", lead: lead.pub, t: t2,
+      sig: lead.sign(RQ.personAdmitPersonBytes({ person: pseud, lead: lead.pub, t: t2 })) });
+    const t3 = tq(w), asCode = await w.call("person/admit", { person: "7K3MQ9TV2XRBHN4W", lead: lead.pub, t: t3,
+      sig: lead.sign(RQ.personAdmitPersonBytes({ person: "7K3MQ9TV2XRBHN4W", lead: lead.pub, t: t3 })) });
+    const t4 = tq(w), crossed = await w.call("person/admit", { person: pseud, lead: lead.pub, t: t4, sig: lead.sign(RQ.personAdmitBytes({ code: pseud, lead: lead.pub, t: t4 })) });
+    ck(both.status === 400 && asCode.status === 400 && crossed.status === 403 && crossed.body.reason === "signature"
+      && RQ.DOMAINS.personAdmitPerson !== RQ.DOMAINS.personAdmit && RQ.DOMAINS.personAdmitPerson !== RQ.DOMAINS.personAdmitAsk,
+      "CR1d a pseudonym beside a code, and a code in the pseudonym's place, are malformed; a pseudonym signed over the code's line is refused as"
+      + " unsigned, the pseudonym's line its own: " + [both.status, asCode.status, crossed.status, crossed.text].join(" "));
+  });
+
+  await leg("CR2", async () => {
+    const w = world(K), ko = newKey(), po = personHash(w, msIss(TENANT_A), "cr2-owner");
+    const t = await signin(w, ko, MS, msToken(w, { sub: "cr2-owner" }));
+    const lic = await attach(w, { tenant: TENANT_A, leadSeats: 3, seats: 5, order: "INV-CR2", owner: t.body.me });
+    const k1 = newKey(), p1 = personHash(w, msIss(TENANT_A), "cr2-p1");
+    await signin(w, k1, MS, msToken(w, { sub: "cr2-p1" }));
+    await check_(w, ko, { t: w.clock.now + 1 });
+    const coList = await listSeats(w, k1);
+    const coSeats = coList.body && Array.isArray(coList.body.seats) ? coList.body.seats : [];
+    ck(coList.status === 200 && coSeats.length === 2 && coSeats.some(x => x.you === true && x.person === personOn(w, lic.id, p1))
+      && coSeats.some(x => x.owner === true && x.you === false && x.person === personOn(w, lic.id, po)),
+      "CR2a another lead's seat/list names each lead seat by the person's pseudonym on the licence too, the one their desks' certificates name,"
+      + " so its Studio keeps a co-lead without a code: " + coList.text.slice(0, 160));
+    const other = newKey();
+    await signin(w, other, MS, msToken(w, { tid: TENANT_B, sub: "cr2-other" }));
+    const pOther = personHash(w, msIss(TENANT_B), "cr2-other");
+    const refusedFree = [await freeSeat(w, k1, "lead", personOn(w, lic.id, po)), await freeSeat(w, ko, "lead", "ab".repeat(32)),
+      await freeSeat(w, ko, "lead", personOn(w, lic.id, pOther)), await freeSeat(w, other, "lead", personOn(w, lic.id, p1))];
+    const forged = await freeSeat(w, ko, "lead", personOn(w, lic.id, p1), { signer: k1 });
+    const keptBefore = seatOf(w, "lead", p1).proved_at > 0 && seatOf(w, "lead", po).proved_at > 0;
+    const f = await freeSeat(w, ko, "lead", personOn(w, lic.id, p1));
+    const after = await listSeats(w, ko);
+    const theirs = after.body && after.body.seats ? after.body.seats.find(x => x.person === personOn(w, lic.id, p1)) : null;
+    ck(refusedFree.every(r => r.status === 404 && r.text === NO_SEAT) && forged.status === 403 && forged.body.reason === "signature" && keptBefore
+      && f.status === 200 && f.body.freed === "lead" && f.body.seats.lead.held === 1 && !!theirs && theirs.proved === null && theirs.seen === null
+      && seatOf(w, "lead", p1).licence === lic.id && seatOf(w, "lead", pOther).proved_at > 0,
+      "CR2b the owner frees a lead seat by the pseudonym seat/list gave (seat/free kind lead), removing nothing; another lead, a pseudonym of"
+      + " nobody, another licence's person and another licence's owner are refused alike and a forged request as unsigned, nothing freed: "
+      + refusedFree.map(r => r.status).concat(forged.status, f.status).join(" "));
   });
 
   /* ---- decision 27 (Claude alpha's, 08:42): an admission is each lead's own, and the owner's removal of a co-lead frees the
@@ -5162,9 +5252,10 @@ async function legs(K, ck) {
     const ownerRow = (c.body && c.body.seats || []).find(x => x.code === own.body.me) || {};
     ck(c.status === 200 && mine.team === 1 && c.body.unnamed === undefined && c.body.orgDesks === undefined && c.body.counts === undefined
       && ownerRow.owner === true && JSON.stringify(c.body.desks) === JSON.stringify(l.body.counts.desk)
-      && (c.body.seats || []).every(x => x.you || Object.keys(x).sort().join() === (x.owner ? "code,owner,you" : "code,you")),
+      /* MOVED for board 1017 (the code routes go): old keys code,owner,you / code,you; new each with the seat's pseudonym on the licence. */
+      && (c.body.seats || []).every(x => x.you || Object.keys(x).sort().join() === (x.owner ? "code,owner,person,you" : "code,person,you")),
       "s116b a named lead's seat list carries its own team's size, the lead seats' codes with the owner's marked, and the desk seats in use,"
-      + " nothing else of the owner's: " + c.text.slice(0, 160));
+      + " nothing else of the owner's (moved for board 1017: and each seat's pseudonym on the licence): " + c.text.slice(0, 160));
     const namedRow = (l.body && l.body.seats || []).find(x => x.code === t1.body.me) || {};
     ck(namedRow.namedAt === new Date(w.clock.now).toISOString().slice(0, 10) && at(own.body.me).namedAt === undefined,
       "s116c the owner's list says the day each lead was named, the owner's own row none: " + JSON.stringify(namedRow));
@@ -5600,11 +5691,23 @@ async function legs(K, ck) {
       g.sig = { alg: g.sig.alg, keyId: g.sig.keyId, value: crypto.sign(null, W.RULES.grantBytes(g), SERVICEK.privateKey).toString("hex") };
       return m.slice(0, at) + JSON.stringify(body);
     };
-    const mine = raw.map(m => (okDesk(m) && m.endsWith(OFFER) ? m.slice(0, -OFFER.length) + "}" : m)).map(unStudio).map(unWords).map(unAct).map(unPaid).map(unNaming).map(unFreed);
+    /* AND THE CODE ROUTES GOING (board 1017): another lead's seat list names each seat by its pseudonym on the licence beside its code; taken
+       out exactly where every row carries one, and counted, so the rest of that answer is still compared byte for byte. */
+    let coLists = 0;
+    const coLeadLists = m => m.startsWith("seat/list 200 ") && m.indexOf('"unnamed":') < 0;
+    const unCoLead = m => {
+      if (!coLeadLists(m)) return m;
+      const body = JSON.parse(m.slice("seat/list 200 ".length));
+      if (!Array.isArray(body.seats) || !body.seats.every(x => /^[0-9a-f]{64}$/.test(String(x.person)))) return m;
+      coLists++;
+      for (const x of body.seats) delete x.person;
+      return "seat/list 200 " + JSON.stringify(body);
+    };
+    const mine = raw.map(m => (okDesk(m) && m.endsWith(OFFER) ? m.slice(0, -OFFER.length) + "}" : m)).map(unStudio).map(unWords).map(unAct).map(unPaid).map(unNaming).map(unFreed).map(unCoLead);
     const diff = mine.findIndex((m, i) => !theirs[i] || m !== theirs[i]);
     ck(mine.length === theirs.length && diff < 0 && mine.length >= 20 && okCount > 0 && carried === okCount && listed === raw.filter(lists).length && listed > 0 && named === raw.filter(asksOwner).length
       && seats > 0 && seats === raw.filter(seatedDesk).length && raw.filter(m => !seatedDesk(m) && m.indexOf('"seat":') >= 0).length === 0 && trialsN > 0
-      && paidN > 0 && paidN === fullN && namingLists === raw.filter(ownerLists).length && studioN > 0 && studioBad === 0,
+      && paidN > 0 && paidN === fullN && namingLists === raw.filter(ownerLists).length && studioN > 0 && studioBad === 0 && coLists === raw.filter(coLeadLists).length,
       "E6 an \"admit\" licence's answers, " + mine.length + " routes' worth over a whole team's life, are the base's (" + E6_BASE + ") byte for byte,"
       + " storeOffer apart, which " + carried + " of the " + okCount + " ok signin/desk answers carried, and the one act's fields of a lead's list"
       + " apart, which " + listed + " lists carried, names and addresses on R = " + listedRows + " rows, bare on B = " + bareRows + " rows, and the leads " + named + " sign-ins told to ask carried,"
@@ -5613,6 +5716,7 @@ async function legs(K, ck) {
       + ", and board 1017's fields of the owner's seat list apart, which " + namingLists + " of the " + raw.filter(ownerLists).length + " owner's lists carried"
       + ", and the Studio's own seat certificate apart (review xi), carried by " + studioN + " answers (" + studioBad + " not of its shape)"
       + ", and the freed list apart (engine 547dab28), carried by " + freedN + " grants"
+      + ", and a co-lead's seat list's pseudonyms apart (the code routes go), carried by " + coLists + " of the " + raw.filter(coLeadLists).length + " co-leads' lists"
       + (diff >= 0 ? ": first differs at " + diff + ": " + String(mine[diff]).slice(0, 160) + " | base: " + String(theirs[diff]).slice(0, 160) : ""));
   });
 
@@ -12834,6 +12938,10 @@ async function vectorEntries(V, Q) {
     { route: "lead/withdraw", domain: Q.DOMAINS.leadNameWithdraw, signer: "lead", text: text(Q.leadNameWithdrawBytes({ naming: "6a".repeat(16), lead, t })) },
     { route: "lead/confirm", domain: Q.DOMAINS.leadConfirm, signer: "lead", text: text(Q.leadConfirmBytes({ naming: "6a".repeat(16), person: "55".repeat(32), lead, t })) },
     { route: "invite/withdraw", domain: Q.DOMAINS.inviteWithdrawHandle, signer: "lead", text: text(Q.inviteWithdrawHandleBytes({ invite: "7b".repeat(16), lead, t })) },
+  ]).concat(!Q.personAdmitPersonBytes ? [] : [
+    /* Board 1017, the code routes gone: a lead admitting a person by the pseudonym its list gave, and the owner freeing a lead seat by it. */
+    { route: "person/admit", domain: Q.DOMAINS.personAdmitPerson, signer: "lead", text: text(Q.personAdmitPersonBytes({ person: "55".repeat(32), lead, t })) },
+    { route: "seat/free", domain: Q.DOMAINS.seatFree, signer: "lead", text: text(Q.seatFreeBytes({ kind: "lead", person: "55".repeat(32), lead, t })) },
   ]);
 }
 
@@ -13459,8 +13567,19 @@ const PLANTS = [
   /* A freed seat is not renewed: neither the read that answers "signin" nor the statement that would prove it. */
   { name: "renew-freed", reds: ["s60b"], subs: [["core.mjs", "if (!(seat.proved_at > 0)) return signinAgain(); /* plant:renew-freed-read */", ""],
     ["core.mjs", `if (opt.renew) gate += "AND EXISTS (SELECT 1 FROM seats WHERE kind = " + K + " AND person = " + P + " AND proved_at > 0) "; /* plant:renew-freed */`, ""]] },
-  { name: "list-owner", reds: ["s64c"], subs: [["core.mjs", "if (!mine.owner) return answer(200, { ok: true, seats: rows.results.filter(r => r.proved_at > 0).map(r => Object.assign({ code: r.code, you: r.person === mine.person },",
-    "if (false) return answer(200, { ok: true, seats: rows.results.filter(r => r.proved_at > 0).map(r => Object.assign({ code: r.code, you: r.person === mine.person }, /* plant:list-owner */"]] },
+  /* Moved for board 1017 (the code routes go): the non-owner's answer is a block of its own now; the plant still answers them as the owner. */
+  { name: "list-owner", reds: ["s64c"], subs: [["core.mjs", "if (!mine.owner) { /* plant:list-owner */", "if (false) {"]] },
+  /* The code routes go (board 1017): each guard of person/admit by pseudonym, of a lead seat freed by it, and of another lead's list naming it. */
+  { name: "admit-person-shape", reds: ["CR1d"], subs: [["core.mjs", " || !HEX64.test(String(b.person)) /* plant:admit-person-shape */", ""]] },
+  { name: "admit-person-bytes", reds: ["CR1a", "CR1d"], subs: [["core.mjs", "byPerson ? Q.personAdmitPersonBytes({ person: b.person, lead: b.lead, t: b.t }) /* plant:admit-person-bytes */",
+    "byPerson ? Q.personAdmitBytes({ code: b.person, lead: b.lead, t: b.t })"]] },
+  { name: "admit-person-on", reds: ["CR1c"], subs: [["core.mjs", "byPerson ? await onLicenceLists(c, mine.licence, b.person) /* plant:admit-person-on */",
+    "byPerson ? await c.db.prepare(\"SELECT person, provider FROM persons ORDER BY person LIMIT 1\").first()"]] },
+  { name: "free-lead-person", reds: ["CR2b"], subs: [["core.mjs", "if (await personOutOf(c.cfg, mine.licence, r.person) === b.person) { P = r.person; break; } /* plant:free-lead-person */",
+    "{ P = r.person; break; }"]] },
+  { name: "free-owner-person", reds: ["CR2b"], subs: [["core.mjs", `+ "AND person = ?1 AND licence = ?2 AND EXISTS (SELECT 1 FROM licences WHERE id = ?2 AND owner = ?3) RETURNING person") /* plant:free-owner-person */`,
+    `+ "AND person = ?1 AND licence = ?2 AND ?3 = ?3 RETURNING person")`]] },
+  { name: "list-colead-person", reds: ["CR2a", "s64c"], subs: [["core.mjs", " person: await personOutOf(c.cfg, mine.licence, r.person) /* plant:list-colead-person */,", ""]] },
   { name: "free-owner", reds: ["s64d"], subs: [["core.mjs", `+ "AND code = ?1 AND licence = ?2 AND EXISTS (SELECT 1 FROM licences WHERE id = ?2 AND owner = ?3) RETURNING person") /* plant:free-owner */`, `+ "AND code = ?1 AND licence = ?2 AND ?3 = ?3 RETURNING person")`]] },
   { name: "admin-root", reds: ["s66c"], subs: [["core.mjs", "if (!root) return refused(); /* plant:admin-root */", "if (!root) return answer(200, { ok: true, org: await orgKeyed(c.cfg.hmac, b.provider, b.org) });"]] },
   { name: "org-keyed", reds: ["s66a", "s66b"], subs: [["core.mjs", `const orgKeyed = (hmacKey, provider, value) => keyedHash(hmacKey, KEYED.org, String(provider) + "\\n" + String(value).toLowerCase()); /* plant:org-keyed */`, "const orgKeyed = (hmacKey, provider, value) => Q.orgHash(provider, value);"]] },
