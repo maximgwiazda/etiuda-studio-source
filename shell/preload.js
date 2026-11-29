@@ -233,7 +233,6 @@ contextBridge.exposeInMainWorld("STUDIO", {
   commitCards: (dir, ids) => ipcRenderer.invoke("studio:cards-commit", dir, ids),
   dismissMany: (dir, pairs) => ipcRenderer.invoke("studio:cards-not-promise", dir, pairs),
   changesSince: (dir) => ipcRenderer.invoke("studio:changes", dir),
-  changedSince: (dir) => ipcRenderer.invoke("studio:changed-since", dir),
   undoChange: (dir, n, spot) => ipcRenderer.invoke("studio:change-undo", dir, n, spot),
   csvPick: (title) => ipcRenderer.invoke("studio:csv-pick", title),
   exportCards: (dir, ids, folder) => ipcRenderer.invoke("studio:csv-export", dir, ids, folder),

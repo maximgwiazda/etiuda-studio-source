@@ -218,8 +218,8 @@ function fileElsewhere(f, doc) {
 }
 /* Whether the record `f` itself names a relay this build does not know. */
 const recordElsewhere = (f) => !!f && f.channel === "relay" && !!f.relay && !relayKnown(f.relay.url);
-/** Every edition of the followed team the mirror holds that counts, the newest of each catalog: [{catalog, rev, date, file, epoch,
- *  text}]. A file counts only as a sealed envelope for this team that opens with a kept key and whose catalog verifies under the
+/** Every edition of the followed team the mirror holds that counts, the newest of each catalog: [{catalog, rev, date, title, file,
+ *  epoch, text}], `title` the catalog's own ("" where it has none). A file counts only as a sealed envelope for this team that opens with a kept key and whose catalog verifies under the
  *  pinned lead or a key of the chain; a plain catalog, another team's envelope and anything signed by another key count for
  *  nothing. Empty where nothing is followed or its record does not open. */
 function followedEditions(teamsFile, vault) {
@@ -244,7 +244,8 @@ function followedEditions(teamsFile, vault) {
     signed = signers.some((k) => F.catalogSigValid(cat, k.public) === true); /* plant:962s7c-sig */
     if (!signed) continue;
     const prev = best.get(cat.id);
-    if (!prev || cat.rev > prev.rev) best.set(cat.id, { catalog: cat.id, rev: cat.rev, date: typeof cat.date === "string" ? cat.date : "", file: name, epoch: env.epoch, text });
+    if (!prev || cat.rev > prev.rev) best.set(cat.id, { catalog: cat.id, rev: cat.rev, date: typeof cat.date === "string" ? cat.date : "",
+      title: typeof cat.title === "string" ? cat.title : "", file: name, epoch: env.epoch, text });
   }
   return Array.from(best.values()).sort((a, b) => (a.catalog < b.catalog ? -1 : a.catalog > b.catalog ? 1 : 0));
 }
@@ -573,8 +574,10 @@ function followLapseOf(teamsFile, team) {
   return { step, until: st.lapse.until, readOnly: st.lapse.readOnly, swept: st.lapse.swept };
 }
 
-/** The followed team as a page may see it: {team, channel, leadName, state, catalogs: [{catalog, rev, date}],
- *  pending: [catalog id]}, and, where the relay has told a lapse, lapse {step, until, readOnly, swept} as a desk shows it, and
+/** The followed team as a page may see it: {team, channel, leadName, state, catalogs: [{catalog, rev, date, title}],
+ *  pending: [catalog id]}, and, where the state is not-reached, `cause`: "unread" where the sealed record does not open on this
+ *  computer (followingOf's `unopened`), "unverified" where it opens and the team file did not judge, or no lead is known; and,
+ *  where the relay has told a lapse, lapse {step, until, readOnly, swept} as a desk shows it, and
  *  elsewhere: true where the team names a relay this build does not know (fileElsewhere).
  *  Or null. `catalogs` are the editions the mirror holds; `pending` the catalog ids the team file lists with no edition
  *  yet, so a Studio can say it is waiting. No key, no secret and no roster. A lapse does not change the record's state:
@@ -591,8 +594,13 @@ function followView(teamsFile, vault) {
     if (typeof catalogId === "string" && catalogId && !held.has(catalogId) && pending.indexOf(catalogId) < 0) pending.push(catalogId);
   }
   const view = { team: f.team, channel: f.channel, leadName: f.leadName, state: f.state,
-    catalogs: editions.map((e) => ({ catalog: e.catalog, rev: e.rev, date: e.date })),
+    catalogs: editions.map((e) => ({ catalog: e.catalog, rev: e.rev, date: e.date, title: e.title })), /* plant:cz-title */
     pending };
+  /* NOT REACHED HAS TWO CAUSES, which a page words apart: the record itself does not open here, so nothing of the team can be
+     read (leaving and joining again is the way on), or it opens and what the team sent did not verify under the lead known here. */
+  let cause = "";
+  cause = f.state !== "not-reached" ? "" : f.unopened === true ? "unread" : "unverified"; /* plant:cz-cause */
+  if (cause) view.cause = cause;
   const lapse = f.channel === "relay" ? followLapseOf(teamsFile, f.team) : null;
   if (lapse) view.lapse = lapse;
   /* True while the record, or the team's genuine file, names a relay this build does not know: the row says that the team is not

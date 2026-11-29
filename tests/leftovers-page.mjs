@@ -90,9 +90,8 @@ const inBar = band.slice(barAt, barEnd);
 check(barAt > 0 && (inBar.match(/data-act="to-project"/g) || []).length === 7 && !/to-projects|new-tab/.test(inBar)
     && band.indexOf('data-act="to-projects"') < barAt && band.indexOf('data-act="new-tab"') > barEnd,
   "T9 the seven project tabs are the strip; Projects stands before it and + after it, outside it");
-check((band.match(/class="rev"/g) || []).length === 7 && /data-dir="C:\\p\\Faktury"[^>]*>(?:<svg[^]*?<[/]svg>)?<span class="nm" title="Faktury i płatności, rev 6">Faktury i płatności<\/span><span class="rev">rev\u00a06<\/span>/.test(band),
-  "T10 the band shows a revision on every tab, selected or not (board 1019 (11); was on the open tab only); the name's own hover carries name and revision"
-  + " (tests/tab-name-first.mjs tnf2; was a name with no title, so a cut name's hover lost the revision): " + (band.match(/<span class="rev">[^<]*<\/span>/g) || []).join(" "));
+check((band.match(/class="rev"/g) || []).length === 7 && /data-dir="C:\\p\\Faktury"[^>]*>(?:<svg[^]*?<[/]svg>)?<span class="nm">Faktury i płatności<\/span><span class="rev">rev\u00a06<\/span>/.test(band),
+  "T10 the band shows a revision on every tab, selected or not (board 1019 (11); was on the open tab only): " + (band.match(/<span class="rev">[^<]*<\/span>/g) || []).join(" "));
 const btn = /<button[^>]*id="btnTabs"[^>]*>/.exec(band);
 check(!!btn && /data-act="tab-list"/.test(btn[0]) && /aria-haspopup="menu"/.test(btn[0]) && /title="Show every open catalog"/.test(btn[0])
     && /aria-label="Show every open catalog"/.test(btn[0])

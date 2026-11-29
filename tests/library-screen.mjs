@@ -5,16 +5,26 @@
  * Headless Chrome on ui/index.html and ui/app.js, with a stub window.STUDIO holding six invented catalogs.
  * What the eye sees, and what the hand does:
  *   l1 the rail's head shows two rows, Overview and Library with the count of catalogs, and no filter rows; clicking each shows its screen
- *   l2 Overview shows the four counts, the Connections map, at most four Opened recently cards and the dashed card with the count; no table. A card's click opens that catalog; the dashed card's click shows the Library
+ *   l2 Overview's head counts the catalogs, the canvas and the shelf draw a card for every catalog, and there is no table. A
+ *      card's name opens that catalog; past twelve on the shelf, the shelf's last card says how many more and shows the Library
+ *      (MOVED when the canvas took the Overview. Was: "Overview shows the four counts, the Connections map, at most four Opened
+ *      recently cards and the dashed card with the count; no table. A card's click opens that catalog; the dashed card's click
+ *      shows the Library"; the map and the four recents are gone with the feature)
  *   l3 the Library shows the filters with their counts and no Put away; each filter leaves exactly the rows it names; the search field finds a catalog by name on both screens
  *   l4 at window widths 900, 1280, 1500, 1700, 2000 and 2560: the Library's table is exactly as wide as its box, every row's Open, the only button in its row, ends inside the box, and Languages and Last edited are shown only where the table's box is 1500 px or wider; the Overview shows no horizontal scrollbar either
  *   l5 a row's click and its Open each open that catalog; Shift+F10 on the row opens the menu the row's right-click opens, with the same items, and no put-away item
  *   l6 each cell says what its catalog holds
  *   l8 at 1280 and 2000 each filter is one line with no glyph, no cell wraps, and Open ends at the pane's right edge (before 2026-11-29: "Open and the dots end at the pane's right edge")
- *   l9 at 2000 the rail's three home rows carry a glyph, and the Opened recently cards are equal columns across the row
- *   l10 in Polish, at every width from 900 to 2560, the dashed card is never alone on a row as a card: the last equal column on
- *       the cards' row with its words on one line, or a one-line strip across the row under them
- *   l11 in Polish the Published cell and a recent card say "wersja 4"
+ *   l9 at 2000 the rail's three home rows carry a glyph, and at 2000, 1500, 1280 and 1000 the canvas stands at the widths of its
+ *      breakpoint, the gap the wires cross and the teams' column fixed and the catalogs' column taking the rest; the shelf's cards
+ *      are equal columns (MOVED with the canvas. Was: "at 2000 the rail's three home rows carry a glyph, and the Opened recently
+ *      cards are equal columns across the row")
+ *   l10 in Polish, at every width from 900 to 2560, the shelf's card that leads to the Library is a cell of the shelf like the
+ *       others, as wide as they are, its words on one line and whole (MOVED with the canvas. Was: "in Polish, at every width from
+ *       900 to 2560, the dashed card is never alone on a row as a card: the last equal column on the cards' row with its words on
+ *       one line, or a one-line strip across the row under them")
+ *   l11 in Polish the Published cell and a catalog's card on the Overview say "wersja 4" (MOVED with the canvas. Was: "in Polish
+ *       the Published cell and a recent card say "wersja 4"")
  *   l12 in Polish, light and dark, Draft and Checks carry the state dot before their words; Reaches and Published none
  *   l13 the Menu key and Shift+F10, on the focused row and on its Open button, open its menu with the hand on its first item
  * l7 is tests/connections-field.mjs, run beside this file.
@@ -64,6 +74,9 @@ const CATALOGS = [
   { id: "fenders", name: "Fenders", dir: "C:/studio/fenders", rev: 6, counts: { cards: 4 }, langs: ["en"], changes: 1, checks: 0, opened: "2026-11-01T10:00:00.000Z", edited: EDITED },
   { id: "lanterns", name: "Lanterns", dir: "C:/studio/lanterns", rev: 0, counts: { cards: 2 }, langs: ["pl"], changes: 0, checks: 0, opened: null, edited: null },
 ];
+/* Twelve more, closed and on no team, so that the shelf has more than its twelve and its last card leads to the Library. */
+const MANY = CATALOGS.concat(Array.from({ length: 12 }, (_, i) => ({ id: "mooring" + i, name: "Mooring post " + (i + 1),
+  dir: "C:/studio/mooring" + i, rev: 1, counts: { cards: 3 }, langs: ["en"], changes: 0, checks: 0, opened: null, edited: EDITED })));
 const TEAMS = [{
   id: "North quay",
   projects: [{ id: "harbour", dir: "C:/studio/harbour", name: "" }],
@@ -71,7 +84,7 @@ const TEAMS = [{
   teammates: [{ id: "ada", name: "Ada", admitted: true }],
 }];
 
-async function boot(browser, width, lang) {
+async function boot(browser, width, lang, catalogs, teams) {
   const page = await browser.newPage();
   await page.setViewport({ width, height: 900 });
   await page.evaluateOnNewDocument((catalogs, teams, lang) => {
@@ -89,7 +102,7 @@ async function boot(browser, width, lang) {
       onRelayLapse: () => {},
       onRelaySyncNote: () => {},
     };
-  }, CATALOGS, TEAMS, lang || "");
+  }, catalogs || CATALOGS, teams || TEAMS, lang || "");
   const url = "file:///" + HTML_FILE.replace(/\\/g, "/");
   await page.goto(url, { waitUntil: "load" });
   await page.waitForSelector("#main .projects", { timeout: 5000 });
@@ -137,47 +150,56 @@ async function main() {
     check(onLibrary === "Library" && onOverview === "Overview",
       "l1 clicking each row shows its screen", { onLibrary, onOverview });
 
+    /* l2, moved with the canvas: the head's number, read where the launch gate reads it, and a card for every catalog. The
+       Connections map and the four Opened recently cards are gone with the feature, so their halves of the old claim are not read. */
     const ov = await page.evaluate(() => {
       const main = document.querySelector("#main");
-      const text = main ? main.innerText : "";
-      const cards = Array.from(main.querySelectorAll("button")).map((b) => b.innerText.replace(/\s+/g, " ").trim());
-      const recent = cards.filter((t) => /cards|rev |not yet/.test(t));
-      const dashed = cards.find((t) => /All catalogs in the Library/.test(t)) || "";
+      const total = main.querySelector('.projects [data-total="catalogs"]');
+      const cards = Array.from(main.querySelectorAll("[data-catalog]")).map((c) => c.innerText.replace(/\s+/g, " ").trim());
       return {
-        title: (main.querySelector("h1") || {}).textContent || "",
-        counts: /6/.test(text) && /catalogs/.test(text),
-        connections: /Connections/.test(text),
-        table: !!main.querySelector("table"),
-        recent,
-        dashed,
         h1: (main.querySelector("h1") || {}).textContent || "",
+        total: total ? total.textContent.trim() : null,
+        table: !!main.querySelector("table"),
+        cards,
       };
     });
-    const named = (name) => ov.recent.some((t) => t.indexOf(name) >= 0);
-    check(ov.h1 === "Overview" && ov.counts && ov.connections && !ov.table
-      && ov.recent.length === 4 && ov.recent.length <= 4
-      && !named("Fenders") && named("Harbour lamps")
-      && /All catalogs in the Library:\s*6/.test(ov.dashed),
-      "l2 Overview shows the four counts, the Connections map, at most four Opened recently cards and the dashed card, and no table",
-      { recent: ov.recent, dashed: ov.dashed, table: ov.table });
+    const named = (name) => ov.cards.some((t) => t.indexOf(name) >= 0);
+    check(ov.h1 === "Overview" && ov.total === "6" && !ov.table && ov.cards.length === 6
+      && ["Harbour lamps", "Quay ropes", "Pier signs", "Bollards", "Fenders", "Lanterns"].every(named),
+      "l2 Overview's head counts 6 catalogs, the canvas and the shelf draw a card for each of the six, and there is no table (MOVED. Was: \"Overview shows the four counts, the Connections map, at most four Opened recently cards and the dashed card, and no table\")",
+      ov);
 
     const openedBefore = await page.evaluate(() => window.__opened.slice());
     await page.evaluate(() => {
-      const b = Array.from(document.querySelectorAll("#main button")).find((x) => /Harbour lamps/.test(x.innerText));
-      if (b) b.click();
+      const card = Array.from(document.querySelectorAll("#main [data-catalog]")).find((x) => /Harbour lamps/.test(x.innerText));
+      const name = card && card.querySelector('[data-act="open"]');
+      if (name) name.click();
     });
-    await page.waitForFunction(() => window.__opened.length > 0);
+    await page.waitForFunction(() => window.__opened.length > 0, { timeout: 3000 }).catch(() => {});
     const openedCard = await page.evaluate(() => window.__opened.slice());
-    await page.evaluate(() => {
-      const b = Array.from(document.querySelectorAll("#main button")).find((x) => /All catalogs in the Library/.test(x.innerText));
-      if (b) b.click();
+    /* The shelf holds twelve; with eighteen catalogs, one on a team, five stand past it and its last card says so. */
+    const many = await boot(browser, 1400, "", MANY);
+    const more = await many.evaluate(() => {
+      const shelf = document.querySelector("#main .cshelf");
+      const kids = shelf ? Array.from(shelf.children) : [];
+      const last = kids[kids.length - 1];
+      return { cards: kids.filter((k) => k.hasAttribute("data-catalog")).length, last: last ? last.innerText.replace(/\s+/g, " ").trim() : "",
+        lastIsCatalog: !!last && last.hasAttribute("data-catalog") };
     });
-    await page.waitForFunction(() => /Library/.test((document.querySelector("#main h1") || {}).textContent || ""));
-    const afterDash = await page.evaluate(() => (document.querySelector("#main h1") || {}).textContent);
+    await many.evaluate(() => {
+      const shelf = document.querySelector("#main .cshelf"), last = shelf && shelf.lastElementChild;
+      if (last) last.click();
+    });
+    await many.waitForFunction(() => /Library/.test((document.querySelector("#main h1") || {}).textContent || ""), { timeout: 3000 }).catch(() => {});
+    const afterMore = await many.evaluate(() => (document.querySelector("#main h1") || {}).textContent);
+    await many.close();
     check(openedCard.length === openedBefore.length + 1 && openedCard[openedCard.length - 1] === "C:/studio/harbour"
-      && afterDash === "Library",
-      "l2 a card opens that catalog and the dashed card shows the Library",
-      { openedCard, afterDash });
+      && more.cards === 12 && !more.lastIsCatalog && /\b5\b/.test(more.last) && /Library/.test(more.last) && afterMore === "Library",
+      "l2 a card's name opens that catalog, and past twelve on the shelf its last card says how many more and shows the Library (MOVED. Was: \"a card opens that catalog and the dashed card shows the Library\")",
+      { openedBefore, openedCard, more, afterMore });
+    /* the next claims start on the Library, where the dashed card used to leave the hand */
+    await pressHome("library");
+    await page.waitForFunction(() => /Library/.test((document.querySelector("#main h1") || {}).textContent || ""));
 
     const filters = await page.evaluate(() => {
       const bar = document.querySelector("#main");
@@ -237,7 +259,8 @@ async function main() {
     const foundLib = await rowNames();
     await pressHome("overview");
     await page.waitForFunction(() => /Overview/.test((document.querySelector("#main h1") || {}).textContent || ""));
-    const foundOv = await page.evaluate(() => Array.from(document.querySelectorAll("#main button"))
+    /* the Overview's catalog cards since the canvas (they were buttons before) */
+    const foundOv = await page.evaluate(() => Array.from(document.querySelectorAll("#main [data-catalog]"))
       .map((b) => b.innerText.replace(/\s+/g, " ").trim()).filter((t) => /Fenders|Harbour lamps|Quay ropes/.test(t)));
     check(foundLib.length === 1 && foundLib[0] === "Fenders" && foundOv.length === 1 && /Fenders/.test(foundOv[0]),
       "l3 the search field finds a catalog by name on both screens", { foundLib, foundOv });
@@ -249,7 +272,7 @@ async function main() {
     await page.waitForFunction(() => {
       const onLibrary = /Library/.test((document.querySelector("#main h1") || {}).textContent || "");
       const rows = document.querySelectorAll("#main tr").length;
-      const cards = Array.from(document.querySelectorAll("#main button")).filter((b) => /Harbour lamps|Quay ropes|Pier signs|Bollards/.test(b.innerText)).length;
+      const cards = Array.from(document.querySelectorAll("#main [data-catalog]")).filter((b) => /Harbour lamps|Quay ropes|Pier signs|Bollards/.test(b.innerText)).length;
       return onLibrary ? rows >= 5 : cards >= 4;
     });
 
@@ -396,22 +419,32 @@ async function main() {
     }
     check(l8.every((x) => x.pills === 4 && !x.pillsBad.length && !x.wrapped.length && x.maxGap <= 16),
       "l8 at 1280 and 2000 each filter is one line with no glyph, no cell wraps, and Open ends at the pane's right edge", l8);
-    await page.setViewport({ width: 2000, height: 900 });
-    await pressHome("overview");
-    await page.waitForFunction(() => /Overview/.test((document.querySelector("#main h1") || {}).textContent || ""));
-    await new Promise((r) => setTimeout(r, 120));
-    const l9 = await page.evaluate(() => {
-      const rows = Array.from(document.querySelectorAll('#rail [data-act="home"]')).map((a) => !!a.querySelector("svg"));
-      const box = document.querySelector("#main .lw-recent");
-      const cards = box ? Array.from(box.children).map((c) => c.getBoundingClientRect()) : [];
-      const b = box ? box.getBoundingClientRect() : null;
-      const widths = cards.map((r) => Math.round(r.width));
-      const oneRow = cards.every((r) => Math.abs(r.top - cards[0].top) < 2);
-      return { rows, n: cards.length, widths, oneRow, reach: b && cards.length ? Math.round(b.right - cards[cards.length - 1].right) : null };
-    });
-    check(l9.rows.length === 3 && l9.rows.every(Boolean) && l9.n === 5 && l9.oneRow
-      && Math.max(...l9.widths) - Math.min(...l9.widths) <= 2 && l9.reach !== null && l9.reach <= 2,
-      "l9 at 2000 the home rail's Team, Overview and Library rows carry a glyph, and the five Opened recently cards are equal columns across the row", l9);
+    /* l9, moved with the canvas (handoff, section 7): the rail's glyphs as before, then the canvas's grid at each breakpoint, read
+       from its laid-out columns. A second team that carries nothing makes the canvas the many-catalogs kind; with one catalog and
+       one team it is the few kind, whose grid section 3 sets apart. Was: "the five Opened recently cards are equal columns". */
+    const GRID = { 2000: [160, 460], 1500: [120, 380], 1280: [84, 340], 1000: [56, 264] };
+    const wide = await boot(browser, 2000, "", CATALOGS, TEAMS.concat([{ id: "South quay", projects: [], catalogs: [], teammates: [] }]));
+    const l9rows = await wide.evaluate(() => Array.from(document.querySelectorAll('#rail [data-act="home"]')).map((a) => !!a.querySelector("svg")));
+    const l9 = [];
+    for (const w of Object.keys(GRID).map(Number).sort((x, y) => y - x)) {
+      await wide.setViewport({ width: w, height: 900 });
+      await new Promise((r) => setTimeout(r, 150));
+      l9.push(await wide.evaluate((w, want) => {
+        const cv = document.querySelector("#main .canvas");
+        if (!cv) return { w, ok: false, why: "no canvas" };
+        const cols = getComputedStyle(cv).gridTemplateColumns.split(" ").map((x) => Math.round(parseFloat(x)));
+        const shelf = Array.from(document.querySelectorAll("#main .cshelf > *")).map((c) => c.getBoundingClientRect());
+        const widths = shelf.map((r) => Math.round(r.width));
+        const rest = cols.length === 3 ? Math.abs(cols[0] + cols[1] + cols[2] - cv.clientWidth) <= 2 : false;
+        return { w, few: cv.classList.contains("few"), cols, want, rest, shelf: widths.length,
+          ok: !cv.classList.contains("few") && cols.length === 3 && cols[1] === want[0] && cols[2] === want[1] && rest && cols[0] > 0
+            && widths.length === 5 && Math.max(...widths) - Math.min(...widths) <= 2 };
+      }, w, GRID[w]));
+    }
+    await wide.close();
+    check(l9rows.length === 3 && l9rows.every(Boolean) && l9.every((x) => x.ok),
+      "l9 at 2000 the home rail's Team, Overview and Library rows carry a glyph, and at 2000, 1500, 1280 and 1000 the canvas's wire gap and teams' column are 160 and 460, 120 and 380, 84 and 340, 56 and 264, the catalogs' column taking the rest, and the shelf's cards are equal columns (MOVED. Was: \"... and the five Opened recently cards are equal columns across the row\")",
+      { rows: l9rows, l9 });
 
     /* l13 (the test architect's keyboard pass, 2026-11-11, then: "the three dots pressed by Enter put the hand on the
        menu's first item"; since 2026-11-29 the three dots are gone): the Menu key and Shift+F10, on the focused row and on
@@ -449,40 +482,41 @@ async function main() {
       await pl.waitForFunction((h1) => ((document.querySelector("#main h1") || {}).textContent || "") === h1, {}, h1);
       await new Promise((r) => setTimeout(r, 120));
     };
-    /* l10: the dashed card is never an orphan card. Either it is the last of equal columns on the cards' own row, its
-       words on one line, or it is one line across the whole row under the cards. */
+    /* l10, moved with the canvas: the shelf's last card, the one that leads to the Library, is a cell of the shelf's grid like
+       the catalogs' cards, as wide as they are, its words on one line and whole. Was: "the dashed card is never alone on a row as
+       a card: the last equal column on the cards' row with its words on one line, or a one-line strip across the row under them". */
+    const plMany = await boot(browser, 1280, "pl", MANY);
     const l10 = [];
     for (const w of [900, 1100, 1280, 1500, 1700, 2000, 2560]) {
-      await pl.setViewport({ width: w, height: 900 });
-      await plHome("overview", "Przegląd");
-      l10.push(await pl.evaluate((w) => {
-        const box = document.querySelector("#main .lw-recent");
+      await plMany.setViewport({ width: w, height: 900 });
+      await new Promise((r) => setTimeout(r, 150));
+      l10.push(await plMany.evaluate((w) => {
+        const box = document.querySelector("#main .cshelf");
         const all = box ? Array.from(box.children) : [];
-        const more = all.find((b) => b.classList.contains("more"));
+        const more = all.find((b) => !b.hasAttribute("data-catalog"));
         const cards = all.filter((b) => b !== more).map((b) => b.getBoundingClientRect());
-        if (!more || !cards.length) return { w, ok: false, why: "no cards" };
-        const m = more.getBoundingClientRect(), bx = box.getBoundingClientRect(), b = more.querySelector("b");
+        if (!more || !cards.length) return { w, ok: false, why: "no card leading to the Library" };
+        const m = more.getBoundingClientRect(), b = more.querySelector("b");
         const r = document.createRange(); r.selectNodeContents(b);
         const lineRs = Array.from(r.getClientRects()).filter((x) => x.width > 0);
         const oneLine = lineRs.length > 0 && Math.max(...lineRs.map((x) => x.bottom)) - Math.min(...lineRs.map((x) => x.top)) < 1.6 * lineRs[0].height;
-        const sameRow = Math.abs(m.top - cards[cards.length - 1].top) < 2;
         const widths = cards.map((c) => c.width).concat(m.width);
         const equal = Math.max(...widths) - Math.min(...widths) <= 2;
-        const strip = Math.abs(m.left - bx.left) <= 1 && Math.abs(m.right - bx.right) <= 1 && m.top >= Math.max(...cards.map((c) => c.bottom)) - 1
-          && m.height <= 48;
+        const lefts = new Set(cards.map((c) => Math.round(c.left)));
+        const inColumn = lefts.has(Math.round(m.left));
         const fits = b.scrollWidth <= b.clientWidth + 1;
-        return { w, sameRow, equal, strip, oneLine, fits, height: Math.round(m.height), width: Math.round(m.width), box: Math.round(bx.width),
-          ok: oneLine && fits && ((sameRow && equal) || strip) };
+        return { w, words: b.textContent, equal, inColumn, oneLine, fits, width: Math.round(m.width), ok: oneLine && fits && equal && inColumn };
       }, w));
     }
+    await plMany.close();
     check(l10.every((x) => x.ok),
-      "l10 in Polish at 900, 1100, 1280, 1500, 1700, 2000 and 2560 the dashed card is never alone on a row as a card: it is the last equal column on the cards' row with its words on one line, or a one-line strip across the row under them", l10);
+      "l10 in Polish at 900, 1100, 1280, 1500, 1700, 2000 and 2560 the shelf's card that leads to the Library stands in the shelf's columns, as wide as the catalogs' cards, its words on one line and whole (MOVED. Was: \"the dashed card is never alone on a row as a card: it is the last equal column on the cards' row with its words on one line, or a one-line strip across the row under them\")", l10);
 
     /* l11 (the copywriter, 2026-11-11): the revision says its word in Polish, in the Library's Published cell and on a card. */
     await pl.setViewport({ width: 1280, height: 900 });
     await plHome("overview", "Przegląd");
     const l11card = await pl.evaluate(() => {
-      const b = Array.from(document.querySelectorAll("#main .lw-rc")).find((x) => /Harbour lamps/.test(x.innerText));
+      const b = Array.from(document.querySelectorAll("#main [data-catalog]")).find((x) => /Harbour lamps/.test(x.innerText));
       return b ? b.innerText.replace(/\s+/g, " ").trim() : "";
     });
     await plHome("library", "Biblioteka");
@@ -493,7 +527,7 @@ async function main() {
       return tr ? { cell: tr.children[7].innerText.replace(/\s+/g, " ").trim(), head: heads[7] } : { cell: "(no row)" };
     });
     check(/^wersja\s4$/.test(l11cell.cell) && /\bwersja\s4\b/.test(l11card),
-      "l11 in Polish the Library's Published cell and the Opened recently card say \"wersja 4\", not a bare number", { l11cell, l11card });
+      "l11 in Polish the Library's Published cell and the catalog's card on the Overview say \"wersja 4\", not a bare number (MOVED. Was: \"... and the Opened recently card say ...\")", { l11cell, l11card });
 
     /* l12 (the designer's 3b): a 7 px round dot 8 px before the words of Draft and Checks, centred on the line, green where
        all is published or clear and amber where something waits; the words keep the ink colour; no dot in Reaches or

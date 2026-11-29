@@ -5,7 +5,9 @@
  *     node tests/tab-icons.mjs
  *
  * Node only, on the page stand-in: the band's markup. What the eye sees at 1440 (the fit) is the window's.
- *   tic1 the home tab (Overview, Team or Library) wears the house, before its name
+ *   tic1 the home tab (Overview, Team or Library) wears the places glyph, the four tiles, before its name (moved 2026-11-29: the
+ *        canvas folds the places into the Overview, whose tab takes their glyph, as the owner asked on 26 November; was: "the home
+ *        tab (Overview, Team or Library) wears the house, before its name")
  *   tic2 every catalog tab wears the book, before its name
  *   tic3 the Settings tab wears the gear and the Maintenance tab the wrench, which is not the gear
  *   tic4 the glyph sits at the tab's own size, 15 px, and 6 px from the name
@@ -38,7 +40,9 @@ const cats = band.split('data-act="to-project"').slice(1).map((s) => s.slice(0, 
 const set = tab(/<span[^>]*data-v="settings"[\s\S]*?<span class="nm">/);
 const mnt = tab(/<span[^>]*data-v="maintenance"[\s\S]*?<span class="nm">/);
 const g = (n) => ICONS.html(n);
-check(home.indexOf(g("home")) > 0 && home.indexOf(g("home")) < home.indexOf("Overview"), "tic1 the home tab wears the house before its name");
+/* the tab's title says its name and chord too, before the glyph, so the name read is the one after it */
+check(home.indexOf(g("places")) > 0 && home.indexOf(g("places")) < home.lastIndexOf("Overview") && home.indexOf(g("home")) < 0,
+  "tic1 the home tab wears the places glyph before its name, and not the house");
 check(cats.length === 3 && cats.every((c) => c.indexOf(g("catalog")) >= 0 && c.indexOf(g("catalog")) < c.indexOf('class="nm"')),
   "tic2 each of the three catalog tabs wears the book before its name");
 check(set.indexOf(g("settings")) > 0 && mnt.indexOf(g("maintenance")) > 0 && g("maintenance") !== g("settings") && mnt.indexOf(g("settings")) < 0,

@@ -22,8 +22,7 @@
  *        cover asked for one tab is never answered for another that lands under it; on the tab on screen an opening,
  *        the refresh and a refusal land, and a refusal or a refused Seal answered after the band moved on is dropped
  *  ot9  a tag, language or card cover belongs to the tab it was opened in: another project or the list hides it with what was
- *        typed kept, its tab shows it again, and its answer, in flight or refused while away, is for its own project; the
- *        tag's is the category window in the editors' host since board 1018 G, held to the same sentences
+ *        typed kept, its tab shows it again, and its answer, in flight or refused while away, is for its own project
  *  ot11 a tab dragged a quarter into another takes its place, catalogs' and screen tabs alike, and the release switches
  *        nothing; the order is what is kept and what the next launch opens; a press, or one that slips under 5 px, is a
  *        click; a cross still closes; the + and the cross are drawings on one grid at one stroke (board 982, 16 and 17)
@@ -766,15 +765,8 @@ async function main(argv) {
   const N = nineA.P, napi = nineA.home.sandbox.STUDIO;
   const FOX = await S.newProject(root, "Foxtrot project", L), HOT = await S.newProject(root, "Hotel project", L);
   const KINDS = {
-    /* MOVED. Was: the cover's one field #newTag and its press do-tag-new. Now the category window's name field in
-       the first language, #tw-text-en, and its press tw-create; what is typed is staged in the window, which the tab keeps with the
-       cover, so typeInto sends the keystroke to the page's input listener as a person's would. */
-    /* MOVED AGAIN (board 1018, G). Was: the window stood in the cover, so "the cover" was S.cover "tag", its text the field
-       #tw-text-en, its press the cover's solid button and its cancel cover-close. Now it is the category window in the editors'
-       host: "up" is that window standing on the tab on screen, its text what the window is drawn with (the category's name field is
-       #tw-name-en, ids being the window's own), its press the window's solid button and its cancel the window's X. */
-    tag: { open: "tag-new", answer: "tw-create", verb: "addTag", ids: ["tw-name-en"], host: true,
-      typed: { "tw-name-en": "Cover shelf" }, seen: (d) => (d.draft.tags || []).some((t) => JSON.stringify(t).indexOf("Cover shelf") >= 0) },
+    tag: { open: "tag-new", answer: "do-tag-new", verb: "addTag", ids: ["newTag"],
+      typed: { newTag: "Cover shelf" }, seen: (d) => (d.draft.tags || []).some((t) => JSON.stringify(t).indexOf("Cover shelf") >= 0) },
     lang: { open: "lang-new", answer: "do-lang-new", verb: "addLang", ids: ["newLang", "newLangName"],
       typed: { newLang: "de", newLangName: "Cover-Deutsch" }, seen: (d) => JSON.stringify(d.draft.langs).indexOf("Cover-Deutsch") >= 0 },
     card: { open: "card-new", answer: "do-card-new", verb: "addCard", ids: ["newCard", "newCardBody", "newCardCatName"],
@@ -800,29 +792,10 @@ async function main(argv) {
   };
   withFields(nineA); withVerbs(nineA);
   await nineA.boot(null);
-  const typeInto = (pg, k) => {
-    Object.keys(KINDS[k].typed).forEach((id) => {
-      const node = pg.home.node("#" + id);
-      node.value = KINDS[k].typed[id];
-      if (k === "tag") {    /* the window's own field: staged by the page's input listener */
-        node.attrs["data-tw"] = "text"; node.attrs["data-l"] = "en";
-        pg.home.doc.heard.filter((x) => x.type === "input").forEach((x) => x.fn({ target: node }));
-      }
-    });
-  };
-  /** The category window of the tab on screen, or null. */
-  const hostWin = (pg) => { const e = pg.P.__get("edsUp")() ? pg.P.__get("edsHere")() : null; return e && e.win.category ? e.win.category : null; };
-  /* A window's text is what it is drawn with, and where it was not drawn again since the typing (its own tab pressed under it,
-     where the field itself still holds it), what it holds staged. */
-  /** What is up on the tab on screen: its cover, else "tag" where the category window stands. */
-  const upOf = (pg) => pg.P.S.cover || (hostWin(pg) ? "tag" : null);
-  const winHtml = (pg) => pg.home.node("#edw-category").innerHTML;
-  const valueIn = (html, id) => ((new RegExp('id="' + id + '"[^>]*value="([^"]*)"').exec(html) || [])[1] || "");
-  const typedNow = (pg, k) => JSON.stringify(KINDS[k].ids.map((id) => (KINDS[k].host ? valueIn(winHtml(pg), id) || (hostWin(pg) ? hostWin(pg).staged.text.en : "") : pg.home.node("#" + id).value)));
+  const typeInto = (pg, k) => { Object.keys(KINDS[k].typed).forEach((id) => { pg.home.node("#" + id).value = KINDS[k].typed[id]; }); };
+  const typedNow = (pg, k) => JSON.stringify(KINDS[k].ids.map((id) => pg.home.node("#" + id).value));
   const typedWas = (k) => JSON.stringify(KINDS[k].ids.map((id) => KINDS[k].typed[id]));
-  const solid = (pg) => (/class="btn solid" data-act="([^"]+)"/.exec(pg.P.S.cover ? pg.home.node("#dlg").innerHTML : hostWin(pg) ? winHtml(pg) : "") || [])[1] || null;
-  /** Cancel: the cover's, or the window's X. */
-  const closeUp = (pg) => (pg.P.S.cover ? pg.P.ACTS["cover-close"]() : hostWin(pg) ? pg.P.ACTS["ed-x"]({ getAttribute: (a) => (a === "data-k" ? "category" : null) }) : null);
+  const solid = (pg) => (/class="btn solid" data-act="([^"]+)"/.exec(pg.home.node("#dlg").innerHTML) || [])[1] || null;
   const diskOf = async (d) => JSON.parse(JSON.stringify(await S.openProject(d)));
   const nineOn = () => (N.S.screen === "project" ? path.basename(N.S.open.dir) : "list");
   /* what the page holds for the project on screen, to see that nothing of another's lands in it */
@@ -835,18 +808,18 @@ async function main(argv) {
     const K = KINDS[k];
     await nineA.press("to-project", FOX.dir);
     N.ACTS[K.open](); typeInto(nineA, k);
-    const asked = upOf(nineA), hotBefore = JSON.stringify((await diskOf(HOT.dir)).draft);
+    const asked = N.S.cover, hotBefore = JSON.stringify((await diskOf(HOT.dir)).draft);
     await nineA.press("to-project", HOT.dir);
-    const act = upOf(nineA) ? solid(nineA) : null;                        /* what an answer on this tab would press */
+    const act = N.S.cover ? solid(nineA) : null;                        /* what an answer on this tab would press */
     if (act && N.ACTS[act]) await N.ACTS[act]();
     await sleep(40);
     const hotAfter = JSON.stringify((await diskOf(HOT.dir)).draft);
-    hidden.push({ k, asked, on: nineOn(), cover: upOf(nineA), painted: nineA.home.node("#dlg").innerHTML === "", pressed: act, hotUntouched: hotBefore === hotAfter });
+    hidden.push({ k, asked, on: nineOn(), cover: N.S.cover, painted: nineA.home.node("#dlg").innerHTML === "", pressed: act, hotUntouched: hotBefore === hotAfter });
     await nineA.press("to-project", FOX.dir);
-    const shown = { cover: upOf(nineA), typed: typedNow(nineA, k) === typedWas(k), button: solid(nineA) };
+    const shown = { cover: N.S.cover, typed: typedNow(nineA, k) === typedWas(k), button: solid(nineA) };
     if (shown.button && N.ACTS[shown.button]) await N.ACTS[shown.button]();
     await sleep(60);
-    back.push(Object.assign(shown, { k, closed: upOf(nineA) === null, foxHas: K.seen(await diskOf(FOX.dir)), hotHas: K.seen(await diskOf(HOT.dir)),
+    back.push(Object.assign(shown, { k, closed: N.S.cover === null, foxHas: K.seen(await diskOf(FOX.dir)), hotHas: K.seen(await diskOf(HOT.dir)),
       foxPage: K.seen({ draft: N.S.open.draft }) }));
   }
   check(hidden.every((h) => h.asked === h.k && h.on === "Hotel project" && h.cover === null && h.painted && !h.pressed && h.hotUntouched),
@@ -873,10 +846,10 @@ async function main(argv) {
     const hotHeld = hotDraft();
     gate.open(); await answering; await sleep(80);
     napi[held] = verb;
-    const onHot = { cover: upOf(nineA), held: hotDraft() === hotHeld, err: N.S.err || null };
+    const onHot = { cover: N.S.cover, held: hotDraft() === hotHeld, err: N.S.err || null };
     await nineA.press("to-project", FOX2.dir);
     late.push(Object.assign(onHot, { k, gated: held, wasThere: seenBefore, foxHas: K.seen(await diskOf(FOX2.dir)), hotHas: K.seen(await diskOf(HOT.dir)),
-      coverBack: upOf(nineA) }));
+      coverBack: N.S.cover }));
   }
   check(late.every((l) => !l.wasThere && l.cover === null && l.held && !l.err && l.foxHas && !l.hotHas && l.coverBack === null),
     "ot9c an answer in flight when another tab lands is its own project's: the tab on screen takes nothing of it, the project has it"
@@ -887,16 +860,16 @@ async function main(argv) {
   await nineA.press("to-project", FOX.dir);
   N.ACTS["tag-new"](); typeInto(nineA, "tag");
   napi.addTag = async () => { await refuseGate9.shut; return { error: "the share refused the tag", said: null, disk: true }; };
-  const refusing9 = N.ACTS["tw-create"](); await sleep(30);
+  const refusing9 = N.ACTS["do-tag-new"](); await sleep(30);
   await nineA.press("to-project", HOT.dir);
   refuseGate9.open(); await refusing9; await sleep(60);
   napi.addTag = verbTag;
   const errOnHot = N.S.err;
   await nineA.press("to-project", FOX.dir);
-  check(!errOnHot && upOf(nineA) === "tag" && /share refused/.test(String(N.S.err)) && typedNow(nineA, "tag") === typedWas("tag"),
+  check(!errOnHot && N.S.cover === "tag" && /share refused/.test(String(N.S.err)) && typedNow(nineA, "tag") === typedWas("tag"),
     "ot9d a refusal that arrives while its tab is away puts no sentence on the tab on screen, and its own tab shows the cover on"
-    + " return with the sentence and the text: " + JSON.stringify({ onHot: errOnHot || null, cover: upOf(nineA), err: N.S.err }));
-  closeUp(nineA);
+    + " return with the sentence and the text: " + JSON.stringify({ onHot: errOnHot || null, cover: N.S.cover, err: N.S.err }));
+  N.ACTS["cover-close"]();
 
   /* e: CONTROL, one project: a cover answers as before, and its own tab pressed under it leaves it as it is */
   const solo = pageOver(root, "en");
@@ -909,11 +882,11 @@ async function main(argv) {
     const K = KINDS[k];
     solo.P.ACTS[K.open](); typeInto(solo, k);
     await solo.press("to-project", SOLO.dir);                           /* its own tab */
-    const stays = { cover: upOf(solo), typed: typedNow(solo, k) === typedWas(k) };
+    const stays = { cover: solo.P.S.cover, typed: typedNow(solo, k) === typedWas(k) };
     const btn = solid(solo);
     if (btn && solo.P.ACTS[btn]) await solo.P.ACTS[btn]();
     await sleep(60);
-    soloK.push(Object.assign(stays, { k, closed: upOf(solo) === null, there: K.seen(await diskOf(SOLO.dir)) }));
+    soloK.push(Object.assign(stays, { k, closed: solo.P.S.cover === null, there: K.seen(await diskOf(SOLO.dir)) }));
   }
   check(soloK.every((c) => c.cover === c.k && c.typed && c.closed && c.there),
     "ot9e CONTROL: in one project a cover is answered as before, and pressing its own tab leaves it up with its text: " + JSON.stringify(soloK));
@@ -924,13 +897,13 @@ async function main(argv) {
     await nineA.press("to-project", FOX.dir);
     N.ACTS[KINDS[k].open](); typeInto(nineA, k);
     await nineA.press("to-projects");
-    const onList = { screen: N.S.screen, cover: upOf(nineA) };
+    const onList = { screen: N.S.screen, cover: N.S.cover };
     await nineA.press("to-project", FOX.dir);
-    const shown = { cover: upOf(nineA), typed: typedNow(nineA, k) === typedWas(k) };
-    closeUp(nineA);
+    const shown = { cover: N.S.cover, typed: typedNow(nineA, k) === typedWas(k) };
+    N.ACTS["cover-close"]();
     await nineA.press("to-project", HOT.dir);
     await nineA.press("to-project", FOX.dir);
-    listed.push({ k, list: onList, shown, cancelledBack: upOf(nineA) });
+    listed.push({ k, list: onList, shown, cancelledBack: N.S.cover });
   }
   check(listed.every((l) => l.list.screen === "projects" && l.list.cover === null && l.shown.cover === l.k && l.shown.typed && l.cancelledBack === null),
     "ot9f the list hides a cover as another project does, its tab shows it again with its text, and a cancelled cover is not shown"
@@ -938,26 +911,20 @@ async function main(argv) {
 
   /* g: a cover of the same kind on each of two tabs keeps its own text, and text typed after its tab has come back is not
      put over by a repaint of the cover */
-  /* MOVED (board 1018, G). Was: the text set on the cover's field node and read back from it, the cover's repaint putting it
-     back by id. Now the window's own field is typed through the page's input listener and read back from what the window is drawn
-     with; a repaint of the page leaves the window under the hand undrawn while its staged text holds the later typing. */
-  const typeName = (v) => { const f = nineA.home.node("#tw-name-en"); f.value = v; f.attrs["data-tw"] = "text"; f.attrs["data-l"] = "en";
-    nineA.home.doc.heard.filter((x) => x.type === "input").forEach((x) => x.fn({ target: f })); };
   await nineA.press("to-project", FOX.dir);
-  N.ACTS["tag-new"](); typeName("Fox text");
+  N.ACTS["tag-new"](); nineA.home.node("#newTag").value = "Fox text";
   await nineA.press("to-project", HOT.dir);
-  N.ACTS["tag-new"](); typeName("Hot text");
+  N.ACTS["tag-new"](); nineA.home.node("#newTag").value = "Hot text";
   await nineA.press("to-project", FOX.dir);
-  const foxText = valueIn(winHtml(nineA), "tw-name-en");
-  typeName("Fox text, and more");
-  const drawnBefore = winHtml(nineA);
+  const foxText = nineA.home.node("#newTag").value;
+  nineA.home.node("#newTag").value = "Fox text, and more";
   N.paint();
-  const repainted = winHtml(nineA) === drawnBefore && hostWin(nineA) && hostWin(nineA).staged.text.en === "Fox text, and more" ? "Fox text, and more" : "";
+  const repainted = nineA.home.node("#newTag").value;
   await nineA.press("to-project", HOT.dir);
-  const hotText = valueIn(winHtml(nineA), "tw-name-en"), hotCover = upOf(nineA);
-  closeUp(nineA);
+  const hotText = nineA.home.node("#newTag").value, hotCover = N.S.cover;
+  N.ACTS["cover-close"]();
   await nineA.press("to-project", FOX.dir);
-  closeUp(nineA);
+  N.ACTS["cover-close"]();
   check(foxText === "Fox text" && repainted === "Fox text, and more" && hotText === "Hot text" && hotCover === "tag",
     "ot9g a cover of the same kind on two tabs keeps each one's own text, and what is typed after a tab comes back survives a"
     + " repaint of the cover: " + JSON.stringify({ foxText, repainted, hotText, hotCover }));

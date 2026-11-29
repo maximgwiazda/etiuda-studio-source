@@ -897,10 +897,6 @@ function catLooks() {
   const offered = {
     icons: icons.CAT_ICON_KEYS.slice(),
     hues: cycle.map((n) => ({ slot: n, name: icons.E_HUE_NAMES[n] || String(n) })),
-    /* THE DRAWING OF EACH ICON KEY, as the inner markup of the desk's 20 by 20 box (catIconInner), for the category window's grid
-       the page cannot draw a key it only has the name of. Every key the engine can draw, a retired one
-       included, so a category that still wears one shows it in the grid as the desk's does. */
-    drawn: Object.keys(icons.CAT_ICONS).reduce((m, k) => { m[k] = icons.catIconInner(k); return m; }, {}), /* plant:twb-drawn */
   };
   return { lookOf, offered, from: "src/modules/icons.js" };
 }
