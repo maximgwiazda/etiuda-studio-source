@@ -870,7 +870,7 @@ await leg("si13", async () => {
   /* The first sign-in's own request with the picture asked (signInFlow askPicture; tests/account-picture.mjs ap4). */
   const mqPic = new URL((await C.authorizeRequest(MS, 54321, open.public, undefined, "", true)).url).searchParams;
   const clientText = fs.readFileSync(path.join(ROOT, "src", "licence-client.mjs"), "utf8");
-  /* MOVED FOR THE ACCOUNT'S PICTURE. Was: "the first sign-in asks Microsoft for openid profile email offline_access and Google for openid
+  /* MOVED FOR THE ACCOUNT'S PICTURE. Old: "the first sign-in asks Microsoft for openid profile email offline_access and Google for openid
      email profile with no consent page forced; a renewal asks Microsoft openid profile email offline_access and Google nothing". New: the
      first sign-in asks Microsoft for those and User.Read after them, for the account's picture (off the managed path, and not while a
      refusal of it is remembered); the provider's table, Google's scopes and every renewal are as before. */
@@ -1422,7 +1422,7 @@ await leg("si27", async () => {
 });
 
 /* ---- si28, nothing from the provider in any page text ---------------------------------------------------------------------- */
-/* MOVED FOR THE ACCOUNT'S PICTURE. Was: "nothing from the provider is shown: a token carrying a name and addresses goes to the
+/* MOVED FOR THE ACCOUNT'S PICTURE. Old sentence: "nothing from the provider is shown: a token carrying a name and addresses goes to the
    licence service as the token, and the flow, what is kept, the shell's answer to the page and every place the page draws the sign-in hold
    none of them, only the provider's name". New: the account's full name and picture are shown, kept under their own fields (signinName,
    accountName, picture; tests/account-picture.mjs ap8, ap9, ap12); the addresses (email, username) are kept and shown nowhere, and a
@@ -3755,7 +3755,7 @@ await leg("si81", async () => {
       const back = await getWhole(redirect + "/?" + reply(q.get("state") || ""));
       let page = await getWhole(redirect + String(back.headers.location || "/none"));
       /* Moved for the account's picture (tests/account-picture.mjs ap5): Microsoft's first request asks User.Read, so the
-         organisation's refusal of it sends the same window on, once, without it; refused again, it lands as before. Was: the
+         organisation's refusal of it sends the same window on, once, without it; refused again, it lands as before. Old: the
          refusal landed at once. New: the loopback's own path answers 303 to Microsoft's page once more, whose refusal lands. */
       let onward = 0;
       if (page.status === 303 && /^https:\/\/login\.microsoftonline\.com\//.test(String(page.headers.location || ""))) {
@@ -3774,8 +3774,8 @@ await leg("si81", async () => {
   const parts = { planted: once, refused: ok(runs.refused, "appfail", "signin-no-licence"), cancelled: ok(runs.cancelled, "cancelled", "signin-cancelled"),
     org: ok(runs.org, "org", "signin-org") && runs.org.onward === 1 && runs.refused.onward === 0 && runs.cancelled.onward === 0,
     /* Moved for the account's picture: old, the taken sign-in's handler was one line, land then return v; new, it lands the seat first,
-       then waits a bounded while for the account's picture, then returns v; the refusal's landing is the same line as before; the window between them is now up to 900 characters (was 600) for the line that drops the last account's picture. */
-    seat: /\}, \(\) => kept, provider\.id\)\.then\(async \(v\) => \{\s*land\(v && v\.by === "admin" \? "back" : "seat"\);[\s\S]{0,900}?return Object\.assign\(v, \{ picture: pictureNow\(readServiceState\(\)\) \}\);\s*\}, \(err\) => \{ land\(signInLanding\(flowed, managedHere\(\)\)\); throw err; \}\)/.test(mainText) };
+       then waits a bounded while for the account's picture, then returns v; the refusal's landing is the same line as before. */
+    seat: /\}, \(\) => kept, provider\.id\)\.then\(async \(v\) => \{\s*land\(v && v\.by === "admin" \? "back" : "seat"\);[\s\S]{0,600}?return Object\.assign\(v, \{ picture: pictureNow\(readServiceState\(\)\) \}\);\s*\}, \(err\) => \{ land\(signInLanding\(flowed, managedHere\(\)\)\); throw err; \}\)/.test(mainText) };
   check(Object.values(parts).every(Boolean),
     "si81 the shell's press lands the loopback with how the sign-in ended: the service's refusal could-not-finish, the person's Cancel and the organisation's"
     + " refusal at the provider each their own page, under the page's policy, after a 303 to the loopback's own path; a sign-in taken lands the seat: "

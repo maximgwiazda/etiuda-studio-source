@@ -163,7 +163,7 @@ async function ordinaryHolds(K) {
     code: () => json(200, { token_type: "Bearer", id_token: idToken(MS, { nonce: f0.nonce() }), refresh_token: "rt-1", access_token: "graph-opaque" }),
     service: () => SEATED,
   });
-  /* Moved for the account's picture. Was: the authorize address is today's, scope openid profile email offline_access. New: today's with
+  /* Moved for the account's picture. Old: the authorize address is today's, scope openid profile email offline_access. New: today's with
      User.Read after those scopes, as every unmanaged Microsoft first sign-in now asks; no service scope, as before. */
   const today = await todaysAuthorize(MS, undefined, true);
   const sent = f.rec.asks[0] ? JSON.parse(f.rec.asks[0].body) : {};
@@ -200,7 +200,7 @@ async function personalHolds(K) {
     { provider: "google", signinAccess: true });
   const noAccess = (rec) => rec.asks.every((a) => !("accessToken" in JSON.parse(a.body)));
   return {
-    /* Moved for the account's picture. Was: scope "openid profile email offline_access". New: the same with User.Read after it, and no
+    /* Moved for the account's picture. Old: scope "openid profile email offline_access". New: the same with User.Read after it, and no
        service scope, as before. */
     personalAddress: personal.rec.opened.length === 1 && !asksScope(personal.rec.opened[0]) && new URL(personal.rec.opened[0]).searchParams.get("scope") === "openid profile email offline_access User.Read",
     personalRequest: personal.r.answer.ok === true && noAccess(personal.rec) && personal.r.access === undefined,

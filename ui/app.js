@@ -762,7 +762,7 @@
    *  rewrites in place. A screen tab holds no work and is never kept (keepTabs), so all it needs is how many catalogs stand
    *  before it; that count survives a rename, and tabsDrop keeps it when a catalog before it closes. */
   function bandTabs() {
-    const cats = S.tabs.map((t) => ({ kind: "catalog", key: t.dir, dir: t.dir, name: t.name, rev: t.rev | 0 }));
+    const cats = S.tabs.map((t) => ({ kind: "catalog", key: t.dir, dir: t.dir, name: t.name, rev: t.rev | 0, id: t.id || "" }));
     const slot = (id) => (S.screenAt[id] == null ? cats.length : Math.min(cats.length, Math.max(0, S.screenAt[id] | 0)));
     const out = [];
     for (let i = 0; i <= cats.length; i++) {
@@ -10684,13 +10684,28 @@
     onScreen("projects");
     const u = S.unopened || { dir: "", name: "", err: null };
     const gone = !!(u.err && typeof u.err === "object" && String(u.err.frame || "").indexOf("{DIR} holds no catalog") === 0);
+    /* THE SECOND ACT NEEDS THE CATALOG'S ID, which its tab remembers since it was last open: a folder is taken only where it holds that
+       catalog. A tab kept before tabs kept the id is offered the first act alone, and the paragraph says only what is offered. */
+    const id = unopenedId();
     const said = gone
-      ? T("To open {NAME}, Studio needs its folder, which is no longer at {FOLDER} or is on a drive not connected now. Once the drive is connected, the catalog opens here again. If the folder was moved, choose where it is now with Change catalogs folder: the catalog opens from there, and Studio keeps its catalogs there from then on. A catalog that is gone for good can be closed with Close catalog.", { NAME: u.name, FOLDER: u.dir })
+      ? (id
+        ? T("To open {NAME}, Studio needs its folder, which is no longer at {FOLDER}. If it is on a drive not connected now, nothing needs doing: the catalog opens here again once the drive is back. If this one catalog's folder was moved, Point to this catalog's folder shows Studio where it is now, and the catalog opens as itself, with its team and links. If the whole catalogs folder was moved, or its drive letter changed, Change catalogs folder tells Studio where to look for all its catalogs. A catalog that is gone for good can be closed with Close catalog.", { NAME: u.name, FOLDER: u.dir })
+        : T("To open {NAME}, Studio needs its folder, which is no longer at {FOLDER}. If it is on a drive not connected now, nothing needs doing: the catalog opens here again once the drive is back. If the whole catalogs folder was moved, or its drive letter changed, Change catalogs folder tells Studio where to look for all its catalogs. A catalog that is gone for good can be closed with Close catalog.", { NAME: u.name, FOLDER: u.dir }))
       : saidText(u.err) || T("that folder did not open");
+    /* A refusal of the second act is said here and the screen stays as it was: nothing was changed. */
+    const point = u.point ? '<div class="sec-box hard" data-point-said style="margin-top:12px">' + esc(saidText(u.point)) + "</div>" : "";
     $("#main").innerHTML = '<div class="pad"><h1>' + esc(u.name) + "</h1>"
-      + '<div class="dashed" data-unopened="' + esc(u.dir) + '">' + esc(said) + "</div>"
-      + '<div class="row2" style="margin-top:14px"><button class="btn" data-act="pick-root">' + I("open-project")
+      + '<div class="dashed" data-unopened="' + esc(u.dir) + '">' + esc(said) + "</div>" + point
+      + '<div class="row2" style="margin-top:14px">'
+      + (id ? '<button class="btn" data-act="point-catalog">' + I("open-project") + esc(T("Point to this catalog's folder…")) + "</button>" : "") /* plant:point-offered */
+      + '<button class="btn" data-act="pick-root">' + I("folder")
       + esc(T("Change catalogs folder…")) + "</button></div></div>"; /* plant:moved-label */
+  }
+  /** The id the unopened tab remembers, or "". */
+  function unopenedId() {
+    const u = S.unopened;
+    const tab = u ? S.tabs.find((t) => t.dir === u.dir) : null;
+    return tab && typeof tab.id === "string" ? tab.id : "";
   }
 
   function paintMain() {
@@ -15461,7 +15476,7 @@
         + p.declared.map((d) => '<span class="n">' + esc(d.n + NB + d.what) + "</span>").join("")
         + "</div>"
       : "";
-    return "<h2>" + esc(T("A catalog file from an earlier Etiuda")) + "</h2>"
+    return "<h2>" + esc(T("A catalog file")) + "</h2>"
       + '<div class="body"><p class="lede">' + esc(T("It becomes a catalog here, ready to edit and publish.")) + "</p>"
       + '<div class="kv"><span class="k">' + esc(T("The file")) + "</span>"
       + '<span class="v">' + esc(p.base) + "</span>"
@@ -18544,7 +18559,7 @@
         edBind();
       }
     }
-    const tab = { dir: r.dir, name: r.name, rev: r.project.rev | 0 };
+    const tab = { dir: r.dir, name: r.name, rev: r.project.rev | 0, id: String((r.project && r.project.id) || (at >= 0 && S.tabs[at].id) || "") };
     const openIn = S.prefs && (S.prefs.openCatalog === "this" || S.prefs.openIn === "this") ? "this" : "new";
     if (at < 0) {
       if (openIn === "this" && frontIdx >= 0) S.tabs[frontIdx] = tab;
@@ -18631,7 +18646,7 @@
        that catalog is still open, so the next launch opens where the person was working. */
     const kept = bandTabs().filter((b) => b.kind === "catalog"); /* plant:sx-keep */
     const from = onScreenTab() ? S.screenFrom[S.screen] : "";
-    const v = { open: kept.map((b) => ({ dir: b.dir, name: b.name, rev: b.rev | 0 })).concat(tabsAway),
+    const v = { open: kept.map((b) => Object.assign({ dir: b.dir, name: b.name, rev: b.rev | 0 }, b.id ? { id: b.id } : {})).concat(tabsAway),
       on: S.screen === "project" && S.open ? S.open.dir : from && S.tabs.some((t) => t.dir === from) ? from : "" };
     const said = JSON.stringify(v);
     if (said === tabsSaid) return;
@@ -18652,7 +18667,7 @@
     const listed = new Map(S.projects.map((p) => [p.dir, p]));
     S.tabs = (k.open || []).map((t) => {
       const p = listed.get(t.dir);
-      return { dir: t.dir, name: p ? p.name : t.name, rev: (p ? p.rev : t.rev) | 0 };
+      return { dir: t.dir, name: p ? p.name : t.name, rev: (p ? p.rev : t.rev) | 0, id: String(t.id || (p && p.id) || "") };
     });
     tabsAway = (k.away || []).slice();
     tabsHeld = true;
@@ -21037,6 +21052,30 @@
       } else if (r && r.error) S.err = errOf(r);
       paint();
       return false;
+    },
+    /* POINT TO THIS CATALOG'S FOLDER, from the screen of a tab that will not open. The shell asks for the folder and takes it only where it
+       holds this catalog, by the id the tab remembers (studio:point-catalog); a refusal is said on the screen and changes nothing. Taken, the
+       tab, the row and everything the page holds for the old folder follow it as a rename's do (moveProject), the list is read again and the
+       catalog opens from there as itself: its id, its tab and its place in the band are the same, and what it belongs to (its team, its link)
+       is written in the catalog's own files. */
+    "point-catalog": async () => {
+      const u = S.unopened, id = unopenedId();
+      if (!u || !id || !API.pointCatalog) return;
+      const from = u.dir;
+      const others = S.tabs.filter((t) => t.dir !== from).map((t) => t.dir);
+      const r = await API.pointCatalog(T("Point to this catalog's folder"), { id, name: u.name, others });
+      /* the person went elsewhere while the picker was open: nothing here is theirs to change */
+      if (S.screen !== "unopened" || !S.unopened || S.unopened.dir !== from) return;
+      if (r && r.error) { S.unopened.point = errOf(r); paint(); return; } /* plant:point-refused-said */
+      if (!r || !r.dir) return; /* the picker was closed */
+      S.unopened.point = null;
+      if (r.dir !== from) moveProject(from, r.dir);
+      Object.keys(S.screenFrom).forEach((k) => { if (S.screenFrom[k] === from) S.screenFrom[k] = r.dir; });
+      tabsAway = tabsAway.filter((t) => t.dir !== from);
+      const tab = S.tabs.find((t) => t.dir === r.dir);
+      if (tab) tab.id = String(r.id || id);
+      await loadProjects();
+      await openDir(r.dir);
     },
     /* Account's Carry on from another computer, its second step: the Library's own folder pick, its folder kept as this row's
        value only when a folder was taken (A6; the product designer's edit of 2026-11-12). */
