@@ -69,8 +69,7 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   "intentHtml", "intentFound", "intentFoundHtml", "intentKey", "intentAdd", "intentRemove", "focusFinding",
   /* a path's end dismissed, the team's candidates in the editor and titles in the shown language (S3e-2, S3c carves) */
   "endMeant", "linkersOf", "teamHtml", "teamRead", "titleShown",
-  /* the unconnected Overview map laid out from its words (board 994) */
-  "noneHtml", "noneGeom", "noneLay", "fitNone", "famGuess", "famFit",
+  /* (the unconnected Overview map's noneHtml, noneGeom, noneLay, fitNone, famGuess and famFit went with the map, board 994) */
   /* the Paths map (board 814, step 11, S3c) */
   "PM", "pm", "pmEnds", "pathsModel", "pathsStarts", "pathsReach", "pathsTeam", "pathsCanvasHtml", "pathsPanelHtml",
   "paintPaths", "pathsWalk", "pathsKey", "pathsLink",
@@ -108,7 +107,7 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   /* the object menus, the rename in place and a project to the Recycle Bin (board 901, tests/object-menus.mjs) */
   "CTX_KINDS", "ctxItems", "ctxOpen", "ctxShow", "ctxMouse", "ctxKey", "objectKey", "ctxCopy", "ctxReveal",
   "nameStart", "nameEnd", "nameText", "cardNameKey", "cardNameLeave", "fieldNameIn", "fieldNameKey",
-  "projectRemove", "removeCommit", "listedProjects", "recentOf", "paintProjects", "paintUndo", "paintTeams",
+  "projectRemove", "removeCommit", "listedProjects", "paintProjects", "paintUndo", "paintTeams",
   /* the licence cover (board 936, S6, tests/licence-page.mjs) */
   "licenceCoverHtml", "licenceTook", "licenceSaid", "paintCover",
   /* where a team on the relay stands (board 935, G2 on Studio's side, tests/relay-studio.mjs g2s legs) */
@@ -124,9 +123,7 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   /* the keyboard shortcuts registry (board 965, S4, tests/keyboard-shortcuts.mjs) */
   "StudioKeys",
   /* two findings of the mended window legs (tests/windowleg-finds.mjs) */
-  "stkCardHtml", "sxKeysRows",
-  /* the intent and category windows' bodies (tests/tag-window.mjs) */
-  "tagWinParts", "tagWinNew", "tagWinOpen", "tagWinLang", "tagWinSaveWord", "tagWinPaint", "tagWinCreate", "tagCoverHtml", "winLangTabs", "TAG_HINT"];
+  "stkCardHtml", "sxKeysRows"];
 
 export function loadPage({ api, uiLang, source, vars } = {}) {
   let app = source != null ? source : fs.readFileSync(path.join(ROOT, "ui", "app.js"), "utf8");
@@ -181,7 +178,7 @@ export function loadPage({ api, uiLang, source, vars } = {}) {
   sandbox.window = sandbox;
   sandbox.self = sandbox;
   vm.createContext(sandbox);
-  for (const f of ["lang.js", "icons.js", "strength.js", "opening.js", "keys.js", "editor-stack.js"])
+  for (const f of ["lang.js", "icons.js", "strength.js", "opening.js", "keys.js"])
     vm.runInContext(fs.readFileSync(path.join(ROOT, "ui", f), "utf8"), sandbox, { filename: f });
   if (uiLang) sandbox.STUDIO_T.force(uiLang);
   vm.runInContext(app, sandbox, { filename: "ui/app.js (stand-in copy)" });

@@ -169,7 +169,8 @@ LEGS.ps5 = async () => {
 };
 
 /* nf1. THE OWNER'S RULING OF 2026-11-17 19:02 ("Agreed, let's remove it."): no screen offers to make a team that meets in a shared
-   folder. nf1 is Overview's empty state: the map draws the relay as its one channel. */
+   folder. nf1 is Overview's empty state: it offers Make a team, which makes a team on the relay, and no shared folder. Moved 2026-11-29
+   with the canvas; was: "the map draws the relay as its one channel" (its fold, its three curves and its two desks). */
 LEGS.nf1 = async () => {
   const seen = {};
   for (const lang of ["en", "pl"]) {
@@ -177,18 +178,15 @@ LEGS.nf1 = async () => {
     P.S.screen = "projects"; P.S.projects = []; P.S.teams = [];
     P.paintProjects();
     const html = node("#main").innerHTML;
-    const folds = (html.match(/class="dm-fold/g) || []).length, desks = (html.match(/class="dm-desk/g) || []).length;
-    const curves = (html.match(/class="dm-e/g) || []).length;
     seen[lang] = {
-      relay: html.indexOf(P.T("The relay")) >= 0 && html.indexOf(P.T("teammates join by invitation")) >= 0,
+      make: html.indexOf('data-act="team-new"') >= 0 && html.indexOf(P.T("Make a team")) >= 0,
       noFolderWords: html.indexOf(P.T("A shared folder")) < 0 && html.indexOf(P.T("teammates share one folder")) < 0,
-      oneChannel: folds === 2 && curves === 3 && desks === 2,
     };
   }
   const bad = [];
   for (const l of Object.keys(seen)) for (const k of Object.keys(seen[l])) if (seen[l][k] !== true) bad.push(l + " " + k);
   check(bad.length === 0,
-    "nf1 Overview's empty state draws the relay as its one channel and no shared folder, in both languages: "
+    "nf1 Overview's empty state offers Make a team and no shared folder, in both languages: "
     + (bad.length ? "failing " + JSON.stringify(bad) : "every part holds"));
 };
 
@@ -202,7 +200,8 @@ const PLANTS = [
     line: '    discBtn($("#discPublish"), I("folder"), T("Choose the folder your team reads from"), true);',
   },
   { mark: "u1-publish-place", leg: "ps2", line: "      if (false) {" },
-  { mark: "nf-chans", leg: "nf1", line: '    const chans = [[58, "sync", T("The relay"), T("teammates join by invitation")], [154, "folder", T("A shared folder"), T("teammates share one folder")]];' },
+  /* RE-AIMED 2026-11-29 with the map: the empty state's Make a team taken away (was: the folder channel put back into the map's chans). */
+  { mark: "nf-chans", leg: "nf1", line: '      const make = "";' },
 ];
 
 /* fd4's plants retired with teamTrialWanted in S-3. */
