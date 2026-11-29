@@ -47,8 +47,7 @@
  *   edh23  a minimised window brought back after its entry was changed in the table shows the entry as it now stands
  *   edh24  a Jump on a finding about an intent or a category opens that entry's window over the table, on the finding's language,
  *          the field it names focused; an entry no longer in the draft opens none; edh24b the category's, beside the intent's;
- *          edh24c a Jump from inside a window to a card minimises the windows it came from and opens the card's window in front
- *          (moved with board 1018, H, the card being a window: was "minimises the editors first and shows the card on the table")
+ *          edh24c a Jump from inside a window to a card minimises the editors first
  *   edh25  an intent chip's name on a card opens the intent's window
  *   edh26  a saved entry's foot says Saving while its own typing waits, the retry line while the disk has refused it, and Saved to
  *          the draft once the retry took, each said in place; another entry's save does not move it
@@ -486,17 +485,12 @@ async function main(argv) {
   await press("jump", jumpAt("intents", "t-gone", "clause", "en"));
   check(eds().st.wins.length === winsBefore && (eds().win.intent || {}).id === A.r1 && P.S.section === "intents",
     "edh24 an intent no longer in the draft opens no window and leaves the ones standing: " + J({ wins: eds().st.wins.length, section: P.S.section }));
-  /* MOVED (board 1018, H): a card is a window of its own now. A Jump from inside a window to a card minimises the windows it came
-     from and opens the card's window in front. Was: "a Jump from inside a window to a card minimises the editors first and shows
-     the card on the table" (rest, two windows, nothing modal). */
+  /* A Jump from inside a window goes to a card, which is on the table: the editors go to the button first. */
   const cardId = readJson(A.file).cards[0].id;
   await press("jump", jumpAt("cards", cardId, "title", "en"));
-  const j3 = { rest: eds().st.rest, wins: eds().st.wins.length, active: eds().st.active && eds().st.active.kind,
-    activeMin: !!(eds().st.active && eds().st.active.min), card: (eds().win.card || {}).id === cardId,
-    others: eds().st.wins.filter((r) => r.kind !== "card").map((r) => r.kind + (r.min ? " min" : "")).sort(), section: P.S.section, sel: P.S.sel === cardId };
-  check(!j3.rest && j3.wins === 3 && j3.active === "card" && !j3.activeMin && j3.card && J(j3.others) === J(["category min", "intent min"])
-        && modal() && j3.section === "cards" && j3.sel,
-    "edh24c a Jump from inside a window to a card minimises the windows it came from and opens the card's window in front: " + J(j3));
+  check(!!eds() && eds().st.rest && eds().st.wins.length === 2 && !modal() && P.S.section === "cards" && P.S.sel === cardId,
+    "edh24c a Jump from inside a window to a card minimises the editors first and shows the card on the table: "
+    + J({ rest: eds().st.rest, wins: eds().st.wins.length, section: P.S.section, sel: P.S.sel }));
 
   /* ---- edh25: an intent chip's name opens the intent ------------------------------------------------------------- */
   const chipHtml = get("intentHtml")({ id: "c-chip", requests: [A.r1] });

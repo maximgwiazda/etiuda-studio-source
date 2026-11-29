@@ -115,22 +115,22 @@ async function main(argv) {
 
     await press('[data-act="open"]');
     await press('#main tr[data-act="pick"]');
-    /* MOVED (board 1018, H): the editor is the card's window over the table; its title is the window's head. Was: #main .cols .pane h3. */
-    await settleOn(page, '((document.querySelector("#edw-card .ce-name") || {}).textContent || "").trim() !== ""', { bound: 30000 });
+    await settleOn(page, '((document.querySelector("#main .cols .pane h3") || {}).textContent || "").trim() !== ""', { bound: 30000 });
     typed = await page.evaluate(() => {
-      const t = document.querySelector("#edw-card .ce-name");
+      const t = document.querySelector("#main .cols .pane h3");
       return t ? t.textContent : "";
     });
 
-    /* Both languages, because a content change covers EN and PL together. The window opens on the primary language, so the
-       Polish fields are reached by its Polish tab, and English is chosen again after (moved with board 1018, H: was the toolbar's
-       segment and a press on the row to repaint the pane). */
+    /* Both languages, because a content change covers EN and PL together. The seg is on the
+       primary language, so the Polish fields are reached by choosing Polish, and English is chosen again after. */
     await put('input.field[data-f="title"][data-l="en"]', NEW_TITLE_EN);
     await put('textarea.ta[data-f="body"][data-l="en"]', NEW_BODY_EN);
-    await press('#edw-card [data-act="ce-tab"][data-v="pl"]');
+    await press('.seg span[data-act="lang"][data-v="pl"]');
+    await press('#main tr.sel');
     await put('input.field[data-f="title"][data-l="pl"]', NEW_TITLE_PL);
     await put('textarea.ta[data-f="body"][data-l="pl"]', NEW_BODY_PL);
-    await press('#edw-card [data-act="ce-tab"][data-v="en"]');
+    await press('.seg span[data-act="lang"][data-v="en"]');
+    await press('#main tr.sel');
 
     const chips = await page.evaluate(() => Array.from(
       document.querySelectorAll('[data-chips="en"] .chip')).map(c => c.textContent + (c.classList.contains("err") ? "!" : "")));

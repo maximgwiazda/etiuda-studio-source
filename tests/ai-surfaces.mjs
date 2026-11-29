@@ -776,19 +776,15 @@ await block(async () => {
 await block(async () => {
   const { S, P } = cardPage(SET);
   S.aiDrafts = { dir: "D", drafts: [{ id: "d-2", job: "situation", fields: { title: { en: "Damaged", pl: "Uszkodzony" }, body: { en: "Sorry.", pl: "Przepraszamy." }, shelf: "returns", requests: [] } }] };
-  /* MOVED (board 1018, H): the New card cover is the card's window in new mode; its body is ceNewParts'. Was: "as18 the New card
-     cover gains the situation's box with its button hidden while the box is empty, nothing with no service set, and a situation's
-     draft fills it marked: two titles, two bodies and the category", read from cardCoverHtml() with S.cover "card". */
-  const w = P.page.__get("ceNewState")(), body = () => P.page.__get("ceNewParts")(w).body;
-  const cover = (() => { S.aiShow = "d-2"; return body(); })();
+  const cover = (() => { S.cover = "card"; S.aiShow = "d-2"; return P.page.__get("cardCoverHtml")(); })();
   S.aiShow = null;
-  const form = body();
+  const form = P.page.__get("cardCoverHtml")();
   S.ai = NONE_SET;
-  const formOff = body();
+  const formOff = P.page.__get("cardCoverHtml")();
   check(/Written by the model, not yet accepted/.test(cover) && (cover.match(/class="ai-draft"/g) || []).length === 5
     && /What happened, and what does the team do about it\?/.test(form) && /maxlength="600"/.test(form)
     && /data-act="ai-ask" data-job="situation"[^>]* hidden>/.test(form) && !/newCardSituation|ai-ask/.test(formOff),
-  "as18 the new card's window gains the situation's box with its button hidden while the box is empty, nothing with no service"
+  "as18 the New card cover gains the situation's box with its button hidden while the box is empty, nothing with no service"
     + " set, and a situation's draft fills it marked: two titles, two bodies and the category");
 });
 
@@ -1220,14 +1216,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function as50run(source) {
   const sent = later();
   const { S, P, ACTS } = cardPage(SET, { aiJobSend: async () => sent.p, aiDraftDiscard: async () => ({ error: null, drafts: [] }) }, "en", source);
-  /* MOVED (board 1018, H): New card is the card's window in new mode, read where the cover was. Was: "as50 a situation's draft
-     arriving on the New card cover, then Discard, gives back the title and the text typed in the cover", read from #dlg with
-     S.cover "card". */
-  const field = liveFields(P, "#edw-card"), byId = (id) => field((f) => f.id === id);
-  S.err = null;
-  /* the window opens with a whole paint, whose rail reads the counts the page's fixture leaves out */
-  S.open.counts = S.open.counts || { cards: 2, intents: 0, cats: 1, langs: 2 };
-  ACTS["card-new"]();
+  const field = liveFields(P, "#dlg"), byId = (id) => field((f) => f.id === id);
+  S.cover = "card"; S.coverKind = "plain"; S.err = null;
+  P.page.__get("paintCover")();
   typeIn(P, byId("newCard"), "Parcel arrived damaged");
   typeIn(P, byId("newCardSituation"), "The parcel came crushed; the team sends a replacement.");
   S.aiJob["situation||"] = { state: "line", line: { host: "gateway.example.test", model: "m-7", chars: 54, examples: 0 }, words: S.aiSituation, shelf: "returns" };
@@ -1235,7 +1226,7 @@ async function as50run(source) {
   typeIn(P, byId("newCardBody"), "We are sorry. A replacement leaves today.");
   sent.res({ error: null, draft: { id: "d-9", job: "situation", fields: { title: { en: "Damaged parcel" }, body: { en: "Model words." }, shelf: "returns", requests: [] } } });
   await going;
-  const drafted = P.node("#edw-card").innerHTML.indexOf('data-ai-d="title"') >= 0;
+  const drafted = P.node("#dlg").innerHTML.indexOf('data-ai-d="title"') >= 0;
   await ACTS["ai-discard"]({ getAttribute: (k) => (k === "data-draft" ? "d-9" : null) });
   const t = byId("newCard"), b = byId("newCardBody");
   return { drafted, ok: !!(drafted && t && b && t.value === "Parcel arrived damaged" && b.value === "We are sorry. A replacement leaves today."),
@@ -1266,7 +1257,7 @@ async function as51run(source) {
 }
 await block(async () => {
   const r = await as50run();
-  check(r.ok, "as50 a situation's draft arriving in the new card's window, then Discard, gives back the title and the text typed in it: "
+  check(r.ok, "as50 a situation's draft arriving on the New card cover, then Discard, gives back the title and the text typed in the cover: "
     + r.said + " (the draft was on the cover: " + r.drafted + ")");
 });
 await block(async () => {
@@ -1283,11 +1274,8 @@ await block(async () => {
     const out = LINES.slice(); out[at[0]] = to; return out.join("\n");
   };
   const PLANTS = [
-    /* MOVED (board 1018, H): the typing is staged in the new card's window, one line (ceStage, which carries nc-hold now), and the
-       form is drawn from it. Was: nc-hold on paintCoverOnly's line that held the form's typing behind the draft ("if (ncDrafted())
-       void 0;") and nc-back on the line that gave it back ("else if (ncHeld) ncHeld = null;"), both turning as50 red; nc-back went
-       with the cover. */
-    { mark: "nc-hold", to: "    void 0;", red: "as50", green: "as51" },
+    { mark: "nc-hold", to: "      if (ncDrafted()) void 0;", red: "as50", green: "as51" },
+    { mark: "nc-back", to: "      else if (ncHeld) ncHeld = null;", red: "as50", green: "as51" },
     { mark: "save-keeps-typing", to: "      if (newer) void 0;", red: "as51", green: "as50" },
   ];
   const RUN = { as50: as50run, as51: as51run };

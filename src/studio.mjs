@@ -1778,6 +1778,25 @@ async function listProposals(dir, o) {
   return mine;
 }
 
+/* WHAT WAITS IN A CATALOG'S REVIEW, READ WITHOUT OPENING IT (the Overview's "Review: N" for a catalog nobody has fronted). The
+   parts the page's own count (ui/app.js reviewCount) adds up, from the same sources and by the same rule: an inbox file's waiting rows
+   (the listing above, kept by file stamp, with a desk's flags taken out of a file's rows where the flags are counted apart), the
+   flags desks raised, the errors and warnings the lead has not left as they are (findings() already leaves those out), and the
+   model's drafts, which the page counts only where a service is set. A read; nothing is stamped as opened. */
+async function reviewCounts(dir, o) {
+  const home = path.resolve(String(dir || ""));
+  if (!projectAt(home)) throw refuse("no catalog in {DIR}", { DIR: home });
+  const inbox = await listProposals(home, o);
+  const lint = await lintProject(home);
+  const on = !!(inbox && inbox.flagsCounted);
+  const files = ((inbox && inbox.proposals) || []).filter(p => p && p.ok && (p.pending | 0) > 0)
+    .reduce((n, p) => n + Math.max(0, (p.pending | 0) - (on ? (p.flags | 0) : 0)), 0); /* plant:rc-files */
+  const flags = on && inbox && Array.isArray(inbox.flags) ? inbox.flags.length : 0; /* plant:rc-flags */
+  const findings = (lint.errors | 0) + (lint.warnings | 0);
+  const drafts = Drafts.draftsRead(home).length;
+  return { files, flags, findings, drafts };
+}
+
 /* One row per desk catalog. A higher rev wins. An equal rev keeps the name that is not a conflict
    copy of another in the group, else the earlier name. An inbox file, and a file with no catalog
    id, keeps its own row. The identity is how the choice is made and is not a field of the row. */
@@ -6875,7 +6894,7 @@ export { listProjects, openProject, newProject, discardUntouched, saveCard, setP
          keptTabs, openTabs, signingKey, defaultKeyFile, defaultLicenceFile,
          publishPlan, publishProject, countsOf, findings, importPlan, importLand, writePaste, landCatalog,
          setStatsSpan, statsFor, exportStatsBook,
-         listProposals, openProposal, decideProposal, revertProposalMarks,
+         listProposals, reviewCounts, openProposal, decideProposal, revertProposalMarks,
          flagsWaiting, flagKeep, flagsAnswered,
          marksShown, INBOX, DECIDED, proposalName,
          addTag, renameTag, saveTag, moveTag, deleteTag, cardsUsing,

@@ -1288,17 +1288,6 @@
     "Previous intent": "Poprzednia intencja",
     "Next intent": "Następna intencja",
     "Not created yet": "Jeszcze nie utworzono",
-    /* The card as a window (board 1018, piece H). Edit card, the card arrows and Reply are the desk's own pairs, checked with
-         grep -o '"Edit card":"[^"]*"' engine/pinned/src/modules/ui-lang.js and the same for each; the shape fold's head is a
-         placeholder for the copywriter. */
-    "Edit card": "Edytuj kartę",
-    "Previous card": "Poprzednia karta",
-    "Next card": "Następna karta",
-    "Reply": "Odpowiedź",
-    "Reply shape": "Kształt odpowiedzi",
-    /* A card picked while a new card holds typing not yet created (an interim rule until the windows are keyed by entry): a
-       placeholder for the copywriter. */
-    "Create or cancel the new card first; its typing is kept here": "Najpierw utwórz albo anuluj nową kartę; to, co wpisano, zostaje tutaj",
     "Editor closed": "Edytor zamknięty",
     "Editors closed": "Edytory zamknięte",
     /* A tab kept because one of its editors holds a new entry not yet created: a placeholder for the copywriter. */
@@ -4013,6 +4002,8 @@
        placeholders, in her pattern, until she has read them: the head's three totals besides the cards, and the Overview tab's title. */
     "Your open catalogs, the teams they are published to, and what waits for you in each.": "Otwarte katalogi tego Studia, zespoły, do których trafiają, i to, co w każdym z nich czeka.",
     "catalogs needing you: {N}": "katalogi wymagające uwagi: {N}",
+    "catalogs needing you: still counting": "katalogi wymagające uwagi: trwa liczenie",
+    "catalogs needing you: not all counted": "katalogi wymagające uwagi: nie wszystkie policzone",
     "nothing needs you": "nic nie wymaga uwagi",
     "cards: {N}": "karty: {N}",
     "rev {N} · {DATE}": "wersja {N} · {DATE}",
@@ -4020,7 +4011,7 @@
     "to {TEAM}": "do zespołu: {TEAM}",
     "to its team": "do swojego zespołu",
     "Review: {N}": "Do przejrzenia: {N}",
-    "check errors and warnings: {N}": "błędy i ostrzeżenia z kontroli: {N}",
+    "Review: not counted": "Do przejrzenia: nie policzono",
     "on no team yet": "jeszcze bez zespołu",
     "desks: {N}": "stanowiska: {N}",
     "Desks with the new edition: {K} of {N}": "Stanowiska z nowym wydaniem: {K} z {N}",
