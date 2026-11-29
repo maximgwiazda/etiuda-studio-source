@@ -102,11 +102,10 @@ async function main(argv) {
   const charlie = P.cardById(ids.charlie), bravo = P.cardById(ids.bravo);
   P.S.sel = ids.charlie;
   let ed = P.editorHtml(charlie);
-  /* MOVED (board 1018, piece H): the editor's heading is the card window's head, edHead. Was: "the editor of a retired card opens
-     with the dashed box and a Restore button, and its heading wears the chip". */
   check(/id="retiredBox"/.test(ed) && /data-act="card-restore"/.test(ed)
-        && /^Charlie<span class="chip ret">retired<\/span>/.test(P.edHead(charlie)),
-    "pg2a markup: the editor of a retired card opens with the dashed box and a Restore button, and the window's head wears the chip");
+        && /<h3 class="t">Charlie<span class="chip ret">retired<\/span>/.test(ed),
+    "pg2a markup: the editor of a retired card opens with the dashed box and a Restore button, and its"
+    + " heading wears the chip");
   check(!/retiredBox/.test(P.editorHtml(bravo)) && !/chip ret/.test(P.editorHtml(bravo)),
     "pg2b CONTROL: the editor of a card that is not retired has neither");
   check(text(P.retBox(charlie)) === "Restore",
@@ -119,11 +118,9 @@ async function main(argv) {
     "pg2d markup: once the history has answered, the box names the rev that retired it and its dated edition (board 902): " + JSON.stringify(said));
   const acts = P.cardActs(charlie), actsB = P.cardActs(bravo);
   const order = (h) => ["card-dup", "card-retire", "card-restore", "card-del"].map(a => [h.indexOf('data-act="' + a + '"'), a]).filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0]).map(x => x[1]).join();
-  /* MOVED (board 1018, piece H): the acts are the card window's foot, in the sheet's order. Was: "the acts are Duplicate, Retire,
-     Delete card on an active card, and Restore takes Retire's place on a retired one". */
-  check(order(acts) === "card-del,card-dup,card-restore" && order(actsB) === "card-del,card-dup,card-retire",
-    "pg2e markup: the acts are Delete card, Duplicate, Retire on an active card, the window's foot in the sheet's order, and Restore"
-    + " takes Retire's place on a retired one: " + order(actsB) + " / " + order(acts));
+  check(order(acts) === "card-dup,card-restore,card-del" && order(actsB) === "card-dup,card-retire,card-del",
+    "pg2e markup: the acts are Duplicate, Retire, Delete card on an active card, and Restore takes Retire's place"
+    + " on a retired one: " + order(actsB) + " / " + order(acts));
 
   /* ---- 3. RETIRE AND RESTORE, PRESSED --------------------------------------------------------- */
 
@@ -268,11 +265,8 @@ async function main(argv) {
     "pg7h picking a picked edition again lets it go, and one pick has no table and no restore button to show");
   await P.ACTS["hist-pick"]({ getAttribute: (k) => k === "data-e" ? published[4] : null });
   await P.ACTS["hist-restore"]({ getAttribute: (k) => k === "data-e" ? published[4] : null });
-  /* MOVED (board 1018, piece H): the editor is the card's window. Was: "restoring from the page returns to the card's editor" in
-     the work area. */
-  check(P.S.section === "cards" && P.S.cardPage === null && /id="cardEditor"/.test(home.node("#edw-card").innerHTML)
-        && !/id="cardEditor"/.test(home.node("#main").innerHTML),
-    "pg7i restoring from the page returns to the card's editor, its window over the table, which shows the card as it now stands");
+  check(P.S.section === "cards" && P.S.cardPage === null && /id="cardEditor"/.test(home.node("#main").innerHTML),
+    "pg7i restoring from the page returns to the card's editor, which shows the card as it now stands");
   check(treeHash(path.join(dir, ARCHIVE)) === archiveBefore,
     "pg7j the archive is the same by hash after the page's comparisons and restores");
 
@@ -305,12 +299,9 @@ async function main(argv) {
   await P.histFor(ids.bravo); await sleep(40);
   const ed10 = P.editorHtml(P.cardById(ids.bravo));
   const at10 = (needle) => ed10.indexOf(needle);
-  /* MOVED (board 1018, piece H): the window's body is the sheet's order, the language's Title, Reply and Note first and then the
-     folds, the pane's history among the three after them. Was: "the History block sits under the language blocks and above
-     Keywords, and Category and Intent sit above the language blocks (board 960)". */
-  check(at10('data-f="note"') > 0 && at10('data-f="shelf"') > ed10.lastIndexOf('data-f="note"') && at10('data-fold="intents"') > at10('data-f="shelf"')
-        && at10('id="cardBag"') > at10('data-fold="intents"') && at10('id="cardHist"') > at10('id="cardBag"'),
-    "pg10a markup: the language's fields come first, then Category, Intents and Keywords, and the History after them, the folds in the sheet's order");
+  check(at10('data-f="note"') > 0 && at10('id="cardHist"') > ed10.lastIndexOf('data-f="note"')
+        && at10('id="cardHist"') < at10('id="cardBag"') && at10('data-f="shelf"') < at10('data-f="title"'),
+    "pg10a markup: the History block sits under the language blocks and above Keywords, and Category and Intent sit above the language blocks (board 960)");
   const fresh10 = await wire(S.addCard(dir, open.draft.tags[0].id, "Foxtrot", "A body."));
   P.S.open.draft.cards.push(fresh10.card);
   const ed10b = P.editorHtml(P.cardById(fresh10.card.id));
@@ -318,21 +309,18 @@ async function main(argv) {
     "pg10b CONTROL: a card no edition holds has no History block, and Keywords still follow its language blocks");
   await wire(S.deleteCard(dir, fresh10.card.id));
   P.S.open = await wire(S.openProject(dir));
-  /* MOVED (board 1018, piece H): a history that arrives fills the History fold's box. Was: "a history that arrives for an editor
-     with no block yet is put in just before the Keywords row", and its control "nothing is inserted before Keywords". */
   home.doc.absent = new Set(["#cardHist"]);
-  const box10 = home.node("#cardHistBox");
-  box10.innerHTML = "";
+  const bag10 = home.node("#cardBag");
+  bag10.inserts = [];
   P.S.hist = null;
   await P.histFor(ids.bravo); await sleep(40);
-  check(box10.innerHTML.includes('id="cardHist"'),
-    "pg10c markup: a history that arrives for an editor with no block yet fills the History fold's box");
+  check(bag10.inserts.length === 1 && bag10.inserts[0][0] === "beforebegin" && bag10.inserts[0][1].includes('id="cardHist"'),
+    "pg10c markup: a history that arrives for an editor with no block yet is put in just before the Keywords row");
   home.doc.absent = null;
-  box10.innerHTML = "";
   const old10 = home.node("#cardHist");
   P.histPaint();
-  check(box10.innerHTML === "" && old10.outerHTML.includes('id="cardHist"'),
-    "pg10d CONTROL: with a block already there it is replaced in place and nothing is put into the fold's box");
+  check(bag10.inserts.length === 1 && old10.outerHTML.includes('id="cardHist"'),
+    "pg10d CONTROL: with a block already there it is replaced in place and nothing is inserted before Keywords");
 
   const bytes10 = fs.readFileSync(draftAt(dir));
   P.S.sel = ids.bravo;

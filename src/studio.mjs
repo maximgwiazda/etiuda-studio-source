@@ -389,16 +389,10 @@ function linkedRow(project) {
 
 function listProjects(root, o) {
   const out = [];
-  let names = [], made = true;
-  try { names = fs.readdirSync(root); } catch { made = false; }
-  /* A CATALOG THE LEAD POINTED AT lies outside the catalogs folder (placedOf, the store's `placed`): listed after the folder's own,
-     each once, and never beside the same catalog found in the folder itself, which wins. A folder that is not there is passed over. */
-  const dirs = names.sort().map((n) => ({ dir: path.join(root, n), n, placed: false }));
-  for (const d of (o && Array.isArray(o.placed) ? o.placed : [])) {
-    if (typeof d === "string" && path.isAbsolute(d)) dirs.push({ dir: path.resolve(d), n: path.basename(d), placed: true });
-  }
-  const seen = new Set();
-  for (const { dir, n, placed } of dirs) {
+  let names = [];
+  try { names = fs.readdirSync(root); } catch { return { root, made: false, projects: out }; }
+  for (const n of names.sort()) {
+    const dir = path.join(root, n);
     let stat = null;
     try { stat = fs.statSync(dir); } catch { continue; }
     if (!stat.isDirectory()) continue;
@@ -408,10 +402,6 @@ function listProjects(root, o) {
     try { found = projectAt(dir); }
     catch (e) { unreadable = e && e.said ? String(e.said.vars.FILE) : path.join(dir, PROJECT_FILE); }
     if (!found && !unreadable) continue;
-    const at = process.platform === "win32" ? path.resolve(dir).toLowerCase() : path.resolve(dir);
-    if (placed && (seen.has(at) || (found && found.project.id && seen.has("id:" + found.project.id)))) continue;
-    seen.add(at);
-    if (found && found.project.id) seen.add("id:" + found.project.id);
     if (found) {
       try { draft = readOrRefuse(path.join(dir, found.draftName)); }
       catch (e) { unreadable = path.join(dir, found.draftName); }
@@ -453,7 +443,7 @@ function listProjects(root, o) {
       linked: linkedRow(found.project),
     });
   }
-  return made ? { root, projects: out } : { root, made: false, projects: out };
+  return { root, projects: out };
 }
 
 /* ---- the projects open in tabs -------------------------------------------------------------- */
@@ -468,8 +458,7 @@ function keptTabs(v) {
     const dir = t && typeof t.dir === "string" ? t.dir : "";
     if (!dir || !path.isAbsolute(dir) || seen.has(dir) || open.length >= TABS_KEPT) continue;
     seen.add(dir);
-    const id = t && typeof t.id === "string" ? t.id.slice(0, 200) : ""; /* the catalog's own id, what Point to this catalog's folder checks a folder by */
-    open.push(Object.assign({ dir, name: String(t.name == null ? "" : t.name).slice(0, 200), rev: Number(t.rev) | 0 }, id ? { id } : {}));
+    open.push({ dir, name: String(t.name == null ? "" : t.name).slice(0, 200), rev: Number(t.rev) | 0 });
   }
   const on = typeof o.on === "string" && seen.has(o.on) ? o.on : "";
   return { open, on };
@@ -3864,7 +3853,7 @@ async function upgradeLand(root, file, name, o) {
     LIST: facts.differs.slice(0, 4).join("; ") });
   const named = String(name || "").trim();
   const dir = named ? projectDir(root, Engine.fileStem()(named)) : facts.dir;
-  if (fs.existsSync(dir)) throw refuse("there is already a folder at {DIR}, and Studio never writes"
+  if (fs.existsSync(dir)) throw refuse("there is already a folder at {DIR}; an upgrade never writes"
     + " over a catalog that is already there", { DIR: dir });
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, DRAFT_FILE), json(u.v2), "utf8");
@@ -4746,7 +4735,7 @@ async function leaveTeam(dir, o) {
   }
   if (opts.stopAfter === 5) throw new Error("stopped after step 5, as the gate asked");
   /* 6. Every library project of the team on this catalog lets the team go; a project mid-move keeps `moving` for the choose. */
-  const homes = teamProjects(opts.root, teamId, opts.placed).filter((t) => { try { return String(readProject(t.dir).draft.id || "") === id; } catch { return false; } })
+  const homes = teamProjects(opts.root, teamId).filter((t) => { try { return String(readProject(t.dir).draft.id || "") === id; } catch { return false; } })
     .map((t) => path.resolve(t.dir));
   if (home && homes.indexOf(home) < 0) homes.push(home);
   let freed = 0;
@@ -4792,15 +4781,13 @@ async function undoRelayTeam(dir, o) {
  *  `desks` are the admitted desks on the roster at the handover, whom a fresh box may leave behind. */
 /* The projects under `root` whose project.json names team `teamId` as sealed: [{dir, project}], the project as projectAt reads it
    with its draft's name, so writeProject keeps it whole. None where no root is given. */
-function teamProjects(root, teamId, placed) {
+function teamProjects(root, teamId) {
   if (!root || !teamId) return [];
   let names = [];
-  try { names = fs.readdirSync(path.resolve(String(root)), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { names = []; }
-  /* a catalog the lead pointed at, outside the catalogs folder, is one of the library's too (listProjects) */
-  const dirs = names.map((n) => path.join(path.resolve(String(root)), n))
-    .concat((Array.isArray(placed) ? placed : []).filter((d) => typeof d === "string" && path.isAbsolute(d)).map((d) => path.resolve(d))); /* plant:leave-placed */
+  try { names = fs.readdirSync(path.resolve(String(root)), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { return []; }
   const out = [];
-  for (const dir of dirs) {
+  for (const n of names) {
+    const dir = path.join(path.resolve(String(root)), n);
     let found = null;
     try { found = projectAt(dir); } catch { found = null; }
     if (found && found.project && found.project.sealedTeam === String(teamId))
@@ -4992,7 +4979,7 @@ async function handoverTeam(dir, o) {
   }
   /* EVERY LIBRARY CATALOG OF THIS TEAM LEARNS THE NEW LEAD, not only the one pressed (board 962 stage 5, T3; decided, question 5):
      a team may list more than one catalog, and a project still naming the old lead would read the relay's team as another key's. */
-  for (const other of teamProjects(opts.projectsRoot, written.id, opts.placed)) {
+  for (const other of teamProjects(opts.projectsRoot, written.id)) {
     if (path.resolve(other.dir) === home || !other.project.relay) continue;
     other.project.relay.lead = newOpen.public; /* plant:handover-every-lead */
     writeProject(other.dir, other.project);
@@ -5527,38 +5514,6 @@ function rootFor(chosen) {
   const at = path.resolve(String(chosen || ""));
   const own = fs.existsSync(path.join(at, PROJECT_FILE)) || draftsIn(at).length === 1;
   return own ? { root: path.dirname(at), open: at } : { root: at, open: null };
-}
-
-/* THE FOLDER A LEAD POINTS AT FOR ONE CATALOG whose own folder has moved. `want` is what the tab remembers, the catalog's id and
-   name; the folder is taken only where it holds that catalog, by the id, which is what keeps the team, the link and the place in
-   every list: all of them are the catalog's own, none is a path. Nothing is written here, and every refusal says nothing was
-   changed, because the caller changes something only on the answer. A link is not followed (projectDir's rule), so a folder that
-   is one reads as unreadable. The words are the copywriter's. */
-function pointCheck(chosen, want) {
-  const dir = path.resolve(String(chosen || ""));
-  const w = want && typeof want === "object" ? want : {};
-  const id = String(w.id || ""), name = String(w.name || "");
-  const unreadable = () => refuse("The catalog in {DIR} could not be read, so nothing was changed.", { DIR: dir });
-  let st = null;
-  try { st = fs.lstatSync(dir); } catch { st = null; }
-  if (!st || !st.isDirectory()) {
-    if (st && st.isSymbolicLink()) throw unreadable();
-    throw refuse("{DIR} holds no catalog, so nothing was changed.", { DIR: dir });
-  }
-  let found = null, draft = null;
-  try {
-    found = projectAt(dir);
-    if (found) draft = readOrRefuse(path.join(dir, found.draftName));
-  } catch { throw unreadable(); }
-  if (!found) throw refuse("{DIR} holds no catalog, so nothing was changed.", { DIR: dir });
-  const there = String(found.project.id || (draft && draft.id) || "");
-  if (!id || there !== id) { /* plant:point-id */
-    const other = projectName(dir, found.project);
-    throw other
-      ? refuse("{DIR} holds another catalog, {OTHER}, not {NAME}, so nothing was changed.", { DIR: dir, OTHER: other, NAME: name })
-      : refuse("{DIR} holds another catalog, not {NAME}, so nothing was changed.", { DIR: dir, NAME: name });
-  }
-  return { dir, id: there, name: projectName(dir, found.project), rev: found.project.rev | 0 };
 }
 
 /* WHICH KEY THIS STUDIO WOULD SIGN WITH, and the reason the shell asks through here rather
@@ -6935,7 +6890,7 @@ async function modelDraftAccept(dir, id, edit) {
   return Object.assign({}, out, { accepted: d.id, edited, drafts: Drafts.draftsRead(home) });
 }
 
-export { listProjects, openProject, newProject, discardUntouched, saveCard, setPublishFolder, bringKind, seedSample, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, rootFor, pointCheck,
+export { listProjects, openProject, newProject, discardUntouched, saveCard, setPublishFolder, bringKind, seedSample, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, rootFor,
          keptTabs, openTabs, signingKey, defaultKeyFile, defaultLicenceFile,
          publishPlan, publishProject, countsOf, findings, importPlan, importLand, writePaste, landCatalog,
          setStatsSpan, statsFor, exportStatsBook,

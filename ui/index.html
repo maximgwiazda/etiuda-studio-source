@@ -666,18 +666,30 @@ tr[data-ctx=tag] .row2 .btn.sm{border-color:transparent;background:transparent;c
 tr[data-ctx=tag]:hover .row2 .btn.sm,tr[data-ctx=tag]:focus-within .row2 .btn.sm{opacity:1}
 tr[data-ctx=tag] .row2 .btn.sm:hover{border-color:var(--line-strong);background:var(--panel);color:var(--ink)}
 tr[data-ctx=tag] td{padding-top:5px;padding-bottom:5px}
-/* THE PANE THAT HOLDS THE CARDS TABLE SCROLLS SIDEWAYS (polish 02, fault 8): in Polish with a card open the table was wider than its
-   half of the row, and .pane clips, so the last column was cut with no way to reach it. The table keeps the whole width since the
-   card's editor became a window (board 1018, piece H), and a narrow window can still be narrower than a Polish table. */
-.cols>.pane:has(>table),.pad>.pane:has(>table){overflow-x:auto}
+/* THE PANE THAT HOLDS THE CARDS TABLE SCROLLS SIDEWAYS (polish 02, fault 8): in Polish with a card open the table is wider than its
+   half of the row, and .pane clips, so the last column was cut with no way to reach it. */
+.cols>.pane:has(>table){overflow-x:auto}
 
 /* The card's fields sit in the canvas's own two-pane .cols, which its import wizard already
    uses for a pair of panes side by side; these two rules only give that pane's inside the same
    14px the canvas gives a table cell, so the .kv rows it holds line up with everything else. */
 .pane>.sc{padding:0 14px 6px}
-/* THE CARD EDITOR IS A WINDOW OVER THE TABLE (board 1018, piece H), placed by the editors' host, so the table keeps the work
-   area's whole width and nothing here pins or sizes an editor column; tests/editor-sticky.mjs reads that no such rule is left.
-   The window's own rules are with the host's, under .ce. */
+/* THE CARD EDITOR STAYS IN PLACE WHILE THE TABLE SCROLLS, from the width where the two sit side by side
+   (the table scrolls in #main, so an unpinned editor left with the first rows). Below 1100 the editor is
+   under the table and nothing is pinned. Its own fields scroll inside it, so a tall card (three languages,
+   history, tags) is reachable: the cap is the window less what is always around #main, the band (40), the
+   chrome row (51), the pad's two 16s, and a bar at the foot (47), 176 in all, a number an eye may reset.
+   `top` is the pad's own 16. The tests read this rule's shape (tests/editor-sticky.mjs); what the eye sees is
+   Maxim's. */
+@media (min-width:1100px){
+  .cols>#cardEditor{position:sticky;top:16px;align-self:start;display:flex;flex-direction:column;
+    max-height:calc(100vh - 176px)}
+  .cols>#cardEditor>.sc{overflow:auto;min-height:0}
+}
+/* THE CARD'S ACTS SIT IN THE EDITOR (desktop polish, 2026-10-12), under the heading and above the fields, so a long
+   card does not leave Duplicate, Retire and Delete off the screen. This wins over .row2.acts's corner padding, which
+   belonged to the row when it shared the table's foot with the discs. */
+#cardEditor>.ed-acts{flex:0 0 auto;flex-wrap:wrap;padding:2px 14px 8px;margin:0}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 
 /* DARK. The canvas is a light still and carries no dark block; these neutrals are lifted from
@@ -707,8 +719,9 @@ tr[data-ctx=tag] td{padding-top:5px;padding-bottom:5px}
      themes take black at 55, which is the value the engine's own dark blocks carry. */
   --panel-raised:#191b20;
   --win-raised:#1d1f24;
-  --rim-foot:.2;
-  --rim:radial-gradient(520px 36px at 0 0,rgba(255,255,255,.2),rgba(255,255,255,.08) 40%,transparent 85%),radial-gradient(520px 36px at 100% 100%,rgba(255,255,255,calc(.2 * var(--rim-foot))),rgba(255,255,255,calc(.08 * var(--rim-foot))) 40%,transparent 85%),linear-gradient(rgba(255,255,255,.18),transparent 12px calc(100% - 12px),rgba(255,255,255,calc(.18 * var(--rim-foot)))),linear-gradient(rgba(255,255,255,.02),rgba(255,255,255,.02));
+  /* The rim is light falling from above, one vertical gradient (the desk's own value): .22 at the top, .09 at 16px, .07 from
+     16px above the foot, .04 at the foot, the same left and right. Before: radial catches at two corners and a quieter foot. */
+  --rim:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.09) 16px,rgba(255,255,255,.07) calc(100% - 16px),rgba(255,255,255,.04));
   --bub-shadow:rgba(0,0,0,.55);
   --scroll-thumb:color-mix(in srgb,rgb(152,162,179) 40%,var(--bg));
   --scroll-thumb-hover:color-mix(in srgb,rgb(152,162,179) 75%,var(--bg));
@@ -2055,27 +2068,6 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 .tw-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 5px;border:1px solid var(--line-strong);border-radius:14px;
   background:var(--panel);color:var(--ink);font:inherit;font-size:13px}
 .tw-saved{align-self:center;margin-right:10px;font-size:12.5px;color:var(--dim)}
-/* THE CARD'S WINDOW (board 1018, piece H; ui/app.js ceHtml): Title, Reply and Note in the tab's language, then the folds, each head
-   saying on its right what it holds; the foot's left holds Delete, Duplicate and Retire, its right the save line and Done. */
-.ce .ce-lang{border-top:0;padding-top:0}
-.ce .ce-lang>.n{margin-top:6px}
-.ce-fold{border-top:1px solid var(--line)}
-.ce-fold[hidden]{display:none}
-.ce-fold-h{width:100%;display:flex;align-items:center;gap:8px;background:none;border:0;padding:10px 0;font:600 13.5px var(--sans);
-  color:var(--ink);text-align:left;min-width:0}
-.ce-fold-h:focus-visible{outline:2px solid var(--mark);outline-offset:2px;border-radius:var(--radius-xs)}
-.ce-fold-h[aria-expanded=true] .tw-chev{transform:rotate(45deg)}
-.ce-fold-k{flex:0 0 auto}
-/* a head's value that runs out fades, as every cut line in Studio does (CUT_SEL in ui/app.js measures it) */
-.ce-fold-v{margin-left:auto;min-width:0;overflow:hidden;white-space:nowrap;font-weight:400;font-size:12.5px;color:var(--dim)}
-/* a part's own heading inside its fold says again what the fold's head says, so the fold keeps one */
-.ce-fold-b>.kv>.k:first-child,.ce-fold-b>#cardHistBox>.kv>.k:first-child,.ce-fold-b .cn-head>.k,.ce-fold-b .rp-head>.k{display:none}
-.ce-fold-b{padding:0 0 10px}
-.ce-fold-b[hidden]{display:none}
-.ce-fold-b>.kv{border-top:0;padding-top:0}
-.edw .foot .ed-acts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}
-.edw .foot .ed-acts [data-act=card-del]{color:#c44;border-color:currentColor}
-.edw .ce-name .chip{margin-left:6px}
 /* THE EDITORS' HOST (board 1018, piece G; ui/app.js paintEds): the desk's stack in violet. The windows stand on the host's own
    coordinates, which ui/app.js works out with editor-stack.js and writes as left, top, width, max-height and a scale; nothing here
    places them. Over the table and under a cover's scrim (z 5), with the dim the cover's own tint and blur. Every editor
@@ -2142,11 +2134,14 @@ html.carrying,html.carrying *{cursor:default!important;user-select:none!importan
    their own and the card's fields go under them, as the table's do. */
 .pad.shv-pad{height:100%;display:flex;flex-direction:column;padding-bottom:0}
 .shv-row{flex:1 1 auto;min-height:0;display:flex}
+.shv-row.cols{display:grid}
+.shv-row>#cardEditor{position:static;max-height:100%;display:flex;flex-direction:column;margin-bottom:14px}
+.shv-row>#cardEditor>.sc{overflow:auto;min-height:0}
 .shv{flex:1 1 auto;min-width:0;min-height:0;display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding:0 0 14px;
   align-items:stretch;scrollbar-width:thin}
 @media (max-width:1099px){
   .pad.shv-pad{height:auto}
-  .shv-row{display:flex;flex-direction:column;gap:14px}
+  .shv-row,.shv-row.cols{display:flex;flex-direction:column;gap:14px}
   .shv{height:420px;flex:0 0 auto}
 }
 .shelf{flex:0 0 auto;width:236px;display:flex;flex-direction:column;min-height:0;position:relative;overflow:hidden;
@@ -2372,6 +2367,7 @@ body.s-test-service{--s-tb-h:0px}
 body.s-test-service section.screen{height:calc(100vh - var(--s-tb-h))}
 body.s-test-service .scrim{top:var(--s-tb-h)}
 body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
+@media (min-width:1100px){body.s-test-service .cols>#cardEditor{max-height:calc(100vh - 176px - var(--s-tb-h))}}
 :root:has(#scrim.press:not([hidden])) #tabs,
 :root:has(#scrim.press:not([hidden])) #btnMenu{pointer-events:none}
 .dlg.press{max-width:none;width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none;border:0;background:var(--bg)}
