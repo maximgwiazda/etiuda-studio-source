@@ -133,9 +133,8 @@ const utcDay = (ms) => { const t = new Date(ms); return Number.isNaN(t.getTime()
 
 /**
  * A seat.json as this lead takes it: `o` {desk (the roster's id), deskKey (the roster's key for it), ref (the licence reference
- * this Studio's quiet check was answered), now (ms), and verifyLicence's o.revoked or o.file where kept}. {ok: true, person,
- * issued, until} where its certificate stands (the certificate's code is checked for its shape, as its signed bytes carry it, and
- * handed on nowhere: board 1017); else {ok: false, why}: "shape" (no format 2, or a certificate of another form),
+ * this Studio's quiet check was answered), now (ms), and verifyLicence's o.revoked or o.file where kept}. {ok: true, person, code,
+ * issued, until} where its certificate stands; else {ok: false, why}: "shape" (no format 2, or a certificate of another form),
  * "desk" (another desk's file, or a certificate for another key), "delegation", "sig", "licence" (another licence's), or
  * "expired".
  */
@@ -159,7 +158,7 @@ function checkSeat(doc, o) {
   if (!good) return { ok: false, why: "sig" }; /* plant:a1-sig */
   if (!HEX32.test(String(x.ref)) || c.licence !== x.ref) return { ok: false, why: "licence" }; /* plant:a1-ref */
   if (!(c.until > Number(x.now))) return { ok: false, why: "expired" }; /* plant:a1-until */
-  return { ok: true, person: c.person, issued: c.issued, until: c.until }; /* plant:cr-seat-no-code */
+  return { ok: true, person: c.person, code: c.code, issued: c.issued, until: c.until };
 }
 
 /**
@@ -193,7 +192,7 @@ const STATE_OF = Object.freeze({ expired: "expired", licence: "elsewhere" });
 /**
  * One team's book after a look at the watch: `book` as kept ({desks: {id: entry}}), `opened` {desk id: {key, got}} for every desk
  * now on the roster, `got` what checkSeat made of its seat.json (null where it has none), `now` ms. An entry is {state, seat,
- * until, freed}, never a code (board 1017): "seated" with `seat` the certificate's person; "freed" where the lead freed that person's seat after the
+ * code, until, freed}: "seated" with `seat` the certificate's person; "freed" where the lead freed that person's seat after the
  * certificate was issued (`freed` {seat, at}), until the desk brings a newer one; else "expired", "elsewhere", "bad" or "none",
  * holding no seat. `last` is the person a standing certificate last named on that desk, whatever its state now, so a removal
  * still knows whose admission to forget. A desk off the roster is forgotten. Pure: it sends and writes nothing.
@@ -206,13 +205,13 @@ function seatBook(book, opened, now) {
     const old = plain(was[desk]) ? was[desk] : {};
     const freed = plain(old.freed) && typeof old.freed.seat === "string" && Number.isFinite(old.freed.at) ? old.freed : null;
     const got = roster[desk] ? roster[desk].got : null;
-    const e = { state: "none", seat: "", until: 0 };
+    const e = { state: "none", seat: "", code: "", until: 0 };
     const last = (typeof old.seat === "string" && old.seat) || (typeof old.last === "string" && old.last) || "";
     if (last) e.last = last;
     if (freed) e.freed = freed;
     if (got && got.ok === true) {
       if (freed && freed.seat === got.person && got.issued <= freed.at) e.state = "freed"; /* plant:a1-freed */
-      else { Object.assign(e, { state: "seated", seat: got.person, until: got.until, last: got.person }); delete e.freed; } /* plant:cr-book-seated */
+      else { Object.assign(e, { state: "seated", seat: got.person, code: got.code, until: got.until, last: got.person }); delete e.freed; }
     } else if (got) e.state = STATE_OF[got.why] || "bad";
     next[desk] = e;
   }

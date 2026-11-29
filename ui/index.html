@@ -707,8 +707,9 @@ tr[data-ctx=tag] td{padding-top:5px;padding-bottom:5px}
      themes take black at 55, which is the value the engine's own dark blocks carry. */
   --panel-raised:#191b20;
   --win-raised:#1d1f24;
-  --rim-foot:.2;
-  --rim:radial-gradient(520px 36px at 0 0,rgba(255,255,255,.2),rgba(255,255,255,.08) 40%,transparent 85%),radial-gradient(520px 36px at 100% 100%,rgba(255,255,255,calc(.2 * var(--rim-foot))),rgba(255,255,255,calc(.08 * var(--rim-foot))) 40%,transparent 85%),linear-gradient(rgba(255,255,255,.18),transparent 12px calc(100% - 12px),rgba(255,255,255,calc(.18 * var(--rim-foot)))),linear-gradient(rgba(255,255,255,.02),rgba(255,255,255,.02));
+  /* The rim is light falling from above, one vertical gradient (the desk's own value): .22 at the top, .09 at 16px, .07 from
+     16px above the foot, .04 at the foot, the same left and right. Before: radial catches at two corners and a quieter foot. */
+  --rim:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.09) 16px,rgba(255,255,255,.07) calc(100% - 16px),rgba(255,255,255,.04));
   --bub-shadow:rgba(0,0,0,.55);
   --scroll-thumb:color-mix(in srgb,rgb(152,162,179) 40%,var(--bg));
   --scroll-thumb-hover:color-mix(in srgb,rgb(152,162,179) 75%,var(--bg));
@@ -3232,6 +3233,25 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
     background-origin:padding-box,border-box,border-box,border-box,border-box,border-box;
     background-clip:padding-box,border-area,border-area,border-area,border-area,border-area}
 }
+/* THE RIM ON GROUP BORDERS (dark): the rim above (--rim, light falling from above, the desk's own), laid over the hairline of Settings'
+   groups and Maintenance's groups and tiles, by the construction the dialogs use with one change: the border goes transparent and the rim
+   and the hairline are two layers clipped to the 1px border, while the ground stays the surface's own flat background-color, held to the
+   padding box by a third, empty layer (a gradient ground would dither the interior by a level and change the text's anti-aliasing). Each surface is its own selector line, so one is taken out by
+   deleting its line (the Maintenance tiles are the closest call: a tile holds one fact, not a group). The Settings card that carries a
+   3px accent on its left border (.si-ask) keeps that border as it is. */
+@supports (background-clip:border-area){
+  :root[data-theme=dark] .sx-card:not(.si-ask),
+  :root[data-theme=dark] .mt-card,
+  :root[data-theme=dark] .mt-tile{
+    border-color:transparent;
+    background-image:var(--rim),linear-gradient(var(--line),var(--line)),linear-gradient(transparent,transparent);
+    background-origin:border-box,border-box,padding-box;
+    background-clip:border-area,border-area,padding-box}
+}
+/* THE SAME SURFACES IN LIGHT carry the desk's reply shadow (0 1px 2px at .05), so a group's edge is as soft as a desk card's. Corners stay. */
+:root:not([data-theme=dark]) .sx-card,
+:root:not([data-theme=dark]) .mt-card,
+:root:not([data-theme=dark]) .mt-tile{box-shadow:0 1px 2px rgba(15,23,42,.05)}
 </style>
 
 </head>
