@@ -166,9 +166,10 @@ P.S.open = {
 /* New catalog is a page in its own tab since board 1019 (12), not a cover: its Enter is tests/new-catalog-one.mjs nco9. */
 /* MOVED (board 1018, G): the New intent and New category cover is gone; its window stands in the editors' host, and its Enter, in a
    field and from nothing, is tests/editor-host.mjs edh15 and edh15b. Was: tag and intent covers here, and in ce17 below. */
+/* MOVED (board 1018, H): the New card cover is gone too; New card is the card's window in new mode, and its Enter from the new
+   card's title is tests/card-window.mjs ckw18, from nothing editor-host's edh15b. Was: the card cover here, and in ce17 below. */
 const covers = {
   lang: cover("lang"),
-  card: cover("card"),
   key: cover("key", { keyWant: "backup" }),
 };
 
@@ -249,7 +250,7 @@ check(c1.act === "" && !c1.prevented && c2.act === "" && !c2.prevented && presse
    have no field and are confirmations, pressed for themselves (ce21 holds the destructive no-field set). */
 const withField = {
   lang: painted(covers.lang),
-  card: painted(covers.card), key: painted(covers.key), keyRestore: painted(cover("key", { keyWant: "restore" })), publish: pubWarn,
+  key: painted(covers.key), keyRestore: painted(cover("key", { keyWant: "restore" })), publish: pubWarn,
 };
 const kindOf = { keyRestore: "key" };
 /* MOVED 2026-11-26 (findings 29 and 31): the team's covers that asked where a team meets, Seal and Start the new team over another lead's, are

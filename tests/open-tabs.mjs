@@ -777,11 +777,15 @@ async function main(argv) {
       typed: { "tw-name-en": "Cover shelf" }, seen: (d) => (d.draft.tags || []).some((t) => JSON.stringify(t).indexOf("Cover shelf") >= 0) },
     lang: { open: "lang-new", answer: "do-lang-new", verb: "addLang", ids: ["newLang", "newLangName"],
       typed: { newLang: "de", newLangName: "Cover-Deutsch" }, seen: (d) => JSON.stringify(d.draft.langs).indexOf("Cover-Deutsch") >= 0 },
-    card: { open: "card-new", answer: "do-card-new", verb: "addCard", ids: ["newCard", "newCardBody", "newCardCatName"],
+    /* MOVED (board 1018, H). Was: the New card cover, S.cover "card", its fields read from #dlg's. Now the card's window in new mode in
+       the editors' host: "up" is that window on the tab on screen, its text what it stages (the same three fields, by id), its
+       press the window's solid button, Create, and its cancel the window's Cancel. */
+    card: { open: "card-new", answer: "do-card-new", verb: "addCard", ids: ["newCard", "newCardBody", "newCardCatName"], host: true,
       typed: { newCard: "Cover card", newCardBody: "Typed on the Foxtrot tab", newCardCatName: "Cover category" },
       seen: (d) => (d.draft.cards || []).some((c) => JSON.stringify(c).indexOf("Cover card") >= 0) },
   };
-  const everyId = [].concat(...Object.keys(KINDS).map((k) => KINDS[k].ids));
+  /* the fields a rewritten #dlg empties are the covers' own: a window's stand in the editors' host, which #dlg never holds */
+  const everyId = [].concat(...Object.keys(KINDS).filter((k) => !KINDS[k].host).map((k) => KINDS[k].ids));
   const fieldsOf9 = (pg, ids) => ids.map((id) => Object.assign(pg.home.node("#" + id), { id }));
   /** Gives a page the fields of whichever cover is up, a #dlg that empties them when it is rewritten, and getElementById. */
   function withFields(pg) {
@@ -808,21 +812,30 @@ async function main(argv) {
         node.attrs["data-tw"] = "text"; node.attrs["data-l"] = "en";
         pg.home.doc.heard.filter((x) => x.type === "input").forEach((x) => x.fn({ target: node }));
       }
+      if (k === "card") {   /* the new card's window stages its fields by id, through the same listener */
+        node.id = id;
+        pg.home.doc.heard.filter((x) => x.type === "input").forEach((x) => x.fn({ target: node }));
+      }
     });
   };
   /** The category window of the tab on screen, or null. */
   const hostWin = (pg) => { const e = pg.P.__get("edsUp")() ? pg.P.__get("edsHere")() : null; return e && e.win.category ? e.win.category : null; };
   /* A window's text is what it is drawn with, and where it was not drawn again since the typing (its own tab pressed under it,
      where the field itself still holds it), what it holds staged. */
-  /** What is up on the tab on screen: its cover, else "tag" where the category window stands. */
-  const upOf = (pg) => pg.P.S.cover || (hostWin(pg) ? "tag" : null);
+  /** The new card's window of the tab on screen, or null (board 1018, H). */
+  const cardWin = (pg) => { const e = pg.P.__get("edsUp")() ? pg.P.__get("edsHere")() : null; return e && e.win.card && !e.win.card.id ? e.win.card : null; };
+  /** What is up on the tab on screen: its cover, else "tag" where the category window stands, "card" where the new card's does. */
+  const upOf = (pg) => pg.P.S.cover || (hostWin(pg) ? "tag" : cardWin(pg) ? "card" : null);
   const winHtml = (pg) => pg.home.node("#edw-category").innerHTML;
   const valueIn = (html, id) => ((new RegExp('id="' + id + '"[^>]*value="([^"]*)"').exec(html) || [])[1] || "");
-  const typedNow = (pg, k) => JSON.stringify(KINDS[k].ids.map((id) => (KINDS[k].host ? valueIn(winHtml(pg), id) || (hostWin(pg) ? hostWin(pg).staged.text.en : "") : pg.home.node("#" + id).value)));
+  const typedNow = (pg, k) => JSON.stringify(KINDS[k].ids.map((id) => (k === "card" ? (cardWin(pg) ? cardWin(pg).staged[id] : "")
+    : KINDS[k].host ? valueIn(winHtml(pg), id) || (hostWin(pg) ? hostWin(pg).staged.text.en : "") : pg.home.node("#" + id).value)));
   const typedWas = (k) => JSON.stringify(KINDS[k].ids.map((id) => KINDS[k].typed[id]));
-  const solid = (pg) => (/class="btn solid" data-act="([^"]+)"/.exec(pg.P.S.cover ? pg.home.node("#dlg").innerHTML : hostWin(pg) ? winHtml(pg) : "") || [])[1] || null;
-  /** Cancel: the cover's, or the window's X. */
-  const closeUp = (pg) => (pg.P.S.cover ? pg.P.ACTS["cover-close"]() : hostWin(pg) ? pg.P.ACTS["ed-x"]({ getAttribute: (a) => (a === "data-k" ? "category" : null) }) : null);
+  const solid = (pg) => (/class="btn solid" data-act="([^"]+)"/.exec(pg.P.S.cover ? pg.home.node("#dlg").innerHTML : hostWin(pg) ? winHtml(pg)
+    : cardWin(pg) ? pg.home.node("#edw-card").innerHTML : "") || [])[1] || null;
+  /** Cancel: the cover's, the category window's X, or the new card's Cancel. */
+  const closeUp = (pg) => (pg.P.S.cover ? pg.P.ACTS["cover-close"]() : hostWin(pg) ? pg.P.ACTS["ed-x"]({ getAttribute: (a) => (a === "data-k" ? "category" : null) })
+    : cardWin(pg) ? pg.P.ACTS["ce-cancel"]() : null);
   const diskOf = async (d) => JSON.parse(JSON.stringify(await S.openProject(d)));
   const nineOn = () => (N.S.screen === "project" ? path.basename(N.S.open.dir) : "list");
   /* what the page holds for the project on screen, to see that nothing of another's lands in it */

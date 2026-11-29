@@ -15,9 +15,7 @@
  *   iw5  studio:show and studio:reveal take a listed catalog, a pick, a file inside one of
  *        those, or a file in that catalog's stored team folder; run again as iw5j with the projects
  *        folder behind a junction, so its spelling is not its real path
- *   iw6  studio:people-list and studio:person-admit read a catalog only when this Studio lists it, and studio:review-count (the
- *        Overview's count for each card) the same: a path Studio does not list, a `..` path and a UNC string are refused with the
- *        catalog sentence and reviewCounts is not asked; a listed catalog is the one it reads
+ *   iw6  studio:people-list and studio:person-admit read a catalog only when this Studio lists it
  *   iw7  a projects root on a UNC path: a catalog under it opens, shows, reveals, and its
  *        proposals open and decide; a UNC path outside that root, and a `..` path that leaves
  *        it, are refused before the stand-in is called
@@ -73,8 +71,6 @@ const PEOPLE_MARK = "const home = projectDir(project); /* plant:txic-people */";
 const PEOPLE_LIFTED = "const home = String(project || \"\"); /* plant:txic-people */";
 const UNC_MARK = "if (uncBarred(home, root) || !pathsSame(path.dirname(home), root)) throw outsideCatalog(); /* plant:txic-uncroot */";
 const UNC_LIFTED = "if (false) throw outsideCatalog(); /* plant:txic-uncroot */";
-const REVIEW_MARK = "const home = projectDir(dir), removed = await removedFor(home); /* plant:txic-review */";
-const REVIEW_LIFTED = "const home = String(dir || \"\"), removed = {}; /* plant:txic-review */";
 const LEAVE_MARK = 'const project = dir == null || dir === "" ? "" : projectDir(dir), cat = String(catalog || ""); /* plant:txic-leave */';
 const LEAVE_LIFTED = 'const project = projectDir(dir), cat = String(catalog || ""); /* plant:txic-leave */';
 /* A folder on a share, not the share root: `..` can leave it. Node will not resolve `..` above
@@ -85,7 +81,7 @@ const require = createRequire(import.meta.url);
 
 /* The floor is every keep() on a full run, plants included. ETIUDA_PLANTS=off skips each of the
    ten plants and counts that skip toward the floor, so a run that stops early still exits 78. */
-const EXPECTED = 113 + 5; /* the review count: four checks in iw6 and its plant */
+const EXPECTED = 113;
 const fails = [];
 let asserted = 0, failed = 0, skipped = 0;
 function fail(name, why) {
@@ -827,24 +823,6 @@ function peopleQuiet(got, needle) {
     && !text.includes(needle) && facts.length === 0 && got.touched.length === 0);
 }
 
-async function askCount(shell, dir) {
-  const n = shell.calls.length;
-  const h = shell.hits.length;
-  const r = await shell.ask("studio:review-count", dir);
-  return { r, calls: shell.calls.slice(n).filter((c) => c[0] === "reviewCounts"), touched: shell.hits.slice(h) };
-}
-
-/* The same quiet as peopleQuiet's, for the review count: the catalog sentence, no path in it, and reviewCounts not asked. */
-function countQuiet(got, needle) {
-  const text = JSON.stringify(got.r || {});
-  return !!(got.r && got.r.error === OUTSIDE && got.r.said && got.r.said.frame === OUTSIDE
-    && !text.includes(needle) && got.calls.length === 0 && got.touched.length === 0);
-}
-
-function countTook(got, listed) {
-  return got.calls.length === 1 && path.resolve(String(got.calls[0][1])) === path.resolve(listed);
-}
-
 function peopleTook(got, listed) {
   const facts = got.calls.filter((c) => c[0] === "teamFacts");
   return facts.length === 1 && path.resolve(String(facts[0][1])) === path.resolve(listed);
@@ -876,11 +854,7 @@ async function iw6(mainPath) {
     const honest = await askPeople(shell, "studio:people-list", listed);
     const byName = await askPeople(shell, "studio:people-list", "Harbour lamps");
     const admit = await askPeople(shell, "studio:person-admit", listed);
-    const countOutside = await askCount(shell, hostile.away);
-    const countDotdot = await askCount(shell, hostile.dotdot);
-    const countUnc = await askCount(shell, hostile.unc);
-    const countHonest = await askCount(shell, listed);
-    return { unsigned, outside, dotdot, unc, admitOut, honest, byName, admit, countOutside, countDotdot, countUnc, countHonest, listed: path.resolve(listed), away };
+    return { unsigned, outside, dotdot, unc, admitOut, honest, byName, admit, listed: path.resolve(listed), away };
   } finally {
     shell.done();
   }
@@ -916,37 +890,6 @@ async function plantIw6() {
   }
   const same = fs.readFileSync(MAIN).equals(before);
   if (!same) fail("iw6 plant", "shell/main.js changed");
-  return held && same;
-}
-
-async function plantIw6Count() {
-  if (PLANTS_OFF) {
-    notRun("iw6 plant:txic-review lifted (ETIUDA_PLANTS=off)");
-    return true;
-  }
-  const checkout = fs.readFileSync(MAIN, "utf8");
-  if (!checkout.includes(REVIEW_MARK)) {
-    fail("iw6 plant review", "marker absent, so the outside directory cannot be let through");
-    return false;
-  }
-  const plantedPath = path.join(ROOT, "shell", "main.ipc-wall-plant.js");
-  const before = fs.readFileSync(MAIN);
-  let held = false;
-  try {
-    fs.writeFileSync(plantedPath, plantText(checkout, REVIEW_MARK, REVIEW_LIFTED, "shell/main.js"));
-    const got = await iw6(plantedPath);
-    const c = got.countOutside;
-    const letThrough = c.calls.length === 1 && path.resolve(String(c.calls[0][1])) === path.resolve(got.away) && c.r && c.r.error == null;
-    if (!letThrough) fail("iw6 plant review", "lifting projectDir still refused the outside directory: " + JSON.stringify({
-      error: c.r && c.r.error, verbs: c.calls.map((x) => x[0] + " " + String(x[1] || "").slice(-80)),
-    }));
-    else keep("iw6 plant review the outside directory is counted once projectDir is lifted");
-    held = letThrough;
-  } finally {
-    try { fs.unlinkSync(plantedPath); } catch { /* already gone */ }
-  }
-  const same = fs.readFileSync(MAIN).equals(before);
-  if (!same) fail("iw6 plant review", "shell/main.js changed");
   return held && same;
 }
 
@@ -1424,7 +1367,7 @@ async function main() {
   const plantedLink = await plantShowLine("iw5", LINK_MARK, LINK_LIFTED, false,
     (got) => got.leak.r && got.leak.r.error == null && got.leak.shown.length === 1,
     "a link out of the catalog is shown once the real-path check is lifted");
-  const plantedPeople = await plantIw6() && await plantIw6Count();
+  const plantedPeople = await plantIw6();
   let peopleGreen = false;
   try {
     const got = await iw6(MAIN);
@@ -1433,9 +1376,6 @@ async function main() {
       ["iw6 dotdot", peopleQuiet(got.dotdot, "not-listed"), got.dotdot],
       ["iw6 unc", peopleQuiet(got.unc, "not-a-server"), got.unc],
       ["iw6 admit outside", peopleQuiet(got.admitOut, "not-listed"), got.admitOut],
-      ["iw6 review count outside", countQuiet(got.countOutside, "not-listed"), got.countOutside],
-      ["iw6 review count dotdot", countQuiet(got.countDotdot, "not-listed"), got.countDotdot],
-      ["iw6 review count unc", countQuiet(got.countUnc, "not-a-server"), got.countUnc],
     ];
     for (const [name, okBit, gotOne] of bits) {
       if (okBit) keep(name);
@@ -1452,11 +1392,6 @@ async function main() {
     const honestOk = got.honest.r && got.honest.r.error == null && peopleTook(got.honest, got.listed);
     const nameOk = got.byName.r && got.byName.r.error == null && peopleTook(got.byName, got.listed);
     const admitOk = peopleTook(got.admit, got.listed);
-    const countOk = got.countHonest.r && got.countHonest.r.error == null && countTook(got.countHonest, got.listed);
-    if (countOk) keep("iw6 a listed catalog is the one the review count reads");
-    else fail("iw6 a listed catalog is the one the review count reads", JSON.stringify({
-      error: got.countHonest.r && got.countHonest.r.error, said: got.countHonest.r && got.countHonest.r.said, verbs: got.countHonest.calls.map((c) => c[0] + " " + String(c[1] || "")),
-    }));
     if (unsignedOk) keep("iw6 a Studio nobody signed in to asks nothing");
     else fail("iw6 a Studio nobody signed in to asks nothing", JSON.stringify({
       error: got.unsigned.r && got.unsigned.r.error, verbs: got.unsigned.calls.map((c) => c[0]),
@@ -1473,7 +1408,7 @@ async function main() {
     else fail("iw6 an admission reads the same listed catalog", JSON.stringify({
       error: got.admit.r && got.admit.r.error, verbs: got.admit.calls.map((c) => c[0] + " " + String(c[1] || "")),
     }));
-    peopleGreen = bits.every((b) => b[1]) && unsignedOk && honestOk && nameOk && admitOk && !!countOk;
+    peopleGreen = bits.every((b) => b[1]) && unsignedOk && honestOk && nameOk && admitOk;
   } catch (err) {
     fail("iw6 load", String(err && err.stack || err));
   }

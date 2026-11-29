@@ -336,16 +336,18 @@ async function main() {
   home.doc.getElementById = (id) => home.doc.querySelector("#" + id);
   await press("to-project", { "data-dir": cat.dir });
   check(P.S.screen === "project", "mt8 setup back on catalog");
-  P.S.cover = "card";
+  /* MOVED (board 1018, H): New card is a window of the editors' host now, which rides the tab with the editors; the cover a tab
+     keeps is the language cover. Was: S.cover "card" with a field cardTitle. */
+  P.S.cover = "lang";
   const dlg = home.doc.querySelector("#dlg");
-  if (dlg) dlg.querySelectorAll = () => [{ id: "cardTitle", value: "Card Under Maint" }];
+  if (dlg) dlg.querySelectorAll = () => [{ id: "newLangName", value: "Card Under Maint" }];
 
   const coverMaint = tk("M", { ctrlKey: true, shiftKey: true, code: "KeyM" });
   check(coverMaint.did === "maintenance" && P.S.screen === "maintenance",
     "mt8a Ctrl+Shift+M opens maintenance while a pop-up cover is up: " + coverMaint.did);
   const catTab = P.S.tabs.find((t) => t.dir === cat.dir);
-  check(catTab && catTab.place && catTab.place.cover && catTab.place.cover.kind === "card"
-        && catTab.place.cover.typed && catTab.place.cover.typed.cardTitle === "Card Under Maint",
+  check(catTab && catTab.place && catTab.place.cover && catTab.place.cover.kind === "lang"
+        && catTab.place.cover.typed && catTab.place.cover.typed.newLangName === "Card Under Maint",
     "mt8b pop-up cover and typed text parked in tab place on opening maintenance");
 
   await press("to-project", { "data-dir": cat.dir });

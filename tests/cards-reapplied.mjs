@@ -8,16 +8,17 @@
  * tests/editor-sticky.mjs on the sticky-editor branch reads one, by the cascade at a width. The fault numbers are the branch's
  * commit message's.
  *
- *   cra1  fault 18: New card with no title is refused in the verb's own words, on the cover, and leaves nothing behind (no card,
- *         no category made first); it used to return without a word
- *   cra2  CONTROL for cra1: a title still makes the card and closes the cover
+ *   cra1  fault 18: New card with no title is refused in the verb's own words, in the new card's window, and leaves nothing behind
+ *         (no card, no category made first); it used to return without a word (moved with board 1018, piece H: was "on the cover")
+ *   cra2  CONTROL for cra1: a title still makes the card and turns the window into the card's own (was: "and closes the cover")
  *   cra3  fault 23: the tab's and the Publish button's revision is the frame "rev {REV}", so the Polish tab says "wer." and the
  *         English one still says "rev", the number held to its word by a no-break space in both
  *   cra4  fault 10: a field's, a select's, a text area's and a tick box's edge is at least 3:1 against the surfaces it sits on
  *         (--bg, --panel, --chrome), in both themes
  *   cra5  CONTROL for cra4: the edge the canvas had (--field-line) is below 3:1 on the same surfaces, so the arithmetic can fail
- *   cra6  fault 8: the pane that holds the cards table scrolls sideways, so a table wider than its half (Polish, a card open)
- *         is reached rather than cut; and the table is that pane's direct child, which the rule's selector reads
+ *   cra6  fault 8: the pane that holds the cards table scrolls sideways, so a table wider than its room (Polish, a narrow window)
+ *         is reached rather than cut; and the table is that pane's direct child, which the rule's selector reads (moved with board
+ *         1018, piece H: the pane is the pad's own since the editor became a window; was "wider than its half, a card open")
  *   cra7  every leg ran
  *
  * WHAT IT CANNOT SEE, said rather than implied: that an edge looks like an edge, that the table scrolls under the thumb, and how
@@ -148,30 +149,35 @@ async function main() {
   const home = loadPage({ api, uiLang: "en", source: appSource });
   const P = home.page;
   const open = await wire(S.openProject(dir));
-  Object.assign(P.S, { open, screen: "project", section: "cards", lang: "en", cover: "card", err: null });
+  Object.assign(P.S, { open, screen: "project", section: "cards", lang: "en", cover: null, err: null });
+  /* New card: the card's window in new mode (board 1018, piece H), where the cover was */
+  P.ACTS["card-new"]();
   const cards0 = cardsOnDisk(), tags0 = tagsOnDisk();
   await P.ACTS["do-card-new"]();
-  const dlg = home.node("#dlg").innerHTML;
+  const dlg = home.node("#edw-card").innerHTML;
   const refusal = /a card needs a title in en/.test(dlg);
-  check(api.calls.length === 1 && /^addCard:\["","",""\]$/.test(api.calls[0]) && P.S.cover === "card" && refusal
+  const stays = !!P.__get("ceNew")();
+  check(api.calls.length === 1 && /^addCard:\["","",""\]$/.test(api.calls[0]) && stays && refusal
       && cardsOnDisk() === cards0 && tagsOnDisk() === tags0,
-    "cra1 an empty title is asked of the verb, which refuses it in its own words on the cover that stays open, and nothing is written: calls "
-    + JSON.stringify(api.calls) + ", cover " + JSON.stringify(P.S.cover) + ", the cover says it " + refusal
+    "cra1 an empty title is asked of the verb, which refuses it in its own words in the new card's window that stays open, and nothing is written: calls "
+    + JSON.stringify(api.calls) + ", window " + stays + ", the window says it " + refusal
     + ", cards " + cards0 + " -> " + cardsOnDisk() + ", tags " + tags0 + " -> " + tagsOnDisk());
 
   /* ---- the control: a title still makes the card ------------------------------------------------------------------- */
   const api2 = apiOver();
   const h2 = loadPage({ api: api2, uiLang: "en", source: appSource });
-  Object.assign(h2.page.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", cover: "card", err: null });
+  Object.assign(h2.page.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", cover: null, err: null });
+  h2.page.ACTS["card-new"]();
   /* the stand-in answers every selector with an element; the first-category input exists only on a catalog with no category */
   h2.doc.absent = new Set(["#newCardCatName"]);
   h2.node("#newCard").value = "A card made by the control";
   h2.node("#newCardCat").value = (open.draft.tags.find((t) => t.kind === "shelf") || {}).id;
   await h2.page.ACTS["do-card-new"]();
-  check(api2.calls.length === 1 && /^addCard:\[".*","A card made by the control",""\]$/.test(api2.calls[0]) && h2.page.S.cover === null
-      && cardsOnDisk() === cards0 + 1,
-    "cra2 CONTROL: a title makes the card and closes the cover: calls " + JSON.stringify(api2.calls) + ", cover "
-    + JSON.stringify(h2.page.S.cover) + ", cards " + cards0 + " -> " + cardsOnDisk());
+  const made2 = h2.page.__get("ceWin")();
+  check(api2.calls.length === 1 && /^addCard:\[".*","A card made by the control",""\]$/.test(api2.calls[0]) && !h2.page.__get("ceNew")()
+      && !!made2 && !!made2.id && cardsOnDisk() === cards0 + 1,
+    "cra2 CONTROL: a title makes the card and the window becomes that card's own: calls " + JSON.stringify(api2.calls) + ", window "
+    + JSON.stringify(made2 && made2.id) + ", cards " + cards0 + " -> " + cardsOnDisk());
 
   /* ---- fault 23: the revision chip is a frame ----------------------------------------------------------------------- */
   const chips = (lang) => {
@@ -208,11 +214,11 @@ async function main() {
     "cra5 CONTROL: the edge the canvas had is under 3:1 on the same surfaces: light " + lightO.min.toFixed(2) + ", dark " + darkO.min.toFixed(2));
 
   /* ---- fault 8: the table's pane scrolls sideways -------------------------------------------------------------------- */
-  const PANES = [".cols>.pane:has(>table)", ".pad>.cols>.pane:has(>table)", "#main .cols>.pane:has(>table)", "#main .pad>.cols>.pane:has(>table)"];
+  const PANES = [".pad>.pane:has(>table)", "#main .pad>.pane:has(>table)", ".pane:has(>table)"];
   const pane = styleAt(1100, PANES), wide = styleAt(1920, PANES);
   Object.assign(P.S, { sel: ((open.draft.cards || [])[0] || {}).id, cover: null, err: null });
   P.paintCards();
-  const holder2 = home.node("#main .pad > .cols > .pane");
+  const holder2 = home.node("#main .pad > .pane");
   const direct = holder2.children.some((c) => c && (c.tagName === "TABLE" || c.__rows));
   check(/^(auto|scroll)$/.test(pane["overflow-x"] || pane.overflow || "") && /^(auto|scroll)$/.test(wide["overflow-x"] || wide.overflow || "") && direct,
     "cra6 the pane holding the cards table scrolls sideways from 1100, and the table is its direct child: " + JSON.stringify([pane, direct]));

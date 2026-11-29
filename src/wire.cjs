@@ -4,8 +4,7 @@
  * (board 900, relay slice 1, ruled by Maxim 2026-10-15 10:59 to 11:00), the licence service (board 936, S6), which a
  * lead asks from Settings for a licence and a relay grant and which the quiet check asks now and then, and from which Studio
  * reads its version note (board 991, below), the customer's own AI service (board 992, below), which only the person or
- * their organisation names, and the sign-in services a lead signs in with (board 980, below), at their fixed hosts, with the
- * signed-in account's picture at its provider's one host each (THE ACCOUNT'S PICTURE, below).
+ * their organisation names, and the sign-in services a lead signs in with (board 980, below), at their fixed hosts.
  *
  * WHAT TRAVELS IS SEALED OR PUBLIC. The channel layer (the pinned engine's shell/relay/channel.cjs) hands this file only
  * ciphertext sealed under the team key with its signed metadata, a hello signed by the lead's key, and the lead's signed
@@ -231,28 +230,6 @@ async function identityRequest(url, form) {
   return bounded("the sign-in service", "POST", String(url), { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, form, 0, IDENTITY_MAX_BYTES);
 }
 
-/* THE ACCOUNT'S PICTURE, drawn where Studio stands for the person signed in (the band's account button, its panel, Settings' Account):
- * one GET to the provider that signed them in, at one host each and nothing else. Google's is the address its ID token names under
- * the profile scope already asked, admitted only on lh3.googleusercontent.com in the shape PICTURE_GOOGLE holds and sent with no
- * header; Microsoft's is Graph's sized photo address, PICTURE_GRAPH, or, where the caller asks for it (`plain`, once, after the sized one
- * answered 404 or a refusal), the unsized PICTURE_GRAPH_PLAIN, sent with the access token Microsoft gave that sign-in for User.Read
- * and nothing else. Through the one bounded call: no redirect followed, nothing cached, no cookie, the answer read to
- * PICTURE_MAX and no further (past it the read is cut and the call throws, so a larger picture is none). Anything else is refused
- * before anything is sent. What the bytes are is judged by src/licence-client.mjs pictureFetch, never here. */
-const PICTURE_GOOGLE = /^https:\/\/lh3\.googleusercontent\.com\/[A-Za-z0-9._~\/=-]{1,1024}$/; /* plant:st-picture-host */
-const PICTURE_GRAPH = "https://graph.microsoft.com/v1.0/me/photos/96x96/$value";
-const PICTURE_GRAPH_PLAIN = "https://graph.microsoft.com/v1.0/me/photo/$value";
-const PICTURE_TOKEN = /^[A-Za-z0-9._~+\/=-]{1,8192}$/;
-const PICTURE_MAX = 262144;
-/** The account's picture: `provider` "google" with the address its token names, or "microsoft" with the sign-in's User.Read token
- *  (`plain` true asking Microsoft's unsized address; Google has one address); answered {status, header(name), bytes}, read to PICTURE_MAX at
- *  most; it refuses anything else before anything is sent. */
-async function identityPicture(provider, given, plain) {
-  const google = provider === "google" && PICTURE_GOOGLE.test(String(given)), microsoft = provider === "microsoft" && PICTURE_TOKEN.test(String(given));
-  if (!google && !microsoft) throw new Error("Studio asks for the account's picture only at its provider's one address");
-  return bounded("the picture's service", "GET", google ? String(given) : plain === true ? PICTURE_GRAPH_PLAIN : PICTURE_GRAPH, google ? {} : { authorization: "Bearer " + String(given) }, null, 0, PICTURE_MAX); /* plant:st-picture-cap */ /* plant:st-picture-plain */
-}
-
 /** The loopback for one sign-in: answers {port, caught, close, land} once it listens. A GET of "/" for which `ends(query)` is
  *  not true (no state, or another) is answered `pageFor("earlier")` and ignored; the first for which it is true is answered 303 to
  *  `clean`, a path of the caller's making ("/" and 16 to 64 hex), and `caught` settles with its query; it fails when the wait ends
@@ -261,7 +238,7 @@ async function identityPicture(provider, given, plain) {
 function identityListen(pageFor, ends, clean) {
   return new Promise((resolve, reject) => {
     if (!/^\/[0-9a-f]{16,64}$/.test(String(clean))) { reject(new Error("the sign-in's loopback is given a path of its own")); return; }
-    let ended = false, listening = false, timer = null, settle = null, taken = false, landed = "", held = null, served = false, onwardTo = "", sent = false;
+    let ended = false, listening = false, timer = null, settle = null, taken = false, landed = "", held = null, served = false;
     const caught = new Promise((ok, no) => { settle = { ok, no }; });
     caught.catch(() => {});
     const shut = () => {
@@ -274,10 +251,6 @@ function identityListen(pageFor, ends, clean) {
       ended = true;
       shut();
       settle.no(err);
-    };
-    const send = (res, to) => {
-      res.writeHead(303, { location: to, "cache-control": "no-store", "referrer-policy": "no-referrer", "content-length": 0, connection: "close" });
-      res.end();
     };
     const serve = (res, kind) => {
       let page = null;
@@ -292,8 +265,6 @@ function identityListen(pageFor, ends, clean) {
     const server = http.createServer((req, res) => {
       const asked = String(req.url || ""), mark = asked.indexOf("?");
       const where = mark < 0 ? asked : asked.slice(0, mark), query = mark < 0 ? "" : asked.slice(mark);
-      /* The window sent on (onward): the caller's path answered 303 to the provider's page once more, held or still to come. */
-      if (onwardTo && req.method === "GET" && asked === String(clean)) { const to = onwardTo; onwardTo = ""; send(res, to); return; } /* plant:st-onward-send */
       if (taken && !served && req.method === "GET" && asked === String(clean)) { /* plant:st-land-once */
         served = true;
         if (landed) { serve(res, landed); shut(); } else held = res;
@@ -318,23 +289,7 @@ function identityListen(pageFor, ends, clean) {
       listening = true;
       timer = setTimeout(() => end(new Error("the sign-in did not come back within " + Math.round(LOOPBACK_WAIT_MS / 60000) + " minutes")), LOOPBACK_WAIT_MS);
       if (timer.unref) timer.unref();
-      /* ONCE PER LOOPBACK, after the reply and before the outcome lands: the same browser window sent on to `url`, a provider's page
-         this door admits, by answering the caller's path 303 to it (held, or when it comes), and "/" open again for one reply that
-         `ends` takes, within LOOPBACK_WAIT_MS, its query the promise answered; null where it cannot be sent. src/licence-client.mjs
-         signInFlow sends a Microsoft sign-in its organisation refused for the picture's scope on without it. */
-      const onward = (url) => {
-        if (!taken || landed || sent || !identityAdmitted(url, true)) return null; /* plant:st-onward-once */
-        sent = true;
-        const again = new Promise((ok, no) => { settle = { ok, no }; });
-        again.catch(() => {});
-        ended = false; taken = false; served = false;
-        clearTimeout(timer);
-        timer = setTimeout(() => end(new Error("the sign-in did not come back within " + Math.round(LOOPBACK_WAIT_MS / 60000) + " minutes")), LOOPBACK_WAIT_MS);
-        if (timer.unref) timer.unref();
-        if (held) { send(held, String(url)); held = null; } else onwardTo = String(url);
-        return again;
-      };
-      resolve({ port: server.address().port, caught, onward, close: () => end(Object.assign(new Error("the sign-in was closed"), { closed: true })),
+      resolve({ port: server.address().port, caught, close: () => end(Object.assign(new Error("the sign-in was closed"), { closed: true })),
         land: (kind) => { if (!taken || landed) return; landed = String(kind || "appfail"); if (held) { serve(held, landed); held = null; shut(); } } });
     });
   });
@@ -436,4 +391,4 @@ function relaySocket(url, headers, on) {
   return { opens: true, send: (text) => { if (ws.readyState === 1) ws.send(text); }, close: () => { try { ws.close(); } catch { /* gone */ } } }; /* plant:wire-opens */
 }
 
-module.exports = { relayRequest, relayConnect, licenceRequest, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };
+module.exports = { relayRequest, relayConnect, licenceRequest, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS };

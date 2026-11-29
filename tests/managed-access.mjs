@@ -14,8 +14,7 @@
  * the provider table's scopes), never taken from the client under test.
  *
  *   ma1  P1: an ordinary licence, unmanaged, with the service's id configured: the authorize address, the code and refresh forms,
- *        the signin and signin/renew bodies and their signed bytes are today's byte for byte (the authorize address with User.Read
- *        after its scopes since the account's picture); Microsoft's own access token unread
+ *        the signin and signin/renew bodies and their signed bytes are today's byte for byte; Microsoft's own access token unread
  *   ma2  P2: a personal Microsoft account's authorize address holds no service scope and its request no access token; Google on a
  *        managed computer neither
  *   ma3  P3: unmanaged, the service answers "access-token": the refresh token redeemed once for the service's scope with no second
@@ -143,13 +142,11 @@ async function renewOn(K, pol, p, o, st) {
   } finally { K.setSigninPolicy(null); }
 }
 /** Today's authorize address for `p` at the stand's first three random draws (the code under test before section 11.11). */
-/* `picture`: Microsoft's first request off the managed path asks User.Read after today's scopes, for the account's picture
-   (tests/account-picture.mjs ap4); the managed path never does. */
-async function todaysAuthorize(p, base, picture) {
+async function todaysAuthorize(p, base) {
   const r = (i) => crypto.createHash("sha256").update("rand " + i).digest().subarray(0, 32);
   const verifier = b64url(r(0)), state = b64url(r(1)), seed = Buffer.from(r(2)).toString("hex");
   const nonce = await Q.signinNonce(open.public, seed);
-  const q = new URLSearchParams(Object.assign({ client_id: p.clientId, response_type: "code", redirect_uri: "http://127.0.0.1:50123", scope: p.scope + (picture ? " User.Read" : ""), state, nonce,
+  const q = new URLSearchParams(Object.assign({ client_id: p.clientId, response_type: "code", redirect_uri: "http://127.0.0.1:50123", scope: p.scope, state, nonce,
     code_challenge: b64url(crypto.createHash("sha256").update(verifier).digest()), code_challenge_method: "S256" }, p.extra || {}));
   return { url: (base || p.authorize) + "?" + q.toString(), verifier, seed };
 }
@@ -163,9 +160,7 @@ async function ordinaryHolds(K) {
     code: () => json(200, { token_type: "Bearer", id_token: idToken(MS, { nonce: f0.nonce() }), refresh_token: "rt-1", access_token: "graph-opaque" }),
     service: () => SEATED,
   });
-  /* Moved for the account's picture. Was: the authorize address is today's, scope openid profile email offline_access. New: today's with
-     User.Read after those scopes, as every unmanaged Microsoft first sign-in now asks; no service scope, as before. */
-  const today = await todaysAuthorize(MS, undefined, true);
+  const today = await todaysAuthorize(MS);
   const sent = f.rec.asks[0] ? JSON.parse(f.rec.asks[0].body) : {};
   const idt = sent.idToken || "";
   const body = JSON.stringify({ provider: "microsoft", idToken: idt, lead: open.public, t: T, seed: today.seed,
@@ -200,9 +195,7 @@ async function personalHolds(K) {
     { provider: "google", signinAccess: true });
   const noAccess = (rec) => rec.asks.every((a) => !("accessToken" in JSON.parse(a.body)));
   return {
-    /* Moved for the account's picture. Was: scope "openid profile email offline_access". New: the same with User.Read after it, and no
-       service scope, as before. */
-    personalAddress: personal.rec.opened.length === 1 && !asksScope(personal.rec.opened[0]) && new URL(personal.rec.opened[0]).searchParams.get("scope") === "openid profile email offline_access User.Read",
+    personalAddress: personal.rec.opened.length === 1 && !asksScope(personal.rec.opened[0]) && new URL(personal.rec.opened[0]).searchParams.get("scope") === "openid profile email offline_access",
     personalRequest: personal.r.answer.ok === true && noAccess(personal.rec) && personal.r.access === undefined,
     googleAddress: google.rec.opened.length === 1 && !asksScope(google.rec.opened[0]) && google.r.answer.ok === true && noAccess(google.rec),
     googleRenew: gRenew.rec.forms.every((x) => !asksScope(x.form)) && noAccess(gRenew.rec),
