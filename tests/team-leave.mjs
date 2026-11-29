@@ -35,7 +35,6 @@
  * lgt2   a team this Studio holds is never offered for letting go, and a let-go asked for it is refused with nothing written
  * lgt4   a teams file that will not read, and one a newer Studio wrote: no let-go offered, letGoTeam refuses, project.json byte for byte
  * lgt3   the Team screen's line, action and question (page stand-in): Cancel asks nothing, Let go asks the shell once
- * tlpl   a catalog pointed at outside the projects folder and sealed to the team lets the team go with B, by the thread and through the shell
  * tlP    plants proved in a scratch copy
  */
 import "./reg-stand-on.mjs";
@@ -75,7 +74,7 @@ const NL = "\n";
 const PASS = "harbour-lamp-passphrase";
 const ONLY = process.env.TEAM_LEAVE_ONLY || "";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 19;
+const EXPECTED = 18;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -614,33 +613,6 @@ await leg("tl1015a (board 1015) a team catalog's `adopted` entry goes with the c
   return ok;
 });
 
-await leg("tlpl a catalog the lead pointed at outside the projects folder (the store's placed) and sealed to the team lets the team go with B: taken off by the thread given placed and by the shell from its store; with no placed it stays sealed", async () => {
-  const twinOf = (w) => { const d = path.join(w.ud, "elsewhere", "Beta pointed at"); fs.mkdirSync(path.dirname(d), { recursive: true }); fs.cpSync(w.B, d, { recursive: true }); return d; };
-  /* the thread, handed placed */
-  const w1 = await world("tlpl1");
-  const t1 = twinOf(w1);
-  const had = projectOf(t1).sealedTeam === w1.teamId;
-  await Studio.leaveTeam(w1.B, leaveOpts(w1, { placed: [t1] }));
-  const taken = freed(t1) && freed(w1.B);
-  /* the control: the same without placed leaves the twin sealed, so the check above rests on placed */
-  const w2 = await world("tlpl2");
-  const t2 = twinOf(w2);
-  await Studio.leaveTeam(w2.B, leaveOpts(w2));
-  const control = projectOf(t2).sealedTeam === w2.teamId;
-  /* the shell, which reads placed from its store and hands it to the thread */
-  const w3 = await world("tlpl3");
-  const t3 = twinOf(w3);
-  fs.writeFileSync(path.join(w3.ud, "studio.json"), JSON.stringify({ placed: { [w3.idB]: t3 } }, null, 1) + NL);
-  const seen = [];
-  const sh = await loadShell(w3.ud, (verb, ...a) => { if (verb === "leaveTeam") seen.push((a[1] && a[1].placed) || []); return studioThread(verb, ...a); });
-  let r = null;
-  try { r = await sh.ask("studio:team-leave", w3.B); } finally { await sh.done(); }
-  const out = { had, taken, control, handed: seen.length === 1 && seen[0].some((d) => path.resolve(d) === path.resolve(t3)), shell: !!r && !r.error && freed(t3) && freed(w3.B) };
-  const ok = Object.values(out).every((v) => v === true);
-  if (!ok) process.stderr.write("tlpl " + JSON.stringify(Object.assign(out, { r: errorOf(r).slice(0, 160) })) + NL);
-  return ok;
-});
-
 // ---- letting go of a team this Studio holds no keys for (board 1015; the lead engineer's read of 2026-11-19) ----------------------------
 /* A project that names a relay team this Studio holds no keys for: the shape a fresh profile leaves (a reinstall, or a projects folder
    copied to a new computer). Its project.json carries the seal mark and the relay place of the old profile, and teams.json has no row. */
@@ -834,7 +806,6 @@ const PLANTS = [
   ["leave-take-file", "src/studio.mjs", "tl1", "    continue;"],
   ["leave-ring", "src/studio.mjs", "tl1", "    ;"],
   ["leave-project", "src/studio.mjs", "tl1", "    ;"],
-  ["leave-placed", "src/studio.mjs", "tlpl", "    ;"],
   ["leave-ours", "src/studio.mjs", "tl1", "  ;"],
   ["leave-moving", "src/studio.mjs", "962s6b", "    ;"],
   ["choose-drops-moving", "src/studio.mjs", "962s6b", "  ;"],

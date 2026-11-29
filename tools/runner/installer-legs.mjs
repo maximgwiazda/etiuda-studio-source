@@ -47,8 +47,25 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const NO_VERDICT = 78;
-const LEG_NAMES = ["list-in-package", "short-stage", "foreign-folder-refused", "all-upgrade", "running-1618", "system-bare", "locked-1618", "all-move", "all-space-d", "system-push", "ts-cycle", "ts-uninstall", "desk-assoc-kept",
-  "pre-own-survives", "per-user-at-sign-in", "old-copy-kept", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask"];
+/* THE ORDER IS PART OF THE LEGS. A leg that measures a fresh account (no user-data folder of this build, no catalogs in the account's
+   Documents) runs before every leg that starts the installed app as the runner's account or leaves data in its AppData, because a
+   run goes through them in this order and one start leaves a user-data folder and, now, the sample catalog behind. uninstall-data
+   removes what it planted, ts-cycle leaves its own, so uninstall-data goes first. The order is checked below and a run refuses to
+   start where it is broken.
+   Was: all-upgrade, running-1618, system-bare, locked-1618, all-move, all-space-d, system-push, ts-cycle, ts-uninstall,
+   desk-assoc-kept, then the named-only legs with uninstall-data among the last, so ts-cycle found running-1618's user-data folder
+   and gave no verdict. */
+const LEG_NAMES = ["list-in-package", "short-stage", "foreign-folder-refused", "uninstall-data", "ts-cycle",
+  "all-upgrade", "running-1618", "system-bare", "locked-1618", "all-move", "all-space-d", "system-push", "ts-uninstall", "desk-assoc-kept",
+  "pre-own-survives", "per-user-at-sign-in", "old-copy-kept", "pf-dotdot", "reinstall-no-reboot", "reinstall-no-reboot-ask"];
+const FRESH_ACCOUNT_LEGS = ["uninstall-data", "ts-cycle"];
+const LEAVES_ACCOUNT_DATA = ["running-1618", "per-user-at-sign-in", "old-copy-kept", "reinstall-no-reboot", "reinstall-no-reboot-ask"];
+{
+  const at = (n) => LEG_NAMES.indexOf(n);
+  const broken = [].concat(...FRESH_ACCOUNT_LEGS.map((f) => LEAVES_ACCOUNT_DATA.filter((l) => at(l) < at(f)).map((l) => l + " runs before " + f)),
+    at("ts-cycle") < at("uninstall-data") ? ["ts-cycle runs before uninstall-data, which wants the folder ts-cycle leaves"] : []);
+  if (broken.length) { process.stdout.write("#legs refused: the leg order is broken: " + broken.join("; ") + "\n"); process.exit(78); }
+}
 /* Run only where named: the installer mends' legs, kept out of a run that names no leg. */
 const NAMED_ONLY = ["list-in-package", "short-stage", "foreign-folder-refused", "pre-own-survives", "per-user-at-sign-in", "old-copy-kept", "pf-dotdot", "uninstall-data", "reinstall-no-reboot", "reinstall-no-reboot-ask"];
 let OUT = "";
@@ -577,9 +594,10 @@ async function systemBare(rec) {
    2. the first start by a person: a standard account made here (as running-1618 makes one), never used to install, starts
       the program the all-users Start-menu shortcut names, with no argument. Holds where its copy runs as that account and,
       within 90 s, that first run has written Chromium's Local State into
-      <its profile>\AppData\Roaming\<package name>, and has made no project in <its profile>\Documents\Etiuda Studio
-      (Studio plants nothing): the installed code ran as the person and wrote where a person's files go, with nothing of
-      the installing context in the way.
+      <its profile>\AppData\Roaming\<package name>, and has landed exactly one catalog in <its profile>\Documents\Etiuda Studio,
+      the sample (a first start with no chosen folder seeds it there once): the installed code ran as the person and wrote where a
+      person's files go, with nothing of the installing context in the way. Was: "has made no project in <its profile>\Documents\Etiuda
+      Studio (Studio plants nothing)", true until the first start began to seed the sample catalog.
    3. the removal: the uninstaller the HKLM entry names, with P.uninstallArgs("machine"), in a one-shot task as SYSTEM, after
       the person's copy is stopped by pid. Holds where it exits 0, the folder goes within 120 s, and the keys and the shortcuts
       are gone. The person's own Documents and AppData are left, which is recorded, not judged.
@@ -587,6 +605,22 @@ async function systemBare(rec) {
 const lnkTarget = (f) => ps("lnk", ["-File", f]);
 const samePath = (a, b) => !!a && !!b && P.samePath(a, b);
 const keyName = (k) => k.split("\\")[0] + ":" + k.replace(/^.*\\/, "");
+/* The names the sample catalog is landed under (src/studio.mjs SAMPLE_NAMES, by the interface language of the person's account). */
+const SAMPLE_CATALOG_NAMES = ["Sample catalog", "Przykładowy katalog"];
+/** Whether a project folder is the sample catalog: its project.json's name is one of the names the sample is landed under. */
+function isSampleCatalog(dir) {
+  try { const pj = JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8")); return SAMPLE_CATALOG_NAMES.indexOf(String(pj.displayName || pj.name || "")) > -1; } catch (e) { return false; }
+}
+/** What a person's default catalogs folder holds: "absent", "empty", "the sample catalog" (exactly one project, the sample by its name),
+    or "N project(s)" for anything else. Staging folders of a landing in progress (.seeding-) are not catalogs. */
+function catalogsSaid(dir) {
+  if (!fs.existsSync(dir)) return "absent";
+  let held = [];
+  try { held = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".seeding-")); } catch (e) { return "unreadable"; }
+  if (!held.length) return "empty";
+  if (held.length === 1 && isSampleCatalog(path.join(dir, held[0].name))) return "the sample catalog";
+  return held.length + " project(s)";
+}
 
 async function systemPush(rec) {
   const wall = windowWallRefusal(WHO);
@@ -642,25 +676,29 @@ async function systemPush(rec) {
   const started = ps("runplain", ["-Task", task, "-Name", name, "-Exe", fromMenu], { LEG_PW: secret });
   secret = null;
   if (started !== "started") throw new NoVerdict("the program the Start-menu shortcut names could not be started as the second account: " + started);
-  let profile = "", copies = [], projectSaid = "absent", storeSaid = "absent", firstSeconds = -1;
-  for (let i = 0; i < 45; i++) {
+  let profile = "", copies = [], projectSaid = "absent", storeSaid = "absent", firstSeconds = -1, tFirst = 0;
+  for (let i = 0; i < 55; i++) {
     await sleep(2000);
     copies = procsOf(exe).filter((p) => String(p.user).toLowerCase() === name.toLowerCase());
     if (!profile) { const p = ps("profileof", ["-Name", name]); if (/^[A-Za-z]:\\/.test(p)) profile = p; }
     if (!profile) continue;
     const projects = path.join(profile, "Documents", "Etiuda Studio");
     const store = path.join(profile, "AppData", "Roaming", T.packageName, "Local State");
-    projectSaid = !fs.existsSync(projects) ? "absent" : (() => { try { const n = fs.readdirSync(projects, { withFileTypes: true }).filter((e) => e.isDirectory()).length; return n ? n + " project(s)" : "empty"; } catch (e) { return "unreadable"; } })();
+    projectSaid = catalogsSaid(projects);
     storeSaid = fs.existsSync(store) ? "first-run" : "absent";
-    if (storeSaid === "first-run" && copies.length) { firstSeconds = Math.round((Date.now() - t2) / 1000); break; }
+    if (storeSaid === "first-run" && copies.length && firstSeconds < 0) { firstSeconds = Math.round((Date.now() - t2) / 1000); tFirst = Date.now(); }
+    /* The sample lands when the Overview first asks for the projects, which can follow Local State: wait for it, up to 20 s. */
+    if (firstSeconds >= 0 && (projectSaid === "the sample catalog" || Date.now() - tFirst > 20000)) break;
   }
   rec.f("menu-target", fromMenu); rec.f("person-copies", copies.length); rec.f("profile", profile ? "made" : "none");
   rec.f("first-run-projects", projectSaid); rec.f("first-run-store", storeSaid); rec.f("first-run-seconds", firstSeconds);
-  /* A project in the person's Documents is one nobody made: Studio plants nothing. */
-  const firstOk = samePath(fromMenu, exe) && firstSeconds >= 0 && !/project/.test(projectSaid);
+  /* MOVED: the first start's Documents\Etiuda Studio held no project ("A project in the person's Documents is one nobody made: Studio
+     plants nothing", read as !/project/.test(projectSaid)). The first start now seeds the sample catalog there once, so the folder
+     holds exactly that one catalog, by its name, and anything else (none landed, a second, another name) is red. */
+  const firstOk = samePath(fromMenu, exe) && firstSeconds >= 0 && projectSaid === "the sample catalog";
   if (!firstOk) {
     rec.end(false, "pushed as SYSTEM, but the person's first start: the menu names the program " + yes(samePath(fromMenu, exe)) + ", copies running as the person "
-      + copies.length + ", their Documents\\Etiuda Studio " + projectSaid + ", their Local State " + storeSaid + " (task " + ps("taskinfo", ["-Task", task]) + ")");
+      + copies.length + ", their Documents\\Etiuda Studio held " + projectSaid + " (wanted the sample catalog alone), their Local State " + storeSaid + " (task " + ps("taskinfo", ["-Task", task]) + ")");
     return;
   }
 
@@ -680,7 +718,7 @@ async function systemPush(rec) {
   rec.f("person-data-kept", yes(fs.existsSync(path.join(profile, "AppData", "Roaming", T.packageName))));
   const removedOk = removal.code === 0 && goneIn > 0 && !left.keys.length && !left.links.length;
   rec.end(removedOk, removedOk
-    ? "pushed as SYSTEM into " + want + ", started by a standard account from the Start menu whose first run wrote its user data and made no project, in " + firstSeconds
+    ? "pushed as SYSTEM into " + want + ", started by a standard account from the Start menu whose first run wrote its user data and landed the sample catalog, in " + firstSeconds
       + " s, then removed as SYSTEM whole (folder gone in " + goneIn + " s)"
     : "pushed and started, but the removal as SYSTEM: exit " + (removal.timedOut ? "none within 10 min" : removal.code) + ", folder gone " + yes(goneIn > 0)
       + ", keys left " + left.keys.length + ", shortcuts left " + left.links.length);
@@ -769,8 +807,8 @@ async function tsCycle(rec) {
   if (!process.env.APPDATA || !PLACES.desktop || !PLACES.programs) throw new NoVerdict("this account's AppData, Desktop or Programs folder cannot be named");
   const ts = tsSetup(rec);
   const ud = path.join(process.env.APPDATA, T.packageName);
-  /* Studio keeps projects in the account's own Documents\Etiuda Studio (it reads no test Documents variable) and plants none
-     there, so a folder found in it is one nobody made, which this leg judges at every start; the launch door still
+  /* Studio keeps projects in the account's own Documents\Etiuda Studio (it reads no test Documents variable) and plants only the
+     sample catalog there, so any other folder found in it is one nobody made, which this leg judges at every start; the launch door still
      wants a confined catalog folder of its own, so ETIUDA_TEST_DOCUMENTS names one in the lab, made before the first start. */
   const projects = path.join(os.homedir(), "Documents", "Etiuda Studio");
   const docsRoot = path.join(LAB, "documents");
@@ -781,7 +819,18 @@ async function tsCycle(rec) {
   const VOLATILE = /^(cache|code cache|gpucache|dawn[^\\]*|shared dictionary|crashpad|blob_storage|network|service worker)(\\|$)/;
   const steady = (m) => Object.fromEntries(Object.entries(m).filter(([k]) => !VOLATILE.test(k)));
   const ORD_LNK = SHORTCUT, TS_LNK = PRODUCT + TS_SUFFIX + ".lnk";
-  const projectDirs = () => { try { return fs.readdirSync(projects, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch (e) { return []; } };
+  /* MOVED: the project folders the account's Documents\Etiuda Studio holds, which was every one. A first start now lands the sample
+     catalog there once, which is no project nobody asked for; so the one sample (by its name, as catalogsSaid reads it) is left out,
+     and a second one, or any other folder, still counts. Was: every directory in that folder. */
+  const projectDirs = () => {
+    let sampleSeen = false;
+    try {
+      return fs.readdirSync(projects, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".seeding-")).map((e) => e.name).filter((n) => {
+        if (!sampleSeen && isSampleCatalog(path.join(projects, n))) { sampleSeen = true; return false; }
+        return true;
+      });
+    } catch (e) { return []; }
+  };
   /* The first run's own evidence: Chromium's Local State, which every start writes into the user-data folder. */
   const firstRan = () => fs.existsSync(path.join(ud, "Local State"));
 

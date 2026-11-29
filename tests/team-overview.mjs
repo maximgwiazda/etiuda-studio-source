@@ -561,21 +561,6 @@ async function main(argv) {
     return true;
   });
 
-  /* A CATALOG THE LEAD POINTED AT, outside the projects folder (the store's `placed`), is read beside the folder's own: the team still names it. */
-  await leg("1p a catalog pointed at outside the projects folder is still the team's project; with no pointing it is not found", async () => {
-    if (!Reader || !Reader.readAllTeams) return false;
-    const away = path.join(SCRATCH, "elsewhere"), there = path.join(away, "Harbourlight moved");
-    fs.mkdirSync(away, { recursive: true });
-    fs.renameSync(proj1Dir, there);
-    try {
-      const ask = (placed) => Reader.readAllTeams({ userData: ud, teamsFile: teamsJsonPath, projectsRoot, placed, keyFile: leadKeyPath, passphrase: PASS, teamKeys: teamKeysMap });
-      const withIt = (await ask([there])).teams.find((t) => t.id === team1Id);
-      const without = (await ask(undefined)).teams.find((t) => t.id === team1Id);
-      return !!withIt && !!withIt.project && withIt.project.name === "Harbourlight Insurance" && withIt.project.dir === there
-        && !!without && !without.project;
-    } finally { fs.renameSync(there, proj1Dir); }
-  });
-
   /* BOARD 974, SECURITY 4. Claim 1 has already opened Alice's stats with the box, so the file is rewritten and its stamp moved
      on, or the blank read would be served from that earlier open. */
   await leg("974s4 a version read without the box is read again on the first call that has it", async () => {

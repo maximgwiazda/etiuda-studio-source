@@ -25,7 +25,7 @@
  *   ap4  the scope: Microsoft's first request asks User.Read after today's scopes, never on the managed path, never of Google; with the
  *        refusal remembered (io.pictureOff) it asks none
  *   ap5  Microsoft refusing the request for its consent: the same window sent once more without User.Read, the person seated with the
- *        initial and no picture, the refusal handed back to be remembered; the person's own decline is not asked again, and a request that
+ *        initial and no picture, the refusal handed back to be remembered; the person's own decline asked once more as any refusal is (ap14), and a request that
  *        asked no User.Read is refused as the organisation's, never asked a third time
  *   ap6  Microsoft's picture: Graph asked once, with the User.Read token the sign-in's answer named and nothing else; a 404 is no photo;
  *        bytes that are no image are none; an answer that names no User.Read asks nothing
@@ -38,9 +38,17 @@
  *        one after them asks it once more
  *   ap11 the shell: the picture is handed only for the account it came with; a Google renewal fetches the picture only for an address other
  *        than the one kept
+ *   ap14 asking for the picture never costs the sign-in: a refusal of a request that asked User.Read (consent, the consent page declined
+ *        AADSTS65004, a pending approval 90094 or 90095, the scope, interaction required, a code no rule names) is asked once more without
+ *        it and seats the person with the initial; refused again, the sign-in ends with its own reason; the person turning the whole sign-in
+ *        down (access_denied with no consent or approval code, with words or without) is asked nothing more: one page, cancelled
+ *   ap15 an account switch: A's picture file is dropped when B signs in, whether B has a picture or not
  *   ap12 the page: the band's button, its panel and Settings' Account draw the picture where there is one, else the initial of the full
  *        name, else the person mark; the card is headed by the full name with "Signed in with ..." under it, or by that line alone; no
  *        provider's mark; Polish the same
+ *   ap13 the sized photo address not answering for a personal account: a 404 or a refusal (400, 403, 501) from Graph's sized address asks the
+ *        unsized one once, with the same token alone and the same cap; a 200 from either is the picture; a sized 200 asks nothing more; a
+ *        429 or another 5xx leaves what is kept, from either; only a 404 from the unsized address is no photo; never a third request
  *
  * PLANTED FAULTS, each in a scratch copy (tests/plant-copy.mjs), turn their leg red; the table is at the foot. ETIUDA_PLANTS=off skips
  * that phase and counts each plant as skipped. ACCOUNT_PICTURE_ONLY=<leg> reports that leg alone.
@@ -61,7 +69,7 @@ const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
 const SCRATCH = path.join(ROOT, "scratch", "account-picture");
 const ONLY = process.env.ACCOUNT_PICTURE_ONLY || "";
-const EXPECTED = 12 + 28 + 1;
+const EXPECTED = 15 + 42 + 1;
 const require = createRequire(import.meta.url);
 
 let asserted = 0, failed = 0;
@@ -117,6 +125,7 @@ const keys = crypto.generateKeyPairSync("ed25519");
 const open = { privateKey: keys.privateKey, public: keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex") };
 const RAW_REFRESH = "rt-harbour-lamp-0123456789abcdef-raw-refresh";
 const GRAPH = "https://graph.microsoft.com/v1.0/me/photos/96x96/$value";
+const GRAPH_PLAIN = "https://graph.microsoft.com/v1.0/me/photo/$value";
 const GPIC = "https://lh3.googleusercontent.com/a/ACg8ocHarbourLamp0123=s96-c";
 const GPIC2 = "https://lh3.googleusercontent.com/a/ACg8ocHarbourLamp4567=s96-c";
 const PIC_TOKEN = "eyJ0eXAiOiJKV1QiLCJub25jZSI6ImhhcmJvdXIifQ.picture-token-0123456789";
@@ -141,6 +150,7 @@ function standIn(provider, o = {}) {
       return { status: 200, body: JSON.stringify(body) };
     }
     if (url === GRAPH) return o.graph || { status: 200, body: PNG };
+    if (url === GRAPH_PLAIN) return o.plain || { status: 404, body: "" };
     if (/^https:\/\/lh3\.googleusercontent\.com\//.test(url)) return o.google || { status: 200, body: JPEG };
     if (/\/licence\/v1\/signin\/renew$/.test(url)) return { status: 200, body: JSON.stringify(o.renew || { ok: true }) };
     if (/\/licence\/v1\/signin$/.test(url)) return { status: 200, body: JSON.stringify(o.service || { ok: true }) };
@@ -271,7 +281,16 @@ await leg("ap4", "Microsoft's first request asks User.Read after today's scopes,
     await C.signInFlow(ioOf(b, extra), MS, open, () => Date.now());
     flows[name] = b.pages.map(scopeOf);
   }
-  const parts = { ms: msWith === "openid profile email offline_access User.Read", managed: msManaged === "openid profile email offline_access api://55556666-cccc-7777-dddd-8888eeee9999/Licence.Use",
+  /* A Managed-policy computer while the provider's service id is empty: managedScope names no service scope, and it still asks no User.Read. */
+  const managedFlow = [];
+  C.setSigninPolicy({ any: true, managed: true });
+  try {
+    const setNonce = standIn(MS, { service: { ok: false, reason: "no-licence" } });
+    const b = browser(setNonce, (q) => ok(q.get("state")));
+    await C.signInFlow(ioOf(b), MS, open, () => Date.now());
+    managedFlow.push(...b.pages.map(scopeOf));
+  } finally { C.setSigninPolicy(null); }
+  const parts = { managedEmpty: JSON.stringify(managedFlow) === JSON.stringify(["openid profile email offline_access"]), ms: msWith === "openid profile email offline_access User.Read", managed: msManaged === "openid profile email offline_access api://55556666-cccc-7777-dddd-8888eeee9999/Licence.Use",
     google: ggWith === "openid email profile", plain: msWithout === "openid profile email offline_access",
     flow: JSON.stringify(flows.first) === JSON.stringify(["openid profile email offline_access User.Read"]),
     remembered: JSON.stringify(flows.remembered) === JSON.stringify(["openid profile email offline_access"]) };
@@ -279,7 +298,7 @@ await leg("ap4", "Microsoft's first request asks User.Read after today's scopes,
 });
 
 /* ---- ap5, the refusal of User.Read --------------------------------------------------------------------------------------- */
-await leg("ap5", "Microsoft refusing User.Read sends the window on without it and seats the person with the initial; a decline is not asked again, nor a request without it", async () => {
+await leg("ap5", "Microsoft refusing User.Read sends the window on without it and seats the person with the initial; the person's own decline is asked once more as any refusal is, a request without it never", async () => {
   const runs = {};
   const cases = {
     consent: (q, n) => (n === 1 ? "error=consent_required&state=" + encodeURIComponent(q.get("state")) : ok(q.get("state"))),
@@ -310,7 +329,9 @@ await leg("ap5", "Microsoft refusing User.Read sends the window on without it an
   const two = ["openid profile email offline_access User.Read", "openid profile email offline_access"];
   const sent = (x) => JSON.stringify(x.pages) === JSON.stringify(two) && x.reason === "ok" && x.dropped && x.picture === "undefined" && x.graph === 0;
   const parts = { consent: sent(runs.consent), admin: sent(runs.admin), scope: sent(runs.scope),
-    declined: JSON.stringify(runs.declined.pages) === JSON.stringify([two[0]]) && runs.declined.reason === "signin-cancelled" && !runs.declined.dropped,
+    /* Was: the person's own decline (AADSTS65004) is not asked again: one page, signin-cancelled, nothing dropped. Now it is a refusal of the
+       picture's request like any other: asked once more without User.Read (ap14 holds every kind); refused the same way again it ends as cancelled. */
+    declined: JSON.stringify(runs.declined.pages) === JSON.stringify(two) && runs.declined.reason === "signin-cancelled" && runs.declined.dropped,
     twice: JSON.stringify(runs.twice.pages) === JSON.stringify(two) && runs.twice.reason === "signin-org" && runs.twice.dropped,
     noOnward: noOnward.answer.reason === "signin-org" && noOnward.pictureDropped !== true,
     off: JSON.stringify(runs.off.pages) === JSON.stringify([two[1]]) && runs.off.reason === "signin-org" && !runs.off.dropped };
@@ -546,6 +567,70 @@ await leg("ap11", "the picture is handed only for the account it came with; a Go
   } finally { sh.done(); }
 });
 
+/* ---- ap14, asking for the picture never costs the sign-in ----------------------------------------------------------------- */
+await leg("ap14", "a refusal of the request that asked User.Read that is not the person's own no is asked once more without it and seats the person with the initial; refused again it ends with its own reason; the person's own cancel shows no second prompt", async () => {
+  const kind = (error, said) => (q) => "error=" + error + (said === undefined ? "" : "&error_description=" + encodeURIComponent(said)) + "&state=" + encodeURIComponent(q.get("state"));
+  const KINDS = {
+    consent: kind("consent_required", "AADSTS65001: The user or administrator has not consented to use the application."),
+    cancel: kind("access_denied", "AADSTS65004: User declined to consent to access the app."),
+    pending: kind("access_denied", "AADSTS90094: Need admin approval. The administrator has denied consent."),
+    pendingOther: kind("access_denied", "AADSTS90095: Admin consent is required to continue."),
+    interaction: kind("interaction_required", "AADSTS16000: The user must choose an account."),
+    scope: kind("invalid_scope", "AADSTS70011: The provided value for the input parameter scope is not valid. User.Read"),
+    unnamed: kind("something_new", "AADSTS999999: A refusal no rule here names."),
+  };
+  /* The person's own no at the account step: access_denied with no consent or approval code. The browser is not opened at them again. */
+  const OWN = { bare: kind("access_denied"), words: kind("access_denied", "The user cancelled the sign-in.") };
+  const two = ["openid profile email offline_access User.Read", "openid profile email offline_access"];
+  const runs = {};
+  for (const [name, refuse] of Object.entries(KINDS)) {
+    const setNonce = standIn(MS, { service: { ok: true }, scope: "openid profile email offline_access" });
+    const b = browser(setNonce, (q, n) => (n === 1 ? refuse(q) : ok(q.get("state"))));
+    const r = await C.signInFlow(ioOf(b), MS, open, () => Date.now());
+    runs[name] = { pages: b.pages.map(scopeOf), reason: r.answer.ok === true ? "ok" : r.answer.reason, dropped: r.pictureDropped === true, picture: typeof r.picture };
+  }
+  const again = {};
+  for (const name of ["cancel", "unnamed"]) {
+    const setNonce = standIn(MS, { service: { ok: true } });
+    const b = browser(setNonce, (q) => KINDS[name](q));
+    const r = await C.signInFlow(ioOf(b), MS, open, () => Date.now());
+    again[name] = { pages: b.pages.map(scopeOf), reason: r.answer.ok === true ? "ok" : r.answer.reason };
+  }
+  const own = {};
+  for (const [name, refuse] of Object.entries(OWN)) {
+    const setNonce = standIn(MS, { service: { ok: true } });
+    const b = browser(setNonce, (q) => refuse(q));
+    const r = await C.signInFlow(ioOf(b), MS, open, () => Date.now());
+    own[name] = { pages: b.pages.map(scopeOf), reason: r.answer.ok === true ? "ok" : r.answer.reason, dropped: r.pictureDropped === true };
+  }
+  const seated = (x) => JSON.stringify(x.pages) === JSON.stringify(two) && x.reason === "ok" && x.dropped && x.picture === "undefined";
+  const parts = Object.assign(Object.fromEntries(Object.keys(KINDS).map((n) => [n, seated(runs[n])])),
+    { cancelAgain: JSON.stringify(again.cancel.pages) === JSON.stringify(two) && again.cancel.reason === "signin-cancelled",
+    unnamedAgain: JSON.stringify(again.unnamed.pages) === JSON.stringify(two) && again.unnamed.reason === "signin-refused" },
+    Object.fromEntries(Object.keys(OWN).map((n) => ["own-" + n, JSON.stringify(own[n].pages) === JSON.stringify([two[0]]) && own[n].reason === "signin-cancelled" && !own[n].dropped])));
+  return { ok: Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(Object.assign({}, runs, { again, own })) };
+});
+
+/* ---- ap15, an account switch --------------------------------------------------------------------------------------------- */
+await leg("ap15", "when another account signs in, the last account's picture file is dropped, with a picture for the new one or none", async () => {
+  const sh = await shellOn({ root: SHELL });
+  try {
+    await sh.ask("studio:key-make");
+    let setNonce = standIn(MS, Object.assign({ scope: "openid profile email offline_access User.Read", claims: { name: NAME } }, ADMIN));
+    await pressSignIn(sh, "microsoft", setNonce, (q) => ok(q.get("state")));
+    const first = readJson(sh.file("account-picture.json"));
+    /* B's token names no User.Read, so nothing is asked for a picture of B's: A's must still go. */
+    setNonce = standIn(MS, Object.assign({ scope: "openid profile email offline_access", claims: { name: "Bea Harbourlamp", sub: "another-person" } }, ADMIN));
+    const b = await pressSignIn(sh, "microsoft", setNonce, (q) => ok(q.get("state")));
+    const st = readJson(sh.file("licence-service.json")) || {};
+    const left = readJson(sh.file("account-picture.json"));
+    const shown = (await sh.ask("studio:licence")).picture;
+    const parts = { first: !!first, switched: !!b.said && b.said.by === "admin" && b.said.accountName === "Bea Harbourlamp",
+      dropped: left === null && !fs.existsSync(sh.file("account-picture.json")), shown: shown === "", person: /^[0-9a-f]{32}$/.test(st.signinPerson || "") && (!first || st.signinPerson !== first.person) };
+    return { ok: Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + (b.said && b.said.threw ? " threw:" + b.said.threw : "") };
+  } finally { sh.done(); }
+});
+
 /* ---- ap12, the page ------------------------------------------------------------------------------------------------------ */
 const APP = fs.readFileSync(path.join(ROOT, "ui", "app.js"), "utf8");
 const CSS = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8");
@@ -599,12 +684,59 @@ await leg("ap12", "the button, the panel and Account draw the picture, else the 
   return { ok: Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " pl:" + JSON.stringify(head(pl.panel)) };
 });
 
+/* ---- ap13, the sized address not answering ------------------------------------------------------------------------------- */
+await leg("ap13", "Graph's sized photo address answering 404 or a refusal asks the unsized one once, with the token alone and the cap; only its 404 is no photo; a 429 or 5xx leaves what is kept; never a third request", async () => {
+  const MAX = wire.PICTURE_MAX, CH = 16384;
+  const HEAD = JSON.stringify({ authorization: "Bearer " + PIC_TOKEN });
+  const run = async (o) => {
+    standIn(MS, o);
+    asked.length = 0;
+    pulled = 0;
+    const got = await C.pictureFetch({ picture: wire.identityPicture }, "microsoft", PIC_TOKEN);
+    return { got, urls: asked.map((x) => x.url), heads: asked.map((x) => JSON.stringify(x.init.headers)), pulled };
+  };
+  const status = (n) => ({ status: n, body: "{}" });
+  const image = (r, bytes) => !!r.got && /^data:image\//.test(r.got.url) && Buffer.from(r.got.url.split(",")[1], "base64").equals(bytes) && r.got.source === "graph";
+  const twice = (r) => JSON.stringify(r.urls) === JSON.stringify([GRAPH, GRAPH_PLAIN]) && r.heads.every((h) => h === HEAD);
+  const once = (r) => JSON.stringify(r.urls) === JSON.stringify([GRAPH]);
+  const after404 = await run({ graph: status(404), plain: { status: 200, body: JPEG } });
+  const refused = {};
+  for (const code of [400, 403, 501]) refused[code] = await run({ graph: status(code), plain: { status: 200, body: JPEG } });
+  const sized = await run({ graph: { status: 200, body: PNG }, plain: { status: 200, body: JPEG } });
+  const bothNone = await run({ graph: status(404), plain: status(404) });
+  const transientSized = {};
+  for (const code of [429, 500, 503]) transientSized[code] = await run({ graph: status(code), plain: { status: 200, body: JPEG } });
+  const transientPlain = {};
+  for (const code of [429, 500, 503]) transientPlain[code] = await run({ graph: status(404), plain: status(code) });
+  const refusedBoth = await run({ graph: status(403), plain: status(403) });
+  const big = Buffer.concat([JPEG, Buffer.alloc(MAX * 4 - JPEG.length, 7)]);
+  const cap = await run({ graph: { status: 404, body: "" }, plain: { status: 200, body: big, chunk: CH } });
+  const atCap = await run({ graph: status(404), plain: { status: 200, body: Buffer.concat([JPEG, Buffer.alloc(MAX - JPEG.length, 7)]), chunk: CH } });
+  standIn(MS, {});
+  asked.length = 0;
+  const door = await wire.identityPicture("microsoft", PIC_TOKEN, true);
+  const doorAt = asked.map((x) => [x.url, JSON.stringify(x.init.headers), x.init.method, x.init.redirect, x.init.cache, x.init.credentials]);
+  const parts = {
+    after404: twice(after404) && image(after404, JPEG),
+    refused: [400, 403, 501].every((c) => twice(refused[c]) && image(refused[c], JPEG)),
+    sized200: once(sized) && image(sized, PNG),
+    bothNone: twice(bothNone) && !!bothNone.got && bothNone.got.none === true,
+    transientSized: [429, 500, 503].every((c) => once(transientSized[c]) && transientSized[c].got === null),
+    transientPlain: [429, 500, 503].every((c) => twice(transientPlain[c]) && transientPlain[c].got === null),
+    refusedBoth: twice(refusedBoth) && refusedBoth.got === null,
+    cap: twice(cap) && cap.got === null && cap.pulled <= MAX + 2 * CH && cap.pulled < big.length && !!atCap.got,
+    door: door.status === 404 && doorAt.length === 1 && doorAt[0][0] === GRAPH_PLAIN && doorAt[0][1] === HEAD && doorAt[0][2] === "GET" && doorAt[0][3] === "error"
+      && doorAt[0][4] === "no-store" && doorAt[0][5] === "omit",
+  };
+  return { ok: Object.values(parts).every(Boolean), said: Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") };
+});
+
 /* ---- planted faults, each in a scratch copy ------------------------------------------------------------------------ */
 if (!ONLY) {
   copyPlants({ root: ROOT, self: SELF, label: "account-picture", onlyVar: "ACCOUNT_PICTURE_ONLY", timeout: 240000,
     check: (okv, line) => check("plants", okv, line), skip, plants: [
       { mark: "st-picture-host", leg: "ap1", rel: "src/wire.cjs", line: "const PICTURE_GOOGLE = /^https:\\/\\/[a-z0-9.-]+\\/[A-Za-z0-9._~\\/=?#-]{1,1024}$/;" },
-      { mark: "st-picture-cap", leg: "ap2", rel: "src/wire.cjs", line: '  return bounded("the picture\'s service", "GET", google ? String(given) : PICTURE_GRAPH, google ? {} : { authorization: "Bearer " + String(given) }, null, 0, 0);' },
+      { mark: "st-picture-cap", leg: "ap2", rel: "src/wire.cjs", line: '  return bounded("the picture\'s service", "GET", google ? String(given) : plain === true ? PICTURE_GRAPH_PLAIN : PICTURE_GRAPH, google ? {} : { authorization: "Bearer " + String(given) }, null, 0, 0);' },
       { mark: "st-onward-send", leg: "ap3", rel: "src/wire.cjs", line: "      void onwardTo;" },
       { mark: "st-onward-once", leg: "ap3", rel: "src/wire.cjs", line: "        if (!taken || landed) return null;" },
       { mark: "st-picture-scope", leg: "ap4", rel: "src/licence-client.mjs", line: '  const withPicture = picture === true ? " " + PICTURE_SCOPE : "";' },
@@ -630,6 +762,20 @@ if (!ONLY) {
       { mark: "st-av-picture", leg: "ap12", rel: "ui/app.js", line: '    const pic = "";' },
       { mark: "st-av-initial", leg: "ap12", rel: "ui/app.js", line: "    return '<span class=\"' + c + '\" aria-hidden=\"true\">' + I(\"user\") + \"</span>\";" },
       { mark: "st-account-name-card", leg: "ap12", rel: "ui/app.js", line: "  const acctWho = (said) => [said, \"\"];" },
+      { mark: "st-picture-fallback", leg: "ap13", rel: "src/licence-client.mjs", line: "    void res;" }, /* the unsized address never asked */
+      { mark: "st-picture-fallback", leg: "ap13", rel: "src/licence-client.mjs", line: "    if (res && provider === \"microsoft\" && res.status !== 200 && (res.status < 500 || res.status === 501)) res = await io.picture(provider, given, true);" }, /* a 429 asks the unsized address */
+      { mark: "st-picture-fallback", leg: "ap13", rel: "src/licence-client.mjs", line: "    if (res && provider === \"microsoft\" && res.status !== 200 && res.status !== 429) res = await io.picture(provider, given, true);" }, /* a 5xx asks the unsized address */
+      { mark: "st-picture-fallback", leg: "ap13", rel: "src/licence-client.mjs", line: "    if (res && provider === \"microsoft\" && res.status !== 200 && res.status !== 429 && res.status < 500) res = await io.picture(provider, given, true);" }, /* a 501 read as transient */
+      { mark: "st-picture-fallback", leg: "ap13", rel: "src/licence-client.mjs", line: "    if (res && provider === \"microsoft\" && res.status !== 429 && (res.status < 500 || res.status === 501)) res = await io.picture(provider, given, true);" }, /* a sized 200 asks the unsized address as well */
+      { mark: "st-picture-fallback", leg: "ap13", rel: "src/licence-client.mjs", line: "    if (res && provider === \"microsoft\" && res.status !== 200 && res.status !== 429 && (res.status < 500 || res.status === 501)) res = await io.picture(provider, given, true); if (res && res.status === 404) res = await io.picture(provider, given, true);" }, /* a third request after the unsized 404 */
+      { mark: "st-picture-plain", leg: "ap13", rel: "src/wire.cjs", line: '  return bounded("the picture\'s service", "GET", google ? String(given) : PICTURE_GRAPH, google ? {} : { authorization: "Bearer " + String(given) }, null, 0, PICTURE_MAX);' },
+      { mark: "st-picture-retry-any", leg: "ap14", rel: "src/licence-client.mjs", line: "  return sameText(q.get(\"state\") || \"\", pending.state) && (q.get(\"error\") === \"consent_required\" || (q.get(\"error\") === \"invalid_scope\" && /User\\.Read/.test(String(q.get(\"error_description\") || \"\"))) || CONSENT_CODES.test(String(q.get(\"error_description\") || \"\")));" }, /* only the named consent codes asked again, the consent page declined and an unnamed code not */
+      { mark: "st-picture-retry-any", leg: "ap14", rel: "src/licence-client.mjs", line: "  return sameText(q.get(\"state\") || \"\", pending.state) && !!q.get(\"error\");" }, /* the person's own plain cancel asked again, so the browser opens at them a second time */
+      { mark: "st-picture-retry-any", leg: "ap14", rel: "src/licence-client.mjs", line: "  return sameText(q.get(\"state\") || \"\", pending.state) && !!q.get(\"error\") && !DECLINED_CODE.test(String(q.get(\"error_description\") || \"\"));" }, /* the consent page declined not asked again */
+      { mark: "st-picture-retry-any", leg: "ap14", rel: "src/licence-client.mjs", line: "  return sameText(q.get(\"state\") || \"\", pending.state) && !!q.get(\"error\") && !(q.get(\"error\") === \"access_denied\" && !DECLINED_CODE.test(String(q.get(\"error_description\") || \"\")));" }, /* an administrator's pending approval read as the person's cancel */
+      { mark: "st-picture-retry-any", leg: "ap14", rel: "src/licence-client.mjs", line: "  return false;" }, /* no refusal asked again */
+      { mark: "st-picture-managed", leg: "ap4", rel: "src/licence-client.mjs", line: "  const askPicture = provider.id === \"microsoft\" && !extra && io.pictureOff !== true;" }, /* a Managed-policy computer with no service id asks User.Read */
+      { mark: "st-picture-switch", leg: "ap15", rel: "shell/main.js", line: "    void kept;" }, /* the last account's picture file left on disk after another signs in */
       { mark: "st-av-button", leg: "ap12", rel: "ui/app.js", line: '      if (shown) bandBtn(btn, I("user"), T("Account"));' },
     ] });
 }

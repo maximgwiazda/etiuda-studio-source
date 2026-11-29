@@ -116,14 +116,12 @@ export async function readAllTeams(opts) {
     return projectEditions.get(resolved);
   }
   const root = o.projectsRoot ? path.resolve(String(o.projectsRoot)) : null;
-  /* The catalogs the lead pointed at outside the catalogs folder are read as the folder's own are (the store's `placed`). */
-  const placedDirs = (Array.isArray(o.placed) ? o.placed : []).filter((d) => typeof d === "string" && path.isAbsolute(d)).map((d) => path.resolve(d));
-  if ((root && fs.existsSync(root)) || placedDirs.length) {
+  if (root && fs.existsSync(root)) {
     let entries = [];
-    try { entries = root ? fs.readdirSync(root, { withFileTypes: true }) : []; } catch { entries = []; }
-    const homes = entries.filter((ent) => ent.isDirectory()).map((ent) => ({ pdir: path.join(root, ent.name), base: ent.name, placed: false }))
-      .concat(placedDirs.map((d) => ({ pdir: d, base: path.basename(d), placed: true })));
-    for (const { pdir, base, placed } of homes) {
+    try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch { entries = []; }
+    for (const ent of entries) {
+      if (!ent.isDirectory()) continue;
+      const pdir = path.join(root, ent.name);
       const pf = path.join(pdir, "project.json");
       if (!fs.existsSync(pf)) continue;
       try {
@@ -141,10 +139,9 @@ export async function readAllTeams(opts) {
           if (!draftId && typeof pj.draft.id === "string") draftId = pj.draft.id;
           if (rev === 0 && Number.isInteger(+pj.draft.rev)) rev = +pj.draft.rev;
         }
-        if (placed && draftId && projects.some((x) => x.id === draftId)) continue; /* the folder's own copy wins, as the list has it */
         projects.push({
           dir: pdir,
-          name: typeof pj.displayName === "string" && pj.displayName ? pj.displayName : base,
+          name: typeof pj.displayName === "string" && pj.displayName ? pj.displayName : ent.name,
           id: draftId,
           rev,
           folder: typeof pj.folder === "string" && pj.folder ? path.resolve(pdir, pj.folder) : ""

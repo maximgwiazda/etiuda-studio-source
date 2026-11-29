@@ -357,10 +357,11 @@ const WIRE_STATEMENTS = [
      sign-in's token alone, through the bounded call with its cap; and the loopback's one onward step, to a page the door admits */
   'const PICTURE_GOOGLE = /^https:\\/\\/lh3\\.googleusercontent\\.com\\/[A-Za-z0-9._~\\/=-]{1,1024}$/;',
   'const PICTURE_GRAPH = "https://graph.microsoft.com/v1.0/me/photos/96x96/$value";',
+  'const PICTURE_GRAPH_PLAIN = "https://graph.microsoft.com/v1.0/me/photo/$value";',
   'const PICTURE_TOKEN = /^[A-Za-z0-9._~+\\/=-]{1,8192}$/;',
   'const PICTURE_MAX = 262144;',
-  'async function identityPicture(provider, given) { const google = provider === "google" && PICTURE_GOOGLE.test(String(given)), microsoft = provider === "microsoft" && PICTURE_TOKEN.test(String(given)); if (!google && !microsoft) throw new Error(',
-  'return bounded("the picture\'s service", "GET", google ? String(given) : PICTURE_GRAPH, google ? {} : { authorization: "Bearer " + String(given) }, null, 0, PICTURE_MAX);',
+  'async function identityPicture(provider, given, plain) { const google = provider === "google" && PICTURE_GOOGLE.test(String(given)), microsoft = provider === "microsoft" && PICTURE_TOKEN.test(String(given)); if (!google && !microsoft) throw new Error(',
+  'return bounded("the picture\'s service", "GET", google ? String(given) : plain === true ? PICTURE_GRAPH_PLAIN : PICTURE_GRAPH, google ? {} : { authorization: "Bearer " + String(given) }, null, 0, PICTURE_MAX);',
   'if (!taken || landed || sent || !identityAdmitted(url, true)) return null;',
   'module.exports = { relayRequest, relayConnect, licenceRequest, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };',
 ];
@@ -1386,6 +1387,7 @@ async function main() {
   opened("11dp", "Google's picture admitted at any host", t => t.replace("const PICTURE_GOOGLE = /^https:\\/\\/lh3\\.googleusercontent\\.com\\/", "const PICTURE_GOOGLE = /^https:\\/\\/[a-z0-9.-]+\\/"));
   opened("11dq", "a query let into Google's picture address", t => t.replace("[A-Za-z0-9._~\\/=-]{1,1024}$/;", "[A-Za-z0-9._~\\/=?&-]{1,1024}$/;"));
   opened("11dr", "another Graph address for Microsoft's picture", t => t.replace('"https://graph.microsoft.com/v1.0/me/photos/96x96/$value"', '"https://graph.microsoft.com/v1.0/me/messages"'));
+  opened("11dx", "another Graph address for Microsoft's unsized photo", t => t.replace('"https://graph.microsoft.com/v1.0/me/photo/$value"', '"https://graph.microsoft.com/v1.0/me/messages"'));
   opened("11ds", "the picture's cap taken off", t => t.replace("null, 0, PICTURE_MAX);", "null, 0, 0);"));
   opened("11dt", "the picture's refusal taken out", t => t.replace("if (!google && !microsoft) throw new Error(", "if (false) throw new Error("));
   opened("11du", "a header the caller hands carried to the picture's host", t => t.replace('google ? {} : { authorization: "Bearer " + String(given) }', 'google ? {} : Object.assign({ authorization: "Bearer " + String(given) }, given.headers)'));

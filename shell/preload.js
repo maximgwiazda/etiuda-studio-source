@@ -47,7 +47,6 @@ contextBridge.exposeInMainWorld("STUDIO", {
   rowFacts: (dir) => ipcRenderer.invoke("studio:row-facts", dir),
   teams: () => ipcRenderer.invoke("studio:teams"),
   pickRoot: (title) => ipcRenderer.invoke("studio:pick-root", title),
-  pointCatalog: (title, want) => ipcRenderer.invoke("studio:point-catalog", title, want),
   uiLang: (v) => ipcRenderer.invoke("studio:ui-lang", v),
   /* The tour's three remembered values (board 720). An object rather than three calls, because
      skipping writes two of them at once and two round trips could be interrupted between. */
@@ -82,6 +81,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   },
 
   proposals: (dir) => ipcRenderer.invoke("studio:proposals", dir),
+  reviewCount: (dir) => ipcRenderer.invoke("studio:review-count", dir),
   /* The Desks screen (board 834): what the folder's team says, Sealed or Plain, and the desks asking to join, each change
      signed by the key the operating system keeps, so nothing here carries a passphrase. */
   desks: (dir) => ipcRenderer.invoke("studio:desks", dir),

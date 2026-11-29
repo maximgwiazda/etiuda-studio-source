@@ -234,20 +234,23 @@ async function identityRequest(url, form) {
 /* THE ACCOUNT'S PICTURE, drawn where Studio stands for the person signed in (the band's account button, its panel, Settings' Account):
  * one GET to the provider that signed them in, at one host each and nothing else. Google's is the address its ID token names under
  * the profile scope already asked, admitted only on lh3.googleusercontent.com in the shape PICTURE_GOOGLE holds and sent with no
- * header; Microsoft's is Graph's one photo address, PICTURE_GRAPH, sent with the access token Microsoft gave that sign-in for
- * User.Read and nothing else. Through the one bounded call: no redirect followed, nothing cached, no cookie, the answer read to
+ * header; Microsoft's is Graph's sized photo address, PICTURE_GRAPH, or, where the caller asks for it (`plain`, once, after the sized one
+ * answered 404 or a refusal), the unsized PICTURE_GRAPH_PLAIN, sent with the access token Microsoft gave that sign-in for User.Read
+ * and nothing else. Through the one bounded call: no redirect followed, nothing cached, no cookie, the answer read to
  * PICTURE_MAX and no further (past it the read is cut and the call throws, so a larger picture is none). Anything else is refused
  * before anything is sent. What the bytes are is judged by src/licence-client.mjs pictureFetch, never here. */
 const PICTURE_GOOGLE = /^https:\/\/lh3\.googleusercontent\.com\/[A-Za-z0-9._~\/=-]{1,1024}$/; /* plant:st-picture-host */
 const PICTURE_GRAPH = "https://graph.microsoft.com/v1.0/me/photos/96x96/$value";
+const PICTURE_GRAPH_PLAIN = "https://graph.microsoft.com/v1.0/me/photo/$value";
 const PICTURE_TOKEN = /^[A-Za-z0-9._~+\/=-]{1,8192}$/;
 const PICTURE_MAX = 262144;
-/** The account's picture: `provider` "google" with the address its token names, or "microsoft" with the sign-in's User.Read token;
- *  answered {status, header(name), bytes}, read to PICTURE_MAX at most; it refuses anything else before anything is sent. */
-async function identityPicture(provider, given) {
+/** The account's picture: `provider` "google" with the address its token names, or "microsoft" with the sign-in's User.Read token
+ *  (`plain` true asking Microsoft's unsized address; Google has one address); answered {status, header(name), bytes}, read to PICTURE_MAX at
+ *  most; it refuses anything else before anything is sent. */
+async function identityPicture(provider, given, plain) {
   const google = provider === "google" && PICTURE_GOOGLE.test(String(given)), microsoft = provider === "microsoft" && PICTURE_TOKEN.test(String(given));
   if (!google && !microsoft) throw new Error("Studio asks for the account's picture only at its provider's one address");
-  return bounded("the picture's service", "GET", google ? String(given) : PICTURE_GRAPH, google ? {} : { authorization: "Bearer " + String(given) }, null, 0, PICTURE_MAX); /* plant:st-picture-cap */
+  return bounded("the picture's service", "GET", google ? String(given) : plain === true ? PICTURE_GRAPH_PLAIN : PICTURE_GRAPH, google ? {} : { authorization: "Bearer " + String(given) }, null, 0, PICTURE_MAX); /* plant:st-picture-cap */ /* plant:st-picture-plain */
 }
 
 /** The loopback for one sign-in: answers {port, caught, close, land} once it listens. A GET of "/" for which `ends(query)` is

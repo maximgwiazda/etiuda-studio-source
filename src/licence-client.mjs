@@ -296,9 +296,10 @@ function whoOf(jwt) {
  * - GOOGLE's picture is the `picture` claim its token already carries under the profile scope; it is fetched at the sign-in, and at a
  *   renewal only when the token names an address other than the one kept.
  * - MICROSOFT's comes from Graph with an access token for PICTURE_SCOPE, asked in the first sign-in's own request off the managed
- *   path. Where the organisation refuses that request for the scope (pictureRefused), the same window is sent on without it and the
+ *   path. Where that request is refused for any reason (pictureRefused), the same window is sent on without it and the
  *   sign-in goes on with the initial; the shell remembers the refusal for PICTURE_OFF_MS on this computer and asks without it until
- *   then, then once more. A 404 from Graph is no photo.
+ *   then, then once more. Graph's sized photo address is not confirmed for a personal account, so a 404 or a refusal from it asks the
+ *   unsized one, once; only a 404 from that one is no photo, and a 429 or a 5xx from either leaves what is kept.
  * The bytes are judged by their own first bytes (JPEG, PNG, GIF, WebP) and read to PICTURE_MAX at most; anything else leaves the initial
  * and nothing is said. */
 const PICTURE_SCOPE = "User.Read";
@@ -323,14 +324,15 @@ function accountKept(st, account) {
   if (account.name) next.signinName = String(account.name).slice(0, NAME_MAX); else delete next.signinName;
   return next;
 }
-/** Whether Microsoft refused a sign-in request `pending` that asked PICTURE_SCOPE for its consent (the organisation's, an administrator's
- *  approval, or the scope itself), which the sign-in asks again without it; the person's own decline (AADSTS65004) is not. */
+/** Whether a sign-in request `pending` that asked PICTURE_SCOPE was answered with a refusal that is not the person's own no (the
+ *  organisation's, an administrator's pending approval, the consent page declined, an error with no name), which the sign-in asks again
+ *  without it: asking for the picture never costs the sign-in. A plain access_denied, no consent or approval code beside it, is the person
+ *  turning the whole sign-in down, and the browser is not opened at them again. */
 function pictureRefused(provider, pending, query) {
   if (!provider || provider.id !== "microsoft" || !pending) return false;
   if ((new URL(pending.url).searchParams.get("scope") || "").split(" ").indexOf(PICTURE_SCOPE) < 0) return false; /* plant:st-picture-retry-once */
-  const q = new URLSearchParams(String(query || "")), error = q.get("error") || "", said = q.get("error_description") || "";
-  if (!sameText(q.get("state") || "", pending.state) || DECLINED_CODE.test(said)) return false;
-  return error === "consent_required" || (error === "invalid_scope" && /User\.Read/.test(said)) || CONSENT_CODES.test(said);
+  const q = new URLSearchParams(String(query || "")), said = String(q.get("error_description") || "");
+  return sameText(q.get("state") || "", pending.state) && !!q.get("error") && !(q.get("error") === "access_denied" && !CONSENT_CODES.test(said) && !DECLINED_CODE.test(said)); /* plant:st-picture-retry-any */
 }
 /** Microsoft's access token in a sign-in's token answer `res` where it names PICTURE_SCOPE among its scopes, for the picture alone; else "". */
 function pictureTokenOf(res) {
@@ -355,7 +357,10 @@ function pictureType(b) {
 async function pictureFetch(io, provider, given) {
   if (!given || !io || typeof io.picture !== "function") return null;
   let res = null;
-  try { res = await io.picture(provider, given); } catch { return null; }
+  try {
+    res = await io.picture(provider, given);
+    if (res && provider === "microsoft" && res.status !== 200 && res.status !== 429 && (res.status < 500 || res.status === 501)) res = await io.picture(provider, given, true); /* plant:st-picture-fallback */
+  } catch { return null; }
   if (!res) return null;
   if (provider === "microsoft" && res.status === 404) return { none: true }; /* plant:st-picture-none */
   const bytes = res.status === 200 && res.bytes && res.bytes.length <= PICTURE_MAX ? Buffer.from(res.bytes) : null;
@@ -725,8 +730,8 @@ async function signInFlow(io, provider, open, clock, same, remembered) {
   const loop = await io.listen((kind) => io.page(kind), (query) => loopbackEnds(query, pending), clean);
   const extra = managedScope(provider, remembered);
   /* Microsoft's picture needs User.Read in this first request, off the managed path, unless Microsoft refused it on this computer
-     within PICTURE_OFF_MS (the shell's `pictureOff`). */
-  const askPicture = provider.id === "microsoft" && !extra && io.pictureOff !== true; /* plant:st-picture-off-asked */
+     within PICTURE_OFF_MS (the shell's `pictureOff`), and never on a Managed-policy computer, whose service scope may still be unnamed. */
+  const askPicture = provider.id === "microsoft" && !extra && !managedHere() && io.pictureOff !== true; /* plant:st-picture-off-asked */ /* plant:st-picture-managed */
   try {
     pending = await authorizeRequest(provider, loop.port, open.public, io.rand, extra, askPicture);
     /* The browser's opening is awaited: one that will not open is said at once, not after the loopback's wait. */
@@ -741,9 +746,10 @@ async function signInFlow(io, provider, open, clock, same, remembered) {
       return { answer: { ok: false, reason: why }, refreshSealed: "" };
     }
     let back = loopbackAnswer(query, pending), dropped = false;
-    /* THE PICTURE'S SCOPE REFUSED by the organisation (its consent, an administrator's approval, or the scope itself): the same window
-       is sent once more to Microsoft without it, through the loopback's onward step, and the sign-in goes on with the initial. The
-       second request asks no User.Read, so it is never asked a third time; the person's own decline is theirs, and is not asked again. */
+    /* THE PICTURE'S SCOPE REFUSED, by anyone and for any reason (the organisation, an administrator's pending approval, the person's own
+       decline, the scope itself, a code no rule names): the same window is sent once more to Microsoft without it, through the
+       loopback's onward step, and the sign-in goes on with the initial. The second request asks no User.Read, so it is never asked a
+       third time. */
     if (!back.ok && pictureRefused(provider, pending, query) && typeof loop.onward === "function") { /* plant:st-picture-retry */
       const was = pending;
       pending = await authorizeRequest(provider, loop.port, open.public, io.rand, extra, false);

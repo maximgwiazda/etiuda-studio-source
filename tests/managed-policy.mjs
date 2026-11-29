@@ -293,7 +293,7 @@ async function sameHolds(K) {
     same: sameOne.r.answer.ok === true && sameOne.r.who === whoA && sameOne.sent === 1,
     byCode: byCode.r.answer.reason === "signin-other" && byCode.r.refreshSealed === "" && byCodeSame.r.answer.ok === true,
     shared: shared.r.answer.ok === true && typeof shared.r.who === "string" && shared.r.who.length === 64,
-    /* Moved for the account's picture. Old: the flow's answer holds admin, answer, org, refreshSealed and seed. New: and `account`, the
+    /* Moved for the account's picture. Was: the flow's answer holds admin, answer, org, refreshSealed and seed. New: and `account`, the
        account's name and the hash standing for it, which a taken sign-in hands the shell for this computer's drawing (no `who` unset). */
     unsetToday: unset.r.answer.ok === true && JSON.stringify(Object.keys(unset.r).sort()) === '["account","admin","answer","org","refreshSealed","seed"]',
   };

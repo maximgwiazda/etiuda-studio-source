@@ -346,10 +346,9 @@ async function main(argv) {
   await press("open", B.dir);
   await press("to-project", A.dir);
   const last = writes[writes.length - 1] || {};
-  /* MOVED: the entry was { dir, name, rev }; it carries the catalog's own id too, which Point to this catalog's folder checks a folder by */
-  check(JSON.stringify(last) === JSON.stringify({ open: [{ dir: A.dir, name: "Alpha project", rev: 0, id: A.project.id },
-        { dir: B.dir, name: "Beta project", rev: 0, id: B.project.id }], on: A.dir }) && !!A.project.id && !!B.project.id,
-    "ot5a each change writes the band in its order and the tab on screen, each entry with the catalog's id: " + JSON.stringify(last && last.on && path.basename(last.on)));
+  check(JSON.stringify(last) === JSON.stringify({ open: [{ dir: A.dir, name: "Alpha project", rev: 0 },
+        { dir: B.dir, name: "Beta project", rev: 0 }], on: A.dir }),
+    "ot5a each change writes the band in its order and the tab on screen: " + JSON.stringify(last && last.on && path.basename(last.on)));
   const w5 = writes.length;
   await press("to-project", A.dir);
   check(writes.length === w5,
@@ -408,18 +407,15 @@ async function main(argv) {
   fs.renameSync(moved.dir, awayMoved);
   await fourth.press("to-project", moved.dir);
   const mainHtml = fourth.home.node("#main").innerHTML;
-  /* MOVED: the placeholder paragraph ("... If the folder was moved, choose where it is now with Change catalogs folder: the catalog opens from there,
-     and Studio keeps its catalogs there from then on ...") is the copywriter's two-act paragraph, since the tab holds the catalog's id */
   const enSaid = "To open Moved project, Studio needs its folder, which is no longer at " + moved.dir
-    + ". If it is on a drive not connected now, nothing needs doing: the catalog opens here again once the drive is back. If this one catalog's folder was moved, Point to this catalog's folder shows Studio where it is now, and the catalog opens as itself, with its team and links. If the whole catalogs folder was moved, or its drive letter changed, Change catalogs folder tells Studio where to look for all its catalogs. A catalog that is gone for good can be closed with Close catalog.";
+    + " or is on a drive not connected now. Once the drive is connected, the catalog opens here again. If the folder was moved, choose where it is now with Change catalogs folder: the catalog opens from there, and Studio keeps its catalogs there from then on. A catalog that is gone for good can be closed with Close catalog.";
   check(fourth.P.S.screen === "unopened" && fourth.P.S.open === null
         && fourth.P.S.unopened && fourth.P.S.unopened.dir === moved.dir && fourth.P.S.unopened.name === "Moved project"
         && mainHtml.indexOf(enSaid.replace(/'/g, "&#39;")) >= 0 && !/Alpha project|Card A one|Parcels leave/.test(mainHtml)
         && fourth.home.node("#chrome").innerHTML === "" && fourth.home.node("#rail").innerHTML === ""
-        && mainHtml.indexOf('data-act="pick-root"') >= 0 && />Change catalogs folder…</.test(mainHtml.replace(/<svg[^]*?<\/svg>/g, ""))
-        && mainHtml.indexOf('data-act="point-catalog"') >= 0 && />Point to this catalog&#39;s folder…</.test(mainHtml.replace(/<svg[^]*?<\/svg>/g, "")),
+        && mainHtml.indexOf('data-act="pick-root"') >= 0 && />Change catalogs folder…</.test(mainHtml.replace(/<svg[^]*?<\/svg>/g, "")),
     "ot5i open the tab of a moved project: leaves no other project's content under its name, its tab says what is wrong"
-    + " and how to find the folder, with Point to this catalog's folder… and Change catalogs folder… offered (it was Open a folder) and chrome and rail cleared (board 949 W6; red where the previous project stays on screen)");
+    + " and how to find the folder, with Change catalogs folder… offered (it was Open a folder) and chrome and rail cleared (board 949 W6; red where the previous project stays on screen)");
 
   /* j: and on a Polish desk opening the tab of a moved project says it in Polish, the copywriter's sentence, with no English left (board 949 W6) */
   const plMoved = pageOver(root, "pl");
@@ -427,13 +423,10 @@ async function main(argv) {
   Object.assign(plMoved.P.S, { open: { dir: A.dir, name: "Alpha project" }, screen: "project", section: "cards" });
   await plMoved.press("to-project", moved.dir);
   const plHtml = plMoved.home.node("#main").innerHTML;
-  /* MOVED: the placeholder's Polish ("... Jeśli folder przeniesiono, wskaż przyciskiem Zmień folder katalogów, gdzie jest teraz ...") is the copywriter's
-     paragraph for a tab that holds no id (this one is set up by hand with none), where the rail's act is the only one offered */
   const plSaid = "Aby otworzyć katalog Moved project, Studio potrzebuje jego folderu, a nie ma go już w miejscu " + moved.dir
-    + ". Jeśli leży on na dysku, który nie jest teraz podłączony, nic nie trzeba robić: katalog znów się tu otworzy, gdy dysk wróci. Jeśli przeniesiono cały folder katalogów albo zmieniła się litera dysku, przycisk Zmień folder katalogów pozwala wskazać, gdzie Studio ma szukać wszystkich swoich katalogów. Katalog, którego już nie ma, można zamknąć przyciskiem Zamknij katalog.";
+    + " albo leży on na dysku, który nie jest teraz podłączony. Gdy dysk zostanie podłączony, katalog znów się tu otworzy. Jeśli folder przeniesiono, wskaż przyciskiem Zmień folder katalogów, gdzie jest teraz: katalog otworzy się stamtąd, a Studio będzie odtąd tam trzymać swoje katalogi. Katalog, którego już nie ma, można zamknąć przyciskiem Zamknij katalog.";
   check(plMoved.P.S.screen === "unopened" && plMoved.P.S.open === null && plHtml.indexOf(plSaid) >= 0
-        && !/To open|needs its folder|Open a folder|Alpha project/.test(plHtml) && plHtml.indexOf("Zmień folder katalogów…") >= 0
-        && plHtml.indexOf('data-act="point-catalog"') < 0,
+        && !/To open|needs its folder|Open a folder|Alpha project/.test(plHtml) && plHtml.indexOf("Zmień folder katalogów…") >= 0,
     "ot5j and on a Polish desk opening the tab of a moved project says it in Polish, the copywriter's sentence, with no English left (board 949 W6)");
   fs.renameSync(awayMoved, moved.dir);
 

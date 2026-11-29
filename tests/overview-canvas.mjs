@@ -14,8 +14,8 @@
  *   oc2 the same with one catalog open and one closed on no team, which stands on the shelf: both read 2
  *   oc3 no sideways scroll at 900x560, 1280x880 and 1440x900: scrollWidth is no more than clientWidth on the document, on #main
  *       and on the canvas, with five catalogs and two teams
- *   oc4 each kind of chip leads to its place (handoff, section 4): cards to Cards, the rev to Archive, the Review's chip (here "check
- *       errors and warnings", the Review not yet read) to Review, edits not published to Changes, each in that catalog; "on no team
+ *   oc4 each kind of chip leads to its place (handoff, section 4): cards to Cards, the rev to Archive, the Review's chip (here "Review: 1",
+ *       its count read without the Review being opened) to Review, edits not published to Changes, each in that catalog; "on no team
  *       yet" to Team offering that catalog; a team's card to Team
  *   oc5 the row of needs out of view shows exactly while a catalog that needs the lead has its first amber chip not wholly inside
  *       #main's box less the row's 46 px (twenty catalogs, the top of the page: shown, its pills and its "more" counting exactly
@@ -35,6 +35,27 @@
  *   oc10 a header too narrow for its name and the words beside it (900x560, Polish, long names): the name takes at most two lines,
  *       the port's words and a team's desk count drop to a second line at the right, the port's dot stays on the card's edge and
  *       its wire starts there, and the page does not scroll sideways
+ *
+ * THE REVIEW COUNT ON EVERY CARD: every catalog shows "Review: N" when N is above nought, whether or not its Review was ever opened, and
+ * none when nothing waits; read by studio:review-count, stubbed here by folder:
+ *   oc11 a catalog whose only waiting thing is a teammate's row, a flagged card, an AI draft (with a service set) or a finding shows
+ *       "Review: 1" with its Review never opened this session, and counts in the head; the controls, the same catalog with nothing
+ *       waiting and the same draft with no service set, show no chip and do not count; with nothing waiting anywhere the head says so
+ *   oc12 nothing is counted twice: one catalog with edits not published, a copy whose original moved on and a waiting row says each
+ *       once, and the head counts that catalog once
+ *   oc13 while the counts are being read the head states no number (its dot neither amber nor green) and the cards no Review chip, and
+ *       the totals known at paint (catalogs, cards, editions kept, teammates) stay drawn with their numbers; when read, the head says its number
+ *   oc14 one read at a time, none twice for one catalog at once (a second visit starts no pass of its own), and none after the Overview is left
+ *   oc15 a number is true now: a teammate's file that arrives after a catalog's Review was read on a tab shows on its card on the next visit
+ *       (no catalog is fronted on the Overview, so the fresh read always wins; was: "a catalog whose Review is on a tab keeps the Review's
+ *       own number over what the read found")
+ *   oc16 a return visit does not show the number of the last one as settled: until the new read lands the card has no chip and the head says
+ *       it is counting, then the new number shows
+ *   oc17 a count that fails (an error answered, or a call that throws) says "Review: not counted" on its card, leading to Review, and the head
+ *       never says "nothing needs you" while any count is unknown ("not all counted", dot neither amber nor green); a failed count is not kept
+ *       as settled: the next paint reads it again and the number shows
+ *   oc18 a read that never answers counts as not counted after twenty seconds, and the head stops saying it is counting
+ *   oc19 a catalog listed while the reads run is read by the same pass, and so is one listed after they ended
  *
  * Each plant below turns its check red in a scratch copy of the tree (tests/plant-copy.mjs). ETIUDA_PLANTS=off (a merge's area
  * run) skips them and counts each as skipped.
@@ -85,8 +106,23 @@ async function boot(browser, w, h, o) {
   await page.evaluateOnNewDocument((o) => {
     const base = {
       host: async () => ({ version: "0.1.0", tour: { offered: true, taken: true, at: 0 }, tabs: { open: o.tabs.map((d) => { const c = o.catalogs.find((x) => x.dir === d); return { dir: d, name: c.name, rev: c.rev }; }), on: "" } }),
-      projects: async () => ({ root: "C:/studio", projects: o.catalogs, sample: "" }),
+      projects: async () => ({ root: "C:/studio", projects: window.__list || o.catalogs, sample: "" }),
       teams: async () => ({ teams: o.teams }),
+      reviewCount: async (dir) => {
+        const w = window;
+        (w.__rc = w.__rc || []).push(String(dir));
+        w.__rcNow = (w.__rcNow || 0) + 1; w.__rcMax = Math.max(w.__rcMax || 0, w.__rcNow);
+        w.__rcDir = w.__rcDir || {}; w.__rcDir[dir] = (w.__rcDir[dir] || 0) + 1; w.__rcDirMax = Math.max(w.__rcDirMax || 0, w.__rcDir[dir]);
+        try {
+          if (w.__hold) await w.__hold; /* held until the leg opens it */
+          if ((o.never || []).indexOf(dir) >= 0) await new Promise(() => {});
+          if ((o.failing || []).indexOf(dir) >= 0) return { error: "no answer" };
+          if ((o.throwing || []).indexOf(dir) >= 0) throw new Error("the worker is gone");
+          if ((o.failOnce || []).indexOf(dir) >= 0 && !(w.__failed = w.__failed || {})[dir]) { w.__failed[dir] = 1; return { error: "no answer, once" }; }
+        } finally { w.__rcNow--; w.__rcDir[dir]--; }
+        return Object.assign({ error: null, files: 0, flags: 0, findings: 0, drafts: 0 }, (w.__reviews || o.reviews)[dir] || {});
+      },
+      aiSettings: async () => ({ error: null, provider: o.ai ? "openai" : "", endpoint: "", model: "" }),
       rowFacts: async (dir) => (o.facts[dir] ? Object.assign({ error: null }, o.facts[dir]) : { error: null, changes: 0, checks: 0, findings: 0 }),
       open: async (dir) => o.opens[dir] || { error: "no such catalog" },
       archive: async () => ({ error: null, editions: [] }),
@@ -95,6 +131,7 @@ async function boot(browser, w, h, o) {
       licence: async () => ({ error: null, licence: { status: "active" }, signIn: [] }),
     };
     /* the followed team, and the shell's signal that it changed (oc9 sets a new one and calls the signal) */
+    if (o.gated) window.__hold = new Promise((r) => { window.__open = r; });
     window.__follow = o.follow || null;
     base.followState = async () => ({ error: null, follow: window.__follow });
     base.onFollowChanged = (fn) => { window.__followChanged = fn; };
@@ -103,14 +140,14 @@ async function boot(browser, w, h, o) {
       if (typeof k !== "string" || k === "then") return undefined;
       return /^on[A-Z]/.test(k) ? () => {} : async () => ({ error: null });
     } });
-  }, Object.assign({ facts: {}, opens: {}, teams: [], tabs: [] }, o));
+  }, Object.assign({ facts: {}, opens: {}, teams: [], tabs: [], reviews: {}, gated: false, ai: false }, o));
   page.on("pageerror", (e) => process.stderr.write("pageerror " + e.message + "\n"));
   await page.goto(URL_, { waitUntil: "load" });
   await page.waitForSelector("#rail a", { timeout: 10000 });
   await page.waitForFunction(() => !document.querySelector(".e-launch-veil"), { timeout: 12000 }).catch(() => {});
   await page.addStyleTag({ content: "*,*::before,*::after{transition:none !important;animation:none !important}" });
   await page.waitForSelector("#main .pad.ov", { timeout: 8000 }).catch(() => {});
-  await sleep(700); /* the row facts fill in after the first paint, and the page paints once more */
+  await sleep(o.settle != null ? o.settle : 700); /* the row facts fill in after the first paint, and the page paints once more */
   return page;
 }
 const press = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); if (e) e.click(); return !!e; }, sel);
@@ -210,7 +247,8 @@ async function main() {
     }
     const five = [0, 1, 2, 3, 4].map((i) => cat(i));
     const fiveO = { catalogs: five, tabs: [five[0].dir, five[1].dir, five[2].dir], teams: [team("t1", five.slice(0, 2)), team("t2", five.slice(4, 5))],
-      facts: { [five[0].dir]: { changes: 0, findings: 2 }, [five[1].dir]: { changes: 3, findings: 0 }, [five[2].dir]: { changes: 7, findings: 2 }, [five[4].dir]: { changes: 0, findings: 1 } } };
+      facts: { [five[1].dir]: { changes: 3 }, [five[2].dir]: { changes: 7 } },
+      reviews: { [five[0].dir]: { findings: 2 }, [five[2].dir]: { findings: 2 }, [five[4].dir]: { findings: 1 } } };
     if (on("oc3")) {
       const got = {};
       for (const [w, h] of [[900, 560], [1280, 880], [1440, 900]]) got[w + "x" + h] = await sideways(browser, w, h, fiveO);
@@ -223,7 +261,7 @@ async function main() {
       const B = await Studio.newProject(root, "Quay ropes", [{ code: "en", name: "English" }]);
       const opens = { [A.dir]: await wire(Studio.openProject(A.dir)), [B.dir]: await wire(Studio.openProject(B.dir)) };
       const cA = cat(0, { id: opens[A.dir].project && opens[A.dir].project.id || "a", dir: A.dir }), cB = cat(1, { id: opens[B.dir].project && opens[B.dir].project.id || "b", dir: B.dir });
-      const o = { catalogs: [cA, cB], tabs: [cA.dir, cB.dir], teams: [team("t1", [cA])], opens, facts: { [cA.dir]: { changes: 2, findings: 1 }, [cB.dir]: { changes: 0, findings: 0 } } };
+      const o = { catalogs: [cA, cB], tabs: [cA.dir, cB.dir], teams: [team("t1", [cA])], opens, facts: { [cA.dir]: { changes: 2 }, [cB.dir]: { changes: 0 } }, reviews: { [cA.dir]: { findings: 1 } } };
       const page = await boot(browser, 1440, 900, o);
       const where = () => page.evaluate(() => ({
         screen: window.STUDIO_READY && window.STUDIO_READY.screen,
@@ -262,9 +300,9 @@ async function main() {
     }
     if (on("oc5")) {
       const twenty = NAMES.map((n, i) => cat(i));
-      const facts = {};
-      [0, 2, 4, 13, 15, 17].forEach((i) => { facts[twenty[i].dir] = { changes: i % 2 ? 2 : 0, findings: 1 }; });
-      const t20 = { catalogs: twenty, tabs: twenty.slice(0, 4).map((c) => c.dir), teams: [team("t1", twenty.slice(0, 2)), team("t2", twenty.slice(4, 5)), team("t3", twenty.slice(5, 7))], facts };
+      const facts = {}, reviews = {};
+      [0, 2, 4, 13, 15, 17].forEach((i) => { facts[twenty[i].dir] = { changes: i % 2 ? 2 : 0 }; reviews[twenty[i].dir] = { findings: 1 }; });
+      const t20 = { catalogs: twenty, tabs: twenty.slice(0, 4).map((c) => c.dir), teams: [team("t1", twenty.slice(0, 2)), team("t2", twenty.slice(4, 5)), team("t3", twenty.slice(5, 7))], facts, reviews };
       const many = await rowCase(browser, t20);
       const control = await rowCase(browser, fiveO);
       const exact = many.visible && many.out.length > 0 && many.shown.every((d) => many.out.indexOf(d) >= 0) && many.shown.length + many.moreN === many.out.length;
@@ -398,6 +436,184 @@ async function main() {
       const ok = r.lang === "pl" && r.heads.length === 2 && r.heads.every((h) => h.lines <= 2 && h.below && h.right) && r.onEdge && r.wireAt && r.side <= 0;
       check(ok, "oc10 a name too long for its header takes at most two lines, the words beside it drop under it at the right, the port's dot stays on the card's edge with its wire leaving from it, and nothing scrolls sideways (900x560, Polish)", r);
     }
+    /* ---- oc11 to oc15: the Review count on every card ---- */
+    const rvRead = (page) => page.evaluate(() => {
+      const said = (el) => String((el && el.textContent) || "").replace(/\u00a0/g, " ").trim();
+      const cards = {};
+      document.querySelectorAll('#main [data-cv="cat"]').forEach((c) => { cards[c.getAttribute("data-dir")] = Array.from(c.querySelectorAll(".cc")).map(said).filter((t) => /^Review/.test(t)); });
+      const tot = (k) => { const e = document.querySelector('#main .projects [data-total="' + k + '"]'); return e ? e.textContent : null; };
+      const hn = document.querySelector("#main .ov-sum .hn"), dot = hn && hn.querySelector(".st-dot");
+      return { head: said(hn), amber: !!(dot && dot.classList.contains("look")), cards, calls: (window.__rc || []).length,
+        totals: { catalogs: tot("catalogs"), cards: tot("cards"), editions: tot("editions"), teammates: tot("teammates") },
+        max: window.__rcMax || 0, dirMax: window.__rcDirMax || 0 };
+    });
+    const six = [0, 1, 2, 3, 4].map((i) => cat(i));
+    const kinds = (ai) => ({ catalogs: six, tabs: [], teams: [], ai,
+      reviews: { [six[0].dir]: { files: 1 }, [six[1].dir]: { flags: 1 }, [six[2].dir]: { drafts: 1 }, [six[3].dir]: { findings: 1 } } });
+    if (on("oc11")) {
+      const got = {};
+      for (const [k, o] of [["with a service", kinds(true)], ["no service", kinds(false)], ["nothing waiting", { catalogs: six, tabs: [], teams: [] }]]) {
+        const page = await boot(browser, 1440, 900, o);
+        got[k] = await rvRead(page);
+        await page.close();
+      }
+      const d = (r, i) => r.cards[six[i].dir].join("|");
+      const a = got["with a service"], b = got["no service"], c = got["nothing waiting"];
+      const ok = [0, 1, 2, 3].every((i) => d(a, i) === "Review: 1") && d(a, 4) === "" && a.head === "catalogs needing you: 4"
+        && [0, 1, 3].every((i) => d(b, i) === "Review: 1") && d(b, 2) === "" && d(b, 4) === "" && b.head === "catalogs needing you: 3"
+        && [0, 1, 2, 3, 4].every((i) => d(c, i) === "") && c.head === "nothing needs you";
+      check(ok, "oc11 a catalog whose only waiting thing is a teammate's row, a flagged card, an AI draft (service set) or a finding shows \"Review: 1\" with its Review never opened, and counts in the head; with nothing waiting, or a draft and no service, it shows no chip and does not count", got);
+    }
+    if (on("oc12")) {
+      const o = zoneCase(following("following", SENT), { facts: {}, reviews: {} });
+      const dir = o.catalogs[0].dir;
+      o.facts[dir] = { changes: 3 }; o.reviews[dir] = { files: 2 };
+      const page = await boot(browser, 1440, 900, o);
+      const r = await rvRead(page);
+      const chips = await page.evaluate(() => Array.from(document.querySelectorAll('#main [data-cv="cat"] .cc')).map((c) => String(c.textContent).replace(/\u00a0/g, " ").trim()));
+      await page.close();
+      const n = (re) => chips.filter((t) => re.test(t)).length;
+      check(n(/^Review: 2$/) === 1 && n(/^original now at rev 10$/) === 1 && n(/^edits not published: 3$/) === 1 && r.head === "catalogs needing you: 1",
+        "oc12 nothing is counted twice: one catalog with edits not published, a copy whose original moved on and two waiting rows says each once, and the head counts that catalog once", { chips, head: r.head });
+    }
+    if (on("oc13")) {
+      const o = Object.assign(kinds(true), { gated: true, settle: 200 });
+      const page = await boot(browser, 1440, 900, o);
+      const during = await rvRead(page);
+      await page.evaluate(() => window.__open());
+      await sleep(1500);
+      const after = await rvRead(page);
+      await page.close();
+      const noReview = Object.values(during.cards).every((x) => x.length === 0);
+      const known = during.totals.catalogs === "5" && during.totals.cards === "60" && during.totals.editions === "15" && during.totals.teammates === "0";
+      check(during.head === "catalogs needing you: still counting" && !/\d/.test(during.head) && !during.amber && noReview && known
+        && after.head === "catalogs needing you: 4" && after.amber && after.totals.catalogs === "5",
+        "oc13 while the Review counts are read the head says so with no number and a dot neither amber nor green, no card shows a Review chip, the totals known at paint stay drawn with their numbers, and when read the head says its number", { during, after });
+    }
+    if (on("oc14")) {
+      /* the first read is held while the Overview is left and entered again, so a second visit finds a pass running */
+      const page = await boot(browser, 1440, 900, Object.assign(kinds(true), { gated: true, settle: 200 }));
+      await press(page, '#rail [data-act="home"][data-v="library"]'); await sleep(300);
+      await press(page, '#rail [data-act="home"][data-v="overview"]'); await sleep(500);
+      await page.evaluate(() => window.__open());
+      await sleep(2000);
+      const rejoin = await rvRead(page);
+      await page.close();
+      /* and left for good while it is held: nothing after the one in flight */
+      const p2 = await boot(browser, 1440, 900, Object.assign(kinds(true), { gated: true, settle: 200 }));
+      await press(p2, '#rail [data-act="home"][data-v="library"]'); await sleep(300);
+      await p2.evaluate(() => window.__open());
+      await sleep(2000);
+      const left = await rvRead(p2);
+      await p2.close();
+      check(rejoin.max <= 1 && rejoin.dirMax <= 1 && rejoin.calls === 5 && rejoin.head === "catalogs needing you: 4" && left.calls === 1 && left.max <= 1,
+        "oc14 the counts are read one at a time, none twice for one catalog at once (a second visit starts no pass of its own), and none after the Overview is left", { rejoin: { max: rejoin.max, dirMax: rejoin.dirMax, head: rejoin.head, calls: rejoin.calls }, left: { calls: left.calls, max: left.max } });
+    }
+    if (on("oc15")) {
+      const root15 = path.join(SCRATCH, "projects15");
+      fs.mkdirSync(root15, { recursive: true });
+      const A = await Studio.newProject(root15, "Harbour lamps", [{ code: "en", name: "English" }]);
+      const opens = { [A.dir]: await wire(Studio.openProject(A.dir)) };
+      const cA = cat(0, { id: opens[A.dir].project && opens[A.dir].project.id || "a", dir: A.dir });
+      const page = await boot(browser, 1440, 900, { catalogs: [cA], tabs: [cA.dir], teams: [], opens, reviews: { [cA.dir]: { findings: 5 } } });
+      const first = await rvRead(page);
+      /* the catalog's Review opens and is read on its tab (its own count is what its draft holds), then the lead goes to the Overview */
+      await press(page, '#main [data-cv="cat"] [data-act="ov-sec"][data-v="proposals"]');
+      await sleep(1200);
+      const rail = await page.evaluate(() => String((document.querySelector('#rail a[data-v="proposals"] .num') || {}).textContent || "").trim());
+      /* a teammate's file arrives meanwhile: the read now says 7 */
+      await page.evaluate((d) => { window.__reviews = { [d]: { files: 7 } }; }, cA.dir);
+      await press(page, '#tabs .tab[data-act="to-projects"]'); await sleep(700);
+      await press(page, '#rail [data-act="home"][data-v="overview"]'); await sleep(1500);
+      const back = await rvRead(page);
+      await page.close();
+      check(first.cards[cA.dir].join("|") === "Review: 5" && rail !== "" && rail !== "7" && back.cards[cA.dir].join("|") === "Review: 7" && back.head === "catalogs needing you: 1",
+        "oc15 a teammate's file that arrives after the Review was read on a tab shows on the catalog's card on the next visit to the Overview: the fresh read wins for every catalog that is not the one whose Review is fronted", { first: first.cards, rail, back: back.cards, head: back.head });
+    }
+    const rvChipsOf = (page, dir) => page.evaluate((d) => {
+      const c = Array.from(document.querySelectorAll('#main [data-cv="cat"]')).find((x) => x.getAttribute("data-dir") === d);
+      return c ? Array.from(c.querySelectorAll(".cc")).filter((x) => /^Review/.test(x.textContent.trim())).map((x) => ({ t: x.textContent.replace(/\u00a0/g, " ").trim(), v: x.getAttribute("data-v"), act: x.getAttribute("data-act") })) : null;
+    }, dir);
+    if (on("oc16")) {
+      const one = six.slice(0, 1);
+      const page = await boot(browser, 1440, 900, { catalogs: one, tabs: [], teams: [], reviews: { [one[0].dir]: { files: 1 } } });
+      const first = await rvRead(page);
+      /* a teammate's file arrives; the next read is held, so the visit is seen while it is read */
+      await page.evaluate((d) => { window.__reviews = { [d]: { files: 3 } }; window.__hold = new Promise((r) => { window.__open = r; }); }, one[0].dir);
+      await press(page, '#rail [data-act="home"][data-v="library"]'); await sleep(300);
+      await press(page, '#rail [data-act="home"][data-v="overview"]'); await sleep(500);
+      const during = await rvRead(page);
+      await page.evaluate(() => window.__open());
+      await sleep(1200);
+      const after = await rvRead(page);
+      await page.close();
+      check(first.cards[one[0].dir].join("|") === "Review: 1" && first.head === "catalogs needing you: 1"
+        && during.head === "catalogs needing you: still counting" && !during.amber && during.cards[one[0].dir].length === 0
+        && after.cards[one[0].dir].join("|") === "Review: 3" && after.head === "catalogs needing you: 1",
+        "oc16 a return visit shows no number as settled until its own read lands: no chip and \"still counting\" while the new read is held, then the new number", { first: first.head, during: { head: during.head, cards: during.cards }, after: { head: after.head, cards: after.cards } });
+    }
+    if (on("oc17")) {
+      const three = six.slice(0, 3);
+      const got = {};
+      for (const [k, o] of [["error", { failing: [three[0].dir] }], ["throw", { throwing: [three[0].dir] }]]) {
+        const page = await boot(browser, 1440, 900, Object.assign({ catalogs: three, tabs: [], teams: [], reviews: { [three[1].dir]: { findings: 1 } } }, o));
+        const r = await rvRead(page);
+        got[k] = { head: r.head, amber: r.amber, chip: await rvChipsOf(page, three[0].dir), other: r.cards[three[1].dir] };
+        await page.close();
+      }
+      /* all else clear: the failed one alone must not read as nothing needing the lead */
+      const alone = await boot(browser, 1440, 900, { catalogs: three, tabs: [], teams: [], failing: [three[0].dir] });
+      const ra = await rvRead(alone);
+      got.alone = { head: ra.head, amber: ra.amber };
+      await alone.close();
+      /* the next paint reads a failed count again, and the number shows */
+      const once = await boot(browser, 1440, 900, { catalogs: three, tabs: [], teams: [], failOnce: [three[0].dir], reviews: { [three[0].dir]: { files: 2 } } });
+      const before = await rvRead(once);
+      const chipBefore = await rvChipsOf(once, three[0].dir);
+      await once.evaluate(() => window.__followChanged && window.__followChanged());
+      await sleep(900);
+      const next = await rvRead(once);
+      await once.close();
+      got.once = { before: before.head, chipBefore, after: next.head, cards: next.cards[three[0].dir] };
+      const failedOk = (g) => g.chip && g.chip.length === 1 && g.chip[0].t === "Review: not counted" && g.chip[0].v === "proposals" && g.chip[0].act === "ov-sec"
+        && g.head === "catalogs needing you: not all counted" && !g.amber && g.other.join("|") === "Review: 1";
+      check(failedOk(got.error) && failedOk(got.throw) && got.alone.head === "catalogs needing you: not all counted" && !got.alone.amber
+        && got.once.before === "catalogs needing you: not all counted" && got.once.chipBefore.length === 1 && got.once.chipBefore[0].t === "Review: not counted"
+        && got.once.after === "catalogs needing you: 1" && got.once.cards.join("|") === "Review: 2",
+        "oc17 a count that fails (an error, a throw) says \"Review: not counted\" on its card, opening the Review, and the head says \"not all counted\" with a neutral dot, never \"nothing needs you\"; the next paint reads it again and the number shows", got);
+    }
+    if (on("oc18")) {
+      const one = six.slice(0, 1);
+      const page = await boot(browser, 1440, 900, { catalogs: one, tabs: [], teams: [], never: [one[0].dir], settle: 200 });
+      const early = await rvRead(page);
+      await sleep(21000);
+      const late = await rvRead(page);
+      const chip = await rvChipsOf(page, one[0].dir);
+      await page.close();
+      check(early.head === "catalogs needing you: still counting" && late.head === "catalogs needing you: not all counted" && chip.length === 1 && chip[0].t === "Review: not counted",
+        "oc18 a read that never answers counts as not counted after twenty seconds: \"still counting\" at first, then \"not all counted\" and the card's \"Review: not counted\"", { early: early.head, late: late.head, chip });
+    }
+    if (on("oc19")) {
+      const three = six.slice(0, 3);
+      const o = { catalogs: three.slice(0, 2), tabs: [], teams: [], gated: true, settle: 200, reviews: { [three[0].dir]: { files: 1 }, [three[1].dir]: { files: 1 }, [three[2].dir]: { findings: 1 } } };
+      const page = await boot(browser, 1440, 900, o);
+      /* a catalog is listed while the reads run (the list is read again, as when the window is shown) */
+      await page.evaluate((l) => { window.__list = l; return window.STUDIO_HOLD.shown({}); }, three);
+      await sleep(500);
+      await page.evaluate(() => window.__open());
+      await sleep(1500);
+      const mid = await rvRead(page);
+      /* and one listed after they ended */
+      const four = six.slice(0, 4);
+      await page.evaluate((r, d) => { window.__reviews = Object.assign({}, r, { [d]: { findings: 1 } }); }, o.reviews, four[3].dir);
+      await page.evaluate((l) => { window.__list = l; return window.STUDIO_HOLD.shown({}); }, four);
+      await sleep(1200);
+      const end = await rvRead(page);
+      await page.close();
+      check(mid.head === "catalogs needing you: 3" && mid.cards[three[2].dir].join("|") === "Review: 1"
+        && end.head === "catalogs needing you: 4" && end.cards[four[3].dir].join("|") === "Review: 1",
+        "oc19 a catalog listed while the reads run is read by the same pass, and one listed after they ended by the next", { mid: { head: mid.head, cards: mid.cards }, end: { head: end.head, cards: end.cards } });
+    }
   } finally {
     await browser.close();
     dropScratch(SCRATCH, "tests/overview-canvas.mjs");
@@ -444,6 +660,30 @@ function plantPhase() {
       { mark: "cz-repaint", leg: "oc9", rel: "ui/app.js", line: "    home = false;" },
       /* the headers not wrapping */
       { mark: "cz-wrap", leg: "oc10", rel: "ui/index.html", line: ".ov .cv.open .cvh,.ov .cv.team .cvh{flex-wrap:nowrap;row-gap:4px}" },
+      /* a catalog's Review count never read: only a Review opened this session says its number */
+      { mark: "rv-chip", leg: "oc11", rel: "ui/app.js", line: "    return null;" },
+      /* the model's drafts counted whether or not a service is set */
+      { mark: "rv-draft", leg: "oc11", rel: "ui/app.js", line: "  const ovReviewSum = (r) => (r.files | 0) + (r.flags | 0) + (r.findings | 0) + (r.drafts | 0);" },
+      /* the head counting what needs the lead by chips, not by catalogs */
+      { mark: "rv-twice", leg: "oc12", rel: "ui/app.js", line: "      const needN = all.reduce((n, p) => n + (p.unreadable ? 0 : ovChips(p, ovTeamOf(p), tabbed(p)).filter((c) => c.look && (c.port || c.orig || c.ico === \"proposal\" || (c.ico === \"diff\" && ovTeamOf(p)))).length), 0);" },
+      /* the head giving a number while counts are still being read */
+      { mark: "rv-head", leg: "oc13", rel: "ui/app.js", line: "      const counting = false;" },
+      /* the totals known at paint dropped while counting */
+      { mark: "rv-totals", leg: "oc13", rel: "ui/app.js", line: "      return '<div class=\"ov-head\"><div class=\"ov-title\"><h1>' + esc(T(\"Overview\")) + \"</h1>\" + lede + '</div><div class=\"ov-sum\">' + count + (counting ? \"\" : totals) + \"</div></div>\";" },
+      /* a second visit starting a pass of its own while one runs */
+      { mark: "rv-join", leg: "oc14", rel: "ui/app.js", line: '    if (!API || typeof API.reviewCount !== "function") return;' },
+      /* the reading going on after the Overview is left */
+      { mark: "rv-leave", leg: "oc14", rel: "ui/app.js", line: "        if (false) break;" },
+      /* the number of the last visit shown as settled on a return visit */
+      { mark: "rv-visit", leg: "oc16", rel: "ui/app.js", line: "  const ovReviewHere = (e) => true;" },
+      /* a failed count kept as nothing waiting */
+      { mark: "rv-failed", leg: "oc17", rel: "ui/app.js", line: "        : { key, gen: ovRevGen, failed: false, parts: { files: 0, flags: 0, findings: 0, drafts: 0 } };" },
+      /* a failed count never tried again */
+      { mark: "rv-retry", leg: "oc17", rel: "ui/app.js", line: "    const next = () => listed().find((x) => !x.unreadable && !tried.has(x.dir) && ovReviewPending(x));" },
+      /* a read with no time limit */
+      { mark: "rv-limit", leg: "oc18", rel: "ui/app.js", line: "      const limit = new Promise(() => {});" },
+      /* the pass reading only the catalogs listed when it began (two, in oc19) */
+      { mark: "rv-added", leg: "oc19", rel: "ui/app.js", line: "    const listed = () => listedProjects().slice(0, 2);" },
     ],
   });
 }
