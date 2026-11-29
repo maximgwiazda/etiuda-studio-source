@@ -2987,19 +2987,12 @@
       return val ? '<span class="vr-pair">' + chip + '<span class="vr-val">' + esc(val) + "</span></span>" : chip;
     }).join("");
     if (!v) return '<div class="chips" style="margin-top:6px">' + chips + "</div>";
-    return vrInlineHtml(body) + (deskOpen() ? "" : vrForHtml(t)) /* plant:cwd-once */
-      + '<div class="chips" style="margin-top:6px">' + chips + "</div>";
-  }
-  /** The card window's On the desk fold is open. */
-  const deskOpen = () => { const w = ceWin(); return !!(w && w.id && w.folds && w.folds.desk); };
-  /** The line naming the test customer a reply is shown for, with Another customer: under the Reply field's chips, and over the
-   *  bubbles of the card window's On the desk fold (board 1018, piece K), both turned by the one act. THE LINE STANDS ONCE: the fold
-   *  carries it while it is open, and the Reply field's own is left out then (a toggle of the fold draws the window again). */
-  function vrForHtml(t) {
     const req = vrIntentOf(t);
-    return '<div class="vr-for">' + esc(T("Shown for {NAME} ({GENDER}), {DAY} {TIME}, {INTENT}", { NAME: t.name,
+    return vrInlineHtml(body)
+      + '<div class="vr-for">' + esc(T("Shown for {NAME} ({GENDER}), {DAY} {TIME}, {INTENT}", { NAME: t.name,
         GENDER: vrValName("gender", t.g), DAY: vrDay(t.day), TIME: vrClock(t), INTENT: req ? label(req) : T("not set ##value") }))
-      + '<button type="button" class="btn sm" data-act="vr-test">' + esc(T("Another customer")) + "</button></div>";
+      + '<button type="button" class="btn sm" data-act="vr-test">' + esc(T("Another customer")) + "</button></div>"
+      + '<div class="chips" style="margin-top:6px">' + chips + "</div>";
   }
 
   /* A .cbx IS A CHECKBOX TO A SCREEN READER TOO (sense pass item 28): its state is said, and a
@@ -4602,71 +4595,6 @@
     }
   }
 
-  /* ---- THE REPLY AS THE DESK SHOWS IT, AND THE CARD'S OWN CHECKS (board 1018, piece K) -----------------------------------------
-   *
-   * Two folds of the card's window. ON THE DESK draws the reply as a bubble, written as a desk writes it for the test customer the
-   * Reply field already names (vrTest, turned by Another customer): the greeting, the address form, the name and the words an inline
-   * form picks by gender stand in, each by the variables module's own answer (vrValue); what the module does not know stays as
-   * typed. One bubble in the window's language, so one language draws one and three draw the tab's; a card of alternatives or steps
-   * one per reply, captioned. CHECKS is the card's findings out of the catalog's lint, each worded by the Checks list's own function
-   * (lintLine), with a Jump that lands on the field in this window (focusFinding) and a head that says how many.
-   *
-   * BOTH ARE PAINTED IN PLACE where what they say changes under the hand (the Reply typed into, a save that mends a finding),
-   * by id, as the history and the intents are: a rebuilt window would lose the caret. */
-  /** A reply as a desk would send it to the test customer `t` in `l`: each token written, the rest as typed. */
-  function deskSay(body, l, t) {
-    return String(body || "").replace(VR_CHIPS, (raw) => {
-      const said = vrValue(raw, t, l); /* plant:cwd-sub */
-      return said == null ? raw : said;
-    });
-  }
-  function deskHtml(c) {
-    const t = vrTest(); /* plant:cwd-turn */
-    const ls = ceLangs(); /* plant:cwd-lang */
-    const ids = boxesOf(c); /* plant:cwd-each */
-    const r = shaped(c) ? rpNow(c) : null;
-    const bubble = (l, i) => {
-      const said = deskSay(boxText(c, l, i), l, t).trim();
-      const k = [i == null ? "" : T("Reply {N}", { N: i + 1 }), i == null || !r || !r.blocks[i] ? "" : (r.blocks[i].label || {})[l] || "",
-        ls.length > 1 ? langCode(l) : ""].filter(Boolean).join(" \u00b7 ");
-      return '<div class="ce-say-row">' + (k ? '<span class="ce-say-k">' + esc(k) + "</span>" : "")
-        + (said ? '<div class="ce-say" data-say="' + esc(l) + '">' + esc(said) + "</div>" : '<span class="n">' + esc(T("none")) + "</span>")
-        + "</div>";
-    };
-    return '<div class="kv ce-desk" id="cardDesk">' + (V() ? vrForHtml(t) : "")
-      + ids.map((i) => ls.map((l) => bubble(l, i)).join("")).join("") + "</div>";
-  }
-  /** The bubbles brought up to the words in the open card's window, in place. */
-  function deskPaint(c) {
-    const w = ceWin(), was = w && w.id === c.id ? $("#cardDesk") : null;
-    if (!was) return;
-    onScreen("cards");
-    was.outerHTML = deskHtml(c);
-  }
-  /** The findings that name this card: the lint's rows but the awaiting ones, which name none. */
-  function cardChecks(c) {
-    const all = ((S.open && S.open.lint && S.open.lint.rows) || []).filter((r) => r.severity !== "awaiting");
-    return all.filter((r) => r.card === c.id); /* plant:cwd-card */
-  }
-  function checksHtml(c) {
-    const rows = cardChecks(c);
-    return '<div class="kv ce-checks" id="cardChecks">' + (rows.length ? '<ul class="ck-list">' + rows.map((r) => {
-      const ln = lintLine(r);
-      return '<li class="ck-row"><span class="chip ' + ln.cls + '">' + esc(ln.pill) + "</span>"
-        + (r.go ? '<button class="btn sm" data-act="ck-jump" data-id="' + esc(r.go.id) + '" data-fld="' + esc(r.go.field)
-          + '" data-l="' + esc(r.go.lang) + '">' + esc(T("Jump to it")) + "</button>" : "")
-        + '<span class="ck-what">' + (ln.whatHtml || esc(ln.what)) + '</span><span class="ck-why">' + esc(ln.why) + "</span></li>";
-    }).join("") + "</ul>" : "") + "</div>";
-  }
-  /** The Checks fold brought up to the lint in the open card's window, in place, and the folds' heads said again. */
-  function checksPaint() {
-    const w = ceWin(), c = w && w.id ? cardById(w.id) : null, was = c ? $("#cardChecks") : null;
-    if (!was) return;
-    onScreen("cards");
-    was.outerHTML = checksHtml(c);
-    ceFoldsSay();
-  }
-
   /** The card editor: the body of the card's window (board 1018, piece H; ceHtml below gives it its head and foot), in the
    *  sheet's order. Built outside a window (a leg reading it whole) it draws the toolbar's languages and no tabs. */
   function editorHtml(c) {
@@ -4722,14 +4650,13 @@
        a shaped card's replies already say their shape where the reply stands. */
     const fold = (key, word, inner, hide) => ceFold(cw, c, key, word, inner, hide);
     const parts = {
-      desk: fold("desk", T("On the desk"), deskHtml(c)),
       category: fold("category", T("Category"), cat),
       intents: fold("intents", T("Intents"), intentHtml(c)),
       next: fold("next", T("Next cards"), nextHtml(c)),
       keywords: fold("keywords", T("Keywords"), bag),
       shape: inPlace ? "" : fold("shape", T("Reply shape"), rows ? "" : repliesHtml(c)),
     };
-    const order = ["desk", "category", "intents", "next", "keywords", "shape"]; /* plant:ckw-order */ /* plant:cwd-order */
+    const order = ["category", "intents", "next", "keywords", "shape"]; /* plant:ckw-order */
     /* What the pane carried that the sheet draws nowhere stays, as three more folds: the commitment, the card's own settings
        and its history (an editor in a window is never less capable than the pane it replaces). */
     const hist = histHtml(c);
@@ -4739,7 +4666,6 @@
       + order.map((k) => parts[k]).join("")
       + fold("commit", T("Commitment"), commitHtml(c))
       + fold("own", T("Card settings"), cardOwnHtml(c))
-      + fold("checks", T("Checks"), checksHtml(c))
       + fold("history", T("History"), '<div id="cardHistBox">' + hist + "</div>", !hist)
       + "</div>";
   }
@@ -4810,8 +4736,6 @@
     if (key === "keywords") return esc(String(c.k || ""));
     if (key === "shape") { const s = rpShapes().find((x) => x[0] === (c.bodyShape || "plain")); return esc(s ? s[1] : ""); }
     if (key === "commit") return c.commits ? markOf() : "";
-    if (key === "desk") return V() ? esc(vrTest().name) : "";
-    if (key === "checks") { const n = cardChecks(c).length; return esc(n ? C(n, "{N} finding", "{N} findings") : none); } /* plant:cwd-none */
     return "";
   }
   function ceFold(w, c, key, word, inner, hide) {
@@ -8561,60 +8485,6 @@
     tell(T("Undone: {LINE}", { LINE: line }));
   }
 
-  /* THE FOURTH KIND, A SUGGESTION (board 814, S3e): a likely commitment and a path that ends, both src/studio.mjs's
-     (suggestionsOf), worded here in the copywriter's L1 to L6. Its pill is the plain `note` chip, which is neither a
-     fault's fill nor the awaiting state's dashes, and Jump lands on the tick or on Add a card, where the decision is. */
-  const sugRow = (r) => (r.severity !== "suggestion" ? null : r.kind === "ends" ? {
-    what: T("terminus: nothing comes next on the path"),
-    why: T("before it on the path: {FROM}", { FROM: (r.from || []).join(", ") }),
-  } : r.kind === "changed-number" ? {
-    what: T("Still uses {NUMBER}", { NUMBER: r.number }),
-    why: r.fromTitle ? T("Removed from {FROM}", { FROM: r.fromTitle }) : T("Removed from another card"),
-  } : {
-    what: T("“{PHRASE}” reads like a commitment", { PHRASE: r.phrase }),
-    whatHtml: withHtml(T("“{PHRASE}” reads like a commitment", { PHRASE: "{PHRASE}" }), "PHRASE", phraseHtml(r.phrase)),
-    why: T("recognised by: {RULE}", { RULE: ruleSaid(r.ruleKind) || r.rule || "" }),
-  });
-  /* THE THIRD KIND IS A ROW IN THIS TABLE, ruled by Maxim on 2026-09-19 over the drawing that
-     kept the list to faults (board 544). The objection to it was that a row under "What is
-     wrong" calls the state a fault; the answers to that are the row's own dashed pill, which
-     is the one treatment on this screen that is neither Error nor Warning, and the sentence
-     under the table, which says in words that the draft publishes as it stands. What the list
-     must not do is count a thing it does not show, which is what it did while the cover said
-     eight and the rail said two.
-
-     AN AWAITING ROW NAMES NO CARD AND JUMPS NOWHERE, because it is one finding however many
-     cards it covers. Its act narrows the cards table to those cards instead, which is the
-     same act the strip above that table performs and lands in the same place. */
-  const waitRow = (r) => (r.severity !== "awaiting" ? null : {
-    pill: T("Awaiting"),
-    what: r.cards == null
-      ? T("Awaiting its {LANG} text.", { LANG: langCode(r.lang) })
-      : T("Awaiting its {LANG} text on {CARDS}.",
-          { LANG: langCode(r.lang), CARDS: C(r.cards, "{N} card", "{N} cards") }),
-    where: T("the whole catalog"),
-  });
-  const numRow = (r) => (r.kind !== "numbers" ? null : {
-    what: T("Numbers differ between languages"),
-    why: (r.languages || []).map((l) => T("{NAME}: {WORDS}", { NAME: langCode(l),
-      WORDS: r.byLang && r.byLang[l] && r.byLang[l].length ? r.byLang[l].join(", ") : T("none") })).join("; "),
-  });
-
-  /** One finding as the Checks list words it, for the list's row and for a card's own Checks fold (board 1018, piece K): the pill's
-   *  class and word, the sentence (as text, and as markup where a phrase is drawn in it) and the reason. The two surfaces word a
-   *  finding by this one function, so a card's fold never says what the list does not. */
-  function lintLine(r) {
-    const a = waitRow(r), g = sugRow(r), n = numRow(r);
-    return {
-      a, g, n,
-      cls: a ? "await" : g ? "note" : r.severity === "error" ? "err" : "warn",
-      pill: a ? a.pill : g ? T("Suggestion") : r.severity === "error" ? T("Error") : T("Warning"),
-      what: a ? a.what : g ? g.what : n ? n.what : (r.said ? saidText(r.said) : r.what),
-      whatHtml: g && g.whatHtml ? g.whatHtml : null,
-      why: g ? g.why : n ? n.why : r.whySaid ? saidText(r.whySaid) : r.why,
-    };
-  }
-
   function paintLint() {
     onScreen("lint");
     const f = S.open.lint;
@@ -8631,8 +8501,46 @@
     const isPromise = (r) => r.severity === "suggestion" && r.kind === "commitment";
     const promiseN = kinds ? 0 : rows.filter(isPromise).length, promiseAt = promiseN ? rows.findIndex(isPromise) : -1;
     if (promiseN && !S.lsugOpen) rows = rows.filter((r) => !isPromise(r));
+    /* THE FOURTH KIND, A SUGGESTION (board 814, S3e): a likely commitment and a path that ends, both src/studio.mjs's
+       (suggestionsOf), worded here in the copywriter's L1 to L6. Its pill is the plain `note` chip, which is neither a
+       fault's fill nor the awaiting state's dashes, and Jump lands on the tick or on Add a card, where the decision is. */
+    const sugRow = (r) => (r.severity !== "suggestion" ? null : r.kind === "ends" ? {
+      what: T("terminus: nothing comes next on the path"),
+      why: T("before it on the path: {FROM}", { FROM: (r.from || []).join(", ") }),
+    } : r.kind === "changed-number" ? {
+      what: T("Still uses {NUMBER}", { NUMBER: r.number }),
+      why: r.fromTitle ? T("Removed from {FROM}", { FROM: r.fromTitle }) : T("Removed from another card"),
+    } : {
+      what: T("“{PHRASE}” reads like a commitment", { PHRASE: r.phrase }),
+      whatHtml: withHtml(T("“{PHRASE}” reads like a commitment", { PHRASE: "{PHRASE}" }), "PHRASE", phraseHtml(r.phrase)),
+      why: T("recognised by: {RULE}", { RULE: ruleSaid(r.ruleKind) || r.rule || "" }),
+    });
+    /* THE THIRD KIND IS A ROW IN THIS TABLE, ruled by Maxim on 2026-09-19 over the drawing that
+       kept the list to faults (board 544). The objection to it was that a row under "What is
+       wrong" calls the state a fault; the answers to that are the row's own dashed pill, which
+       is the one treatment on this screen that is neither Error nor Warning, and the sentence
+       under the table, which says in words that the draft publishes as it stands. What the list
+       must not do is count a thing it does not show, which is what it did while the cover said
+       eight and the rail said two.
+
+       AN AWAITING ROW NAMES NO CARD AND JUMPS NOWHERE, because it is one finding however many
+       cards it covers. Its act narrows the cards table to those cards instead, which is the
+       same act the strip above that table performs and lands in the same place. */
+    const waitRow = (r) => (r.severity !== "awaiting" ? null : {
+      pill: T("Awaiting"),
+      what: r.cards == null
+        ? T("Awaiting its {LANG} text.", { LANG: langCode(r.lang) })
+        : T("Awaiting its {LANG} text on {CARDS}.",
+            { LANG: langCode(r.lang), CARDS: C(r.cards, "{N} card", "{N} cards") }),
+      where: T("the whole catalog"),
+    });
+    const numRow = (r) => (r.kind !== "numbers" ? null : {
+      what: T("Numbers differ between languages"),
+      why: (r.languages || []).map((l) => T("{NAME}: {WORDS}", { NAME: langCode(l),
+        WORDS: r.byLang && r.byLang[l] && r.byLang[l].length ? r.byLang[l].join(", ") : T("none") })).join("; "),
+    });
     const body = rows.map((r) => {
-      const ln = lintLine(r), a = ln.a, g = ln.g;
+      const a = waitRow(r), g = sugRow(r), n = numRow(r);
       /* A FINDING IS AN OBJECT (board 901): its sentence, the card it names, and its own buttons. */
       const named = a ? "" : g ? r.card : r.go && r.go.section === "cards" ? r.go.id : "";
       return '<tr data-ctx="finding"' + (named ? ' data-id="' + esc(named) + '"' : "") + ">"
@@ -8641,10 +8549,14 @@
          14px, and lint-error is three lines with a barred circle over them - magnified six times
          it is the right drawing and at 14px it is a smudge beside the word. The pill's own
          treatment already says which severity it is. */
-      + '<td><span class="chip ' + ln.cls + '">' + esc(ln.pill) + "</span></td>"
-      + '<td class="t-title">' + (ln.whatHtml || esc(ln.what)) + "</td>"
+      + '<td><span class="chip ' + (a
+        ? 'await">' + esc(a.pill) : g
+        ? 'note">' + esc(T("Suggestion")) : r.severity === "error"
+        ? 'err">' + esc(T("Error")) : 'warn">' + esc(T("Warning"))) + "</span></td>"
+      + '<td class="t-title">' + (g && g.whatHtml ? g.whatHtml
+        : esc(a ? a.what : g ? g.what : n ? n.what : (r.said ? saidText(r.said) : r.what))) + "</td>"
       + "<td>" + esc(a ? a.where : r.where) + "</td>"
-      + '<td class="wide-only">' + esc(ln.why) + "</td>"
+      + '<td class="wide-only">' + esc(g ? g.why : n ? n.why : r.whySaid ? saidText(r.whySaid) : r.why) + "</td>"
       + '<td style="text-align:right">' + (a
         ? (Array.isArray(r.ids) && r.ids.length
           ? '<button class="btn sm" data-act="await-show">' + I("filter")
@@ -18049,7 +17961,6 @@
        and the first match was written over with the counts at the first save (the test architect's read of 2026-10-07) */
     const lede = document.querySelector('#main .pad>.lede[data-lede="cards"]');
     if (lede && S.section === "cards") lede.textContent = ledeText();
-    checksPaint(); /* plant:cwd-live */
   }
 
   /* THE THREE MAPS ARE MERGED FROM THE OLDER PATCH, NOT FROM THE MERGED ONE: Object.assign is
@@ -19836,10 +19747,6 @@
        a second reading of it here would be a second parse to keep in step with the first.
        A card, an intent and a category are three different screens, so the section comes with
        it; a finding the parse did not recognise has no button at all. */
-    /* A Jump from the card window's own Checks fold: the field it names in this window, the window staying where it is. */
-    "ck-jump": (el) => {
-      focusFinding("cards", el.getAttribute("data-id"), el.getAttribute("data-fld") || "", el.getAttribute("data-l") || ""); /* plant:cwd-jump */
-    },
     jump: (el) => {
       const sec = el.getAttribute("data-sec") || "cards";
       const id = el.getAttribute("data-id");
@@ -23742,7 +23649,6 @@
       if (!b) return;
       b.text = Object.assign({}, b.text, { [l]: v });
     }
-    deskPaint(c); /* plant:cwd-live-desk */
     const sug = mgSug(c, l, i);
     if (mirror && mirror.classList && mirror.classList.contains("mg-mirror")) mirrorSoon(mirror, v, sug ? sug.phrase : "");
     if (!b) { queueSave(c.id, { body: { [l]: v } }); return; }
