@@ -201,7 +201,7 @@ export function judgeUpdatedRun(f) {
     + " rows against " + f.wantRows + " (ok " + f.ok + ")");
   const changed = Object.keys(f.keysBefore || {}).filter(k => JSON.stringify((f.keysAfter || {})[k]) !== JSON.stringify(f.keysBefore[k]));
   row("U10c", Object.keys(f.keysBefore || {}).length > 0 && changed.length === 0,
-    "every setting the older copy kept is still there and equal, the trial's first day among them: "
+    "every setting the older copy kept is still there and equal: "
     + Object.keys(f.keysBefore || {}).length + " compared, " + changed.length + " changed"
     + (changed.length ? ": " + changed.join(", ") : ""));
   row("U11", f.controlOk === true && f.controlRows === 0 && f.controlNone === true,
