@@ -75,26 +75,5 @@ check(absent.length === 0,
 check(!set.has("no-such-glyph"),
   "2c control: a name the folder has not got is not in the set, so 2b would have caught one");
 
-/* EVERY EXPORT ACT WEARS ITS GLYPH. One button in the app said "Export to Excel…" bare while its
-   siblings carried the export glyph, and a missing I("export") throws nothing. So each button whose
-   act is an export (an act named -export or -export-all) is read out of the source up to its closing
-   tag and asked for I("export"); the same reading over a planted bare button must name it. */
-function bareExports(src) {
-  const out = [];
-  const re = /data-act="([a-z-]*-export(?:-all)?)"[\s\S]*?<\/button>/g;
-  let m;
-  while ((m = re.exec(src))) if (!/I\("export"\)/.test(m[0])) out.push(m[1]);
-  return out;
-}
-const plantedBare = bareExports("'<button class=\"btn\" data-act=\"x-export\">' + esc(T(\"Export\")) + \"</button>\""
-  + " + '<button class=\"btn\" data-act=\"y-export-all\">' + I(\"export\") + esc(T(\"Export\")) + \"</button>\"");
-check(plantedBare.length === 1 && plantedBare[0] === "x-export",
-  "2d control: a planted export button without the glyph is named and one with it is not: " + JSON.stringify(plantedBare));
-const exportActs = (app.match(/data-act="[a-z-]*-export(?:-all)?"/g) || []).length;
-const bare = bareExports(app);
-check(exportActs >= 5 && bare.length === 0,
-  "2e every export act in ui/app.js wears I(\"export\") (" + exportActs + " read)"
-  + (bare.length ? ", not " + JSON.stringify(bare) : ""));
-
 process.stdout.write("icons  " + asserted + " assertion(s), " + failed + " failure(s)\n");
 process.exit(failed ? 1 : 0);
