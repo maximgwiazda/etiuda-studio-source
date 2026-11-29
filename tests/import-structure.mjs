@@ -116,7 +116,7 @@ async function main() {
   const toUpgrade = pg.page.S.cover === "upgrade";
   pg.page.S.cover = null;
   await pg.page.ACTS.bring();
-  check(/data-act="bring"[^>]*>[^]*?Bring in your replies/.test(pRail) && !/data-act="bring"/.test(chrome) && !/data-act="v1-pick"/.test(chrome)
+  check(/data-act="bring"[^>]*>[^]*?Bring in your replies/.test(pRail) && !/data-act="bring"/.test(chrome) && !/data-act="v1-pick"/.test(chrome) && !/data-act="open-catalog"/.test(chrome)
         && toUpgrade && said.join(" | ") === "upgrade older.js | wizard replies.csv into \"\""
         && !!pg.page.S.wiz && pg.page.S.wiz.into === false,
     "is4 Projects has one door for any file, in its panel, and it sends a catalog to the upgrade and a"

@@ -1570,8 +1570,9 @@
         + '<div class="grp">' + esc(T("catalogs")) + "</div>"
         + homeRow("library", T("Library"), kept.length, S.home === "library")
         + '<div class="grp wide-rail">' + esc(T("Start")) + "</div>"
-        + railAct("pick-root", T("Open a folder"), I("folder"))
+        + railAct("open-catalog", T("Open a catalog file…"), I("open-project")) /* plant:oc-rail */
         + railAct("bring", T("Bring in your replies"), I("import"))
+        + railAct("pick-root", T("Change catalogs folder…"), I("folder"))
         + '<div class="grp wide-rail">' + esc(T("Studio")) + "</div>"
         + railAct("settings", T("Settings"), I("settings"), true)
         + railAct("tour-show", T("Show tour"), I("forward"), true)
@@ -1814,7 +1815,9 @@
   }
 
   /* A FOLDER WITH NO PROJECT IN IT, OR NO FOLDER AT ALL, NAMES THE FOLDER under the mark and offers
-     the ordinary ways to start plus opening the fetched sample catalog. `rootMissing` is listProjects' `made:false`. */
+     the ordinary ways to start. The sample catalog is not offered here: Studio lands it once as an ordinary catalog on its
+     first start (seedSample), so it is in the list like any other, and a person who removed it is not offered it back.
+     `rootMissing` is listProjects' `made:false`. */
   function emptyBlockHtml() {
     const dirLine = S.rootMissing
       ? T("The folder {DIR} is not there yet; the first new catalog will make it.", { DIR: S.root })
@@ -1822,11 +1825,8 @@
     return '<div class="none"><div class="e-fifth-spot"></div>'
       + '<div class="row2">'
       + '<button type="button" class="btn solid" data-act="new">' + esc(T("New catalog")) + "</button>"
+      + '<button type="button" class="btn" data-act="open-catalog">' + esc(T("Open a catalog file…")) + "</button>"
       + '<button type="button" class="btn" data-act="bring">' + esc(T("Bring in your replies")) + "</button>"
-      + "</div>"
-      + '<div class="row2 none-sample">'
-      + '<button type="button" class="btn" data-act="sample-open">' + esc(T("Open the sample catalog")) + "</button>"
-      + '<span class="none-note">' + esc(T("A made-up shop's catalog in English and Polish, the same one the desk has, to look round in. It opens as a catalog of your own, to change, rename, publish or remove like any other.")) + "</span>"
       + "</div>"
       + '<div class="none-dir">' + esc(dirLine) + "</div>"
       + (S.rootMissing ? '<div class="row2"><button type="button" class="btn" data-act="pick-root">' + I("change")
@@ -2321,8 +2321,9 @@
       + pill("published", T("Published"), kept.filter(isPublished).length, S.pfilter === "published") /* plant:txpr-pr16 */
       + pill("desks", T("Read by a team"), kept.filter(isReadByTeam).length, S.pfilter === "desks")
       + '</div><div class="lib-bar-acts">'
+      + '<button type="button" class="btn sm" data-act="open-catalog">' + I("open-project") + esc(T("Open a catalog file…")) + "</button>" /* plant:oc-bar */
       + '<button type="button" class="btn sm" data-act="bring">' + I("import") + esc(T("Bring in your replies")) + "</button>"
-      + '<button type="button" class="btn sm" data-act="pick-root">' + I("folder") + esc(T("Open a folder")) + "</button>"
+      + '<button type="button" class="btn sm" data-act="pick-root">' + I("folder") + esc(T("Change catalogs folder…")) + "</button>"
       /* NO NEW CATALOG HERE (board 1019 (12)): the chrome row above carries the one, beside Search catalogs. plant:nco-one */
       + "</div></div>";
     const nameCell = (p) => {
@@ -8063,6 +8064,18 @@
     return head + '<div class="sc">' + body + (fw ? '<div class="chg-ed"><span class="k">' + esc(T("Quick facts")) + "</span>"
       + chgRun(fw.pre, fw.was, fw.now, fw.post) + "</div>" : "") + "</div>";
   }
+  /* ONE QUIET LINE ABOUT THE LIST ITSELF: a damaged list set aside as a copy, or one that cannot be read and
+     was left as it is. No dialog. The clauses on undo are
+     true because only the Changes screen's own undo reads the list, and "The catalog itself saves as usual" because the draft and
+     project.json never do. */
+  function chgNoteHtml(g) {
+    const n = g && g.note;
+    if (!n) return "";
+    const said = n.kind === "set-aside"
+      ? T("The earlier list of changes could not be read. A copy of it is kept at {FILE}, and a new list starts here; changes from before it can no longer be undone here. The catalog itself saves as usual.", { FILE: n.file })
+      : T("The list of changes could not be read, nor a copy of it written, so changes to this catalog are not being listed here and cannot be undone. The catalog itself saves as usual.");
+    return '<p class="lede chg-note" data-note="' + esc(n.kind) + '">' + esc(said) + "</p>"; /* plant:chg-note */
+  }
   function paintChanges() {
     onScreen("changes");
     const g = S.chg && S.chg.dir === S.open.dir ? S.chg : null, rev = g ? g.rev : (S.open.project.rev | 0), list = g ? g.list : [];
@@ -8076,7 +8089,7 @@
       + esc((g && g.published ? T("The last publish was {when}.", { when: when(g.published) }) + " " : "")
         + (list.length ? T("Each change can be undone on its own; together they make rev {NEXT}.", { NEXT: rev + 1 }) : "")) + "</p></div>"
       + (list.length ? '<button class="btn solid" data-act="publish">' + I("publish") + esc(T("Publish rev {n}", { n: rev + 1 })) + "</button>" : "")
-      + "</div>" + (list.length ? '<div class="cols chg-cols"><div class="pane chg-list" id="chgList">' + list.map(chgRowHtml).join("")
+      + "</div>" + chgNoteHtml(g) + (list.length ? '<div class="cols chg-cols"><div class="pane chg-list" id="chgList">' + list.map(chgRowHtml).join("")
         + '</div><div class="pane chg-detail" id="chgDetail">' + chgDetailHtml(sel) + "</div></div>" : "")
       + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "") + "</div>";
   }
@@ -10653,12 +10666,12 @@
     const u = S.unopened || { dir: "", name: "", err: null };
     const gone = !!(u.err && typeof u.err === "object" && String(u.err.frame || "").indexOf("{DIR} holds no catalog") === 0);
     const said = gone
-      ? T("To open {NAME}, Studio needs its folder, which is no longer at {FOLDER} or is on a drive not connected now. Once the drive is connected, the catalog opens here again; a folder moved elsewhere opens with Open a folder as a catalog of its own, and this one can then be closed with Close catalog.", { NAME: u.name, FOLDER: u.dir })
+      ? T("To open {NAME}, Studio needs its folder, which is no longer at {FOLDER} or is on a drive not connected now. Once the drive is connected, the catalog opens here again. If the folder was moved, choose where it is now with Change catalogs folder: the catalog opens from there, and Studio keeps its catalogs there from then on. A catalog that is gone for good can be closed with Close catalog.", { NAME: u.name, FOLDER: u.dir })
       : saidText(u.err) || T("that folder did not open");
     $("#main").innerHTML = '<div class="pad"><h1>' + esc(u.name) + "</h1>"
       + '<div class="dashed" data-unopened="' + esc(u.dir) + '">' + esc(said) + "</div>"
       + '<div class="row2" style="margin-top:14px"><button class="btn" data-act="pick-root">' + I("open-project")
-      + esc(T("Open a folder")) + "</button></div></div>";
+      + esc(T("Change catalogs folder…")) + "</button></div></div>"; /* plant:moved-label */
   }
 
   function paintMain() {
@@ -20994,7 +21007,7 @@
        tab the point is the folder itself, so the tab stays in front showing the new path. */
     "pick-root": async () => {
       const onCover = S.screen === "settings";
-      const r = await API.pickRoot(T("Open a folder"));
+      const r = await API.pickRoot(T("Change catalogs folder"));
       if (r && !r.error && r.projects) {
         S.root = r.root; S.rootMissing = r.made === false; S.projects = r.projects;
         S.err = null;
@@ -21262,13 +21275,11 @@
       }
       await wizStart(r.file, "", { fromSection: "projects" });
     },
-    "sample-open": async () => {
-      const r = await API.samplePick();
-      if (!r || r.error || !r.file) { if (r && r.error) { S.err = errOf(r); paint(); } return; }
-      await openUpgradePlan(r.file);
-    },
-    "v1-pick": async () => {
-      const r = await API.upgradePick(T("Choose a catalog file from an earlier Etiuda"), T("Etiuda catalog file"));
+    /* OPEN A CATALOG FILE: a dialog over catalog files alone, whose pick goes straight to the landing road "Bring in your
+       replies" gives a catalog (openUpgradePlan, then do-upgrade). A file that is no catalog is refused there in a sentence
+       and never reaches the import wizard, which is the other door's. */
+    "open-catalog": async () => {
+      const r = await API.upgradePick(T("Open a catalog file"), T("Etiuda catalog file")); /* plant:oc-pick */
       if (!r || r.error || !r.file) { if (r && r.error) { S.err = errOf(r); paint(); } return; }
       await openUpgradePlan(r.file);
     },

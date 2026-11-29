@@ -2385,7 +2385,8 @@ await leg("si44", async () => {
     sameChannels: JSON.stringify(afterRestore) === JSON.stringify(["keyRestorePick:Restore the signing key,Signing key", "keyRestore:" + COPY_AT + ",its words"]),
     stepTwo: !s.P.S.cover && !/data-act="acct-carry-key"/.test(restored) && /data-row="carry-projects"[\s\S]*data-act="acct-carry-root"/.test(group(restored))
       && g.restored.indexOf("9a3a 782d 7f8f f25b") >= 0,
-    projects: JSON.stringify(afterOpen.slice(afterRestore.length)) === JSON.stringify(["pickRoot:Open a folder"]) && g.opened.indexOf("S:\\Catalogs") >= 0,
+    /* The dialog was titled Open a folder before the act was renamed Change catalogs folder; it is the same act. */
+    projects: JSON.stringify(afterOpen.slice(afterRestore.length)) === JSON.stringify(["pickRoot:Change catalogs folder"]) && g.opened.indexOf("S:\\Catalogs") >= 0,
     accountOnly: !/data-carry-on/.test(fromRow) && row.P.S.host.signing.keyId === KEY_BACK.keyId,
   };
   check(Object.values(parts).every(Boolean),

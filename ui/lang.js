@@ -109,7 +109,12 @@
     "Library": "Biblioteka",
     "Overview": "Przegląd",
     "Search catalogs": "Szukaj katalogów",
-    "Open a folder": "Otwórz folder",
+    "The earlier list of changes could not be read. A copy of it is kept at {FILE}, and a new list starts here; changes from before it can no longer be undone here. The catalog itself saves as usual.": "Nie udało się odczytać wcześniejszej listy zmian. Jej kopia jest w pliku {FILE}, a tutaj zaczyna się nowa lista; zmian sprzed niej nie można już tu cofnąć. Sam katalog zapisuje się jak zwykle.",
+    "The list of changes could not be read, nor a copy of it written, so changes to this catalog are not being listed here and cannot be undone. The catalog itself saves as usual.": "Nie udało się odczytać listy zmian ani zapisać jej kopii, więc zmiany w tym katalogu nie trafiają teraz na tę listę i nie można ich cofnąć. Sam katalog zapisuje się jak zwykle.",
+    "Open a catalog file…": "Otwórz plik katalogu…",
+    "Open a catalog file": "Otwórz plik katalogu",
+    "Change catalogs folder…": "Zmień folder katalogów…",
+    "Change catalogs folder": "Zmień folder katalogów",
     "New catalog": "Nowy katalog",
     "Close catalog": "Zamknij katalog",
     "Search cards, intents and categories": "Szukaj kart, intencji i kategorii",
@@ -184,9 +189,6 @@
     "Catalogs are kept in {DIR}.": "Katalogi są przechowywane w folderze {DIR}.",
     "The folder {DIR} is not there yet; the first new catalog will make it.":
       "Folderu {DIR} jeszcze nie ma; utworzy go pierwszy nowy katalog.",
-    "Open the sample catalog": "Otwórz przykładowy katalog",
-    "A made-up shop's catalog in English and Polish, the same one the desk has, to look round in. It opens as a catalog of your own, to change, rename, publish or remove like any other.":
-      "Katalog wymyślonego sklepu po angielsku i po polsku, ten sam, który ma stanowisko, do swobodnego przejrzenia. Otwiera się jak własny katalog: można go zmieniać, zmienić mu nazwę, opublikować albo usunąć jak każdy inny.",
 
     /* The cards table. */
     "Card": "Karta",
@@ -1239,7 +1241,6 @@
     "A catalog file from an earlier Etiuda": "Plik katalogu z wcześniejszej wersji Etiudy",
     "It becomes a catalog here, ready to edit and publish.": "Stanie się tu katalogiem, gotowym do edycji i publikacji.",
     "Make it a catalog": "Utwórz z niego katalog",
-    "Choose a catalog file from an earlier Etiuda": "Wybierz plik katalogu z wcześniejszej wersji Etiudy",
     "Quick facts": "Szybkie fakty",
     /* The empty Quick facts field's hint (board 976, item 8). One sentence: the drawing's
        second line about capitals was withdrawn with item 1. */
@@ -2722,7 +2723,7 @@
     "This Studio now holds that team's keys, or the project names no team any more, so nothing was let go.": "To Studio ma już klucze tego zespołu albo projekt nie wskazuje już żadnego zespołu, więc niczego nie odłączono.",
     "This Studio does not hold the team's current key, so a sealed publish waits for it.": "To Studio nie ma bieżącego klucza zespołu, więc zapieczętowana publikacja na niego czeka.",
     /* Board 949 W5 and W6, the copywriter's words of 2026-10-30 04:05. */
-    "To open {NAME}, Studio needs its folder, which is no longer at {FOLDER} or is on a drive not connected now. Once the drive is connected, the catalog opens here again; a folder moved elsewhere opens with Open a folder as a catalog of its own, and this one can then be closed with Close catalog.": "Aby otworzyć katalog {NAME}, Studio potrzebuje jego folderu, a nie ma go już w miejscu {FOLDER} albo leży on na dysku, który nie jest teraz podłączony. Gdy dysk zostanie podłączony, katalog znów się tu otworzy; folder przeniesiony gdzie indziej otworzy się przez Otwórz folder jako osobny katalog, a ten można wtedy zamknąć przyciskiem Zamknij katalog.",
+    "To open {NAME}, Studio needs its folder, which is no longer at {FOLDER} or is on a drive not connected now. Once the drive is connected, the catalog opens here again. If the folder was moved, choose where it is now with Change catalogs folder: the catalog opens from there, and Studio keeps its catalogs there from then on. A catalog that is gone for good can be closed with Close catalog.": "Aby otworzyć katalog {NAME}, Studio potrzebuje jego folderu, a nie ma go już w miejscu {FOLDER} albo leży on na dysku, który nie jest teraz podłączony. Gdy dysk zostanie podłączony, katalog znów się tu otworzy. Jeśli folder przeniesiono, wskaż przyciskiem Zmień folder katalogów, gdzie jest teraz: katalog otworzy się stamtąd, a Studio będzie odtąd tam trzymać swoje katalogi. Katalog, którego już nie ma, można zamknąć przyciskiem Zamknij katalog.",
     "No teammate can open what is published here until one is admitted.": "Nikt z zespołu nie otworzy tego, co tu trafia, dopóki ktoś nie zostanie przyjęty.",
     "Publishing": "Publikowanie",
     "Sealed": "Zapieczętowane",

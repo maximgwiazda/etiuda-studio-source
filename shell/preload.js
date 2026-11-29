@@ -205,7 +205,6 @@ contextBridge.exposeInMainWorld("STUDIO", {
 
   upgradePick: (title, kind) => ipcRenderer.invoke("studio:v1-pick", title, kind),
   bringPick: (title, all) => ipcRenderer.invoke("studio:bring-pick", title, all),
-  samplePick: () => ipcRenderer.invoke("studio:sample-pick"),
   upgradePlan: (file) => ipcRenderer.invoke("studio:v1-plan", file),
   upgradeLand: (file, name) => ipcRenderer.invoke("studio:v1-land", file, name),
 

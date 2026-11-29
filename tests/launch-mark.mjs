@@ -7,7 +7,8 @@
  * Node only, no window: the page's code runs on tests/page-stand-in.mjs, and the mark itself is the pinned engine's
  * src/modules/launch-mark.js, whose timing, landing and quiet drawing the engine's test.js holds. Claims, one section each:
  *   1  the empty Projects screen names its folder under the mark's place, without New project and Import catalog, which the
- *      chrome above it keeps; the folder-missing twin keeps Change folder
+ *      chrome above it keeps; the folder-missing twin keeps Change folder; and it offers no sample press, the sample being
+ *      an ordinary catalog Studio lands once (tests/catalog-doors.mjs holds that road)
  *   2  that screen stands the mark over its block on Studio's quiet switch, and a screen with projects asks for none
  *   3  each start of Studio stands the launch before it asks its host anything: over the work area, on Studio's quiet switch,
  *      held by a cover, with the screen's search taking a first key; its work is ready only once the first screen is
@@ -74,27 +75,30 @@ const blockOf = (html) => { const m = /<div class="(?:dashed )?none">/.exec(html
   const html = P.node("#main").innerHTML, block = blockOf(html);
   check(block.indexOf('<div class="e-fifth-spot"></div>') >= 0 && /Catalogs are kept in/.test(block),
     "1a the empty screen names its folder under the mark's place");
-  /* The block holds the three presses; Make a team, on its own line after the block, offers a team with no catalog needed (it was
-     the unconnected map's card until the canvas took the Overview). */
+  /* The block holds the presses of the Library's empty block; Make a team, on its own line after the block, offers a team with no
+     catalog needed (it was the unconnected map's card until the canvas took the Overview). Was: a third press, Open the sample
+     catalog, until the sample became an ordinary catalog landed once. */
   const acts = (block.match(/data-act="[^"]+"/g) || []).filter((a) => a !== 'data-act="team-new"');
-  check(acts.join() === 'data-act="new",data-act="bring",data-act="sample-open"'
+  /* Was: 1b the empty block shows New catalog (solid), Bring in your replies, and the plain sample press above the folder line. */
+  /* MOVED: the start block is the handoff's list, Open a catalog file between New catalog and Bring in your replies. Was:
+     acts.join() === 'data-act="new",data-act="bring"' (and the same rows in 1c, with pick-root after them in 1d). */
+  check(acts.join() === 'data-act="new",data-act="open-catalog",data-act="bring"'
         && block.indexOf('class="btn solid" data-act="new"') >= 0
         && block.indexOf('class="btn" data-act="bring"') >= 0
-        && block.indexOf('class="btn" data-act="sample-open"') >= 0
-        && block.indexOf('data-act="sample-open"') < block.indexOf("Catalogs are kept in"),
-    "1b the empty block shows New catalog (solid), Bring in your replies, and the plain sample press above the folder line: " + JSON.stringify(acts));
+        && block.indexOf("sample") < 0,
+    "1b the empty block shows New catalog (solid), Open a catalog file and Bring in your replies above the folder line, and no sample press: " + JSON.stringify(acts));
   S.home = "library";
   take(P.page, "paintProjects")();
   const libEmpty = blockOf(P.node("#main").innerHTML);
   const libActs = (libEmpty.match(/data-act="[^"]+"/g) || []);
-  check(libActs.join() === 'data-act="new",data-act="bring",data-act="sample-open"',
-    "1c and Library shows the same two rows when no project exists: " + JSON.stringify(libActs));
+  check(libActs.join() === 'data-act="new",data-act="open-catalog",data-act="bring"',
+    "1c and Library shows the same rows when no project exists: " + JSON.stringify(libActs));
   S.home = "overview";
   take(P.page, "paintProjects")();
   S.rootMissing = true;
   take(P.page, "paintProjects")();
   const missing = blockOf(P.node("#main").innerHTML);
-  check(/is not there yet/.test(missing) && (missing.match(/data-act="[^"]+"/g) || []).filter((a) => a !== 'data-act="team-new"').join() === 'data-act="new",data-act="bring",data-act="sample-open",data-act="pick-root"',
+  check(/is not there yet/.test(missing) && (missing.match(/data-act="[^"]+"/g) || []).filter((a) => a !== 'data-act="team-new"').join() === 'data-act="new",data-act="open-catalog",data-act="bring",data-act="pick-root"',
     "1d the folder-missing twin keeps Change folder below the folder line: " + JSON.stringify(missing.match(/data-act="[^"]+"/g)));
   P.page.paintChrome();
   P.page.paintRail();
@@ -102,7 +106,7 @@ const blockOf = (html) => { const m = /<div class="(?:dashed )?none">/.exec(html
   const rail = P.node("#rail").innerHTML;
   check(!/data-act="new"/.test(chrome) && !/data-act="bring"/.test(chrome) && !/data-act="pick-root"/.test(chrome)
         && /data-act="bring"/.test(rail) && /data-act="pick-root"/.test(rail) && /id="q"/.test(chrome),
-    "1E CONTROL: the chrome above it holds Search catalogs alone (the band's plus makes a catalog) and the rail holds Bring in your replies and Open a folder");
+    "1E CONTROL: the chrome above it holds Search catalogs alone (the band's plus makes a catalog) and the rail holds Bring in your replies and Change catalogs folder (it was Open a folder)");
 
   const syncs = asked.filter((a) => a[0] === "sync");
   check(syncs.length === 4 && syncs.every((a) => a[1] === P.node("#main .projects>.none")),
@@ -120,16 +124,17 @@ const blockOf = (html) => { const m = /<div class="(?:dashed )?none">/.exec(html
         && ovWithProj === "" && libWithProj === "",
     "2C CONTROL: once a project exists neither Overview nor Library shows the block or its rows");
 
-  /* ---- 1f & 1g: the sample press wording (EN + PL) and landing through the catalog-file road ---- */
+  /* ---- 1f & 1g: the sample is no press and no words, and it lands as an ordinary catalog ---- */
+  /* Was: 1f the sample press's label and sentence match the copywriter's bytes in English and Polish; 1g pressing Open the sample
+     catalog shows the upgrade cover and lands a project with the fetched file's cards and tags. */
   {
     const EN_LABEL = "Open the sample catalog";
     const PL_LABEL = "Otwórz przykładowy katalog";
-    const EN_LINE = "A made-up shop's catalog in English and Polish, the same one the desk has, to look round in. It opens as a catalog of your own, to change, rename, publish or remove like any other.";
-    const PL_LINE = "Katalog wymyślonego sklepu po angielsku i po polsku, ten sam, który ma stanowisko, do swobodnego przejrzenia. Otwiera się jak własny katalog: można go zmieniać, zmienić mu nazwę, opublikować albo usunąć jak każdy inny.";
     const enP = loadPage({ uiLang: "en" }), plP = loadPage({ uiLang: "pl" });
-    check(enP.sandbox.STUDIO_T.T(EN_LABEL) === EN_LABEL && plP.sandbox.STUDIO_T.T(EN_LABEL) === PL_LABEL
-          && enP.sandbox.STUDIO_T.T(EN_LINE) === EN_LINE && plP.sandbox.STUDIO_T.T(EN_LINE) === PL_LINE,
-      "1f the sample press's label and sentence match the copywriter's bytes in English and Polish");
+    const lang = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
+    check(plP.sandbox.STUDIO_T.T(EN_LABEL) === EN_LABEL && lang.indexOf(PL_LABEL) < 0 && lang.indexOf("A made-up shop's catalog") < 0
+          && enP.sandbox.STUDIO_T.T(EN_LABEL) === EN_LABEL,
+      "1f the sample press's label and sentence are in neither language's table: the label is no longer translated");
 
     const sampleAt = Engine.sampleCatalog();
     const doc = readCatalogDocument(sampleAt);
@@ -138,9 +143,7 @@ const blockOf = (html) => { const m = /<div class="(?:dashed )?none">/.exec(html
     try {
       const api = {
         projects: async () => Studio.listProjects(labRoot),
-        samplePick: async () => ({ error: null, file: sampleAt }),
-        upgradePlan: async (file) => Studio.upgradePlan(labRoot, file),
-        upgradeLand: async (file, name) => Studio.upgradeLand(labRoot, file, name),
+        open: async (dir) => Studio.openProject(dir),
         proposals: async () => ({ error: "stand-in" }),
       };
       const G = loadPage({ api, uiLang: "en" });
@@ -148,17 +151,17 @@ const blockOf = (html) => { const m = /<div class="(?:dashed )?none">/.exec(html
       G.page.S.root = labRoot;
       G.page.S.projects = [];
       G.page.S.screen = "projects";
-      G.page.paintProjects();
-      await G.page.ACTS["sample-open"]();
-      const onCover = G.page.S.cover === "upgrade" && G.page.S.up && G.page.S.up.counts.cards === wantCards;
-      await G.page.ACTS["do-upgrade"]();
-      const landed = G.page.S.open;
+      const seeded = await Studio.seedSample(labRoot);
       const listed = Studio.listProjects(labRoot).projects;
+      const landed = listed.length === 1 ? await Studio.openProject(listed[0].dir) : null;
       const gotTags = landed && landed.draft && Array.isArray(landed.draft.tags) ? landed.draft.tags.length : 0;
-      check(onCover && !!landed && landed.counts && landed.counts.cards === wantCards && gotTags === wantTags
-            && listed.length === 1 && G.page.S.screen === "project",
-        "1g pressing Open the sample catalog shows the upgrade cover and lands a project with the fetched file's cards and tags ("
-        + wantCards + " cards, " + wantTags + " tags)");
+      G.page.S.projects = listed;
+      G.page.paintProjects();
+      const shown = G.node("#main").innerHTML;
+      check(seeded.seeded === true && !!landed && landed.counts && landed.counts.cards === wantCards && gotTags === wantTags
+            && listed.length === 1 && shown.indexOf('data-act="sample-open"') < 0 && blockOf(shown) === "",
+        "1g the sample lands once as an ordinary catalog with the fetched file's cards and tags ("
+        + wantCards + " cards, " + wantTags + " tags) and the screen lists it like any other, with no block and no press");
     } finally { fs.rmSync(labRoot, { recursive: true, force: true }); }
   }
 }
