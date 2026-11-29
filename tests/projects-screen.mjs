@@ -8,7 +8,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { openStudio } from "./shell-door.mjs";
-import { windowWall } from "./window-wall.mjs";
 import * as Engine from "../src/engine.mjs";
 import { json, PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
@@ -305,7 +304,6 @@ async function none(root, lang, missing) {
 }
 
 async function main(argv) {
-  windowWall("tests/projects-screen.mjs"); /* the wall first: before any scratch, plant or licence */
   const keep = argv.indexOf("--keep") >= 0;
   clearScratch(SCRATCH);
   const F = await Engine.format();

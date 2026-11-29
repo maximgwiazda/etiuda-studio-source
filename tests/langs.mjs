@@ -32,7 +32,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { openStudio } from "./shell-door.mjs";
-import { windowWall } from "./window-wall.mjs";
 import * as S from "../src/studio.mjs";
 import * as Engine from "../src/engine.mjs";
 import { publishFull, lintOf, json, DRAFT_FILE } from "../src/publish.mjs";
@@ -113,7 +112,6 @@ async function threeLanguageProject(root) {
 }
 
 async function main(argv) {
-  windowWall("tests/langs.mjs"); /* the wall first: before any scratch, plant or licence */
   const keep = argv.indexOf("--keep") >= 0;
   clearScratch(SCRATCH);
   const projects = path.join(SCRATCH, "projects");

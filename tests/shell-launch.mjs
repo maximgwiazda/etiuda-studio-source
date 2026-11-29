@@ -36,7 +36,6 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { openStudio, runStudio, descendantsOf, stillUp, windowsOf } from "./shell-door.mjs";
-import { windowWall } from "./window-wall.mjs";
 import { OWN_PORT, PORT_FILE, portOf } from "./debug-port.mjs";
 import { importCsv } from "../src/import.mjs";
 import { json, PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
@@ -103,7 +102,6 @@ function packagedExe() {
 }
 
 async function main(argv) {
-  windowWall("tests/shell-launch.mjs"); /* the wall first: before any scratch, plant or licence */
   const keep = argv.indexOf("--keep") >= 0;
   clearScratch(SCRATCH);
   fs.mkdirSync(SCRATCH, { recursive: true });

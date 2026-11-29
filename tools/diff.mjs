@@ -3,7 +3,7 @@
  *     node tools/diff.mjs <a> <b> [--paths] [--width 70]
  *     node tools/diff.mjs <project folder> <edition a> <edition b> [--paths]
  *
- * `a` and `b` are either catalog files (.ec, .json, or the sibling-script container) or, with a
+ * `a` and `b` are either catalog files (.ec or .json) or, with a
  * project folder first, two edition names out of its archive. The comparison is over the
  * format's own structure rather than over the text of the file; the rule is written at the head
  * of src/diff.mjs.
@@ -25,7 +25,7 @@ import { archivedCatalog, editionsIn, ARCHIVE, CATALOG_IN_ARCHIVE } from "../src
 
 function die(line) { process.stderr.write("diff  " + line + "\n"); process.exit(2); }
 
-/* A catalog document, from a .ec, a .json or the one-assignment sibling container. The reader
+/* A catalog document, from a .ec or a .json. The reader
    moved to src/diff.mjs when the review queue needed the same one; this name stays because it
    is what this file's own text calls it. */
 const read = readCatalogDocument;

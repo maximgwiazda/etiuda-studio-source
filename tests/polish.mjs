@@ -44,7 +44,6 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { openStudio } from "./shell-door.mjs";
-import { windowWall } from "./window-wall.mjs";
 import * as Engine from "../src/engine.mjs";
 import { importCsv } from "../src/import.mjs";
 import { json, PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
@@ -553,7 +552,6 @@ function framesHeld(list, sites, declaredHas) {
 /* COUNTS:END */
 
 async function main(argv) {
-  windowWall("tests/polish.mjs"); /* the wall first: before any scratch, plant or licence */
   const keep = argv.indexOf("--keep") >= 0;
   clearScratch(SCRATCH);
   fs.mkdirSync(SCRATCH, { recursive: true });
