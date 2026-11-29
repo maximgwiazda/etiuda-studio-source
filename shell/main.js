@@ -1057,7 +1057,7 @@ const CLOSED_STOPPED = new Set([
   "studio:card-add", "studio:card-duplicate", "studio:card-delete", "studio:card-retire", "studio:card-restore", "studio:card-undo",
   "studio:card-not-promise", "studio:pair-not-path", "studio:finding-left", "studio:end-not-path", "studio:number-dismiss",
   "studio:card-history", "studio:card-restore-text", "studio:card-diff", "studio:find-places", "studio:replace-places",
-  "studio:cards-retire", "studio:cards-move", "studio:cards-delete", "studio:cards-undo", "studio:cards-commit", "studio:changes",
+  "studio:cards-retire", "studio:cards-move", "studio:cards-delete", "studio:cards-undo", "studio:cards-commit", "studio:changes", "studio:changed-since",
   "studio:change-undo", "studio:cards-not-promise", "studio:rename", "studio:file-name", "studio:linked-copy", "studio:bring-up",
   "studio:base-take",
   /* The archive's diff and rollback, the audit, publishing and statistics. */
@@ -2677,17 +2677,15 @@ answer("studio:discard-untouched", async (e, dir) => guard(async () => {
   return thread.call("discardUntouched", home);
 }));
 
-/* Draft and Checks for one Library row, after the table is on screen, and the same read for the Overview's cards. Only a catalog
-   Studio lists is read. A row that names anything else is answered with nothing to fill, as a stray row was, and the path is not
-   read. `findings` is the part of Checks that waits in the Review (its errors and warnings), which the Overview says by that name. */
+/* Draft and Checks for one Library row, after the table is on screen. Only a catalog Studio lists is read.
+   A row that names anything else is answered with nothing to fill, as a stray row was, and the path is not read. */
 answer("studio:row-facts", async (e, dir) => guard(async () => {
   const home = projectPlace(dir);
-  if (!home) return { changes: null, checks: null, findings: null };
+  if (!home) return { changes: null, checks: null };
   const changes = await thread.call("changesCount", home);
   const lint = await thread.call("lintProject", home);
-  const findings = (lint.errors | 0) + (lint.warnings | 0);
-  const checks = findings + (lint.awaiting | 0) + (lint.suggestions | 0);
-  return { changes, checks, findings };
+  const checks = (lint.errors | 0) + (lint.warnings | 0) + (lint.awaiting | 0) + (lint.suggestions | 0);
+  return { changes, checks };
 }));
 
 /* THE IMPORT WIZARD'S THREE VERBS. Pick a file, plan what would happen, land it. The plan is a
@@ -7360,6 +7358,12 @@ answer("studio:cards-commit", async (e, dir, ids) => guard(async () => {
 /* SINCE THE LAST EDITION (board 862): the changes the draft keeps, and one of them, or one place of a replace, undone. */
 answer("studio:changes", async (e, dir) => guard(async () => {
   return thread.call("changesSince", projectDir(dir));
+}));
+
+/* WHAT HAS CHANGED SINCE THE LAST EDITION, entry by entry: the ids of the cards, intents and categories whose
+   draft differs from it, read only. The editors' amber mark and the one button's count read it. */
+answer("studio:changed-since", async (e, dir) => guard(async () => {
+  return thread.call("changedSince", projectDir(dir));
 }));
 
 answer("studio:change-undo", async (e, dir, n, spot) => guard(async () => {

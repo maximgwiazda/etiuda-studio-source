@@ -10,15 +10,10 @@
  *   3  two teams (folder and relay) are returned with their connection, lead print, catalogs, project and count against 30
  *   4  a foreign catalog shows name and edition only, with foreign: true, and no content
  *   5  no team key, card or secret reaches the page
- *   6  the Overview with no catalog and no team shows the start block and Make a team (moved 2026-11-29 to the canvas; was: "the
- *      overview HTML at nothing connected shows the two branches, relay and shared folder, and ways to connect")
- *   7  the Overview at 15 teammates names every desk on its team's card, each with its rev, the new edition's and the older
- *      one's apart, and the legend's words (moved 2026-11-29; was: "the overview HTML at 15 teammates draws map A with four
- *      rows, trunk and four columns")
- *   8  the Overview at 17 teammates names sixteen desks on the team's card and stands the seventeenth as a dot (moved 2026-11-29;
- *      was: "the overview HTML at 17 teammates shows up to 16 teammates and says how many more with a way to the screen in 3")
- *   9  the Overview at two teams draws a card for each, both at once, each with its catalog (moved 2026-11-29; was: "the
- *      overview HTML at two teams shows one map at a time with a tab per team")
+ *   6  the overview HTML at nothing connected shows the two branches, relay and shared folder, and ways to connect
+ *   7  the overview HTML at 15 teammates draws map A with four rows, trunk and four columns
+ *   8  the overview HTML at 17 teammates shows up to 16 teammates and says how many more with a way to the screen in 3
+ *   9  the overview HTML at two teams shows one map at a time with a tab per team
  *  10  a tampered team file isn't believed, with a plant on the verification
  *  11  a publish with the desk's file unchanged reads behind
  *  12  a desk's changed copy isn't foreign
@@ -29,8 +24,7 @@
  *  962s5x  a team of two catalogs: each teammate's catalog is named, and judged current, by its own library project, and the old
  *      `project` still names the first beside `projects` (board 962 stage 5, T3)
  *  962t5g  the reader marks a team sealed where teams.json and its file both say so, and led where its lead is this Studio's key
- *  962t5h  a team of two catalogs is named by both on the Teams screen and on its card on the Overview (its tab and its map until
- *      the canvas of 2026-11-29), with a way into each; Add a catalog to
+ *  962t5h  a team of two catalogs is named by both on the Teams screen, its tab and its map, with a way into each; Add a catalog to
  *      this team lists only the library's catalogs with no team and sends the one pressed; a Plain team offers none (board 962
  *      stage 5, T5)
  *  974s4  a version read without the box is blank, and the first call that has the passphrase reads it again (board 974, security 4)
@@ -719,7 +713,6 @@ async function main(argv) {
     return ok;
   });
 
-  /* fh3's "Connections map" is the held team's card on the canvas since 2026-11-29. */
   await leg("fh3 the Connections map and the Team screen say once, in English and Polish, that a held folder team no longer syncs, and draw no roster, map or folder row for it", async () => {
     const res = await heldReadAll();
     const held = res.teams.find((x) => x.id === heldTeamId);
@@ -787,23 +780,25 @@ async function main(argv) {
   });
 
   // --- Claim 6: Overview HTML at nothing connected ---
-  await leg("6 the Overview with no catalog and no team shows the start block and Make a team, and no shared folder (was: the map's relay branch, until 2026-11-29)", async () => {
+  await leg("6 overview HTML at nothing connected shows the relay as its one branch and no shared folder (was: relay and folder branches, until 2026-11-20)", async () => {
     const P = loadPage({ api: { teams: () => Promise.resolve({ teams: [] }), projects: () => Promise.resolve({ root: "C:\\Projects", projects: [] }) } });
     P.page.S.screen = "projects";
     P.page.S.projects = [];
     P.page.S.teams = [];
     P.page.paintProjects();
     const html = P.node("#main").innerHTML;
-    /* the canvas (2026-11-29): the start block, its .none, and Make a team while the Studio leads none; the map's branches went
-       with the map, and no shared folder is offered anywhere */
-    const hasStart = html.includes('class="none"') && html.includes('data-act="new"');
-    const hasMake = html.includes('data-act="team-new"');
+    // Must have connections header
+    const hasHead = html.includes("Connections") && html.includes("nothing connected");
+    // Must have the one branch, the relay, and no shared folder (the owner, 2026-11-17 19:02: folder teams are removed)
+    const hasRelay = html.includes("The relay") && html.includes("teammates join by invitation");
     const hasFolder = !html.includes("A shared folder") && !html.includes("teammates share one folder");
-    return hasStart && hasMake && hasFolder;
+    // Must have This Studio
+    const hasStudio = html.includes("This Studio");
+    return hasHead && hasRelay && hasFolder && hasStudio;
   });
 
   // --- Claim 7: Overview HTML at 15 teammates ---
-  await leg("7 the Overview at 15 teammates names every desk on its team's card with its rev, the older edition's apart, and the legend (was: map A, until 2026-11-29)", async () => {
+  await leg("7 overview HTML at 15 teammates draws map A with four rows and four columns", async () => {
     const T15_NAMES = ["Anna", "Marek", "Ola", "Dorota", "Kuba", "Tomek", "Ewa", "Piotr", "Kasia", "Michał", "Zofia", "Paweł", "Iga", "Bartek", "Biurko 16"];
     const t15Teammates = T15_NAMES.map((name, i) => ({
       id: "k-" + (1000 + i),
@@ -830,19 +825,18 @@ async function main(argv) {
     P.page.S.teams = [team15];
     P.page.paintProjects();
     const html = P.node("#main").innerHTML;
-    /* the team's card on the canvas (2026-11-29): every desk by name with its rev, the older one's chip apart, and the legend */
-    const hasCard = html.includes('data-cv="team"');
+    // Map A elements
+    const hasFam = html.includes('class="fam') || html.includes("fam15");
     const hasAnna = html.includes("Anna");
     const hasBartek = html.includes("Bartek");
-    const hasKeys = html.includes("desk has the new edition") && html.includes("desk has an older one");
-    const olderApart = (html.match(/<span class="dk old"/g) || []).length >= 1 && (html.match(/<span class="dk"/g) || []).length >= 1;
+    const hasKeys = html.includes("has the new edition") && html.includes("named, not admitted");
     // All 15 names present
     const allNamesPresent = T15_NAMES.every((n) => html.includes(n));
-    return hasCard && hasAnna && hasBartek && hasKeys && olderApart && allNamesPresent;
+    return hasFam && hasAnna && hasBartek && hasKeys && allNamesPresent;
   });
 
   // --- Claim 8: Overview HTML at 17 teammates ---
-  await leg("8 the Overview at 17 teammates names sixteen desks on the team's card and stands the seventeenth as a dot (was: and N more teammates, until 2026-11-29)", async () => {
+  await leg("8 overview HTML at 17 teammates shows up to 16 teammates and says how many more", async () => {
     const t17Teammates = Array.from({ length: 17 }, (_, i) => ({
       id: "k-" + (2000 + i),
       name: "Teammate " + (i + 1),
@@ -870,15 +864,15 @@ async function main(argv) {
     P.page.S.teams = [team17];
     P.page.paintProjects();
     const html = P.node("#main").innerHTML;
-    /* sixteen by name, the rest as dots, on the team's card (2026-11-29); the team's header is the way to Team */
-    const hasMore = (html.match(/<i class="pip/g) || []).length === 1 && html.includes('data-act="ov-team"');
-    const hasTeammate1 = html.includes("Teammate 1<");
-    const hasTeammate16 = html.includes("Teammate 16") && !html.includes("Teammate 17");
+    // First 16 teammates rendered, and indicator for remaining 1 more teammate with a way to teams screen
+    const hasMore = /more teammate/i.test(html) && (html.includes('data-act="to-teams"') || html.includes('data-act="view-teams"'));
+    const hasTeammate1 = html.includes("Teammate 1");
+    const hasTeammate16 = html.includes("Teammate 16");
     return hasMore && hasTeammate1 && hasTeammate16;
   });
 
   // --- Claim 9: Overview HTML at two teams ---
-  await leg("9 the Overview at two teams draws a card for each, both at once (was: a tab per team and one map at a time, until 2026-11-29)", async () => {
+  await leg("9 overview HTML at two teams shows tab per team and one map at a time", async () => {
     const tA = {
       id: "t-alpha",
       connection: "relay",
@@ -905,9 +899,8 @@ async function main(argv) {
     P.page.S.teams = [tA, tB];
     P.page.paintProjects();
     const html = P.node("#main").innerHTML;
-    /* a card for each team, both at once, each naming its catalog (2026-11-29; the team tabs and one map at a time before) */
-    const cards = (html.match(/data-cv="team"/g) || []).length;
-    const hasTabs = cards === 2 && !html.includes('class="teams"') && html.includes("Alpha Project") && html.includes("Beta Project");
+    // Team tabs present
+    const hasTabs = html.includes('class="teams"') && html.includes("Alpha Project") && html.includes("Beta Project");
     return hasTabs;
   });
 
@@ -1365,9 +1358,8 @@ async function main(argv) {
     Object.assign(P.page.S, { screen: "projects", home: "overview", teams: [two, plainTeam], teamTab: 0 });
     P.page.paintProjects();
     const lib2 = P.node("#main").innerHTML;
-    /* the team's card on the canvas names it by both, and receives both (its tab and its map until 2026-11-29) */
-    const tabAndMap = /data-act="ov-team"[^>]*>.*?<b title="Harbourlight Insurance, Second Light">/.test(lib2)
-      && /data-in="C:\\Harbour"/.test(lib2) && /data-in="C:\\Second"/.test(lib2);
+    const tabAndMap = /data-act="team-tab"[^>]*>.*?Harbourlight Insurance[^<]*Second Light/.test(lib2)
+      && /class="nm">Harbourlight Insurance[^<]*Second Light</.test(lib2);
     const f = { named, ways, offered, onlyLoose, pressed, tabAndMap };
     if (!Object.keys(f).every((k) => f[k])) process.stderr.write("962t5h " + JSON.stringify(Object.assign(f, { picks, chose })) + "\n");
     return Object.keys(f).every((k) => f[k]);
@@ -1781,8 +1773,8 @@ async function main(argv) {
     const dlgPl = P_PL.node("#dlg").innerHTML;
     const coverHeadingPl = /Przeniesienie katalogu Second Light do innego zespołu/.test(dlgPl);
     const count1Pl = /Członkowie zespołu Harbourlight Insurance, Second Light, którzy teraz pracują w tym katalogu i zachowają swoje wydanie: 1\./.test(dlgPl.replace(/\u00a0/g, " "));
-    const count2Pl = /Członkowie zespołu Harbourlight Insurance, Second Light ze zmianami czekającymi w części Do przejrzenia, które zostaną wycofane, gdy katalog odejdzie: 1\./.test(dlgPl.replace(/\u00a0/g, " "));
-    const reviewFirstPl = /Najpierw przejrzyj/.test(dlgPl) /* was „Najpierw przegląd” until 2026-11-29 */;
+    const count2Pl = /Członkowie zespołu Harbourlight Insurance, Second Light ze zmianami czekającymi na przegląd, które zostaną wycofane, gdy katalog odejdzie: 1\./.test(dlgPl.replace(/\u00a0/g, " "));
+    const reviewFirstPl = /Najpierw przegląd/.test(dlgPl);
     const count3Pl = /Członkowie zespołu Other Catalog, do których trafi: 2\./.test(dlgPl.replace(/\u00a0/g, " "));
     const moveBtnPl = /Przenieś do tego zespołu/.test(dlgPl);
 
@@ -2262,9 +2254,7 @@ async function main(argv) {
      (famGuess, which the connected map uses where the page cannot measure); the stages never overlap, stand at least 40 px
      apart, and the invitation card stands beside the map only where both fit. Red on 5016b500: "Członkowie zespołu" in a
      150 px box and "teammates join by invitation" in a 232 px one. */
-  /* RETIRED 2026-11-29 with the unconnected map (noneHtml, noneLay, famGuess and the .fam0 rules are gone): the canvas's own widths
-     are held by tests/overview-canvas.mjs oc3. The check is kept, not run, so its claim can be read. */
-  if (false) await leg("994a the unconnected Overview map's places are as wide as their words in English and Polish, apart and uncut", async () => {
+  await leg("994a the unconnected Overview map's places are as wide as their words in English and Polish, apart and uncut", async () => {
     const sheet = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8");
     const f = {
       sheetFold: /\.fam0 \.dm-fold\{width:max-content;max-width:none\}/.test(sheet),
@@ -2312,8 +2302,7 @@ async function main(argv) {
     ["fh-watch-relay-only", "src/team-store.mjs", "fh2",
       "  return Object.keys(doc.teams).filter(t => TEAM_ID.test(t) && doc.teams[t] && typeof doc.teams[t].folder === \"string\" && doc.teams[t].folder)"],
     ["fh-admit-held", "src/studio.mjs", "fh2", "  if (false) return Object.assign(none, { reason: \"folder\" });"],
-    /* the held team's card on the canvas, since 2026-11-29 (the map's line before) */
-    ["fh-held-map", "ui/app.js", "fh3", "    if (false) body = '<div class=\"tin\">' + heldFolderHtml(t) + \"</div>\"; /* plant:fh-held-map */"],
+    ["fh-held-map", "ui/app.js", "fh3", "    const map = curTeam ? map15Html(curTeam) : noneHtml(hasProjects);"],
     ["fh-held-team", "ui/app.js", "fh3", "      const inner = false ? heldFolderHtml(curTeam)"],
     ["fh-held-desks", "ui/app.js", "fh3", "    if (false)"],
   ];

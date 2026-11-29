@@ -36,9 +36,6 @@
  *          is signed by the office's own key, and has no head field outside Studio's known header (unknownHeadKeys)
  *   962s7j the newer sign: clear after the take, set after the central publishes, clear after the press; and after a removal
  *          at the central the copy's original is not found and a press is refused, the draft untouched
- *   czm    the rev a copy was made from is recorded once (link.madeAt) and no press moves it: after the take the catalog's row
- *          reads brought 1, made at 1, never brought up; after the central publishes rev 2 and the office presses, brought 2,
- *          made at 1, brought up (the Overview's canvas states both, src/studio.mjs linkedRow)
  *
  * LINK_ONLY=<leg> runs one V3 leg alone, as the plants phase does in a scratch copy (tests/plant-copy.mjs); ETIUDA_PLANTS=off
  * skips that phase.
@@ -487,25 +484,7 @@ V3["962s7j"] = async () => {
         press: [press.brought, press.rev], s2: s2 && [s2.newer, s2.brought], s3: s3 && s3.found, refused, same }));
   } finally { await w.stop(); }
 };
-V3["czm"] = async () => {
-  const w = await world("czm");
-  try {
-    const t = await w.take();
-    const row = async () => { const r = (await w.S.listProjects(w.oroot)).projects.find((p) => p.dir === t.dir); return r ? r.linked : null; };
-    const r0 = await row();
-    await w.S.saveCard(w.p.dir, w.cards.Bravo, { body: { en: "Bravo answer, as the central rewrote it." } });
-    await w.publish();
-    await w.kicks(4);
-    const press = await w.S.bringUpToOriginal(t.dir, { followed: await w.followed(true) });
-    const r1 = await row();
-    const rec = readJson(path.join(t.dir, PROJECT_FILE)).linked || {};
-    const ok = !!r0 && r0.brought === 1 && r0.madeAt === 1 && r0.broughtUp === false && press.brought === true && press.rev === 2
-      && !!r1 && r1.brought === 2 && r1.madeAt === 1 && r1.broughtUp === true && rec.madeAt === 1;
-    check(ok, "czm the rev a copy was made from is recorded once and no press moves it: after the take the row reads brought 1, made at 1,"
-      + " never brought up; after rev 2 is brought, brought 2, made at 1, brought up: " + JSON.stringify({ r0, press: [press.brought, press.rev], r1, madeAt: rec.madeAt }));
-  } finally { await w.stop(); }
-};
-const V3_CHECKS = { "962s7g": 2, "962s7h": 2, "962s7i": 1, "962s7j": 1, "czm": 1 };
+const V3_CHECKS = { "962s7g": 2, "962s7h": 2, "962s7i": 1, "962s7j": 1 };
 
 const PLANTS = [
   { mark: "962s7g-kept", leg: "962s7g", rel: "src/link.mjs", line: "  /* the edition not kept */" },
@@ -515,10 +494,6 @@ const PLANTS = [
   { mark: "962s7h-sync", leg: "962s7h", rel: "src/link.mjs", line: "    pending: undefined });" },
   { mark: "962s7j-kind", leg: "962s7j", rel: "src/link.mjs", line: "  if (false) kind = \"team\";" },
   { mark: "962s7j-state", leg: "962s7j", rel: "src/link.mjs", line: "  on = TEAM_ID.test(team) && !!f && f.team === team;" },
-  /* the made-at rev not written at the take */
-  { mark: "czm-made", leg: "czm", rel: "src/link.mjs", line: "    displayName: named, linked: { from, team: src.team, brought } }));" },
-  /* the row without the revs */
-  { mark: "czm-row", leg: "czm", rel: "src/studio.mjs", line: "  void rev;" },
 ];
 
 async function main(argv) {

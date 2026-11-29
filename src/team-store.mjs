@@ -1250,8 +1250,7 @@ function followingOf(file, vault) {
     member: String(rec.member || ""), leadName: typeof rec.leadName === "string" ? rec.leadName : "", joined: String(rec.joined || ""),
     state: FOLLOW_STATES.indexOf(rec.state) >= 0 ? rec.state : "joining", lead: null, chain: [], keys: {}, invite: null, floor: null };
   const s = vault ? followSealOpen(vault, team, rec) : null;
-  /* `unopened` tells this case, a seal that does not open here, from a team file that did not judge (src/member.mjs followView's cause). */
-  if (!s) { out.state = "not-reached"; out.unopened = true; return out; }
+  if (!s) { out.state = "not-reached"; return out; }
   out.lead = s.lead; out.chain = s.chain; out.invite = s.invite; out.floor = s.floor;
   for (const ep of Object.keys(s.keys)) out.keys[ep] = Buffer.from(s.keys[ep], "hex");
   return out;
