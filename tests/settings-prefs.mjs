@@ -532,18 +532,19 @@ async function main(argv) {
     page.P.S.projects = S.listProjects(root).projects;
     await page.press("open", { "data-dir": p1.dir });
 
-    // Open a tab cover (card) and set typed content
-    page.P.S.cover = "card";
+    // Open a tab cover and set typed content. MOVED (board 1018, H): New card is a window of the editors' host, which rides the
+    // tab with the editors, so the cover a tab keeps is the language cover. Was: S.cover "card" with a field cardTitle.
+    page.P.S.cover = "lang";
     const dlg = page.home.doc.querySelector("#dlg");
     if (dlg) {
-      dlg.querySelectorAll = () => [{ id: "cardTitle", value: "My Typed Card Title" }];
+      dlg.querySelectorAll = () => [{ id: "newLangName", value: "My Typed Card Title" }];
     }
     await page.press("settings");
 
     const tab = page.P.S.tabs.find((t) => t.dir === p1.dir);
     const keptCover = tab && tab.place && tab.place.cover;
     check(page.P.S.screen === "settings", "sp7a navigating via settings act opens settings screen");
-    check(!!keptCover && keptCover.kind === "card" && keptCover.typed && keptCover.typed.cardTitle === "My Typed Card Title",
+    check(!!keptCover && keptCover.kind === "lang" && keptCover.typed && keptCover.typed.newLangName === "My Typed Card Title",
       "sp7b settings does not clear cover before leave: typed pop-up text parked in tab place");
   }
 

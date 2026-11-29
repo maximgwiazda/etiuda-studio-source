@@ -141,7 +141,11 @@ async function main(argv) {
   Object.assign(P.S, { open: await wire(S.openProject(dir2)), section: "cards", lang: "en", cardsAs: "table", sel: card.e, q: "" });
   const sugE = P.S.open.likely[card.e];
   P.paint();
-  const ed = mainHtml();
+  /* MOVED (board 1018, H): the open card's editor is its window over the table, read there where these legs read #main, and the
+     finding's language off screen is the window's other tab. Was: g2a to g2d read from #main, g2c with the toolbar's S.lang "pl";
+     the sentences are unchanged. */
+  const winHtml = () => home.node("#edw-card").innerHTML;
+  const ed = winHtml();
   check(!!sugE && sugE.lang === "en" && /<div class="mg-field"><div class="mg-mirror" aria-hidden="true">Thank you for waiting\. <span class="mg-w">We<\/span> <span class="mg-w">will<\/span>/.test(ed)
         && /<textarea class="ta tall" data-f="body" data-l="en" aria-description="Checks: “We will send you a replacement today” reads like a commitment\.">/.test(ed),
     "g2a the open card's English box carries the phrase under a wave in its mirror, and says it to the ear");
@@ -150,10 +154,11 @@ async function main(argv) {
         && /data-act="mg-mark"/.test(bubE) && /data-act="mg-not"/.test(bubE) && /1\sof\s2 · <kbd>F8<\/kbd>: next/.test(bubE)
         && !/id="cardLikely"/.test(ed),
     "g2b the bubble under the box names the kind, offers both answers and the walk (1 of 2), and the commitment box no longer says it: " + text(bubE));
-  P.S.lang = "pl"; P.paint();
-  check(!/class="bub mg-bub"/.test(mainHtml()) && /id="cardLikely"/.test(mainHtml()),
+  /* the finding's language off screen is the window's other tab (moved, board 1018 H: was the toolbar's S.lang) */
+  P.ACTS["ce-tab"]({ getAttribute: () => "pl" });
+  check(!/class="bub mg-bub"/.test(winHtml()) && /id="cardLikely"/.test(winHtml()),
     "g2c CONTROL: with the finding's language off screen the bubble stays under the commitment box, as before");
-  P.S.lang = "en";
+  P.ACTS["ce-tab"]({ getAttribute: () => "en" });
 
   /* F8 under the places overlay is the overlay's: the walk stays where it is (the test architect's read of vision-alpha) */
   const selWas = P.S.sel, placesWere = P.S.places;
@@ -164,7 +169,7 @@ async function main(argv) {
   check(underPlaces === selWas, "g2h F8 under the places overlay walks nothing: " + JSON.stringify([selWas === card.e, underPlaces === card.e]));
   P.mgKey({ key: "F8", preventDefault() {} });
   check(P.S.sel === card.f && P.S.lang === "pl" && /^Finding\s2\sof\s2:\s“Postage back”, PL text\.$/.test(home.node("#said").textContent)
-        && /class="bub mg-bub"/.test(mainHtml()) && /<span class="mg-w">zwrócę<\/span>/.test(mainHtml()),
+        && /class="bub mg-bub"/.test(winHtml()) && /<span class="mg-w">zwrócę<\/span>/.test(winHtml()),
     "g2d F8 opens the next finding's card in its language, Polish, draws its wave and says where it is: " + home.node("#said").textContent);
   P.ACTS["mg-mark"]();
   await P.flush();

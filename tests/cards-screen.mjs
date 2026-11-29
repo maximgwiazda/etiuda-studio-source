@@ -136,7 +136,8 @@ function missingMembers(seen, required, ordered) {
 }
 
 const CARD_IDS = ["c-one", "c-two", "c-three"];
-const CARD_ACTS = ["Duplicate", "Retire", "Delete card"];
+/* The card window's foot, in the sheet's order (moved with board 1018, H. Was: Duplicate, Retire, Delete card, the pane's row). */
+const CARD_ACTS = ["Delete card", "Duplicate", "Retire"];
 const FILTER_WORDS = ["Active", "Retired", "All"];
 function filterHeld(view) {
   const labels = ((view || {}).labels || []).map(s => String(s));
@@ -196,7 +197,8 @@ function cardsGoneActsHeld(s) {
   const filt = filterHeld(s.view);
   return { ok: missing.length === 0 && filt.ok, missing: missing.concat(filt.missing) };
 }
-const NEW_CARD_HEADS = ["Card", "Category", "Text"];
+/* The new card's window heads its title Title, the card window's own word (board 1018, H; was "Card" on the cover). */
+const NEW_CARD_HEADS = ["Title", "Category", "Text"];
 function newCardHeadsHeld(heads) {
   const missing = missingMembers(heads, NEW_CARD_HEADS, true);
   if ((heads || []).length < NEW_CARD_HEADS.length) missing.push("rows under " + NEW_CARD_HEADS.length);
@@ -253,13 +255,14 @@ async function main(argv) {
     const newDisc = (s) => s.corner.find(d => d.act === "card-new") || {};
     /* THE THREE THINGS C07 PUT ON THIS SCREEN, read as painted. The filter sits in the Card column's heading
        since R2 (2026-10-06: Active, Retired, All, each with its count, the first one on) and is not there while
-       no card is retired; the acts are the row under the table, which holds the picked card's three: Duplicate,
-       Retire, Delete card, in that order. */
+       no card is retired; the acts are the card window's foot, which holds the picked card's three: Delete card,
+       Duplicate, Retire, in that order (moved with board 1018, H. Was: the row under the table, Duplicate, Retire, Delete card). */
     const VIEW = `{
       labels: Array.from(document.querySelectorAll('#main .viewbar [data-act="card-view"]')).map(e => e.textContent),
       on: Array.from(document.querySelectorAll('#main .viewbar [data-act="card-view"].on')).map(e => e.textContent),
       inHead: !!document.querySelector("#main table tr:first-child th .viewbar") }`;
-    const ACTS = `Array.from(document.querySelectorAll('#main .row2.acts [data-act^="card-"]')).map(e => e.textContent)`;
+    /* the card's acts are the card window's foot since board 1018, H (was: #main .row2.acts) */
+    const ACTS = `Array.from(document.querySelectorAll('#edw-card .row2.acts [data-act^="card-"]')).map(e => e.textContent)`;
     /* The count follows its word after a no-break space, so that the two cannot be parted at a line end. */
     const viewIs = (v, a, r, n) => r === 0 ? filterHeld(v).ok
       : v.labels.join("|") === ["Active\u00a0" + a, "Retired\u00a0" + r, "All\u00a0" + n].join("|")
@@ -297,11 +300,12 @@ async function main(argv) {
 
     /* ---- one made ---------------------------------------------------------------------------- */
     await press('[data-act="card-new"]', 450);
-    await settleOn(page, '!document.querySelector("#scrim").hidden && !!(document.querySelector("#dlg h2") || {}).textContent', { bound: 30000 });
+    /* MOVED (board 1018, H): New card is the card's window in new mode, in the editors' host. Was: the cover, #scrim and #dlg. */
+    await settleOn(page, '!document.querySelector("#eds").hidden && !!(document.querySelector("#edw-card h2") || {}).textContent', { bound: 30000 });
     const cover = await state(`{
       cats: Array.from(document.querySelectorAll("#newCardCat option")).map(e => e.textContent),
-      heads: Array.from(document.querySelectorAll("#dlg .kv .k")).map(e => e.textContent),
-      h2: (document.querySelector("#dlg h2") || {}).textContent || "",
+      heads: Array.from(document.querySelectorAll("#edw-card .kv .k")).map(e => e.textContent),
+      h2: (document.querySelector("#edw-card h2") || {}).textContent || "",
     }`);
     const heads1 = newCardHeadsHeld(cover.heads);
     check(cover.h2 === "New card" && heads1.ok
@@ -322,7 +326,7 @@ async function main(argv) {
       head: !!document.querySelector("#main table thead, #main table tr:first-child th"),
       rail: (document.querySelector('#rail a[data-v="cards"] .num') || {}).textContent || "",
       lint: (document.querySelector('#rail a[data-v="lint"] .num') || {}).textContent || "",
-      editor: ((document.querySelector("#main .pane h3.t") || {}).firstChild || {}).textContent || "",
+      editor: ((document.querySelector("#edw-card .ce-name") || {}).firstChild || {}).textContent || "",
       shelf: (document.querySelector('[data-f="shelf"]') || {}).value || "",
       id: (document.querySelector("#main tr.sel") || { getAttribute: () => "" }).getAttribute("data-id") || "",
       cover: !document.querySelector("#scrim").hidden,
@@ -339,7 +343,7 @@ async function main(argv) {
       + " (rail " + made.rail + ", shelf " + made.shelf + ")");
     const acts1 = cardActsHeld(made.acts);
     check(acts1.ok && viewIs(made.view, 4, 0, 4),
-      "1d and the acts about a card, Duplicate, Retire and Delete card in that order, appear now"
+      "1d and the acts about a card, Delete card, Duplicate and Retire in that order (was: Duplicate, Retire, Delete card), appear now"
       + " that one is picked, still no filter with none retired"
       + (acts1.missing.length ? ", missing " + acts1.missing.join(", ") : "")
       + (filterHeld(made.view).missing.length ? ", " + filterHeld(made.view).missing.join(", ") : "")
@@ -376,7 +380,7 @@ async function main(argv) {
     await press('[data-act="section"][data-v="cards"]', 600);
     await settleOn(page, '(window.STUDIO_READY || {}).screen === "cards"', { bound: 30000 });
     const back = await state(`{ corner: ${CORNER},
-      editor: ((document.querySelector("#main .pane h3.t") || {}).firstChild || {}).textContent || "" }`);
+      editor: ((document.querySelector("#edw-card .ce-name") || {}).firstChild || {}).textContent || "" }`);
     check(back.editor === NEW_TITLE && newDisc(back).live,
       "1h and back on the cards section with the editor still on the card, the edge closes"
       + " again: " + JSON.stringify(back.editor));
@@ -434,7 +438,7 @@ async function main(argv) {
     /* The two languages filled through the editor, so that what is compared at the end is a
        catalog a desk could load rather than a stub. */
     await type('[data-f="body"][data-l="en"]', NEW_BODY_EN);
-    await press('[data-act="lang"][data-v="pl"]', 450);
+    await press('#edw-card [data-act="ce-tab"][data-v="pl"]', 450);   /* the window's own tab (board 1018, H; was the toolbar's) */
     await type('[data-f="title"][data-l="pl"]', NEW_PL);
     await type('[data-f="body"][data-l="pl"]', NEW_BODY_PL);
     await sleep(900);

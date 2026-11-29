@@ -47,7 +47,6 @@ contextBridge.exposeInMainWorld("STUDIO", {
   rowFacts: (dir) => ipcRenderer.invoke("studio:row-facts", dir),
   teams: () => ipcRenderer.invoke("studio:teams"),
   pickRoot: (title) => ipcRenderer.invoke("studio:pick-root", title),
-  pointCatalog: (title, want) => ipcRenderer.invoke("studio:point-catalog", title, want),
   uiLang: (v) => ipcRenderer.invoke("studio:ui-lang", v),
   /* The tour's three remembered values (board 720). An object rather than three calls, because
      skipping writes two of them at once and two round trips could be interrupted between. */

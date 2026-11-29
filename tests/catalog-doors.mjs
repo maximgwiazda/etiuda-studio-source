@@ -233,24 +233,16 @@ async function actDriven(source) {
 /* ---- 6: the screen of a catalog whose folder moved, 7: the Changes screen's one line about its list ---- */
 /* The button there runs pick-root, which CHANGES THE CATALOGS ROOT (a single catalog's folder: its parent becomes the root and that catalog
    opens in a new tab; a folder of catalogs: it becomes the root), so it is named for that, as the rail's is, and not "Open a folder". */
-function movedHeld(source, lang, id) {
+function movedHeld(source, lang) {
   const G = loadPage({ uiLang: lang, source });
   const S = G.page.S;
-  if (id) S.tabs = [{ dir: "C:\\Gone\\Alpha", name: "Alpha", rev: 1, id }];
   S.screen = "unopened"; S.unopened = { dir: "C:\\Gone\\Alpha", name: "Alpha", err: { frame: "{DIR} holds no catalog", vars: { DIR: "C:\\Gone\\Alpha" } } };
   G.page.paintMain();
   const html = G.node("#main").innerHTML;
   const want = lang === "pl" ? "Zmień folder katalogów…" : "Change catalogs folder…";
-  /* MOVED: the sentence was "If the folder was moved, choose where it is now with Change catalogs folder" (Polish "Jeśli folder przeniesiono, wskaż
-     przyciskiem Zmień folder katalogów, gdzie jest teraz"), the placeholder; the copywriter's words say what the act does, and a tab that
-     remembers its catalog's id is offered the second act as well (shell-guards 25 holds that act whole). */
-  const said = id
-    ? (lang === "pl" ? "przycisk Wskaż folder tego katalogu pozwala pokazać Studiu, gdzie teraz jest" : "Point to this catalog&#39;s folder shows Studio where it is now")
-    : (lang === "pl" ? "Jeśli przeniesiono cały folder katalogów albo zmieniła się litera dysku, przycisk Zmień folder katalogów pozwala wskazać, gdzie Studio ma szukać wszystkich swoich katalogów"
-      : "If the whole catalogs folder was moved, or its drive letter changed, Change catalogs folder tells Studio where to look for all its catalogs");
-  const point = /data-act="point-catalog"/.test(html);
+  const said = lang === "pl" ? "Jeśli folder przeniesiono, wskaż przyciskiem Zmień folder katalogów, gdzie jest teraz" : "If the folder was moved, choose where it is now with Change catalogs folder";
   return /data-act="pick-root"/.test(html) && html.replace(/<svg[^]*?<\/svg>/g, "").indexOf(">" + want + "<") >= 0 && !/Open a folder|Otwórz folder/.test(html)
-    && html.indexOf(said) >= 0 && point === !!id;
+    && html.indexOf(said) >= 0;
 }
 function noteHeld(source, lang, kind) {
   const G = loadPage({ uiLang: lang, source });
@@ -271,9 +263,7 @@ function noteHeld(source, lang, kind) {
 }
 {
   check(movedHeld(APP, "en") && movedHeld(APP, "pl"),
-    "6 the moved catalog's screen offers the pick-root act under the rail's own name, Change catalogs folder…, and its sentence names that button and says it tells Studio where to look for all its catalogs, in English and in Polish, where the tab remembers no id");
-  check(movedHeld(APP, "en", "c-alpha") && movedHeld(APP, "pl", "c-alpha"),
-    "6b where the tab remembers the catalog's id the screen offers Point to this catalog's folder… beside it, and its sentence names both, in English and in Polish");
+    "6 the moved catalog's screen offers the pick-root act under the rail's own name, Change catalogs folder…, and its sentence names that button and says the catalog opens from where it is now, in English and in Polish");
   check(["en", "pl"].every((l) => ["set-aside", "unread"].every((k) => noteHeld(APP, l, k))),
     "7 the Changes screen says in one quiet line, in English and in Polish, that the earlier list was set aside as a copy (the copy's path) or could not be read, and that the catalog itself saves as usual");
 }

@@ -346,10 +346,9 @@ async function main(argv) {
   await press("open", B.dir);
   await press("to-project", A.dir);
   const last = writes[writes.length - 1] || {};
-  /* MOVED: the entry was { dir, name, rev }; it carries the catalog's own id too, which Point to this catalog's folder checks a folder by */
-  check(JSON.stringify(last) === JSON.stringify({ open: [{ dir: A.dir, name: "Alpha project", rev: 0, id: A.project.id },
-        { dir: B.dir, name: "Beta project", rev: 0, id: B.project.id }], on: A.dir }) && !!A.project.id && !!B.project.id,
-    "ot5a each change writes the band in its order and the tab on screen, each entry with the catalog's id: " + JSON.stringify(last && last.on && path.basename(last.on)));
+  check(JSON.stringify(last) === JSON.stringify({ open: [{ dir: A.dir, name: "Alpha project", rev: 0 },
+        { dir: B.dir, name: "Beta project", rev: 0 }], on: A.dir }),
+    "ot5a each change writes the band in its order and the tab on screen: " + JSON.stringify(last && last.on && path.basename(last.on)));
   const w5 = writes.length;
   await press("to-project", A.dir);
   check(writes.length === w5,
@@ -408,18 +407,15 @@ async function main(argv) {
   fs.renameSync(moved.dir, awayMoved);
   await fourth.press("to-project", moved.dir);
   const mainHtml = fourth.home.node("#main").innerHTML;
-  /* MOVED: the placeholder paragraph ("... If the folder was moved, choose where it is now with Change catalogs folder: the catalog opens from there,
-     and Studio keeps its catalogs there from then on ...") is the copywriter's two-act paragraph, since the tab holds the catalog's id */
   const enSaid = "To open Moved project, Studio needs its folder, which is no longer at " + moved.dir
-    + ". If it is on a drive not connected now, nothing needs doing: the catalog opens here again once the drive is back. If this one catalog's folder was moved, Point to this catalog's folder shows Studio where it is now, and the catalog opens as itself, with its team and links. If the whole catalogs folder was moved, or its drive letter changed, Change catalogs folder tells Studio where to look for all its catalogs. A catalog that is gone for good can be closed with Close catalog.";
+    + " or is on a drive not connected now. Once the drive is connected, the catalog opens here again. If the folder was moved, choose where it is now with Change catalogs folder: the catalog opens from there, and Studio keeps its catalogs there from then on. A catalog that is gone for good can be closed with Close catalog.";
   check(fourth.P.S.screen === "unopened" && fourth.P.S.open === null
         && fourth.P.S.unopened && fourth.P.S.unopened.dir === moved.dir && fourth.P.S.unopened.name === "Moved project"
         && mainHtml.indexOf(enSaid.replace(/'/g, "&#39;")) >= 0 && !/Alpha project|Card A one|Parcels leave/.test(mainHtml)
         && fourth.home.node("#chrome").innerHTML === "" && fourth.home.node("#rail").innerHTML === ""
-        && mainHtml.indexOf('data-act="pick-root"') >= 0 && />Change catalogs folder…</.test(mainHtml.replace(/<svg[^]*?<\/svg>/g, ""))
-        && mainHtml.indexOf('data-act="point-catalog"') >= 0 && />Point to this catalog&#39;s folder…</.test(mainHtml.replace(/<svg[^]*?<\/svg>/g, "")),
+        && mainHtml.indexOf('data-act="pick-root"') >= 0 && />Change catalogs folder…</.test(mainHtml.replace(/<svg[^]*?<\/svg>/g, "")),
     "ot5i open the tab of a moved project: leaves no other project's content under its name, its tab says what is wrong"
-    + " and how to find the folder, with Point to this catalog's folder… and Change catalogs folder… offered (it was Open a folder) and chrome and rail cleared (board 949 W6; red where the previous project stays on screen)");
+    + " and how to find the folder, with Change catalogs folder… offered (it was Open a folder) and chrome and rail cleared (board 949 W6; red where the previous project stays on screen)");
 
   /* j: and on a Polish desk opening the tab of a moved project says it in Polish, the copywriter's sentence, with no English left (board 949 W6) */
   const plMoved = pageOver(root, "pl");
@@ -427,13 +423,10 @@ async function main(argv) {
   Object.assign(plMoved.P.S, { open: { dir: A.dir, name: "Alpha project" }, screen: "project", section: "cards" });
   await plMoved.press("to-project", moved.dir);
   const plHtml = plMoved.home.node("#main").innerHTML;
-  /* MOVED: the placeholder's Polish ("... Jeśli folder przeniesiono, wskaż przyciskiem Zmień folder katalogów, gdzie jest teraz ...") is the copywriter's
-     paragraph for a tab that holds no id (this one is set up by hand with none), where the rail's act is the only one offered */
   const plSaid = "Aby otworzyć katalog Moved project, Studio potrzebuje jego folderu, a nie ma go już w miejscu " + moved.dir
-    + ". Jeśli leży on na dysku, który nie jest teraz podłączony, nic nie trzeba robić: katalog znów się tu otworzy, gdy dysk wróci. Jeśli przeniesiono cały folder katalogów albo zmieniła się litera dysku, przycisk Zmień folder katalogów pozwala wskazać, gdzie Studio ma szukać wszystkich swoich katalogów. Katalog, którego już nie ma, można zamknąć przyciskiem Zamknij katalog.";
+    + " albo leży on na dysku, który nie jest teraz podłączony. Gdy dysk zostanie podłączony, katalog znów się tu otworzy. Jeśli folder przeniesiono, wskaż przyciskiem Zmień folder katalogów, gdzie jest teraz: katalog otworzy się stamtąd, a Studio będzie odtąd tam trzymać swoje katalogi. Katalog, którego już nie ma, można zamknąć przyciskiem Zamknij katalog.";
   check(plMoved.P.S.screen === "unopened" && plMoved.P.S.open === null && plHtml.indexOf(plSaid) >= 0
-        && !/To open|needs its folder|Open a folder|Alpha project/.test(plHtml) && plHtml.indexOf("Zmień folder katalogów…") >= 0
-        && plHtml.indexOf('data-act="point-catalog"') < 0,
+        && !/To open|needs its folder|Open a folder|Alpha project/.test(plHtml) && plHtml.indexOf("Zmień folder katalogów…") >= 0,
     "ot5j and on a Polish desk opening the tab of a moved project says it in Polish, the copywriter's sentence, with no English left (board 949 W6)");
   fs.renameSync(awayMoved, moved.dir);
 
@@ -784,11 +777,15 @@ async function main(argv) {
       typed: { "tw-name-en": "Cover shelf" }, seen: (d) => (d.draft.tags || []).some((t) => JSON.stringify(t).indexOf("Cover shelf") >= 0) },
     lang: { open: "lang-new", answer: "do-lang-new", verb: "addLang", ids: ["newLang", "newLangName"],
       typed: { newLang: "de", newLangName: "Cover-Deutsch" }, seen: (d) => JSON.stringify(d.draft.langs).indexOf("Cover-Deutsch") >= 0 },
-    card: { open: "card-new", answer: "do-card-new", verb: "addCard", ids: ["newCard", "newCardBody", "newCardCatName"],
+    /* MOVED (board 1018, H). Was: the New card cover, S.cover "card", its fields read from #dlg's. Now the card's window in new mode in
+       the editors' host: "up" is that window on the tab on screen, its text what it stages (the same three fields, by id), its
+       press the window's solid button, Create, and its cancel the window's Cancel. */
+    card: { open: "card-new", answer: "do-card-new", verb: "addCard", ids: ["newCard", "newCardBody", "newCardCatName"], host: true,
       typed: { newCard: "Cover card", newCardBody: "Typed on the Foxtrot tab", newCardCatName: "Cover category" },
       seen: (d) => (d.draft.cards || []).some((c) => JSON.stringify(c).indexOf("Cover card") >= 0) },
   };
-  const everyId = [].concat(...Object.keys(KINDS).map((k) => KINDS[k].ids));
+  /* the fields a rewritten #dlg empties are the covers' own: a window's stand in the editors' host, which #dlg never holds */
+  const everyId = [].concat(...Object.keys(KINDS).filter((k) => !KINDS[k].host).map((k) => KINDS[k].ids));
   const fieldsOf9 = (pg, ids) => ids.map((id) => Object.assign(pg.home.node("#" + id), { id }));
   /** Gives a page the fields of whichever cover is up, a #dlg that empties them when it is rewritten, and getElementById. */
   function withFields(pg) {
@@ -815,21 +812,30 @@ async function main(argv) {
         node.attrs["data-tw"] = "text"; node.attrs["data-l"] = "en";
         pg.home.doc.heard.filter((x) => x.type === "input").forEach((x) => x.fn({ target: node }));
       }
+      if (k === "card") {   /* the new card's window stages its fields by id, through the same listener */
+        node.id = id;
+        pg.home.doc.heard.filter((x) => x.type === "input").forEach((x) => x.fn({ target: node }));
+      }
     });
   };
   /** The category window of the tab on screen, or null. */
   const hostWin = (pg) => { const e = pg.P.__get("edsUp")() ? pg.P.__get("edsHere")() : null; return e && e.win.category ? e.win.category : null; };
   /* A window's text is what it is drawn with, and where it was not drawn again since the typing (its own tab pressed under it,
      where the field itself still holds it), what it holds staged. */
-  /** What is up on the tab on screen: its cover, else "tag" where the category window stands. */
-  const upOf = (pg) => pg.P.S.cover || (hostWin(pg) ? "tag" : null);
+  /** The new card's window of the tab on screen, or null (board 1018, H). */
+  const cardWin = (pg) => { const e = pg.P.__get("edsUp")() ? pg.P.__get("edsHere")() : null; return e && e.win.card && !e.win.card.id ? e.win.card : null; };
+  /** What is up on the tab on screen: its cover, else "tag" where the category window stands, "card" where the new card's does. */
+  const upOf = (pg) => pg.P.S.cover || (hostWin(pg) ? "tag" : cardWin(pg) ? "card" : null);
   const winHtml = (pg) => pg.home.node("#edw-category").innerHTML;
   const valueIn = (html, id) => ((new RegExp('id="' + id + '"[^>]*value="([^"]*)"').exec(html) || [])[1] || "");
-  const typedNow = (pg, k) => JSON.stringify(KINDS[k].ids.map((id) => (KINDS[k].host ? valueIn(winHtml(pg), id) || (hostWin(pg) ? hostWin(pg).staged.text.en : "") : pg.home.node("#" + id).value)));
+  const typedNow = (pg, k) => JSON.stringify(KINDS[k].ids.map((id) => (k === "card" ? (cardWin(pg) ? cardWin(pg).staged[id] : "")
+    : KINDS[k].host ? valueIn(winHtml(pg), id) || (hostWin(pg) ? hostWin(pg).staged.text.en : "") : pg.home.node("#" + id).value)));
   const typedWas = (k) => JSON.stringify(KINDS[k].ids.map((id) => KINDS[k].typed[id]));
-  const solid = (pg) => (/class="btn solid" data-act="([^"]+)"/.exec(pg.P.S.cover ? pg.home.node("#dlg").innerHTML : hostWin(pg) ? winHtml(pg) : "") || [])[1] || null;
-  /** Cancel: the cover's, or the window's X. */
-  const closeUp = (pg) => (pg.P.S.cover ? pg.P.ACTS["cover-close"]() : hostWin(pg) ? pg.P.ACTS["ed-x"]({ getAttribute: (a) => (a === "data-k" ? "category" : null) }) : null);
+  const solid = (pg) => (/class="btn solid" data-act="([^"]+)"/.exec(pg.P.S.cover ? pg.home.node("#dlg").innerHTML : hostWin(pg) ? winHtml(pg)
+    : cardWin(pg) ? pg.home.node("#edw-card").innerHTML : "") || [])[1] || null;
+  /** Cancel: the cover's, the category window's X, or the new card's Cancel. */
+  const closeUp = (pg) => (pg.P.S.cover ? pg.P.ACTS["cover-close"]() : hostWin(pg) ? pg.P.ACTS["ed-x"]({ getAttribute: (a) => (a === "data-k" ? "category" : null) })
+    : cardWin(pg) ? pg.P.ACTS["ce-cancel"]() : null);
   const diskOf = async (d) => JSON.parse(JSON.stringify(await S.openProject(d)));
   const nineOn = () => (N.S.screen === "project" ? path.basename(N.S.open.dir) : "list");
   /* what the page holds for the project on screen, to see that nothing of another's lands in it */
