@@ -1057,7 +1057,7 @@ const CLOSED_STOPPED = new Set([
   "studio:card-add", "studio:card-duplicate", "studio:card-delete", "studio:card-retire", "studio:card-restore", "studio:card-undo",
   "studio:card-not-promise", "studio:pair-not-path", "studio:finding-left", "studio:end-not-path", "studio:number-dismiss",
   "studio:card-history", "studio:card-restore-text", "studio:card-diff", "studio:find-places", "studio:replace-places",
-  "studio:cards-retire", "studio:cards-move", "studio:cards-delete", "studio:cards-undo", "studio:cards-commit", "studio:changes",
+  "studio:cards-retire", "studio:cards-move", "studio:cards-delete", "studio:cards-undo", "studio:cards-commit", "studio:changes", "studio:changed-since",
   "studio:change-undo", "studio:cards-not-promise", "studio:rename", "studio:file-name", "studio:linked-copy", "studio:bring-up",
   "studio:base-take",
   /* The archive's diff and rollback, the audit, publishing and statistics. */
@@ -7358,6 +7358,12 @@ answer("studio:cards-commit", async (e, dir, ids) => guard(async () => {
 /* SINCE THE LAST EDITION (board 862): the changes the draft keeps, and one of them, or one place of a replace, undone. */
 answer("studio:changes", async (e, dir) => guard(async () => {
   return thread.call("changesSince", projectDir(dir));
+}));
+
+/* WHAT HAS CHANGED SINCE THE LAST EDITION, entry by entry: the ids of the cards, intents and categories whose
+   draft differs from it, read only. The editors' amber mark and the one button's count read it. */
+answer("studio:changed-since", async (e, dir) => guard(async () => {
+  return thread.call("changedSince", projectDir(dir));
 }));
 
 answer("studio:change-undo", async (e, dir, n, spot) => guard(async () => {
