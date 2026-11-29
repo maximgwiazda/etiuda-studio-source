@@ -6049,8 +6049,8 @@ answer("studio:licence-signout", async () => guard(async () => {
   /* A managed computer keeps its person signed in unless it is shared (decision 49). */
   if (managedHere() && !sharedHere()) await notManaged(await refusal());
   if (signInLoop) signInLoop.close();
-  /* No pseudonym is kept against a code here any more (board 1017, the code routes gone): a press names the person by the pseudonym the list
-     gave, which the service judges against the signed-in account's own licence, so nothing an earlier account listed is held for the next. */
+  /* The pseudonym maps belong to the account that listed them; another account signing in without a restart starts with none (board 1017, D5). */
+  leadCodes.clear(); peopleByCode.clear(); codeOfPerson.clear(); /* plant:signout-maps */
   const st = readServiceState();
   /* The sealed refresh token goes whatever this Studio was activated by, so a stray one cannot outlive a sign-out. */
   if (st.by === "signin" || st.by === "admin" || st.refreshSealed) {
@@ -6119,9 +6119,9 @@ function pruneTyped(kind, listed) {
   if (Object.keys(next).length !== Object.keys(t[kind]).length) { t[kind] = next; writeTyped(t); }
 }
 const TYPED_DAYS_MS = 30 * 86400000;
-/* THE OWNER'S LEAD SEATS (decision 15 (b)): a signed-in Studio whose person owns the licence lists its lead seats from seat/list and
-   frees one (seat/free kind "lead"), each by the person's pseudonym on the licence, never a code (board 1017). Anyone else is shown none,
-   and nothing is sent for them. The page hands over only the pseudonym; the shell signs. */
+/* THE OWNER'S LEAD SEATS (decision 15 (b)): a signed-in Studio whose person owns the licence lists its lead seats by code from
+   seat/list and frees one by its code (seat/free kind "lead"). Anyone else is shown none, and nothing is sent for them. The page
+   hands over only a code; the shell signs. */
 async function leadSeatsNow() {
   const st = readServiceState();
   if (st.by !== "signin" || st.signinOwner !== true) return { seats: [] };
@@ -6130,11 +6130,13 @@ async function leadSeatsNow() {
   if (!open) return { seats: [] };
   const C = await licenceClient(), a = await C.seatList(wire.licenceRequest, open, Date.now());
   if (a.ok !== true) return { seats: [], reason: a.reason };
-  /* No code reaches the page or stays here (board 1017): each seat and colleague by the pseudonym the service gave, which the client keeps
-     and nothing else (src/licence-client.mjs seatList); each naming waiting by its handle, with the address this Studio typed for it. */
+  /* No code reaches the page (board 1017): each seat and colleague by the pseudonym the service gave, the code kept here for the press that
+     still needs it (seat/free of a lead seat); each naming waiting by its handle, with the address this Studio typed for it. */
+  leadCodes.clear();
+  for (const x of a.seats.concat(a.unnamed)) if (x.person) leadCodes.set(x.person, x.code);
   pruneTyped("lead", a.namings.map((n) => n.naming));
   const typed = readTyped().lead;
-  const seats = a.seats.filter((x) => x.person);
+  const seats = a.seats.filter((x) => x.person).map((x) => { const y = Object.assign({}, x); delete y.code; return y; });
   const unnamed = a.unnamed.filter((x) => x.person).map((x) => ({ person: x.person, seen: x.seen }));
   const namings = a.namings.map((n) => {
     const t = typed[n.naming];
@@ -6146,8 +6148,10 @@ async function leadSeatsNow() {
   const people = ppl.ok === true ? ppl.people.filter((p) => p.name || p.address).map((p) => ({ person: p.person, name: p.name || null, address: p.address || null })) : [];
   return { seats, counts: a.counts, unnamed, orgDesks: a.orgDesks, namings, people };
 }
+/* The codes behind the pseudonyms of the last seat list, for seat/free of a lead seat, which the service still takes by code. */
+const leadCodes = new Map();
 /* A NAMED LEAD'S OWN TEAM (a team is its lead's own; decision 47): for a signed-in lead who does not own the licence, from seat/list,
-   whether the owner holds a lead seat, this lead's team's seated desks and the licence's desk seats in use; the owner, and a
+   the owner's code where the service gives it, this lead's team's seated desks and the licence's desk seats in use; the owner, and a
    Studio not signed in, are answered nothing and nothing is sent for them. */
 answer("studio:licence-team", async () => guard(async () => {
   const st = readServiceState();
@@ -6235,10 +6239,10 @@ answer("studio:licence-switch", async (e, on) => guard(async () => {
 answer("studio:licence-seats", async () => guard(async () => leadSeatsNow()));
 answer("studio:licence-seat-free", async (e, person) => guard(async () => {
   const R = await refusal(), C = await licenceClient(), st = readServiceState();
-  /* The page names the seat by the pseudonym the list gave, and the service frees a lead seat by it (board 1017: no code). */
-  const c = String(person == null ? "" : person);
+  /* The page names the seat by the pseudonym the list gave; the service frees a lead seat by its code, which stays here (board 1017). */
+  const c = leadCodes.get(String(person == null ? "" : person)) || "";
   await notManaged(R);
-  if (!ownerHere(st) || !/^[0-9a-f]{64}$/.test(c)) throw R.refuse(licenceSaid("lead-seat-none")); /* plant:cr-shell-free */
+  if (!ownerHere(st) || !C.SEAT_CODE.test(c)) throw R.refuse(licenceSaid("lead-seat-none"));
   const open = await leadReady(R);
   const a = await C.freeSeat(wire.licenceRequest, open, "lead", c, Date.now());
   if (!a || a.ok !== true) throw R.refuse(licenceSaid(a && a.reason === "no-seat" ? "lead-seat-none" : a && a.reason));
@@ -6290,7 +6294,7 @@ async function seatsShown(teamId) {
   const out = {};
   const desks = book && book.desks && typeof book.desks === "object" ? book.desks : {};
   /* Free seat is offered only where the service would free it (decision 46): to the licence's owner for every desk, and to another
-     lead for a person this Studio admitted. A person it admitted whom the organisation also seats is still refused, and said. */
+     lead for a person this Studio admitted by code. A person it admitted whom the organisation also seats is still refused, and said. */
   const owner = ownerHere(st), people = owner ? null : readTeamPeople();
   for (const d of Object.keys(desks)) if (desks[d] && typeof desks[d].state === "string") {
     out[d] = { state: desks[d].state, held: !!desks[d].seat, free: !!desks[d].seat && (owner || admittedHere(desks[d].seat, people)) }; /* plant:s46-free-shown */
@@ -6307,7 +6311,7 @@ answer("studio:seat-free", async (e, dir, desk) => guard(async () => {
   const teamId = facts && facts.team && typeof facts.team.id === "string" ? facts.team.id : "";
   const books = readSeatBooks(), entry = teamId && books[teamId] && books[teamId].desks ? books[teamId].desks[id] : null;
   if (!entry || !entry.seat) throw R.refuse(licenceSaid("seat-none"));
-  /* Decision 46: a lead who does not own the licence frees only a person it admitted, so for anyone else nothing is sent. */
+  /* Decision 46: a lead who does not own the licence frees only a person it admitted by code, so for anyone else nothing is sent. */
   const st = readServiceState();
   if (!ownerHere(st) && !admittedHere(entry.seat, readTeamPeople())) throw R.refuse(licenceSaid("seat-owner")); /* plant:s46-free-ask */
   const open = await leadReady(R);
@@ -6319,10 +6323,10 @@ answer("studio:seat-free", async (e, dir, desk) => guard(async () => {
 }));
 /* THE LEAD'S LIST OF PEOPLE WHO SIGNED IN, AND ADMITTING ONE (board 980; the product designer's handoff, section 6; night decision
    20 (c)). A signed-in lead is shown, on a team's screen, the people of its licence's organisations whose desk signed in (person/list),
-   by pseudonym and day, and admits one from the list by that pseudonym, never a code (person/admit; board 1017). The admission is recorded here as the
+   by code and day, and admits one from the list or by the code a person gives (person/admit). The admission is recorded here as the
    person's per-licence pseudonym under the team, in team-people.json beside Studio's settings, which the watch reads (src/studio.mjs
    watchAdmit) to let in, with nobody acting, a desk whose certificate names that person, its first desk included. The page hands over
-   a pseudonym alone; no request carries a name. */
+   a code alone and is handed codes and days; no request carries a name. */
 function teamPeopleAt() { return path.join(app.getPath("userData"), "team-people.json"); }
 function readTeamPeople() {
   try { const s = JSON.parse(fs.readFileSync(teamPeopleAt(), "utf8")); return s && typeof s === "object" && !Array.isArray(s) ? s : {}; }
@@ -6346,7 +6350,7 @@ async function heldTeamIds() {
   const K = await teamStore(), at = await teamsAt();
   return new Set(K.watchedTeams(at).map((t) => t.team).concat(K.relayTeams(at).map((t) => t.team)));
 }
-/** Whether `person` is in one of this lead's teams other than `teamId` (decision 27 (a)): admitted there and not
+/** Whether `person` is in one of this lead's teams other than `teamId` (decision 27 (a)): admitted there by code and not
  *  marked removed, or named by a desk of that team's seat book. */
 function inOtherTeams(person, teamId, held, people, books) {
   for (const id of held) {
@@ -6360,16 +6364,16 @@ function inOtherTeams(person, teamId, held, people, books) {
   }
   return false;
 }
-/** Whether this Studio admitted `person` to any of its teams, so the service holds an admission of theirs that is this lead's own
- *  (person/admit, decision 27 (a)): an entry by pseudonym (`via` "admit"), one an earlier Studio wrote by code, or a Join. */
+/** Whether this Studio admitted `person` by code to any of its teams, so the service holds an admission of theirs that is this
+ *  lead's own (person/admit, decision 27 (a)). */
 function admittedHere(person, people) {
   /* A person kept from the lead's list as seated by their own Join (board 1017) is this lead's admission too: their Remove withdraws it. */
-  return Object.values(people).some((m) => m && typeof m === "object" && m[person] && (typeof m[person].code === "string" || m[person].via === "admit" || m[person].via === "join")); /* plant:jd-shell-here */
+  return Object.values(people).some((m) => m && typeof m === "object" && m[person] && (typeof m[person].code === "string" || m[person].via === "join")); /* plant:jd-shell-here */
 }
 /** What Remove of each roster desk of team `teamId` will do, for the confirmation (decision 27; the page's teamCoverHtml): the
  *  computers of the desk's person on this team (`roster`, the ids on it now), whether this lead's admission of them goes
- *  ("licence"), stays as they are in another of this lead's teams ("kept"), or is not this lead's at all ("team"), and whether
- *  they hold a lead seat on the licence, by their pseudonym on it. A desk whose person the book does not know has no entry. */
+ *  ("licence"), stays as they are in another of this lead's teams ("kept"), or is not this lead's at all ("team"), and their
+ *  sign-in code, which the owner's page finds among the lead seats. A desk whose person the book does not know has no entry. */
 async function removalShown(teamId, roster) {
   const books = readSeatBooks(), people = readTeamPeople(), held = await heldTeamIds();
   /* On a relay team a person still in another team is taken off this one at the service (forgetAdmitted's `unplace`), and the words say so
@@ -6384,38 +6388,46 @@ async function removalShown(teamId, roster) {
     const computers = [...ids].filter((x) => personOfDesk(teamId, x, books) === who).length;
     const mine = admittedHere(who, people);
     const scope = !mine ? "team" : inOtherTeams(who, teamId, held, people, books) ? "kept" : "licence";
-    if (leads === undefined) leads = await leadPersonsNow(false);
-    /* The page is told only whether the person holds a lead seat, found by the pseudonym their desk's certificate names (board 1017). */
-    out[d] = Object.assign({ computers, scope, lead: leads ? leads.has(who) : null }, scope === "kept" && relay ? { unplace: true } : {}); /* plant:jd-shell-says-unplace */
+    const code = codeOfDesk(teamId, d, books, people);
+    if (leads === undefined) leads = await leadCodesNow(false);
+    /* The code stays here: the page is told only whether the person holds a lead seat (board 1017). */
+    out[d] = Object.assign({ computers, scope, lead: leads ? !!code && leads.has(code) : null }, scope === "kept" && relay ? { unplace: true } : {}); /* plant:jd-shell-says-unplace */
   }
   return out;
 }
-/* WHO HOLDS ANOTHER LEAD SEAT ON THE LICENCE, by their pseudonym on it (seat/list; the owner is answered in full, another lead each seat's
-   pseudonym and which is theirs, never a code: board 1017), the pseudonym a desk's certificate on the licence names its person by too:
+/** The sign-in code of desk `deskId`'s person: its certificate's, as the seat book holds it, else the one this Studio admitted them by. */
+function codeOfDesk(teamId, deskId, books, people) {
+  const who = personOfDesk(teamId, deskId, books);
+  if (!who) return "";
+  const entry = books[teamId] && books[teamId].desks ? books[teamId].desks[deskId] || {} : {};
+  return (typeof entry.code === "string" && entry.code) || Object.values(people)
+    .map((m) => m && typeof m === "object" && m[who] && typeof m[who].code === "string" ? m[who].code : "").find(Boolean) || "";
+}
+/* WHO HOLDS ANOTHER LEAD SEAT ON THE LICENCE, by code (seat/list; the owner is answered in full, another lead the codes alone):
    decision 29 (b), Claude alpha's words: "A lead who is not the owner cannot remove another lead, from the team or the licence".
    Kept for LEAD_CODES_MS, so a look at the Desks screen asks once in a while; `fresh` asks now, as Remove's press does. A service
    not reached leaves what was last heard, and null where nothing was: then nobody is known to be a lead. */
 const LEAD_CODES_MS = 5 * 60000;
-let leadPersonsKept = { at: 0, persons: null };
-async function leadPersonsNow(fresh) {
+let leadCodesKept = { at: 0, codes: null };
+async function leadCodesNow(fresh) {
   if (readServiceState().by !== "signin") return null;
-  if (!fresh && leadPersonsKept.persons && Date.now() - leadPersonsKept.at < LEAD_CODES_MS) return leadPersonsKept.persons;
+  if (!fresh && leadCodesKept.codes && Date.now() - leadCodesKept.at < LEAD_CODES_MS) return leadCodesKept.codes;
   const open = await leadOpen();
-  if (!open) return leadPersonsKept.persons;
+  if (!open) return leadCodesKept.codes;
   let a = null;
   try { a = await (await licenceClient()).seatList(wire.licenceRequest, open, Date.now()); } catch { a = null; }
-  if (!a || a.ok !== true) return leadPersonsKept.persons;
-  leadPersonsKept = { at: Date.now(), persons: new Set(a.seats.filter((s) => !s.you).map((s) => s.person)) };
-  return leadPersonsKept.persons;
+  if (!a || a.ok !== true) return leadCodesKept.codes;
+  leadCodesKept = { at: Date.now(), codes: new Set(a.seats.filter((s) => !s.you).map((s) => s.code)) };
+  return leadCodesKept.codes;
 }
 /** Whether this Studio, signed in and not the licence's owner, must keep desk `deskId` of team `teamId` on it: its person holds
  *  another lead seat on the licence, as seat/list says now (decision 29 (b)). */
 async function leadStays(teamId, deskId) {
   const st = readServiceState();
   if (st.by !== "signin" || ownerHere(st)) return false;
-  const who = personOfDesk(teamId, deskId, readSeatBooks());
-  const leads = who ? await leadPersonsNow(true) : null;
-  return !!leads && leads.has(who);
+  const code = codeOfDesk(teamId, deskId, readSeatBooks(), readTeamPeople());
+  const leads = code ? await leadCodesNow(true) : null;
+  return !!leads && leads.has(code);
 }
 /** The person a removed desk's certificate named, as the seat book last heard it, marked removed for team `teamId`: no desk of
  *  theirs is let in by its certificate, whatever another of their desks holds, until the lead admits them again (person-admit
@@ -6559,6 +6571,7 @@ async function teamIdOf(project) {
   const facts = await thread.call("teamFacts", home, withHere({ key: await keyFileNow() }));
   return facts && facts.team && typeof facts.team.id === "string" ? facts.team.id : "";
 }
+const peopleByCode = new Map(), codeOfPerson = new Map();
 /** The team's relay id where it is a relay team of this Studio (a relay row in the teams file), else null: every team id is t- and 16 hex,
  *  so the id alone says nothing; a folder team has no relay door at the service (board 1017, finding B). */
 async function relayIdOf(teamId) {
@@ -6618,6 +6631,7 @@ answer("studio:people-list", async (e, dir) => guard(async () => {
   const listAt = Date.now(); /* plant:jd-shell-asked */
   const a = await (await licenceClient()).listPeople(wire.licenceRequest, open, listAt);
   if (a.ok !== true) return { people: [], reason: a.reason };
+  for (const p of a.people) { peopleByCode.set(p.code, p.person); codeOfPerson.set(p.person, p.code); }
   /* The read is the watch's too: the Joins it names on this relay team are kept now (joinedFresh). */
   joinList = { at: listAt, people: a.people };
   if (await relayIdOf(teamId)) await joinedKept(teamId, a.people, listAt);
@@ -6629,11 +6643,10 @@ answer("studio:people-list", async (e, dir) => guard(async () => {
   const red = a.reduction || null;
   const list = red ? a.people : a.people.filter((p) => !inTeam(p.person) && !seated.has(p.person));
   /* No code reaches the page (board 1017): each row by the person's pseudonym, with the name and address the service gives for someone added,
-     and whether it is the owner's own, by the pseudonym this Studio's own seat certificate on the licence names it by. */
-  const ownP = st.seatCerts && st.seatCerts.studio && typeof st.seatCerts.studio.person === "string" ? st.seatCerts.studio.person : "";
+     and whether it is the owner's own (by the code kept here). */
   const rows = list.map((p) => Object.assign({ person: p.person, signedIn: p.signedIn },
     p.name ? { name: p.name } : {}, p.address ? { address: p.address } : {},
-    st.signinOwner === true && !!ownP && p.person === ownP ? { owner: true } : {}, /* plant:cr-shell-own */
+    st.signinOwner === true && typeof st.signinCode === "string" && p.code === st.signinCode ? { owner: true } : {},
     p.added === false ? { added: false } : {},
     p.waiting === true ? { waiting: true } : {} /* plant:seat-wait-shell-list */,
     typeof p.stays === "boolean" ? { stays: p.stays } : {},
@@ -6653,7 +6666,7 @@ answer("studio:people-list", async (e, dir) => guard(async () => {
       claimants: x.claimants, at: x.until ? x.until - ASK_SHOWN_MS : null }));
   return Object.assign({ people: rows, invites, confirms, relay: !!relayId }, red ? { reduction: red } : {}, staysKept.length ? { staysKept } : {}); /* plant:seat-team-shell-list */
 }));
-answer("studio:person-admit", async (e, dir, person, from) => guard(async () => {
+answer("studio:person-admit", async (e, dir, code, from) => guard(async () => {
   const R = await refusal(), C = await licenceClient(), st = readServiceState();
   const project = String(dir == null ? "" : dir), none = "person-lead";
   const refuseFor = (reason) => { const no = R.refuse(licenceSaid(reason)); no.said.why = reason; return no; };
@@ -6663,8 +6676,8 @@ answer("studio:person-admit", async (e, dir, person, from) => guard(async () => 
   const open = await leadReady(R);
   /* In turn with any withdrawal under way (withdrawOwed), so the admission is the later of the two at the service and here. */
   const a = await peopleInTurn(async () => {
-    /* The page names the person by the pseudonym the list gave, and the service admits by it (board 1017: no code). */
-    const got = await C.admitPerson(wire.licenceRequest, open, String(person == null ? "" : person), Date.now());
+    /* The page names the person by pseudonym; the service still admits by the code the list gave, which stays here (board 1017). */
+    const got = await C.admitPerson(wire.licenceRequest, open, codeOfPerson.get(String(code == null ? "" : code)) || "", Date.now());
     if (!got || got.ok !== true) return got;
     const all = readTeamPeople();
     /* The service's admission is the licence's: admitted again, no other team's removal still owes its withdrawal. */
@@ -6673,7 +6686,7 @@ answer("studio:person-admit", async (e, dir, person, from) => guard(async () => 
       if (e && typeof e === "object" && e.withdraw === true) { const kept = Object.assign({}, e); delete kept.withdraw; all[id] = Object.assign({}, all[id], { [got.person]: kept }); }
     }
     const mine = Object.assign({}, all[teamId] || {});
-    mine[got.person] = { via: "admit", at: Date.now() }; /* plant:cr-shell-kept */
+    mine[got.person] = { code: got.admitted, at: Date.now() };
     fs.mkdirSync(path.dirname(teamPeopleAt()), { recursive: true });
     writeWhole(teamPeopleAt(), JSON.stringify(Object.assign(all, { [teamId]: mine }), null, 1) + "\n");
     return got;
@@ -6736,20 +6749,33 @@ answer("studio:person-decline", async (e, dir, ask) => guard(async () => {
   if (!a || a.ok !== true) throw R.refuse(licenceSaid(a && a.reason === "no-seat" ? "person-lead-decline" : a && a.reason));
   return { declined: true };
 }));
-answer("studio:seat-stay", async (e, dir, chosen) => guard(async () => {
+answer("studio:seat-stay", async (e, dir, codes) => guard(async () => {
   const R = await refusal(), C = await licenceClient(), st = readServiceState();
   const project = String(dir == null ? "" : dir);
   if (st.by !== "signin") throw R.refuse(licenceSaid("not-lead"));
   const teamId = await teamIdOf(project);
   if (!teamId) throw R.refuse(licenceSaid("not-lead"));
-  if (!Array.isArray(chosen) || chosen.length > 500) throw R.refuse(licenceSaid("stay-none"));
+  if (!Array.isArray(codes) || codes.length > 500) throw R.refuse(licenceSaid("stay-none"));
   const open = await leadReady(R);
+  const admitted = readTeamPeople()[teamId] || {}, book = readSeatBooks()[teamId];
+  const desks = book && book.desks && typeof book.desks === "object" ? book.desks : {};
   const persons = [], seen = new Set();
-  for (const raw of chosen) {
+  for (const raw of codes) {
     if (typeof raw !== "string") throw R.refuse(licenceSaid("stay-none"));
     const s = raw.trim();
-    /* Each by the pseudonym the list gave (board 1017: no code). */
-    const person = s;
+    let person = /^[0-9a-f]{64}$/.test(s) ? s : peopleByCode.get(s.toUpperCase().replace(/[\s-]+/g, "")) || "";
+    if (!person) {
+      const norm = s.toUpperCase().replace(/[\s-]+/g, "");
+      for (const [pHex, rec] of Object.entries(admitted)) {
+        if (rec && rec.code === norm && /^[0-9a-f]{64}$/.test(pHex)) { person = pHex; break; }
+      }
+    }
+    if (!person) {
+      const norm = s.toUpperCase().replace(/[\s-]+/g, "");
+      for (const d of Object.values(desks)) {
+        if (d && d.code === norm && typeof d.seat === "string" && /^[0-9a-f]{64}$/.test(d.seat)) { person = d.seat; break; }
+      }
+    }
     if (!/^[0-9a-f]{64}$/.test(person)) throw R.refuse(licenceSaid("stay-none"));
     if (!seen.has(person)) { seen.add(person); persons.push(person); }
   }

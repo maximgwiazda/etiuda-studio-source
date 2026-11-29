@@ -821,9 +821,7 @@ async function main() {
       shell: shell.includes("await (await deskSeatLib()).doorLook({ team: t.team, lookAt: Date.now(), people: readTeamPeople, admit: admitOnce,")
         && shell.includes("fresh: (since) => joinedFresh(t.team, since), keep: (people, at) => joinedKept(t.team, people, at),")
         && /answer\("studio:person-confirm"[\s\S]{0,900}joinList = Object\.assign\(\{\}, joinList, \{ at: 0 \}\);/.test(shell)
-        /* MOVED for board 1017 (the code routes go): old the admission counted by a code entry or a Join; new by an entry by pseudonym (via
-           "admit") too, the Join still counted. */
-        && shell.includes("(typeof m[person].code === \"string\" || m[person].via === \"admit\" || m[person].via === \"join\")"),
+        && shell.includes("(typeof m[person].code === \"string\" || m[person].via === \"join\")"),
     };
     return Object.values(parts).every(Boolean) || (console.error("ds22 " + JSON.stringify({ parts, member: member.calls, blank: blank.calls, wait: wait.calls, noList: noList.calls })), false);
   });
