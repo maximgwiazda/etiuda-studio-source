@@ -145,8 +145,11 @@ async function main() {
     const cover = P.S.cover === "team" ? P.teamCoverHtml() : "";
     check(P.S.cover === "team" && P.S.teamWant === "new" && /data-act="do-team-new"/.test(cover) && actsIn(mainHtml()).indexOf("team-start-at") < 0,
       "974c11b two catalogs ask no question about which one starts the team: the cover opens");
-    check(!/Lantern|Beacon|Which catalog/.test(textOf(cover + mainHtml())),
-      "974c11b neither catalog is named");
+    /* Was: "974c11b neither catalog is named", read over the cover and the page behind it. The Overview behind the cover
+       now names each catalog on its own card, which is right; the claim is the cover's: it names neither catalog, and
+       neither the cover nor the page asks which one. */
+    check(!/Lantern|Beacon|Which catalog/.test(textOf(cover)) && !/Which catalog/.test(textOf(mainHtml())),
+      "974c11b the team cover names neither catalog, and nothing asks which catalog");
   });
 
   async function takenOff(id, second) {

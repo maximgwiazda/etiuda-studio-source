@@ -563,7 +563,9 @@ const PLANTS = [
   { mark: "ton-open", leg: "ton8", rel: "ui/app.js", line: "      S.err = null; paint();" },
   { mark: "ton-cover", leg: "ton9", rel: "ui/app.js", line: "        + \"</div>\";" },
   { mark: "ton-pick-stay", leg: "ton14", rel: "ui/app.js", line: "        if (false) await desksLoad(S.teamPickDir);" },
-  { mark: "ton-overview", leg: "ton10", rel: "ui/app.js", line: "      + \"</div>\");" },
+  /* RE-AIMED 2026-11-29: the map's invitation card (noneHtml) is gone with the map; the canvas's empty state offers Make a team on a line of its own.
+     Was: ton10 red on the card's closing line, "      + \"</div>\");". */
+  { mark: "ton-overview", leg: "ton10", rel: "ui/app.js", line: "      const make = \"\";" },
   /* An invitation belongs to the team: the deciding line of each side, changed alone. */
   { mark: "tib-place-shape", leg: "tib1", rel: "shell/main.js", line: "  if (true) return null;" },
   { mark: "tib-desks-folder", leg: "tib1", rel: "shell/main.js", line: "  const facts = await withKept(await thread.call(\"teamFacts\", tp.folder, withHere({ key: await keyFileNow(), invites: await inviteBook()," },
