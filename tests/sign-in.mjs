@@ -131,7 +131,7 @@
  *        all-users, with the variable set for it alone (its statements read, never run)
  *   si53 the preview's line as the product designer placed it: "Preview only." in the ink at 600, the rest at the caption's weight;
  *        on the door in the right panel before the providers' caption, nothing in the left column; in Account at the card's measure
- *   si54 with three or four corner discs the Team screen's panes stand one above the other below 2062px
+ *   si54 with three to six corner discs the Team screen's panes stand one above the other below 2008, 2062, 2116 and 2170px
  *   si55 the preview's press says it once, with an ordinary Back, and nothing stopped: no amber, What happens as before
  * DECISION 27 (Claude alpha's, 08:42; his test: "Remove does what a lead would expect of the word, and nothing happens unseen"):
  *   si56 Remove takes a person out of that team alone while they are in another of this lead's teams, by code or by a desk there,
@@ -2776,18 +2776,21 @@ await leg("si53", async () => {
     + " the left column; in Account before the buttons at the card's full measure, 10 px below: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
 });
 
-/* ---- si54, the Team screen's panes stand one above the other to 2008, 2062 or 2116px where the corner's discs take 186, 240 or 294px ------- */
+/* ---- si54, the Team screen's panes stand one above the other to 2008, 2062, 2116 or 2170px where the corner's discs take 186 to 348px - */
 await leg("si54", async () => {
   const css = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8").replace(/\s+/g, " ");
   /* The gutter is --disc-room: 186, 240 or 294px with three, four or five discs (Import, Publish and New card always stand; Review and the
      backup disc come and go), against the 78px of the one disc the two-pane split at 1900px was measured with: it needs 108, 162 or 216px
      more window, so the panes stay stacked to 2008, 2062 or 2116px. */
-  const stacked = css.indexOf("@media (min-width:1900px) and (max-width:2007.98px){ body:is([data-discs=\"3\"],[data-discs=\"4\"],[data-discs=\"5\"]) .cols.team-cols{grid-template-columns:minmax(0,1fr)} }") >= 0
-    && css.indexOf("@media (min-width:1900px) and (max-width:2061.98px){ body:is([data-discs=\"4\"],[data-discs=\"5\"]) .cols.team-cols{grid-template-columns:minmax(0,1fr)} }") >= 0
-    && css.indexOf("@media (min-width:1900px) and (max-width:2115.98px){ body[data-discs=\"5\"] .cols.team-cols{grid-template-columns:minmax(0,1fr)} }") >= 0;
-  const rooms = ["3", "4", "5"].map((n) => { const m = new RegExp('body\\[data-discs="' + n + '"\\]\\{--disc-room:(\\d+)px\\}').exec(css); return m ? Number(m[1]) : NaN; });
-  const enough = [2008, 2062, 2116].every((w, i) => 1900 + (rooms[i] - 78) <= w);
-  check(stacked && enough, "si54 with three, four or five corner discs the Team screen's panes stand one above the other below 2008, 2062 and 2116px, the 1900px split"
+  /* MOVED (board 1018, G, the editors' host): the editors' one button stands in the corner while an editor is minimised, so the corner
+     holds six discs at most, 348px, and the panes stay stacked to 2170px as well. Was: three, four or five, to 2116px. */
+  const stacked = css.indexOf("@media (min-width:1900px) and (max-width:2007.98px){ body:is([data-discs=\"3\"],[data-discs=\"4\"],[data-discs=\"5\"],[data-discs=\"6\"]) .cols.team-cols{grid-template-columns:minmax(0,1fr)} }") >= 0
+    && css.indexOf("@media (min-width:1900px) and (max-width:2061.98px){ body:is([data-discs=\"4\"],[data-discs=\"5\"],[data-discs=\"6\"]) .cols.team-cols{grid-template-columns:minmax(0,1fr)} }") >= 0
+    && css.indexOf("@media (min-width:1900px) and (max-width:2115.98px){ body:is([data-discs=\"5\"],[data-discs=\"6\"]) .cols.team-cols{grid-template-columns:minmax(0,1fr)} }") >= 0
+    && css.indexOf("@media (min-width:1900px) and (max-width:2169.98px){ body[data-discs=\"6\"] .cols.team-cols{grid-template-columns:minmax(0,1fr)} }") >= 0;
+  const rooms = ["3", "4", "5", "6"].map((n) => { const m = new RegExp('body\\[data-discs="' + n + '"\\]\\{--disc-room:(\\d+)px\\}').exec(css); return m ? Number(m[1]) : NaN; });
+  const enough = [2008, 2062, 2116, 2170].every((w, i) => 1900 + (rooms[i] - 78) <= w);
+  check(stacked && enough, "si54 with three to six corner discs the Team screen's panes stand one above the other below 2008, 2062, 2116 and 2170px, the 1900px split"
     + " being measured with one disc's 78px: stacked=" + stacked + " rooms=" + JSON.stringify(rooms) + " enough=" + enough);
 });
 

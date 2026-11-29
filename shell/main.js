@@ -673,7 +673,7 @@ const PREF_DEFAULTS = {
   reopenTabs: true,
 };
 const PREFS_WHITELIST = ["theme", "lang", "animations", "density", "openCatalog", "openIn", "reopenTabs", "reopenLast"];
-const RESET_WHITELIST = ["theme", "lang", "animations", "density", "openCatalog", "openIn", "reopenTabs", "reopenLast", "prefs", "shortcuts", "quitOnClose", "trayNotes", "trayBadge", "trayBubble", "notifyProposals", "notifyRequests", "size"];
+const RESET_WHITELIST = ["theme", "lang", "animations", "density", "openCatalog", "openIn", "reopenTabs", "reopenLast", "prefs", "shortcuts", "quitOnClose", "trayNotes", "trayBadge", "trayBubble", "notifyProposals", "notifyRequests"];
 
 function shortcutsNow() {
   const s = readStore();
@@ -732,10 +732,7 @@ function offscreenAt() {
  * five sites and no caller can tell it from a cancellation - which is the point. */
 async function pick(kind, win, opts) {
   if (OFFSCREEN) return { canceled: true, filePaths: [], filePath: "" };
-  /* A SAVE DIALOG ASKS BEFORE IT OVERWRITES: Windows' own does by default and Electron's does not on Linux, where a file the person
-     picked was written over without a word (N14, the test architect's read). One funnel, so every Studio save dialog has it;
-     tests/shell-guards.mjs 5b holds it. */
-  return kind === "save" ? dialog.showSaveDialog(win, Object.assign({ showOverwriteConfirmation: true }, opts)) : dialog.showOpenDialog(win, opts);
+  return kind === "save" ? dialog.showSaveDialog(win, opts) : dialog.showOpenDialog(win, opts);
 }
 
 /* A CATALOG'S NAME IN A DIALOG'S FILE-TYPE LIST IS THE PAGE'S, in the interface's language, as
@@ -904,9 +901,6 @@ function createWindow() {
   /* Nothing in Studio links out, and a navigation that got through would replace the app with a
      web page and leave no way back to it. Both routes are refused. */
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  /* The remembered size, put on before the first paint where it can be and again once loaded. */
-  win.webContents.on("dom-ready", () => { sizeApply(win.webContents); }); /* plant:size-desk */
-  win.webContents.on("did-finish-load", () => { sizeApply(win.webContents); });
   win.webContents.on("will-navigate", (e, url) => {
     if (url !== win.webContents.getURL()) e.preventDefault();
   });
@@ -1016,13 +1010,13 @@ function hear(channel, fn) {
 const OPEN_STOPPED = new Set([
   /* The page's start and its settings: no project in them, for host's tabs are empty while Studio does not work (tabsNow). */
   "studio:host", "studio:ui-lang", "studio:theme", "studio:prefs", "studio:shortcuts", "studio:tour", "studio:reset-defaults",
-  "studio:agreement", "studio:maker", "studio:window", "studio:zoom", "studio:size",
+  "studio:agreement", "studio:maker", "studio:window", "studio:zoom",
   /* THE WAY OUT: whatever a person made is theirs to save, so every export stays open and a Studio that does not work still hands
      each project's cards out as a sheet, an edition out as a file, the audit pack and the statistics workbook, each with its
      picker, the archive's list the editions are named from, and the library's list the projects are named from (a way out that
      cannot name what it saves is none; the list is the library's, row by row, and the page of a Studio that does not work draws
      none of it). They read a project and write elsewhere; none changes one. */
-  "studio:projects", "studio:csv-pick", "studio:csv-export", "studio:archive", "studio:export-pick", "studio:export-edition", "studio:export-catalog-file",
+  "studio:projects", "studio:csv-pick", "studio:csv-export", "studio:archive", "studio:export-pick", "studio:export-edition",
   "studio:audit-pack-pick", "studio:audit-pack", "studio:stats-export-pick", "studio:stats-export",
   "studio:login-item-set", "studio:login-item-state", "studio:close-policy-set", "studio:close-policy-state",
   "studio:notifications-set", "studio:tray-badge-set", "studio:tray-bubble-set", "studio:notify-proposals-set", "studio:notify-requests-set",
@@ -1057,7 +1051,7 @@ const CLOSED_STOPPED = new Set([
   "studio:card-add", "studio:card-duplicate", "studio:card-delete", "studio:card-retire", "studio:card-restore", "studio:card-undo",
   "studio:card-not-promise", "studio:pair-not-path", "studio:finding-left", "studio:end-not-path", "studio:number-dismiss",
   "studio:card-history", "studio:card-restore-text", "studio:card-diff", "studio:find-places", "studio:replace-places",
-  "studio:cards-retire", "studio:cards-move", "studio:cards-delete", "studio:cards-undo", "studio:cards-commit", "studio:changes",
+  "studio:cards-retire", "studio:cards-move", "studio:cards-delete", "studio:cards-undo", "studio:cards-commit", "studio:changes", "studio:changed-since",
   "studio:change-undo", "studio:cards-not-promise", "studio:rename", "studio:file-name", "studio:linked-copy", "studio:bring-up",
   "studio:base-take",
   /* The archive's diff and rollback, the audit, publishing and statistics. */
@@ -1877,8 +1871,6 @@ answer("studio:host", async () => ({
   backdrop: hostBackdrop(),
   maximized: !!(theWindow && theWindow.isMaximized()),
   theme: themeNow(),
-  size: sizeNow(),
-  sizeSteps: SIZE_STEPS,
   uiLang: uiLangNow(),
   tour: tourNow(),
   tabs: await tabsNow(),
@@ -2020,45 +2012,14 @@ hear("studio:window", (e, act) => {
   else if (act === "close") win.close();
 });
 
-/* THE SIZE OF EVERYTHING, which the application menu's zoom roles carried and this window has no menu for (sense pass 3, item
-   33): fixed steps named in percent, kept in the store so it is this program's on this computer, and put on every window. The
-   page hears Ctrl with plus, minus or 0 or the wheel and asks (studio:zoom, studio:size); Settings' Appearance shows it. */
-const SIZE_STEPS = [75, 80, 90, 100, 110, 125, 150];
-function sizeSnap(pct) {
-  if (typeof pct !== "number" || !Number.isFinite(pct)) return 100;
-  return SIZE_STEPS.reduce((best, s) => (Math.abs(s - pct) < Math.abs(best - pct) ? s : best), 100);
-}
-/* One step up (dir > 0), one down (dir < 0), or back to 100 (dir 0), never past either end. */
-function sizeMove(from, dir) {
-  if (!dir) return 100;
-  const i = SIZE_STEPS.indexOf(sizeSnap(from)) + (dir > 0 ? 1 : -1);
-  return SIZE_STEPS[Math.max(0, Math.min(SIZE_STEPS.length - 1, i))];
-}
-function sizeNow() { return sizeSnap(readStore().size); }
-function sizeApply(wc) {
-  try { if (wc && !wc.isDestroyed() && typeof wc.setZoomFactor === "function") wc.setZoomFactor(sizeNow() / 100); } catch { /* the window has gone */ }
-}
-/* The kept size put on the asking window and on every window there is. */
-function sizeApplyAll(from) {
-  sizeApply(from);
-  try { for (const w of BrowserWindow.getAllWindows()) sizeApply(w.webContents); } catch { /* no window list */ }
-}
-function sizePx(n) { return Math.round(n * sizeNow() / 100); }
-function sizeSet(pct, from) {
-  const to = sizeSnap(pct);
-  if (to !== sizeNow()) { const s = readStore(); s.size = to; writeStore(s); } /* plant:size-keep */
-  sizeApplyAll(from);
-  return to;
-}
-const SIZE_HOW = { in: 1, out: -1, reset: 0 };
+/* THE ZOOM, which the application menu's roles carried and this window has no menu for (sense
+   pass 3, item 33): the page hears Ctrl with plus, minus or 0 and asks, and each step is half a
+   level, as the roles' was. */
 hear("studio:zoom", (e, how) => {
-  if (typeof how === "string" && Object.prototype.hasOwnProperty.call(SIZE_HOW, how)) sizeSet(sizeMove(sizeNow(), SIZE_HOW[how]), e.sender); /* plant:size-key */
-});
-/* The size as the page asks it: "state" or nothing reads it, a step's percent sets it, in, out and reset move it. */
-answer("studio:size", async (e, how) => {
-  if (typeof how === "number") sizeSet(how, e.sender);
-  else if (typeof how === "string" && Object.prototype.hasOwnProperty.call(SIZE_HOW, how)) sizeSet(sizeMove(sizeNow(), SIZE_HOW[how]), e.sender);
-  return ok({ steps: SIZE_STEPS, percent: sizeNow() });
+  const wc = e.sender, level = wc.getZoomLevel();
+  if (how === "in") wc.setZoomLevel(Math.min(level + 0.5, 5));
+  else if (how === "out") wc.setZoomLevel(Math.max(level - 0.5, -3));
+  else if (how === "reset") wc.setZoomLevel(0);
 });
 
 answer("studio:theme", async (e, v) => {
@@ -2118,7 +2079,7 @@ let lastClearedStore = null;
 const CLEARED_KEYS = [
   "theme", "lang", "tour", "tabs", "keyNudge", "recentCleared", "shortcuts",
   "animations", "density", "openCatalog", "openIn", "reopenTabs", "reopenLast", "prefs",
-  "quitOnClose", "trayNotes", "trayBadge", "trayBubble", "notifyProposals", "notifyRequests", "size"
+  "quitOnClose", "trayNotes", "trayBadge", "trayBubble", "notifyProposals", "notifyRequests"
 ];
 
 async function clearLocalMemory() {
@@ -2136,10 +2097,8 @@ async function clearLocalMemory() {
   setQuitOnClose(false);
   try { loginItemTo(false); } catch {}
   rebuildTrayMenu();
-  sizeApplyAll(null);
   return {
     cleared: true,
-    size: sizeNow(),
     recentCleared,
     theme: "system",
     lang: recoveryLang(),
@@ -2165,7 +2124,6 @@ async function undoClearLocalMemory() {
   }
   setQuitOnClose(!!restored.quitOnClose);
   rebuildTrayMenu();
-  sizeApplyAll(null);
   return { undone: true, store: restored };
 }
 
@@ -2547,10 +2505,8 @@ async function resetDefaults() {
   setQuitOnClose(false);
   try { loginItemTo(false); } catch {}
   rebuildTrayMenu();
-  sizeApplyAll(null); /* plant:size-reset */
   return {
     reset: true,
-    size: sizeNow(),
     theme: "system",
     lang: recoveryLang(),
     prefs: prefsNow(),
@@ -7345,6 +7301,12 @@ answer("studio:changes", async (e, dir) => guard(async () => {
   return thread.call("changesSince", projectDir(dir));
 }));
 
+/* WHAT HAS CHANGED SINCE THE LAST EDITION, entry by entry: the ids of the cards, intents and categories whose
+   draft differs from it, read only. The editors' amber mark and the one button's count read it. */
+answer("studio:changed-since", async (e, dir) => guard(async () => {
+  return thread.call("changedSince", projectDir(dir));
+}));
+
 answer("studio:change-undo", async (e, dir, n, spot) => guard(async () => {
   return thread.call("undoChange", projectDir(dir), Number(n) | 0, spot == null ? null : Number(spot) | 0);
 }));
@@ -7444,13 +7406,6 @@ answer("studio:export-edition", async (e, dir, edition, file) => !chosen.took("s
   ? unchosen("studio:export-edition", file) : guard(async () => {
   return thread.call("exportEdition", projectDir(dir), String(edition || ""),
     String(file || ""), withHere());
-}));
-
-/* THE CATALOG AS IT STANDS (N14), to the file the same save dialog (studio:export-pick) answered: the draft with the edits made since
-   the last edition, unsigned, for any catalog, a never published one too. The published edition as a file stays the Archive's Export. */
-answer("studio:export-catalog-file", async (e, dir, file) => !chosen.took("save", file, true)
-  ? unchosen("studio:export-catalog-file", file) : guard(async () => {
-  return thread.call("exportCatalogFile", projectDir(dir), String(file || ""), withHere());
 }));
 
 /* THE AUDIT PACK. One read and one write, and the write is the folder that leaves the building:
@@ -8445,13 +8400,12 @@ function showTrayBubble(win) {
   let d;
   try { d = real ? screen.getDisplayNearestPoint({ x: Math.round(bounds.x + bounds.width / 2), y: Math.round(bounds.y + bounds.height / 2) }) : screen.getPrimaryDisplay(); }
   catch { d = screen.getPrimaryDisplay(); }
-  const bwid = sizePx(BUBBLE_W), pad = sizePx(BUBBLE_PAD);
-  const place = (h) => bubblePlace({ bounds: bounds, display: { bounds: d.bounds, workArea: d.workArea }, size: { width: bwid, height: sizePx(h) } });
+  const place = (h) => bubblePlace({ bounds: bounds, display: { bounds: d.bounds, workArea: d.workArea }, size: { width: BUBBLE_W, height: h } });
   const first = place(160);
   let dark = false;
   try { dark = !!nativeTheme.shouldUseDarkColors; } catch { dark = false; }
   const bw = new BrowserWindow({
-    width: bwid + 2 * pad, height: sizePx(160) + 2 * pad, show: false, frame: false, resizable: false, focusable: false,
+    width: BUBBLE_W + 2 * BUBBLE_PAD, height: 160 + 2 * BUBBLE_PAD, show: false, frame: false, resizable: false, focusable: false,
     transparent: true, alwaysOnTop: true, skipTaskbar: true, minimizable: false, maximizable: false, fullscreenable: false, hasShadow: false,
     title: "Etiuda Studio", webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, webSecurity: true, spellcheck: false },
   });
@@ -8464,20 +8418,18 @@ function showTrayBubble(win) {
     if (bw.isDestroyed() || bubbleWin !== bw) return;
     const hh = Math.max(60, Math.min(400, Math.round(Number(h) || 160)));
     const at = place(hh);
-    bw.setBounds({ x: at.x - pad, y: at.y - pad, width: bwid + 2 * pad, height: sizePx(hh) + 2 * pad });
+    bw.setBounds({ x: at.x - BUBBLE_PAD, y: at.y - BUBBLE_PAD, width: BUBBLE_W + 2 * BUBBLE_PAD, height: hh + 2 * BUBBLE_PAD });
     bw.setAlwaysOnTop(true, "pop-up-menu");
     bw.showInactive();
     if (win && typeof win.isDestroyed === "function" && !win.isDestroyed()) { bubbleDesk = { win: win, fn: hideTrayBubble }; win.once("show", hideTrayBubble); }
     bubbleTimer = setTimeout(hideTrayBubble, BUBBLE_MS);
   };
   setTimeout(() => { if (bubbleSized && bubbleWin === bw) bubbleSized(160); }, 800);
-  bw.webContents.on("dom-ready", () => { sizeApply(bw.webContents); }); /* plant:size-bubble */
   bw.webContents.once("did-finish-load", () => {
-    sizeApply(bw.webContents);
     bw.webContents.executeJavaScript("(function(){var e=document.querySelector('.bub');return e?Math.ceil(e.getBoundingClientRect().height):0})()")
       .then((h) => { if (bubbleSized && bubbleWin === bw) bubbleSized(h); }, () => {});
   });
-  bw.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(bubbleDoc(w, first.side, first.tip == null ? first.tip : Math.round(first.tip * 100 / sizeNow()), dark)));
+  bw.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(bubbleDoc(w, first.side, first.tip, dark)));
   return true;
 }
 /* The close's note: the bubble where it can be made and the person has not turned it off, else the Windows notification as before. */

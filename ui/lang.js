@@ -1259,6 +1259,35 @@
     "Icon": "Ikona",
     "Colour": "Kolor",
     "Supporting category": "Kategoria wspierająca",
+    /* The intent and category windows. The two heads are the desk's own pairs, checked with
+         grep -o '"Edit intent":"[^"]*"' engine/pinned/src/modules/ui-lang.js; Saving is the desk's too. Create, the fold's head and the
+         foot's two sayings are the copywriter's, of 24 November: the draft is „szkic” wherever Studio names it, and the retry line says
+         who tries again, so nobody presses anything. */
+    "Edit intent": "Edytuj intencję",
+    "Edit category": "Edytuj kategorię",
+    "Create": "Utwórz",
+    "Cards that answer it": "Karty, które na nią odpowiadają",
+    "Saved to the draft": "Zapisano w szkicu",
+    "Saving": "Zapisywanie",
+    "Not saved yet; Studio tries again": "Jeszcze nie zapisano; Studio spróbuje ponownie",
+    /* The editors' host (board 1018, piece G). The head's controls, the button's names and the category arrows are the desk's own
+       pairs, checked with grep -o '"Minimise this editor":"[^"]*"' engine/pinned/src/modules/ui-lang.js and the same for each.
+       The intent arrows, the amber dot's name and the Undo bar's two lines are the copywriter's, of 24 November. A window's head
+       says Changed of one intent, category or card, all three feminine in Polish, so it is "Changed ##card", „Zmieniona”; the
+       list's chip keeps the plural. */
+    "Minimise this editor": "Zminimalizuj ten edytor",
+    "Close this screen": "Zamknij ten ekran",
+    "Bring back the minimised editor": "Przywróć zminimalizowany edytor",
+    "Choose a minimised editor": "Wybierz zminimalizowany edytor",
+    "Its unsaved changes are kept": "Jego niezapisane zmiany są zachowane",
+    "Unsaved changes in them are kept": "Niezapisane zmiany w nich są zachowane",
+    "Previous category": "Poprzednia kategoria",
+    "Next category": "Następna kategoria",
+    "Previous intent": "Poprzednia intencja",
+    "Next intent": "Następna intencja",
+    "Not created yet": "Jeszcze nie utworzono",
+    "Editor closed": "Edytor zamknięty",
+    "Editors closed": "Edytory zamknięte",
     /* A card's own flags, address and language (board 1018, piece B): the desk's own pairs, checked the same way. */
     "{PAX} as first name only": "{PAX} jako samo imię",
     "{PAX} in the vocative": "{PAX} w wołaczu",
@@ -1278,13 +1307,6 @@
     /* An icon or a colour left to the look a desk works out; the copywriter's, the same brief. */
     "Automatic": "Automatycznie",
     "Export": "Eksportuj",
-    /* N14, a catalog's menu: the row, the dialog's title where the file holds edits the team has not received, and the line after the export,
-       which says what was written. Placeholders for the copywriter. */
-    "Export as a catalog file": "Eksportuj jako plik katalogu",
-    "Export: the file holds edits the team has not received yet": "Eksport: plik zawiera zmiany, których zespół jeszcze nie dostał",
-    "Saved the catalog as it stands, which has not been published, to {FILE}.": "Zapisano katalog w obecnym stanie, który nie był jeszcze opublikowany, w pliku {FILE}.",
-    "Saved the catalog as it stands, with the edits made since edition {EDITION} (rev {REV}), to {FILE}.": "Zapisano katalog w obecnym stanie, ze zmianami od wydania {EDITION} (wer. {REV}), w pliku {FILE}.",
-    "Saved the catalog, as in edition {EDITION} (rev {REV}), to {FILE}.": "Zapisano katalog w stanie z wydania {EDITION} (wer. {REV}) w pliku {FILE}.",
     /* The name of the file type in the export and upgrade dialogs' lists, which the shell wrote
        in English until the page passed it (survey finding 26); the engine's own pair, the name
        its desk gives the same list:
@@ -1521,11 +1543,6 @@
     "Reopen the last catalogs": "Przywracaj ostatnio otwarte katalogi",
     "Their tabs come back as they were.": "Ich zakładki wracają w tym samym układzie.",
     "Animations": "Animacje",
-    "Size": "Rozmiar",
-    "The size of everything in Etiuda Studio. Ctrl with the mouse wheel, or Ctrl with + and -, changes it anywhere; Ctrl with 0 puts it back.":
-      "Rozmiar wszystkiego w programie Etiuda Studio. Ctrl z kółkiem myszy albo Ctrl z + i - zmienia go w każdym miejscu; Ctrl z 0 przywraca.",
-    "Ctrl+0 puts it back": "Ctrl+0 przywraca",
-    "Reset": "Przywróć",
     "The publish map, the opening and the turning mark. Off when the system asks for reduced motion.":
       "Mapa publikacji, otwarcie i obracający się znak. Wyłączone, gdy system prosi o ograniczenie ruchu.",
     "Density": "Gęstość",
@@ -1858,8 +1875,8 @@
       + " i łącznik",
     "a category needs a name in {LANG}, the primary language this catalog declares":
       "kategoria musi mieć nazwę w języku głównym katalogu ({LANG})",
-    "an intent needs a name in {LANG}, the primary language this catalog declares":
-      "intencja musi mieć nazwę w języku głównym katalogu ({LANG})",
+    "an intent needs a clause in {LANG}, the primary language this catalog declares":
+      "intencja musi mieć frazę w języku głównym katalogu ({LANG})",
     "a card needs a title in {LANG}, the primary language this catalog declares":
       "karta musi mieć tytuł w języku głównym katalogu ({LANG})",
     /* On screen the wizard's own field is what a person uses, so both languages name it; the

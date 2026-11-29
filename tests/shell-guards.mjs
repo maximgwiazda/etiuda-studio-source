@@ -136,7 +136,7 @@ const UI = path.join(ROOT, "ui", "index.html");
 const require = createRequire(import.meta.url);
 /* Off in a merge's area run, which runs no planted fault: 4h, the one plant here, is then not run. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = PLANTS_OFF ? 211 - 6 + 1 : 240 - 6 + 2; /* 5b, and with plants 5c (N14: showOverwriteConfirmation). 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added */
+const EXPECTED = PLANTS_OFF ? 211 - 6 : 240 - 6; /* 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added */
 let LR_PROBE = null; /* 21b probe of the refused licence file name, kept for 22h10 */
 const REG_TOOL = "C:\\Windows\\System32\\reg.exe";
 const REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
@@ -198,7 +198,7 @@ async function loadShell(name, o) {
      statistics and proposals (night decision 16; sign-in.mjs si77 and licence-studio ls16a hold that state). */
   if (opts.signedIn) fs.writeFileSync(path.join(ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft" }));
   const seated = opts.works === "own" ? {} : await seatEnv(ud, opts.works === undefined ? true : opts.works, opts.env);
-  const got = { handlers: {}, heard: {}, windows: [], boxes: [], calls: [], opened: [], trashed: [], held: [], said: [], dialogs: [], saves: [],
+  const got = { handlers: {}, heard: {}, windows: [], boxes: [], calls: [], opened: [], trashed: [], held: [], said: [], dialogs: [],
                switched: [], removed: [], spell: [], menus: [], sent: [], children: [], logged: [], clipboard: [], js: [] };
   /* `main` loads a copy of the shell from elsewhere (section 6); `switches` are on its command line. */
   const main = opts.main || MAIN, ui = path.join(path.dirname(main), "..", "ui", "index.html");
@@ -254,7 +254,7 @@ async function loadShell(name, o) {
     dialog: {
       showMessageBox: (w, box) => { got.boxes.push(box); return Promise.resolve({ response: answers.shift() }); },
       showOpenDialog: (w, o) => { got.dialogs.push(o); return Promise.resolve(picks.shift() || { canceled: true, filePaths: [] }); },
-      showSaveDialog: (w, o) => { got.dialogs.push(o); got.saves.push(o); return Promise.resolve(picks.shift() || { canceled: true, filePath: "" }); },
+      showSaveDialog: (w, o) => { got.dialogs.push(o); return Promise.resolve(picks.shift() || { canceled: true, filePath: "" }); },
     },
     nativeTheme: { themeSource: "system" },
     /* A tray, for the legs that close to it (opts.tray); without it the shell finds none and a close is not held. */
@@ -2238,52 +2238,6 @@ async function main() {
       "5a every word in the " + s.dialogs.length + " dialogs the shell opens, one per pick( site of "
       + sites + ", pressed through the preload's " + JSON.stringify(pressed) + ", is one the page"
       + " handed over" + (own.length ? "; the shell's own: " + JSON.stringify(own) : ""));
-  }
-
-  /* ---- 5b. EVERY SAVE DIALOG ASKS BEFORE IT OVERWRITES (N14, the test architect's read). Windows' native save dialog asks by
-     default and Electron's does not elsewhere, so a Linux Studio wrote over a file it was pointed at without a word. pick() is the one
-     funnel, so the same pressing as 5a reaches every save dialog, and each must carry showOverwriteConfirmation: true; the copy with
-     the option taken out is the control that proves the check has teeth. */
-  {
-    const mainText = fs.readFileSync(MAIN, "utf8");
-    const press = async (main, tag) => {
-      const s = await loadShell("overwrite" + tag, { main, env: { STUDIO_TEST_ROOT: "", STUDIO_TEST_FILE: "", STUDIO_TEST_V1: "",
-        STUDIO_TEST_SAVE: "", STUDIO_TEST_PACK: "" } });
-      const chans = mainText.split(/\nanswer\(/).slice(1).filter(b => /await pick\("save"/.test(b)).map(b => (/^"([^"]+)"/.exec(b) || [])[1]);
-      let bridge = null;
-      const stub = { contextBridge: { exposeInMainWorld: (k, api) => { bridge = api; } },
-                     ipcRenderer: { invoke: (ch, ...a) => s.ask(ch, ...a), send() {}, on() {} } };
-      const load = Module._load;
-      Module._load = function (req) { return req === "electron" ? stub : load.apply(this, arguments); };
-      try { delete require.cache[PRELOAD]; require(PRELOAD); } finally { Module._load = load; }
-      for (const m of fs.readFileSync(PRELOAD, "utf8").matchAll(/(\w+):\s*\(([^)]*)\)\s*=>\s*ipcRenderer\.invoke\("([^"]+)"/g)) {
-        if (chans.indexOf(m[3]) < 0 || !bridge || typeof bridge[m[1]] !== "function") continue;
-        const takes = m[2].split(",").map(x => x.trim()).filter(Boolean).length;
-        await bridge[m[1]](...Array.from({ length: takes }, () => "[page word]"));
-      }
-      s.done();
-      return { saves: s.saves, chans };
-    };
-    const ok = (r) => r.saves.length >= 3 && r.saves.length === r.chans.length && r.saves.every(o => o && o.showOverwriteConfirmation === true);
-    const real = await press(MAIN, "");
-    check(ok(real), "5b every one of the " + real.saves.length + " save dialogs (one per await pick(\"save\" site of " + real.chans.length
-      + ") asks before it overwrites: showOverwriteConfirmation is true on " + real.saves.filter(o => o && o.showOverwriteConfirmation === true).length);
-    if (PLANTS_OFF) console.log("  NOT RUN 5c, the shell with the option taken out of a copy turns 5b red (ETIUDA_PLANTS=off)");
-    else {
-      const copy = path.join(SCRATCH, "overwrite-plant"), copyMain = path.join(copy, "shell", "main.js");
-      for (const d of ["shell", "src", "ui", "engine/pinned/shell"]) fs.cpSync(path.join(ROOT, d), path.join(copy, d), { recursive: true });
-      fs.copyFileSync(path.join(ROOT, "package.json"), path.join(copy, "package.json"));
-      const from = "dialog.showSaveDialog(win, Object.assign({ showOverwriteConfirmation: true }, opts))";
-      const text = fs.readFileSync(copyMain, "utf8");
-      let red = false, said = "the anchor did not match once";
-      if (text.split(from).length === 2) {
-        fs.writeFileSync(copyMain, text.replace(from, () => "dialog.showSaveDialog(win, opts)"));
-        standGateOpen(copyMain);
-        red = !ok(await press(copyMain, "-plant"));
-        said = red ? "red" : "DID NOT BITE";
-      }
-      check(red, "5c PLANT: pick() without showOverwriteConfirmation, in a copy of the shell, turns 5b red: " + said);
-    }
   }
 
   /* ---- 6. AN INSTALLED STUDIO TAKES NO DEBUGGING SWITCH AND NO VARIABLE THAT POINTS IT ELSEWHERE

@@ -71,7 +71,7 @@ import { findingKey, cardHash, findingsLeftOf, withoutLeft, withLeft } from "./f
 import { writeWhole, renamePatiently, OWNER_ONLY } from "./whole-write.cjs";
 import { cloudOf, onSystemDisk } from "./where.cjs";
 import {
-  publishFull, catalogAsItStands, signedEarlier, carryEdition, readProject, editionsIn, archivedCatalog, lintOf, awaitingOf, stampEdition, editionRules,
+  publishFull, signedEarlier, carryEdition, readProject, editionsIn, archivedCatalog, lintOf, awaitingOf, stampEdition, editionRules,
   viewInput,
   json, primaryOf, fileSlug, suggestFileName, fixedName, projectName, holdsId, EMPTY_SLUG_REFUSAL,
   DEVICE_NAME,
@@ -2429,24 +2429,6 @@ function exportEdition(dir, edition, to, o) {
   return { file: at, from, bytes: fs.statSync(at).size };
 }
 
-/** THE CATALOG AS IT STANDS, written where the person chose (N14): the draft with the edits made since the last edition, a catalog never
- *  published too, unsigned, as src/publish.mjs catalogAsItStands builds it from the steps an edition is. Nothing is archived, no rev is
- *  counted and the project is not touched. The refusals are exportEdition's: a file to write that is not the project's own, and never
- *  into the folder this project publishes to sealed, where a plain copy would be read by anyone. */
-async function exportCatalogFile(dir, to, o) {
-  const home = path.resolve(dir);
-  const at = path.resolve(String(to || ""));
-  if (!String(to || "") || at === path.join(home, PROJECT_FILE) || at === path.join(home, DRAFT_FILE))
-    throw refuse("an export needs a file to write, and not the archived copy itself");
-  const found = projectAt(home), folder = found && found.project.sealedTeam && folderHere(found.project, o);
-  if (folder && insideOf(folder, [at]))
-    throw refuse("{FOLDER} is where this catalog publishes sealed, and a plain copy there would be read by anyone;"
-      + " nothing was written.", { FOLDER: path.resolve(folder) });
-  const made = await catalogAsItStands(home);
-  writeWhole(at, made.text);
-  return { file: at, bytes: Buffer.byteLength(made.text), base: made.base };
-}
-
 /* ---- a whole edition taken back into the draft (the outside review of 2026-10-21, its item 1) ----
  *
  * THE ROLLBACK GOES FORWARD. An export hands a desk an earlier file, which a desk that already holds a later rev
@@ -2623,7 +2605,7 @@ function textFor(draft, kind, text, was) {
      since it was written. */
   if (!out[primary]) throw refuse(kind === "shelf"
     ? "a category needs a name in {LANG}, the primary language this catalog declares"
-    : "an intent needs a name in {LANG}, the primary language this catalog declares",
+    : "an intent needs a clause in {LANG}, the primary language this catalog declares",
     { LANG: primary });
   return out;
 }
@@ -5178,6 +5160,12 @@ async function publishPlan(dir, opts) {
   };
 }
 
+/* ONE CARD AGAINST ITS EDITION, the strip's rule and the door's (changedSince) alike, so the Publishing strip, the Changes list and the
+   amber mark in an editor cannot disagree: "n" new since (or before any edition), "c" changed (by the engine's canonical form, a date
+   left out), "u" as it was, "r" live in the edition and retired or gone here, null where it is retired on both sides. */
+const liveCard = (c) => !!c && !c.retired;
+const cardKind = (c, w, base, same) => (!liveCard(c) ? (liveCard(w) ? "r" : null) : !base || !liveCard(w) ? "n" : same(w, c) ? "u" : "c"); /* plant:cds-card-same */
+
 /* THE PRESS'S STRIP (the Publishing window, decisions 2026-10-07 00:49): every card by its category in the draft's order,
    read against the last edition as changesSince reads it: "n" new since, "c" changed, "u" as it was, "r" live there and
    retired or gone here. A card retired on both sides is not drawn; before a first edition every live card is "n". */
@@ -5187,7 +5175,6 @@ async function stripFor(home, draft) {
   const eds = editionsIn(home);
   let base = null;
   if (eds.length) { try { base = archivedCatalog(home, eds[eds.length - 1]); } catch { base = null; } }
-  const live = (c) => !!c && !c.retired;
   const shelves = (cat) => ((cat && cat.tags) || []).filter(t => t && t.kind === "shelf");
   const was = new Map(((base && base.cards) || []).filter(c => c && c.id).map(c => [c.id, c]));
   const groups = new Map();
@@ -5205,11 +5192,59 @@ async function stripFor(home, draft) {
     if (!c || !c.id) return;
     ids.add(c.id);
     const w = was.get(c.id);
-    const k = !live(c) ? (live(w) ? "r" : null) : !base || !live(w) ? "n" : same(w, c) ? "u" : "c";
+    const k = cardKind(c, w, base, same);
     if (k) into(c.shelf, k, draft);
   });
-  was.forEach((w, id) => { if (!ids.has(id) && live(w)) into(w.shelf, "r", base); });
+  was.forEach((w, id) => { if (!ids.has(id) && liveCard(w)) into(w.shelf, "r", base); });
   return { first: !base, groups: Array.from(groups.values()).filter(g => g.cards.length) };
+}
+
+/* WHAT HAS CHANGED SINCE THE LAST PUBLISHED EDITION, ENTRY BY ENTRY (the read door). The card,
+ * intent and category editors are windows in the desk's own stack, and Studio keeps saving a draft as it is typed, so the amber
+ * mark in an editor and the count on the one button mean "changed since the last published revision", not "unsaved". Nothing gave that
+ * per entry: the strip answers it for cards behind publishPlan, and the Changes list counts. This is the one read of it, by the strip's
+ * own rule for a card (cardKind) and the same comparator for a tag: the engine's canonical form of the entry in the draft against the
+ * entry of the same id in the last archived edition, a date left out (src/dated.mjs), so a publish's own dating is no change.
+ *
+ * THE ANSWER names only what differs, as {id, k}: "n" new since, "c" changed, "r" live in the edition and gone from the draft (a card
+ * retired or deleted, an intent or a category deleted). Before a first edition every entry is "n" (the strip's `first`). `counts` is
+ * the three kinds' totals, n plus c being what the Publishing strip counts as new and changed, plus the tags. THE ORDER OF THE INTENTS
+ * AND OF THE CATEGORIES IS NOT PER ENTRY: a move swaps two slots and changes no entry, so it shows only in the Changes list's line for
+ * the tags (the runtime links an intent by position, so that line stays the place it is read). */
+async function changedSince(dir) {
+  const home = path.resolve(dir);
+  const found = projectAt(home);
+  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
+  const draft = readOrRefuse(path.join(home, found.draftName));
+  const F = await Engine.format();
+  const same = sameOf(F);
+  const eds = editionsIn(home);
+  let base = null; /* plant:cds-first */
+  if (eds.length) { try { base = archivedCatalog(home, eds[eds.length - 1]); } catch { base = null; } }
+  const out = { dir: home, first: !base, edition: base ? eds[eds.length - 1] : "", cards: [], intents: [], categories: [], counts: { n: 0, c: 0, r: 0 } };
+  const put = (list, id, k) => { list.push({ id, k }); out.counts[k]++; };
+  const was = new Map(((base && base.cards) || []).filter(c => c && c.id).map(c => [c.id, c]));
+  const ids = new Set();
+  (draft.cards || []).forEach(c => {
+    if (!c || !c.id) return;
+    ids.add(c.id);
+    const k = cardKind(c, was.get(c.id), base, same);
+    if (k && k !== "u") put(out.cards, c.id, k);
+  });
+  was.forEach((w, id) => { if (!ids.has(id) && liveCard(w)) put(out.cards, id, "r"); }); /* plant:cds-gone-card */
+  const wasTags = new Map(((base && base.tags) || []).filter(t => t && t.id).map(t => [t.id, t]));
+  const ours = (t) => !!t && (t.kind === "shelf" || t.kind === "request");
+  const listOf = (t) => (t.kind === "request" ? out.intents : out.categories);
+  const tids = new Set();
+  (draft.tags || []).forEach(t => {
+    if (!ours(t) || !t.id) return;
+    tids.add(t.id);
+    const w = wasTags.get(t.id);
+    const k = !w ? "n" : same(w, t) ? "u" : "c"; /* plant:cds-tag-same */
+    if (k !== "u") put(listOf(t), t.id, k);
+  });
+  wasTags.forEach((w, id) => { if (!tids.has(id) && ours(w)) put(listOf(w), id, "r"); }); /* plant:cds-gone-tag */
+  return out;
 }
 
 /** The screen's Publish. One call into src/publish.mjs with the project folder, which is what
@@ -6662,11 +6697,11 @@ export { listProjects, openProject, newProject, discardUntouched, saveCard, setP
          marksShown, INBOX, DECIDED, proposalName,
          addTag, renameTag, saveTag, moveTag, deleteTag, cardsUsing,
          addCard, duplicateCard, deleteCard, undoDelete, retireCard, restoreCard,
-         findPlaces, replacePlaces, retireCards, moveCards, deleteCards, undoBulk, exportCards, commitCards, dismissMany, changesCount, changesSince, undoChange,
+         findPlaces, replacePlaces, retireCards, moveCards, deleteCards, undoBulk, exportCards, commitCards, dismissMany, changesCount, changesSince, changedSince, undoChange,
          sheetPlan, sheetLand,
          cardHistory, restoreText, diffCardEditions,
          upgradePlan, upgradeLand, saveFacts, saveVariables,
-         archiveTimeline, diffEditions, exportEdition, exportCatalogFile, restoreEdition, renameProject, changeFileName,
+         archiveTimeline, diffEditions, exportEdition, restoreEdition, renameProject, changeFileName,
          addLang, moveLang, removeLang, setCommentLang, langState, langUses,
          builtLangs, agreementText, MIN_ENGINE,
          auditEdition, exportAuditPack,
