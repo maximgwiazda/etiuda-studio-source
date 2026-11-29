@@ -123,9 +123,7 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   /* the keyboard shortcuts registry (board 965, S4, tests/keyboard-shortcuts.mjs) */
   "StudioKeys",
   /* two findings of the mended window legs (tests/windowleg-finds.mjs) */
-  "stkCardHtml", "sxKeysRows",
-  /* the intent and category windows' bodies (tests/tag-window.mjs) */
-  "tagWinParts", "tagWinNew", "tagWinOpen", "tagWinLang", "tagWinSaveWord", "tagWinPaint", "tagWinCreate", "tagCoverHtml", "winLangTabs", "TAG_HINT"];
+  "stkCardHtml", "sxKeysRows"];
 
 export function loadPage({ api, uiLang, source, vars } = {}) {
   let app = source != null ? source : fs.readFileSync(path.join(ROOT, "ui", "app.js"), "utf8");
@@ -180,7 +178,7 @@ export function loadPage({ api, uiLang, source, vars } = {}) {
   sandbox.window = sandbox;
   sandbox.self = sandbox;
   vm.createContext(sandbox);
-  for (const f of ["lang.js", "icons.js", "strength.js", "opening.js", "keys.js", "editor-stack.js"])
+  for (const f of ["lang.js", "icons.js", "strength.js", "opening.js", "keys.js"])
     vm.runInContext(fs.readFileSync(path.join(ROOT, "ui", f), "utf8"), sandbox, { filename: f });
   if (uiLang) sandbox.STUDIO_T.force(uiLang);
   vm.runInContext(app, sandbox, { filename: "ui/app.js (stand-in copy)" });
