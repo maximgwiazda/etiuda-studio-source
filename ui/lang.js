@@ -1514,6 +1514,11 @@
     "Reopen the last catalogs": "Przywracaj ostatnio otwarte katalogi",
     "Their tabs come back as they were.": "Ich zakładki wracają w tym samym układzie.",
     "Animations": "Animacje",
+    "Size": "Rozmiar",
+    "The size of everything in Etiuda Studio. Ctrl with the mouse wheel, or Ctrl with + and -, changes it anywhere; Ctrl with 0 puts it back.":
+      "Rozmiar wszystkiego w programie Etiuda Studio. Ctrl z kółkiem myszy albo Ctrl z + i - zmienia go w każdym miejscu; Ctrl z 0 przywraca.",
+    "Ctrl+0 puts it back": "Ctrl+0 przywraca",
+    "Reset": "Przywróć",
     "The publish map, the opening and the turning mark. Off when the system asks for reduced motion.":
       "Mapa publikacji, otwarcie i obracający się znak. Wyłączone, gdy system prosi o ograniczenie ruchu.",
     "Density": "Gęstość",
@@ -2749,8 +2754,6 @@
     "This team holds no catalog.": "Ten zespół nie ma żadnego katalogu.",
     "The catalog is off the team, and it publishes nowhere until it is given a team.": "Katalog jest już odłączony od zespołu i nie będzie nigdzie publikowany, dopóki nie otrzyma zespołu.",
     "This catalog is on no team, so it publishes nowhere yet. Put it on a team, or make one first.": "Ten katalog nie należy do żadnego zespołu, więc nigdzie jeszcze nie jest publikowany. Dodaj go do zespołu albo najpierw utwórz zespół.",
-    /* The publishing refusal opens with its outcome, as Studio's refusals do (the copywriter, 2026-11-29); the page's own line above keeps the state's wording. */
-    "Nothing was published: this catalog is on no team yet. Put it on a team, or make a team first.": "Nic nie opublikowano: ten katalog nie należy jeszcze do żadnego zespołu. Wystarczy dodać go do zespołu albo najpierw utworzyć zespół.",
     "Move {CATALOG} to another team": "Przeniesienie katalogu {CATALOG} do innego zespołu",
     "Teammates on {FROM} working in this catalog now, each keeping the edition it has: {N}.": "Członkowie zespołu {FROM}, którzy teraz pracują w tym katalogu i zachowają swoje wydanie: {N}.",
     "Teammates on {FROM} with changes to it waiting in review, which are withdrawn once it leaves: {N}.": "Członkowie zespołu {FROM} ze zmianami czekającymi na przegląd, które zostaną wycofane, gdy katalog odejdzie: {N}.",
@@ -3986,6 +3989,7 @@
     "All catalogs in the Library: {N}": "Wszystkie katalogi w Bibliotece: {N}",
     "Every catalog this Studio holds.": "Wszystkie katalogi tego Studia.",
     "With changes to publish": "Ze zmianami do publikacji",
+    "More for {NAME}": "Więcej dla katalogu {NAME}",
     "Draft": "Szkic",
     "as published": "bez zmian",
     "edits not published: {N}": "nieopublikowane edycje: {N}",
