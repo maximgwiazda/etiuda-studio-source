@@ -408,7 +408,7 @@ async function stateCases(helper, page, theme) {
       const n = sh.inBox[0];
       out.states[st] += n;
       if (n) out.at.push(c.sig + " " + st + " " + n);
-      if (st === "hover" && process.env.DOTS_HUG_HOVERSHOT && c.sig.indexOf("button.lw-rc.more") === 0 && !stateCases.shot[theme]) {
+      if (st === "hover" && process.env.DOTS_HUG_HOVERSHOT && c.sig.indexOf("a.cv.shut.more") === 0 && !stateCases.shot[theme]) {
         stateCases.shot[theme] = 1;
         await page.screenshot({ path: process.env.DOTS_HUG_HOVERSHOT + "-" + theme + ".png", clip: { x: Math.max(0, c.x - 24), y: Math.max(0, c.y - 24), width: Math.min(c.w + 48, 560), height: c.h + 48 } });
       }

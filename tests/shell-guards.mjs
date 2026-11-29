@@ -72,11 +72,10 @@
  *   16 the card-add channel carries a new card's reply shape as a fifth string, alts included, "" where the page
  *      names none, and never an object, beside the four strings it always carried; the preload passes the five through
  *      (the New card cover, E2)
- *   17 no planted sample: a harness's own folder has no project after a first start, nothing in src/, shell/ or ui/ exports
- *      a catalog builder for planting; the sample is no press and no channel but an ordinary catalog landed once (: the first list of an empty catalogs folder lands the fetched engine sample as one catalog holding the
- *      file's cards and keeps a flag (17b), a copy removed is never made again, at the next look or the next start (17c),
- *      and a folder that holds a catalog gets none (17d); a planted starter is caught by both the builder scan and the
- *      non-empty folder (17p), and the flag taken out is caught by 17c (17q)
+ *   17 no planted sample: a fresh profile has no project after a first start, nothing in src/, shell/ or ui/ exports
+ *      a catalog builder for planting, and the fetched engine sample opens through studio:sample-pick -> studio:v1-plan ->
+ *      studio:v1-land into a project holding the file's cards (pressed twice makes a second project); a planted starter
+ *      is caught by both the builder scan and the non-empty folder (17p)
  *   18 invitations and auto-admit (board 885, S2): the page never gets an invitation's secret or its blob, which goes to the
  *      clipboard from the shell and is sealed in teams.json, and each live invitation's check code is the desk's own; the
  *      watch looks every five minutes and on focus, reads nothing in a folder that has not changed, lets a request that
@@ -137,7 +136,7 @@ const UI = path.join(ROOT, "ui", "index.html");
 const require = createRequire(import.meta.url);
 /* Off in a merge's area run, which runs no planted fault: 4h, the one plant here, is then not run. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = PLANTS_OFF ? 211 - 6 + 5 : 240 - 6 + 8; /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added */
+const EXPECTED = PLANTS_OFF ? 211 - 6 + 1 : 240 - 6 + 2; /* 5b, and with plants 5c (N14: showOverwriteConfirmation). 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added */
 let LR_PROBE = null; /* 21b probe of the refused licence file name, kept for 22h10 */
 const REG_TOOL = "C:\\Windows\\System32\\reg.exe";
 const REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
@@ -3108,7 +3107,6 @@ async function main() {
       thread: (verb, ...a) => typeof Studio[verb] === "function" ? Studio[verb](...a) : Promise.resolve({ verb }),
     });
     let st17 = {}, listed17 = null, builderHits = [];
-    let seedRun = null; /* made in the try below, used by the plant after it (17q) */
     try {
       builderHits = scanCatalogBuilders(ROOT);
       st17 = fs.existsSync(storeOf("sample-first-start")) ? readJson(storeOf("sample-first-start")) : {};
@@ -3122,61 +3120,45 @@ async function main() {
         + JSON.stringify({ builderHits, rootEntries: fs.readdirSync(root17), storeKeys: Object.keys(st17),
           listedProjects: listed17 && listed17.projects && listed17.projects.length, hasSampleProp: !!(listed17 && "sample" in listed17) }));
 
-      /* Was: 17b the fetched sample opens through the press's road (studio:sample-pick -> studio:v1-plan -> studio:v1-land) into a project holding
-         the file's cards, leaving the fetched file unchanged, and no remove channel; 17c pressed twice, the road makes a second project.
-         The press and its channel are gone: the same file now lands once by itself, through the upgrade's own landing. */
-      const sampleAt = Engine.sampleCatalog();
-      const wantCards = readCatalogDocument(sampleAt).cards.length;
-      const shaOf = (f) => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
-      const beforeSampleSha = shaOf(sampleAt);
-      /* One shell over a folder it may seed (STUDIO_TEST_SEED), listed once; `remove` takes what it landed away and looks again, then starts a
-         second shell over the same profile and looks a third time. */
-      seedRun = async (name, o) => {
-        const opt = o || {};
-        const root = path.join(SCRATCH, name + "-root");
-        if (!opt.absent) fs.mkdirSync(root, { recursive: true });
-        if (opt.before) await opt.before(root);
-        /* `chosen`: the person named this folder themselves, which the store keeps as `root` */
-        const load = () => loadShell(name, { main: opt.main, store: opt.chosen ? { root } : undefined, env: { STUDIO_PROJECTS: root, STUDIO_TEST_SEED: "1" },
-          thread: (verb, ...a) => typeof Studio[verb] === "function" ? Studio[verb](...a) : Promise.resolve({ verb }) });
-        const out = {};
-        const sh = await load();
-        try {
-          const first = await sh.ask("studio:projects");
-          out.first = ((first && first.projects) || []).map((p) => [p.name, p.counts.cards]);
-          out.flag = fs.existsSync(storeOf(name)) ? !!readJson(storeOf(name)).sampleSeeded : false;
-          out.entries = fs.existsSync(root) ? fs.readdirSync(root) : null;
-          out.samplePick = !!sh.handlers["studio:sample-pick"];
-          if (opt.remove) for (const p of first.projects) fs.rmSync(p.dir, { recursive: true, force: true });
-          out.second = (((await sh.ask("studio:projects")) || {}).projects || []).length;
-        } finally { sh.done(); }
-        if (opt.remove) {
-          const again = await load();
-          try { out.third = (((await again.ask("studio:projects")) || {}).projects || []).length; } finally { again.done(); }
+      let sampleAt = "", wantCards = -1, beforeSampleSha = "";
+      try {
+        sampleAt = typeof Engine.sampleCatalog === "function" ? Engine.sampleCatalog() : "";
+        if (sampleAt && fs.existsSync(sampleAt)) {
+          wantCards = readCatalogDocument(sampleAt).cards.length;
+          beforeSampleSha = crypto.createHash("sha256").update(fs.readFileSync(sampleAt)).digest("hex");
         }
-        return out;
-      };
-      const r17 = await seedRun("sample-seed-first", { remove: true });
-      check(r17.first.length === 1 && r17.first[0][0] === "Sample catalog" && r17.first[0][1] === wantCards && r17.flag === true
-            && !r17.samplePick && beforeSampleSha === shaOf(sampleAt),
-        "17b the first list of an empty catalogs folder lands the fetched sample once as one ordinary catalog holding the file's cards ("
-        + wantCards + "), keeps the flag, has no sample channel, and leaves the fetched file unchanged: " + JSON.stringify(r17));
-      check(r17.second === 0 && r17.third === 0,
-        "17c a copy the person removed is not made again, at the next look or at the next start of Studio over the same profile: "
-        + JSON.stringify({ second: r17.second, third: r17.third }));
-      const r17d = await seedRun("sample-seed-had", { before: async (root) => { await Studio.newProject(root, "Own work", [{ code: "en", label: "EN" }]); } });
-      check(r17d.first.length === 1 && r17d.first[0][0] === "Own work" && r17d.flag === true,
-        "17d a catalogs folder that already holds a catalog is given no sample, and the flag is kept all the same: " + JSON.stringify(r17d));
-      /* 17e to 17g: only Studio's own folder, empty or not there yet, is ever seeded */
-      const r17e = await seedRun("sample-seed-chosen", { chosen: true });
-      check(r17e.first.length === 0 && r17e.entries.length === 0 && r17e.flag === true,
-        "17e a folder the person chose (kept in the store as root) is never given the sample, though it is empty, and the flag is kept: " + JSON.stringify(r17e));
-      const r17f = await seedRun("sample-seed-files", { before: async (root) => { fs.writeFileSync(path.join(root, "notes.txt"), "a lead's own file", "utf8"); } });
-      check(r17f.first.length === 0 && r17f.entries.join() === "notes.txt" && r17f.flag === true,
-        "17f a catalogs folder holding another file is left exactly as it was, with no sample, and the flag is kept: " + JSON.stringify(r17f));
-      const r17g = await seedRun("sample-seed-absent", { absent: true });
-      check(r17g.first.length === 1 && r17g.first[0][1] === wantCards && r17g.flag === true,
-        "17g Studio's own folder that is not there yet is made for the sample on the first list: " + JSON.stringify(r17g));
+      } catch (e) { sampleAt = ""; }
+
+      const unchosenPlan = sampleAt ? await s17.ask("studio:v1-plan", sampleAt) : "not-null";
+      const picked1 = s17.handlers["studio:sample-pick"] ? await s17.ask("studio:sample-pick") : null;
+      const plan1 = picked1 && picked1.file ? await s17.ask("studio:v1-plan", picked1.file) : null;
+      const landed1 = plan1 && !plan1.error ? await s17.ask("studio:v1-land", plan1.file, "") : null;
+      const afterSampleSha = sampleAt && fs.existsSync(sampleAt)
+        ? crypto.createHash("sha256").update(fs.readFileSync(sampleAt)).digest("hex") : "";
+      const hasRemoveChannel = !!s17.handlers["studio:sample-remove"];
+      check(!!sampleAt && wantCards > 0 && unchosenPlan === null
+            && picked1 && !picked1.error && picked1.file === sampleAt
+            && plan1 && !plan1.error && plan1.counts && plan1.counts.cards === wantCards
+            && landed1 && !landed1.error && landed1.counts && landed1.counts.cards === wantCards
+            && beforeSampleSha === afterSampleSha && !hasRemoveChannel,
+        "17b the fetched sample opens through the press's road into a project holding the file's cards, leaving the fetched file unchanged: "
+        + JSON.stringify({ sampleAt: path.basename(sampleAt || ""), wantCards,
+          unchosenRefused: unchosenPlan === null,
+          picked: picked1 && !picked1.error, planCards: plan1 && plan1.counts && plan1.counts.cards,
+          landCards: landed1 && landed1.counts && landed1.counts.cards, hasRemoveChannel }));
+
+      const picked2 = s17.handlers["studio:sample-pick"] ? await s17.ask("studio:sample-pick") : null;
+      const plan2 = picked2 && picked2.file ? await s17.ask("studio:v1-plan", picked2.file) : null;
+      const landed2 = plan2 && !plan2.error && plan2.free
+        ? await s17.ask("studio:v1-land", plan2.file, plan2.free.name) : null;
+      const afterTwo = await s17.ask("studio:projects");
+      check(plan2 && !plan2.error && plan2.exists === true && plan2.free && !!plan2.free.name
+            && landed2 && !landed2.error && landed2.counts && landed2.counts.cards === wantCards
+            && landed1 && landed2.dir !== landed1.dir
+            && afterTwo && Array.isArray(afterTwo.projects) && afterTwo.projects.length === 2,
+        "17c pressed twice, the road makes a second project holding the file's cards: "
+        + JSON.stringify({ exists: plan2 && plan2.exists, free: plan2 && plan2.free && plan2.free.name,
+          projects: afterTwo && afterTwo.projects && afterTwo.projects.map(p => p.name) }));
     } finally { s17.done(); }
 
     if (PLANTS_OFF) console.log("  NOT RUN 17p, planted starter and builder caught by 17a (ETIUDA_PLANTS=off)");
@@ -3208,33 +3190,6 @@ async function main() {
           "17p PLANT: a planted starter module and first-launch folder are caught by 17a's checks: "
           + JSON.stringify({ caughtHits, plantedDirs }));
       } finally { sp.done(); }
-      /* 17r: the chosen folder not told apart from Studio's own, in the same copy with the shell as it was shipped: the sample lands in a folder the
-         person chose, which 17e catches. */
-      {
-        const shipped = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").split("\n");
-        const marked = shipped.map((l, i) => (l.indexOf("/* plant:seed-chosen */") >= 0 ? i : -1)).filter((i) => i >= 0);
-        if (marked.length !== 1) check(false, "17r plant:seed-chosen is on " + marked.length + " lines of shell/main.js, not one");
-        else {
-          shipped[marked[0]] = "  /* planted: a chosen folder is seeded like any other */";
-          fs.writeFileSync(plantMain, shipped.join("\n"), "utf8");
-          const rq = await seedRun("sample-seed-chosen-planted", { chosen: true, main: plantMain });
-          check(rq.first.length === 1,
-            "17r PLANT: a chosen folder taken for Studio's own gets the sample, which 17e catches: " + JSON.stringify({ first: rq.first.length }));
-        }
-      }
-      /* 17q: the flag never read, in the same copy with the shell as it was shipped: a removed copy is made again, which 17c catches. */
-      {
-        const shipped = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").split("\n");
-        const marked = shipped.map((l, i) => (l.indexOf("/* plant:seed-flag */") >= 0 ? i : -1)).filter((i) => i >= 0);
-        if (marked.length !== 1) check(false, "17q plant:seed-flag is on " + marked.length + " lines of shell/main.js, not one");
-        else {
-          shipped[marked[0]] = "  /* planted: the flag is never read */";
-          fs.writeFileSync(plantMain, shipped.join("\n"), "utf8");
-          const rq = await seedRun("sample-seed-planted", { remove: true, main: plantMain });
-          check(rq.first.length === 1 && !(rq.second === 0 && rq.third === 0),
-            "17q PLANT: the flag taken out of the shell's first list makes a removed sample come back, which 17c catches: " + JSON.stringify({ second: rq.second, third: rq.third }));
-        }
-      }
     }
   }
 

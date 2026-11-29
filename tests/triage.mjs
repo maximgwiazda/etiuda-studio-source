@@ -334,7 +334,7 @@ async function main(argv) {
   if (pl.P.ACTS["rv-open"] && plFile) await pl.P.ACTS["rv-open"](el({ "data-act": "rv-open", "data-file": plFile.file }));
   const tPl = pl.home.node("#main").innerHTML;
   const plLine = (/<button[^>]*data-act="rv-stack"[^>]*>([\s\S]*?)<\/button>/.exec(tPl) || [])[1] || "";
-  check(textOf(plLine).trim() === "Rozstrzygnij oczekujące wiersze w Przeglądzie", "wy7 in Polish, the line's words: " + JSON.stringify(textOf(plLine).trim()));
+  check(textOf(plLine).trim() === "Rozstrzygnij oczekujące wiersze w części Do przejrzenia" /* was "… w Przeglądzie" until 2026-11-29 */, "wy7 in Polish, the line's words: " + JSON.stringify(textOf(plLine).trim()));
 
   /* ---- 8. EVERY OTHER WAY OUT OF THE VIEW WRITES ITS PRESSES ------------------------------------------ */
 

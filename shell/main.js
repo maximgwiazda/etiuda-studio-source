@@ -1049,7 +1049,7 @@ const CLOSED_STOPPED = new Set([
   "studio:open", "studio:new", "studio:discard-untouched", "studio:row-facts", "studio:project-remove", "studio:reveal", "studio:show",
   /* Importing. */
   "studio:import-pick", "studio:bring-pick", "studio:import-dropped", "studio:import-paste", "studio:import-plan", "studio:import-land",
-  "studio:v1-pick", "studio:v1-plan", "studio:v1-land",
+  "studio:v1-pick", "studio:sample-pick", "studio:v1-plan", "studio:v1-land",
   "studio:sheet-plan", "studio:sheet-land",
   /* Editing a draft. */
   "studio:save-card", "studio:tag-add", "studio:tag-rename", "studio:tag-save", "studio:tag-move", "studio:tag-delete",
@@ -2612,26 +2612,8 @@ async function tabsNow() {
   catch { return { open: [], away: [], on: "" }; }
 }
 
-/* THE SAMPLE CATALOG, ONCE. The first list a Studio answers lands the pinned engine's sample catalog into an empty catalogs
-   folder as an ordinary catalog (src/studio.mjs seedSample), and `sampleSeeded` in the store is kept once it has landed, or once the
-   folder is found to hold something already (a Studio past its first start), or the person chose their own folder, so a copy the
-   person removed is never made again; a landing that failed is not kept, and the next look tries again. A harness's own folder
-   (STUDIO_PROJECTS) is left alone unless STUDIO_TEST_SEED says to try, so the legs that count a fresh folder's catalogs still see none. */
-async function seedSampleOnce() {
-  const was = readStore();
-  if (was.sampleSeeded) return; /* plant:seed-flag */
-  const keep = () => { const s = readStore(); s.sampleSeeded = true; writeStore(s); };
-  /* A FOLDER THE PERSON CHOSE IS NEVER SEEDED: only Studio's own, the default under Documents, which the store names no other for. */
-  if (typeof was.root === "string" && was.root) { keep(); return; } /* plant:seed-chosen */
-  if (testOnly("STUDIO_PROJECTS") && !testOnly("STUDIO_TEST_SEED")) return;
-  let r = null;
-  try { r = await thread.call("seedSample", projectsRoot(), recoveryLang()); } catch { return; } /* not landed, so not kept: the next look tries again */
-  if (r && (r.seeded || r.why === "not-empty")) keep(); /* landed, or already past its first start: either way never again */
-}
-
 answer("studio:projects", async () => guard(async () => {
   holdCheck(projectsRoot(), true);
-  await seedSampleOnce();
   return thread.call("listProjects", projectsRoot(), { userData: app.getPath("userData") });
 }));
 
@@ -2695,15 +2677,17 @@ answer("studio:discard-untouched", async (e, dir) => guard(async () => {
   return thread.call("discardUntouched", home);
 }));
 
-/* Draft and Checks for one Library row, after the table is on screen. Only a catalog Studio lists is read.
-   A row that names anything else is answered with nothing to fill, as a stray row was, and the path is not read. */
+/* Draft and Checks for one Library row, after the table is on screen, and the same read for the Overview's cards. Only a catalog
+   Studio lists is read. A row that names anything else is answered with nothing to fill, as a stray row was, and the path is not
+   read. `findings` is the part of Checks that waits in the Review (its errors and warnings), which the Overview says by that name. */
 answer("studio:row-facts", async (e, dir) => guard(async () => {
   const home = projectPlace(dir);
-  if (!home) return { changes: null, checks: null };
+  if (!home) return { changes: null, checks: null, findings: null };
   const changes = await thread.call("changesCount", home);
   const lint = await thread.call("lintProject", home);
-  const checks = (lint.errors | 0) + (lint.warnings | 0) + (lint.awaiting | 0) + (lint.suggestions | 0);
-  return { changes, checks };
+  const findings = (lint.errors | 0) + (lint.warnings | 0);
+  const checks = findings + (lint.awaiting | 0) + (lint.suggestions | 0);
+  return { changes, checks, findings };
 }));
 
 /* THE IMPORT WIZARD'S THREE VERBS. Pick a file, plan what would happen, land it. The plan is a
@@ -3660,6 +3644,7 @@ answer("studio:policy-copy", async (e, dir) => guard(async () => {
 const limitSkipped = new Map();     // team id -> sentence, until the Desks screen has said it
 const limitSkippedSaid = new Set(); // team ids already told, so a later look says nothing
 const LIMIT_SKIPPED_SENTENCE = "A teammate is waiting to join, but this Studio already has 30, open invitations included. Its request waits until a place frees.";
+const engineLib = lazy("engine.mjs");
 /* THE WATCH (board 885, S2): every team this Studio leads with a folder, on the window's focus and every five minutes
    (src/team-watch.mjs WATCH_MS), and at once when the live desks watch reports a join.json, so a request is seen, and let
    in where it may be, while no screen is open. A folder whose
@@ -5269,6 +5254,52 @@ function serviceStateAt() { return path.join(app.getPath("userData"), "licence-s
    moved out at the first read. */
 const TOKEN_FILE = "signin-token.json";
 function tokenAt() { return path.join(app.getPath("userData"), TOKEN_FILE); }
+/* THE ACCOUNT'S PICTURE (src/licence-client.mjs, THE ACCOUNT'S PICTURE AND NAME): its bytes kept in account-picture.json for the
+   account they came with (signinPerson, the hash the state keeps beside the name), handed to the page as a data: address in licenceNow
+   while that account is signed in, and forgotten at a sign-out. Like the token's, the file is on neither keep list, so Reset takes it and
+   the next sign-in, or Google's next renewal, brings it back. A file that does not read as one is none. */
+const PICTURE_FILE = "account-picture.json";
+/* How long a sign-in's answer to the page waits for its picture once the browser has landed; a slower one is kept when it comes and
+   drawn at the next answer. */
+const PICTURE_WAIT_MS = 8000;
+function pictureAt() { return path.join(app.getPath("userData"), PICTURE_FILE); }
+function pictureRead() {
+  let d = null;
+  try { d = JSON.parse(fs.readFileSync(pictureAt(), "utf8")); } catch { d = null; }
+  const ok = !!d && d.format === 1 && /^[0-9a-f]{32}$/.test(String(d.person)) && typeof d.provider === "string" && typeof d.source === "string"
+    && typeof d.url === "string" && /^data:image\/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+\/]+=*$/.test(d.url) && d.url.length <= 2 * 262144;
+  return ok ? { person: d.person, provider: d.provider, source: d.source, url: d.url } : null;
+}
+function pictureKeep(kept) {
+  if (!kept) { fs.rmSync(pictureAt(), { force: true }); return; } /* plant:st-picture-forget */
+  writeWhole(pictureAt(), JSON.stringify(Object.assign({ format: 1 }, kept)) + "\n");
+}
+/** The signed-in account's picture as a data: address, "" where none is kept for it. */
+function pictureNow(st) {
+  const k = pictureRead(), s = st || {};
+  return k && (s.by === "signin" || s.by === "admin") && k.person === s.signinPerson && k.provider === s.provider ? k.url : ""; /* plant:st-picture-who */
+}
+/** What `ask()` (a sign-in's picture(), or a renewal's fetch) answers, kept for `account` while that account is still the one signed in:
+ *  an image kept, Microsoft's no-photo forgotten, anything else leaving what is kept. True where what is kept changed. Never rejects. */
+async function pictureTake(provider, account, ask) {
+  try {
+    const got = await ask();
+    const st = readServiceState();
+    if (!got || !account || st.signinPerson !== account.person || st.provider !== provider) return false;
+    if (got.none === true) { const had = !!pictureRead(); pictureKeep(null); return had; }
+    if (typeof got.url !== "string") return false;
+    pictureKeep({ person: account.person, provider: String(provider), source: String(got.source || ""), url: got.url });
+    return true;
+  } catch { return false; }
+}
+/** After a renewal: Google's picture fetched where the refreshed token names an address other than the one kept for this account. */
+async function accountRenewed(provider, account) {
+  if (provider !== "google" || !account || !account.picture) return false;
+  const k = pictureRead();
+  if (k && k.person === account.person && k.source === account.picture) return false; /* plant:st-picture-new-only */
+  const C = await licenceClient(), io = await signInIo();
+  return pictureTake(provider, account, () => C.pictureFetch(io, "google", account.picture));
+}
 /* A STATE FILE THAT DOES NOT PARSE IS NO FILE (the test architect's D3; tests/licence-studio.mjs lsx3): here, and in seatedNow below, it reads as
    absent, so the gate and the cover say what they say of a Studio nobody signed in to, which asks for a sign-in and keeps every draft, and never
    throw. Only a file another program holds (EPERM, EACCES, EBUSY) is a file that is there but unreadable, and keeps the last certificate verified. */
@@ -5541,6 +5572,9 @@ async function licenceNow() {
     /* Sign-in (board 980): the providers offered, by name alone, the one signed in with, and whether a renewal needs the lead. */
     ...(await signInOffer()),
     provider: (st.by === "signin" || st.by === "admin") && typeof st.provider === "string" ? st.provider : null,
+    /* The account signed in, for this computer's own drawing of it: its full name, and its picture as a data: address ("" where none). */
+    accountName: (st.by === "signin" || st.by === "admin") && typeof st.signinName === "string" ? st.signinName : "", /* plant:st-account-name-handed */
+    picture: pictureNow(st),
     signinAsk: st.signinAsk === true,
     /* An administrator of a licence whose seats follow Entra, signed in with no seat (decision 49): the provider and the licence's
        card as licence/admin last answered it. */
@@ -5636,7 +5670,7 @@ async function licenceAct(way, act, sealed, provider) {
     for (const k of SIGNED_IN_STATE.concat(["keySealed", "keyUnread", "licenceRef"])) delete next[k];
     Object.assign(next, { by: "admin", lead: open.public, checked: now, tried: now, provider: String(provider || ""), adminCard: a.card });
     if (keep && keep.refreshSealed) next.refreshSealed = keep.refreshSealed;
-    writeServiceState(next);
+    writeServiceState(C.accountKept(next, keep && keep.account)); /* plant:st-account-kept-admin */
     return Object.assign(await licenceNow(), { took: { admin: "kept" } });
   }
   const got = await C.take(a, await licenceCtx(open.public, now));
@@ -5668,6 +5702,8 @@ async function licenceAct(way, act, sealed, provider) {
   delete next.signinNoRole;
   delete next.signinBuy;
   delete next.signinManaged;
+  delete next.signinName;
+  delete next.signinPerson;
   delete next.signinNoLicence;
   if (way === "signin") {
     next.provider = String(provider || "");
@@ -5680,6 +5716,8 @@ async function licenceAct(way, act, sealed, provider) {
        token, so the next sign-in and every renewal start on the managed path; cleared at sign-out (SIGNED_IN_STATE). */
     if (keep && keep.access === true) next.signinAccess = true;
     Object.assign(next, C.keepWho({}, a));
+    /* The account's full name and the hash standing for it, for this computer's own drawing of it (THE ACCOUNT'S PICTURE). */
+    if (keep && keep.account) Object.assign(next, C.accountKept({}, keep.account)); /* plant:st-account-kept-lead */
   }
   writeServiceState(next);
   /* A grant kept goes to every team on the relay at once (src/relay.mjs owesGrant), so a bought trial's team works on. */
@@ -5798,6 +5836,7 @@ async function signInIo(sender) {
     openPage: (url) => { signInLinkTo(sender, url); return openSignInPage(url); },
     tokenAsk: wire.identityRequest,
     ask: wire.licenceRequest,
+    picture: wire.identityPicture,
     seal: (token) => C.sealRefresh(vault, token),
     unseal: (sealed) => String(vault.open(Buffer.from(String(sealed), "base64"))),
     /* The member key's public half, where this Studio has one, named for its seat's certificate on a licence that follows Entra. */
@@ -5836,17 +5875,31 @@ answer("studio:licence-signin", async (e, id) => guard(async () => {
   const same = managedHere() ? { who: heldWho, code: held && !heldWho && typeof st0.signinCode === "string" ? st0.signinCode : "" } : undefined;
   /* The service's earlier "access-token" for this sign-in, which puts it on the managed path (src/licence-client.mjs managedScope). */
   const remembered = st0.by === "signin" && st0.signinAccess === true;
+  /* Microsoft refused this computer's sign-in for the picture's scope within PICTURE_OFF_MS: asked without it (signInFlow askPicture). */
+  io.pictureOff = Number.isSafeInteger(st0.pictureOff) && st0.pictureOff > 0 && Date.now() - st0.pictureOff < C.PICTURE_OFF_MS; /* plant:st-picture-off-read */
   /* The browser's landing page, held at the loopback until the sign-in is taken or refused, says which. */
   const land = (kind) => { if (signInLoop && typeof signInLoop.land === "function") signInLoop.land(kind); }; /* plant:st-land-wired */
   /* An administrator holds no seat (decision 49): the landing says only that Studio has the sign-in and shows the result. */
   signInRun = licenceAct("signin", async (Cl, open) => {
     const r = await Cl.signInFlow(io, provider, open, Date.now, same, remembered);
     flowed = r.answer;
+    /* The refusal of the picture's scope is this computer's, kept whatever the service answers and through a sign-out, by its date. */
+    if (r.pictureDropped === true) writeServiceState(Object.assign({}, readServiceState(), { pictureOff: Date.now() })); /* plant:st-picture-off-keep */
     kept = { refreshSealed: r.refreshSealed || "", seed: r.seed || "", org: r.org || "" };
     if (same && r.who) kept.who = r.who;
     if (r.access === true) kept.access = true;
+    if (r.account) kept.account = r.account;
+    if (typeof r.picture === "function") kept.picture = r.picture;
     return r.answer;
-  }, () => kept, provider.id).then((v) => { land(v && v.by === "admin" ? "back" : "seat"); return v; }, (err) => { land(signInLanding(flowed, managedHere())); throw err; })
+  }, () => kept, provider.id).then(async (v) => {
+    land(v && v.by === "admin" ? "back" : "seat");
+    /* The account's picture, once the browser has landed: waited for PICTURE_WAIT_MS at most, so the answer usually carries it. */
+    if (kept && kept.account && typeof kept.picture === "function") { /* plant:st-picture-signin */
+      const ask = kept.picture;
+      await Promise.race([pictureTake(provider.id, kept.account, ask), new Promise((r) => { const w = setTimeout(r, PICTURE_WAIT_MS); if (w.unref) w.unref(); })]);
+    }
+    return Object.assign(v, { picture: pictureNow(readServiceState()) });
+  }, (err) => { land(signInLanding(flowed, managedHere())); throw err; })
     .finally(() => { signInRun = null; signInLoop = null; signInOpened = ""; });
   return signInRun;
 }));
@@ -5870,7 +5923,7 @@ answer("studio:licence-signin-again", async () => guard(async () => {
    rather than when the lead's proof lapses; then a sync, which closes the standing doors at the relay (src/relay.mjs keepDoor). A
    service not reached or refusing leaves the sign-out done, says so (`doorsLeft`), and the relay's next sync sets the empty set
    (keepServiceDoors). A Studio that never held a door sends nothing. */
-const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signinOwner", "signinOrg", "signinAsk", "signinSeed", "signinAskOwner", "signinNaming", "orgDesks", "adminCard", "signinCause", "seatCerts", "signinNoRole", "signinWho", "signinBuy", "signinManaged", "signinNoLicence", "signinAccess"]; /* plant:ma-signout */
+const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signinOwner", "signinOrg", "signinAsk", "signinSeed", "signinAskOwner", "signinNaming", "orgDesks", "adminCard", "signinCause", "seatCerts", "signinNoRole", "signinWho", "signinBuy", "signinManaged", "signinNoLicence", "signinAccess", "signinName", "signinPerson"]; /* plant:ma-signout */
 answer("studio:licence-signout", async () => guard(async () => {
   /* A managed computer keeps its person signed in unless it is shared (decision 49). */
   if (managedHere() && !sharedHere()) await notManaged(await refusal());
@@ -5885,6 +5938,8 @@ answer("studio:licence-signout", async () => guard(async () => {
     delete next.refreshSealed; /* plant:signout-token */
     writeServiceState(next);
   }
+  /* The account's picture goes with who signed in (THE ACCOUNT'S PICTURE). */
+  pictureKeep(null); /* plant:st-picture-signout */
   const doors = st.by === "signin" ? await doorsClosedAtSignOut() : true;
   const out = await licenceNow();
   if (!doors) out.doorsLeft = true;
@@ -6977,6 +7032,7 @@ async function seatRenewStep() {
   if (st.by !== "signin" || !open) return;
   const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), { ok: true, proof: "due" }, st, open, Date.now);
   writeServiceState(after.state);
+  if (after.account) await accountRenewed(st.provider, after.account);
 }
 function relaySeatTold(team, state) {
   const was = relaySeatRefused.has(String(team));
@@ -7015,6 +7071,7 @@ async function licenceStep(force) {
      afterCheck). */
   const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), a, readServiceState(), open, Date.now);
   writeServiceState(after.state);
+  if (after.account) await accountRenewed(st.provider, after.account); /* plant:st-picture-renew */
   a = after.answer;
   if (!a || a.ok !== true) {
     process.stderr.write("studio  the licence check was not answered: " + String(a && a.reason) + "\n");
@@ -7245,6 +7302,11 @@ answer("studio:v1-pick", async (e, title, kind) => guard(async () => {
     filters: [{ name: catalogKind(kind), extensions: ["js", "json", "ec"] }],
   });
   return { file: chosen.keep("v1", (r.canceled || !r.filePaths.length) ? null : r.filePaths[0]) };
+}));
+
+answer("studio:sample-pick", async () => guard(async () => {
+  const E = await engineLib();
+  return { file: chosen.keep("v1", E.sampleCatalog()) };
 }));
 
 answer("studio:v1-plan", async (e, file) => !chosen.took("v1", file)
@@ -8004,7 +8066,7 @@ const SHELL_TRAY_WORDS = {
     trayNotesOff: "Notifications: off",
     trayRecent: "Recent catalogs",
     trayNewCatalog: "New catalog",
-    trayOpenFolder: "Change catalogs folder",
+    trayOpenFolder: "Open a folder",
     trayLibrary: "Library",
     trayKeepsRunning: "Etiuda Studio keeps running in the tray",
     trayKeepsBody: "Proposals and requests to join still arrive. The tray icon quits it, and Settings, under General, changes this.",
@@ -8024,7 +8086,7 @@ const SHELL_TRAY_WORDS = {
     trayNotesOff: "Powiadomienia: wył.",
     trayRecent: "Ostatnie katalogi",
     trayNewCatalog: "Nowy katalog",
-    trayOpenFolder: "Zmień folder katalogów",
+    trayOpenFolder: "Otwórz folder",
     trayLibrary: "Biblioteka",
     trayKeepsRunning: "Etiuda Studio działa dalej w zasobniku",
     trayKeepsBody: "Propozycje i prośby o dołączenie wciąż docierają. Program zamyka się z ikony w zasobniku, a to zachowanie zmienia się w Ustawieniach, w części Ogólne.",

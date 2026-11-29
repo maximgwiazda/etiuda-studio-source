@@ -125,12 +125,13 @@ async function main(argv) {
     "1d the window opens on the project list, not on a project (screen=" + one.out.screen + ")");
 
   /* THE TWO PROJECTS THE GATE PLANTED ARE THE CATALOGS THE OVERVIEW NAMES. Board 982 E took the
-     Overview's table away, and its cards are the opened catalogs only, so a planted project shows
-     as the number in its catalogs tile; the number is derived from what was planted rather than
-     written down here: a gate holding a literal is a gate that stops noticing. */
+     Overview's table away, so a planted project shows as the number in the head's catalogs total
+     (data-total="catalogs", its first tile before the canvas), which the gate reads; the number is
+     derived from what was planted rather than written down here: a gate holding a literal is a gate
+     that stops noticing. */
   const planted = fs.readdirSync(projects).length;
   check(Number(one.out.catalogs) === planted,
-    "1e the Overview names the " + planted + " projects that were planted in its catalogs tile ("
+    "1e the Overview names the " + planted + " projects that were planted in its head's catalogs total ("
     + one.out.catalogs + " catalogs, " + one.out.rows + " table rows)");
 
   const w = Number(one.out.width), h = Number(one.out.height), painted = Number(one.out.painted);
@@ -152,7 +153,7 @@ async function main(argv) {
   check(two.code === 0 && two.out.ok === "1",
     "4a a Studio with no projects still launches and paints (exit " + two.code + ")");
   check(Number(two.out.catalogs) === 0 && two.out.none === "1",
-    "4b and it paints the empty folder's block in place of the tiles, " + two.out.catalogs + " catalog(s)"
+    "4b and it paints the empty folder's block in place of the canvas, " + two.out.catalogs + " catalog(s)"
     + " against " + one.out.catalogs + " with two projects planted");
 
   /* ---- 5. THE SAME QUESTION OF THE PACKAGED APP -------------------------------------------

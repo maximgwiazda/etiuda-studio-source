@@ -22,10 +22,7 @@ const nap = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0,
    on a share too), looks at the file again, and renames only if it still holds those bytes. Otherwise it throws with `stale`
    set, and the caller reads again and redoes its change on what is there. The lock is held for that look and that rename
    only, so a lock older than LOCK_STALE_MS belongs to a Studio that died and is broken. A lock that stays for LOCK_WAIT_MS
-   is thrown with `locked` set. Neither carries a system code, so nothing else reads them as a fault of the disk.
-   A mkdir of the lock that Windows refuses with EPERM, EACCES or EBUSY, because the other Studio's rmdir of it has not finished
-   (seen in 1 of 5 runs of two Studios saving), is waited out like a lock that is there: the rename beside it
-   already asks again on these three. If the refusal lasts the whole wait it is thrown as it came, a fault of the disk. */
+   is thrown with `locked` set. Neither carries a system code, so nothing else reads them as a fault of the disk. */
 const LOCK_WAIT_MS = 2000, LOCK_PAUSE_MS = 4, LOCK_STALE_MS = 15000;
 const lockOf = (at) => at + ".lock";
 
@@ -37,10 +34,9 @@ function lockFile(at) {
   for (;;) {
     try { fs.mkdirSync(lock); return () => { try { fs.rmdirSync(lock); } catch { /* broken as stale, or gone */ } }; }
     catch (e) {
-      const there = !!e && e.code === "EEXIST";
-      if (!e || (!there && BUSY.indexOf(e.code) < 0)) throw e; /* plant:esv-lock-eperm */
+      if (!e || e.code !== "EEXIST") throw e;
       let age = 0;
-      if (there) { try { age = Date.now() - fs.statSync(lock).mtimeMs; } catch { age = 0; } }
+      try { age = Date.now() - fs.statSync(lock).mtimeMs; } catch { age = 0; }
       /* A STALE LOCK THAT WILL NOT GO (something inside it, or no right to delete on a share) is not another Studio saving: it is thrown
          with `stuck` naming the folder, so the sentence can say which folder to remove (the test architect's read, D1). */
       if (age > LOCK_STALE_MS) {
@@ -48,7 +44,6 @@ function lockFile(at) {
         catch (b) { if (b && b.code === "ENOENT") continue; stuck = true; /* another Studio broke it first, or it will not go */ }
       }
       if (Date.now() >= until) {
-        if (!there) throw e;
         const l = new Error("another Studio holds " + lock);
         if (stuck) l.stuck = lock; else l.locked = true; /* plant:esv-lock-stuck */
         l.path = at; throw l;

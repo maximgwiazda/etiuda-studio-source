@@ -188,8 +188,9 @@ function probe(dir) {
   const line = String(r.stdout || "").split(/\r?\n/).find(l => l.startsWith("studio-launch ")) || "";
   const out = {};
   for (const bit of line.slice("studio-launch ".length).trim().split(/\s+/)) { const at = bit.indexOf("="); if (at > 0) out[bit.slice(0, at)] = bit.slice(at + 1); }
-  /* The Overview names its catalogs in its first tile since board 982 E took the projects table away (the launch gate reads the same
-     number, 40b5f01e): `catalogs` is what the window shows; `rows`, the table's, is 0 by construction now. */
+  /* The Overview names its catalogs in its head's total since the canvas, in its first tile before it and since board 982 E took the
+     projects table away (the launch gate reads the same number, from whichever the build paints): `catalogs` is what the window shows;
+     `rows`, the table's, is 0 by construction now. */
   return { ok: r.status === 0 && out.ok === "1", rows: Number(out.rows), catalogs: Number(out.catalogs), none: out.none === "1", line };
 }
 const store = () => { try { return JSON.parse(fs.readFileSync(STORE, "utf8")); } catch (e) { return {}; } };
@@ -303,7 +304,7 @@ async function updateLeg(newer) {
   fs.mkdirSync(aside, { recursive: true });
   safeMove(STORE, path.join(aside, "studio.json"));
   const bare = probe(APP);
-  /* U10 on the Overview's catalogs tile, the two projects planted, as U0e (the judge's `rows` are what the window counts). */
+  /* U10 on the Overview's catalogs total, the two projects planted, as U0e (the judge's `rows` are what the window counts). */
   rows(P.judgeUpdatedRun({ ok: back.ok, rows: back.catalogs, wantRows: 2, keysBefore, keysAfter,
                            controlOk: bare.ok, controlRows: bare.catalogs, controlNone: bare.none }));
   const gone = await uninstall(APP, "user");

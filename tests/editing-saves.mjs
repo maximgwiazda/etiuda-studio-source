@@ -34,7 +34,7 @@
  * once, which a share keeps, and the leg is two processes on one disk), the window itself closing, and the screen.
  *
  * PROVED BY MAKING IT FAIL, in a scratch copy of the tree (tests/plant-copy.mjs): the compare before the rename taken out
- * (esv-stale) reddens esv1b (the deterministic check of that compare; esv1a saw it only by chance); the lock taken out (esv-lock) reddens esv1c; the retry taken out (esv-retry) reddens esv7 (esv1a sees it only by chance: the busy refusals it allows are bounded); and
+ * (esv-stale) reddens esv1a and esv1b; the lock taken out (esv-lock) reddens esv1c; the retry taken out (esv-retry) reddens esv7 (esv1a sees it only by chance: the busy refusals it allows are bounded); and
  * so on down the list at the foot of main(). ETIUDA_PLANTS=off skips them and counts each.
  *
  * Node only, no window, no Electron. Exit 0 when every check holds, 1 when any fails.
@@ -84,15 +84,6 @@ async function child(argv) {
      "reverted 1, errors 1"). A refusal is counted on its own: busy when it is the disk-marked "another copy is saving"
      sentence (the page keeps the edit and sends it with the next save), other when it is anything else. */
   let reverted = 0, busy = 0, other = 0, landed = "", last = "";
-  /* WHAT EACH "other" REFUSAL SAID, so that a red names it: the system code, the call, Node's own message and the sentence a person
-     would be shown, the folder written as <dir>, each text once, the whole list cut at OTHER_CAP characters. */
-  const OTHER_CAP = 400, otherTexts = [];
-  const sayOther = (e, d) => {
-    let t = [e && e.code, e && e.syscall].filter(Boolean).join(" ") + " " + String(e && e.message);
-    if (d && d !== e && d.message && d.message !== (e && e.message)) t += " => " + d.message;
-    t = t.trim().split(dir).join("<dir>");
-    if (otherTexts.indexOf(t) < 0) otherTexts.push(t);
-  };
   const ownNow = () => {
     for (let i = 0; i < 20; i++) {
       try {
@@ -111,11 +102,10 @@ async function child(argv) {
       landed = last;
     } catch (e) {
       const d = diskRefusal(e);
-      if (d && d.disk && d.said && String(d.said.frame).startsWith(BUSY_FRAME_START)) busy++; else { other++; sayOther(e, d); }
+      if (d && d.disk && d.said && String(d.said.frame).startsWith(BUSY_FRAME_START)) busy++; else other++;
     }
   }
-  process.stdout.write(J(Object.assign({ reverted, busy, other, last, landed, mine: ownNow() },
-    otherTexts.length ? { otherTexts: otherTexts.join(" | ").slice(0, OTHER_CAP) } : {})) + String.fromCharCode(10));
+  process.stdout.write(J({ reverted, busy, other, last, landed, mine: ownNow() }) + String.fromCharCode(10));
 }
 if (process.argv[2] === "--child") { await child(process.argv.slice(3)); process.exit(0); }
 /* The other Studio saving one card, once, from a process of its own (the read of 2026-11-22, H1). */
@@ -580,7 +570,7 @@ async function main(argv) {
   copyPlants({
     root: ROOT, self: SELF, label: "editing-saves", onlyVar: "EDITING_SAVES_ONLY", check, skip, timeout: 240000,
     plants: [
-      { mark: "esv-stale", leg: "esv1b", rel: "src/whole-write.cjs", line: "        void 0;" },
+      { mark: "esv-stale", leg: "esv1a", rel: "src/whole-write.cjs", line: "        void 0;" },
       { mark: "esv-lock", leg: "esv1c", rel: "src/whole-write.cjs", line: "      const unlock = () => {};" },
       { mark: "esv-retry", leg: "esv7", rel: "src/studio.mjs", line: "      if (true) throw busy();" },
       { mark: "esv-any-fault", leg: "esv2a", rel: "src/refusal.mjs", line: "  if (!r) return e;" },

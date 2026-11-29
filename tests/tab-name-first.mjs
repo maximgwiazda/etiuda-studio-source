@@ -11,8 +11,10 @@
  *         (the fade's peek) carries it too, so no hover of the tab leaves it out
  *   tnf3  with room to spare, at 1600 px and three short names, every tab keeps its revision beside its whole name: the
  *         revision gives way only where the room does not stretch
- *   tnf5  widening the window over five catalogs, the first width at which every name is whole has no revision drawn: the
- *         revisions all give way before any name is cut, and not only the revisions of the tabs that are cut
+ *   tnf5  narrowing the window over five catalogs from one that holds them all: at the widest width where the revisions are
+ *         shed every name is whole, found from the strip as drawn (MOVED; was: widening from 900 px, the first width at which
+ *         every name is whole has no revision drawn, which a wider band made true without any shedding), and a revision is
+ *         never drawn beside a cut name
  *   tnf4  where the open catalog's own name is whole, its tab keeps its revision at 900 px while the others give theirs up
  *
  * WHAT IT CANNOT SEE: whether the band reads well, which is the headless shots' and the owner's eye.
@@ -139,11 +141,14 @@ async function main() {
         "the open catalog's whole name keeps its revision while the tabs short of room have given theirs up", tabs.map((t) => [t.name, t.on, t.nameWhole, t.revShown]));
     }
     {
-      /* One page, the window drawn wider by 20 px at a time: where the five names are whole for the first time, every revision
-         has already gone. (A width found once would hold to one machine's fonts; the sweep holds to any.) */
-      const page = await boot(browser, "en", MIXED, 900, 560);
+      /* One page, the window drawn narrower by 20 px at a time from one wide enough to hold every name with its revision. The
+         width that matters is found from the strip as drawn and not fixed: the widest one at which the revisions are shed. There
+         every name is whole (they fit once the revisions have gone), where a plan that kept the revisions would cut names; and at
+         no width is a revision drawn beside a cut name. (A fixed width holds to one band and one set of fonts: when the band's
+         furniture changed it stopped being short of room, and the plant that skips the second plan stayed green.) */
+      const page = await boot(browser, "en", MIXED, 1800, 560);
       const seenAt = [];
-      for (let w = 900; w <= 1500; w += 20) {
+      for (let w = 1800; w >= 700; w -= 20) {
         await page.setViewport({ width: w, height: 560 });
         await sleep(120);
         const tabs = await page.evaluate(READ);
@@ -151,9 +156,9 @@ async function main() {
         if (SHOTS && w === 1100) await page.screenshot({ path: path.join(SHOTS, "tabs-en-1100x560.png") });
       }
       await page.close();
-      const firstWhole = seenAt.find((r) => r.whole);
-      check("tnf5", !!firstWhole && firstWhole.revs === 0,
-        "widening the window, the first width at which every name is whole has no revision drawn (the revisions give way before any name is cut)", seenAt.map((r) => r.w + (r.whole ? "W" : "c") + r.revs).join(" "));
+      const shed = seenAt.find((r) => r.revs === 0);
+      check("tnf5", seenAt[0].revs === 5 && !!shed && shed.whole && seenAt.every((r) => !r.revs || r.whole),
+        "narrowing the window, at the widest width where the revisions are shed every name is whole, and no revision is drawn beside a cut name (the revisions give way before any name is cut); MOVED, was: widening the window, the first width at which every name is whole has no revision drawn", seenAt.map((r) => r.w + (r.whole ? "W" : "c") + r.revs).join(" "));
     }
     if (SHOTS) {
       for (const [lang, theme] of [["pl", "light"], ["pl", "dark"], ["en", "light"], ["en", "dark"]]) {

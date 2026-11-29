@@ -273,8 +273,7 @@ async function none(root, lang, missing) {
         reach: Array.from(document.querySelectorAll("#main .none [data-act]")).every(b => {
           const r = b.getBoundingClientRect(); return r.right <= innerWidth && r.bottom <= innerHeight; }) })`);
     }
-    /* Was: the block also held sample-open, between bring and pick-root (the sample is an ordinary catalog landed once). */
-    const s = seen[1280], want = missing ? ["new", "bring", "pick-root"] : ["new", "bring"];
+    const s = seen[1280], want = missing ? ["new", "bring", "sample-open", "pick-root"] : ["new", "bring", "sample-open"];
     const words = missing
       ? (lang === "pl" ? /Folderu .* jeszcze nie ma/ : /The folder .* is not there yet/)
       : (lang === "pl" ? /(?:Projekty|Katalogi) są przechowywane w folderze/ : /(?:Projects|Catalogs) are kept in/);
