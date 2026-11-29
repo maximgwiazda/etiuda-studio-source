@@ -1296,6 +1296,9 @@
     "Next card": "Następna karta",
     "Reply": "Odpowiedź",
     "Reply shape": "Kształt odpowiedzi",
+    /* The card window's On the desk fold (board 1018, piece K): a placeholder for the copywriter; its Checks fold, Reply {N}, none, Jump to
+       it and the findings' counts are words Studio already has. */
+    "On the desk": "Na stanowisku",
     /* A card picked while a new card holds typing not yet created (an interim rule until the windows are keyed by entry): a
        placeholder for the copywriter. */
     "Create or cancel the new card first; its typing is kept here": "Najpierw utwórz albo anuluj nową kartę; to, co wpisano, zostaje tutaj",
