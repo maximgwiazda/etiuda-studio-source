@@ -577,6 +577,8 @@ body.s-host .band button,body.s-host .band .tab,body.s-host .band input{
    tab's dim, a red chip under the hand or the keyboard. A long name gives way before rev and cross. */
 .tab .nm{min-width:0;overflow:hidden;white-space:nowrap}
 .tab .rev{flex:0 0 auto}
+/* Where the tabs run out of room the revision goes before the name is cut (tabFit in ui/app.js); the hover keeps it. */
+.tab.no-rev .rev{display:none} /* plant:tnf-hide */
 .tab .x{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:2px;
   margin-right:-6px;border-radius:4px;color:rgba(var(--band-ink-rgb),.7);opacity:.75}
 .tab.on .x{color:var(--dim);opacity:.85}
@@ -2095,8 +2097,6 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 .tw-fold-h[aria-expanded=true] .tw-chev{transform:rotate(45deg)}
 .tw-fold-n{margin-left:auto;font-size:12.5px;color:var(--dim)}
 .tw-chips{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px}
-.chip .nm[data-act]{border:0;background:none;padding:0;font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer}
-.chip .nm[data-act]:hover,.chip .nm[data-act]:focus-visible{color:var(--ink);text-decoration:underline;outline:none}
 .tw-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 5px;border:1px solid var(--line-strong);border-radius:14px;
   background:var(--panel);color:var(--ink);font:inherit;font-size:13px}
 .tw-saved{align-self:center;margin-right:10px;font-size:12.5px;color:var(--dim)}
@@ -2143,17 +2143,14 @@ body.s-test-service .eds{top:var(--s-tb-h)}
 .edw-b[disabled]{opacity:.35;pointer-events:none}
 .edw .body{flex:1 1 auto;min-height:0;overflow:auto;padding:12px 18px 8px}
 .edw .foot{background:none;border-top:1px solid var(--line);padding:12px 18px;justify-content:flex-end;gap:8px;z-index:auto}
-/* THE ONE BUTTON (the desk's edFab): a disc with its count in a badge, amber, and saying "N changed", while a minimised one holds an entry changed since the last edition. Taken out
+/* THE ONE BUTTON (the desk's edFab): a disc with its count in a badge, amber while a minimised one holds unsaved work. Taken out
    of the row while away, so the corner does not move for it; while editors show it alone stands above their dim. */
 .disc.eds{position:relative}
 .disc.eds:not(.on){display:none}
 .disc.eds .eb{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;
   background:var(--mark-fill);color:#fff;font:700 11px/18px var(--sans);text-align:center;pointer-events:none}
 .disc.eds .eb:empty{display:none}
-.disc.eds.changed .eb{background:var(--state-look)}
-/* "N changed": the sheet's amber pill, above the button so it covers no neighbour of the row; dark ink on the amber, which white is not. */
-.disc.eds .ec{position:absolute;right:0;bottom:calc(100% + 8px);height:22px;padding:0 9px;box-sizing:border-box;border-radius:11px;background:var(--state-look);
-  color:#1e2430;font:600 11.5px/22px var(--sans);white-space:nowrap;pointer-events:none}
+.disc.eds.unsaved .eb{background:var(--state-look)}
 body.eds-up .discs{z-index:6}
 body.eds-up .discs > :not(#discEds){visibility:hidden}
 /* A search's find, in the marker's ink: the one violet these ideas lend to words. */

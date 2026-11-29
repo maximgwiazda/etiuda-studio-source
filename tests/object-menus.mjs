@@ -577,7 +577,9 @@ const CHECKS = {
     w.fire("keydown", ev("keydown", tab, { key: "F2" }));
     const html = w.pg.node("#tabs").innerHTML;
     if (!w.P.S.naming || w.P.S.naming.where !== "tab") return no("rn6", "F2 on a tab started nothing");
-    if (!/data-where="tab" data-act="to-project" data-dir="[^"]*" tabindex="0"><input class="field naming" data-naming data-proj=/.test(html)) return no("rn6", "no field on the tab");
+    /* MOVED: the tab now carries its hover (title) between data-dir and tabindex. Was:
+       /data-where="tab" data-act="to-project" data-dir="[^"]*" tabindex="0"><input class="field naming" data-naming data-proj=/ */
+    if (!/data-where="tab" data-act="to-project" data-dir="[^"]*"[^>]*tabindex="0"><input class="field naming" data-naming data-proj=/.test(html)) return no("rn6", "no field on the tab");
     return true;
   },
   async rn7() {
@@ -814,7 +816,8 @@ const PLANTS = [
   ["rn3", "ui/app.js", "if (!(projPending && projPending.dir === dir) && !dirty && !inPlace) return \"\";", "if (!(projPending && projPending.dir === dir) && !dirty) return \"\";"],
   ["rn4", "ui/app.js", "if (rename) acts.push(ctxRow(T(\"Rename\"), I(\"rename\"), rename, keyLabel(\"rename\", \"F2\"))); /* plant:txom-rn4 */", "if (false) acts.push(ctxRow(T(\"Rename\"), I(\"rename\"), rename, keyLabel(\"rename\", \"F2\"))); /* plant:txom-rn4 */"],
   ["rn5", "ui/app.js", "      + '<td class=\"t-title\">' + (naming(\"card\", c.id) ? cardNameField(c) : esc(titleShown(c)))", "      + '<td class=\"t-title\">' + esc(titleShown(c))"],
-  ["rn6", "ui/app.js", "        + esc(t.dir) + '\" tabindex=\"0\">' + (naming(\"tab\", t.dir)", "        + esc(t.dir) + '\" tabindex=\"0\">' + (false"],
+  /* MOVED with the tab's hover (title before tabindex). Was: "        + esc(t.dir) + '\" tabindex=\"0\">' + (naming(\"tab\", t.dir)" */
+  ["rn6", "ui/app.js", "        + esc(t.dir) + '\" title=\"' + tip + '\" tabindex=\"0\">' + (naming(\"tab\", t.dir)", "        + esc(t.dir) + '\" title=\"' + tip + '\" tabindex=\"0\">' + (false"],
   ["rn7", "ui/app.js", "      return { copy: [[T(\"Copy the name\"), el.getAttribute(\"data-name\") || \"\"], [T(\"Copy the key\"), el.getAttribute(\"data-key\") || \"\"]] };",
     "      return { copy: [[T(\"Copy the name\"), el.getAttribute(\"data-name\") || \"\"], [T(\"Copy the key\"), el.getAttribute(\"data-key\") || \"\"]],\n        rename: () => nameStart(\"row\", el.getAttribute(\"data-name\")), acts: [ctxRow(T(\"Rename\"), \"\", () => nameStart(\"row\", el.getAttribute(\"data-name\")))] };"],
   ["rn8", "ui/app.js", "    if (was == null || String(t.value) === was) return \"\";\n", "    return \"\";\n"],

@@ -1270,9 +1270,6 @@
     "Saved to the draft": "Zapisano w szkicu",
     "Saving": "Zapisywanie",
     "Not saved yet; Studio tries again": "Jeszcze nie zapisano; Studio spróbuje ponownie",
-    /* The one button's count of the minimised editors whose entry changed since the last edition: a placeholder for the copywriter. The
-       Polish puts the number after the word, so it needs no case. */
-    "{N} changed": "Zmienione: {N}",
     /* The editors' host (board 1018, piece G). The head's controls, the button's names and the category arrows are the desk's own
        pairs, checked with grep -o '"Minimise this editor":"[^"]*"' engine/pinned/src/modules/ui-lang.js and the same for each.
        The intent arrows, the amber dot's name and the Undo bar's two lines are the copywriter's. A window's head

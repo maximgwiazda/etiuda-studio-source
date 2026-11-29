@@ -810,10 +810,13 @@
       /* The name is its own box so that a long one gives way and the cross stays. THE REVISION IS ON EVERY TAB,
          selected or not (board 1019 (11)); the list behind #btnTabs gives it too. */
       /* A PROJECT ON ITS TAB IS AN OBJECT (board 901): its menu, and its name renamed where it stands. */
+      /* THE HOVER NAMES THE CATALOG AND ITS REVISION, DRAWN OR NOT: where the tabs run out of room the revision
+         gives way before the name does (tabFit), so the tab and its name, the fade's own peek too, say both. */
+      const tip = esc(t.name + ", " + edPlain(t.rev | 0, datedOf(t.dir))); /* plant:tnf-title */
       bits.push("<span" + saidOn("page", on, tabCls("tab ico", t.dir)) + ' data-band="' + esc(t.dir) + '" data-ctx="project" data-where="tab" data-act="to-project" data-dir="'
-        + esc(t.dir) + '" tabindex="0">' + (naming("tab", t.dir) /* plant:txom-rn6 */
+        + esc(t.dir) + '" title="' + tip + '" tabindex="0">' + (naming("tab", t.dir) /* plant:txom-rn6 */
           ? nameField(' data-proj="' + esc(t.dir) + '" size="' + Math.max(8, String(t.name).length + 2) + '"', t.name, T("Catalog name"))
-          : I("catalog") + '<span class="nm">' + esc(t.name) + "</span>")
+          : I("catalog") + '<span class="nm" title="' + tip + '">' + esc(t.name) + "</span>")
         + '<span class="rev"' + revTitle(t.rev | 0, datedOf(t.dir)) + ">" + esc(T("rev {REV}", { REV: t.rev | 0 })) + "</span>"
         + '<span class="x" data-act="close-tab" data-dir="' + esc(t.dir) + '" tabindex="0" title="'
         + esc(T("Close catalog")) + '" aria-label="' + esc(T("Close catalog")) + '">' + I("tab-close")
@@ -868,6 +871,22 @@
     if (folded.fits) return { ws: folded.ws, list: true, fold: true, over: false };
     return { ws: folded.ws, list: true, fold: true, over: true };
   }
+  /** WHICH TABS DRAW THEIR REVISION, AND THE PLAN FOR THE REST ("H wer. 14" at 900 px, a name cut to a letter beside
+   *  a whole revision). A lead tells catalogs apart by name, so where the tabs run out of room THE REVISION GIVES WAY FIRST AND THE
+   *  NAME LAST: tabPlan is asked first with every revision drawn; if that cuts a name, it is asked again with the revision gone
+   *  from every tab but the open one (`m.bare`, each tab as wide as it is without its revision), and only what that plan still
+   *  cuts is a name cut, faded as everywhere. A tab whose own width is under its width with the revision draws none either, which
+   *  is the open tab past TAB_MAX. The tab's hover names the revision where it is not drawn (paintTabs). Answers the plan and,
+   *  per tab, whether its revision is hidden. */
+  function tabFit(m) {
+    const bare = m.bare || m.raw, cutBy = (p, raw) => p.ws.some((w, i) => w < Math.min(raw[i], TAB_MAX));
+    let plan = tabPlan(m), shed = false;
+    if (cutBy(plan, m.raw)) {
+      shed = true;
+      plan = tabPlan(Object.assign({}, m, { raw: m.raw.map((w, i) => (i === m.on ? w : bare[i])) })); /* plant:tnf-first */
+    }
+    return { plan, noRev: m.raw.map((w, i) => bare[i] < w && ((shed && i !== m.on) || plan.ws[i] < w)) }; /* plant:tnf-keep */
+  }
   /** Lays the strip out for the band as it is now, keeping the strip's scroll at `keep`. */
   function fitTabs(keep, reveal) {
     const wrap = $("#tabs"), bar = $("#tabsBar"), btn = $("#btnTabs");
@@ -881,22 +900,25 @@
     if (brand) brand.classList.remove("folded");
     wrap.classList.remove("tabs-over");
     btn.hidden = false;
-    tabs.forEach((el) => { el.style.width = ""; });
+    tabs.forEach((el) => { el.style.width = ""; el.classList.remove("no-rev"); });
     const W = (el) => (el ? el.getBoundingClientRect().width : 0);
     const raw = tabs.map((el) => Math.ceil(W(el)));
+    tabs.forEach((el) => { el.classList.add("no-rev"); });
+    const bare = tabs.map((el) => Math.ceil(W(el)));
+    tabs.forEach((el) => { el.classList.remove("no-rev"); });
     const m = {
-      raw, gap: barGap, on: tabs.findIndex((el) => el.getAttribute("aria-current") === "page"),
+      raw, bare, gap: barGap, on: tabs.findIndex((el) => el.getAttribute("aria-current") === "page"),
       room: Math.floor(wrap.clientWidth - W(proj) - W(add) - 2 * gap),
       listW: W(btn) + gap + (parseFloat(getComputedStyle(btn).marginLeft) || 0),
       wordW: word ? W(word) + (parseFloat(getComputedStyle(brand).columnGap) || 0) : 0,
     };
     btn.hidden = true;
-    const plan = tabPlan(m);
+    const { plan, noRev } = tabFit(m);
     /* the arrows are 2 x 20px of the strip's room and are only there once it scrolls; the widths stay */
     if (brand) brand.classList.toggle("folded", plan.fold);
     wrap.classList.toggle("tabs-over", plan.over);
     btn.hidden = !plan.list;
-    tabs.forEach((el, i) => { el.style.width = plan.ws[i] + "px"; });
+    tabs.forEach((el, i) => { el.style.width = plan.ws[i] + "px"; el.classList.toggle("no-rev", noRev[i]); });
     bar.scrollLeft = keep || 0;
     if (reveal) tabReveal();
     tabArrows();
@@ -3338,10 +3360,7 @@
           const t = intents().find((x) => x.id === id);
           const name = t ? intentLabel(t) : id;
           const remTitle = T("Remove {NAME} from this card", { NAME: name });
-          /* THE CHIP'S NAME OPENS THE INTENT'S WINDOW (board 1018, I); its cross still takes the intent off the card. A name the draft
-             no longer has stays a word. */
-          const nm = t ? '<button type="button" class="nm" data-act="tw-open" data-id="' + esc(id) + '" title="' + esc(T("Edit intent")) + '">' + esc(name) + "</button>" : '<span class="nm">' + esc(name) + "</span>"; /* plant:ij-chip */
-          return '<span class="chip" data-id="' + esc(id) + '">' + nm
+          return '<span class="chip" data-id="' + esc(id) + '"><span class="nm">' + esc(name) + "</span>"
             + '<button class="x" data-act="intent-remove" data-id="' + esc(id) + '" aria-label="'
             + esc(remTitle) + '" title="' + esc(remTitle) + '">' + I("close") + "</button></span>";
         }).join("") + "</div>" : "";
@@ -5933,14 +5952,9 @@
       + (d.icon ? '<svg class="tw-pill-i" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + d.icon + "</svg>" : "")
       + '<span class="tw-pill-l">' + esc(name) + "</span></span>";
   }
-  /** The words under a save: the three the foot can say, read from the entry's own place in the tag save queue (queueTagSave,
-   *  flushTag, saveTag): a refusal the disk gave it still waiting is the retry line, typing waiting or on its way to the file is
-   *  Saving, and nothing waiting is Saved to the draft. Another entry's save, or a card's, says nothing in this foot. */
-  function tagWinSaveWord(id) {
-    const dir = S.open ? S.open.dir : "", key = tagKey(dir, id);
-    if (id && tagsKept.has(key)) return T("Not saved yet; Studio tries again"); /* plant:ij-foot-kept */
-    if (id && ((tagPending && tagPending.dir === dir && tagPending.id === id) || tagSaving.get(key))) return T("Saving"); /* plant:ij-foot-saving */
-    return T("Saved to the draft");
+  /** The words under a save: the three the foot can say, from the pending save and the disk's last answer. */
+  function tagWinSaveWord() {
+    return S.diskErr ? T("Not saved yet; Studio tries again") : tagPending || S.saving ? T("Saving") : T("Saved to the draft");
   }
   /** The window as parts, or null where there is none. See the seam above. */
   function tagWinParts() {
@@ -6007,7 +6021,7 @@
         ? '<span class="spacer"></span><button class="btn" data-act="tw-cancel">' + esc(T("Cancel")) + '</button><button class="btn solid" data-act="tw-create">'
           + I("add") + esc(T("Create")) + "</button>"
         : '<button class="btn" data-act="tw-del">' + I("delete") + esc(T("Delete")) + '</button><span class="spacer"></span><span class="tw-saved" role="status">'
-          + esc(tagWinSaveWord(w.id)) + '</span><button class="btn solid" data-act="tw-done">' + esc(T("Done")) + "</button>",
+          + esc(tagWinSaveWord()) + '</span><button class="btn solid" data-act="tw-done">' + esc(T("Done")) + "</button>",
     };
   }
   /** The window repainted where it stands, which is the editors' host (edDraw): what is typed in it is kept through the paint. */
@@ -6091,18 +6105,17 @@
    * A TAB KEEPS ITS EDITORS (placeOf): the stack's records and each window's own state ride the tab's place, so a staged new
    * entry keeps what was typed (it is S.tagWin.staged) and a saved one is drawn again from the draft.
    *
-   * WHAT "CHANGED" MEANS HERE: changed since the last published edition, which the changed-since read answers per entry (edChanged).
-   * That is the head's Changed mark and the button's amber and "N changed" (edChangedMinimised). What a window holds unsaved is another
-   * thing: only a new entry with something typed or picked, since everything else saves as it is typed; that is what Esc keeps
-   * for the one Undo, and the button says it is kept. */
+   * WHAT "CHANGED" MEANS HERE (my reading, until the changed-since mark lands): a window holds unsaved work only while it is a
+   * new entry with something typed or picked, since everything else saves as it is typed. That is what turns the button amber
+   * and what Esc keeps for the one Undo. */
   const EDS = typeof window !== "undefined" && window.STUDIO_EDITOR_STACK ? window.STUDIO_EDITOR_STACK : null;
   const ED_KINDS = ["card", "intent", "category"];
   const ED_OF_TAG = { request: "intent", shelf: "category" };
   /* Where the windows last stood and how each was drawn, for the legs and for the next paint. */
   let edLast = { mode: "", items: [] }, edDrawn = {}, edDeskFocus = null;
   /* WHAT HAS CHANGED SINCE THE LAST PUBLISHED EDITION (src/studio.mjs changedSince, the read door): the ids of the intents and the
-     categories that differ, for the head's Changed mark on a saved entry's window and the button's count of the minimised ones.
-     Asked again when the draft's tags, or the catalog's rev, differ from the last ask. */
+     categories that differ, for the head's Changed mark on a saved entry's window. Asked again when the draft's tags differ from
+     the last ask; the button's count of changed entries is the next piece's. */
   let edChanged = { dir: "", stamp: "", ids: new Set(), asking: false };
   /** The editors of the project on screen, or null. */
   function edsHere() {
@@ -6170,19 +6183,6 @@
     paint();
     edFocus(kind);
     return true;
-  }
-  /** A Jump on an intent or a category: its window opens (or comes forward) over the table of its kind, on the language the finding is
-   *  about, and the field it names is the one focused. The window's language is its own, so the toolbar's stays where it was. */
-  function edJumpTag(id, sec, field, lang) {
-    const w = tagWinOpen(id), ls = langs(), at = lang && ls.indexOf(lang) >= 0 ? lang : "";
-    S.section = sec; S.q = ""; S.err = null; S.tagUse = null;
-    if (!edOpenTag(w)) return;
-    const e = edsHere(), kind = ED_OF_TAG[w.kind], cur = e ? e.win[kind] : null;
-    if (!cur) return;
-    if (at && cur.lang !== at) { cur.lang = at; tagWinPaint(); } /* plant:ij-jump-lang */
-    /* A clause (an intent) and a name (a category) are the entry's own text field: tw-text-<lang> and tw-name-<lang>. */
-    const el = field ? $("#tw-" + (w.kind === "request" ? "text" : "name") + "-" + cur.lang) : null;
-    if (el && el.focus) el.focus({ preventScroll: true }); /* plant:ij-jump-focus */
   }
   /** One window closes; `keep` offers a new entry's typing to the Undo bar, as Esc and the X do. */
   function edCloseKind(kind, keep) {
@@ -6364,7 +6364,7 @@
       const w = e.win[k];
       if (!w || !w.id) return;
       const t = tags().find((x) => x.id === w.id), s = document.querySelector("#edw-" + k + " .tw-saved"), n = document.querySelector("#edw-" + k + " .edw-name");
-      if (s) s.textContent = tagWinSaveWord(w.id);
+      if (s) s.textContent = tagWinSaveWord();
       if (n && t) n.textContent = label(t, langs());
     });
   }
@@ -6442,8 +6442,7 @@
     const e = edsHere();
     if (!e || !S.open || !API || typeof API.changedSince !== "function") return;
     if (!["intent", "category"].some((k) => e.win[k] && e.win[k].id)) return;
-    /* The tags AND the catalog's rev: a publish moves the last edition and leaves the draft's tags as they were. */
-    const dir = S.open.dir, stamp = JSON.stringify(tags()) + "|" + String((S.open.project || {}).rev); /* plant:ij-count-rev */
+    const dir = S.open.dir, stamp = JSON.stringify(tags());
     if (edChanged.asking || (edChanged.dir === dir && edChanged.stamp === stamp)) return;
     edChanged.asking = true;
     Promise.resolve(API.changedSince(dir)).then((r) => {
@@ -6451,15 +6450,8 @@
       if (!r || r.error) return;
       const ids = new Set([].concat(r.intents || [], r.categories || []).filter((x) => x && (x.k === "n" || x.k === "c")).map((x) => x.id));
       edChanged = { dir, stamp, ids, asking: false };
-      if (onDir(dir) && edsUp()) { edPlace(); paintDiscs(); } /* plant:ij-count-draw */
+      if (onDir(dir) && edsUp()) edPlace();
     }, () => { edChanged.asking = false; });
-  }
-  /** How many of the minimised windows hold an entry the changed-since read names new or changed: the button's "N changed". A
-   *  window still showing is counted by its own head's mark, and a new entry, which is in no draft, by neither. */
-  function edChangedMinimised() {
-    const e = edsHere();
-    if (!e || !edsUp() || !S.open || edChanged.dir !== S.open.dir) return 0; /* plant:ij-count */
-    return EDS.minimised(e.st).filter((r) => r.id && r.id !== "new" && edChanged.ids.has(r.id)).length; /* plant:ij-count-named */
   }
   /** The host painted: shown or not, held under a cover or not, each window drawn once and placed. */
   function paintEds() {
@@ -17424,20 +17416,17 @@
     /* THE TEAM SCREEN ENDS LEFT OF THE CORNER (board 994; the product designer's choice of 2026-11-12 07:36, "(a), the gutter"):
        its right padding is as wide as the discs standing, counted to the leftmost one shown, since a disc not shown keeps its
        place in the row (.disc.q is hidden, not removed): New card alone, Review with it, or the backup disc beyond. */
-    /* THE EDITORS' ONE BUTTON (board 1018, G; the desk's edFab): there while an editor is minimised, its count how many, amber and
-       "N changed" while some of them hold an entry changed since the last edition; one comes straight back, two or more open the showcase. Unlike Review and the
+    /* THE EDITORS' ONE BUTTON (board 1018, G; the desk's edFab): there while an editor is minimised, its count how many, amber
+       while one of them holds a new entry's typing; one comes straight back, two or more open the showcase. Unlike Review and the
        backup disc it keeps no place while it is away (it is taken out of the row), so the corner does not shift for it; while
-       editors show it alone stands above their dim (body.eds-up). The words are the desk's own, bar the count's. */
+       editors show it alone stands above their dim (body.eds-up). The words are the desk's own. */
     const ed = edsUp() ? EDS.marks(edsHere().st) : { visible: false, count: 0, one: false, unsaved: false };
-    const chg = ed.visible ? edChangedMinimised() : 0, chgSay = chg ? T("{N} changed", { N: chg }) : "";
     const edSay = (ed.one ? T("Bring back the minimised editor") : T("Choose a minimised editor"))
-      + (ed.unsaved ? ". " + (ed.one ? T("Its unsaved changes are kept") : T("Unsaved changes in them are kept")) : "")
-      + (chg ? ". " + chgSay : "");
+      + (ed.unsaved ? ". " + (ed.one ? T("Its unsaved changes are kept") : T("Unsaved changes in them are kept")) : "");
     discBtn($("#discEds"), '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"'
       + ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="3.5" width="10" height="9" rx="1.5"/>'
-      + '<path d="M3.5 7v7.5a2 2 0 0 0 2 2H13"/></svg><b class="eb" aria-hidden="true">' + (ed.visible ? ed.count : "") + "</b>"
-      + (chg ? '<b class="ec" aria-hidden="true">' + esc(chgSay) + "</b>" : ""), edSay, ed.visible);
-    if ($("#discEds")) $("#discEds").classList.toggle("changed", chg > 0);
+      + '<path d="M3.5 7v7.5a2 2 0 0 0 2 2H13"/></svg><b class="eb" aria-hidden="true">' + (ed.visible ? ed.count : "") + "</b>", edSay, ed.visible);
+    if ($("#discEds")) $("#discEds").classList.toggle("unsaved", !!ed.unsaved);
     document.body.setAttribute("data-discs", String((bd ? 5 : n > 0 ? 4 : 3) + (ed.visible ? 1 : 0)));
     if (bd && S.bdSeen != null && admitted > S.bdSeen) ringDisc($("#discBackup"), false);
     S.bdSeen = admitted;
@@ -18014,9 +18003,6 @@
   let tagPending = null, tagTimer = 0;
   /* What the disk refused, as `namesKept` above, keyed as a card's `unsaved` is. */
   const tagsKept = new Map();
-  /* The saves of each tag on their way to the file, by the key below (a count: a second can start while the first answers), which
-     the editors' foot reads beside tagPending and tagsKept. */
-  const tagSaving = new Map();
   const tagKey = (dir, id) => dir + "\n" + id;
 
   /** A tag's text in one language as its field shows it: the refused text while it waits. */
@@ -18092,11 +18078,9 @@
 
   async function saveTag(job) {
     if (renaming) { await renaming; job.dir = movedTo(job.dir); }
-    const key = tagKey(job.dir, job.id);
-    S.saving++; tagSaving.set(key, (tagSaving.get(key) || 0) + 1); paintStatus();
+    S.saving++; paintStatus();
     const r = await tagCall(job);
     S.saving--;
-    if ((tagSaving.get(key) || 0) > 1) tagSaving.set(key, tagSaving.get(key) - 1); else tagSaving.delete(key);
     if (!r || r.error) {
       if (r && r.disk) keepTag(job);
       S.err = errOf(r); S.diskErr = !!(r && r.disk); if (!(r && r.disk)) saveRefused = true;
@@ -19321,12 +19305,9 @@
       const id = el.getAttribute("data-id");
       const field = el.getAttribute("data-fld") || "";
       const lang = el.getAttribute("data-l") || "";
-      /* A FINDING ABOUT AN INTENT OR A CATEGORY OPENS THAT ENTRY'S WINDOW (board 1018, I), over the table of its kind, on the finding's
-         language with the field it names focused; one whose entry is no longer in the draft falls through to the table's own Jump. */
-      if ((sec === "intents" || sec === "categories") && tagWinOpen(id)) { edJumpTag(id, sec, field, lang); return; } /* plant:ij-jump-open */
       /* A Jump from an editor goes to the table, so the editors go to the button first, the desk in front. */
       const eds = edsModal() ? edsHere() : null;
-      if (eds) { if (eds.st.show) EDS.endShow(eds.st); EDS.toDesk(eds.st); } /* plant:ij-jump-min */
+      if (eds) { if (eds.st.show) EDS.endShow(eds.st); EDS.toDesk(eds.st); }
       S.section = sec; S.q = ""; S.err = null; S.tagUse = null;
       S.sel = sec === "cards" ? id : S.sel;
       /* A finding about the Polish of something, with the language control on English, would land on a

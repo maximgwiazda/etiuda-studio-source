@@ -16,8 +16,7 @@
  *   edh3   at 960 the two stack: the one in hand in front a head lower, the other's head above it a step smaller
  *   edh4   minimise: the other stands alone, the minimised one is hidden and not redrawn, and the button shows a count of 1
  *   edh5   the button with one minimised brings it straight back, in hand, the row restored
- *   edh6   the button says the unsaved work is kept while a minimised window holds a new entry's typing, and is not amber for it
- *          (was: amber exactly then; amber is the changed-since mark now, edh27)
+ *   edh6   the button is amber (its words say the unsaved work is kept) only while a minimised window holds a new entry's typing
  *   edh7   with two minimised the button opens the showcase, both at half size, the last used ringed; a digit picks one back
  *   edh8   a press on the dim minimises every editor and puts the table in front: nothing modal, the dim gone, the button counts 2
  *   edh9   a short Esc is the X of the window in hand: a saved one ends as Done does (the typing on disk), a new one ends with
@@ -45,15 +44,6 @@
  *   edh22  Create whose tab went away while the name was being made still writes the rest (an intent's Name and Comment action)
  *          before its window ends there
  *   edh23  a minimised window brought back after its entry was changed in the table shows the entry as it now stands
- *   edh24  a Jump on a finding about an intent or a category opens that entry's window over the table, on the finding's language,
- *          the field it names focused; an entry no longer in the draft opens none; edh24b the category's, beside the intent's;
- *          edh24c a Jump from inside a window to a card minimises the editors first
- *   edh25  an intent chip's name on a card opens the intent's window
- *   edh26  a saved entry's foot says Saving while its own typing waits, the retry line while the disk has refused it, and Saved to
- *          the draft once the retry took, each said in place; another entry's save does not move it
- *   edh27  the button is amber and says "N changed" for the minimised windows whose entry the changed-since read names new or
- *          changed, and nothing for the ones it does not name; a window still showing is not counted
- *   edh27b a publish (the catalog's rev moving) asks the read again, so the count and the mark go
  *   edh18  every leg ran
  *
  * WHAT IT CANNOT SEE, said rather than implied: how the windows look, the real heights a window measures, the focus and the
@@ -78,7 +68,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "editor-host");
-const EXPECTED = 63;
+const EXPECTED = 44;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const source = process.env.EDITOR_HOST_APP ? fs.readFileSync(path.resolve(process.env.EDITOR_HOST_APP), "utf8") : undefined;
 
@@ -225,14 +215,11 @@ async function main(argv) {
   const cleanMin = { unsaved: get("EDS").marks(eds().st).unsaved, title: fab().title };
   await press("eds-fab");
   await press("ed-min", { "data-k": "intent" });
-  const dirtyMin = { unsaved: get("EDS").marks(eds().st).unsaved, title: fab().title, amber: fabClass.has("changed") };
+  const dirtyMin = { unsaved: get("EDS").marks(eds().st).unsaved, title: fab().title, amber: fabClass.has("unsaved") };
   await press("eds-fab");
-  /* Was: "edh6 the button is amber, and says the unsaved work is kept, only while the minimised window holds a new entry's typing".
-     Amber is now the changed-since mark (edh27): a new entry's typing, which is in no draft, is kept for the Undo bar and said so in
-     the button's words, and turns nothing amber. */
-  check(!cleanMin.unsaved && cleanMin.title === "Bring back the minimised editor" && dirtyMin.unsaved && !dirtyMin.amber && !fabClass.has("changed")
+  check(!cleanMin.unsaved && cleanMin.title === "Bring back the minimised editor" && dirtyMin.unsaved && dirtyMin.amber && !fabClass.has("unsaved")
         && dirtyMin.title === "Bring back the minimised editor. Its unsaved changes are kept",
-    "edh6 the button says the unsaved work is kept while the minimised window holds a new entry's typing, and is not amber for it: " + J([cleanMin, dirtyMin]));
+    "edh6 the button is amber, and says the unsaved work is kept, only while the minimised window holds a new entry's typing: " + J([cleanMin, dirtyMin]));
 
   /* ---- edh7: the showcase ------------------------------------------------------------------------- */
   await press("ed-min", { "data-k": "intent" });
@@ -464,106 +451,6 @@ async function main(argv) {
     "edh23 a minimised intent window brought back after its clause was changed in the table shows the clause as it now stands: "
     + J({ before23, back: (/id="tw-text-en"[^>]*value="([^"]*)"/.exec(back23) || [])[1] }));
 
-  /* ---- edh24: a Jump on an intent or a category opens its window ------------------------------------------------ */
-  /* Was, in tests/lint-jump.mjs (a window leg): the Jump put the caret in the rail section's own name field, input[data-tag]. */
-  key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
-  let focusedId = null;
-  ["tw-text-pl", "tw-name-pl", "tw-text-en", "tw-name-en"].forEach((id) => { node("#" + id).focus = () => { focusedId = id; }; });
-  const jumpAt = (sec, id, fld, l) => ({ "data-sec": sec, "data-id": id, "data-fld": fld, "data-l": l });
-  await press("jump", jumpAt("intents", A.r1, "clause", "pl"));
-  const j1 = { win: eds().win.intent && eds().win.intent.id, kind: eds().st.active && eds().st.active.kind, section: P.S.section, lang: eds().win.intent && eds().win.intent.lang,
-    focus: focusedId, pl: /data-lp="pl">/.test(html("intent")), en: /data-lp="en" hidden>/.test(html("intent")), modal: modal() };
-  check(j1.win === A.r1 && j1.kind === "intent" && j1.section === "intents" && j1.lang === "pl" && j1.focus === "tw-text-pl" && j1.pl && j1.en && j1.modal,
-    "edh24 a Jump on an intent's clause in Polish opens the intent's window over the intents table, on the Polish tab, the clause field focused: " + J(j1));
-  focusedId = null;
-  await press("jump", jumpAt("categories", A.shelf, "label", "pl"));
-  const j2 = { cat: eds().win.category && eds().win.category.id, intent: eds().win.intent && eds().win.intent.id, wins: eds().st.wins.length, lang: eds().win.category && eds().win.category.lang,
-    focus: focusedId, section: P.S.section };
-  check(j2.cat === A.shelf && j2.intent === A.r1 && j2.wins === 2 && j2.lang === "pl" && j2.focus === "tw-name-pl" && j2.section === "categories",
-    "edh24b a Jump on a category's Polish name opens the category's window beside the intent's, on the Polish tab, the name field focused: " + J(j2));
-  const winsBefore = eds().st.wins.length;
-  await press("jump", jumpAt("intents", "t-gone", "clause", "en"));
-  check(eds().st.wins.length === winsBefore && (eds().win.intent || {}).id === A.r1 && P.S.section === "intents",
-    "edh24 an intent no longer in the draft opens no window and leaves the ones standing: " + J({ wins: eds().st.wins.length, section: P.S.section }));
-  /* A Jump from inside a window goes to a card, which is on the table: the editors go to the button first. */
-  const cardId = readJson(A.file).cards[0].id;
-  await press("jump", jumpAt("cards", cardId, "title", "en"));
-  check(!!eds() && eds().st.rest && eds().st.wins.length === 2 && !modal() && P.S.section === "cards" && P.S.sel === cardId,
-    "edh24c a Jump from inside a window to a card minimises the editors first and shows the card on the table: "
-    + J({ rest: eds().st.rest, wins: eds().st.wins.length, section: P.S.section, sel: P.S.sel }));
-
-  /* ---- edh25: an intent chip's name opens the intent ------------------------------------------------------------- */
-  const chipHtml = get("intentHtml")({ id: "c-chip", requests: [A.r1] });
-  const chipOn = chipHtml.indexOf('<span class="chip" data-id="' + A.r1 + '"><button type="button" class="nm" data-act="tw-open" data-id="' + A.r1 + '"') >= 0
-    && chipHtml.indexOf('data-act="intent-remove" data-id="' + A.r1 + '"') >= 0;
-  key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
-  await press("tw-open", { "data-id": A.r1 });
-  check(chipOn && !!eds() && (eds().win.intent || {}).id === A.r1,
-    "edh25 an intent chip on a card carries the intent's name as a button that opens its window, beside its own remove button: " + J({ chipOn }));
-
-  /* ---- edh26: the foot says what the entry's own saves are doing ------------------------------------------------------- */
-  key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
-  await press("tw-open", { "data-id": A.r2 });
-  await press("tw-open", { "data-id": A.shelf2 });
-  pressIn("intent");
-  const footOf = (k) => node("#edw-" + k + " .tw-saved").textContent;
-  const feet = () => [footOf("intent"), footOf("category")].join(" | ");
-  const SAVED = "Saved to the draft", SAVING = "Saving", RETRY = "Not saved yet; Studio tries again";
-  const f0 = feet();
-  typeIn("#tw-text-en", "en", "text", "asking about the tide today");
-  const f1 = feet();
-  const renameWas = known.renameTag;
-  known.renameTag = () => wire(Promise.reject(Object.assign(new Error("the disk is full"), { disk: true })));
-  await get("flushTag")(); await sleep(0);
-  const f2 = feet();
-  known.renameTag = renameWas;
-  await get("flushTag")(); await sleep(0);
-  const f3 = feet();
-  const clauseOnDisk = (readJson(A.file).tags.find((t) => t.id === A.r2) || {}).label;
-  check(f0 === SAVED + " | " + SAVED && f1 === SAVING + " | " + SAVED && f2 === RETRY + " | " + SAVED && f3 === f0,
-    "edh26 a saved entry's foot says Saving while its own typing waits, the retry line while the disk has refused it, and Saved to the draft"
-    + " once the retry took, in place, and another entry's foot is not moved by it: " + J([f0, f1, f2, f3, clauseOnDisk]));
-
-  /* ---- edh27: the button's count of changed ------------------------------------------------------------------------------ */
-  key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
-  let named = { intents: [{ id: A.r1, k: "n" }], categories: [{ id: A.shelf, k: "c" }] };
-  let askedAt = 0;
-  known.changedSince = async () => { askedAt++; return { error: null, first: false, cards: [], intents: named.intents, categories: named.categories, counts: { n: 0, c: 0, r: 0 } }; };
-  const resetChanged = () => get("edChanged") && P.__set("edChanged", { dir: "", stamp: "", ids: new Set(), asking: false });
-  const fabSay = () => ({ count: (/<b class="eb" aria-hidden="true">(\d*)<\/b>/.exec(fab().innerHTML) || [])[1], ec: (/<b class="ec" aria-hidden="true">([^<]*)<\/b>/.exec(fab().innerHTML) || [])[1] || "",
-    amber: fabClass.has("changed"), title: fab().title });
-  resetChanged();
-  await press("tw-open", { "data-id": A.r1 });
-  await press("tw-open", { "data-id": A.shelf });
-  await sleep(10); P.paint(); await sleep(10);
-  await press("ed-min", { "data-k": "category" });
-  const cA = fabSay();
-  await press("ed-min", { "data-k": "intent" });
-  const cB = fabSay();
-  named = { intents: [], categories: [{ id: A.shelf, k: "c" }] };
-  resetChanged(); P.paint(); await sleep(10);
-  const cC = fabSay();
-  named = { intents: [{ id: A.r1, k: "r" }], categories: [] };
-  resetChanged(); P.paint(); await sleep(10);
-  const cD = fabSay();
-  check(cA.count === "1" && cA.amber && cA.ec === "1\u00a0changed" && cA.title === "Bring back the minimised editor. 1\u00a0changed"
-        && cB.count === "2" && cB.amber && cB.ec === "2\u00a0changed" && cB.title === "Choose a minimised editor. 2\u00a0changed"
-        && cC.count === "2" && cC.amber && cC.ec === "1\u00a0changed" && cC.title === "Choose a minimised editor. 1\u00a0changed"
-        && cD.count === "2" && !cD.amber && cD.ec === "" && cD.title === "Choose a minimised editor",
-    "edh27 the button is amber and says N changed for the minimised windows whose entry the read names new or changed (a window still showing"
-    + " is not counted, a removed entry and an entry not named are not): " + J({ cA, cB, cC, cD }));
-
-  /* ---- edh27b: a publish asks again ------------------------------------------------------------------------------------- */
-  named = { intents: [], categories: [{ id: A.shelf, k: "c" }] };
-  resetChanged(); P.paint(); await sleep(10);
-  const before27 = { say: fabSay(), asked: askedAt };
-  named = { intents: [], categories: [] };
-  P.S.open.project = Object.assign({}, P.S.open.project, { rev: ((P.S.open.project || {}).rev | 0) + 1 });   /* a publish moves the rev, the draft's tags standing */
-  P.paint(); await sleep(10);
-  const after27 = { say: fabSay(), asked: askedAt };
-  check(before27.say.amber && before27.say.ec === "1\u00a0changed" && !after27.say.amber && after27.say.ec === "" && after27.asked === before27.asked + 1,
-    "edh27b a publish moves the catalog's rev and the read is asked again, so the count and the amber go with the mark: " + J({ before27, after27 }));
-
   /* ---- plants -------------------------------------------------------------------------------------------- */
   copyPlants({
     root: ROOT, self: SELF, label: "editor-host", onlyVar: "EDITOR_HOST_ONLY", check, skip,
@@ -584,17 +471,6 @@ async function main(argv) {
       { mark: "edh-create-away", leg: "edh22", rel: "ui/app.js", line: "    if (Object.keys(patch).length && onDir(dir)) {" },
       { mark: "edh-back-stale", leg: "edh23", rel: "ui/app.js", line: "    const stale = false;" },
       { mark: "edh-ch-word", leg: "edh17b", rel: "ui/app.js", line: "      + '<span class=\"edw-ch\">' + esc(T(\"Changed\")) + \"</span>\"" },
-      { mark: "ij-jump-open", leg: "edh24", rel: "ui/app.js", line: "    if (false) return edJumpTag(id, field, lang);" },
-      { mark: "ij-jump-lang", leg: "edh24b", rel: "ui/app.js", line: "    void 0;" },
-      { mark: "ij-jump-focus", leg: "edh24", rel: "ui/app.js", line: "    void 0;" },
-      { mark: "ij-jump-min", leg: "edh24c", rel: "ui/app.js", line: "      if (eds) { if (eds.st.show) EDS.endShow(eds.st); }" },
-      { mark: "ij-chip", leg: "edh25", rel: "ui/app.js", line: "          const nm = '<span class=\"nm\">' + esc(name) + \"</span>\";" },
-      { mark: "ij-foot-kept", leg: "edh26", rel: "ui/app.js", line: "    if (false) return T(\"Not saved yet; Studio tries again\");" },
-      { mark: "ij-foot-saving", leg: "edh26", rel: "ui/app.js", line: "    if (S.saving) return T(\"Saving\");" },
-      { mark: "ij-count", leg: "edh27", rel: "ui/app.js", line: "    return 0;" },
-      { mark: "ij-count-named", leg: "edh27", rel: "ui/app.js", line: "    return EDS.minimised(e.st).filter((r) => r.id !== \"new\").length;" },
-      { mark: "ij-count-rev", leg: "edh27b", rel: "ui/app.js", line: "    const dir = S.open.dir, stamp = JSON.stringify(tags());" },
-      { mark: "ij-count-draw", leg: "edh27", rel: "ui/app.js", line: "      if (onDir(dir) && edsUp()) edPlace();" },
     ],
   });
 
