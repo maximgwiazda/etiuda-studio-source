@@ -42,11 +42,16 @@ import { undated } from "./dated.mjs";
 const HEADER_FIELDS = ["rev", "date", "langs", "role", "minEngine", "commentLang",
                        "greet", "stop", "sample", "facts", "variables"];
 
-/* ONE READER FOR A CATALOG DOCUMENT ON DISK, wherever it came from: a `.ec` or a `.json`, each the
- * document as it stands. It lived in tools/diff.mjs until the review queue needed the same thing
- * for an agent's export; two readers of one container is exactly the duplication this
- * repository's one-door rule exists to prevent, so it moved here and the tool imports it.
- * A document that parses and is not plain data is refused as it stands (src/plain-json.mjs). */
+/* ONE READER FOR A CATALOG DOCUMENT ON DISK, wherever it came from: a `.ec`, a `.json`, or the
+ * sibling script that a page opened from file:// can run but cannot fetch (engine spec 2, "the
+ * container is not the format"). It lived in tools/diff.mjs until the review queue needed the
+ * same thing for an agent's export; two readers of one container is exactly the duplication
+ * this repository's one-door rule exists to prevent, so it moved here and the tool imports it.
+ *
+ * THE ORDER IS THE TRAP, and it is the engine's own: parse the text as it stands FIRST and look
+ * for the assignment only once that has failed, because searching for the global's name first
+ * cuts a document at a card that happens to mention it. A document that parses and is not plain
+ * data is refused as it stands (src/plain-json.mjs), never read again as an assignment. */
 function readCatalogDocument(file) {
   return catalogFromText(fs.readFileSync(file, "utf8"), file);
 }
@@ -56,7 +61,9 @@ function catalogFromText(text, file) {
   try { return parsePlain(raw); }
   catch (e) {
     if (e && e.said) throw e;
-    throw new Error("not a catalog document in " + file);
+    const at = raw.indexOf("E_CATALOG"), eq = at > -1 ? raw.indexOf("=", at) : -1;
+    if (eq < 0) throw new Error("not a catalog document and no catalog assignment in " + file);
+    return parsePlain(raw.slice(eq + 1).trim().replace(/;\s*$/, ""));
   }
 }
 

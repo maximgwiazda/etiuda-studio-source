@@ -40,6 +40,7 @@ import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { openStudio } from "./shell-door.mjs";
+import { windowWall } from "./window-wall.mjs";
 import * as Engine from "../src/engine.mjs";
 import { importCsv } from "../src/import.mjs";
 import { json, PROJECT_FILE, DRAFT_FILE, ARCHIVE, CATALOG_IN_ARCHIVE,
@@ -92,6 +93,7 @@ async function plant(root, folder, csv, id, name, hurt, drop) {
 
 
 async function main(argv) {
+  windowWall("tests/publish-screen.mjs"); /* the wall first: before any scratch, plant or licence */
   const keep = argv.indexOf("--keep") >= 0;
   clearScratch(SCRATCH);
   fs.mkdirSync(SCRATCH, { recursive: true });

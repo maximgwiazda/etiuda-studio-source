@@ -19,6 +19,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { openStudio } from "./shell-door.mjs";
+import { windowWall } from "./window-wall.mjs";
 import { waitLaunchGone } from "./launch-wait.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
@@ -36,6 +37,7 @@ function check(cond, line) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function main(argv) {
+  windowWall("tests/permissions.mjs"); /* the wall first: before any scratch, plant or licence */
   const keep = argv.indexOf("--keep") >= 0;
   clearScratch(SCRATCH);
   fs.mkdirSync(path.join(SCRATCH, "projects"), { recursive: true });

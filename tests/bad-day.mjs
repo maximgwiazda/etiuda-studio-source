@@ -16,6 +16,7 @@ import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { openStudio, runStudio } from "./shell-door.mjs";
+import { windowWall } from "./window-wall.mjs";
 import { listProjects, newProject, addTag, addCard, openProject, saveCard, rootFor, publishProject } from "../src/studio.mjs";
 import { diskRefusal } from "../src/refusal.mjs";
 import { editionsIn, publishFull, ARCHIVE, NOTES_IN_ARCHIVE, PROJECT_FILE, CATALOG_IN_ARCHIVE } from "../src/publish.mjs";
@@ -649,6 +650,7 @@ async function windowHalf() {
 }
 
 async function main(argv) {
+  windowWall("tests/bad-day.mjs"); /* the wall first: before any scratch, plant or licence */
   const keep = argv.indexOf("--keep") >= 0;
   clearScratch(SCRATCH);
   fs.mkdirSync(SCRATCH, { recursive: true });

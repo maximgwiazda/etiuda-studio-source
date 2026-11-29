@@ -48,8 +48,6 @@ const SCRATCH = path.join(ROOT, "scratch", "review-legs");
 const CLOCK = "2026-09-17T09:00:00";
 const WHO = "the agent at desk 4";
 
-/* The retired global's name, spelt in two pieces so that this file does not trip its own scan (15e). */
-const WRAPPER = "E_CAT" + "ALOG";
 let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
@@ -689,24 +687,16 @@ async function noKeyAltersTheProgram(dir, published) {
     "14e behind the door as well: setPath refuses a __proto__ step and paths() never walks one");
 }
 
-/* ---- 15. A CATALOG IS AN .ec DOCUMENT, AND NOTHING WRITTEN AS A SCRIPT IS ONE -------------------
+/* ---- 15. A DESK'S OWN EXPORT IS A PROPOSAL (sense pass 3, item 3) ----------------------------
  *
- * The desk's Export once wrote `<slug>.js`, the catalog behind `window.E_CATALOG =`, and this queue
- * listed such a file and read it by cutting the document out of the assignment. The browser form
- * is retired, so the desk writes an `.ec` and the reader takes a document as it stands: a script
- * in the inbox is not a proposal, the reader refuses its text, and no source of this program
- * names the global. The export is built here as the engine's exportCatalog built it before
- * 162f8dd, which saves an `.ec`, and ecd66dd, which mints a new id and rev 1: the pinned engine's
- * export is read as a different catalog, and whether it should be is open ruling R1.
- *
- * MOVED: this section's 15a. Was: "a desk's export, desk-pile.js, is listed once and read as one
- * change", the script form listed and read. Now the same bytes are not listed (15a), the same
- * document as an .ec is (15c, the control that the document itself is sound), the reader refuses
- * the script's text (15d), and the sources name no wrapper (15e, with its own known positive).
+ * The desk's Export wrote `<slug>.js`, the catalog behind `window.E_CATALOG =` under a comment
+ * header, and the inbox listed `.ec` and `.json` alone: the file an agent dropped in was never
+ * seen. The export is built here as the engine's exportCatalog built it before 162f8dd, which
+ * saves an `.ec`, and ecd66dd, which mints a new id and rev 1: the pinned engine's export is
+ * read as a different catalog, and whether it should be is open ruling R1.
  */
 async function deskExportIsListed(published) {
   const { listProposals, INBOX } = await import("../src/studio.mjs");
-  const { catalogFromText } = await import("../src/diff.mjs");
   const F = await Engine.format();
   const dir = path.join(SCRATCH, "js-inbox");
   fs.mkdirSync(path.join(dir, INBOX), { recursive: true });
@@ -717,30 +707,17 @@ async function deskExportIsListed(published) {
   desk.cards[2].body.en += " Ustuma widesk, at the desk.";
   desk.modified = true;
   delete desk.hash; delete desk.sig; desk.hash = F.contentHash(desk);
-  const doc = JSON.stringify(desk, null, 1) + "\n";
-  const script = "/* Etiuda catalog - " + desk.name + " */\nwindow." + WRAPPER + " = " + JSON.stringify(desk, null, 1) + ";\n";
-  fs.writeFileSync(path.join(dir, INBOX, "desk-pile.js"), script, "utf8");
-  fs.writeFileSync(path.join(dir, INBOX, "desk-pile.txt"), script, "utf8");
-  fs.writeFileSync(path.join(dir, INBOX, "desk-doc.ec"), doc, "utf8");
+  const js = "/* Etiuda catalog - " + desk.name + "\n   To load it: Library > Import catalog. */\n"
+    + "window.E_CATALOG = " + JSON.stringify(desk, null, 1) + ";\n";
+  fs.writeFileSync(path.join(dir, INBOX, "desk-pile.js"), js, "utf8");
+  fs.writeFileSync(path.join(dir, INBOX, "desk-pile.txt"), js, "utf8");
   const listed = (await listProposals(dir)).proposals;
-  check(!listed.some(x => x.name === "desk-pile.js"),
-    "15a a script in the inbox, desk-pile.js, is not a proposal: " + JSON.stringify(listed.map(x => [x.name, x.ok, x.changes])));
+  const js1 = listed.filter(x => x.name === "desk-pile.js");
+  check(js1.length === 1 && js1[0].ok && js1[0].changes === 1,
+    "15a a desk's export, desk-pile.js, is listed once and read as one change: "
+    + JSON.stringify(listed.map(x => [x.name, x.ok, x.changes])));
   check(!listed.some(x => x.name === "desk-pile.txt"),
-    "15b CONTROL: the same bytes under .txt are not a proposal either");
-  const ec = listed.filter(x => x.name === "desk-doc.ec");
-  check(ec.length === 1 && ec[0].ok && ec[0].changes === 1,
-    "15c CONTROL: the same document as an .ec is listed once and read as one change: " + JSON.stringify(listed.map(x => [x.name, x.ok, x.changes])));
-  let said = "";
-  try { catalogFromText(script, "desk-pile.js"); } catch (e) { said = String(e && e.message || e); }
-  check(said !== "" && catalogFromText(doc, "desk-doc.ec").id === published.id,
-    "15d the reader refuses a catalog written as a script and reads the same document as it stands: " + JSON.stringify(said));
-  /* The sources named: a leg that found nothing because it read nothing is a clean run, so the scan is first shown to find a planted name. */
-  const SOURCES = ["diff.mjs", "studio.mjs", "review.mjs"].map(f => [f, fs.readFileSync(path.join(ROOT, "src", f), "utf8")]);
-  const hits = (list) => list.filter(([, text]) => text.indexOf(WRAPPER) >= 0).map(([f]) => f);
-  const known = hits(SOURCES.map(([f, text]) => [f, text + "\n" + WRAPPER]));
-  check(known.length === SOURCES.length && SOURCES.every(([, text]) => text.length > 1000) && hits(SOURCES).length === 0,
-    "15e no source of the queue, the diff reader or the program names the script wrapper (the scan finds a planted one in all " + SOURCES.length
-    + "): " + JSON.stringify(hits(SOURCES)));
+    "15b CONTROL: the same bytes under .txt are not a proposal");
 }
 
 main(process.argv.slice(2)).catch(e => {

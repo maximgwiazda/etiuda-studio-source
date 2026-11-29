@@ -237,9 +237,16 @@ function shellCounts() {
   return new Function(body + "\nreturn { ecCounts: ecCounts, ecBlocks: ecBlocks };")();
 }
 
-/** The catalog document as the desk reads it: .ec is that JSON on its own. */
+/** The catalog document as the desk reads it: .ec is that JSON on its own, and the sibling
+ *  container is the same JSON behind one assignment. */
 function readCatalogFile(file) {
-  return JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "").trim());
+  const raw = fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "").trim();
+  try { return JSON.parse(raw); }
+  catch (e) {
+    const at = raw.indexOf("E_CATALOG"), eq = at > -1 ? raw.indexOf("=", at) : -1;
+    if (eq < 0) throw new Error("not a catalog document and no catalog assignment in " + file);
+    return JSON.parse(raw.slice(eq + 1).trim().replace(/;\s*$/, ""));
+  }
 }
 
 function countsOfFile(file) {

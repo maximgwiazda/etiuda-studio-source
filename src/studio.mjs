@@ -1864,7 +1864,7 @@ async function readInbox(home, teamKeys, removed, o) {
      writeImport does beside a draft, and a report is not a catalog: listed here it would be one
      permanent refusal row on a screen whose whole job is that a row means a decision. */
   try { names = fs.readdirSync(at)
-          .filter(n => /\.(ec|json)$/i.test(n) && !/\.lint\.json$/i.test(n)).sort(); }
+          .filter(n => /\.(ec|json|js)$/i.test(n) && !/\.lint\.json$/i.test(n)).sort(); }
   catch { names = []; }
   const kept = listedFor(home);
   const countFlags = flagsInReviewCount();
@@ -3807,7 +3807,7 @@ function notACatalog(at) {
   let head = "";
   try { head = fs.readFileSync(at, "utf8").slice(0, 4096).replace(/^﻿/, "").trimStart(); }
   catch { head = ""; }
-  const catalogLike = /^[{[]/.test(head) || /\b(PB_CATALOG|PB_SAMPLE)\b/.test(head);
+  const catalogLike = /^[{[]/.test(head) || /\b(E_CATALOG|PB_CATALOG|PB_SAMPLE)\b/.test(head);
   const read = catalogLike ? null : attempt({ file: at });
   if (read && !read.refusal && read.src.table.rows.length
       && ["table", "periodic", "column"].indexOf(read.src.shape) >= 0)
