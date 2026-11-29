@@ -63,6 +63,17 @@ const WORN_IN_CARDS = () => {
   }
   return out;
 };
+/* c4 reads computed styles, and under load a style can be read before it is applied. Wait (3 s at most) for every named
+   element's ground to equal #main's own, then the caller reads once and judges as before; nothing here decides pass or fail. */
+async function settleGrounds(page, selectors) {
+  await page.waitForFunction((sels) => {
+    const mainBg = getComputedStyle(document.querySelector("#main")).backgroundColor;
+    return sels.every(sel => {
+      const el = document.querySelector(sel);
+      return !el || getComputedStyle(el.querySelector(".dg-hug") || el).backgroundColor === mainBg;
+    });
+  }, { timeout: 3000, polling: 50 }, selectors).catch(() => {});
+}
 async function inspectOverviewAt(browser, width) {
   const page = await browser.newPage();
   await page.setViewport({ width, height: 900 });
@@ -91,6 +102,7 @@ async function inspectOverviewAt(browser, width) {
   const url = "file:///" + HTML_FILE.replace(/\\/g, "/");
   await page.goto(url, { waitUntil: "load" });
   await page.waitForSelector("#main .projects", { timeout: 5000 });
+  await settleGrounds(page, [".pad.projects > h1", ".pad.projects > .lede", ".pad.projects .famh .sec", ".pad.projects .famh > *:not(.sec)", ".pad.projects > .sec"]);
 
   const data = await page.evaluate(() => {
     function parseAlpha(c) {
@@ -420,6 +432,7 @@ async function inspectOtherScreens(browser) {
     if (btn) btn.click();
   });
   await page.waitForSelector(".sx-page", { timeout: 5000 });
+  await settleGrounds(page, [".sx-page .sx-crumb", ".sx-page .sx-group > h3", ".sx-page h2", ".sx-page .lede"]);
 
   const settingsInfo = await page.evaluate((wornSrc) => {
     const worn = (0, eval)(wornSrc)();
@@ -441,6 +454,7 @@ async function inspectOtherScreens(browser) {
   if (!settingsInfo.crumb) {
     await page.evaluate(() => { const a = document.querySelector('.sx-nav a[data-act="sx-sec"]'); if (a) a.click(); });
     await page.waitForSelector(".sx-page .sx-crumb", { timeout: 5000 });
+    await settleGrounds(page, [".sx-page .sx-crumb"]);
     settingsInfo.crumb = await page.evaluate(() => {
       const mainBg = getComputedStyle(document.querySelector("#main")).backgroundColor;
       const crumb = document.querySelector(".sx-page .sx-crumb");
@@ -454,6 +468,7 @@ async function inspectOtherScreens(browser) {
     if (btn) btn.click();
   });
   await page.waitForSelector(".mt-page", { timeout: 5000 });
+  await settleGrounds(page, [".mt-page h1", ".mt-page .lede"]);
 
   const maintInfo = await page.evaluate((wornSrc) => {
     const worn = (0, eval)(wornSrc)();
