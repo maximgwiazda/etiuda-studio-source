@@ -28,11 +28,6 @@
  *   rn6  a project's tab renames in place too
  *   rn7  a desk's name is its own: its menu has no Rename, F2 does nothing, and nothing is sent
  *   rn8  a category's name, a field already: Escape puts back the name it had, Enter keeps the typed one
- *   cf1  a catalog's menu has Export as a catalog file, by the pointer and by Shift+F10 alike (N14)
- *   cf2  it writes the newest published edition where the save dialog chose, byte for byte
- *   cf3  the file is one a desk reads: its hash holds, its signature verifies under the lead's key, the lint finds no error
- *   cf4  a catalog never published writes nothing, opens no dialog and says why
- *   cf5  a dialog cancelled writes nothing and says nothing
  *
  * PROVED BY MAKING IT FAIL. Each check is planted red first: the planted source is written over the file, a child runs
  * that one check and must print PLANT-RED, and the file is put back by its sha256 before the next plant (the PLANTS
@@ -44,13 +39,10 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import "./licensed-env.mjs"; /* N14: cf2, cf3 and cf5 publish through the node modules, which need a licence */
 import { plantText } from "./plant-copy.mjs";
 import { fileURLToPath } from "node:url";
 import * as Studio from "../src/studio.mjs";
-import { DRAFT_FILE, publishFull, lintOf } from "../src/publish.mjs";
-import * as Engine from "../src/engine.mjs";
-import { makeKeyFile, readKeyFile, verifySignature } from "../src/sign.mjs";
+import { DRAFT_FILE } from "../src/publish.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
@@ -62,7 +54,7 @@ let tree = null;
 const ONLY = process.env.OBJECT_MENUS_ONLY || "";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const IDS = ["om1", "om2", "om3", "om4", "om5", "om6", "om7", "om8", "om9", "om10",
-  "rn1", "rn2", "rn3", "rn4", "rn5", "rn6", "rn7", "rn8", "cf1", "cf2", "cf3", "cf4", "cf5"];
+  "rn1", "rn2", "rn3", "rn4", "rn5", "rn6", "rn7", "rn8"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function no(id, why) { console.error(id + " " + why); return false; }
 
@@ -152,12 +144,7 @@ async function world(name) {
     copy: (t) => { said("copy")(t); return Promise.resolve({ error: null, copied: true }); },
     show: (p) => { said("show")(p); return Promise.resolve({ error: null, shown: p }); },
     removeProject: (d) => { said("removeProject")(d); return Promise.resolve({ error: null, removed: true, dir: d }); },
-    /* N14: the archive, the save dialog (answered with the file `pick.to` names, or cancelled) and the Archive's own writer, all real but the dialog. */
-    archive: (d) => { said("archive")(d); return wire(Promise.resolve().then(() => Studio.archiveTimeline(d))); },
-    exportPick: (t, n, k) => { said("exportPick")(t, n, k); return Promise.resolve({ error: null, file: pick.to }); },
-    exportEdition: (d, e, f) => { said("exportEdition")(d, e, f); return wire(Promise.resolve().then(() => Studio.exportEdition(d, e, f))); },
   };
-  const pick = { to: null };
   const pg = loadPage({ api, uiLang: "en" });
   const P = pg.page;
   DOC = pg.doc;
@@ -193,7 +180,7 @@ async function world(name) {
     await sleep(30);
     return true;
   }
-  return { base, root, lamps, ropes, shelf, card, calls, api, pg, P, box, firstRow, fire, rowOf, saids, press, pick };
+  return { base, root, lamps, ropes, shelf, card, calls, api, pg, P, box, firstRow, fire, rowOf, saids, press };
 }
 const count = (calls, verb) => calls.filter((c) => c[0] === verb).length;
 
@@ -205,9 +192,7 @@ const CHECKS = {
     const e = ev("contextmenu", cell);
     w.fire("contextmenu", e);
     const s = w.saids();
-    /* MOVED (N14): the sentence was ["Copy the name", "Copy the path", "Show in folder", "-", "Open", "Rename", "Move to the Recycle Bin"];
-       a catalog's menu now has Export as a catalog file between Rename and Move to the Recycle Bin (cf1). */
-    const want = ["Copy the name", "Copy the path", "Show in folder", "-", "Open", "Rename", "Export as a catalog file", "Move to the Recycle Bin"];
+    const want = ["Copy the name", "Copy the path", "Show in folder", "-", "Open", "Rename", "Move to the Recycle Bin"];
     if (!w.P.S.ctx || w.P.S.ctx.kind !== "project") return no("om1", "no project menu: " + JSON.stringify(w.P.S.ctx));
     if (!e.defaultPrevented) return no("om1", "the browser's own menu was not held back");
     if (JSON.stringify(s) !== JSON.stringify(want)) return no("om1", "rows " + JSON.stringify(s));
@@ -559,98 +544,7 @@ const CHECKS = {
     if (label() !== "Dockside") return no("rn8", "Enter did not keep the name at once: " + label());
     return true;
   },
-  /* ---- N14: a catalog exported as a catalog file ---- */
-  async cf1() {
-    const w = await world("cf1");
-    const row = w.rowOf(w.lamps.dir);
-    w.fire("contextmenu", ev("contextmenu", row.children[0]));
-    const byPointer = w.saids();
-    w.fire("keydown", ev("keydown", w.firstRow, { key: "Escape" }));
-    row.focus();
-    w.fire("keydown", ev("keydown", row, { key: "F10", shiftKey: true }));
-    const byKeys = w.saids();
-    const has = (s) => s.indexOf("Rename") > 0 && s.indexOf("Export as a catalog file") === s.indexOf("Rename") + 1;
-    if (!has(byPointer)) return no("cf1", "the right click lacks the row after Rename: " + JSON.stringify(byPointer));
-    if (!has(byKeys)) return no("cf1", "Shift+F10 lacks the row after Rename: " + JSON.stringify(byKeys));
-    return true;
-  },
-  async cf2() {
-    const w = await world("cf2");
-    const pub = await published(w);
-    const to = path.join(w.base, "out", "lamps-copy.ec");
-    fs.mkdirSync(path.dirname(to), { recursive: true });
-    w.pick.to = to;
-    w.fire("contextmenu", ev("contextmenu", w.rowOf(w.lamps.dir).children[0]));
-    if (!(await w.press("Export as a catalog file"))) return no("cf2", "no such row");
-    const eds = Studio.archiveTimeline(w.lamps.dir).editions.map((e) => e.edition);
-    if (eds.length < 2) return no("cf2", "the world holds " + eds.length + " editions, two wanted");
-    const newest = eds[eds.length - 1];
-    const picked = w.calls.filter((c) => c[0] === "exportPick"), wrote = w.calls.filter((c) => c[0] === "exportEdition");
-    if (picked.length !== 1 || !/\.ec$/.test(picked[0][2]) || picked[0][3] !== "Etiuda catalog file")
-      return no("cf2", "the dialog was asked " + JSON.stringify(picked));
-    if (wrote.length !== 1 || wrote[0][2] !== newest || wrote[0][3] !== to) return no("cf2", "the writer was asked " + JSON.stringify(wrote) + ", the newest is " + newest);
-    if (!fs.existsSync(to)) return no("cf2", "nothing was written");
-    const kept = fs.readFileSync(path.join(w.lamps.dir, "archive", newest, "catalog.ec"));
-    if (!fs.readFileSync(to).equals(kept)) return no("cf2", "the file is not the newest edition's bytes");
-    if (w.P.S.sent !== to || w.P.S.err) return no("cf2", "the screen holds sent=" + w.P.S.sent + " err=" + JSON.stringify(w.P.S.err));
-    return true;
-  },
-  async cf3() {
-    const w = await world("cf3");
-    const pub = await published(w);
-    const to = path.join(w.base, "out", "for-a-desk.ec");
-    fs.mkdirSync(path.dirname(to), { recursive: true });
-    w.pick.to = to;
-    w.fire("contextmenu", ev("contextmenu", w.rowOf(w.lamps.dir).children[0]));
-    await w.press("Export as a catalog file");
-    if (!fs.existsSync(to)) return no("cf3", "nothing was written");
-    const doc = JSON.parse(fs.readFileSync(to, "utf8"));
-    const F = await Engine.format();
-    const bare = JSON.parse(JSON.stringify(doc)); delete bare.hash; delete bare.sig;
-    if (!doc.sig || doc.sig.keyId !== pub.keyId) return no("cf3", "the signature names " + JSON.stringify(doc.sig && doc.sig.keyId) + ", the lead's key is " + pub.keyId);
-    if (doc.hash !== F.contentHash(bare)) return no("cf3", "the hash does not hold over the content");
-    if (!(await verifySignature(doc, pub.public))) return no("cf3", "the signature does not verify under the lead's key");
-    const lint = lintOf(doc);
-    if (lint.errors.length) return no("cf3", "the engine's lint finds " + lint.errors.length + " errors");
-    if (doc.rev !== pub.rev || !doc.cards.length) return no("cf3", "rev " + doc.rev + ", cards " + doc.cards.length);
-    return true;
-  },
-  async cf4() {
-    const w = await world("cf4");
-    const to = path.join(w.base, "out", "never.ec");
-    w.pick.to = to;
-    w.fire("contextmenu", ev("contextmenu", w.rowOf(w.ropes.dir).children[0]));
-    await w.press("Export as a catalog file");
-    if (count(w.calls, "exportPick") || count(w.calls, "exportEdition") || fs.existsSync(to)) return no("cf4", "something was asked or written");
-    const said = w.P.S.err;
-    if (typeof said !== "string" || !/not been published/.test(said)) return no("cf4", "no reason on the screen: " + JSON.stringify(said));
-    return true;
-  },
-  async cf5() {
-    const w = await world("cf5");
-    await published(w);
-    w.pick.to = null;
-    w.fire("contextmenu", ev("contextmenu", w.rowOf(w.lamps.dir).children[0]));
-    await w.press("Export as a catalog file");
-    if (count(w.calls, "exportPick") !== 1) return no("cf5", "the dialog was not asked once");
-    if (count(w.calls, "exportEdition") || w.P.S.err || w.P.S.sent) return no("cf5", "a cancelled dialog left a write or a message: " + JSON.stringify([w.P.S.err, w.P.S.sent]));
-    return true;
-  },
 };
-
-/* The lead's key and two published editions of the world's first catalog (the second after one more card, so that the newest
-   edition is not the first). Returns the key's id and public half and the newest rev. */
-async function published(w) {
-  const keyAt = path.join(w.base, "lead-key.json");
-  const PASS = "a passphrase this leg invents";
-  fs.writeFileSync(keyAt, JSON.stringify(await makeKeyFile({ passphrase: PASS }), null, 1) + "\n", "utf8");
-  const key = { key: keyAt, passphrase: PASS };
-  await publishFull(Object.assign({ project: w.lamps.dir, notes: "The first.", now: "2026-11-10T12:00:00.000Z" }, key));
-  await Studio.addCard(w.lamps.dir, w.shelf, "Quay bell", "The bell on the quay rings at six.");
-  const second = await publishFull(Object.assign({ project: w.lamps.dir, notes: "The second.", now: "2026-11-11T12:00:00.000Z" }, key));
-  const read = readKeyFile(keyAt);
-  return { keyId: read.keyId, public: read.public, rev: JSON.parse(fs.readFileSync(second.ec, "utf8")).rev };
-}
 
 /* ---- the plants ----------------------------------------------------------------------------------
  * [check, file, the text as it stands, the text that puts the old behaviour back]. */
@@ -674,11 +568,6 @@ const PLANTS = [
   ["rn7", "ui/app.js", "      return { copy: [[T(\"Copy the name\"), el.getAttribute(\"data-name\") || \"\"], [T(\"Copy the key\"), el.getAttribute(\"data-key\") || \"\"]] };",
     "      return { copy: [[T(\"Copy the name\"), el.getAttribute(\"data-name\") || \"\"], [T(\"Copy the key\"), el.getAttribute(\"data-key\") || \"\"]],\n        rename: () => nameStart(\"row\", el.getAttribute(\"data-name\")), acts: [ctxRow(T(\"Rename\"), \"\", () => nameStart(\"row\", el.getAttribute(\"data-name\")))] };"],
   ["rn8", "ui/app.js", "    if (was == null || String(t.value) === was) return \"\";\n", "    return \"\";\n"],
-  ["cf1", "ui/app.js", 'if (!(p && p.unreadable)) acts.push(ctxRow(T("Export as a catalog file")', 'if (false) acts.push(ctxRow(T("Export as a catalog file")'],
-  ["cf2", "ui/app.js", "const last = editions[editions.length - 1];", "const last = editions[0];"],
-  ["cf3", "ui/app.js", "const r = await API.exportEdition(dir, ed, to.file); /* plant:cf-write */", "const r = { file: to.file }; /* plant:cf-write */"],
-  ["cf4", "ui/app.js", "if (!ed) { /* plant:cf-never */", "if (false) { /* plant:cf-never */"],
-  ["cf5", "ui/app.js", "if (!to || to.error || !to.file) { if (to && to.error)", "if (!to || to.error) { if (to && to.error)"],
 ];
 
 function sha(buf) { return crypto.createHash("sha256").update(buf).digest("hex"); }

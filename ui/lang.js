@@ -1278,9 +1278,6 @@
     /* An icon or a colour left to the look a desk works out; the copywriter's, the same brief. */
     "Automatic": "Automatycznie",
     "Export": "Eksportuj",
-    /* N14, a catalog's menu: the row, and what is said where nothing was published yet. Placeholders for the copywriter. */
-    "Export as a catalog file": "Eksportuj jako plik katalogu",
-    "This catalog has not been published yet, so it has no catalog file. Publish it first.": "Ten katalog nie został jeszcze opublikowany, więc nie ma pliku katalogu. Najpierw go opublikuj.",
     /* The name of the file type in the export and upgrade dialogs' lists, which the shell wrote
        in English until the page passed it (survey finding 26); the engine's own pair, the name
        its desk gives the same list:
@@ -1517,6 +1514,11 @@
     "Reopen the last catalogs": "Przywracaj ostatnio otwarte katalogi",
     "Their tabs come back as they were.": "Ich zakładki wracają w tym samym układzie.",
     "Animations": "Animacje",
+    "Size": "Rozmiar",
+    "The size of everything in Etiuda. Ctrl with the mouse wheel, or Ctrl with + and -, changes it anywhere; Ctrl with 0 puts it back.":
+      "Rozmiar wszystkiego w Etiudzie. Ctrl z kółkiem myszy albo Ctrl z + i - zmienia go w każdym miejscu; Ctrl z 0 przywraca.",
+    "Ctrl+0 puts it back": "Ctrl+0 przywraca",
+    "Reset": "Przywróć",
     "The publish map, the opening and the turning mark. Off when the system asks for reduced motion.":
       "Mapa publikacji, otwarcie i obracający się znak. Wyłączone, gdy system prosi o ograniczenie ruchu.",
     "Density": "Gęstość",
