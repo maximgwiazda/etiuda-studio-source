@@ -237,23 +237,29 @@ async function main(argv) {
     await press('[data-act="section"][data-v="intents"]', 500);
 
     /* ---- add, rename in both languages, move ------------------------------------------------- */
+    /* MOVED (a window leg, not run when it was moved). Was: New intent opened a cover of one field,
+       #newTag, and its press was do-tag-new. Now it opens the intent window in new mode: the name this leg types is the intent's Clause, the field the old cover's one field stood for, #tw-text-en, and
+       the press is Create, tw-create. The file the screen writes is the same bytes, so 5a's oracle is unchanged.
+       MOVED AGAIN (board 1018, G; a window leg, not run when it was moved). Was: the window stood in the cover, so its refusal was
+       read from #dlg and "no cover left" was #scrim hidden. Now it stands in the editors' host: the refusal is read from
+       #edw-intent, and "nothing left up" is the host hidden. */
     await press('[data-act="tag-new"]', 450);
     /* A refused name stays in its field to be corrected (sense pass item 14). */
-    await type("#newTag", "?");
-    await press('[data-act="do-tag-new"]', 600);
-    await settleOn(page, '((document.querySelector("#dlg .kv .n") || {}).textContent || "").length > 0', { bound: 30000 });
-    const kept = await state(`{ v: (document.querySelector("#newTag") || {}).value,
-      said: (document.querySelector("#dlg .kv .n") || {}).textContent || "" }`);
+    await type("#tw-text-en", "?");
+    await press('[data-act="tw-create"]', 600);
+    await settleOn(page, '((document.querySelector("#edw-intent .kv .n") || {}).textContent || "").length > 0', { bound: 30000 });
+    const kept = await state(`{ v: (document.querySelector("#tw-text-en") || {}).value,
+      said: (document.querySelector("#edw-intent .kv .n") || {}).textContent || "" }`);
     check(kept.v === "?" && kept.said.length > 0,
       "3z a refused name is still in its field beside the refusal: " + JSON.stringify(kept));
-    await type("#newTag", NEW_INTENT);
-    await press('[data-act="do-tag-new"]', 800);
+    await type("#tw-text-en", NEW_INTENT);
+    await press('[data-act="tw-create"]', 800);
     await settleOn(page, 'document.querySelectorAll("#main input[data-tag]").length === 4', { bound: 30000 });
     const added = await state(`{
       fields: Array.from(document.querySelectorAll("#main input[data-tag]")).map(e => e.value),
       ids: Array.from(document.querySelectorAll("#main input[data-tag]")).map(e => e.getAttribute("data-tag")),
       rail: (document.querySelector('#rail a[data-v="intents"] .num') || {}).textContent || "",
-      cover: !document.querySelector("#scrim").hidden,
+      cover: !document.querySelector("#scrim").hidden || !document.querySelector("#eds").hidden,
     }`);
     idAfterRename = added.ids[added.ids.length - 1];
     check(!added.cover && added.fields.length === 4 && added.rail === "4",
@@ -304,8 +310,8 @@ async function main(argv) {
 
     /* ---- one added and deleted, so that delete is proved rather than assumed ------------------ */
     await press('[data-act="tag-new"]', 450);
-    await type("#newTag", THROWAWAY);
-    await press('[data-act="do-tag-new"]', 800);
+    await type("#tw-text-en", THROWAWAY);
+    await press('[data-act="tw-create"]', 800);
     await settleOn(page, 'document.querySelectorAll(\'#main input[data-tag][data-l="en"]\').length === 5', { bound: 30000 });
     const five = await state(`document.querySelectorAll('#main input[data-tag][data-l="en"]').length`);
     await press('[data-act="tag-del"][data-id="' + F.tagId(THROWAWAY) + '"]', 800);

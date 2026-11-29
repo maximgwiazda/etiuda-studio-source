@@ -85,7 +85,8 @@ const pressed = [];
 function watch(act) {
   P.ACTS[act] = () => { pressed.push(act); };
 }
-["do-new", "do-card-new", "do-tag-new", "do-lang-new", "do-publish", "do-key-backup",
+/* MOVED: the New intent and New category cover is the window's new mode, and its press is tw-create. Was: "do-tag-new". */
+["do-new", "do-card-new", "tw-create", "do-lang-new", "do-publish", "do-key-backup",
   "new-lang-add"].forEach(watch);
 
 const heard = home.doc.heard.some((h) => h.type === "keydown" && h.fn === P.confirmKey);
@@ -163,10 +164,10 @@ P.S.open = {
   lint: { errors: 0, warnings: 0 }, awaiting: [],
 };
 /* New catalog is a page in its own tab since board 1019 (12), not a cover: its Enter is tests/new-catalog-one.mjs nco9. */
+/* MOVED (board 1018, G): the New intent and New category cover is gone; its window stands in the editors' host, and its Enter, in a
+   field and from nothing, is tests/editor-host.mjs edh15 and edh15b. Was: tag and intent covers here, and in ce17 below. */
 const covers = {
   lang: cover("lang"),
-  tag: cover("tag", { coverKind: "shelf" }),
-  intent: cover("tag", { coverKind: "request" }),
   card: cover("card"),
   key: cover("key", { keyWant: "backup" }),
 };
@@ -247,10 +248,10 @@ check(c1.act === "" && !c1.prevented && c2.act === "" && !c2.prevented && presse
 /* Every cover with a field, from nothing, presses its own solid button. The team's Seal and Start the new team
    have no field and are confirmations, pressed for themselves (ce21 holds the destructive no-field set). */
 const withField = {
-  lang: painted(covers.lang), tag: painted(covers.tag), intent: painted(covers.intent),
+  lang: painted(covers.lang),
   card: painted(covers.card), key: painted(covers.key), keyRestore: painted(cover("key", { keyWant: "restore" })), publish: pubWarn,
 };
-const kindOf = { intent: "tag", keyRestore: "key" };
+const kindOf = { keyRestore: "key" };
 /* MOVED 2026-11-26 (findings 29 and 31): the team's covers that asked where a team meets, Seal and Start the new team over another lead's, are
    gone; the team made on its own is the one cover with a press and no field. */
 const started = painted(cover("team", { teamWant: "new" }));

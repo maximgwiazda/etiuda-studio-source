@@ -1239,8 +1239,7 @@ async function main() {
       await page.close();
       const same = seen.rows.find((r) => r.title === "Courier costs") || { cat: "" };
       const bare = seen.rows.find((r) => r.title === "Parcel lockers") || { cat: "missing" };
-      /* the door's heading was „Przegląd”, the Overview's word too; Review is „Do przejrzenia” since 2026-11-29 */
-      const ok = seen.h1 === "Do przejrzenia" && table.a !== "" && same.cat === table.a && bare.cat === table.b && table.b !== ""; /* P2: a request's card, whose chip was empty, is no card */
+      const ok = seen.h1 === "Przegląd" && table.a !== "" && same.cat === table.a && bare.cat === table.b && table.b !== ""; /* P2: a request's card, whose chip was empty, is no card */
       check(ok, "rd33 on a Polish screen the door's category chip equals the Cards table's chip for the same card, and a row with no category stays empty",
         { h1: seen.h1, table, same, bare });
     });

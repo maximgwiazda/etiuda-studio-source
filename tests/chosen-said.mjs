@@ -119,9 +119,7 @@ function onWrites(code) {
    through: 1c holds each one to its own attribute. */
 const DOORS = { saidOn: /SAID_ON\[kind\]/, saidOnIn: /SAID_ON\[kind\][\s\S]*setAttribute\(k\[1\]/,
                 tick: /setAttribute\("aria-checked"/, discBtn: /setAttribute\("aria-hidden"/,
-                tourStep: /removeAttribute\("aria-hidden"\)/, tourClose: /setAttribute\("aria-hidden"/,
-                /* the Overview's row of needs out of view: "on" shows it, and aria-hidden says the same state beside it */
-                ovRow: /classList\.toggle\("on", on\);\s*row\.setAttribute\("aria-hidden"/ };
+                tourStep: /removeAttribute\("aria-hidden"\)/, tourClose: /setAttribute\("aria-hidden"/ };
 /* A .cbx written inline carries ticked(), the checkbox's own door, in the same statement. */
 /* A row written with its own role's state beside the class (role="radio" or "checkbox" and aria-checked in the same statement, as
    section 9's switch rows are) says the state as well. */

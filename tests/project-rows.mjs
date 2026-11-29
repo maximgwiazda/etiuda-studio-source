@@ -13,9 +13,7 @@
  *   pr4  Remove takes the row out of the list at once and puts Undo at the foot; the folder has not moved yet
  *   pr5  Undo, by its button or by Ctrl+Z, brings the row back, and nothing was sent to the shell
  *   pr6  the next act sends the removed project's folder to the Recycle Bin, that folder and no other
- *   pr7  the Overview's large cards are the catalogs open as tabs, and every other catalog is a one-line card (moved
- *        2026-11-29, when the canvas took the place of Opened recently; was: "Opened recently is the last four opened, the
- *        latest first")
+ *   pr7  Opened recently is the last four opened, the latest first
  *   pr8  Put away, which nothing ever filled, is gone from the rail
  *   pr9  the shell moves only the project's own folder: the team's folder outside it, the other projects and the
  *        projects folder itself are where they were
@@ -32,15 +30,12 @@
  *   pr17 on All, a row whose journal count fills in after the paint moves the With changes to publish pill's number at
  *        once, and the pill counts catalogs while the Draft cell counts edits, in words the pill does not use (the Grok
  *        read of 2026-11-11, finding 2)
- *   pr18 Overview's editions kept adds each catalog's archive editions, not its rev (finding 3); read from the head's total
- *        (data-total="editions") since the canvas, from its tile before
+ *   pr18 Overview's editions kept adds each catalog's archive editions, not its rev (finding 3)
  *   pr19 the Library's and Overview's search fold accents as the desk's library search does: a Polish name typed without
  *        its marks finds the catalog (the read's note at its foot)
- *   pr20 the Settings row says the lapse step, for grace, read-only, lapsed and gone, in both languages (moved 2026-11-29: the
- *        Overview's map is gone, and a team's licence step on its card is a later build of the canvas; was: "Overview's channel
- *        line says the same lapse step the Settings row says, for grace, read-only, lapsed and gone, in both languages, and a
- *        team in good standing still says "the relay"; after the notice is closed the map still says the step", the Grok read
- *        of 2026-11-11, finding 7)
+ *   pr20 Overview's channel line says the same lapse step the Settings row says, for grace, read-only, lapsed and gone,
+ *        in both languages, and a team in good standing still says "the relay"; after the notice is closed the map
+ *        still says the step (the Grok read of 2026-11-11, finding 7)
  *   pr21 the Library's and Overview's search folds Polish "ł" and "Ł" to "l" on both sides (board 1005)
  *
  * PROVED BY MAKING IT FAIL, as tests/object-menus.mjs is: each check's plant is written over its file, a child runs that
@@ -359,16 +354,11 @@ const CHECKS = {
       .concat([{ dir: path.join(w.root, "Lantern"), name: "Lantern", id: "", rev: 0, counts: { cards: 0 }, folder: null, published: null, requested: null, opened: null }]);
     w.P.S.home = "overview";
     w.P.S.pfilter = "all";
-    w.P.S.teams = [];
-    /* two catalogs open as tabs, in the band's order; when they were last opened decides nothing now */
-    w.P.S.tabs = [{ dir: path.join(w.root, "Fender"), name: "Fender", rev: 0 }, { dir: path.join(w.root, "Bollard"), name: "Bollard", rev: 0 }];
     const html = w.painted();
-    const nameOf = (d) => path.basename(unesc(d));
-    const large = Array.from(html.matchAll(/<div class="cv open[^"]*" data-cv="cat"[^>]*data-dir="([^"]*)"/g)).map((m) => nameOf(m[1]));
-    const shut = Array.from(html.matchAll(/<div class="cv shut[^"]*" data-cv="cat"[^>]*data-dir="([^"]*)"/g)).map((m) => nameOf(m[1]));
-    if (JSON.stringify(large) !== JSON.stringify(["Bollard", "Fender"])) return no("pr7", "large cards " + JSON.stringify(large));
-    if (shut.length !== 9 || shut.indexOf("Fender") >= 0 || shut.indexOf("Jetty") < 0) return no("pr7", "one-line cards " + JSON.stringify(shut));
-    w.P.S.tabs = [];
+    const shown = Array.from(html.matchAll(/<b data-proj="[^"]*">([^<]+)<\/b>/g)).map((m) => m[1]);
+    const want = ["Fender", "Bollard", "Hawser", "Davit"];
+    if (JSON.stringify(shown) !== JSON.stringify(want)) return no("pr7", "shown " + JSON.stringify(shown));
+    if (shown.indexOf("Jetty") >= 0) return no("pr7", "the fifth opened catalog is still a card");
     return true;
   },
   async pr8() {
@@ -556,11 +546,10 @@ const CHECKS = {
     w.P.S.home = "overview";
     w.P.S.q = "";
     html = w.painted();
-    /* the canvas since 2026-11-29: each team's catalog in its column, then the shelf; it was Opened recently's four and its dashed card */
-    const cardNames = Array.from(html.matchAll(/data-cv="cat"[^>]*data-dir="([^"]*)"/g)).map((m) => path.basename(unesc(m[1])));
-    if (JSON.stringify(cardNames) !== JSON.stringify(["ProjC", "ProjD", "ProjA", "ProjB", "ProjSample", "ProjF"]))
-      return no("pr16", "the canvas's catalog cards: " + JSON.stringify(cardNames));
-    if (!/data-act="new"/.test(html)) return no("pr16", "the New catalog card is missing");
+    const cardNames = Array.from(html.matchAll(/<b data-proj="[^"]*">([^<]+)<\/b>/g)).map((m) => m[1]);
+    if (JSON.stringify(cardNames) !== JSON.stringify(["ProjD", "ProjC", "ProjB", "ProjA"]))
+      return no("pr16", "opened recently cards: " + JSON.stringify(cardNames));
+    if (!/All catalogs in the Library:/.test(html)) return no("pr16", "the dashed card is missing");
 
     w.P.S.home = "library";
     const pubCount = (w.painted().match(/data-v="published"[^>]*>.*?<span class="num">(\d+)<\/span>/) || [])[1];
@@ -675,7 +664,7 @@ const CHECKS = {
     ];
     w.P.S.home = "overview"; w.P.S.q = ""; w.P.S.teams = [];
     const html = w.painted();
-    const tile = (html.match(/data-total="editions">(\d+)</) || [])[1];
+    const tile = (html.match(/<b>(\d+)<\/b><span>editions kept<\/span>/) || [])[1];
     if (tile !== "5") return no("pr18", "editions kept reads " + JSON.stringify(tile) + ", the archives hold 5 and the revs add to 16");
     return true;
   },
@@ -691,7 +680,7 @@ const CHECKS = {
       w.P.S.home = "library"; w.P.S.pfilter = "all"; w.P.S.q = q;
       const lib = Array.from(w.painted().matchAll(/<tr class="[^"]*pick[^"]*"[^>]*>/g)).length;
       w.P.S.home = "overview";
-      const ov = Array.from(w.painted().matchAll(/data-cv="cat" data-catalog/g)).length;
+      const ov = Array.from(w.painted().matchAll(/<b data-proj="[^"]*">([^<]+)<\/b>/g)).length;
       if (lib !== want || ov !== want) return no("pr19", JSON.stringify(q) + " finds " + lib + " in the Library and " + ov + " on Overview, " + want + " wanted");
     }
     w.P.S.q = "";
@@ -765,16 +754,38 @@ const CHECKS = {
         P.paintProjects();
         return channelOf(pg.node("#main").innerHTML);
       };
-      /* RETIRED 2026-11-29 with the map: the channel's phrase (PHRASE), its hover and the good standing's "the relay" on the
-         Overview. The row's sentence stays held. */
       for (const step of STEPS) {
         const row = say(step);
-        if (!row) return no("pr20", lang + " " + step + " settings " + JSON.stringify(row));
+        const map = channel(step);
+        const tip = tipOf(pg.node("#main").innerHTML);
+        if (!row || map !== PHRASE[step][lang] || tip !== row) return no("pr20", lang + " " + step + " map " + JSON.stringify(map) + " hover " + JSON.stringify(tip) + " settings " + JSON.stringify(row));
       }
+      const good = channel("");
+      if (good !== GOOD[lang]) return no("pr20", lang + " good standing " + JSON.stringify(good));
       /* RETIRED (the shared-folder team's removal, db433b79): the Overview's channel line for a team kept at a shared folder, which showed the folder's path; the team is held now and
          the Overview says the held-folder line instead (tests/team-overview.mjs, tests/folder-team-held). */
     }
-    void tipOf; void channelOf; void GOOD; void PHRASE;
+    const pg = open("en");
+    const P = pg.page;
+    P.S.projects = [];
+    P.S.q = "";
+    P.S.err = null;
+    P.S.cover = null;
+    P.S.home = "overview";
+    P.S.screen = "projects";
+    P.S.teams = [teamOf("")];
+    P.S.follow = followOf("grace");
+    P.S.sx = { sec: "teams", q: "" };
+    const grace = firstLine(P.settingsPageHtml());
+    standReply = { teams: [{ team: "t-0011223344556677", step: "grace", until: "2026-11-02", readOnly: "2026-12-02", swept: "2027-01-31" }], due: [] };
+    await P.relayLapseAsk();
+    const afterClose = channelOf(pg.node("#main").innerHTML);
+    const afterTip = tipOf(pg.node("#main").innerHTML);
+    if (afterClose !== PHRASE.grace.en || afterTip !== grace) return no("pr20", "after the notice is closed " + JSON.stringify(afterClose) + " hover " + JSON.stringify(afterTip) + " settings " + JSON.stringify(grace));
+    standReply = { teams: [], due: [] };
+    await P.relayLapseAsk();
+    const restored = channelOf(pg.node("#main").innerHTML);
+    if (restored !== GOOD.en) return no("pr20", "back in good standing " + JSON.stringify(restored));
     return true;
   },
   async pr21() {
@@ -788,7 +799,7 @@ const CHECKS = {
       w.P.S.home = "library"; w.P.S.pfilter = "all"; w.P.S.q = q;
       const lib = Array.from(w.painted().matchAll(/<tr class="[^"]*pick[^"]*"[^>]*>/g)).length;
       w.P.S.home = "overview";
-      const ov = Array.from(w.painted().matchAll(/data-cv="cat" data-catalog/g)).length;
+      const ov = Array.from(w.painted().matchAll(/<b data-proj="[^"]*">([^<]+)<\/b>/g)).length;
       if (lib !== want || ov !== want) return no("pr21", JSON.stringify(q) + " finds " + lib + " in the Library and " + ov + " on Overview, " + want + " wanted");
     }
     w.P.S.q = "";
@@ -804,8 +815,8 @@ const PLANTS = [
   ["pr4", "ui/app.js", "  async function projectRemove(dir) {\n    if (S.removing) await removeCommit();", "  async function projectRemove(dir) {\n    return false;"],
   ["pr5", "ui/app.js", "      S.removing = null; S.err = null;\n      paint();\n      const row", "      S.err = null;\n      paint();\n      const row"],
   ["pr6", "ui/app.js", "    if (S.removing && act !== \"project-undo\") removeCommit();\n", ""],
-  /* moved 2026-11-29: the slice of Opened recently is gone; the canvas's large cards are the open tabs */
-  ["pr7", "ui/app.js", "const tabbed = (p) => S.tabs.some((t) => samePath(t.dir, p.dir));", "const tabbed = (p) => !!p.opened;"],
+  ["pr7", "ui/app.js", ".sort((a, b) => String(b.opened).localeCompare(String(a.opened))).slice(0, OVERVIEW_CARDS);",
+    ".sort((a, b) => String(b.opened).localeCompare(String(a.opened))).slice(0, 99);"],
   /* The rail rows became the Library's filter pills (board 982 E, 0f888a17); the plants follow their lines (the test architect, 2026-11-11). */
   ["pr8", "ui/app.js", "      + pill(\"all\", T(\"All\"), kept.length, S.pfilter === \"all\")",
     "      + pill(\"all\", T(\"All\"), kept.length, S.pfilter === \"all\")\n      + pill(\"away\", T(\"Put away\"), 0, S.pfilter === \"away\")"],
@@ -816,8 +827,7 @@ const PLANTS = [
     "const searchFold = (s) => String(s || \"\").toLowerCase().trim();"],
   ["pr21", "ui/app.js", "const searchFold = (s) => String(s || \"\").replace(/[\\u0141\\u0142]/g, \"l\").toLocaleLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\").trim();",
     "const searchFold = (s) => String(s || \"\").toLocaleLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\").trim();"],
-  /* moved 2026-11-29 with the map: the Settings row's sentence for grace, not the channel's phrase */
-  ["pr20", "ui/app.js", "if (step === \"grace\") return T(\"The team's relay licence has ended. Only the team's lead can renew it.\");", "if (step === \"grace\") return \"\";"],
+  ["pr20", "ui/app.js", "const chanSub = lapseMapPhrase(chanStep) || (", "const chanSub = ("],
   ["pr16", "ui/app.js", "      + pill(\"published\", T(\"Published\"), kept.filter(isPublished).length, S.pfilter === \"published\")", ""],
   ["pr9", "shell/main.js", "  try { await shell.trashItem(gone); }", "  try { await shell.trashItem(path.dirname(gone)); }"],
   ["pr10", "shell/main.js", "  if (team) return pathsSame(team.dir, gone) ? projectStays(PROJECT_HOLDS_TEAM, gone)\n    : projectStays(PROJECT_HOLDS_OTHERS, gone, { OTHER: team.name });\n", ""],

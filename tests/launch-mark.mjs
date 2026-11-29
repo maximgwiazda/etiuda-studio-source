@@ -74,8 +74,7 @@ const blockOf = (html) => { const m = /<div class="(?:dashed )?none">/.exec(html
   const html = P.node("#main").innerHTML, block = blockOf(html);
   check(block.indexOf('<div class="e-fifth-spot"></div>') >= 0 && /Catalogs are kept in/.test(block),
     "1a the empty screen names its folder under the mark's place");
-  /* The block holds the three presses; Make a team, on its own line after the block, offers a team with no catalog needed (it was
-     the unconnected map's card until the canvas took the Overview). */
+  /* The block holds the three presses; the unconnected map's card, outside it, offers Make a team with no catalog needed (2026-11-26). */
   const acts = (block.match(/data-act="[^"]+"/g) || []).filter((a) => a !== 'data-act="team-new"');
   check(acts.join() === 'data-act="new",data-act="bring",data-act="sample-open"'
         && block.indexOf('class="btn solid" data-act="new"') >= 0
