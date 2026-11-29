@@ -103,7 +103,9 @@ async function main(argv) {
   };
   const names = (P, open) => {
     const c = P.cardById(ca);
-    const chips = (P.intentHtml(c).match(/<span class="nm">[^<]*<\/span>/g) || []).map((s) => s.replace(/<[^>]+>/g, ""));
+    /* MOVED: a chip's name is now a button that opens the intent's window, so the name is read on either element. Was:
+       /<span class="nm">[^<]*<\/span>/g */
+    const chips = (P.intentHtml(c).match(/<(span|button)[^>]* class="nm"[^>]*>[^<]*<\/\1>/g) || []).map((s) => s.replace(/<[^>]+>/g, ""));
     P.S.intentPick = { dir: open.dir, id: ca, q: "", at: 0, open: true };
     const offers = (P.intentFoundHtml(c).match(/<span class="tt">[^<]*<\/span>/g) || []).map((s) => s.replace(/<[^>]+>/g, ""));
     return { chips, offers };

@@ -37,8 +37,8 @@
     {
       id: "places",
       glyph: "places",
-      label: "All open catalogs",
-      hint: "See the open catalogs side by side",
+      label: "Overview",
+      hint: "Go to the Overview: this Studio at a glance",
       def: { code: "ArrowUp", key: "ArrowUp", ctrl: 1, alt: 0, shift: 0, meta: 0 },
       display: "Ctrl+Up"
     },

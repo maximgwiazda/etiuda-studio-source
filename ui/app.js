@@ -134,11 +134,11 @@
    * (.cut-b). A NEW BOX THAT CAN BE NARROWER THAN ITS LINE IS NAMED HERE, or it is clipped with no
    * fade: tests/fade-off.mjs holds every one-line overflow:hidden rule in index.html to this list. */
   const CUT_SEL = ".tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.pm-node .n,.pm-team .tt,.pm-trail .cr,.sm-bars .tt,.sm-twin .nd,.fg-list .tt,"
-    + "table.cyc td>span,.band .quiet,.places .cap .nm,.places .cap .meta,.tri-row .grow,.rv-file .nm,.shelf-n,.tray-chip .nm,"
+    + "table.cyc td>span,.band .quiet,.tri-row .grow,.rv-file .nm,.shelf-n,.tray-chip .nm,"
     + ".pwc-labels>span,.pw-path,.pwc-where .nm,.dm-fold .nm,.dm-fold .sub,.dm-desk .nm,.dm-desk .st,.stk-t,.stk-dt," /* plant:stk-cut */
     + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,"
-    + ".ov .cvh b,.ov .tr .tn,.ov .dk .dn";
-  const CUT_FOOT = ".pm-node .tt,.tile-t,.tile-b,.bk-name small";
+    + ".ov .cvh b,.ov .tr .tn,.ov .dk .dn,.ov .cp>span";
+  const CUT_FOOT = ".pm-node .tt,.tile-t,.tile-b,.bk-name small,.ov .cv.open .cvn b,.ov .cv.team .cvn b";
   const CUT_EPS = 0.01;
   /* The desk's margin (cut-text.js): a tile this far outside its list is not on screen. */
   const CUT_BAND = 400;
@@ -800,7 +800,7 @@
     const D = typeof StudioKeys !== "undefined" && StudioKeys.getShortcut ? StudioKeys.getShortcut("places") : null;
     const isDef = D && K && StudioKeys.chordsEqual(K, D.def);
     const key = isDef ? T("Ctrl+Up") : (K && (K.code || K.key) ? StudioKeys.formatChord(K) : "");
-    return key ? T("Overview ({KEY})", { KEY: key }) : T("Overview");
+    return key ? T("Go to the Overview ({KEY})", { KEY: key }) : T("Overview");
   }
   function paintTabs() {
     onScreen("chrome");
@@ -1182,11 +1182,12 @@
     box.textContent = saidLast;
   }
 
-  /* ---- PROJECTS AS PLACES (board 862; Claudia's sheet, accepted by Maxim 2026-10-07 00:43) ----
-   * The button left of the tabs, or Ctrl+Up, pulls the window back until every open project lies
-   * beside the others as the window it is. A project away shows the window it was left as (its
-   * copy is taken in leave()), one not visited since the launch a plain window under its name. */
-  const FACE_SKIP = new Set(["band", "tourInvite", "mkTip", "said", "places"]);
+  /* ---- A CATALOG'S WINDOW AS A STILL (board 862's places; the canvas's faces since) ----
+   * A catalog left keeps a copy of its window, taken in leave(): its card's face on the Overview, and the
+   * window the travel below carries between the two. One not visited since the launch is a plain window
+   * under its name (faceBlank). */
+  /* the desk's bubble (#arrive) belongs to the catalog's live screen, never to a copy of it */
+  const FACE_SKIP = new Set(["band", "tourInvite", "mkTip", "said", "places", "arrive"]); /* plant:ovm-arrive-skip */
   /** Everything under the band as it is now, with its fields' values and its scroll: no id and no act. */
   function faceOf() {
     const face = document.createElement("div");
@@ -1220,279 +1221,160 @@
     });
   }
 
-  /** What a place says under its window: the revision, the cards and the last publish. */
-  function placeMeta(t, here) {
-    const p = S.projects.find((x) => x.dir === t.dir) || null;
-    const n = here ? cards().length : (p && p.counts ? p.counts.cards | 0 : 0);
-    const pub = here ? (S.open.project && S.open.project.published) : (p && p.published);
-    const CARDS = C(n, "{N} card", "{N} cards");
-    return pub ? T("{CARDS}, published {WHEN}", { CARDS, WHEN: when(pub) })
-      : T("{CARDS}, never published", { CARDS });
+  /* ---- THE TRAVEL BETWEEN A CATALOG AND ITS CARD (the canvas's motion) ----
+   * The places' own glide, with a card's face as its end where a grid slot was. Ctrl+Up from a catalog, or the band's Overview tab
+   * pressed, changes the tab at once; the catalog's window, as leave() copied it, then travels from the whole area under the band to
+   * its own card's face while the page fades in under it over the first part of the time, and the card it lands in takes the focus.
+   * Into a catalog from its face (pressed, or Enter on its card) is the same backwards: the face's still grows to the window while
+   * the catalog opens behind it, and the Overview, held as a still, fades out under it. A catalog with no large card has no face and
+   * changes tab plainly. Under reduced motion each is a short cross-fade in place. Nothing animates the wires.
+   * S.places is the travel in flight ({ layer, anims, into }); a drop, F8, the paths map and the editors' stack hold their keys while
+   * it is up, as they did under the places' overlay. Any press, a second chord or a new travel takes it down at once (travelStop). */
+  const TRAVEL = { ms: 280, ease: "cubic-bezier(.2, 0, 0, 1)", still: 120, fade: 0.6 }; /* plant:ovm-ease */
+  /* How long past the travel the grown window waits for a slow open (a share far away) before it goes and the open lands as an
+     open always has: the overlay holds the hand while it is up, so it is never up for long. */
+  const TRAVEL_WAIT = 400;
+  /** Reduced motion, the system's or Studio's own still setting: a cross-fade in place, never a travel. */
+  function travelStill() {
+    const still = motionOff(); /* plant:ovm-still */
+    return still;
   }
-
-  /** The grid: every place as large as the window allows, the whole width used, the empty place last. */
-  function placesGrid(n, W, H) {
-    const narrow = W < 1000;
-    const PAD = narrow ? 18 : 28, GX = narrow ? 16 : 24, GY = narrow ? 12 : 18, CAP = narrow ? 40 : 46;
-    const asp = W / Math.max(1, H);
-    let best = null;
-    for (let c = 1; c <= n; c++) {
-      const r = Math.ceil(n / c);
-      const w = Math.min((W - 2 * PAD - (c - 1) * GX) / c, ((H - 2 * PAD - (r - 1) * GY) / r - CAP) * asp);
-      if (!best || w > best.w) best = { c, r, w };
-    }
-    const w = Math.max(60, Math.floor(best.w)), h = Math.round(w / asp);
-    const gw = best.c * w + (best.c - 1) * GX, gh = best.r * (h + CAP) + (best.r - 1) * GY;
-    const x0 = Math.round((W - gw) / 2), y0 = Math.round(Math.max(PAD, (H - gh) / 2));
-    return { cols: best.c, W, H, cap: CAP, slots: Array.from({ length: n }, (_, i) => ({
-      x: x0 + (i % best.c) * (w + GX), y: y0 + Math.floor(i / best.c) * (h + CAP + GY), w, h, s: w / W })) };
+  /** The overlay can carry a travel: a page with layout and animation (the legs' stand-in page has neither). */
+  const canTravel = (box) => !!box && typeof box.animate === "function" && typeof box.getBoundingClientRect === "function";
+  /** A rectangle of the page, in the overlay's own coordinates. */
+  function rectIn(el) {
+    const r = el.getBoundingClientRect(), o = $("#places").getBoundingClientRect();
+    return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height, r: 0 };
   }
-  const placeAt = (sl, lift) => "translate(" + sl.x + "px," + (sl.y - (lift || 0)) + "px) scale(" + sl.s + ")";
-  /** The ring and the shadow a place wears at its scale: the marker's ring on the one you are in. */
-  function placeDress(sl, here, lifted) {
-    const css = getComputedStyle(document.documentElement), px = (n) => n + "px";
-    const ring = ["0 0 0", px((here ? 2 : 1) / sl.s), here ? (css.getPropertyValue("--mark").trim() || "#5729a6")
-      : (css.getPropertyValue("--line-strong").trim() || "#cfd6e0")];
-    const drop = ["0", px((lifted ? 14 : 6) / sl.s), px((lifted ? 30 : 18) / sl.s), "rgba(0,0,0," + (lifted ? 0.2 : 0.12) + ")"];
-    return { borderRadius: px(12 / sl.s), boxShadow: ring.join(" ") + ", " + drop.join(" ") };
+  /** Where a card's face shows its still: the face box inside its border, with its inner corner. */
+  function faceRectIn(fb) {
+    const q = rectIn(fb);
+    const r = Math.max(0, (parseFloat(getComputedStyle(fb).borderTopLeftRadius) || 0) - fb.clientTop);
+    return { x: q.x + fb.clientLeft, y: q.y + fb.clientTop, w: fb.clientWidth, h: fb.clientHeight, r };
   }
-  const PLACE_FULL = { transform: "translate(0px,0px) scale(1)", borderRadius: "0px",
-    boxShadow: "0 0 0 0 rgba(0,0,0,0), 0 0 0 0 rgba(0,0,0,0)" };
-  const PLACE_SHUT = ["#topline", "#screen > .work", "#undo", "#bulk", "#discs", "#foot", "#sbar"];
-
-  /** The empty place's own markup: a word and a glyph. Pressed, it opens the New catalog tab (board 1019 (12)). */
-  function placeNewHtml() {
-    return '<span class="say">' + I("new-project") + "<span>" + esc(T("New catalog")) + "</span></span>";
+  /** A window of W by H laid on rectangle q: scaled to its width, its foot clipped to its height, its corners rounded at that scale. */
+  function travelAt(q, W, H) {
+    const s = q.w / W, px = (n) => (Math.round(n * 100) / 100) + "px";
+    return { transform: "translate(" + px(q.x) + "," + px(q.y) + ") scale(" + (Math.round(s * 100000) / 100000) + ")",
+      clipPath: ["inset(0px", "0px", px(Math.max(0, H - q.h / s)), "0px", "round", px(q.r / s) + ")"].join(" ") };
   }
-
-  /** Builds the overlay for the places in S.places and lays them out; `from` is the slots they stood in before. */
-  function placesPaint(from) {
-    const box = $("#places"), P = S.places;
-    if (!box || !P) return;
-    onScreen("chrome");
-    const n = P.list.length + 1;
-    const G = placesGrid(n, box.clientWidth || innerWidth, box.clientHeight || innerHeight);
-    P.grid = G; P.lifted = null;
-    document.querySelectorAll("#tabs .tab.lit").forEach((t) => t.classList.remove("lit"));
-    box.setAttribute("aria-label", T("Open catalogs"));
-    Array.from(box.children).forEach((el) => { if (!el.classList.contains("face")) el.remove(); });
-    P.list.forEach((p, i) => {
-      const sl = G.slots[i];
-      if (p.face.parentNode !== box) box.appendChild(p.face);
-      p.face.style.width = G.W + "px"; p.face.style.height = G.H + "px";
-      const was = from && from[i];
-      const end = Object.assign({ transform: placeAt(sl), opacity: "1" }, placeDress(sl, p.here, false));
-      if (was && (was.x !== sl.x || was.y !== sl.y || was.s !== sl.s))
-        glide(p.face, [Object.assign({ transform: placeAt(was) }, placeDress(was, p.here, false)), end], "move");
-      else if (!P.opening) Object.assign(p.face.style, end);
-      const cap = document.createElement("div");
-      cap.className = "cap"; cap.setAttribute("data-i", String(i));
-      cap.style.cssText = "left:" + sl.x + "px;top:" + (sl.y + sl.h + 9) + "px;width:" + sl.w + "px";
-      cap.innerHTML = '<span class="nm">' + esc(p.name) + '</span><span class="meta">'
-        + (p.here ? '<span class="here"><i></i>' + esc(T("Current")) + "</span>" : "")
-        + '<span class="mono">' + esc(edPlain(p.rev | 0, datedOf(p.dir))) + "</span><span>" + esc(p.meta) + "</span></span>"; /* plant:txrd-rd8 */
-      box.appendChild(cap);
-      const hit = document.createElement("div");
-      hit.className = "hit";
-      hit.setAttribute("role", "link"); hit.tabIndex = 0;
-      hit.setAttribute("data-act", "place-go"); hit.setAttribute("data-i", String(i));
-      hit.setAttribute("data-dir", p.dir);
-      /* A PLACE IS ITS PROJECT (board 901): its menu, its name renamed on its tab once the places have gone. */
-      hit.setAttribute("data-ctx", "project"); hit.setAttribute("data-where", "place");
-      hit.setAttribute("aria-label", p.name + ", " + edPlain(p.rev | 0, datedOf(p.dir)) + ", " + p.meta); /* plant:txrd-rd8-2 */
-      hit.setAttribute("aria-current", p.here ? "page" : "false");
-      hit.style.cssText = "left:" + sl.x + "px;top:" + sl.y + "px;width:" + sl.w + "px;height:" + (sl.h + G.cap) + "px";
-      box.appendChild(hit);
-    });
-    const sl = G.slots[n - 1];
-    const nw = document.createElement("div");
-    nw.className = "new hit";
-    nw.setAttribute("data-i", String(n - 1));
-    nw.setAttribute("role", "button"); nw.tabIndex = 0; nw.setAttribute("data-act", "place-new");
-    nw.setAttribute("aria-label", T("New catalog"));
-    nw.style.cssText = "left:" + sl.x + "px;top:" + sl.y + "px;width:" + sl.w + "px;height:" + sl.h + "px";
-    nw.innerHTML = placeNewHtml();
-    box.appendChild(nw);
-    P.list.forEach((p) => faceScroll(p.face));
+  /** A copy of a still, sized to the window, its scroll put back once it is in the page. */
+  function travelFace(src, name, W, H) {
+    const f = src ? src.cloneNode(true) : faceBlank(name);
+    f.__scroll = src && src.__scroll;
+    f.style.cssText = "width:" + W + "px;height:" + H + "px";
+    f.inert = true;
+    return f;
   }
-
-  /** A place rises under the pointer or the keys, and its tab lights in the band; `i` null lets it down. */
-  function placeLift(i) {
-    const P = S.places;
-    if (!P || P.busy || P.lifted === i) return;
-    const down = P.lifted, G = P.grid;
-    P.lifted = i;
-    const tabOf = (p) => p && document.querySelector('#tabs .tab[data-dir="' + CSS.escape(p.dir) + '"]');
-    [[down, false], [i, true]].forEach(([at, up]) => {
-      if (at == null || !G) return;
-      const p = P.list[at], sl = G.slots[at];
-      const cap = $('#places .cap[data-i="' + at + '"]');
-      if (!p) { const nw = $("#places .new"); if (nw) nw.classList.toggle("up", up); return; }
-      glide(p.face, [Object.assign({ transform: placeAt(sl, up ? 0 : 4) }, placeDress(sl, p.here, !up)),
-        Object.assign({ transform: placeAt(sl, up ? 4 : 0) }, placeDress(sl, p.here, up))], "move");
-      if (cap) glide(cap, [{ transform: up ? "none" : "translateY(-4px)" },
-        { transform: up ? "translateY(-4px)" : "none" }], "move");
-      const tab = tabOf(p);
-      if (tab) tab.classList.toggle("lit", up);
-    });
-  }
-
-  /** Opens the places: the window you are in shrinks into its own, the others rise beside it. */
-  async function placesOpen(keyed) {
+  /** Lays a new travel's layer into the overlay and makes it the one in flight. */
+  function travelBegin(into, kids) {
     const box = $("#places");
-    if (!box || S.places || S.cover || S.tour != null) return;
-    if (S.menu) menuShow(false);
-    if (S.tabList) tabListShow(false);
-    /* the desk's bubble goes with the menus: left up it stood over the overlay, live and topmost, and the place's copy
-       carried a clone of it (the test architect's read of 2026-10-07) */
-    arriveHide();
-    const onDir = S.screen === "project" && S.open ? S.open.dir : "";
-    const list = S.tabs.map((t) => {
-      const here = t.dir === onDir;
-      return { dir: t.dir, name: t.name, rev: t.rev | 0, here, meta: placeMeta(t, here),
-        face: here ? faceOf() : ((t.place && t.place.face) || faceBlank(t.name)) };
-    });
-    S.places = { list, lifted: null, naming: false, typed: "", err: null, busy: true, opening: true, keyed: !!keyed };
-    box.innerHTML = "";
+    const layer = document.createElement("div");
+    layer.className = "tv";
+    kids.forEach((k) => layer.appendChild(k));
+    box.appendChild(layer);
+    box.classList.toggle("into", !!into);
     box.hidden = false;
-    PLACE_SHUT.forEach((s) => { const el = $(s); if (el) el.inert = true; });
-    const btn = $("#btnPlaces");
-    if (btn) btn.setAttribute("aria-expanded", "true");
-    list.forEach((p) => {
-      Object.assign(p.face.style, p.here ? PLACE_FULL : { opacity: "0" });
-      if (p.here) p.face.style.zIndex = "2";
-    });
-    placesPaint();
-    const P = S.places, G = P.grid;
-    const goes = [];
-    const caps = Array.from(box.querySelectorAll(".cap")), nw = $("#places .new");
-    caps.concat(nw ? [nw] : []).forEach((el) => { el.style.opacity = "0"; });
-    if (!list.some((p) => p.here)) goes.push(glide(box, [{ opacity: 0 }, { opacity: 1 }], "scrim"));
-    let k = 0;
-    list.forEach((p, i) => {
-      const sl = G.slots[i], end = Object.assign({ transform: placeAt(sl), opacity: "1" }, placeDress(sl, p.here, false));
-      if (p.here) goes.push(glide(p.face, [PLACE_FULL, end], "travel"));
-      else goes.push(glide(p.face, [Object.assign({}, end, { transform: placeAt(sl, -8), opacity: "0" }), end],
-        "surface", { delay: 120 + 40 * k++ }));
-    });
-    if (nw) goes.push(glide(nw, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
-      "surface", { delay: 120 + 40 * k }));
-    caps.forEach((c) => goes.push(glide(c, [{ opacity: 0 }, { opacity: 1 }], "reveal", { delay: 260 })));
-    sayOnly(T("Open catalogs side by side: {N}. Arrow keys move, Enter goes in, Esc goes back.", { N: list.length }));
-    const first = box.querySelector('.hit[aria-current="page"]') || box.querySelector(".hit");
-    if (first) first.focus({ preventScroll: true });
-    await Promise.all(goes);
-    if (S.places !== P) return;
-    P.busy = false; P.opening = false;
-    list.forEach((p) => { p.face.style.zIndex = ""; });
-    const held = document.activeElement && document.activeElement.closest && document.activeElement.closest("#places .hit");
-    if (held && P.keyed) placeLift(+held.getAttribute("data-i"));
+    S.places = { layer, anims: [], into: !!into, repaint: false };
+    return S.places;
   }
-
-  /** Takes the overlay down at once: the copies leave with it and stay with their tabs. */
-  function placesShut(back) {
-    const box = $("#places");
+  function travelRun(T, el, kf, ms, easing) {
+    const a = el.animate(kf, { duration: ms, easing: easing || "linear", fill: "both" });
+    T.anims.push(a);
+    return a.finished.then(() => {}, () => {});
+  }
+  /** Takes the travel in flight down at once: its layer goes, the overlay goes when nothing is left in it. */
+  function travelStop() {
+    const T = S.places;
+    if (!T) return; /* plant:ovm-stop */
     S.places = null;
-    if (box) { box.hidden = true; box.innerHTML = ""; box.style.opacity = ""; }
-    PLACE_SHUT.forEach((s) => { const el = $(s); if (el) el.inert = false; });
-    document.querySelectorAll("#tabs .tab.lit").forEach((t) => t.classList.remove("lit"));
-    const btn = $("#btnPlaces");
-    if (btn) { btn.setAttribute("aria-expanded", "false"); if (back) btn.focus(); }
+    T.anims.forEach((a) => { try { a.cancel(); } catch (e) { /* already gone */ } });
+    if (T.layer.parentNode) T.layer.parentNode.removeChild(T.layer);
+    const box = $("#places");
+    if (box && !box.children.length) { box.hidden = true; box.classList.remove("into"); }
+    /* the row facts that came in while the window travelled are painted now, under the focus the travel gave */
+    if (T.repaint && S.screen === "projects" && S.home === "overview" && !S.cover) paintOverview(true);
   }
 
-  /** Esc: the window you were in comes forward again, and the others go. */
-  async function placesClose() {
-    const P = S.places, box = $("#places");
-    if (!P || P.busy) return;
-    P.busy = true;
-    placeLift(null);
-    const goes = [];
-    box.querySelectorAll(".cap, .new").forEach((el) => goes.push(glide(el, [{ opacity: 1 }, { opacity: 0 }], "dismiss")));
-    const here = P.list.findIndex((p) => p.here);
-    P.list.forEach((p, i) => {
-      if (i === here) { p.face.style.zIndex = "2";
-        goes.push(glide(p.face, [Object.assign({ transform: placeAt(P.grid.slots[i]) }, placeDress(P.grid.slots[i], true, false)),
-          PLACE_FULL], "travel")); }
-      else goes.push(glide(p.face, [{ opacity: 1 }, { opacity: 0 }], "scrim"));
-    });
-    if (here < 0) goes.push(glide(box, [{ opacity: 1 }, { opacity: 0 }], "scrim"));
-    await Promise.all(goes);
-    if (S.places === P) placesShut(true);
-  }
-
-  /** Into a place: it grows to the window and the rest fade, while its project opens behind it. */
-  async function placeGo(i) {
-    const P = S.places, box = $("#places");
-    const p = P && P.list[i];
-    if (!p || P.busy) return;
-    const tab = document.querySelector('#tabs .tab[data-dir="' + CSS.escape(p.dir) + '"]');
-    const lifted = P.lifted === i;
-    if (tab) tab.classList.remove("lit");
-    P.busy = true;
-    const sl = P.grid.slots[i], goes = [];
-    box.querySelectorAll(".cap, .new").forEach((el) => goes.push(glide(el, [{ opacity: 1 }, { opacity: 0 }], "dismiss")));
-    P.list.forEach((q, j) => { if (j !== i) goes.push(glide(q.face, [{ opacity: 1 }, { opacity: 0 }], "scrim")); });
-    p.face.style.zIndex = "3";
-    goes.push(glide(p.face, [Object.assign({ transform: placeAt(sl, lifted ? 4 : 0) }, placeDress(sl, p.here, lifted)),
-      PLACE_FULL], "travel"));
-    const opening = p.here ? null : openDir(p.dir);
-    await Promise.all(goes);
-    await opening;
-    if (S.places === P) placesShut(false);
-    sayOnly(T("{PROJECT} is open.", { PROJECT: p.name }));
-  }
-
-  /** The keys while the places are up: arrows walk them, Enter goes in, Esc comes back. */
-  function placesKey(e) {
-    const P = S.places;
-    if (!P) return false;
-    if (e.key === "Escape") {
-      e.preventDefault(); e.stopPropagation();
-      placesClose();
-      return true;
+  /** From a catalog to the Overview, once the Overview is painted: the window leave() copied travels to its card's face. */
+  function travelOut(dir, face) {
+    travelStop();
+    arriveHide(); /* plant:ovm-arrive-hide */
+    const box = $("#places");
+    const card = $('#main .pad.ov [data-cv="cat"][data-dir="' + CSS.escape(dir) + '"]');
+    const fb = card && card.querySelector(".ov-face");
+    if (!fb || !face || !canTravel(box)) return;
+    box.hidden = false; /* measured shown: a hidden overlay has no size */
+    /* the card brought into the page area first, so that the window lands where the card is seen */
+    const r = fb.getBoundingClientRect(), m = $("#main").getBoundingClientRect();
+    if (r.top < m.top || r.bottom > m.bottom) fb.scrollIntoView({ block: "nearest" });
+    card.focus({ preventScroll: true }); /* plant:ovm-focus */
+    const W = box.clientWidth, H = box.clientHeight, full = { x: 0, y: 0, w: W, h: H, r: 0 };
+    const end = faceRectIn(fb); /* plant:ovm-end */
+    const f = travelFace(face, "", W, H);
+    if (travelStill()) {
+      const T = travelBegin(false, [f]);
+      Object.assign(f.style, travelAt(full, W, H));
+      faceScroll(f);
+      return travelEnd(T, [travelRun(T, f, [{ opacity: 1 }, { opacity: 0 }], TRAVEL.still)]);
     }
-    const n = P.list.length + 1, cols = P.grid ? P.grid.cols : 1;
-    const cur = document.activeElement && document.activeElement.closest
-      ? document.activeElement.closest("#places .hit") : null;
-    const at = cur ? +cur.getAttribute("data-i") : -1;
-    const from = at >= 0 ? at : Math.max(0, P.list.findIndex((p) => p.here));
-    const to = e.key === "ArrowRight" ? from + 1 : e.key === "ArrowLeft" ? from - 1
-      : e.key === "ArrowDown" ? from + cols : e.key === "ArrowUp" ? from - cols
-      : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : null;
-    if (to == null) return false;
-    e.preventDefault();
-    const go = Math.max(0, Math.min(n - 1, to));
-    const el = $('#places .hit[data-i="' + go + '"]');
-    if (el) el.focus({ preventScroll: true });
-    return true;
+    const veil = document.createElement("div");
+    veil.className = "tv-veil";
+    const T = travelBegin(false, [veil, f]);
+    faceScroll(f);
+    return travelEnd(T, [travelRun(T, f, [travelAt(full, W, H), travelAt(end, W, H)], TRAVEL.ms, TRAVEL.ease),
+      travelRun(T, veil, [{ opacity: 1, offset: 0 }, { opacity: 0, offset: TRAVEL.fade }, { opacity: 0, offset: 1 }], TRAVEL.ms)]);
   }
 
-  /* THE HAND AND THE KEYS OVER THE PLACES: a place under the pointer or the keyboard is lifted (focus wears the
-     hover look), Ctrl+Up opens and shuts them anywhere but in a text box, and a window resized lays them out again. */
-  document.addEventListener("mouseover", (e) => {
-    if (!S.places || !e.target.closest) return;
-    const hit = e.target.closest("#places .hit");
-    if (hit) placeLift(+hit.getAttribute("data-i"));
-    else if (e.target.closest("#places")) placeLift(null);
-  });
-  document.addEventListener("focusin", (e) => {
-    const hit = S.places && e.target.closest ? e.target.closest("#places .hit") : null;
-    if (hit && e.target.matches(":focus-visible")) placeLift(+hit.getAttribute("data-i"));
-  });
+  /** Into a catalog from the Overview: from its card's face, the still grows to the window while the catalog opens behind it; a
+      catalog with no face on the page opens as it always has. */
+  async function travelIn(dir) {
+    if (S.places && S.places.into) return;
+    travelStop();
+    arriveHide();
+    const box = $("#places");
+    const card = S.screen === "projects" && S.home === "overview" ? $('#main .pad.ov [data-cv="cat"][data-dir="' + CSS.escape(dir) + '"]') : null;
+    const fb = card && card.querySelector(".ov-face"); /* plant:ovm-plain */
+    if (!fb || !canTravel(box)) return openDir(dir);
+    box.hidden = false; /* measured shown: a hidden overlay has no size */
+    const W = box.clientWidth, H = box.clientHeight, full = { x: 0, y: 0, w: W, h: H, r: 0 };
+    const from = faceRectIn(fb); /* plant:ovm-back */
+    const tab = S.tabs.find((t) => samePath(t.dir, dir));
+    const f = travelFace(fb.querySelector(".face"), (tab && tab.name) || "", W, H);
+    /* the Overview as it stands, held under the window while the catalog paints behind both */
+    const page = faceOf();
+    page.className = "tv-page va";
+    const T = travelBegin(true, [page, f]);
+    faceScroll(page); faceScroll(f);
+    let goes;
+    if (travelStill()) {
+      Object.assign(f.style, travelAt(full, W, H));
+      goes = [travelRun(T, f, [{ opacity: 0 }, { opacity: 1 }], TRAVEL.still)];
+    } else {
+      goes = [travelRun(T, f, [travelAt(from, W, H), travelAt(full, W, H)], TRAVEL.ms, TRAVEL.ease),
+        travelRun(T, page, [{ opacity: 1, offset: 0 }, { opacity: 1, offset: 1 - TRAVEL.fade }, { opacity: 0, offset: 1 }], TRAVEL.ms)];
+    }
+    const opening = openDir(dir);
+    const waited = Promise.race([opening, new Promise((r) => setTimeout(r, TRAVEL.ms + TRAVEL_WAIT))]); /* plant:ovm-wait */
+    await travelEnd(T, goes.concat([waited]));
+  }
+  /** The travel ends when its motions and whatever it waits for are done, unless another has taken its place. */
+  async function travelEnd(T, goes) {
+    await Promise.all(goes.map((g) => Promise.resolve(g).catch(() => {})));
+    if (S.places === T) travelStop();
+  }
+
+  /* CTRL+UP, ANYWHERE BUT IN A TEXT BOX: the Overview from a catalog, and back from the Overview (ovChord). A catalog opening behind
+     its growing window takes no second chord; a travel out is taken down by it and the chord goes back. */
   document.addEventListener("keydown", (e) => {
     const isPlaces = typeof StudioKeys !== "undefined" && StudioKeys.matchKey ? StudioKeys.matchKey(e, "places") : (e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && e.key === "ArrowUp");
-    if (isPlaces) {
-      if (S.places) { e.preventDefault(); e.stopPropagation(); placesClose(); return; }
-      const t = e.target;
-      if (S.cover || S.tour != null || (t && t.closest && t.closest("textarea, [contenteditable]"))) return;
-      e.preventDefault(); e.stopPropagation(); ovChord(); return;
-    }
-    /* A place's own menu, open over the places, has the keys to itself (board 901). */
-    if (!S.places || S.ctx) return;
-    if (e.ctrlKey && e.key === "Tab") { placesShut(false); return; }
-    if (placesKey(e)) e.stopPropagation();
+    if (!isPlaces) return;
+    const t = e.target;
+    if (S.cover || S.tour != null || (t && t.closest && t.closest("textarea, [contenteditable]"))) return;
+    e.preventDefault(); e.stopPropagation();
+    if (S.places && S.places.into) return;
+    ovChord();
   }, true);
-  addEventListener("resize", () => { if (S.places && !S.places.busy) placesPaint(); });
 
   /* ---- the chrome row -------------------------------------------------------------------- */
 
@@ -1776,7 +1658,7 @@
   /* A TEAM KEPT FOR A SHARED FOLDER IS HELD, AND SAID ONCE (the removal of the shared-folder team, Max, 2026-11-22 15:37: "remove it, burn it
      with fire"): Studio no longer syncs it, reads nothing from its folder and writes nothing there, and everything it has stays on disk as
      it is. The copywriter's sentence for a followed folder team (words-folder-teams-removed-2026-11-18.md, no. 2) is the line, where the
-     team is shown: the Connections map, the Team screen, and a project's Team screen at that folder. */
+     team is shown: its card on the Overview's canvas, the Team screen, and a project's Team screen at that folder. */
   const heldFolderHtml = (t) => '<p class="lede" data-held-folder data-team="' + esc((t && t.id) || "") + '">'
     + esc(T("{TEAM} works through a shared folder, which Etiuda Studio no longer follows: what this Studio has of it stays as it is, and a new invitation from the team's lead brings the team back.", { TEAM: teamName(t) })) + "</p>";
   function teamCarries(t, p) {
@@ -1996,7 +1878,8 @@
         if (changes != null && (p.changes == null || p.changes === "")) p.changes = changes;
         if (findings > 0 || (changes | 0) > 0) moved = true;
       }
-      if (moved && gen === ovFill && S.screen === "projects" && S.home === "overview" && !S.cover) paintOverview(true);
+      /* while a window travels to its card the paint waits for the travel's end (travelStop), so that the card does not move under it */
+      if (moved && gen === ovFill && S.screen === "projects" && S.home === "overview" && !S.cover) { if (S.places) S.places.repaint = true; else paintOverview(true); }
     })();
   }
   /** The teams of S.teams, as the Team screen lists them (the old map drew each too); a team this Studio follows is not among them. */
@@ -2006,6 +1889,20 @@
      always titled it, and its catalogs' ports say "to its team". */
   const ovTeamName = (t) => teamName(t);
   const ovNamed = (t) => !!(t && typeof t.name === "string" && t.name.trim());
+  /* A COPY OF A CATALOG THE FOLLOWED TEAM SENT (handoff, section 6): its link names that team. `orig` is the edition received (the
+     follow's view), and `ahead` the rev the original has published since the copy was made or last brought up, above `brought`
+     (which equals the made-at rev until a press), known only while following. Nothing behind the Review counts it (reviewWaiting
+     reads the inbox, drafts and findings; a press is what puts the original's changes there), so it is never counted twice. */
+  function ovCopyOf(p) {
+    const l = p && p.linked;
+    if (!l || !l.team) return null;
+    const f = S.follow && S.follow.team === l.team ? S.follow : null;
+    const orig = f ? (f.catalogs || []).find((c) => c && c.catalog === l.from) || null : null;
+    const base = l.brought != null ? l.brought : l.madeAt;
+    let ahead = 0;
+    ahead = f && f.state === "following" && orig && base != null && orig.rev > base ? orig.rev : 0; /* plant:cz-ahead */
+    return { f, orig, ahead, lead: f ? String(f.leadName || "") : "" };
+  }
   /** One catalog's chips: what it states, and its needs (amber), each a link to the place where it is done (handoff, section 4). */
   function ovChips(p, team, open) {
     const f = ovFactsOf(p), dir = esc(p.dir), out = [];
@@ -2014,6 +1911,14 @@
     out.push({ ico: "cards", words: T("cards: {N}", { N: n }), act: 'data-act="ov-sec" data-v="cards" data-dir="' + dir + '"', plain: 1 });
     out.push({ ico: "archive", words: p.rev ? (p.edition ? T("rev {N} · {DATE}", { N: p.rev, DATE: String(p.edition) }) : T("rev {N}", { N: p.rev }))
       : T("not published yet"), act: 'data-act="ov-sec" data-v="archive" data-dir="' + dir + '"', plain: 1 });
+    /* A copy says what it is, outlined, and leads to where the follow is kept; its original moved on is a need, which leads to the
+       catalog's own Settings, where "Bring up to the original" is pressed. */
+    const cp = ovCopyOf(p);
+    if (cp) {
+      out.push({ ico: "duplicate", act: cp.f ? 'data-act="ov-follow"' : "", copy: 1, /* a copy of a team this Studio no longer follows is stated, not a link */
+        words: open && cp.orig && cp.orig.title && cp.lead ? T("your own catalog, a copy of {ORIGINAL} from {LEAD}'s team", { ORIGINAL: cp.orig.title, LEAD: cp.lead }) : T("your own copy") });
+      if (cp.ahead) out.push({ ico: "sync", words: T("original now at rev {N}", { N: cp.ahead }), act: 'data-act="ov-orig" data-dir="' + dir + '"', look: 1, orig: 1 });
+    }
     if (seen != null) {
       if (seen > 0) out.push({ ico: "proposal", words: T("Review: {N}", { N: seen }), act: 'data-act="ov-sec" data-v="proposals" data-dir="' + dir + '"', look: 1 });
     } else if ((f.findings | 0) > 0) {
@@ -2024,20 +1929,24 @@
     return out;
   }
   /** A catalog needs the lead when one of its chips is amber and is a need of section 4: edits not published count only where a team carries it. */
-  const ovNeedy = (chips, team) => chips.some((c) => c.look && (c.port || c.ico === "proposal" || (c.ico === "diff" && team)));
-  const ovChipHtml = (c) => '<a class="cc' + (c.look ? " look" : "") + '" ' + c.act + ' tabindex="0">' + I(c.ico) + "<span>" + esc(c.words) + "</span>"
-    + (c.go ? '<i class="arr">' + I("forward") + "</i>" : "") + "</a>";
+  const ovNeedy = (chips, team) => chips.some((c) => c.look && (c.port || c.orig || c.ico === "proposal" || (c.ico === "diff" && team)));
+  /* A chip with no act is stated, not pressed: a span, no Tab stop. */
+  const ovChipHtml = (c) => (c.act ? '<a class="cc' : '<span class="cc') + (c.look ? " look" : "") + (c.copy ? " out" : "") + '" '
+    + (c.act ? c.act + ' tabindex="0"' : "") + ">" + I(c.ico) + "<span>" + esc(c.words) + "</span>"
+    + (c.go ? '<i class="arr">' + I("forward") + "</i>" : "") + (c.act ? "</a>" : "</span>");
   /** The face a catalog was left with, copied, or the places' own blank face with its name. */
   function ovFace(p) {
     const t = S.tabs.find((x) => samePath(x.dir, p.dir));
     const src = t && t.place && t.place.face;
     const face = src ? src.cloneNode(true) : faceBlank(p.name);
+    /* its scroll as it was left (a copy does not carry it), so that ovFit puts it back and the travel lands on the same picture */
+    face.__scroll = src && src.__scroll; /* plant:ovm-scroll */
     face.inert = true;
     return face;
   }
   function ovCardHtml(p, team, open, cur, faces) {
     const chips = ovChips(p, team, open), dir = esc(p.dir);
-    const look = chips.filter((c) => c.look && !c.port), plain = chips.filter((c) => c.plain);
+    const look = chips.filter((c) => c.look && !c.port), plain = chips.filter((c) => c.plain), copy = chips.filter((c) => c.copy);
     const noTeam = chips.find((c) => c.port);
     const old = (ovFactsOf(p).changes | 0) > 0;
     const port = team ? '<span class="port out' + (old ? " old" : "") + '" data-port-out="' + dir + '"></span>' : "";
@@ -2048,16 +1957,17 @@
         : noTeam ? ovChipHtml(noTeam) : "";
       return '<div class="cv open' + (cur ? " cur" : "") + '" data-cv="cat" data-catalog data-proj="' + dir + '" data-dir="' + dir + '"'
         + (team ? ' data-team-id="' + esc(team.id) + '"' : "") + ' tabindex="0" role="group" aria-label="' + esc(say) + '">'
-        + '<div class="cvh">' + I("catalog") + '<b title="' + esc(p.name) + '">' + esc(p.name) + '</b><span class="cports">' + portHtml + "</span></div>"
+        + '<div class="cvh"><span class="cvn">' + I("catalog") + '<b title="' + esc(p.name) + '">' + esc(p.name) + '</b></span><span class="cports">' + portHtml + "</span></div>"
         + '<div class="cvb"><a class="ov-face" data-act="open" data-dir="' + dir + '" tabindex="-1" aria-hidden="true" data-face="' + (faces.length - 1) + '"></a>'
-        + '<span class="cchips">' + plain.concat(look).map(ovChipHtml).join("") + "</span></div></div>";
+        + '<span class="cchips">' + plain.concat(copy, look).map(ovChipHtml).join("") + "</span></div></div>";
     }
     const sayShut = T("Catalog {NAME}, closed. {CHIPS}.", { NAME: p.name, CHIPS: chips.map((c) => c.words).join(". ") });
     return '<div class="cv shut" data-cv="cat" data-catalog data-proj="' + dir + '" data-dir="' + dir + '"'
       + (team ? ' data-team-id="' + esc(team.id) + '"' : "") + ' tabindex="0" role="group" aria-label="' + esc(sayShut) + '">'
       + '<div class="cvh"><a class="nm" data-act="open" data-dir="' + dir + '" tabindex="0">' + I("catalog") + '<b title="' + esc(p.name) + '">' + esc(p.name) + "</b></a>"
-      + '<span class="mono">' + esc(p.rev ? T("rev {N}", { N: p.rev }) : T("not published yet")) + "</span>"
-      + '<span class="cchips">' + look.concat(noTeam ? [noTeam] : []).map(ovChipHtml).join("") + "</span>" + (team ? port.replace('class="port out', 'class="port out edge') : "") + "</div></div>";
+      /* the rev alone, its date in the title (board 902's short label) */
+      + '<span class="mono"' + (p.rev ? revTitle(p.rev, p.edition) : "") + ">" + esc(p.rev ? T("rev {N}", { N: p.rev }) : T("not published yet")) + "</span>" /* plant:rd8-shut */
+      + '<span class="cchips">' + copy.concat(look, noTeam ? [noTeam] : []).map(ovChipHtml).join("") + "</span>" + (team ? port.replace('class="port out', 'class="port out edge') : "") + "</div></div>";
   }
   function ovDeskHtml(m) {
     const c = m.catalog || {}, cur = !!(m.admitted && c.current), rev = c.rev != null && c.rev !== "" ? c.rev : null;
@@ -2069,14 +1979,14 @@
   function ovTeamHtml(t, i, cats) {
     const mates = Array.isArray(t.teammates) ? t.teammates : [];
     const name = ovTeamName(t), K = mates.filter((m) => m && m.admitted && m.catalog && m.catalog.current).length;
-    const head = '<a class="cvh" data-act="ov-team" data-i="' + i + '" tabindex="0">' + I(t.connection === "relay" || t.relay ? "sync" : "folder")
-      + '<b title="' + esc(name) + '">' + esc(name) + '</b><span class="mono">' + esc(T("desks: {N}", { N: mates.length })) + '</span><i class="arr">' + I("forward") + "</i></a>";
+    const head = '<a class="cvh" data-act="ov-team" data-i="' + i + '" tabindex="0"><span class="cvn">' + I(t.connection === "relay" || t.relay ? "sync" : "folder")
+      + '<b title="' + esc(name) + '">' + esc(name) + '</b></span><span class="cvs"><span class="mono">' + esc(T("desks: {N}", { N: mates.length })) + '</span><i class="arr">' + I("forward") + "</i></span></a>";
     const say = T("Team {TEAM}. Desks: {N}. Desks with the new edition: {K}. Enter opens Team.", { TEAM: name, N: mates.length, K });
     let body;
     if (t.held) body = '<div class="tin">' + heldFolderHtml(t) + "</div>"; /* plant:fh-held-map */
     else {
       const rows = cats.length ? cats.map((p) => '<span class="tr" data-in="' + esc(p.dir) + '"><span class="port in' + ((ovFactsOf(p).changes | 0) > 0 ? " old" : "")
-        + '" data-port-in="' + esc(p.dir) + '"></span><span class="tn">' + esc(p.name) + '</span><span class="mono">' + esc(p.rev ? T("rev {N}", { N: p.rev }) : T("not published yet")) + "</span></span>").join("")
+        + '" data-port-in="' + esc(p.dir) + '"></span><span class="tn">' + esc(p.name) + '</span><span class="mono"' + (p.rev ? revTitle(p.rev, p.edition) : "") + ">" + esc(p.rev ? T("rev {N}", { N: p.rev }) : T("not published yet")) + "</span></span>").join("") /* plant:rd8-team */
         : '<a class="tr none" data-act="ov-team" data-i="' + i + '" tabindex="0">' + esc(T("This team holds no catalog.")) + '<i class="arr">' + I("forward") + "</i></a>";
       const shown = mates.slice(0, 16);
       const desks = mates.length ? '<div class="tdk">' + (cats.length ? '<span class="tlab">' + esc(T("Desks with the new edition: {K} of {N}", { K, N: mates.length })) + "</span>" : "")
@@ -2090,6 +2000,83 @@
     const at = words.indexOf("\u0001");
     return at < 0 ? esc(words) : esc(words.slice(0, at)) + '<span data-total="' + key + '">' + n + "</span>" + esc(words.slice(at + 1));
   };
+
+  /* ---- THE SECOND ZONE: THE TEAM THIS STUDIO IS A MEMBER OF (handoff, section 6, treatment 3, loose cards) ----------------------
+   * Two separate teams read as two: no port, wire or arrow ties this zone to the canvas, and nothing on it copies, brings up or
+   * answers. Whose team, and each "make a copy", lead to Settings, Teams and keys, where the follow is kept. Each catalog sent is a
+   * card saying whether this Studio holds a copy of it (a catalog of its own, which its desks receive in place of this) or not. The
+   * state is the follow's own (src/member.mjs followView), not reached told by its cause. Shown in every state while a team is
+   * followed; the cards only while something can have arrived. */
+  function ovFollowState(f) {
+    const s = f.state;
+    if (s === "following") return { ok: true, words: T("editions arrive"), tail: true };
+    if (s === "joining") return { words: T("waiting for its lead to let this Studio in"), tail: true };
+    if (s === "not-reached") {
+      return f.cause === "unread" ? { words: T("membership not readable here: leave, and join again with a new invitation") }
+        : { words: T("not verified: not signed by the lead known here. What arrived stays."), tail: true };
+    }
+    if (s === "removed") return { words: T("taken off the team; a new invitation brings this Studio back") };
+    if (s === "refused") return { words: T("not admitted; a new invitation can be asked for") };
+    if (s === "moved") return { words: T("moved to a shared folder, which Studio cannot follow; nothing more arrives") };
+    return { words: String(s || "") };
+  }
+  /** A sentence with the copy's name in bold where the frame says {NAME} (filled with a marker). */
+  const ovNamed1 = (words, name) => words.split("\u0001").map(esc).join("<b>" + esc(name) + "</b>");
+  const OV_ZONE_CAP = 4;
+  function ovZoneHtml(f) {
+    const lead = String(f.leadName || "").trim();
+    const initial = lead ? Array.from(lead)[0].toUpperCase() : "?";
+    const st = ovFollowState(f);
+    const tail = !!st.tail; /* plant:cz-tail */
+    const team = lead ? T("{LEAD}'s team ##zone", { LEAD: lead }) : T("Team");
+    const stLine = '<span class="zst"><i class="st-dot' + (st.ok ? "" : " look") + '" aria-hidden="true"></i><span>' + esc(st.words)
+      + (tail ? " " + esc(T("· you are a member")) : "") + "</span></span>";
+    const who = '<a class="zwho" data-act="ov-follow" tabindex="0" aria-label="' + esc(T("{LEAD}'s team, {STATE}. Opens Settings, Teams and keys.", { LEAD: lead, STATE: st.words })) + '">'
+      + '<span class="zdisc" aria-hidden="true">' + esc(initial) + '</span><span class="zt"><b>' + esc(team) + "</b>" + stLine + '</span><i class="arr">' + I("forward") + "</i></a>";
+    const s = f.state;
+    const withCards = s === "following" || s === "joining" || s === "not-reached" || s === "moved";
+    const standing = s === "following" || s === "joining" || s === "not-reached";
+    let cards = "";
+    if (withCards) {
+      const rows = (s === "joining" ? [] : (f.catalogs || [])).filter((c) => c && c.catalog).map((c) => {
+        const copy = heldLinked(c.catalog, f.team), cp = copy ? ovCopyOf(copy) : null;
+        return { c, copy, rank: copy ? (cp && cp.ahead ? 0 : 1) : 2 };
+      });
+      /* copies whose original moved on, then other copies, then catalogs not copied; within each the newest published first */
+      rows.sort((a, b) => a.rank - b.rank || String(b.c.date || "").localeCompare(String(a.c.date || "")) || (b.c.rev | 0) - (a.c.rev | 0));
+      const card = ({ c, copy }) => {
+        const title = c.title || c.catalog, date = c.date ? T("published {DATE}", { DATE: c.date }) : "";
+        let line = "", lines = "";
+        if (copy) {
+          const l = copy.linked || {}, M = copy.rev | 0;
+          /* the rev it was made from: recorded since the made-at fact exists; on an older copy no press has moved `brought` yet
+             exactly when it never recorded a press's file, so `brought` is still that rev */
+          const K = l.madeAt != null ? l.madeAt : !l.broughtUp ? l.brought : null, L = l.broughtUp ? l.brought : null;
+          const said = K != null && L == null ? T("Copied at its rev {K} into {NAME}, your own catalog (now rev {M}).", { K, NAME: "\u0001", M })
+            : K != null ? T("Copied at its rev {K} into {NAME}, your own catalog (now rev {M}); its changes up to rev {L} went to the copy's Review.", { K, NAME: "\u0001", M, L })
+            : L != null ? T("Copied into {NAME}, your own catalog (now rev {M}); its changes up to rev {L} went to the copy's Review.", { NAME: "\u0001", M, L }) : "";
+          const desks = T("Your desks receive {NAME}, not this one.", { NAME: copy.name || "" });
+          line = said.split("\u0001").join(copy.name || "") + " " + desks;
+          lines = (said ? '<span class="zcopy">' + I("duplicate") + "<span>" + ovNamed1(said, copy.name || "") + "</span></span>" : "")
+            + '<span class="zin zdim">' + esc(desks) + "</span>";
+        } else {
+          line = T("Not copied here.");
+          lines = '<span class="zin zdim">' + esc(line) + "</span>"
+            + (s === "following" ? '<a class="zin zmk" data-act="ov-follow" tabindex="0">' + esc(T("Make a linked copy in Settings, Teams and keys")) + '<i class="arr">' + I("forward") + "</i></a>" : "");
+        }
+        const say = T("{TITLE}, rev {N}, published {DATE}. {COPY_LINE}", { TITLE: title, N: c.rev, DATE: c.date || "", COPY_LINE: line });
+        return '<div class="zc" data-zone-catalog="' + esc(c.catalog) + '" role="group" aria-label="' + esc(say) + '"><span class="zt1">' + I("catalog") + "<b>" + esc(title) + '</b><span class="mono">'
+          + esc(T("rev {N}", { N: c.rev })) + "</span></span>" + (date ? '<span class="zin mono">' + esc(date) + "</span>" : "") + lines + "</div>";
+      };
+      const more = rows.length - OV_ZONE_CAP;
+      cards = rows.length ? rows.slice(0, OV_ZONE_CAP).map(card).join("")
+        + (more > 0 ? '<a class="zc more" data-act="ov-follow" tabindex="0"><span>' + esc(T("More in Settings, Teams and keys: {N}", { N: more })) + '</span><i class="arr">' + I("forward") + "</i></a>" : "")
+        : s === "following" || s === "joining" ? '<div class="zc none">' + esc(T("Nothing has been sent yet.")) + "</div>" : "";
+    }
+    return '<div class="zone-m" data-zone="member"><div class="zh">' + esc(T("A team you are a member of")) + "</div>" + who
+      + (cards ? '<div class="zcards">' + cards + "</div>" : "")
+      + (standing ? '<p class="zstand">' + esc(T("What this team sends reaches this Studio only, never your desks.")) + "</p>" : "") + "</div>";
+  }
 
   function paintOverview(keepFocus) {
     const q = searchFold(S.q);
@@ -2121,7 +2108,7 @@
     if (!hasProjects) {
       /* THE START BLOCK AND NOTHING ELSE, as the Library's; Make a team stays the way in while this Studio leads none. */
       const make = led.length ? "" : '<div class="row2 ov-make"><button class="btn" data-act="team-new">' + I("add") + esc(T("Make a team")) + "</button></div>"; /* plant:ton-overview */ /* plant:nf-chans */
-      $("#main").innerHTML = '<div class="pad projects ov">' + head + updateStripHtml() + emptyBlockHtml() + make + fileToastHtml()
+      $("#main").innerHTML = '<div class="pad projects ov">' + head + updateStripHtml() + emptyBlockHtml() + make + (S.follow ? ovZoneHtml(S.follow) : "") + fileToastHtml()
         + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "") + "</div>";
       ovFill++;
       projectsMark();
@@ -2167,7 +2154,9 @@
     const focused = keepFocus && document.activeElement && m.contains(document.activeElement) ? document.activeElement : null;
     const back = focused ? (focused.getAttribute("data-dir") ? '[data-cv][data-dir="' + CSS.escape(focused.getAttribute("data-dir")) + '"]' : focused.getAttribute("data-cv") === "team" ? '[data-cv="team"][data-i="' + focused.getAttribute("data-i") + '"]' : "") : "";
     m.innerHTML = '<div class="pad projects ov">' + head + updateStripHtml()
+      + (S.follow ? '<div class="zones' + (few ? " few" : "") + '"><div class="zone-y"><div class="zh">' + esc(T("Yours: what you publish, and to which teams")) + "</div>" : "")
       + '<div class="canvas' + (few ? " few" : "") + '"><div class="ccol">' + leftHtml + '</div><div class="cgap"></div><div class="tcol">' + rightHtml + "</div></div>"
+      + (S.follow ? "</div>" + ovZoneHtml(S.follow) + "</div>" : "") /* plant:cz-zone */
       + shelfHtml + keys + fileToastHtml()
       + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
       + row + '<svg class="wires" aria-hidden="true"></svg></div>';
@@ -2274,7 +2263,7 @@
     if (e.key === "Enter") {
       e.preventDefault();
       if (c.getAttribute("data-cv") === "team") ACTS["ov-team"](c);
-      else openDir(c.getAttribute("data-dir"));
+      else travelIn(c.getAttribute("data-dir"));
       return true;
     }
     if (e.key === "ArrowDown") to = inCol[at + 1];
@@ -2295,18 +2284,19 @@
     if (ovKey(e)) return;
     /* Esc on the Overview returns to the catalog the lead came from, where nothing else is open to take it. */
     const t = e.target;
-    if (e.key === "Escape" && !S.cover && !S.menu && !S.acctPop && !S.tabList && !S.ctx && !S.places && S.tour == null
+    /* a travel out in flight does not swallow it: ovBack takes the travel down and goes back */
+    if (e.key === "Escape" && !S.cover && !S.menu && !S.acctPop && !S.tabList && !S.ctx && !(S.places && S.places.into) && S.tour == null /* plant:ovm-esc */
       && !(t && t.closest && t.closest("input, textarea, select, [contenteditable]")) && ovBack()) e.preventDefault();
   });
   /** Ctrl+Up: from anywhere but the Overview, the Overview; on the Overview, back to the catalog the lead came from. Esc does the second. */
   function ovChord() {
     if (S.screen === "projects" && S.home === "overview") return ovBack();
-    return ACTS.home({ getAttribute: () => "overview" });
+    return ACTS.home({ getAttribute: () => "overview", __travel: true });
   }
   function ovBack() {
     const t = ovFront && S.tabs.find((x) => samePath(x.dir, ovFront));
     if (!t) return false;
-    openDir(t.dir);
+    travelIn(t.dir);
     return true;
   }
 
@@ -3402,7 +3392,10 @@
           const t = intents().find((x) => x.id === id);
           const name = t ? intentLabel(t) : id;
           const remTitle = T("Remove {NAME} from this card", { NAME: name });
-          return '<span class="chip" data-id="' + esc(id) + '"><span class="nm">' + esc(name) + "</span>"
+          /* THE CHIP'S NAME OPENS THE INTENT'S WINDOW (board 1018, I); its cross still takes the intent off the card. A name the draft
+             no longer has stays a word. */
+          const nm = t ? '<button type="button" class="nm" data-act="tw-open" data-id="' + esc(id) + '" title="' + esc(T("Edit intent")) + '">' + esc(name) + "</button>" : '<span class="nm">' + esc(name) + "</span>"; /* plant:ij-chip */
+          return '<span class="chip" data-id="' + esc(id) + '">' + nm
             + '<button class="x" data-act="intent-remove" data-id="' + esc(id) + '" aria-label="'
             + esc(remTitle) + '" title="' + esc(remTitle) + '">' + I("close") + "</button></span>";
         }).join("") + "</div>" : "";
@@ -5994,9 +5987,14 @@
       + (d.icon ? '<svg class="tw-pill-i" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + d.icon + "</svg>" : "")
       + '<span class="tw-pill-l">' + esc(name) + "</span></span>";
   }
-  /** The words under a save: the three the foot can say, from the pending save and the disk's last answer. */
-  function tagWinSaveWord() {
-    return S.diskErr ? T("Not saved yet; Studio tries again") : tagPending || S.saving ? T("Saving") : T("Saved to the draft");
+  /** The words under a save: the three the foot can say, read from the entry's own place in the tag save queue (queueTagSave,
+   *  flushTag, saveTag): a refusal the disk gave it still waiting is the retry line, typing waiting or on its way to the file is
+   *  Saving, and nothing waiting is Saved to the draft. Another entry's save, or a card's, says nothing in this foot. */
+  function tagWinSaveWord(id) {
+    const dir = S.open ? S.open.dir : "", key = tagKey(dir, id);
+    if (id && tagsKept.has(key)) return T("Not saved yet; Studio tries again"); /* plant:ij-foot-kept */
+    if (id && ((tagPending && tagPending.dir === dir && tagPending.id === id) || tagSaving.get(key))) return T("Saving"); /* plant:ij-foot-saving */
+    return T("Saved to the draft");
   }
   /** The window as parts, or null where there is none. See the seam above. */
   function tagWinParts() {
@@ -6063,7 +6061,7 @@
         ? '<span class="spacer"></span><button class="btn" data-act="tw-cancel">' + esc(T("Cancel")) + '</button><button class="btn solid" data-act="tw-create">'
           + I("add") + esc(T("Create")) + "</button>"
         : '<button class="btn" data-act="tw-del">' + I("delete") + esc(T("Delete")) + '</button><span class="spacer"></span><span class="tw-saved" role="status">'
-          + esc(tagWinSaveWord()) + '</span><button class="btn solid" data-act="tw-done">' + esc(T("Done")) + "</button>",
+          + esc(tagWinSaveWord(w.id)) + '</span><button class="btn solid" data-act="tw-done">' + esc(T("Done")) + "</button>",
     };
   }
   /** The window repainted where it stands, which is the editors' host (edDraw): what is typed in it is kept through the paint. */
@@ -6147,17 +6145,18 @@
    * A TAB KEEPS ITS EDITORS (placeOf): the stack's records and each window's own state ride the tab's place, so a staged new
    * entry keeps what was typed (it is S.tagWin.staged) and a saved one is drawn again from the draft.
    *
-   * WHAT "CHANGED" MEANS HERE (my reading, until the changed-since mark lands): a window holds unsaved work only while it is a
-   * new entry with something typed or picked, since everything else saves as it is typed. That is what turns the button amber
-   * and what Esc keeps for the one Undo. */
+   * WHAT "CHANGED" MEANS HERE: changed since the last published edition, which the changed-since read answers per entry (edChanged).
+   * That is the head's Changed mark and the button's amber and "N changed" (edChangedMinimised). What a window holds unsaved is another
+   * thing: only a new entry with something typed or picked, since everything else saves as it is typed; that is what Esc keeps
+   * for the one Undo, and the button says it is kept. */
   const EDS = typeof window !== "undefined" && window.STUDIO_EDITOR_STACK ? window.STUDIO_EDITOR_STACK : null;
   const ED_KINDS = ["card", "intent", "category"];
   const ED_OF_TAG = { request: "intent", shelf: "category" };
   /* Where the windows last stood and how each was drawn, for the legs and for the next paint. */
   let edLast = { mode: "", items: [] }, edDrawn = {}, edDeskFocus = null;
   /* WHAT HAS CHANGED SINCE THE LAST PUBLISHED EDITION (src/studio.mjs changedSince, the read door): the ids of the intents and the
-     categories that differ, for the head's Changed mark on a saved entry's window. Asked again when the draft's tags differ from
-     the last ask; the button's count of changed entries is the next piece's. */
+     categories that differ, for the head's Changed mark on a saved entry's window and the button's count of the minimised ones.
+     Asked again when the draft's tags, or the catalog's rev, differ from the last ask. */
   let edChanged = { dir: "", stamp: "", ids: new Set(), asking: false };
   /** The editors of the project on screen, or null. */
   function edsHere() {
@@ -6225,6 +6224,19 @@
     paint();
     edFocus(kind);
     return true;
+  }
+  /** A Jump on an intent or a category: its window opens (or comes forward) over the table of its kind, on the language the finding is
+   *  about, and the field it names is the one focused. The window's language is its own, so the toolbar's stays where it was. */
+  function edJumpTag(id, sec, field, lang) {
+    const w = tagWinOpen(id), ls = langs(), at = lang && ls.indexOf(lang) >= 0 ? lang : "";
+    S.section = sec; S.q = ""; S.err = null; S.tagUse = null;
+    if (!edOpenTag(w)) return;
+    const e = edsHere(), kind = ED_OF_TAG[w.kind], cur = e ? e.win[kind] : null;
+    if (!cur) return;
+    if (at && cur.lang !== at) { cur.lang = at; tagWinPaint(); } /* plant:ij-jump-lang */
+    /* A clause (an intent) and a name (a category) are the entry's own text field: tw-text-<lang> and tw-name-<lang>. */
+    const el = field ? $("#tw-" + (w.kind === "request" ? "text" : "name") + "-" + cur.lang) : null;
+    if (el && el.focus) el.focus({ preventScroll: true }); /* plant:ij-jump-focus */
   }
   /** One window closes; `keep` offers a new entry's typing to the Undo bar, as Esc and the X do. */
   function edCloseKind(kind, keep) {
@@ -6406,7 +6418,7 @@
       const w = e.win[k];
       if (!w || !w.id) return;
       const t = tags().find((x) => x.id === w.id), s = document.querySelector("#edw-" + k + " .tw-saved"), n = document.querySelector("#edw-" + k + " .edw-name");
-      if (s) s.textContent = tagWinSaveWord();
+      if (s) s.textContent = tagWinSaveWord(w.id);
       if (n && t) n.textContent = label(t, langs());
     });
   }
@@ -6484,7 +6496,8 @@
     const e = edsHere();
     if (!e || !S.open || !API || typeof API.changedSince !== "function") return;
     if (!["intent", "category"].some((k) => e.win[k] && e.win[k].id)) return;
-    const dir = S.open.dir, stamp = JSON.stringify(tags());
+    /* The tags AND the catalog's rev: a publish moves the last edition and leaves the draft's tags as they were. */
+    const dir = S.open.dir, stamp = JSON.stringify(tags()) + "|" + String((S.open.project || {}).rev); /* plant:ij-count-rev */
     if (edChanged.asking || (edChanged.dir === dir && edChanged.stamp === stamp)) return;
     edChanged.asking = true;
     Promise.resolve(API.changedSince(dir)).then((r) => {
@@ -6492,8 +6505,15 @@
       if (!r || r.error) return;
       const ids = new Set([].concat(r.intents || [], r.categories || []).filter((x) => x && (x.k === "n" || x.k === "c")).map((x) => x.id));
       edChanged = { dir, stamp, ids, asking: false };
-      if (onDir(dir) && edsUp()) edPlace();
+      if (onDir(dir) && edsUp()) { edPlace(); paintDiscs(); } /* plant:ij-count-draw */
     }, () => { edChanged.asking = false; });
+  }
+  /** How many of the minimised windows hold an entry the changed-since read names new or changed: the button's "N changed". A
+   *  window still showing is counted by its own head's mark, and a new entry, which is in no draft, by neither. */
+  function edChangedMinimised() {
+    const e = edsHere();
+    if (!e || !edsUp() || !S.open || edChanged.dir !== S.open.dir) return 0; /* plant:ij-count */
+    return EDS.minimised(e.st).filter((r) => r.id && r.id !== "new" && edChanged.ids.has(r.id)).length; /* plant:ij-count-named */
   }
   /** The host painted: shown or not, held under a cover or not, each window drawn once and placed. */
   function paintEds() {
@@ -8478,6 +8498,10 @@
     if (!ans || ans.error) return;
     S.follow = ans.follow;
     if (S.screen === "settings" && !S.cover && (S.sx.sec === "teams" || S.sx.sec === "all" || String(S.sx.q || "").trim())) sxPagePaint();
+    /* The Overview's second zone and a copy's chips read it too, so the home tab repaints where it shows the Overview. */
+    let home = false;
+    home = S.screen === "projects" && S.home === "overview" && !S.cover; /* plant:cz-repaint */
+    if (home) { if (S.places) S.places.repaint = true; else paintOverview(true); }
   }
   function followedRowHtml() {
     const f = S.follow;
@@ -9236,19 +9260,6 @@
      card, and every paid act waits as it does for a Studio nobody signed in to. */
   const adminIn = () => signInOffered().length > 0 && !!(S.lic && S.lic.by === "admin" && S.lic.admin && SIGN_IN_NAMES[S.lic.provider]);
   const signedWith = () => T("Signed in with {PROVIDER}", { PROVIDER: (S.lic && SIGN_IN_NAMES[S.lic.provider]) || "" });
-  /* THE ACCOUNT ITSELF (shell/main.js licenceNow, accountName and picture), wherever Studio stands for the person signed in: the band's
-     account button, its panel and Settings' Account. Its picture where the provider has one, else the initial of its full name, else the
-     person mark; never a provider's mark. The full name heads the card, "Signed in with ..." under it; with none kept, that line alone. */
-  const acctName = () => (S.lic && typeof S.lic.accountName === "string" ? S.lic.accountName.trim() : "");
-  function acctAvHtml(cls, off) {
-    const n = S.lic || {}, name = acctName();
-    const pic = typeof n.picture === "string" && /^data:image\/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+\/]+=*$/.test(n.picture) ? n.picture : ""; /* plant:st-av-picture */
-    const c = "si-av" + (cls ? " " + cls : "") + (off ? " off" : "");
-    if (pic) return '<span class="' + c + ' pic" aria-hidden="true"><img src="' + esc(pic) + '" alt=""></span>';
-    return '<span class="' + c + '" aria-hidden="true">' + (name ? esc(Array.from(name)[0].toLocaleUpperCase()) : I("user")) + "</span>"; /* plant:st-av-initial */
-  }
-  /** The card's who: [the bold line, the line under it], the account's full name over "Signed in with ...", or that line alone. */
-  const acctWho = (said) => (acctName() ? [acctName(), said] : [said, ""]); /* plant:st-account-name-card */
   /* BOARD 1017 (Max, 2026-11-20 22:16, "I definitely agree."; 2026-11-16 16:15, "It involves sharing codes, which is something I specifically
      ruled against."): no screen shows, asks, copies or sends a code to sign in by. A person is shown by the name and address their provider gave;
      the product designer's sheet of 2026-11-22 (name-by-address.png) and the copywriter's words
@@ -9503,8 +9514,7 @@
   /** THE SIGNED-IN RE-ASK, ONE PIECE for Account's card and the administrator's (board 1016, item 4): the line that says the renewal
    *  needs the person again, the card's own acts, and the providers' buttons, which are Account's to draw. */
   function acctReaskHtml(top, ident, acts, tag) {
-    const who = acctWho(signedWith());
-    return top(ident(who[0], T("This Studio could not renew its sign-in by itself. Sign in again below."), false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : ""))
+    return top(ident(signedWith(), T("This Studio could not renew its sign-in by itself. Sign in again below."), false, false, tag)
       + acts + "<div>" + signInButtons(true) + "</div>", true);
   }
   function acctTopHtml() {
@@ -9515,7 +9525,7 @@
     /* `dot` false for a fact where nothing stopped (the preview's press): no amber. */
     /* On a managed computer, "Managed by your organisation" stands under the first line (`tag`), and who decides is its line. */
     const managed = managedOn(), tag = managed ? '<span class="tag si-managed" data-managed>' + esc(T("Managed by your organisation")) + "</span>" : "";
-    const ident = (b, small, fact, dot = fact, under = "") => '<div class="si-id">' + (on || adminIn() ? acctAvHtml("", off) : '<span class="si-av">' + I("user") + "</span>") + "<div>"
+    const ident = (b, small, fact, dot = fact, under = "") => '<div class="si-id"><span class="si-av' + (off ? " off" : "") + '">' + I("user") + "</span><div>"
       + "<b" + (fact ? " data-signin-fact" : "") + ">" + (dot ? '<span class="si-dot"></span>' : "") + esc(b) + "</b>" + under
       + (small ? "<small>" + esc(small) + "</small>" : "") + "</div></div>";
     const top = (inner, col) => '<div class="sx-row si-top' + (col ? " col" : "") + '" data-row="account" data-signin-account>' + inner + "</div>";
@@ -9534,10 +9544,7 @@
     /* Where the system seals nothing for real (shell/main.js signinKeeps), no refresh token is kept, and the next renewal asks. */
     const unkept = n.signinKeeps === false ? '<p class="si-cap si-unkept" data-signin-unkept>'
       + esc(T("No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.")) + "</p>" : "";
-    if (on) {
-      const who = acctWho(off ? signedWith() + " · " + T("service not reached just now") : signedWith());
-      return top(ident(who[0], managed ? managedSaid() : "", false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : "")) + acts + unkept);
-    }
+    if (on) return top(ident(off ? signedWith() + " · " + T("service not reached just now") : signedWith(), managed ? managedSaid() : "", false, false, tag) + acts + unkept);
     const fact = f ? signInFact(f) : null;
     /* Managed, the organisation's refusal or an account with no role is the card's whole content: the fact, its line and Try again,
        with no other provider, account, trial or purchase (the product designer's refused panel). */
@@ -10032,8 +10039,7 @@
     if (n.signinAsk) return acctReaskHtml(top, ident, acts, "");
     const who = org ? T("{ORG} decides who uses Etiuda Studio here, and with which account. Its IT department can change that.", { ORG: org })
       : T("The organisation decides who uses Etiuda Studio here, and with which account. Its IT department can change that.");
-    const me = acctWho(signedWith());
-    return top('<div class="si-id" data-admin-id>' + acctAvHtml("", false) + "<div><b>" + esc(me[0]) + "</b>" + (me[1] ? '<small data-signed-with>' + esc(me[1]) + "</small>" : "")
+    return top('<div class="si-id" data-admin-id><span class="si-av">' + I("user") + "</span><div><b>" + esc(signedWith()) + "</b>"
       + '<span class="si-managed">' + esc(T("Managed by your organisation")) + "</span><small>" + esc(who) + "</small></div></div>" + acts);
   }
   /** Under the card: the sign-in the organisation sets, the seat this account does not hold and why, and the last check. */
@@ -10086,11 +10092,10 @@
   /* The band's account panel while signed in: who, the seat, and Account settings (no code, board 1017). */
   function acctPopHtml() {
     onScreen("chrome");
-    const me = acctWho(signedWith()), who = acctAvHtml("", false) + "<div><b>" + esc(me[0]) + "</b>" + (me[1] ? '<small data-signed-with>' + esc(me[1]) + "</small>" : "") + "</div>";
-    if (adminIn()) return '<div class="si-id">' + who + "</div>"
+    if (adminIn()) return '<div class="si-id"><span class="si-av">' + I("user") + "</span><div><b>" + esc(signedWith()) + "</b></div></div>"
       + '<div class="ln">' + I("accept") + "<span>" + esc(T("No seat")) + "</span></div>"
       + '<div class="si-acts"><button class="btn sm" data-act="acct-open">' + esc(T("Account settings")) + "</button></div>";
-    return '<div class="si-id">' + who + "</div>"
+    return '<div class="si-id"><span class="si-av">' + I("user") + "</span><div><b>" + esc(signedWith()) + "</b></div></div>"
       + '<div class="ln">' + I("accept") + "<span>" + esc(T("Etiuda Studio, lead seat")) + "</span></div>"
       + '<div class="si-acts"><button class="btn sm" data-act="acct-open">' + esc(T("Account settings")) + "</button></div>";
   }
@@ -10098,7 +10103,7 @@
     const box = $("#acctPop"), btn = $("#btnAcct"), shown = signedIn() || adminIn();
     if (btn) {
       btn.hidden = !shown;
-      if (shown) bandBtn(btn, acctAvHtml("s", false), T("Account")); /* plant:st-av-button */
+      if (shown) bandBtn(btn, I("user"), T("Account"));
       btn.classList.toggle("si-ask-dot", signedIn() && switchAsking());
       btn.setAttribute("aria-expanded", S.acctPop && shown ? "true" : "false");
     }
@@ -10223,7 +10228,10 @@
       const prev = JSON.stringify(S.relayStand || []);
       S.relayStand = r.teams;
       const quiet = !Array.isArray(r.due) || r.due.length === 0;
-      if (quiet && prev !== JSON.stringify(S.relayStand) && !S.cover && S.screen === "projects" && S.home !== "library") paintOverview();
+      /* the Overview only (it painted the Overview over Team before), with the focus kept, and after a travel in flight */
+      if (quiet && prev !== JSON.stringify(S.relayStand) && !S.cover && S.screen === "projects" && S.home === "overview") {
+        if (S.places) S.places.repaint = true; else paintOverview(true); /* plant:ovm-relay */
+      }
     }
     if (!r || r.error || !Array.isArray(r.due) || !r.due.length) return false;
     S.lapseDue = (S.lapseDue || []).filter((x) => !r.due.some((y) => y.team === x.team)).concat(r.due); /* plant:g2s-page-due */
@@ -17465,17 +17473,20 @@
     /* THE TEAM SCREEN ENDS LEFT OF THE CORNER (board 994; the product designer's choice of 2026-11-12 07:36, "(a), the gutter"):
        its right padding is as wide as the discs standing, counted to the leftmost one shown, since a disc not shown keeps its
        place in the row (.disc.q is hidden, not removed): New card alone, Review with it, or the backup disc beyond. */
-    /* THE EDITORS' ONE BUTTON (board 1018, G; the desk's edFab): there while an editor is minimised, its count how many, amber
-       while one of them holds a new entry's typing; one comes straight back, two or more open the showcase. Unlike Review and the
+    /* THE EDITORS' ONE BUTTON (board 1018, G; the desk's edFab): there while an editor is minimised, its count how many, amber and
+       "N changed" while some of them hold an entry changed since the last edition; one comes straight back, two or more open the showcase. Unlike Review and the
        backup disc it keeps no place while it is away (it is taken out of the row), so the corner does not shift for it; while
-       editors show it alone stands above their dim (body.eds-up). The words are the desk's own. */
+       editors show it alone stands above their dim (body.eds-up). The words are the desk's own, bar the count's. */
     const ed = edsUp() ? EDS.marks(edsHere().st) : { visible: false, count: 0, one: false, unsaved: false };
+    const chg = ed.visible ? edChangedMinimised() : 0, chgSay = chg ? T("unpublished: {N}", { N: chg }) : "";
     const edSay = (ed.one ? T("Bring back the minimised editor") : T("Choose a minimised editor"))
-      + (ed.unsaved ? ". " + (ed.one ? T("Its unsaved changes are kept") : T("Unsaved changes in them are kept")) : "");
+      + (ed.unsaved ? ". " + (ed.one ? T("Its unsaved changes are kept") : T("Unsaved changes in them are kept")) : "")
+      + (chg ? ". " + chgSay : "");
     discBtn($("#discEds"), '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"'
       + ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="3.5" width="10" height="9" rx="1.5"/>'
-      + '<path d="M3.5 7v7.5a2 2 0 0 0 2 2H13"/></svg><b class="eb" aria-hidden="true">' + (ed.visible ? ed.count : "") + "</b>", edSay, ed.visible);
-    if ($("#discEds")) $("#discEds").classList.toggle("unsaved", !!ed.unsaved);
+      + '<path d="M3.5 7v7.5a2 2 0 0 0 2 2H13"/></svg><b class="eb" aria-hidden="true">' + (ed.visible ? ed.count : "") + "</b>"
+      + (chg ? '<b class="ec" aria-hidden="true">' + esc(chgSay) + "</b>" : ""), edSay, ed.visible);
+    if ($("#discEds")) $("#discEds").classList.toggle("changed", chg > 0);
     document.body.setAttribute("data-discs", String((bd ? 5 : n > 0 ? 4 : 3) + (ed.visible ? 1 : 0)));
     if (bd && S.bdSeen != null && admitted > S.bdSeen) ringDisc($("#discBackup"), false);
     S.bdSeen = admitted;
@@ -18052,6 +18063,9 @@
   let tagPending = null, tagTimer = 0;
   /* What the disk refused, as `namesKept` above, keyed as a card's `unsaved` is. */
   const tagsKept = new Map();
+  /* The saves of each tag on their way to the file, by the key below (a count: a second can start while the first answers), which
+     the editors' foot reads beside tagPending and tagsKept. */
+  const tagSaving = new Map();
   const tagKey = (dir, id) => dir + "\n" + id;
 
   /** A tag's text in one language as its field shows it: the refused text while it waits. */
@@ -18127,9 +18141,11 @@
 
   async function saveTag(job) {
     if (renaming) { await renaming; job.dir = movedTo(job.dir); }
-    S.saving++; paintStatus();
+    const key = tagKey(job.dir, job.id);
+    S.saving++; tagSaving.set(key, (tagSaving.get(key) || 0) + 1); paintStatus();
     const r = await tagCall(job);
     S.saving--;
+    if ((tagSaving.get(key) || 0) > 1) tagSaving.set(key, tagSaving.get(key) - 1); else tagSaving.delete(key);
     if (!r || r.error) {
       if (r && r.disk) keepTag(job);
       S.err = errOf(r); S.diskErr = !!(r && r.disk); if (!(r && r.disk)) saveRefused = true;
@@ -19180,7 +19196,10 @@
 
   const ACTS = {
     ...VR_ACTS,
-    "to-projects": async () => {
+    "to-projects": async (el) => {
+      /* THE BAND'S OVERVIEW TAB, OR CTRL+UP (ovChord), FROM A CATALOG: its window travels to its card once the Overview is painted */
+      const from = el && (el.__travel || (el.closest && el.closest("#tabs"))) && S.screen === "project" && S.open && !onScreenTab() /* plant:ovm-screen */
+        && S.tour == null && !S.cover ? S.open.dir : "";
       nameDrop();
       leave();
       if (S.screen === "project" && TAB_COVERS.indexOf(S.cover) >= 0) { S.cover = null; coverHeld = null; }
@@ -19196,22 +19215,15 @@
         paint();
       }
       putScroll(was && was.scroll);
+      const left = from && S.screen === "projects" && S.home === "overview" ? S.tabs.find((t) => t.dir === from) : null;
+      if (left && left.place) travelOut(from, left.place.face);
       keepTabs();
       homeWaitStart();
     },
     "to-project": (el) => { openDir(el.getAttribute("data-dir")); },
-    /* PROJECTS AS PLACES (board 862): the band's button, a place pressed, and the empty place named. */
-    places: () => (S.places ? placesClose() : placesOpen(false)),
-    "place-go": (el) => placeGo(+el.getAttribute("data-i")),
-    /* THE EMPTY PLACE OPENS THE NEW CATALOG TAB (board 1019 (12), Claude alpha's yes to one way in): the places go down at once
-       and the tab "+" and New catalog open comes up; it named a catalog inline before. */
-    "place-new": async () => {
-      if (!S.places || S.places.busy) return;
-      placesShut(false);
-      await newOpen(); /* plant:nco-place */
-    },
     "close-tab": (el) => closeTab(el.getAttribute("data-dir")),
-    open: (el) => { openDir(el.getAttribute("data-dir")); },
+    /* a catalog pressed on the canvas travels in from its face (travelIn); anywhere else it opens as it always has */
+    open: (el) => { const dir = el.getAttribute("data-dir"); if (el.closest && el.closest("#main .pad.ov")) travelIn(dir); else openDir(dir); },
     /* Overview and Library are two screens of the same list. From Teams, the row also comes back to the list. */
     /* Team, Overview and Library share the home tab's rail. */
     home: async (el) => {
@@ -19230,6 +19242,19 @@
        "on no team yet" opens Team offering that catalog to each led team, and a team's card opens Team at that team. */
     "ov-sec": (el) => openToSection(el.getAttribute("data-dir"), el.getAttribute("data-v") || "cards"), /* plant:ov-chip-target */
     "ov-team-pick": (el) => openHomeTeam(el.getAttribute("data-dir"), { keepPick: true }),
+    /* The followed team's place: Settings at Teams and keys, scrolled to the team's row (the second zone, a copy's outlined chip). */
+    "ov-follow": async () => {
+      S.sx.sec = "teams"; S.sx.q = "";
+      if (ACTS.settings) await ACTS.settings();
+      const row = document.querySelector('#main .sx-row[data-row="follow"]'); /* plant:cz-follow-row */
+      if (row) row.scrollIntoView({ block: "start" });
+    },
+    /* A copy's original moved on: the catalog's own Settings, where "Bring up to the original" is pressed. */
+    "ov-orig": async (el) => {
+      await openToSection(el.getAttribute("data-dir"), "settings");
+      const b = document.querySelector('#main [data-act="link-bring"]');
+      if (b) b.scrollIntoView({ block: "center" });
+    },
     "ov-team": async (el) => {
       const led = ovLed(), t = led[+el.getAttribute("data-i") || 0];
       if (!t) return openHomeTeam();
@@ -19283,9 +19308,9 @@
       } else await openHomeTeam();
     },
     "team-tab": async (el) => {
-      /* TWO SETS OF TABS SHARE THIS ACT: the Overview's Connections map (teamsTabsHtml in paintOverview) and the strip of Team on the
-         home tab (teamsTabsHtml with team-strip, in paintTeams). On the Overview a press only switches the tab and repaints, as it
-         always did; on the Team screen it also swaps the roster to that team's folder. */
+      /* THE TEAM SCREEN'S STRIP OF TEAMS USES THIS ACT (teamsTabsHtml with team-strip, in paintTeams): a press there swaps the roster to
+         that team's folder. Off the Team screen, where no strip is painted since the Overview became the canvas, a press only switches
+         the tab and repaints. */
       if (!(S.screen === "projects" && S.home === "team")) {
         S.teamTab = +(el.getAttribute("data-i") || el.getAttribute("data-tab")) || 0;
         paint();
@@ -19365,9 +19390,12 @@
       const id = el.getAttribute("data-id");
       const field = el.getAttribute("data-fld") || "";
       const lang = el.getAttribute("data-l") || "";
+      /* A FINDING ABOUT AN INTENT OR A CATEGORY OPENS THAT ENTRY'S WINDOW (board 1018, I), over the table of its kind, on the finding's
+         language with the field it names focused; one whose entry is no longer in the draft falls through to the table's own Jump. */
+      if ((sec === "intents" || sec === "categories") && tagWinOpen(id)) { edJumpTag(id, sec, field, lang); return; } /* plant:ij-jump-open */
       /* A Jump from an editor goes to the table, so the editors go to the button first, the desk in front. */
       const eds = edsModal() ? edsHere() : null;
-      if (eds) { if (eds.st.show) EDS.endShow(eds.st); EDS.toDesk(eds.st); }
+      if (eds) { if (eds.st.show) EDS.endShow(eds.st); EDS.toDesk(eds.st); } /* plant:ij-jump-min */
       S.section = sec; S.q = ""; S.err = null; S.tagUse = null;
       S.sel = sec === "cards" ? id : S.sel;
       /* A finding about the Polish of something, with the language control on English, would land on a
@@ -22551,7 +22579,6 @@
     return !!el;
   }
 
-  const PLACE_ACTS = ["places", "place-go", "place-new"];
   function run(el) {
     const act = el.getAttribute("data-act");
     if (!act || !ACTS[act]) return false;
@@ -22568,7 +22595,8 @@
        Remove sends its folder to the Recycle Bin, as the Undo bar closes on every other change (board 901). */
     if (S.ctx && act !== "ctx-item") ctxShow(false);
     if (S.removing && act !== "project-undo") removeCommit(); /* plant:txpr-pr6 */
-    if (S.places && PLACE_ACTS.indexOf(act) < 0) placesShut(false);
+    /* a press while a window travels takes the travel down at once, as a press took the places' overlay down */
+    if (S.places) travelStop();
     ACTS[act](el);
     return true;
   }

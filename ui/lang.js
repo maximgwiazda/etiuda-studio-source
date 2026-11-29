@@ -1268,6 +1268,9 @@
     "Saved to the draft": "Zapisano w szkicu",
     "Saving": "Zapisywanie",
     "Not saved yet; Studio tries again": "Jeszcze nie zapisano; Studio spróbuje ponownie",
+    /* The one button's count of the minimised editors whose entry changed since the last edition: a placeholder for the copywriter. The
+       Polish puts the number after the word, so it needs no case. */
+    "unpublished: {N}": "nieopublikowane: {N}",
     /* The editors' host (board 1018, piece G). The head's controls, the button's names and the category arrows are the desk's own
        pairs, checked with grep -o '"Minimise this editor":"[^"]*"' engine/pinned/src/modules/ui-lang.js and the same for each.
        The intent arrows, the amber dot's name and the Undo bar's two lines are the copywriter's. A window's head
@@ -1435,8 +1438,7 @@
     /* The copywriter's words for the shortcuts registry (board 965, S4), 2026-11-09 04:51 and 04:52, word for word. */
     "Rename what is focused, where it stands": "Zmienia nazwę zaznaczonego elementu w miejscu",
     "Open the Maintenance tab: readings about this computer, and its recovery tools": "Otwiera zakładkę Konserwacja: odczyty tego komputera i narzędzia naprawcze",
-    "All open catalogs": "Wszystkie otwarte katalogi",
-    "See the open catalogs side by side": "Pokazuje otwarte katalogi obok siebie",
+    "Go to the Overview: this Studio at a glance": "Przechodzi do Przeglądu: to Studio w skrócie",
     "Find and replace text across the catalog": "Wyszukuje i zamienia tekst w całym katalogu",
     "Take back what was just done, while its Undo button is on screen": "Cofa to, co właśnie zrobiono, dopóki na ekranie jest przycisk Cofnij",
     "Next tab": "Następna zakładka",
@@ -3186,15 +3188,9 @@
     "Scroll tabs right": "Przewiń katalogi w prawo",
     /* {FOLDER} is the bare last folder name, never declined; {DRIVE} is the letter with its colon. */
     "Cards shown": "Pokazywane karty",
-    /* ---- PROJECTS AS PLACES (board 862). Claudette's, from state/drafts/studio-vision-words-2026-10-07.md,
-     * rows P1 to P14; the rows it marks reused are the keys already above. */
+    /* ---- PROJECTS AS PLACES (board 862), rows P1 to P14 of the vision words; the places' own captions and lines left with their
+     * overlay when the canvas took its place, and the chord is what stays. */
     "Ctrl+Up": "Ctrl+strzałka w górę",
-    "{CARDS}, published {WHEN}": "{CARDS}, opublikowano {WHEN}",
-    "{CARDS}, never published": "{CARDS}, jeszcze nie opublikowano",
-    "Current": "Bieżący",
-    "Open catalogs side by side: {N}. Arrow keys move, Enter goes in, Esc goes back.":
-      "Otwarte katalogi obok siebie: {N}. Strzałki wybierają, Enter otwiera, Esc wraca.",
-    "{PROJECT} is open.": "Otwarty katalog: {PROJECT}.",
     /* ---- DROP, THEN TRIAGE (board 862), rows T1, T2 and T34 of the same draft. */
     "Import into {PROJECT}": "Import do katalogu {PROJECT}",
     "Read first. Nothing is written until you land it.": "Najpierw tylko odczyt. Nic nie trafia do katalogu przed zapisaniem.",
@@ -4033,7 +4029,37 @@
     "catalogs: {N}": "katalogi: {N}",
     "editions kept: {N}": "zachowane wydania: {N}",
     "teammates: {N}": "członkowie zespołu: {N}",
-    "Overview ({KEY})": "Przegląd ({KEY})",
+    "Go to the Overview ({KEY})": "Przejdź do Przeglądu ({KEY})",
+    /* THE SECOND ZONE AND A COPY'S CHIPS: the copywriter's words (the same file, strings 12 to 14 and 26 to 48, as her
+       addendum replaces them: the follow's six states, the copy lines after a Bring up, and Settings' "Teams and keys").
+       "{LEAD}'s team ##zone" is her heading for the zone, whose Polish puts the name after a colon; the same English stands
+       inside Settings' sentences with its own Polish. */
+    "original now at rev {N}": "oryginał ma już wersję {N}",
+    "your own catalog, a copy of {ORIGINAL} from {LEAD}'s team": "własny katalog, kopia katalogu {ORIGINAL} z zespołu lidera: {LEAD}",
+    "your own copy": "własna kopia",
+    "Yours: what you publish, and to which teams": "Własne: co publikuje to Studio i dla jakich zespołów",
+    "A team you are a member of": "Zespół, do którego należy to Studio",
+    "{LEAD}'s team ##zone": "Zespół lidera: {LEAD}",
+    "waiting for its lead to let this Studio in": "czeka na przyjęcie przez lidera",
+    "editions arrive": "wydania docierają",
+    "not verified: not signed by the lead known here. What arrived stays.": "bez potwierdzenia: brak podpisu znanego tu lidera. To, co dotarło, zostaje.",
+    "membership not readable here: leave, and join again with a new invitation": "członkostwa nie da się tu odczytać: wystarczy odejść i dołączyć ponownie z nowym zaproszeniem",
+    "taken off the team; a new invitation brings this Studio back": "usunięte z zespołu; nowe zaproszenie przywraca to Studio",
+    "not admitted; a new invitation can be asked for": "nieprzyjęte do zespołu; można poprosić o nowe zaproszenie",
+    "moved to a shared folder, which Studio cannot follow; nothing more arrives": "zespół przeniesiono do wspólnego folderu, którego Studio nie może śledzić; nic więcej nie dotrze",
+    "· you are a member": "· członek zespołu",
+    "published {DATE}": "opublikowano {DATE}",
+    "Copied at its rev {K} into {NAME}, your own catalog (now rev {M}).": "Skopiowano w wersji {K} jako {NAME}, własny katalog tego Studia (teraz wersja {M}).",
+    "Copied at its rev {K} into {NAME}, your own catalog (now rev {M}); its changes up to rev {L} went to the copy's Review.": "Skopiowano w wersji {K} jako {NAME}, własny katalog tego Studia (teraz wersja {M}); zmiany do wersji {L} trafiły do części Do przejrzenia w kopii.",
+    "Copied into {NAME}, your own catalog (now rev {M}); its changes up to rev {L} went to the copy's Review.": "Skopiowano jako {NAME}, własny katalog tego Studia (teraz wersja {M}); zmiany do wersji {L} trafiły do części Do przejrzenia w kopii.",
+    "Your desks receive {NAME}, not this one.": "Na stanowiska trafia {NAME}, a nie ten katalog.",
+    "Not copied here.": "Brak kopii w tym Studiu.",
+    "Make a linked copy in Settings, Teams and keys": "Utwórz połączoną kopię w Ustawieniach, w części Zespoły i klucze",
+    "More in Settings, Teams and keys: {N}": "Więcej w Ustawieniach, w części Zespoły i klucze: {N}",
+    "Nothing has been sent yet.": "Nic jeszcze nie przysłano.",
+    "What this team sends reaches this Studio only, never your desks.": "To, co wysyła ten zespół, trafia tylko do tego Studia, nigdy na stanowiska.",
+    "{LEAD}'s team, {STATE}. Opens Settings, Teams and keys.": "Zespół lidera: {LEAD}, {STATE}. Otwiera Ustawienia, część Zespoły i klucze.",
+    "{TITLE}, rev {N}, published {DATE}. {COPY_LINE}": "{TITLE}, wersja {N}, opublikowano {DATE}. {COPY_LINE}",
     "Every catalog this Studio holds.": "Wszystkie katalogi tego Studia.",
     "With changes to publish": "Ze zmianami do publikacji",
     "Draft": "Szkic",

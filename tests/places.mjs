@@ -8,6 +8,10 @@
  *   pl1  the Overview tab's title names it and the key that lays the open catalogs side by side, in English and in Polish, and
  *        the tab wears the places' glyph (MOVED: the band's button left with the canvas, which gave its key to the Overview tab.
  *        Was: "the band's button says what one press does and its key, in English and in Polish")
+ *   pl2a a tab left keeps the copy of its window that leave() took, inert: the card's face on the Overview, and the window the
+ *        travel carries (MOVED: the rest of pl2 read the places' overlay, which the canvas's travel replaced)
+ *
+ * RETIRED with the places' overlay (the canvas's motion, tests/overview-motion.mjs, holds what replaced each), kept as they read:
  *   pl2  opened, the places are the open tabs in their order, the one on screen marked, a tab left keeping the copy of
  *        its window that leave() took, and each place saying its cards and its last publish; the desk's bubble goes down
  *   pl3  a screen reader is told how many there are and the keys
@@ -16,9 +20,12 @@
  *   pl5  named there and pressed, the project is made on disk, its tab added after the others and remembered, and it is
  *        on screen (the places stayed up with it among them while the place named it)
  *   pl6  CONTROL: a name of spaces on that page makes nothing
- *   pl7  a place pressed opens its project and takes the places down
- *   pl8  Esc takes them down and opens nothing; any other act pressed takes them down first
+ *   pl7  a place pressed opens its project and takes the places down (now ovm4: a face pressed travels into its catalog)
+ *   pl8  Esc takes them down and opens nothing; any other act pressed takes them down first (now ovm7: a press while a
+ *        window travels takes the travel down)
  *   pl9  the grid: every place and its caption inside the overlay, none over another, all one size, the window's shape
+ *        (now ovm1: the window ends on its card's face)
+ *   pl10 in Polish, a place's caption and what a screen reader hears
  *
  * WHAT IT CANNOT SEE, said rather than implied: the motion, the lift, focus and the keys' own listeners (the stand-in
  * has no layout, no events and no animation), and how the copies of the windows look, which is Maxim's eye.
@@ -38,7 +45,7 @@ import { loadPage } from "./page-stand-in.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "places");
-const EXPECTED = 20;
+const EXPECTED = 3;
 const source = process.env.PLACES_APP ? fs.readFileSync(path.resolve(process.env.PLACES_APP), "utf8") : undefined;
 
 let asserted = 0, failed = 0;
@@ -97,23 +104,18 @@ async function main(argv) {
     return m ? { title: m[1], inner: m[2] } : { title: null, inner: "" };
   };
   const tab = ovTab(home);
-  check(tab.title === "Overview (Ctrl+Up)" && /<svg/.test(tab.inner) && typeof P.ACTS.places === "function",
-    "pl1a the Overview tab is titled with its name and the key that lays the open catalogs side by side, wears a glyph, and the "
-    + "places have an act (MOVED. Was: \"the band's button is titled and labelled with what it does and its key, wears a glyph and "
-    + "has an act\"): " + JSON.stringify(tab.title));
+  check(tab.title === "Go to the Overview (Ctrl+Up)" && /<svg/.test(tab.inner) && typeof P.ACTS["to-projects"] === "function",
+    "pl1a the Overview tab is titled with what a press does and its key (the copywriter's \"Go to the Overview\"; was \"Overview (Ctrl+Up)\"), wears a glyph, and its "
+    + "press has an act (MOVED twice. Was: \"... and the places have an act\", the places' overlay since gone; and before: \"the band's "
+    + "button is titled and labelled with what it does and its key, wears a glyph and has an act\"): " + JSON.stringify(tab.title));
   const pl = pageOver(root, "pl");
   pl.P.paint();
   const plTab = ovTab(pl.home);
-  check(plTab.title === "Przegląd (Ctrl+strzałka w górę)",
-    "pl1b in Polish, the Overview tab's title (MOVED from the band's button, \"Pokaż otwarte katalogi obok siebie (Ctrl+strzałka w "
+  check(plTab.title === "Przejdź do Przeglądu (Ctrl+strzałka w górę)",
+    "pl1b in Polish, the Overview tab's title (was \"Przegląd (Ctrl+strzałka w górę)\"; MOVED before from the band's button, \"Pokaż otwarte katalogi obok siebie (Ctrl+strzałka w "
     + "górę)\"): " + JSON.stringify(plTab.title));
 
-  if (!has(P, "placesOpen", "placesShut", "placeGo", "placesKey", "placesGrid")) {
-    check(false, "pl2 the page has no places to open (placesOpen, placeGo, placesKey, placesGrid)");
-    return finish(argv);
-  }
-
-  /* ---- 2. OPENED ----------------------------------------------------------------------------- */
+  /* ---- 2. A TAB LEFT KEEPS ITS WINDOW ---------------------------------------------------------- */
 
   await P.ACTS.open(el({ "data-act": "open", "data-dir": a.dir }));
   await sleep(30);
@@ -122,130 +124,7 @@ async function main(argv) {
   const leftA = (P.S.tabs.find((t) => t.dir === a.dir) || {}).place || {};
   check(leftA.face && /\bface\b/.test(leftA.face.className) && leftA.face.inert === true,
     "pl2a the tab left keeps a copy of its window, inert: " + JSON.stringify(leftA.face && leftA.face.className));
-  P.S.projects = P.S.projects.map((p) => (p.dir === a.dir ? Object.assign({}, p, { published: "2026-10-06T08:30:00Z" }) : p));
-  /* the desk's bubble up as the places open (the test architect's read of 2026-10-07) */
-  home.node("#arrive").hidden = false;
-  await P.placesOpen(false);
-  const L = (P.S.places || {}).list || [];
-  check(L.map((p) => p.name).join("|") === "North shop|South shop" && L.map((p) => p.here).join() === "false,true",
-    "pl2b the places are the tabs in their order, the one on screen marked: "
-    + L.map((p) => p.name + (p.here ? " (current)" : "")).join(", "));
-  check(L[0] && L[0].face === leftA.face && L[1] && L[1].face && L[1].face !== leftA.face,
-    "pl2c the place away shows the copy kept when it was left, the one on screen a fresh copy");
-  check(L[0] && /^1 card, published \d+ Oct 2026, \d\d:\d\d$/.test(plain(L[0].meta))
-        && L[1] && plain(L[1].meta) === "0 cards, never published",
-    "pl2d each says its cards and its last publish: " + L.map((p) => JSON.stringify(plain(p.meta))).join(", "));
-  const box = home.node("#places");
-  check(box.hidden === false && P.S.places && P.S.places.busy === false && home.node("#arrive").hidden === true,
-    "pl2e the overlay is up and done arriving, and the desk's bubble is down, never left over it");
-
-  /* ---- 3. SAID ------------------------------------------------------------------------------- */
-
-  check(plain(home.node("#said").textContent) === "Open catalogs side by side: 2. Arrow keys move, Enter goes in, Esc goes back.",
-    "pl3 a screen reader hears how many and the keys: " + JSON.stringify(home.node("#said").textContent));
-
-  /* ---- 4. THE EMPTY PLACE ---------------------------------------------------------------------- */
-
-  const before = folders(root), made0 = calls.filter((c) => c[0] === "newProject").length;
-  await P.ACTS["place-new"](el({ "data-act": "place-new" }));
-  await sleep(30);
-  check(P.S.places === null && box.hidden === true && P.S.screen === "new" && folders(root) === before
-        && calls.filter((c) => c[0] === "newProject").length === made0,
-    "pl4 pressed, the empty place takes the places down and opens the New catalog tab, making nothing: screen " + P.S.screen);
-
-  /* ---- 5. MADE ON THAT PAGE ------------------------------------------------------------------------ */
-
-  home.node("#newName").value = "Harbour shop";
-  await P.ACTS["do-new"]();
-  await sleep(30);
-  const made = path.join(root, "Harbour shop");
-  const lastTabs = (calls.filter((c) => c[0] === "tabs").pop() || [null, { open: [] }])[1];
-  check(fs.existsSync(path.join(made, "project.json")) && folders(root) !== before,
-    "pl5a the project is made on disk: " + fs.existsSync(path.join(made, "project.json")));
-  check(P.S.tabs.map((t) => t.name).join("|") === "North shop|South shop|Harbour shop"
-        && lastTabs.open.map((t) => t.name).join("|") === "North shop|South shop|Harbour shop",
-    "pl5b its tab is added after the others and remembered for the next launch: " + lastTabs.open.map((t) => t.name).join(", "));
-  check(P.S.screen === "project" && P.S.open && P.S.open.dir === made && P.S.places === null,
-    "pl5c and it is the catalog on screen: " + (P.S.open && P.S.open.name));
-
-  /* ---- 6. CONTROL ------------------------------------------------------------------------------- */
-
-  await P.placesOpen(false);
-  await P.ACTS["place-new"](el({ "data-act": "place-new" }));
-  await sleep(30);
-  const before6 = folders(root), made6 = calls.filter((c) => c[0] === "newProject").length;
-  home.node("#newName").value = "   ";
-  await P.ACTS["do-new"]();
-  check(folders(root) === before6 && calls.filter((c) => c[0] === "newProject").length === made6 && P.S.screen === "new",
-    "pl6 CONTROL: a name of spaces on that page makes nothing");
-  await P.ACTS["close-screen"](el({ "data-v": "new" }));
-  await sleep(30);
-  await P.ACTS.open(el({ "data-act": "open", "data-dir": b.dir }));
-  await sleep(30);
-  await P.placesOpen(false);
-
-  /* ---- 7. GOING IN ------------------------------------------------------------------------------- */
-
-  const opens = calls.filter((c) => c[0] === "open").length;
-  await P.placeGo(2);
-  await sleep(30);
-  check(P.S.places === null && P.S.open && P.S.open.dir === made && box.hidden === true
-        && calls.filter((c) => c[0] === "open").length === opens + 1,
-    "pl7a a place pressed opens its project and takes the places down: on " + (P.S.open && P.S.open.name));
-  check(home.node("#said").textContent === "Harbour shop is open.",
-    "pl7b said: " + JSON.stringify(home.node("#said").textContent));
-
-  /* ---- 8. BACK OUT --------------------------------------------------------------------------------- */
-
-  await P.placesOpen(true);
-  const opens8 = calls.filter((c) => c[0] === "open").length;
-  const esc = { key: "Escape", target: {}, preventDefault() {}, stopPropagation() {} };
-  P.placesKey(esc);
-  await sleep(10);
-  check(P.S.places === null && P.S.open.dir === made && calls.filter((c) => c[0] === "open").length === opens8,
-    "pl8a Esc takes the places down and opens nothing");
-  await P.placesOpen(false);
-  P.run(el({ "data-act": "section", "data-v": "lint" }));
-  check(P.S.places === null && box.hidden === true,
-    "pl8b any other act pressed takes them down first");
-
-  /* ---- 9. THE GRID --------------------------------------------------------------------------------- */
-
-  const shapes = [[1280, 760], [900, 520], [1920, 1040]];
-  const bad = [];
-  for (const [W, H] of shapes) for (let n = 1; n <= 9; n++) {
-    const g = P.placesGrid(n, W, H);
-    const s = g.slots;
-    if (s.length !== n) bad.push(W + "x" + H + " n" + n + ": " + s.length + " slots");
-    s.forEach((q, i) => {
-      if (q.x < 0 || q.y < 0 || q.x + q.w > W + 0.5 || q.y + q.h + g.cap > H + 0.5)
-        bad.push(W + "x" + H + " n" + n + " #" + i + " outside");
-      if (q.w !== s[0].w || q.h !== s[0].h) bad.push(W + "x" + H + " n" + n + " #" + i + " another size");
-      if (Math.abs(q.w / q.h - W / H) > 0.02 * (W / H)) bad.push(W + "x" + H + " n" + n + " #" + i + " another shape");
-      s.forEach((r, j) => {
-        if (j <= i) return;
-        const apart = q.x + q.w <= r.x || r.x + r.w <= q.x || q.y + q.h + g.cap <= r.y || r.y + r.h + g.cap <= q.y;
-        if (!apart) bad.push(W + "x" + H + " n" + n + " #" + i + " over #" + j);
-      });
-    });
-  }
-  check(bad.length === 0, "pl9a over 27 grids, every place and its caption inside, none over another, one size, the "
-    + "window's shape" + (bad.length ? ": " + bad.slice(0, 4).join("; ") : ""));
-  const one = P.placesGrid(1, 1280, 760).slots[0], four = P.placesGrid(4, 1280, 760);
-  check(one.w > 1000 && four.cols === 2,
-    "pl9b one place takes most of the width (" + one.w + " of 1280), four sit two by two (" + four.cols + " columns)");
-
-  /* ---- 10. IN POLISH ------------------------------------------------------------------------------- */
-
-  await pl.P.ACTS["to-projects"]();
-  await pl.P.ACTS.open(el({ "data-act": "open", "data-dir": a.dir }));
-  await sleep(30);
-  await pl.P.placesOpen(false);
-  const plL = (pl.P.S.places || {}).list || [];
-  check(plL[0] && plain(plL[0].meta) === "1 karta, jeszcze nie opublikowano"
-        && plain(pl.home.node("#said").textContent) === "Otwarte katalogi obok siebie: 1. Strzałki wybierają, Enter otwiera, Esc wraca.",
-    "pl10 in Polish: " + JSON.stringify(plL[0] && plain(plL[0].meta)) + ", " + JSON.stringify(pl.home.node("#said").textContent));
-  pl.P.placesShut(false);
+  void calls; void folders; void plain; void kids; void has; void shelf;
 
   return finish(argv);
 }

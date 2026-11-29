@@ -29,8 +29,9 @@
  *   twb12  a refused Create keeps everything typed, says why in the window, and leaves the file as it was
  *   twb13  Delete refuses where cards use the tag, listing them with Jump and leaving the file, and deletes where none does
  *   twb14  Done sends what is typed and ends the window; Cancel ends a new one with nothing written
- *   twb15  the foot says Saving while a save waits, Saved to the draft when none does, and Not saved yet; Studio tries again when the
- *          disk refused (Draft saved and "Not saved yet, will retry" until the copywriter's words)
+ *   twb15  the foot says Saving while its own save waits, Saved to the draft when none does, and Not saved yet; Studio tries again while
+ *          the disk's refusal of it waits for a retry; another save moves nothing (was: read from the page's global saving and disk
+ *          flags, set by hand)
  *   twb16  the window New intent and New category open stands in the editors' host, not the cover; the old one-field cover is gone,
  *          and its X leaves nothing staged in the host
  *   twb17  every leg ran
@@ -112,10 +113,13 @@ async function main(argv) {
 
   /* ---- a catalog and a page over the real verbs ---------------------------------------------- */
   const calls = [];
+  /* The disk refusing a write, as the shell answers it: the error carries `disk`, which the page keeps the typing for. */
+  let diskRefuses = false;
   const api = {
     addTag: (...a) => { calls.push(["addTag"].concat(a.slice(1))); return wire(S.addTag(...a)); },
     saveTag: (...a) => { calls.push(["saveTag"].concat(a.slice(1))); return wire(S.saveTag(...a)); },
-    renameTag: (...a) => { calls.push(["renameTag"].concat(a.slice(1))); return wire(S.renameTag(...a)); },
+    renameTag: (...a) => { calls.push(["renameTag"].concat(a.slice(1)));
+      return diskRefuses ? wire(Promise.reject(Object.assign(new Error("the disk is full"), { disk: true }))) : wire(S.renameTag(...a)); },
     deleteTag: (...a) => { calls.push(["deleteTag"].concat(a.slice(1))); return wire(S.deleteTag(...a)); },
     cardHistory: (d, i) => wire(S.cardHistory(d, i)),
   };
@@ -477,14 +481,26 @@ async function main(argv) {
   const wsv = await world(2, "Saying");
   const foot = () => (/<span class="tw-saved" role="status">([^<]*)<\/span>/.exec(wsv.win(wsv.r2).foot) || [])[1];
   const rest = foot();
-  wsv.P.S.saving = 1; const saving = foot(); wsv.P.S.saving = 0;
-  wsv.P.S.diskErr = true; const retry = foot(); wsv.P.S.diskErr = false;
+  /* Was: the foot read the page's global flags (S.saving, S.diskErr), set here by hand. It reads the entry's own place in the tag
+     save queue now (pending, in flight, kept after a refusal), so each state is made the way the page makes it. */
+  wsv.P.S.saving = 1; const otherSaving = foot(); wsv.P.S.saving = 0;
+  wsv.P.S.diskErr = true; const otherRefused = foot(); wsv.P.S.diskErr = false;
   wsv.type(null, "#tw-topic-en", "en", "topic", "Tide");
   const waiting = foot();
   await wsv.flush();
   const after = foot();
-  check(rest === "Saved to the draft" && saving === "Saving" && retry === "Not saved yet; Studio tries again" && waiting === "Saving" && after === "Saved to the draft",
-    "twb15 the foot says Saved to the draft at rest, Saving while a save waits or runs, and the retry line when the disk refused: " + J([rest, saving, retry, waiting, after]));
+  wsv.P.S.tagWin.lang = "en";
+  wsv.type(null, "#tw-text-en", "en", "text", "asking about the tide twice");
+  diskRefuses = true;
+  await wsv.flush();
+  const retry = foot();
+  diskRefuses = false;
+  await wsv.flush();
+  const mended = foot();
+  check(rest === "Saved to the draft" && otherSaving === rest && otherRefused === rest && waiting === "Saving" && after === "Saved to the draft"
+        && retry === "Not saved yet; Studio tries again" && mended === "Saved to the draft",
+    "twb15 the foot says Saved to the draft at rest, Saving while its own typing waits, the retry line while the disk's refusal waits for"
+    + " a retry, and Saved to the draft again once it took; a card's or another entry's save moves nothing here: " + J([rest, otherSaving, otherRefused, waiting, after, retry, mended]));
 
   /* ---- twb16: the cover ---------------------------------------------------------------------------------------- */
   /* MOVED (board 1018, G). Was: "New intent opens the window's cover, the one-field cover and its act are gone, and closing the

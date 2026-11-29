@@ -18,7 +18,8 @@
  *   nco7  a name given makes the project the window made, and the tab becomes that catalog's tab where it stood
  *   nco8  the old window is not reachable: no act raises it and no painter draws it
  *   nco9  Enter in the name presses the page's New catalog, and Enter in the language field adds the language
- *   nco10 the places' empty place opens the same New catalog tab, the places taken down, and makes nothing itself
+ *   nco10 RETIRED with the places' overlay and its empty place (the canvas's New catalog card is its way in now), kept as it read:
+ *        "the places' empty place opens the same New catalog tab, the places taken down, and makes nothing itself"
  *
  * WHAT IT CANNOT SEE, said rather than implied: layout, focus and the look of the page, which are Max's eye.
  *
@@ -38,7 +39,7 @@ import { loadPage } from "./page-stand-in.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "new-catalog-one");
-const EXPECTED = 10;
+const EXPECTED = 9;
 const SOURCE_AT = process.env.NEW_CATALOG_ONE_APP ? path.resolve(process.env.NEW_CATALOG_ONE_APP) : path.join(ROOT, "ui", "app.js");
 const source = fs.readFileSync(SOURCE_AT, "utf8");
 
@@ -224,20 +225,6 @@ async function main(argv) {
   check(k1 === "do-new" && k2 === "new-lang-add" && pressed.join() === "do-new,new-lang-add",
     "nco9 Enter in the name presses the page's New catalog, and in the language field adds the language: "
     + JSON.stringify([k1, k2]));
-
-  /* ---- 10. THE PLACES' EMPTY PLACE ----------------------------------------------------------------- */
-
-  await press("close-screen", { "data-v": "new" });
-  const f10 = folders(root), n10 = calls.filter((c) => c === "newProject").length;
-  let opened10 = false;
-  if (typeof P.placesOpen === "function") { await P.placesOpen(false); opened10 = !!P.S.places; }
-  await press("place-new");
-  await sleep(30);
-  check(opened10 && P.S.places === null && P.S.screen === "new" && newTabs().length === 1 && !P.S.cover
-        && folders(root) === f10 && calls.filter((c) => c === "newProject").length === n10
-        && !/function placeMake\b/.test(source),
-    "nco10 the places' empty place opens the same New catalog tab, the places taken down, and makes nothing itself: "
-    + JSON.stringify({ opened: opened10, places: !!P.S.places, screen: P.S.screen, tabs: newTabs().length }));
 
   process.stdout.write("\nnew-catalog-one  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   if (asserted !== EXPECTED) {

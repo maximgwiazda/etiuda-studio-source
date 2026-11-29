@@ -17,7 +17,8 @@
  *        that was in front before it; Ctrl+W on a catalog never closes it
  *   st5  what is kept for the next launch never holds it: no kept tab is a screen, the one on screen is a catalog or none,
  *        and a launch from what was kept shows no Settings tab
- *   st6  the places (Ctrl+Up) list the catalogs' tabs only
+ *   st6  RETIRED with the places' overlay (Ctrl+Up now goes to the Overview, and a screen tab keeps no window for the travel to
+ *        carry), kept as it read: "the places (Ctrl+Up) list the catalogs' tabs only"
  *   st7  every row of today's Settings cover, and Clear local memory from the Menu, is on the Settings tab exactly once,
  *        and the Menu no longer lists Clear local memory
  *   st8  the key's, the licence's, the About's and Clear local memory's covers close back to the Settings tab, and a
@@ -43,7 +44,7 @@ import { loadPage } from "./page-stand-in.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "screen-tabs");
-const EXPECTED = 22;
+const EXPECTED = 21;
 const source = process.env.SCREEN_TABS_APP ? fs.readFileSync(path.resolve(process.env.SCREEN_TABS_APP), "utf8") : undefined;
 
 /* THE COPYWRITER'S ROWS THIS RUN APPLIES (office brief words-settings-2026-11-08.md, rows by their 0-based place in its
@@ -265,16 +266,6 @@ async function main(argv) {
   check(second.tabs().every((t) => !/\bscreen\b/.test(t.cls)) && (second.P.S.screens || []).length === 0
         && second.P.S.screen !== "settings",
     "st5b a launch from what was kept opens no Settings tab: " + second.where());
-
-  /* ---- 6. THE PLACES ------------------------------------------------------------------------------------------- */
-  await press("settings");
-  if (has(P.placesOpen)) await P.placesOpen(false);
-  const places = (P.S.places || {}).list || [];
-  check(places.length === P.S.tabs.length && places.every((p) => P.S.tabs.some((t) => t.dir === p.dir)) && places.every((p) => !p.here),
-    "st6 the places list the catalogs' tabs only, none of them as here while Settings is in front: "
-    + JSON.stringify(places.map((p) => p.name)));
-  if (has(P.placesShut)) P.placesShut(false);
-  P.S.places = null;
 
   /* ---- 7. EVERY ROW OF TODAY'S COVER, ONCE ---------------------------------------------------------------------- */
   await press("settings");

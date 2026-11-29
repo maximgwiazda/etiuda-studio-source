@@ -355,10 +355,16 @@ function lastPublishOf(dir) {
   return { edition: last, editions: eds.length, hasReport: fs.existsSync(at) };
 }
 
+/* A linked copy's row: what it was copied from, and the original's revs a page states (src/link.mjs): `brought` the rev last brought
+   (null where none was), `madeAt` the rev it was made from (null on a copy made before that was recorded), and `broughtUp`, whether
+   a press ever brought anything, which only a press records (its `pending`). */
 function linkedRow(project) {
   const link = project && project.linked;
   if (!link || typeof link !== "object" || !link.from) return null;
-  return { from: String(link.from), team: link.team ? String(link.team) : null };
+  const rev = (v) => (Number.isSafeInteger(Number(v)) && v !== null && v !== "" ? Number(v) : null);
+  let row = { from: String(link.from), team: link.team ? String(link.team) : null };
+  row = Object.assign(row, { brought: rev(link.brought && link.brought.rev), madeAt: rev(link.madeAt), broughtUp: !!link.pending }); /* plant:czm-row */
+  return row;
 }
 
 function listProjects(root, o) {

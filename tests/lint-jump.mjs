@@ -71,19 +71,22 @@ const WANT = [
     section: null, id: null, focus: null },
   { key: "legacy-role-token", says: /^\{WHO\} token in 1 place\(s\)/,
     section: null, id: null, focus: null },
+  /* THE THREE FINDINGS ABOUT AN INTENT OR A CATEGORY OPEN THAT ENTRY'S WINDOW (board 1018, I), the caret in the window's text field of
+     the finding's language: tw-text-<lang> for an intent's clause, tw-name-<lang> for a category's name. Was: the caret in the rail
+     section's own name field, input[data-tag=<id>][data-l=<lang>]. The section still reads as the table the window stands over. */
   /* BOTH WORDINGS, because the engine generalised this rule at 646 and the sentence changed
      with it: "has no Polish clause" before, "has no PL clause" since, both ending "- invisible
      in PL mode". The leg is about where Jump lands, not about the engine's prose, so it accepts
      either and src/studio.mjs reads the code off the half that did not move. */
   { key: "intent-without-polish", says: /^intent 1 \("a widesk"\) has no (?:Polish|PL) clause/,
-    section: "intents", id: "t-widesk", focus: { tag: "t-widesk", l: "pl" } },
+    section: "intents", id: "t-widesk", focus: { id: "tw-text-pl", l: "pl" } },
   { key: "reserved-category-key", says: /^"fav" is a reserved category key/,
-    section: "categories", id: "fav", focus: { tag: "fav" } },
+    section: "categories", id: "fav", focus: { id: "tw-name-en", l: "en" } },
   /* A CATEGORY MISSING ITS POLISH NAME (bug hunt 3, item 18) opens that name. The window shows
      the category's name where the engine wrote its id, so the pattern holds for either. */
   { key: "category-without-polish",
     says: /^(?:categoriesPl|PL) covers 1 of 2 categories; the rest fall back to EN: (?:t-glemule|Glemule)$/,
-    section: "categories", id: "t-glemule", focus: { tag: "t-glemule", l: "pl" } },
+    section: "categories", id: "t-glemule", focus: { id: "tw-name-pl", l: "pl" } },
   /* STUDIO'S OWN RULE, stricter than the pin's warning (src/placeholders.mjs unknownTokens): the
      tour's old spelling, in the English of one card, opens that body. */
   { key: "misspelt-placeholder",

@@ -85,8 +85,8 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   /* the Variables page and a card using variables (board 845, tests/variables-page.mjs) */
   "paintVariables", "vrInput", "vrValue", "vrFacts", "vrWordsOf", "vrWordsHtml", "vrInsHtml", "vrInsTake", "vrInlineHtml",
   "vrMoveRule", "flushVars", "vrPut", "vrDef", "vrCat", "vrTest", "vrNameSaid", "VR_OWN", "VR_TEST",
-  /* projects as places (board 862, tests/places.mjs) */
-  "placesOpen", "placesShut", "placesClose", "placeGo", "placeMake", "placesKey", "placesGrid", "placesPaint", "placeMeta", "faceOf",
+  /* a window kept as a still, and the travel to its card that replaced the places (board 862, tests/places.mjs) */
+  "faceOf", "faceBlank", "travelOut", "travelIn", "travelStop",
   /* a file dropped on the window (board 862, tests/drop.mjs) */
   "dropTake", "veilShow", "dropOpen", "wizStart", "wizDoors", "paintFoot",
   /* an edit read as one (board 862; the rows one at a time went with board 1016 item 7, tests/triage.mjs) */

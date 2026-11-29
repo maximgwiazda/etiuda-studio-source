@@ -1829,41 +1829,21 @@ input.vr-big{width:15em}
 .vr-inl{margin:8px 0 0;padding:8px 10px;border:1px dashed var(--line-strong);border-radius:var(--radius-sm);
   font-size:13px;color:var(--dim);display:grid;gap:3px}
 .vr-inl>div:first-child{color:var(--ink)}
-/* ---- PROJECTS AS PLACES (board 862, Claudia's sheet of 2026-10-06). The overlay lies over all
-   that is under the band, on the chrome's ground; each place is a copy of a project's window at
-   full size, scaled into its slot and lifted by ui/app.js (placesPaint, placeLift). ---- */
-#btnPlaces[aria-expanded="true"]{background:rgba(var(--band-ink-rgb),.22)}
-.places{position:absolute;left:0;right:0;bottom:0;top:var(--band-h);z-index:5;overflow:hidden;
-  background:var(--chrome)}
-.places .face{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:var(--bg);
+/* ---- THE TRAVEL BETWEEN A CATALOG AND ITS CARD (the canvas's motion; board 862's places before it). The overlay lies over all
+   that is under the band while a catalog's window travels to or from its card's face (ui/app.js travelOut, travelIn): the window is
+   a copy at full size, scaled and clipped onto the face; under it the veil (the page fading in) or the Overview held as a still. Going
+   out it lets the hand through to the Overview; going in it holds it, since the catalog paints behind it. ---- */
+.places{position:absolute;left:0;right:0;bottom:0;top:var(--band-h);z-index:5;overflow:hidden;pointer-events:none}
+.places.into{pointer-events:auto}
+.places .tv,.places .tv-veil{position:absolute;inset:0}
+.places .tv-veil{background:var(--bg)}
+.places .face,.places .tv-page{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:var(--bg);
   display:flex;flex-direction:column;pointer-events:none}
-.places .face>.work{flex:1 1 auto;min-height:0}
+.places .tv-page{right:0;bottom:0}
+.places .face>.work,.places .tv-page>.work{flex:1 1 auto;min-height:0}
 .places .face.blank>.topline{height:51px}
-/* A project not visited since the launch is a plain window under its name, the name drawn to read at a place's scale. */
+/* A catalog not visited since the launch is a plain window under its name, the name drawn to read at a card's scale. */
 .places .face.blank h1{font-size:64px;margin-top:24px;color:var(--dim)}
-.places .cap{position:absolute;display:grid;gap:3px;min-width:0;pointer-events:none}
-.places .cap .nm{font:600 15px var(--sans);color:var(--ink);white-space:nowrap;overflow:hidden}
-.places .cap .meta{display:flex;align-items:center;gap:8px;min-width:0;font-size:12.5px;color:var(--dim);
-  white-space:nowrap;overflow:hidden}
-.places .cap .meta .mono{font:12px var(--mono)}
-.places .cap .here{display:inline-flex;align-items:center;gap:6px;color:var(--mark);font-weight:600}
-.places .cap .here i{width:7px;height:7px;border-radius:50%;background:var(--mark)}
-/* The lift is the focus ring here: a place under the keys rises as one under the pointer does. */
-.places .hit{position:absolute;border-radius:var(--radius)}
-.places .hit:focus-visible{outline:none}
-.places .new{display:flex;align-items:center;justify-content:center;border:1.5px dashed var(--line-strong);
-  color:var(--dim);font:600 15px var(--sans);
-  transition:border-color var(--m-move) var(--m-ease),color var(--m-move) var(--m-ease)}
-.places .new .say{display:flex;flex-direction:column;align-items:center;gap:8px}
-.places .new .say .ic{width:26px;height:26px}
-.places .new.up,.places .new:hover,.places .new:focus-visible{border-color:var(--dim);color:var(--ink)}
-.places .new.naming{border-style:solid}
-.places .new .name{display:grid;gap:6px;width:min(78%,300px)}
-.places .new .name .field{width:100%;height:34px;color:var(--ink);
-  font:400 14px var(--sans)}
-.places .new .name .n{font:400 12px var(--sans);color:var(--dim);text-align:center}
-.tab.lit{background:rgba(var(--band-ink-rgb),.16)}
-@media (prefers-reduced-motion:reduce){ .places .new{transition:none} }
 /* ---- THE VEIL (board 862, Drop then triage): the whole work area takes a dropped file. ---- */
 .veil{position:absolute;left:10px;right:10px;bottom:10px;top:calc(var(--band-h) + 10px);z-index:6;
   border:2px dashed var(--mark);border-radius:var(--radius);background:color-mix(in srgb,var(--bg) 84%,transparent);
@@ -2084,6 +2064,8 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 .tw-fold-h[aria-expanded=true] .tw-chev{transform:rotate(45deg)}
 .tw-fold-n{margin-left:auto;font-size:12.5px;color:var(--dim)}
 .tw-chips{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px}
+.chip .nm[data-act]{border:0;background:none;padding:0;font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer}
+.chip .nm[data-act]:hover,.chip .nm[data-act]:focus-visible{color:var(--ink);text-decoration:underline;outline:none}
 .tw-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 5px;border:1px solid var(--line-strong);border-radius:14px;
   background:var(--panel);color:var(--ink);font:inherit;font-size:13px}
 .tw-saved{align-self:center;margin-right:10px;font-size:12.5px;color:var(--dim)}
@@ -2130,14 +2112,17 @@ body.s-test-service .eds{top:var(--s-tb-h)}
 .edw-b[disabled]{opacity:.35;pointer-events:none}
 .edw .body{flex:1 1 auto;min-height:0;overflow:auto;padding:12px 18px 8px}
 .edw .foot{background:none;border-top:1px solid var(--line);padding:12px 18px;justify-content:flex-end;gap:8px;z-index:auto}
-/* THE ONE BUTTON (the desk's edFab): a disc with its count in a badge, amber while a minimised one holds unsaved work. Taken out
+/* THE ONE BUTTON (the desk's edFab): a disc with its count in a badge, amber, and saying "N changed", while a minimised one holds an entry changed since the last edition. Taken out
    of the row while away, so the corner does not move for it; while editors show it alone stands above their dim. */
 .disc.eds{position:relative}
 .disc.eds:not(.on){display:none}
 .disc.eds .eb{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;
   background:var(--mark-fill);color:#fff;font:700 11px/18px var(--sans);text-align:center;pointer-events:none}
 .disc.eds .eb:empty{display:none}
-.disc.eds.unsaved .eb{background:var(--state-look)}
+.disc.eds.changed .eb{background:var(--state-look)}
+/* "N changed": the sheet's amber pill, above the button so it covers no neighbour of the row; dark ink on the amber, which white is not. */
+.disc.eds .ec{position:absolute;right:0;bottom:calc(100% + 8px);height:22px;padding:0 9px;box-sizing:border-box;border-radius:11px;background:var(--state-look);
+  color:#1e2430;font:600 11.5px/22px var(--sans);white-space:nowrap;pointer-events:none}
 body.eds-up .discs{z-index:6}
 body.eds-up .discs > :not(#discEds){visibility:hidden}
 /* A search's find, in the marker's ink: the one violet these ideas lend to words. */
@@ -2384,7 +2369,7 @@ body.s-test-service section.screen{height:calc(100vh - var(--s-tb-h))}
 body.s-test-service .scrim{top:var(--s-tb-h)}
 body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 @media (min-width:1100px){body.s-test-service .cols>#cardEditor{max-height:calc(100vh - 176px - var(--s-tb-h))}}
-:root:has(#scrim.press:not([hidden])) #tabs,:root:has(#scrim.press:not([hidden])) #btnPlaces,
+:root:has(#scrim.press:not([hidden])) #tabs,
 :root:has(#scrim.press:not([hidden])) #btnMenu{pointer-events:none}
 .dlg.press{max-width:none;width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none;border:0;background:var(--bg)}
 :root[data-theme=dark] .dlg.press{border:0}
@@ -2599,11 +2584,19 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .ov .cv:focus-visible{outline:2px solid var(--mark);outline-offset:3px}
 .ov .cv.cur{border-color:var(--mark);box-shadow:0 0 0 1px var(--mark)}
 .ov .cvh{display:flex;align-items:center;gap:10px;padding:11px 16px;font-size:15.5px;min-width:0}
-.ov .cvh>.ic,.ov .cvh .nm>.ic{width:19px;height:19px;color:var(--dim);flex:none}
+.ov .cvh>.ic,.ov .cvh .nm>.ic,.ov .cvn>.ic{width:19px;height:19px;color:var(--dim);flex:none}
 .ov .cvh b{font-weight:600;white-space:nowrap;overflow:hidden;min-width:0}
+/* A LARGE CARD'S AND A TEAM CARD'S HEADER WRAP, NAME FIRST (the handoff, section 3): where the name and the words beside
+   it do not both fit, those words go to a second line at the right, the port's dot with them (the wire is drawn to where it is
+   measured). The name takes two lines at most and fades at the foot of the second (CUT_FOOT); the port's words never wrap and fade
+   where they alone are too wide; a team's desk count never wraps or shortens. */
+.ov .cv.open .cvh,.ov .cv.team .cvh{flex-wrap:wrap;row-gap:4px} /* plant:cz-wrap */
+.ov .cvn{display:flex;align-items:center;gap:10px;min-width:0;flex:0 1 auto}
+.ov .cv.open .cvn b,.ov .cv.team .cvn b{white-space:normal;overflow-wrap:anywhere;line-height:1.3;max-height:2.6em}
+.ov .cvs{display:flex;align-items:center;gap:10px;margin-left:auto;flex:none;white-space:nowrap}
 .ov .cvh .nm{display:flex;align-items:center;gap:10px;min-width:0}
 .ov .cvh>.mono{font:12px var(--mono);color:var(--dim);white-space:nowrap}
-.ov .cports{margin-left:auto;display:flex;justify-content:flex-end;min-width:0}
+.ov .cports{margin-left:auto;display:flex;justify-content:flex-end;min-width:0;max-width:100%}
 .ov .cvb{display:grid;grid-template-columns:minmax(190px,min(33%,400px)) minmax(0,1fr);gap:16px;padding:0 16px 14px;align-items:start}
 .ov-face{position:relative;display:block;aspect-ratio:1440/860;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
 .ov-face>.face{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:var(--bg);display:flex;flex-direction:column;pointer-events:none}
@@ -2615,7 +2608,10 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .ov .cc>.ic{width:15px;height:15px;color:var(--dim);flex:none}
 .ov .cc.look{background:color-mix(in srgb,var(--state-look) 16%,var(--panel))}.ov .cc.look>.ic{color:var(--state-look)}
 .ov .cc:hover,.ov .cc:focus-visible{box-shadow:inset 0 0 0 1px var(--line-strong)}
-.ov .cp{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;position:relative;padding-right:8px;white-space:nowrap}
+.ov .cc.out{background:none;box-shadow:inset 0 0 0 1px var(--line-strong)}.ov .cc.out:hover,.ov .cc.out:focus-visible{box-shadow:inset 0 0 0 1px var(--dim)}
+.ov .cv.open .cc.out{white-space:normal;line-height:1.35}
+.ov .cp{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;position:relative;padding-right:8px;white-space:nowrap;min-width:0}
+.ov .cp>span{white-space:nowrap;overflow:hidden;min-width:0}
 .ov .port{position:absolute;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--mark);border:2px solid var(--mark);z-index:2;box-sizing:border-box}
 .ov .port.old{background:var(--panel);border-color:var(--state-look)}
 .ov .cp .port.out{right:-31px}
@@ -2628,7 +2624,7 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .ov .cv.new .ic{width:20px;height:20px}
 .ov .cv.new:hover,.ov .cv.new:focus-visible{color:var(--ink);border-color:var(--dim)}
 /* a team this Studio leads */
-.ov .cv.team .cvh>.ic{color:var(--mark)}.ov .cv.team .cvh>.mono{margin-left:auto}
+.ov .cv.team .cvn>.ic{color:var(--mark)}
 .ov .tin,.ov .tdk{display:grid;gap:7px;padding:0 16px 12px}
 .ov .tlab{font:600 11.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
 .ov .tr{position:relative;display:flex;align-items:baseline;gap:10px;font-size:14px;font-weight:600;min-width:0}
@@ -2680,6 +2676,45 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .ov-row .np[hidden]{display:none}.ov-row .np.more{color:var(--dim)}
 .ov-row .cc{padding:3px 8px 3px 9px}
 @media (prefers-reduced-motion:reduce){ .ov-row,.ov-row.on{transition:none} }
+/* THE TWO ZONES (section 6): only while this Studio follows a team. The second stands on the canvas's dotted ground with no ground,
+   border or rule of its own, beside the canvas or under it (section 7), and nothing ties it to the canvas. */
+.ov .zh{font:600 11.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:0 0 10px}
+.ov .zone-y,.ov .zone-m{min-width:0}
+.ov .zone-m{margin-top:20px}
+.ov .zwho{display:flex;align-items:center;gap:10px;margin:2px 0 12px;min-width:0}
+.ov .zdisc{width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;font:600 14px var(--sans);color:var(--mark);
+  background:color-mix(in srgb,var(--mark) 14%,var(--panel))}
+.ov .zt{display:grid;gap:2px;min-width:0}
+.ov .zt>b{font-size:15.5px;font-weight:600;overflow-wrap:anywhere}
+.ov .zst{display:flex;align-items:baseline;font-size:12.5px;color:var(--dim);line-height:1.4}
+.ov .zst .st-dot{position:relative;top:-1px}
+.ov .zwho>.arr{margin-left:auto}
+.ov .zcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;align-items:start}
+.ov .zc{display:grid;gap:5px;padding:13px 16px;font-size:13.5px;background:var(--panel);border:1px solid var(--line);border-radius:16px;min-width:0}
+.ov .zt1{display:flex;align-items:center;gap:8px;min-width:0}
+.ov .zt1>.ic{width:16px;height:16px;color:var(--dim);flex:none}
+.ov .zt1>b{font-size:14.5px;font-weight:600;overflow-wrap:anywhere}
+.ov .zc .mono{font:12px var(--mono);color:var(--dim)}
+.ov .zt1>.mono{white-space:nowrap}
+.ov .zin{padding-left:24px}
+.ov .zcopy{display:flex;gap:8px;line-height:1.45}.ov .zcopy>.ic{width:16px;height:16px;color:var(--dim);flex:none;margin-top:2px}
+.ov .zcopy b{font-weight:600}
+.ov .zdim{color:var(--dim);font-size:12.5px}
+.ov a.zmk{display:block;font-size:13px;font-weight:600}.ov a.zmk>.arr{vertical-align:-2px;margin-left:6px}
+.ov .zc.none{border:1px dashed var(--line-strong);background:none;color:var(--dim);padding:14px 16px}
+.ov a.zc.more{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 16px;color:var(--dim)}
+.ov .zstand{margin:12px 0 0;font-size:12.5px;color:var(--dim)}
+.ov a.zwho:focus-visible,.ov a.zmk:focus-visible,.ov a.zc.more:focus-visible{outline:2px solid var(--mark);outline-offset:3px;border-radius:8px}
+/* beside the canvas: few catalogs (two at most, one led team) from 1280, more from 1440 with a slimmer team column */
+@media (min-width:1280px){
+  .ov .zones.few{display:grid;grid-template-columns:minmax(0,1fr) 324px;column-gap:30px;align-items:start}
+  .ov .zones.few>.zone-m{margin-top:0}.ov .zones.few .zcards{grid-template-columns:minmax(0,1fr)}
+}
+@media (min-width:1440px){
+  .ov .zones:not(.few){display:grid;grid-template-columns:minmax(0,1fr) 300px;column-gap:24px;align-items:start}
+  .ov .zones:not(.few)>.zone-m{margin-top:0}.ov .zones:not(.few) .zcards{grid-template-columns:minmax(0,1fr)}
+  .ov .zones:not(.few) .canvas{grid-template-columns:minmax(0,1fr) 84px 300px}
+}
 /* the window's widths (section 7) */
 @media (min-width:1700px){ .ov .canvas{grid-template-columns:minmax(0,1fr) 160px 460px} }
 @media (max-width:1340px){ .ov .canvas{grid-template-columns:minmax(0,1fr) 84px 340px} }
@@ -2933,7 +2968,7 @@ a.sx-crumb:hover,a.sx-crumb:focus-visible{color:var(--ink);text-decoration-color
 :root{--si-ok:var(--state-ok);--si-warn:var(--state-look)}
 .va .work:has(> #main > .si-door){grid-template-columns:1fr}
 .va .work:has(> #main > .si-door) .rail{display:none}
-#screen:has(#main > .si-door) #tabs,#screen:has(#main > .si-door) #btnPlaces,#screen:has(#main > .si-door) .band .sep{visibility:hidden}
+#screen:has(#main > .si-door) #tabs,#screen:has(#main > .si-door) .band .sep{visibility:hidden}
 #main:has(> .si-door){background-image:none}
 .si-door{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(360px,1fr);min-height:100%}
 .si-door .l{padding:8vh 6vw 48px;display:flex;flex-direction:column;
@@ -3025,11 +3060,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
   background:color-mix(in srgb,var(--mark) 24%,var(--panel));color:var(--ink);flex:none;position:relative}
 .si-av .ic{width:58%;height:58%}
 .si-av.s{width:22px;height:22px}
-/* The account's own face (ui/app.js acctAvHtml): its initial in the label weight, or its picture filling the round. */
-.si-av{font:700 15px/1 var(--sans)}
-.si-av.s{font-size:10px}
-.si-av.pic{background:none}
-.si-av.pic img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
 .si-av.off::after{content:"";position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;border:2px solid var(--dim);background:var(--panel)}
 .si-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--si-warn);margin-right:8px;vertical-align:middle}
 /* The administrator's view (decision 49): who decides, in the identity's label weight under its name, and the locked mark at a
@@ -3302,9 +3332,10 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
   <!-- THE STATUS LINE (sense pass 3, item 26). Static, outside #main, because a live region a
        paint replaces is never read: ui/app.js says every refusal and every aftermath into it. -->
   <div class="sr" id="said" role="status" aria-live="polite"></div>
-  <!-- PROJECTS AS PLACES (board 862): last in the screen, so a copy of a window inside it is never the first #main a
-       script finds; ui/app.js placesOpen() fills it. -->
-  <div class="places" id="places" role="dialog" aria-modal="true" hidden></div>
+  <!-- THE TRAVEL'S OVERLAY (the canvas's motion): last in the screen, so a copy of a window inside it is never the first #main a
+       script finds; ui/app.js travelOut() and travelIn() fill it for the travel's length. A picture of a window, so hidden from
+       a screen reader, which hears the card take the focus or the catalog open. -->
+  <div class="places" id="places" aria-hidden="true" hidden></div>
   <!-- THE VEIL (board 862, Drop then triage): a dashed edge round the work while a file is held over the
        window, solid once it is let go. It takes no pointer, so the drag still lands on the page below. -->
   <div class="veil" id="veil" hidden aria-hidden="true">

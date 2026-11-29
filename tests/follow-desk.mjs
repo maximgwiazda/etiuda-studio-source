@@ -7,7 +7,7 @@
  * code runs on tests/page-stand-in.mjs. Claims, one section each:
  *   1  the tour darkens nothing and holds nothing: its ring is the desk's ring, no rule of the tour darkens what is around it,
  *      nothing of it but the panel takes a pointer, the panel is not modal, and the tour stands down while a cover is up, as
- *      the desk's goes behind its windows (the places cannot open under the tour: placesOpen)
+ *      the desk's goes behind its windows (no window travels to its card under the tour: to-projects)
  *   2  the tour's keys are its own only while the keyboard is in its panel; elsewhere Tab and Escape are the page's
  *   3  a paint while the tour stands places it again, without scrolling, and never in the middle of showing a step
  *   4  the maximise button pictures the window's state: two glyphs, the desk's own, one shown by the body's class, and its name

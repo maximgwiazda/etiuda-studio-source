@@ -14,7 +14,7 @@
  *   rd3  a card's history row puts its rev first and its date after in the dim small type, and a retired card's box says
  *        the rev it was retired in with its date
  *   rd4  short labels carry the rev alone and the date in their title: the tab's chip, the open-projects list, the
- *        publish button; a place's caption says both in words
+ *        publish button (MOVED: "a place's caption says both in words" left with the places' overlay; rd8 holds the canvas)
  *   rd5  Statistics says the newest edition by its rev and date, in a sentence and beside its figure
  *   rd6  the publish cover's strip and archive line say each rev with its date, the next rev with the edition it will be
  *        stamped with
@@ -23,7 +23,9 @@
  *        the rev a card has stood since, its pack's README and diff name both, the archive's notes name both, and a review
  *        note names the proposal's rev with the edition it was published as; release notes are headed by the rev and its
  *        date, and a publish with nothing changed in its cards is set against the rev before it by rev and date
- *   rd8 to rd13, the test architect's 407: a place's caption and label (rd8); the review queue's rev cell and the
+ *   rd8 to rd13, the test architect's 407: on the Overview's canvas, a closed catalog's one-line card and a team's "What the team
+ *        receives" row carry the rev alone with its date in the title (rd8, MOVED: the places' overlay it read is gone; was "a
+ *        place's caption and its label say the rev and its date (SP2, SP20)"); the review queue's rev cell and the
  *        proposal's "Its edition" (rd9); the audit screen's chooser, heading and unchanged row (rd10); both command lines'
  *        first line, the earlier edition by its rev (rd11); the publish cover's big desk map with the date beside each
  *        rev and the mini map without (rd12); Project Settings' Last published and the Archive table's Rev column first
@@ -247,21 +249,21 @@ async function checkRd7() {
   return true;
 }
 
-/* rd8: a place's caption and its label say the rev and its date (SP2, SP20) */
+/* rd8: the canvas's short rev labels carry the date in their title (board 902), a closed catalog's one-line card and its team's row */
 async function checkRd8() {
   const { home, P } = page("en");
   const dir = "C:\\harbour";
-  P.S.projects = [{ dir, name: "Harbour tide", rev: 15, edition: "2026-10-15a", counts: { cards: 3 } }];
-  P.S.places = { list: [{ dir, name: "Harbour tide", rev: 15, here: false, meta: "3 cards, never published",
-    face: home.doc.createElement("div") }], lifted: null, naming: false, typed: "", err: null, busy: false, opening: false, keyed: false };
-  P.placesPaint();
-  const kids = home.node("#places").children || [];
-  const cap = kids.find((k) => k.className === "cap");
-  const hit = kids.find((k) => k.className === "hit");
-  const capText = cap ? textOf(cap.innerHTML) : "";
-  const label = hit ? flat(hit.getAttribute("aria-label") || "") : "";
-  const ok = capText.includes("rev 15 (2026-10-15a)") && label === "Harbour tide, rev 15 (2026-10-15a), 3 cards, never published";
-  if (!ok) return no("rd8", JSON.stringify({ capText, label, kids: kids.length }));
+  P.S.projects = [{ dir, name: "Harbour tide", id: "harbour", rev: 15, edition: "2026-10-15a", counts: { cards: 3 } }];
+  P.S.tabs = [];
+  P.S.teams = [{ id: "t1", led: true, projects: [{ id: "harbour", dir, name: "Harbour tide" }], catalogs: ["harbour"], teammates: [] }];
+  P.S.screen = "projects"; P.S.home = "overview"; P.S.open = null;
+  P.paintMain();
+  const html = home.node("#main").innerHTML;
+  const shut = html.slice(html.indexOf('class="cv shut"'), html.indexOf('class="cv shut"') + 1200);
+  const team = html.slice(html.indexOf('class="tr"'), html.indexOf('class="tr"') + 600);
+  const lab = /<span class="mono" title="rev(?: |&nbsp;|\u00a0)15 \(2026-10-15a\)">rev(?: |&nbsp;|\u00a0)15<\/span>/;
+  const ok = html.indexOf('class="cv shut"') >= 0 && lab.test(shut) && html.indexOf('class="tr"') >= 0 && lab.test(team);
+  if (!ok) return no("rd8", JSON.stringify({ shut: shut.slice(0, 500), team: team.slice(0, 300) }));
   return true;
 }
 
@@ -373,9 +375,10 @@ const PLANTS = [
   /* The test architect's 407: his unguarded places and conditions 2 to 6, each put back to the old naming. */
   ["rd7", "src/publish.mjs", "  L.push(\"# \" + o.name + \" rev \" + o.rev + \" (\" + o.edition + \")\");", "  L.push(\"# \" + o.name + \" \" + o.edition);"],
   ["rd7", "src/publish.mjs", "    previousRev: before && before.rev != null && Number.isFinite(+before.rev) ? +before.rev : null,", "    previousRev: null,"],
-  ["rd8", "ui/app.js", "'<span class=\"mono\">' + esc(edPlain(p.rev | 0, datedOf(p.dir))) + \"</span><span>\" + esc(p.meta)",
-    "'<span class=\"mono\">' + esc(T(\"rev {REV}\", { REV: p.rev | 0 })) + \"</span><span>\" + esc(p.meta)"],
-  ["rd8", "ui/app.js", "p.name + \", \" + edPlain(p.rev | 0, datedOf(p.dir)) + \", \" + p.meta", "p.name + \", \" + T(\"rev {REV}\", { REV: p.rev | 0 }) + \", \" + p.meta"],
+  ["rd8", "ui/app.js", "'<span class=\"mono\"' + (p.rev ? revTitle(p.rev, p.edition) : \"\") + \">\" + esc(p.rev ? T(\"rev {N}\", { N: p.rev }) : T(\"not published yet\")) + \"</span>\" /* plant:rd8-shut */",
+    "'<span class=\"mono\">' + esc(p.rev ? T(\"rev {N}\", { N: p.rev }) : T(\"not published yet\")) + \"</span>\" /* plant:rd8-shut */"],
+  ["rd8", "ui/app.js", "'</span><span class=\"mono\"' + (p.rev ? revTitle(p.rev, p.edition) : \"\") + \">\" + esc(p.rev ? T(\"rev {N}\", { N: p.rev }) : T(\"not published yet\")) + \"</span></span>\").join(\"\") /* plant:rd8-team */",
+    "'</span><span class=\"mono\">' + esc(p.rev ? T(\"rev {N}\", { N: p.rev }) : T(\"not published yet\")) + \"</span></span>\").join(\"\") /* plant:rd8-team */"],
   ["rd9", "ui/app.js", "'<td class=\"mono\">' + esc(edPlain(p.rev, p.edition)) + \"</td>\"", "'<td class=\"mono\">' + (p.rev == null ? \"\" : \"rev\" + NB + p.rev) + \"</td>\""],
   ["rd9", "ui/app.js", "kv(T(\"Its edition\"), edPlain(o.rev, o.edition) || T(\"nothing\"), 1)",
     "kv(T(\"Its edition\"), [o.edition, o.rev == null ? null : \"rev\" + NB + o.rev].filter(Boolean).join(\" \") || T(\"nothing\"), 1)"],
