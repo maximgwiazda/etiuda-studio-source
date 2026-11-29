@@ -68,7 +68,8 @@ import { readJson } from "./plain-json.mjs";
    the draft with an edition here goes through sameOf, which leaves it out (src/dated.mjs). */
 import { CHANGES_FILE, DATE_KEY, sameOf, standing, undated, undatedDoc } from "./dated.mjs";
 import { findingKey, cardHash, findingsLeftOf, withoutLeft, withLeft } from "./findings-left.mjs";
-import { writeWhole, renamePatiently, OWNER_ONLY } from "./whole-write.cjs";
+import { writeWhole, renamePatiently, OWNER_ONLY, BUSY } from "./whole-write.cjs";
+import { HOLD_FILE } from "./root-hold.cjs";
 import { cloudOf, onSystemDisk } from "./where.cjs";
 import {
   publishFull, catalogAsItStands, signedEarlier, carryEdition, readProject, editionsIn, archivedCatalog, lintOf, awaitingOf, stampEdition, editionRules,
@@ -129,11 +130,26 @@ const LANG_PRIMARY_REFUSAL = "every card must carry the primary language, and so
 /* A PROJECT FILE THAT WILL NOT PARSE IS SAID TO BE DAMAGED, BY NAME, AND LEFT AS IT IS (sense pass
    2, finding 8): the parser's own sentence named neither the file nor a way on, and the list
    dropped the project without a word. A fault of the disk itself is rethrown for the shell. */
+/* A READ THAT MET THE OTHER STUDIO'S RENAME IS ASKED AGAIN BRIEFLY. A file another Studio is renaming over can be refused to a reader with
+   EPERM, EBUSY or EACCES on Windows for a moment (the rename's own retry, whole-write.cjs, is for the same three), and the draft and the
+   project file are read with no lock. Any other fault, and one that outlasts READ_BUSY_MS, is thrown as it came. */
+const READ_BUSY_MS = 400;
+const napSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+function readPatiently(read) {
+  const until = Date.now() + READ_BUSY_MS;
+  for (;;) {
+    try { return read(); }
+    catch (e) {
+      if (!e || BUSY.indexOf(e.code) < 0 || Date.now() >= until) throw e; /* plant:esv-read-busy */
+      napSync(5);
+    }
+  }
+}
 function readOrRefuse(at, seen) {
   try {
-    if (!seen) return readJson(at);
+    if (!seen) return readPatiently(() => readJson(at));
     /* The bytes are read once and parsed from that one read, so that what a verb changes and what it later swears it read are the same file. */
-    const raw = fs.readFileSync(at);
+    const raw = readPatiently(() => fs.readFileSync(at));
     const doc = JSON.parse(raw.toString("utf8").replace(/^\uFEFF/, ""));
     seen.raw = raw;
     return doc;
@@ -150,22 +166,26 @@ function readOrRefuse(at, seen) {
 
 /* A SAVE THAT FOUND THE DRAFT CHANGED UNDER IT READS IT AGAIN AND REDOES ITS CHANGE ON WHAT IS THERE. Two Studios on one projects
    root (src/whole-write.cjs says how a write finds out) take turns this way and neither reverts the other. It is asked again
-   a dozen times, a little apart and by chance, so that two writers do not meet at the same moment for ever; a draft that
-   still is not free, or another Studio's lock that will not let go, is a refusal marked as the disk's, so the page keeps the
-   edit and sends it with the next save and at the close. The sentence is the engineer's, a placeholder for the copywriter. */
-const STALE_TRIES = 12;
+   for as long as STALE_MS, a little apart and by chance with the pause growing, so that two writers do not meet at the same
+   moment for ever; a draft that still is not free after that, or another Studio's lock that will not let go, is a refusal
+   marked as the disk's, so the page keeps the edit and sends it with the next save and at the close. The budget is a time
+   and not a count: twelve tries a few milliseconds apart ran out in about
+   300 ms, and a second Studio rewriting the draft every millisecond through a slow share met every one of them. The time is
+   the lock's own wait (whole-write.cjs, LOCK_WAIT_MS). The sentence is the engineer's, a placeholder for the copywriter. */
+const STALE_MS = 2000, STALE_PAUSE_MAX_MS = 120;
 async function unlessStale(dir, once) {
   const home = path.resolve(dir);
   const busy = () => Object.assign(refuse("Another copy of Studio is saving this catalog at the same moment, in {DIR}, so this change is not written yet."
     + " Nothing is lost: it stays here and is written with the next change, or on leaving this catalog.", { DIR: home }), { disk: true });
-  for (let i = 1; ; i++) {
+  const until = Date.now() + STALE_MS;
+  for (let ceiling = 8; ; ceiling = Math.min(ceiling * 2, STALE_PAUSE_MAX_MS)) {
     try { return await once(); }
     catch (e) {
       if (!(e && (e.stale || e.locked || e.stuck))) throw e;
       if (e.stuck) throw Object.assign(refuse("Studio could not remove the folder {LOCK}, left behind by a copy of Studio that stopped while saving, so this change is not written yet."
         + " Nothing is lost: it stays here, and once that folder is deleted, it is written with the next change or on leaving this catalog.", { LOCK: e.stuck }), { disk: true });
-      if (e.locked || i >= STALE_TRIES) throw busy(); /* plant:esv-retry */
-      await new Promise((r) => setTimeout(r, 1 + Math.floor(Math.random() * 15)));
+      if (e.locked || Date.now() >= until) throw busy(); /* plant:esv-retry */
+      await new Promise((r) => setTimeout(r, 1 + Math.floor(Math.random() * ceiling)));
     }
   }
 }
@@ -457,6 +477,33 @@ function openTabs(kept) {
 
 function writeProject(dir, project) {
   writeWhole(path.join(dir, PROJECT_FILE), json(project));
+}
+/* THE STAMP EVERY SAVE LEAVES ON project.json (draft, id, edited, and the card save's watched numbers) IS MADE FROM THE FILE AS IT
+   STANDS AT THE WRITE, AND WRITTEN ONLY WHILE IT STILL DOES. Both Studios rewrite this file on every save, and each wrote the whole
+   project it had read when its save began, so a field the other Studio set in between (a finding left, a promise not made, a
+   folder) was put back as it was. `make` is given the project read now and answers the one to write; where the file is not there
+   (a draft with no project.json yet) or cannot be read, `base` is used as it always was. The other Studio's write between the read and
+   the rename makes the compare refuse and the stamp is made again, for STALE_MS; a lock that will not let go, or a budget spent, falls
+   back to the plain write (stuck and busy included, as locked), since the draft is already written by now and a refusal would tell the
+   page it was not, and a repeat of the save would add its card twice. It answers the project it wrote. */
+function stampProject(home, base, make) {
+  const at = path.join(home, PROJECT_FILE);
+  const until = Date.now() + STALE_MS;
+  for (let ceiling = 8; ; ceiling = Math.min(ceiling * 2, STALE_PAUSE_MAX_MS)) {
+    let was = null, cur = base;
+    try {
+      was = readPatiently(() => fs.readFileSync(at));
+      cur = JSON.parse(was.toString("utf8").replace(/^\uFEFF/, ""));
+    } catch { was = null; cur = base; }
+    const next = make(cur);
+    try { writeWhole(at, json(next), was ? { was } : undefined); return next; } /* plant:esv-project-was */
+    catch (e) {
+      const gone = !!e && (e.locked || e.stuck || BUSY.indexOf(e.code) >= 0); /* a lock that will not let go, one that cannot be broken, a refusal that lasted the wait */
+      if (!(e && (e.stale || gone))) throw e; /* plant:esv-stamp-busy */
+      if (gone || Date.now() >= until) { writeProject(home, next); return next; }
+      napSync(1 + Math.floor(Math.random() * ceiling));
+    }
+  }
 }
 
 /* WHAT A DRAFT IS AWAITING, AND WHICH CARDS - THE ONE DOOR TO IT IN THIS FILE (board 548).
@@ -1141,13 +1188,13 @@ async function saveCardOnce(dir, id, patch) {
 
   const changedNumbers = syncChangedWatches(draft.cards, cardWas, card, found.project.changedNumbers,
     draft.langs || draft.languages);
-  const project = Object.assign({}, found.project, {
-    draft: found.draftName, id: draft.id,
-    edited: new Date().toISOString(),
+  const edited = new Date().toISOString();
+  const project = stampProject(home, found.project, (cur) => {
+    const project = Object.assign({}, cur, { draft: found.draftName, id: draft.id, edited });
+    if (changedNumbers.length) project.changedNumbers = changedNumbers;
+    else delete project.changedNumbers;
+    return project;
   });
-  if (changedNumbers.length) project.changedNumbers = changedNumbers;
-  else delete project.changedNumbers;
-  writeProject(home, project);
 
   /* THE SAVE ANSWERS WITH THE AWAITING STATE AS WELL AS THE LINT, because filling a Polish body
      is exactly the act that ends one: the row's mark, the strip above the table and the rail's
@@ -2596,8 +2643,7 @@ async function withDraftOnce(dir, act, o) {
   writeWhole(draftAt, o && o.exact ? o.exact : json(draft), { was: seen.raw });
   if (before) journal(home, out.did || null, before, draft, F);
   const edited = new Date().toISOString();
-  writeProject(home, Object.assign({}, found.project,
-    { draft: found.draftName, id: draft.id, edited }));
+  stampProject(home, found.project, (cur) => Object.assign({}, cur, { draft: found.draftName, id: draft.id, edited }));
   /* THE AWAITING STATE TRAVELS WITH EVERY VERB THAT TOUCHES THE DRAFT, not with the save alone:
      a new card in a two-language catalog is a card awaiting the second one from the moment it
      exists, and a rail that dropped the state on New card would have counted differently
@@ -2885,13 +2931,62 @@ function changesListed(home) {
   if (!j || !Array.isArray(j.list) || !j.list.length) return 0;
   return null;
 }
+const freshChanges = () => ({ kind: "etiuda-studio-changes", n: 0, list: [] });
+/* A READ FOR SHOWING: a list that cannot be read shows as empty (the card is still found against the last edition,
+   changesSince). A write never starts from this: changesEdit reads for itself and refuses where the read fails. */
 function changesOf(home) {
   try { const j = readJson(path.join(home, CHANGES_FILE)); if (j && Array.isArray(j.list)) return j; } catch { /* none yet */ }
-  return { kind: "etiuda-studio-changes", n: 0, list: [] };
+  return freshChanges();
 }
-/* A JOURNAL THAT CANNOT BE WRITTEN NEVER FAILS THE ACT IT RECORDS: the draft is already written by then, and the list
-   still finds the card against the last edition (changesSince). */
-const keepChanges = (home, j) => { try { writeWhole(path.join(home, CHANGES_FILE), json(j)); } catch { /* see above */ } };
+/* THE CHANGES LIST IS WRITTEN AS THE DRAFT IS: READ, CHANGED, AND WRITTEN BACK ONLY WHILE IT STILL HOLDS THE BYTES READ
+   (src/whole-write.cjs, `was`), asked again on what is there when another Studio's write came between, for as long as the
+   draft's own retry (STALE_MS). It was written whole with no compare, so two Studios saving one catalog could lay one
+   another's undo history over each other, and a read that failed became an empty list that the write then put over the
+   history. Now a list whose read FAILS (a fault of the disk, with a system code) is left
+   exactly as it is and nothing is written; a file that is not there yet starts a fresh list; and a list whose bytes ARE read but
+   are no list (damaged) is SET ASIDE, never deleted: its bytes are copied beside it under a dated name (changes.set-aside-<time>.json),
+   and a new list begins carrying `earlier`, the copy's name and the time, which Changes says in one quiet line (changesSince's
+   `note`). Where the copy cannot be made, the list is left as it is and nothing is
+   written, as for a failed read, and the same Changes line says the list could not be read. `mutate` changes the list it is given
+   and returns false where there is nothing to write. A JOURNAL THAT CANNOT BE WRITTEN NEVER FAILS THE ACT IT RECORDS: the
+   draft is already written by then, and the list still finds the card against the last edition (changesSince). Returns
+   whether the list was written. */
+function changesEdit(home, mutate) {
+  const at = path.join(home, CHANGES_FILE);
+  const until = Date.now() + STALE_MS;
+  let aside = null; /* { raw, name }: the damaged bytes already copied by an earlier turn of this call */
+  for (let ceiling = 8; ; ceiling = Math.min(ceiling * 2, STALE_PAUSE_MAX_MS)) {
+    let j = null, was = null, damaged = false;
+    try {
+      let raw = null;
+      try { raw = readPatiently(() => fs.readFileSync(at)); } catch (e) { if (!e || e.code !== "ENOENT") throw e; }
+      if (raw) {
+        was = raw;
+        try {
+          j = JSON.parse(raw.toString("utf8").replace(/^\uFEFF/, ""));
+          if (!j || !Array.isArray(j.list)) damaged = true;
+        } catch (e) { if (e && e.code) throw e; damaged = true; }
+      } else j = freshChanges();
+    } catch { return false; } /* plant:esv-journal-read */
+    if (damaged) j = freshChanges();
+    if (mutate(j) === false) return false;
+    if (damaged) {
+      if (!(aside && aside.raw.equals(was))) {
+        const name = "changes.set-aside-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+        try { fs.copyFileSync(at, path.join(home, name), fs.constants.COPYFILE_EXCL); aside = { raw: was, name }; } /* plant:esv-journal-aside */
+        catch { return false; }
+      }
+      j.earlier = { file: aside.name, at: new Date().toISOString() };
+    }
+    try { writeWhole(at, json(j), was ? { was } : undefined); return true; } /* plant:esv-journal-was */
+    catch (e) {
+      if (!(e && e.stale) || Date.now() >= until) return false;
+      napSync(1 + Math.floor(Math.random() * ceiling));
+    }
+  }
+}
+/* The list written whole on purpose: a publish starts it again, whatever it held, so nothing of it is read (journalFrom). */
+const keepChanges = (home, j) => { try { writeWhole(path.join(home, CHANGES_FILE), json(j)); } catch { /* a journal never fails the act it records */ } };
 /* A CHANGE STILL STANDING is src/dated.mjs's `standing` since board 982, where a publish dates what it touched. */
 const changesCount = async (home) => {
   const F = await Engine.format();
@@ -2932,25 +3027,29 @@ function journal(home, did, before, after, F, at) {
   const facts = same(before.facts, after.facts) ? null : { was: copyOf(before.facts), now: copyOf(after.facts) };
   const other = otherMoved(before, after, same);
   if (!cards.length && !facts && !other) return;
-  const j = changesOf(home), last = j.list[j.list.length - 1], stamp = new Date().toISOString();
-  if (!did && !facts && !other && last && !last.did && !last.facts && !last.other && cards.length === 1 && last.cards.length === 1
-      && last.cards[0].id === cards[0].id && last.hash === before.hash && Date.parse(stamp) - Date.parse(last.at) < COALESCE_MS
-      && fieldsMoved(last.cards[0].was, last.cards[0].now, same).join() === fieldsMoved(cards[0].was, cards[0].now, same).join()) {
-    last.cards[0].now = cards[0].now; last.at = stamp; last.hash = after.hash;
-  } else {
-    j.n = (j.n | 0) + 1;
-    const entry = Object.assign({ n: j.n, at: stamp, cards, hash: after.hash }, facts ? { facts } : {}, other ? { other } : {}, did ? { did } : {});
-    /* A later edit makes the field diff refuse, saying the card has changed since. The draft as it
-       was before the rollback is what Changes puts back, including after that edit. */
-    if (did && did.kind === "rollback") entry.snap = copyOf(before);
-    j.list.push(entry);
-  }
-  keepChanges(home, j);
+  changesEdit(home, (j) => {
+    const last = j.list[j.list.length - 1], stamp = new Date().toISOString();
+    if (!did && !facts && !other && last && !last.did && !last.facts && !last.other && cards.length === 1 && last.cards.length === 1
+        && last.cards[0].id === cards[0].id && last.hash === before.hash && Date.parse(stamp) - Date.parse(last.at) < COALESCE_MS
+        && fieldsMoved(last.cards[0].was, last.cards[0].now, same).join() === fieldsMoved(cards[0].was, cards[0].now, same).join()) {
+      last.cards[0].now = cards[0].now; last.at = stamp; last.hash = after.hash;
+    } else {
+      j.n = (j.n | 0) + 1;
+      const entry = Object.assign({ n: j.n, at: stamp, cards, hash: after.hash }, facts ? { facts } : {}, other ? { other } : {}, did ? { did } : {});
+      /* A later edit makes the field diff refuse, saying the card has changed since. The draft as it
+         was before the rollback is what Changes puts back, including after that edit. */
+      if (did && did.kind === "rollback") entry.snap = copyOf(before);
+      j.list.push(entry);
+    }
+  });
 }
 /** The last change taken out of the list, when the undo bar has just put the draft back from it. */
 function unjournal(home, hash) {
-  const j = changesOf(home), last = j.list[j.list.length - 1];
-  if (last && last.hash === hash) { j.list.pop(); keepChanges(home, j); }
+  changesEdit(home, (j) => {
+    const last = j.list[j.list.length - 1];
+    if (!(last && last.hash === hash)) return false;
+    j.list.pop();
+  });
 }
 /** The list starts again from a new edition. */
 function journalFrom(home, rev) { keepChanges(home, { kind: "etiuda-studio-changes", n: 0, list: [], since: rev }); }
@@ -2992,7 +3091,21 @@ async function changesSince(dir) {
       other: otherMoved(keys.reduce((m, k) => { if (k in base) m[k] = base[k]; return m; }, {}),
         keys.reduce((m, k) => { if (k in draft) m[k] = draft[k]; return m; }, {}), same) });
   }
-  return { rev, next: rev + 1, published: found.project.published || null, list: list.slice().reverse(), n: j.n | 0 };
+  return { rev, next: rev + 1, published: found.project.published || null, list: list.slice().reverse(), n: j.n | 0, note: changesNote(home) };
+}
+/** WHAT THE CHANGES SCREEN SAYS ABOUT THE LIST ITSELF, once, quietly: null while all is well; `set-aside` where a damaged list was copied
+ *  aside and a new one begun (the copy's name and when), `unread` where the list on disk cannot be read and was left as it is, which is
+ *  also where a damaged one could not be copied aside (changesEdit). A publish starts the list again and the note goes with the old one. */
+function changesNote(home) {
+  const at = path.join(home, CHANGES_FILE);
+  let raw = null;
+  try { raw = readPatiently(() => fs.readFileSync(at)); }
+  catch (e) { return e && e.code === "ENOENT" ? null : { kind: "unread", file: at }; }
+  let j = null;
+  try { j = JSON.parse(raw.toString("utf8").replace(/^\uFEFF/, "")); } catch { return { kind: "unread", file: at }; }
+  if (!j || !Array.isArray(j.list)) return { kind: "unread", file: at };
+  const e = j.earlier;
+  return e && typeof e.file === "string" ? { kind: "set-aside", file: path.join(home, path.basename(e.file)), at: String(e.at || "") } : null;
 }
 
 /** One change undone on its own, or one place of a replace: refused where what it changed has changed since. */
@@ -3015,9 +3128,7 @@ async function undoChange(dir, n, spot) {
       return { undone: e.n };
     }, { journal: false });
     if (out.refused) return out;
-    const j = changesOf(home);
-    j.list = j.list.filter((x) => x.n < rawRoll.n);
-    keepChanges(home, j);
+    changesEdit(home, (j) => { j.list = j.list.filter((x) => x.n < rawRoll.n); });
     const found = projectAt(home);
     const back = readOrRefuse(path.join(home, found.draftName));
     return Object.assign(out, { draft: back, changes: await changesCount(home),
@@ -3071,18 +3182,20 @@ async function undoChange(dir, n, spot) {
     return { undone: e.n };
   }, { journal: false });
   if (out.refused) return out;
-  const j = changesOf(home), k = j.list.findIndex(x => x.n === e.n);
-  if (k >= 0 && one) {
-    const kept = j.list[k], s = kept.did.spots, to = String(kept.did.to);
-    s[+spot].undone = true;
-    s.forEach((x) => { if (x !== s[+spot] && !x.undone && x.id === one.id && x.field === one.field && x.lang === one.lang && x.at > one.at)
-      x.at += String(one.was).length - to.length; });
-    const c = one.id ? kept.cards.find(x => x.id === one.id) : null;
-    if (c) c.now = copyOf(after);
-    if (!one.id && kept.facts) kept.facts.now = after;
-    kept.hash = out.hash;
-  } else if (k >= 0) j.list.splice(k, 1);
-  if (k >= 0) keepChanges(home, j);
+  changesEdit(home, (j) => {
+    const k = j.list.findIndex(x => x.n === e.n);
+    if (k < 0) return false;
+    if (one) {
+      const kept = j.list[k], s = kept.did.spots, to = String(kept.did.to);
+      s[+spot].undone = true;
+      s.forEach((x) => { if (x !== s[+spot] && !x.undone && x.id === one.id && x.field === one.field && x.lang === one.lang && x.at > one.at)
+        x.at += String(one.was).length - to.length; });
+      const c = one.id ? kept.cards.find(x => x.id === one.id) : null;
+      if (c) c.now = copyOf(after);
+      if (!one.id && kept.facts) kept.facts.now = after;
+      kept.hash = out.hash;
+    } else j.list.splice(k, 1);
+  });
   const found = projectAt(home);
   return Object.assign(out, { draft: readOrRefuse(path.join(home, found.draftName)), changes: await changesCount(home),
     likely: likelyAll(readOrRefuse(path.join(home, found.draftName)), found.project.notPromises) });
@@ -3733,6 +3846,35 @@ async function upgradeLand(root, file, name, o) {
     edition: u.v2.date || "", draft: DRAFT_FILE, folder: null,
     fileNameFrom: o && typeof o.fileNameFrom === "string" ? o.fileNameFrom : path.basename(u.at) }, shown, came));
   return Object.assign(await openProject(dir), { upgrade: facts });
+}
+
+/* THE SAMPLE CATALOG IS AN ORDINARY CATALOG, LANDED ONCE. Studio holds no sample button: on its first start the pinned
+   engine's sample file comes in through upgradeLand, the road any catalog file takes, into Studio's own folder of catalogs, and
+   from then on it is a catalog like any other, to change, rename, publish or remove. It lands only where nothing stands: a folder
+   that is not there yet, or one with nothing in it. A folder holding a catalog or any other file is left as it is, and the shell
+   never asks for a folder the person chose (shell/main.js, seedSampleOnce, which also keeps the flag that stops a removed copy
+   being made again). It lands WHOLE OR NOT AT ALL: it is made in a folder beside where it will stand and moved into place at the
+   end, so a failure half way leaves no catalog behind, and the answer says where it landed. The folder's name is the catalog's name
+   in the list, in the language of the interface (words: placeholders). */
+const SAMPLE_NAMES = { en: "Sample catalog", pl: "Przykładowy katalog" };
+async function seedSample(root, lang) {
+  let held = null;
+  try { held = fs.readdirSync(root); } catch (e) { if (!e || e.code !== "ENOENT") throw e; }
+  /* Studio's own hold file (a synced or shared folder has one, root-hold.cjs) is not another file: Documents on a synced drive is Studio's folder all the same. */
+  if (held && held.some((n) => n !== HOLD_FILE)) return { seeded: false, why: "not-empty" }; /* plant:seed-not-empty */
+  const file = Engine.sampleCatalog();
+  if (!fs.existsSync(file)) return { seeded: false, why: "no-file" };
+  fs.mkdirSync(root, { recursive: true });
+  const stage = fs.mkdtempSync(path.join(root, ".seeding-"));
+  try {
+    const landed = await upgradeLand(stage, file, SAMPLE_NAMES[lang] || SAMPLE_NAMES.en); /* plant:seed-road */
+    const to = path.join(root, path.basename(landed.dir));
+    renamePatiently(landed.dir, to);
+    return { seeded: true, dir: to };
+  } finally {
+    try { fs.rmSync(stage, { recursive: true, force: true }); } /* plant:seed-clean */
+    catch { /* the staging folder is empty or goes with the next start's look */ }
+  }
 }
 
 /* ---- quick facts ------------------------------------------------------------------------------
@@ -6723,7 +6865,7 @@ async function modelDraftAccept(dir, id, edit) {
   return Object.assign({}, out, { accepted: d.id, edited, drafts: Drafts.draftsRead(home) });
 }
 
-export { listProjects, openProject, newProject, discardUntouched, saveCard, setPublishFolder, bringKind, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, rootFor,
+export { listProjects, openProject, newProject, discardUntouched, saveCard, setPublishFolder, bringKind, seedSample, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, rootFor,
          keptTabs, openTabs, signingKey, defaultKeyFile, defaultLicenceFile,
          publishPlan, publishProject, countsOf, findings, importPlan, importLand, writePaste, landCatalog,
          setStatsSpan, statsFor, exportStatsBook,

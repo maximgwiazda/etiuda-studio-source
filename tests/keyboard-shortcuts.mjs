@@ -450,12 +450,9 @@ async function run() {
   // Rebind Places to Ctrl+Down
   uiBox.StudioKeys.scTake("places", 1, { code: "ArrowDown", key: "ArrowDown", ctrl: 1, alt: 0, shift: 0, meta: 0 });
   uiPage.paint();
-  /* MOVED: the band's places button left with the canvas, and its key is on the Overview tab's title. Was: "Places tooltip
-     reflects rebound Places chord Ctrl+Down", read on #btnPlaces. */
-  const tabsHtml = (uiDoc.querySelector("#tabs") || {})._html || "";
-  const ovTitle = (tabsHtml.match(/<span[^>]*data-act="to-projects"[^>]*title="([^"]*)"/) || [])[1] || "";
-  check(ovTitle.indexOf("Ctrl+Down") >= 0 && ovTitle.indexOf("Ctrl+Up") < 0,
-    "ks16f the Overview tab's title reflects the rebound Places chord Ctrl+Down, and no longer says Ctrl+Up: " + JSON.stringify(ovTitle));
+  const placesBtn = uiDoc.querySelector("#btnPlaces");
+  check(placesBtn && (placesBtn.title || placesBtn.getAttribute("title") || "").indexOf("Ctrl+Down") >= 0,
+    "ks16f Places tooltip reflects rebound Places chord Ctrl+Down");
 
   if (!process.argv.includes("--keep")) {
     dropScratch(SCRATCH);

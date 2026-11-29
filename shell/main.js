@@ -1049,7 +1049,7 @@ const CLOSED_STOPPED = new Set([
   "studio:open", "studio:new", "studio:discard-untouched", "studio:row-facts", "studio:project-remove", "studio:reveal", "studio:show",
   /* Importing. */
   "studio:import-pick", "studio:bring-pick", "studio:import-dropped", "studio:import-paste", "studio:import-plan", "studio:import-land",
-  "studio:v1-pick", "studio:sample-pick", "studio:v1-plan", "studio:v1-land",
+  "studio:v1-pick", "studio:v1-plan", "studio:v1-land",
   "studio:sheet-plan", "studio:sheet-land",
   /* Editing a draft. */
   "studio:save-card", "studio:tag-add", "studio:tag-rename", "studio:tag-save", "studio:tag-move", "studio:tag-delete",
@@ -2612,8 +2612,26 @@ async function tabsNow() {
   catch { return { open: [], away: [], on: "" }; }
 }
 
+/* THE SAMPLE CATALOG, ONCE. The first list a Studio answers lands the pinned engine's sample catalog into an empty catalogs
+   folder as an ordinary catalog (src/studio.mjs seedSample), and `sampleSeeded` in the store is kept once it has landed, or once the
+   folder is found to hold something already (a Studio past its first start), or the person chose their own folder, so a copy the
+   person removed is never made again; a landing that failed is not kept, and the next look tries again. A harness's own folder
+   (STUDIO_PROJECTS) is left alone unless STUDIO_TEST_SEED says to try, so the legs that count a fresh folder's catalogs still see none. */
+async function seedSampleOnce() {
+  const was = readStore();
+  if (was.sampleSeeded) return; /* plant:seed-flag */
+  const keep = () => { const s = readStore(); s.sampleSeeded = true; writeStore(s); };
+  /* A FOLDER THE PERSON CHOSE IS NEVER SEEDED: only Studio's own, the default under Documents, which the store names no other for. */
+  if (typeof was.root === "string" && was.root) { keep(); return; } /* plant:seed-chosen */
+  if (testOnly("STUDIO_PROJECTS") && !testOnly("STUDIO_TEST_SEED")) return;
+  let r = null;
+  try { r = await thread.call("seedSample", projectsRoot(), recoveryLang()); } catch { return; } /* not landed, so not kept: the next look tries again */
+  if (r && (r.seeded || r.why === "not-empty")) keep(); /* landed, or already past its first start: either way never again */
+}
+
 answer("studio:projects", async () => guard(async () => {
   holdCheck(projectsRoot(), true);
+  await seedSampleOnce();
   return thread.call("listProjects", projectsRoot(), { userData: app.getPath("userData") });
 }));
 
@@ -2677,17 +2695,15 @@ answer("studio:discard-untouched", async (e, dir) => guard(async () => {
   return thread.call("discardUntouched", home);
 }));
 
-/* Draft and Checks for one Library row, after the table is on screen, and the same read for the Overview's cards. Only a catalog
-   Studio lists is read. A row that names anything else is answered with nothing to fill, as a stray row was, and the path is not
-   read. `findings` is the part of Checks that waits in the Review (its errors and warnings), which the Overview says by that name. */
+/* Draft and Checks for one Library row, after the table is on screen. Only a catalog Studio lists is read.
+   A row that names anything else is answered with nothing to fill, as a stray row was, and the path is not read. */
 answer("studio:row-facts", async (e, dir) => guard(async () => {
   const home = projectPlace(dir);
-  if (!home) return { changes: null, checks: null, findings: null };
+  if (!home) return { changes: null, checks: null };
   const changes = await thread.call("changesCount", home);
   const lint = await thread.call("lintProject", home);
-  const findings = (lint.errors | 0) + (lint.warnings | 0);
-  const checks = findings + (lint.awaiting | 0) + (lint.suggestions | 0);
-  return { changes, checks, findings };
+  const checks = (lint.errors | 0) + (lint.warnings | 0) + (lint.awaiting | 0) + (lint.suggestions | 0);
+  return { changes, checks };
 }));
 
 /* THE IMPORT WIZARD'S THREE VERBS. Pick a file, plan what would happen, land it. The plan is a
@@ -3644,7 +3660,6 @@ answer("studio:policy-copy", async (e, dir) => guard(async () => {
 const limitSkipped = new Map();     // team id -> sentence, until the Desks screen has said it
 const limitSkippedSaid = new Set(); // team ids already told, so a later look says nothing
 const LIMIT_SKIPPED_SENTENCE = "A teammate is waiting to join, but this Studio already has 30, open invitations included. Its request waits until a place frees.";
-const engineLib = lazy("engine.mjs");
 /* THE WATCH (board 885, S2): every team this Studio leads with a folder, on the window's focus and every five minutes
    (src/team-watch.mjs WATCH_MS), and at once when the live desks watch reports a join.json, so a request is seen, and let
    in where it may be, while no screen is open. A folder whose
@@ -7232,11 +7247,6 @@ answer("studio:v1-pick", async (e, title, kind) => guard(async () => {
   return { file: chosen.keep("v1", (r.canceled || !r.filePaths.length) ? null : r.filePaths[0]) };
 }));
 
-answer("studio:sample-pick", async () => guard(async () => {
-  const E = await engineLib();
-  return { file: chosen.keep("v1", E.sampleCatalog()) };
-}));
-
 answer("studio:v1-plan", async (e, file) => !chosen.took("v1", file)
   ? unchosen("studio:v1-plan", file) : guard(async () => {
   holdCheck(projectsRoot());
@@ -7994,7 +8004,7 @@ const SHELL_TRAY_WORDS = {
     trayNotesOff: "Notifications: off",
     trayRecent: "Recent catalogs",
     trayNewCatalog: "New catalog",
-    trayOpenFolder: "Open a folder",
+    trayOpenFolder: "Change catalogs folder",
     trayLibrary: "Library",
     trayKeepsRunning: "Etiuda Studio keeps running in the tray",
     trayKeepsBody: "Proposals and requests to join still arrive. The tray icon quits it, and Settings, under General, changes this.",
@@ -8014,7 +8024,7 @@ const SHELL_TRAY_WORDS = {
     trayNotesOff: "Powiadomienia: wył.",
     trayRecent: "Ostatnie katalogi",
     trayNewCatalog: "Nowy katalog",
-    trayOpenFolder: "Otwórz folder",
+    trayOpenFolder: "Zmień folder katalogów",
     trayLibrary: "Biblioteka",
     trayKeepsRunning: "Etiuda Studio działa dalej w zasobniku",
     trayKeepsBody: "Propozycje i prośby o dołączenie wciąż docierają. Program zamyka się z ikony w zasobniku, a to zachowanie zmienia się w Ustawieniach, w części Ogólne.",

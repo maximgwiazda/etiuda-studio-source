@@ -408,14 +408,14 @@ async function main(argv) {
   await fourth.press("to-project", moved.dir);
   const mainHtml = fourth.home.node("#main").innerHTML;
   const enSaid = "To open Moved project, Studio needs its folder, which is no longer at " + moved.dir
-    + " or is on a drive not connected now. Once the drive is connected, the catalog opens here again; a folder moved elsewhere opens with Open a folder as a catalog of its own, and this one can then be closed with Close catalog.";
+    + " or is on a drive not connected now. Once the drive is connected, the catalog opens here again. If the folder was moved, choose where it is now with Change catalogs folder: the catalog opens from there, and Studio keeps its catalogs there from then on. A catalog that is gone for good can be closed with Close catalog.";
   check(fourth.P.S.screen === "unopened" && fourth.P.S.open === null
         && fourth.P.S.unopened && fourth.P.S.unopened.dir === moved.dir && fourth.P.S.unopened.name === "Moved project"
-        && mainHtml.indexOf(enSaid) >= 0 && !/Alpha project|Card A one|Parcels leave/.test(mainHtml)
+        && mainHtml.indexOf(enSaid.replace(/'/g, "&#39;")) >= 0 && !/Alpha project|Card A one|Parcels leave/.test(mainHtml)
         && fourth.home.node("#chrome").innerHTML === "" && fourth.home.node("#rail").innerHTML === ""
-        && mainHtml.indexOf('data-act="pick-root"') >= 0,
+        && mainHtml.indexOf('data-act="pick-root"') >= 0 && />Change catalogs folder…</.test(mainHtml.replace(/<svg[^]*?<\/svg>/g, "")),
     "ot5i open the tab of a moved project: leaves no other project's content under its name, its tab says what is wrong"
-    + " and how to find the folder, with Open a folder offered and chrome and rail cleared (board 949 W6; red where the previous project stays on screen)");
+    + " and how to find the folder, with Change catalogs folder… offered (it was Open a folder) and chrome and rail cleared (board 949 W6; red where the previous project stays on screen)");
 
   /* j: and on a Polish desk opening the tab of a moved project says it in Polish, the copywriter's sentence, with no English left (board 949 W6) */
   const plMoved = pageOver(root, "pl");
@@ -424,9 +424,9 @@ async function main(argv) {
   await plMoved.press("to-project", moved.dir);
   const plHtml = plMoved.home.node("#main").innerHTML;
   const plSaid = "Aby otworzyć katalog Moved project, Studio potrzebuje jego folderu, a nie ma go już w miejscu " + moved.dir
-    + " albo leży on na dysku, który nie jest teraz podłączony. Gdy dysk zostanie podłączony, katalog znów się tu otworzy; folder przeniesiony gdzie indziej otworzy się przez Otwórz folder jako osobny katalog, a ten można wtedy zamknąć przyciskiem Zamknij katalog.";
+    + " albo leży on na dysku, który nie jest teraz podłączony. Gdy dysk zostanie podłączony, katalog znów się tu otworzy. Jeśli folder przeniesiono, wskaż przyciskiem Zmień folder katalogów, gdzie jest teraz: katalog otworzy się stamtąd, a Studio będzie odtąd tam trzymać swoje katalogi. Katalog, którego już nie ma, można zamknąć przyciskiem Zamknij katalog.";
   check(plMoved.P.S.screen === "unopened" && plMoved.P.S.open === null && plHtml.indexOf(plSaid) >= 0
-        && !/To open|needs its folder|Open a folder|Alpha project/.test(plHtml),
+        && !/To open|needs its folder|Open a folder|Alpha project/.test(plHtml) && plHtml.indexOf("Zmień folder katalogów…") >= 0,
     "ot5j and on a Polish desk opening the tab of a moved project says it in Polish, the copywriter's sentence, with no English left (board 949 W6)");
   fs.renameSync(awayMoved, moved.dir);
 

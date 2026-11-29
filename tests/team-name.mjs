@@ -280,9 +280,6 @@ await leg("tn6", async () => {
   const named = await homeTeam([teamRow("Customer care")]), unnamed = await homeTeam([teamRow("")]);
   out.named = textOf(named.main()).indexOf("Customer care") >= 0;
   out.fallback = textOf(unnamed.main()).indexOf("Lantern") >= 0 && textOf(unnamed.main()).indexOf("Customer care") < 0;
-  /* The canvas (2026-11-29) draws the teams beside the catalogs and, with no catalog at all, only the start block, so the Overview is
-     read with one catalog on no team; the team's card then names the team. Was: read with no catalog, the map naming the team. */
-  named.P.S.projects = [{ dir: "C:/Projects/Buoys", id: "c-buoys", name: "Buoys", counts: { cards: 1 }, rev: 0 }];
   named.P.S.home = "overview"; named.P.paintProjects();
   out.overview = textOf(named.main()).indexOf("Customer care") >= 0;
   const fresh = await homeTeam([]);

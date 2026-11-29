@@ -4,28 +4,15 @@
  *
  * Headless Chrome on ui/index.html and ui/app.js.
  * What the eye sees (computed styles and dimensions):
- *   c4 on the Overview, the title, the lede, the head's count and totals and the shelf's heading each stand on an opaque ground of
- *      #main's own colour, the words' own hug where the dots give way only where the words are; and on every other screen that sits
- *      on #main's dot field, its title and lede do the same (MOVED with the canvas. Was: "on the Overview, the title, the lede, every
- *      section heading and the line at the right of "Connections" each stand on an opaque ground of #main's own colour ...")
- *   c5 at 900, 1100, 1280, 1341, 1700 and 2000 (the canvas's breakpoints and the old widths), neither the Overview's scrolling box
- *      nor the document scrolls sideways (scrollWidth no more than clientWidth plus 1) (MOVED with the canvas. Was: "at 900, 1280
- *      and 2000, the Overview shows no horizontal scrollbar (its scrolling box has scrollWidth no more than clientWidth plus 1)")
- *   c6 on Settings and Maintenance no word inside a card wears the page ground
- *   c9 on the Team screen, Enter on the second team tab keeps the hand on it (MOVED: the team tabs left the Overview with the
- *      Connections map and stand on the Team screen. Was: "Enter on the second team tab keeps the hand on it", on the Overview)
- *   c10 on the Team screen, a team tab's focus ring is clipped by no box around it (MOVED as c9. Was: "a team tab's focus ring is
- *      clipped by no box around it", on the Overview)
- *
- * RETIRED with the Connections map, which the canvas took the place of; each check's code is kept below, not run:
- *   c1 "at window widths 2000 and 1280, the Connections map draws no ground of its own"
- *   c2 "every place on the map has an opaque background (alpha 1) of the panel's ground colour; each ghost place keeps a dashed border"
- *   c3 "the invitation is a card: opaque panel ground, a 1 px border, radius 12 px, padding 16px 18px" (the map's invitation)
- *   c7 "at 900 the invitation stands under the map, its left edge on This Studio's, over no place; at 2000 it stands beside the map"
- *   c8 "in Polish, a team's map: every place holds its words whole, inside the map, apart from its neighbours"
- *   c11 "a team of seventeen: the chip naming the rest ends on the right edge of the map's last column, under the teammates"
- * Their successors on the canvas are other claims (a team's card names sixteen desks and stands the rest as dots; the dashed card
- * offers Make a team), held in tests/team-overview.mjs and tests/overview-canvas.mjs.
+ *   c1 at window widths 2000 and 1280, the Connections map draws no ground of its own: every box between the map's places and #main has a computed background-image of none, a background-color with alpha 0, no border and no box-shadow
+ *   c2 every place on the map has an opaque background (alpha 1) of the panel's ground colour; each ghost place keeps a dashed border
+ *   c3 the invitation is a card: opaque panel ground, a 1 px border, radius 12 px, padding 16px 18px
+ *   c4 on the Overview, the title, the lede, every section heading and the line at the right of "Connections" each stand on an opaque ground of #main's own colour, the words' own hug where the dots give way only where the words are; and on every other screen that sits on #main's dot field, its title and lede do the same
+ *   c5 at 900, 1280 and 2000, the Overview shows no horizontal scrollbar (its scrolling box has scrollWidth no more than clientWidth plus 1)
+ *   c8 in Polish, a team's map: every place holds its words whole, inside the map, apart from its neighbours (the designer, 2026-11-11)
+ *   c9 Enter on the second team tab keeps the hand on it
+ *   c10 a team tab's focus ring is clipped by no box around it
+ *   c11 a team of seventeen: the chip naming the rest ends on the right edge of the map's last column, under the teammates
  *
  * Node only, headless Chrome via puppeteer-core, no Electron window.
  */
@@ -87,24 +74,13 @@ async function settleGrounds(page, selectors) {
     });
   }, { timeout: 3000, polling: 50 }, selectors).catch(() => {});
 }
-/* c4's words on the Overview since the canvas: the head's title and lede, its count and totals at the right, and the shelf's
-   heading (the one catalog of the stub is closed and on no team, so it stands on the shelf). */
-const OV_WORDS = [
-  ["h1", ".pad.projects .ov-title > h1"],
-  ["lede", ".pad.projects .ov-title > .lede"],
-  ["sum", ".pad.projects .ov-sum"],
-  ["shelfSec", ".pad.projects .sec.ovs > span"],
-  ["shelfNote", ".pad.projects .sec.ovs > small"],
-];
 async function inspectOverviewAt(browser, width) {
   const page = await browser.newPage();
   await page.setViewport({ width, height: 900 });
   await page.evaluateOnNewDocument(() => {
     window.STUDIO = {
       host: async () => ({ version: "0.1.0" }),
-      /* the listing's own shape, so the catalog is listed and the canvas, its head's totals and the shelf are drawn (a bare array
-         lists nothing, and the Overview showed only its start block) */
-      projects: async () => ({ root: "C:/projects", sample: "", projects: [
+      projects: async () => [
         {
           id: "p1",
           name: "Project One",
@@ -112,7 +88,7 @@ async function inspectOverviewAt(browser, width) {
           counts: { cards: 10 },
           rev: 1,
         },
-      ] }),
+      ],
       onMaximized: () => {},
       onTrayGo: () => {},
       onOpenDir: () => {},
@@ -126,9 +102,9 @@ async function inspectOverviewAt(browser, width) {
   const url = "file:///" + HTML_FILE.replace(/\\/g, "/");
   await page.goto(url, { waitUntil: "load" });
   await page.waitForSelector("#main .projects", { timeout: 5000 });
-  await settleGrounds(page, OV_WORDS.map((x) => x[1]));
+  await settleGrounds(page, [".pad.projects > h1", ".pad.projects > .lede", ".pad.projects .famh .sec", ".pad.projects .famh > *:not(.sec)", ".pad.projects > .sec"]);
 
-  const data = await page.evaluate((words) => {
+  const data = await page.evaluate(() => {
     function parseAlpha(c) {
       if (!c || c === "transparent") return 0;
       let m = c.match(/rgba?\s*\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+(?:\s*,\s*([\d.]+))?\s*\)/);
@@ -143,10 +119,8 @@ async function inspectOverviewAt(browser, width) {
     const mainBg = mainCs.backgroundColor;
     const scrollWidth = main.scrollWidth;
     const clientWidth = main.clientWidth;
-    const doc = document.scrollingElement || document.documentElement;
-    const docScroll = { scrollWidth: doc.scrollWidth, clientWidth: doc.clientWidth };
 
-    // Feeds only the retired c1, c2, c3 and c7: the map's places and invitation, which the canvas does not draw.
+    // Check intermediate boxes between map places and #main
     const places = Array.from(document.querySelectorAll(".pad.projects .fam .dm-fold, .pad.projects .fam .dm-desk"));
     const ancestorBoxes = new Set();
     for (const pl of places) {
@@ -225,8 +199,20 @@ async function inspectOverviewAt(browser, width) {
       paddingLeft: famgoCs.paddingLeft,
     } : null;
 
-    // Check text grounds on Overview (c4, moved with the canvas: the head and the shelf's heading; .famh went with the map)
-    const textElements = words.map(([name, sel]) => ({ name, el: document.querySelector(sel) })).filter(x => x.el).map(x => {
+    // Check text grounds on Overview
+    const h1 = document.querySelector(".pad.projects > h1");
+    const lede = document.querySelector(".pad.projects > .lede");
+    const famhSec = document.querySelector(".pad.projects .famh .sec");
+    const famhRight = document.querySelector(".pad.projects .famh > *:not(.sec)");
+    const tableSec = document.querySelector(".pad.projects > .sec");
+
+    const textElements = [
+      { name: "h1", el: h1 },
+      { name: "lede", el: lede },
+      { name: "famhSec", el: famhSec },
+      { name: "famhRight", el: famhRight },
+      { name: "tableSec", el: tableSec },
+    ].filter(x => x.el).map(x => {
       /* The words stand on the page's ground through their hug, as wide as the words and no wider (tests/dots-hug.mjs holds the hug). */
       const cs = getComputedStyle(x.el.querySelector(".dg-hug") || x.el);
       return {
@@ -250,7 +236,6 @@ async function inspectOverviewAt(browser, width) {
       panelLayout,
       scrollWidth,
       clientWidth,
-      docScroll,
       mainBg,
       panelBg,
       intermediateBoxes,
@@ -259,7 +244,7 @@ async function inspectOverviewAt(browser, width) {
       famgoInfo,
       textElements,
     };
-  }, OV_WORDS);
+  });
 
   await page.close();
   return data;
@@ -294,7 +279,7 @@ async function openPolish(browser, width, teams) {
   }, MAP_CATALOGS, teams);
   await page.goto("file:///" + HTML_FILE.replace(/\\/g, "/"), { waitUntil: "load" });
   await page.waitForSelector("#main .projects", { timeout: 5000 });
-  /* (the retired c8 and c11 waited here for the map's places, "#main .fam .dm-desk") */
+  await page.waitForFunction((n) => document.querySelectorAll("#main .fam .dm-desk").length >= n, { timeout: 5000 }, teams.length ? 1 : 2);
   await page.waitForFunction(() => !document.querySelector(".e-launch-veil"), { timeout: 8000 }).catch(() => {});
   await new Promise((r) => setTimeout(r, 150));
   return page;
@@ -371,14 +356,11 @@ async function inspectMoreChip(browser) {
   return out;
 }
 
-/* c9 and c10, moved: the team tabs stand on the Team screen (home "team", teamsTabsHtml with team-strip) since the canvas took the
-   Overview; the rail's Team row is pressed through the control. The two teams are the map's two, on the relay. */
 async function inspectTeamTabs(browser) {
-  const page = await openPolish(browser, 1280, [TEAM_ONE, TEAM_SIX].map((t) => Object.assign({}, t, { connection: "relay", folder: undefined })));
+  const page = await openPolish(browser, 1280, [TEAM_ONE, TEAM_SIX]);
   const cdp = await (page.createCDPSession ? page.createCDPSession() : page.target().createCDPSession());
   await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true });
-  await page.evaluate(() => { const a = document.querySelector('#rail [data-act="home"][data-v="team"]'); if (a) a.click(); });
-  await page.waitForSelector('#main .desks-screen .teams [data-act="team-tab"]', { timeout: 5000 });
+  await page.waitForSelector('#main .teams [data-act="team-tab"]', { timeout: 5000 });
   /* The hand comes from the keys: Tab from the control before the tabs, as a keyboard user arrives. */
   await page.evaluate(() => { const t = document.querySelector('#main .teams [data-act="team-tab"][data-i="1"]'); t.focus(); });
   await page.keyboard.press("Enter");
@@ -512,12 +494,11 @@ async function main() {
   });
 
   try {
-    const at = {};
-    for (const w of [900, 1100, 1280, 1341, 1700, 2000]) at[w] = await inspectOverviewAt(browser, w);
-    const at2000 = at[2000], at1280 = at[1280], at900 = at[900];
+    const at2000 = await inspectOverviewAt(browser, 2000);
+    const at1280 = await inspectOverviewAt(browser, 1280);
+    const at900 = await inspectOverviewAt(browser, 900);
     const otherScreens = await inspectOtherScreens(browser);
 
-    /* RETIRED with the Connections map (the canvas took its place); kept, not run:
     // c1 at window widths 2000 and 1280, the Connections map draws no ground of its own: every box between the map's places and #main has a computed background-image of none, a background-color with alpha 0, no border and no box-shadow
     const c1_2000_ok = at2000.intermediateBoxes.length > 0 && at2000.intermediateBoxes.every(b => b.bgImg === "none" && b.alpha === 0 && !b.hasBorder && !b.hasShadow);
     const c1_1280_ok = at1280.intermediateBoxes.length > 0 && at1280.intermediateBoxes.every(b => b.bgImg === "none" && b.alpha === 0 && !b.hasBorder && !b.hasShadow);
@@ -539,36 +520,38 @@ async function main() {
       parseInt(f.borderRadius, 10) === 12 &&
       f.paddingTop === "16px" && f.paddingBottom === "16px" &&
       f.paddingLeft === "18px" && f.paddingRight === "18px";
-    check(c3_ok, "c3 the invitation is a card: opaque panel ground, a 1 px border, radius 12 px, padding 16px 18px", f);
+    check(c3_ok,
+      "c3 the invitation is a card: opaque panel ground, a 1 px border, radius 12 px, padding 16px 18px",
+      f);
+
+    // c4 on the Overview, the title, the lede, every section heading and the line at the right of "Connections" each stand on an opaque ground of #main's own colour, the words' own hug where the dots give way only where the words are; and on every other screen that sits on #main's dot field, its title and lede do the same
+    const c4_ov_ok = at1280.textElements.length >= 4 && at1280.textElements.every(t => t.alpha === 1 && t.matchesMainBg);
+    const c4_set_ok = !!otherScreens.settingsInfo.h2?.matches && !!otherScreens.settingsInfo.lede?.matches && !!otherScreens.settingsInfo.crumb?.matches && !!otherScreens.settingsInfo.groupHead?.matches;
+    const c4_maint_ok = !!otherScreens.maintInfo.h1?.matches && !!otherScreens.maintInfo.lede?.matches;
+    check(c4_ov_ok && c4_set_ok && c4_maint_ok,
+      "c4 on the Overview, the title, the lede, every section heading and the line at the right of \"Connections\" each stand on an opaque ground of #main's own colour, the words' own hug where the dots give way only where the words are; and on every other screen that sits on #main's dot field, its title and lede do the same",
+      { overview: at1280.textElements, settings: otherScreens.settingsInfo, maintenance: otherScreens.maintInfo });
 
     // c7 at 900 the invitation stands under the map at This Studio's left edge and over no place; at 2000 beside the map
     const p9 = at900.panelLayout, p20 = at2000.panelLayout;
     check(!!p9 && !!p20 && p9.overlaps === 0 && p9.under && p9.leftOnStudio && p20.overlaps === 0 && p20.beside,
       "c7 at 900 the invitation stands under the map, its left edge on This Studio's, over no place; at 2000 it stands beside the map", { at900: p9, at2000: p20 });
-    */
-    void at2000; void at900;
-
-    // c4 (moved with the canvas) on the Overview, the head's title, lede, count and totals and the shelf's heading each stand on an opaque ground of #main's own colour; and on every other screen that sits on #main's dot field, its title and lede do the same
-    const c4_ov_ok = at1280.textElements.length === OV_WORDS.length && at1280.textElements.every(t => t.alpha === 1 && t.matchesMainBg);
-    const c4_set_ok = !!otherScreens.settingsInfo.h2?.matches && !!otherScreens.settingsInfo.lede?.matches && !!otherScreens.settingsInfo.crumb?.matches && !!otherScreens.settingsInfo.groupHead?.matches;
-    const c4_maint_ok = !!otherScreens.maintInfo.h1?.matches && !!otherScreens.maintInfo.lede?.matches;
-    check(c4_ov_ok && c4_set_ok && c4_maint_ok,
-      "c4 on the Overview, the title, the lede, the head's count and totals and the shelf's heading each stand on an opaque ground of #main's own colour, the words' own hug where the dots give way only where the words are; and on every other screen that sits on #main's dot field, its title and lede do the same (MOVED. Was: every section heading and the line at the right of Connections)",
-      { overview: at1280.textElements, settings: otherScreens.settingsInfo, maintenance: otherScreens.maintInfo });
 
     // c6 no word inside a card of its own ground wears the page ground, on Settings and Maintenance
     const worn6 = [].concat(otherScreens.settingsInfo.worn || [], otherScreens.maintInfo.worn || []);
     check(worn6.length === 0, "c6 on Settings and Maintenance no word inside a card wears the page ground", worn6.slice(0, 8));
 
-    // c5 (moved with the canvas) at the canvas's breakpoints and the old widths, neither #main nor the document scrolls sideways
-    const c5 = Object.entries(at).map(([w, d]) => ({ w: +w, main: [d.scrollWidth, d.clientWidth], doc: [d.docScroll.scrollWidth, d.docScroll.clientWidth],
-      ok: d.scrollWidth <= d.clientWidth + 1 && d.docScroll.scrollWidth <= d.docScroll.clientWidth + 1 }));
-    check(c5.length === 6 && c5.every((x) => x.ok),
-      "c5 at 900, 1100, 1280, 1341, 1700 and 2000, neither the Overview's scrolling box nor the document scrolls sideways (scrollWidth no more than clientWidth plus 1) (MOVED. Was: at 900, 1280 and 2000, the Overview shows no horizontal scrollbar)",
-      c5);
+    // c5 at 900, 1280 and 2000, the Overview shows no horizontal scrollbar (its scrolling box has scrollWidth no more than clientWidth plus 1)
+    const c5_900_ok = at900.scrollWidth <= at900.clientWidth + 1;
+    const c5_1280_ok = at1280.scrollWidth <= at1280.clientWidth + 1;
+    const c5_2000_ok = at2000.scrollWidth <= at2000.clientWidth + 1;
+    check(c5_900_ok && c5_1280_ok && c5_2000_ok,
+      "c5 at 900, 1280 and 2000, the Overview shows no horizontal scrollbar (its scrolling box has scrollWidth no more than clientWidth plus 1)",
+      { at900: { scrollWidth: at900.scrollWidth, clientWidth: at900.clientWidth },
+        at1280: { scrollWidth: at1280.scrollWidth, clientWidth: at1280.clientWidth },
+        at2000: { scrollWidth: at2000.scrollWidth, clientWidth: at2000.clientWidth } });
 
-    /* RETIRED with the Connections map; kept, not run:
-    // c8 (the designer, 2026-11-11: "a node is as wide as its words and nodes stand apart as in the unconnected map").
+    /* c8 (the designer, 2026-11-11: "a node is as wide as its words and nodes stand apart as in the unconnected map"). */
     const maps = await inspectTeamMaps(browser);
     const noneGap = (w) => Math.min(...maps.none[w].stageGaps);
     const c8bad = maps.maps.filter((m) => m.cut.length || m.outside || m.overlap || m.tight.length || m.scroll > 1
@@ -576,28 +559,24 @@ async function main() {
     check(maps.maps.length === 6 && !c8bad.length,
       "c8 in Polish at 900, 1280 and 2000, for a team of one teammate and one of six, every place on the map holds its words whole, stays inside the map, overlaps no other and stands at least 32 px from its neighbour in a row; the one-teammate team's stages stand as far apart as the unconnected map's at the same width",
       { noneGaps: Object.fromEntries(Object.entries(maps.none).map(([w, n]) => [w, n.stageGaps])), bad: c8bad.length ? c8bad : undefined, maps: maps.maps.map((m) => ({ name: m.name, w: m.w, gaps: m.stageGaps, cut: m.cut.length })) });
-    */
 
-    /* c9 and c10 (the test architect's keyboard pass, 2026-11-11, items 9 and 10), moved to the Team screen with the tabs. */
+    /* c9 and c10 (the test architect's keyboard pass, 2026-11-11, items 9 and 10). */
     const tabs = await inspectTeamTabs(browser);
     check(tabs.after.act === "team-tab" && tabs.after.focused === "1" && tabs.after.on === "1",
-      "c9 on the Team screen, Enter on the second team tab switches to it and the hand stays on that tab (MOVED from the Overview, whose tabs went with the map)", tabs.after);
+      "c9 Enter on the second team tab switches to it and the hand stays on that tab", tabs.after);
     check(tabs.rings.length === 2 && tabs.rings.every((r) => r.visible && !r.clipped.length) && tabs.rings[1].tab === "0",
-      "c10 on the Team screen, the focus ring of the first and the second team tab is drawn whole, clipped by no box around it (MOVED from the Overview)", tabs.rings);
+      "c10 the focus ring of the first and the second team tab is drawn whole, clipped by no box around it", tabs.rings);
 
-    /* RETIRED with the Connections map; kept, not run:
     const chips = await inspectMoreChip(browser);
     check(chips.length === 3 && chips.every((x) => x.ok),
       "c11 in Polish at 900, 1280 and 2000, a team of seventeen: the chip naming the one more ends within 1 px of the right edge of the map's last column, under every teammate and inside the map", chips);
-    */
-    void inspectTeamMaps; void inspectMoreChip;
 
   } finally {
     await browser.close();
   }
 
-  process.stdout.write("#counts checks=" + checks + " failures=" + fails + " expected=5\n");
-  process.exit(fails || checks !== 5 ? 1 : 0);
+  process.stdout.write("#counts checks=" + checks + " failures=" + fails + " expected=11\n");
+  process.exit(fails || checks !== 11 ? 1 : 0);
 }
 
 main().catch(err => {

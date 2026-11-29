@@ -5,9 +5,7 @@
  * tests/page-stand-in.mjs over the real verbs of src/studio.mjs on a scratch root, as tests/plus-tab.mjs does.
  * Markup, state, words and files only.
  *
- *   pl1  the Overview tab's title names it and the key that lays the open catalogs side by side, in English and in Polish, and
- *        the tab wears the places' glyph (MOVED: the band's button left with the canvas, which gave its key to the Overview tab.
- *        Was: "the band's button says what one press does and its key, in English and in Polish")
+ *   pl1  the band's button says what one press does and its key, in English and in Polish
  *   pl2  opened, the places are the open tabs in their order, the one on screen marked, a tab left keeping the copy of
  *        its window that leave() took, and each place saying its cards and its last publish; the desk's bubble goes down
  *   pl3  a screen reader is told how many there are and the keys
@@ -90,23 +88,16 @@ async function main(argv) {
   const { P, home, calls } = pageOver(root, "en");
   await P.ACTS["to-projects"]();
   P.paint();
-  /* The Overview tab in the band, as paintTabs writes it into #tabs: its title and what it wears. */
-  const ovTab = (pg) => {
-    const html = pg.node("#tabs").innerHTML;
-    const m = html.match(/<span[^>]*data-act="to-projects"[^>]*title="([^"]*)"[^>]*>([\s\S]*?)<\/span>/);
-    return m ? { title: m[1], inner: m[2] } : { title: null, inner: "" };
-  };
-  const tab = ovTab(home);
-  check(tab.title === "Overview (Ctrl+Up)" && /<svg/.test(tab.inner) && typeof P.ACTS.places === "function",
-    "pl1a the Overview tab is titled with its name and the key that lays the open catalogs side by side, wears a glyph, and the "
-    + "places have an act (MOVED. Was: \"the band's button is titled and labelled with what it does and its key, wears a glyph and "
-    + "has an act\"): " + JSON.stringify(tab.title));
+  const btn = home.node("#btnPlaces");
+  check(btn.title === "See the open catalogs side by side (Ctrl+Up)" && btn.attrs["aria-label"] === btn.title
+        && /<svg/.test(btn.innerHTML) && typeof P.ACTS.places === "function",
+    "pl1a the band's button is titled and labelled with what it does and its key, wears a glyph and has an act: "
+    + JSON.stringify(btn.title));
   const pl = pageOver(root, "pl");
   pl.P.paint();
-  const plTab = ovTab(pl.home);
-  check(plTab.title === "Przegląd (Ctrl+strzałka w górę)",
-    "pl1b in Polish, the Overview tab's title (MOVED from the band's button, \"Pokaż otwarte katalogi obok siebie (Ctrl+strzałka w "
-    + "górę)\"): " + JSON.stringify(plTab.title));
+  const plBtn = pl.home.node("#btnPlaces");
+  check(plBtn.title === "Pokaż otwarte katalogi obok siebie (Ctrl+strzałka w górę)",
+    "pl1b in Polish: " + JSON.stringify(plBtn.title));
 
   if (!has(P, "placesOpen", "placesShut", "placeGo", "placesKey", "placesGrid")) {
     check(false, "pl2 the page has no places to open (placesOpen, placeGo, placesKey, placesGrid)");
