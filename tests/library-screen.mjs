@@ -7,16 +7,16 @@
  *   l1 the rail's head shows two rows, Overview and Library with the count of catalogs, and no filter rows; clicking each shows its screen
  *   l2 Overview shows the four counts, the Connections map, at most four Opened recently cards and the dashed card with the count; no table. A card's click opens that catalog; the dashed card's click shows the Library
  *   l3 the Library shows the filters with their counts and no Put away; each filter leaves exactly the rows it names; the search field finds a catalog by name on both screens
- *   l4 at window widths 900, 1280, 1500, 1700, 2000 and 2560: the Library's table is exactly as wide as its box, every row's Open and three dots end inside the box, and Languages and Last edited are shown only where the table's box is 1500 px or wider; the Overview shows no horizontal scrollbar either
- *   l5 a row's click and its Open each open that catalog; the three dots open the menu the row's right-click opens, with the same items, and no put-away item
+ *   l4 at window widths 900, 1280, 1500, 1700, 2000 and 2560: the Library's table is exactly as wide as its box, every row's Open, the only button in its row, ends inside the box, and Languages and Last edited are shown only where the table's box is 1500 px or wider; the Overview shows no horizontal scrollbar either
+ *   l5 a row's click and its Open each open that catalog; Shift+F10 on the row opens the menu the row's right-click opens, with the same items, and no put-away item
  *   l6 each cell says what its catalog holds
- *   l8 at 1280 and 2000 each filter is one line with no glyph, no cell wraps, and Open and the dots end at the pane's right edge
+ *   l8 at 1280 and 2000 each filter is one line with no glyph, no cell wraps, and Open ends at the pane's right edge (before 2026-11-29: "Open and the dots end at the pane's right edge")
  *   l9 at 2000 the rail's three home rows carry a glyph, and the Opened recently cards are equal columns across the row
  *   l10 in Polish, at every width from 900 to 2560, the dashed card is never alone on a row as a card: the last equal column on
  *       the cards' row with its words on one line, or a one-line strip across the row under them
  *   l11 in Polish the Published cell and a recent card say "wersja 4"
  *   l12 in Polish, light and dark, Draft and Checks carry the state dot before their words; Reaches and Published none
- *   l13 the three dots pressed by Enter put the hand on the menu's first item
+ *   l13 the Menu key and Shift+F10, on the focused row and on its Open button, open its menu with the hand on its first item
  * l7 is tests/connections-field.mjs, run beside this file.
  *
  * Node only, headless Chrome via puppeteer-core, no Electron window.
@@ -279,11 +279,10 @@ async function main() {
         const opens = Array.from(document.querySelectorAll("#main tr")).slice(1).map((tr) => {
           const buttons = Array.from(tr.querySelectorAll("button"));
           const open = buttons.find((b) => b.textContent.trim() === "Open");
-          const more = buttons.find((b) => b.textContent.trim() === "···" || /More for/.test(b.getAttribute("aria-label") || ""));
           const right = pane.getBoundingClientRect().right;
           return {
             open: open ? open.getBoundingClientRect().right <= right + 1 : false,
-            more: more ? more.getBoundingClientRect().right <= right + 1 : false,
+            alone: buttons.length === 1,
           };
         });
         return {
@@ -295,14 +294,14 @@ async function main() {
           opens,
         };
       });
-      const fit = box.scroll <= box.client + 1 && box.opens.length === 6 && box.opens.every((r) => r.open && r.more);
+      const fit = box.scroll <= box.client + 1 && box.opens.length === 6 && box.opens.every((r) => r.open && r.alone);
       const cols = (box.box >= 1500) === box.lang && box.lang === box.edited;
       const ovFit = ovScroll.scroll <= ovScroll.client + 1;
       if (!fit || !cols || !ovFit) widthOk = false;
       widthReport.push({ w, box: box.box, scroll: box.scroll, client: box.client, lang: box.lang, edited: box.edited, ov: ovScroll, fit, cols, ovFit });
     }
     check(widthOk,
-      "l4 at 900, 1280, 1500, 1700, 2000 and 2560 the Library table is as wide as its box, Open and the three dots end inside it, Languages and Last edited show only at a box of 1500 or wider, and the Overview does not scroll sideways",
+      "l4 at 900, 1280, 1500, 1700, 2000 and 2560 the Library table is as wide as its box, Open, alone in its cell, ends inside it, Languages and Last edited show only at a box of 1500 or wider, and the Overview does not scroll sideways",
       widthReport);
 
     await page.setViewport({ width: 1400, height: 900 });
@@ -342,15 +341,17 @@ async function main() {
     await page.keyboard.press("Escape");
     await page.evaluate(() => {
       const tr = Array.from(document.querySelectorAll("#main tr")).find((r) => /Quay ropes/.test(r.innerText));
-      const b = tr && Array.from(tr.querySelectorAll("button")).find((x) => x.textContent.trim() === "···");
-      if (b) b.click();
+      if (tr) tr.focus();
     });
+    await page.keyboard.down("Shift");
+    await page.keyboard.press("F10");
+    await page.keyboard.up("Shift");
     await page.waitForFunction(() => document.querySelectorAll("#ctxMenu [role='menuitem']").length > 0);
     const moreItems = await page.evaluate(() => Array.from(document.querySelectorAll("#ctxMenu [role='menuitem']")).map((b) => b.innerText.replace(/\s+/g, " ").trim()));
     const noAway = !rightItems.concat(moreItems).some((t) => /Put away|Odłóż/.test(t));
     check(byRow === "C:/studio/quay" && byButton === "C:/studio/quay"
       && rightItems.length > 0 && JSON.stringify(rightItems) === JSON.stringify(moreItems) && noAway,
-      "l5 a row and its Open each open that catalog, and the three dots open the same menu as the right-click, with no put-away item",
+      "l5 a row and its Open each open that catalog, and Shift+F10 on the row opens the same menu as the right-click, with no put-away item (before 2026-11-29: \"the three dots open the same menu as the right-click\")",
       { byRow, byButton, rightItems, moreItems });
 
     const cells = await page.evaluate(() => {
@@ -374,7 +375,7 @@ async function main() {
       "l6 each cell says what its catalog holds", cells);
 
     /* l8 and l9 (Claudius kappa, the designer's read of 05:34). l8, the Library at 1280 and 2000: each filter is one
-       line, its label then its count, with no glyph; no cell of the table wraps; Open and the dots end within 16 px of
+       line, its label then its count, with no glyph; no cell of the table wraps; Open ends within 16 px of
        the pane's right edge. l9, the Overview at 2000: the rail's three home rows carry a glyph, and the Opened recently cards
        and the Library's card are equal columns across the row's whole width. */
     const l8 = [];
@@ -394,7 +395,7 @@ async function main() {
       }, w));
     }
     check(l8.every((x) => x.pills === 4 && !x.pillsBad.length && !x.wrapped.length && x.maxGap <= 16),
-      "l8 at 1280 and 2000 each filter is one line with no glyph, no cell wraps, and Open and the dots end at the pane's right edge", l8);
+      "l8 at 1280 and 2000 each filter is one line with no glyph, no cell wraps, and Open ends at the pane's right edge", l8);
     await page.setViewport({ width: 2000, height: 900 });
     await pressHome("overview");
     await page.waitForFunction(() => /Overview/.test((document.querySelector("#main h1") || {}).textContent || ""));
@@ -412,24 +413,34 @@ async function main() {
       && Math.max(...l9.widths) - Math.min(...l9.widths) <= 2 && l9.reach !== null && l9.reach <= 2,
       "l9 at 2000 the home rail's Team, Overview and Library rows carry a glyph, and the five Opened recently cards are equal columns across the row", l9);
 
-    /* l13 (the test architect's keyboard pass, 2026-11-11): the three dots pressed by Enter put the hand on the menu's
-       first item, as the Menu key does, not on the menu's box. */
+    /* l13 (the test architect's keyboard pass, 2026-11-11, then: "the three dots pressed by Enter put the hand on the
+       menu's first item"; since 2026-11-29 the three dots are gone): the Menu key and Shift+F10, on the focused row and on
+       its Open button, open the row's menu with the hand on its first item, and Escape gives the hand back to where it was. */
     await page.setViewport({ width: 1400, height: 900 });
     await pressHome("library");
     await page.waitForFunction(() => document.querySelectorAll("#main tr").length >= 7);
-    await page.evaluate(() => {
-      const tr = Array.from(document.querySelectorAll("#main tr")).find((r) => /Quay ropes/.test(r.innerText));
-      const b = tr && Array.from(tr.querySelectorAll("button")).find((x) => x.textContent.trim() === "···");
-      if (b) b.focus();
-    });
-    await page.keyboard.press("Enter");
-    await page.waitForFunction(() => document.querySelectorAll("#ctxMenu [role='menuitem']").length > 0, { timeout: 2000 }).catch(() => {});
-    const l13 = await page.evaluate(() => {
-      const a = document.activeElement, first = document.querySelector("#ctxMenu [role='menuitem']");
-      return { on: a ? (a.id || a.tagName) + (a.getAttribute("role") ? "[" + a.getAttribute("role") + "]" : "") : null, first: !!first && a === first };
-    });
-    await page.keyboard.press("Escape");
-    check(l13.first, "l13 the three dots pressed by Enter put the hand on the menu's first item", l13);
+    const l13 = [];
+    for (const key of ["ContextMenu", "Shift+F10"]) {
+      for (const where of ["row", "open"]) {
+        await page.evaluate((where) => {
+          const tr = Array.from(document.querySelectorAll("#main tr")).find((r) => /Quay ropes/.test(r.innerText));
+          const t = where === "row" ? tr : tr && Array.from(tr.querySelectorAll("button")).find((x) => x.textContent.trim() === "Open");
+          if (t) { t.focus(); window.__keyedFrom = t; }
+        }, where);
+        if (key === "Shift+F10") { await page.keyboard.down("Shift"); await page.keyboard.press("F10"); await page.keyboard.up("Shift"); }
+        else await page.keyboard.press(key);
+        await page.waitForFunction(() => document.querySelectorAll("#ctxMenu [role='menuitem']").length > 0, { timeout: 2000 }).catch(() => {});
+        const r = await page.evaluate(() => {
+          const a = document.activeElement, first = document.querySelector("#ctxMenu [role='menuitem']");
+          return { items: document.querySelectorAll("#ctxMenu [role='menuitem']").length, first: !!first && a === first };
+        });
+        await page.keyboard.press("Escape");
+        r.back = await page.evaluate(() => document.activeElement === window.__keyedFrom);
+        l13.push(Object.assign({ key, where }, r));
+      }
+    }
+    check(l13.length === 4 && l13.every((r) => r.items > 0 && r.first && r.back),
+      "l13 the Menu key and Shift+F10, on the focused row and on its Open button, open the row's menu with the hand on its first item, and Escape gives the hand back (before 2026-11-29: \"the three dots pressed by Enter put the hand on the menu's first item\")", l13);
 
     /* l10 to l12, in Polish, where the words are longest (the designer's dark Polish look, 2026-11-11). */
     const pl = await boot(browser, 1280, "pl");

@@ -2275,11 +2275,9 @@
         : '<span class="pn" data-proj="' + esc(p.dir) + '" title="' + esc(shown) + '">' + esc(shown) + "</span>") + "</td>";
     };
     const actsCell = (p) => '<td class="lib-acts">'
-      + '<button type="button" class="btn sm" data-act="open" data-dir="' + esc(p.dir) + '">' + esc(T("Open")) + "</button>"
-      + '<button type="button" class="btn sm" data-act="row-more" data-ctx-skip aria-label="'
-      + esc(T("More for {NAME}", { NAME: p.name })) + '">\u00B7\u00B7\u00B7</button></td>';
+      + '<button type="button" class="btn sm" data-act="open" data-dir="' + esc(p.dir) + '">' + esc(T("Open")) + "</button></td>"; /* plant:txom-om11 */
     const rowOpen = (p, cls) => '<tr class="' + cls + '" data-ctx="project" data-where="row" data-act="open"' /* plant:txpr-pr1 */
-      + ' data-dir="' + esc(p.dir) + '" tabindex="0">';
+      + ' data-dir="' + esc(p.dir) + '" tabindex="0">'; /* plant:txom-om12 */
     const rows = list.map((p) => p.unreadable
       ? rowOpen(p, "pick unread") + nameCell(p) + '<td colspan="7">'
         + esc(T("{FILE} is damaged and cannot be read, so this catalog cannot open. Studio has left the file as it is.",
@@ -18385,14 +18383,8 @@
       else paint();
     },
     "to-team": async () => openHomeTeam(S.open && S.open.dir), /* plant:team-leads-to */
-    /* The three dots open the row's own menu, the one a right-click opens, and nothing else; the hand goes onto its first
-       item, as the Menu button's list and the tab list take it (the test architect's keyboard pass, 2026-11-11). */
-    "row-more": (el) => {
-      const tr = el.closest ? el.closest("tr[data-ctx='project']") : null;
-      if (!tr) return;
-      const r = el.getBoundingClientRect ? el.getBoundingClientRect() : { left: 8, bottom: 8 };
-      ctxOpen(tr, { x: Math.round(r.left), y: Math.round(r.bottom + 4) }, true);
-    },
+    /* A CATALOG'S ROW HAS NO BUTTON FOR ITS MENU (the owner: a three-dot button did what the right-click does).
+       The menu is the right-click's, and by keys the Menu key or Shift+F10 on the focused row or its Open button. */
     "to-teams": async () => openHomeTeam(),
     /* MAKE A TEAM, WITH NO CATALOG OPEN (findings 29 and 31): the cover asks nothing of a catalog, and the press makes the team on the relay;
        a catalog is put on it afterwards. */

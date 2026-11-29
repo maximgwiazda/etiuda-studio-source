@@ -20,6 +20,11 @@
  *   om9  a button the object shows is a row of its menu, pressed where it stands
  *   om10 the objects are marked in the screens' own markup: project rows, tabs, card rows, tiles, map nodes, lint rows,
  *        editions, categories and intents, languages, proposals, desks, variables, changes and paths shown as text
+ *   om11 a catalog's row, in the Overview and the Library, holds no button that only opens its menu (the three dots of
+ *        before 2026-11-29: the owner found they did what the right-click does): its actions cell holds Open and
+ *        nothing else, and no act "row-more" is left
+ *   om12 the row's menu stays reachable by keys with the dots gone: the painted row is focusable and marked as a project,
+ *        and the Menu key and Shift+F10, on the row or on its Open button, open its menu with the hand on its first row
  *   rn1  F2 on a project's row puts a field over its name, where it stands
  *   rn2  Enter keeps the name: the folder moves, and the field is text again
  *   rn3  Escape leaves the name as it was: nothing is sent
@@ -53,7 +58,7 @@ const SCRATCH = path.join(ROOT, "scratch", "object-menus");
 let tree = null;
 const ONLY = process.env.OBJECT_MENUS_ONLY || "";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const IDS = ["om1", "om2", "om3", "om4", "om5", "om6", "om7", "om8", "om9", "om10",
+const IDS = ["om1", "om2", "om3", "om4", "om5", "om6", "om7", "om8", "om9", "om10", "om11", "om12",
   "rn1", "rn2", "rn3", "rn4", "rn5", "rn6", "rn7", "rn8"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function no(id, why) { console.error(id + " " + why); return false; }
@@ -391,6 +396,56 @@ const CHECKS = {
     if (missing.length) return no("om10", "not marked: " + missing.join(", "));
     return true;
   },
+  async om11() {
+    const w = await world("om11");
+    const P = w.P;
+    const seen = [];
+    for (const home of ["library", "overview"]) {
+      P.S.home = home;
+      P.paintProjects();
+      const html = w.pg.node("#main").innerHTML;
+      const cells = html.match(/<td class="lib-acts">.*?<\/td>/g) || [];
+      if (home === "library" && cells.length !== 2) return no("om11", "the Library paints " + cells.length + " actions cells, not 2");
+      for (const cell of cells) {
+        const buttons = cell.match(/<button\b[^>]*>/g) || [];
+        if (buttons.length !== 1 || !/data-act="open"/.test(buttons[0])) return no("om11", "an actions cell holds " + JSON.stringify(buttons));
+      }
+      if (/data-act="row-more"|More for/.test(html)) return no("om11", home + " still paints a button that opens the row's menu");
+      seen.push(home);
+    }
+    if (typeof P.ACTS["row-more"] === "function") return no("om11", "the act row-more is still wired");
+    return seen.length === 2;
+  },
+  async om12() {
+    const w = await world("om12");
+    const P = w.P;
+    P.S.home = "library";
+    P.paintProjects();
+    const html = w.pg.node("#main").innerHTML;
+    const rows = html.match(/<tr class="pick"[^>]*>/g) || [];
+    if (rows.length !== 2 || !rows.every((r) => /data-ctx="project"/.test(r) && /data-where="row"/.test(r) && /tabindex="0"/.test(r))) {
+      return no("om12", "the painted rows are not focusable project rows: " + JSON.stringify(rows));
+    }
+    for (const key of [{ key: "ContextMenu" }, { key: "F10", shiftKey: true }]) {
+      for (const where of ["row", "open"]) {
+        const row = w.rowOf(w.ropes.dir);
+        const open = node("button", { "data-act": "open", "data-dir": w.ropes.dir }, [], "Open");
+        open.parentNode = row;
+        row.children.push(open);
+        const on = where === "row" ? row : open;
+        on.focus();
+        const e = ev("keydown", on, key);
+        w.fire("keydown", e);
+        const said = key.key + (key.shiftKey ? "+Shift" : "") + " on the " + where;
+        if (!w.P.S.ctx || w.P.S.ctx.kind !== "project") return no("om12", said + " opened nothing");
+        if (!e.defaultPrevented) return no("om12", said + ": the key went on to the shell");
+        if (w.pg.doc.focused !== w.firstRow) return no("om12", said + ": the hand is not on the first row");
+        if (w.saids().indexOf("Open") < 0 || w.saids().indexOf("Rename") < 0) return no("om12", said + ": the menu lacks Open or Rename: " + JSON.stringify(w.saids()));
+        w.fire("keydown", ev("keydown", w.firstRow, { key: "Escape" }));
+      }
+    }
+    return true;
+  },
   async rn1() {
     const w = await world("rn1");
     const row = w.rowOf(w.lamps.dir);
@@ -559,6 +614,9 @@ const PLANTS = [
   ["om8", "ui/app.js", "      .concat(own.place ? [ctxRow(T(\"Show in folder\"), I(\"folder\"), () => ctxReveal(own.place))] : []);", "      .concat([]);"],
   ["om9", "ui/app.js", "const all = own.own === false ? acts : acts.concat(ctxHarvest(el, acts));", "const all = acts;"],
   ["om10", "ui/app.js", "' data-ctx=\"card\" data-where=\"node\" data-act=\"paths-pick\"", "' data-act=\"paths-pick\""],
+  ["om11", "ui/app.js", "esc(T(\"Open\")) + \"</button></td>\";",
+    "esc(T(\"Open\")) + \"</button>\" + '<button type=\"button\" class=\"btn sm\" data-act=\"row-more\" data-ctx-skip aria-label=\"x\">...</button></td>';"],
+  ["om12", "ui/app.js", "      + ' data-dir=\"' + esc(p.dir) + '\" tabindex=\"0\">';", "      + ' data-dir=\"' + esc(p.dir) + '\">';"],
   ["rn1", "ui/app.js", '  document.addEventListener("keydown", objectKey);\n', ""],
   ["rn2", "ui/app.js", "    if (inPlace) nameEnd(true, kept === \"commit\" ? t.value : undefined);\n", ""],
   ["rn3", "ui/app.js", "if (!(projPending && projPending.dir === dir) && !dirty && !inPlace) return \"\";", "if (!(projPending && projPending.dir === dir) && !dirty) return \"\";"],
