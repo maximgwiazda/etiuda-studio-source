@@ -47,6 +47,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { seatEnv } from "./seated.mjs";
 
+import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "team-overview");
@@ -270,7 +271,7 @@ async function baseTakeOutcome(mainPath, labName) {
     undefined, { rt, url: Relay.RELAY_URL, token: ri.token, inv: ri.inv });
   K.keepInvite(ctf, cVault, teamId, { id: made.id, secret, made: made.made, expires: made.expires, name: made.name, relay: ri });
   S.setPublishFolder(cp.dir, share);
-  await S.publishProject(cp.dir, { folder: share, key: cKeyAt, passphrase: PASS, teamKeys: K.teamKeysOf(ctf, cVault), now: "2026-11-09T10:00:00.000Z", ...(await licensedOpts()) });
+  await publishAt(S, cp.dir, share, { key: cKeyAt, passphrase: PASS, teamKeys: K.teamKeysOf(ctf, cVault), now: "2026-11-09T10:00:00.000Z", ...(await licensedOpts()) });
   await runner.sync(); await runner.idle();
 
   const oKeyAt = path.join(oud, "signing-key.json");

@@ -18,6 +18,7 @@ import * as Engine from "../src/engine.mjs";
 import { DRAFT_FILE, PROJECT_FILE, RELEASE_IN_ARCHIVE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
+import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "catalog-id");
@@ -70,11 +71,11 @@ async function main(argv) {
   /* ---- 2. Every edition keeps it ------------------------------------------------------------- */
   const t = await S.addTag(a.dir, "shelf", { en: "General" });
   await S.addCard(a.dir, (t.tag || t).id, "Alpha", "The alpha answer, in full.");
-  const pub1 = await S.publishProject(a.dir, { folder: share, notes: "one" });
+  const pub1 = await publishAt(S, a.dir, share, { notes: "one" });
   const ed1 = readJson(pub1.ec);
   const head1 = fs.readFileSync(path.join(pub1.archive, RELEASE_IN_ARCHIVE), "utf8").split(/\r?\n/)[0];
   await S.addCard(a.dir, (t.tag || t).id, "Bravo", "The bravo answer, in full.");
-  const ed2 = readJson((await S.publishProject(a.dir, { folder: share, notes: "two" })).ec);
+  const ed2 = readJson((await publishAt(S, a.dir, share, { notes: "two" })).ec);
   check(ed1.id === a.draft.id && ed2.id === a.draft.id && ed2.rev > ed1.rev && !("name" in ed1)
         && head1 === "# Zubynt ondrave rev " + ed1.rev + " (" + ed1.date + ")",
     "2a two editions published from it carry the id it was made with, at rising revisions, no name, and"

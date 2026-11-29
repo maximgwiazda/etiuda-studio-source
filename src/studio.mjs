@@ -4237,7 +4237,7 @@ async function setTeamSealed(dir, sealed, o) {
   if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
   const sealedAt = folderHere(found.project, opts);
   const shown = sealedAt ? path.resolve(sealedAt) : null;
-  if (!shown) throw refuse("This catalog is on no team, so it publishes nowhere yet. Put it on a team, or make one first.");
+  if (!shown) throw refuse("Nothing was published: this catalog is on no team yet. Put it on a team, or make a team first.");
   const folder = shown;
   const key = readKeyFile(opts.key);
   if (!key) throw refuse("A team file is signed with this Studio's signing key, and Settings shows there is none yet.");
@@ -4991,7 +4991,7 @@ async function exportStatsBook(dir, file, words, o) {
   const facts = await statsFor(dir, o || {});
   if (facts.refusal) throw new Error(facts.refusal);
   if (!facts.folder || !facts.views) {
-    throw refuse("This catalog is on no team, so it publishes nowhere yet. Put it on a team, or make one first.");
+    throw refuse("Nothing was published: this catalog is on no team yet. Put it on a team, or make a team first.");
   }
   const found = readProject(path.resolve(dir));
   const draft = found.draft;
@@ -5072,7 +5072,7 @@ async function setStatsSpan(dir, span, o) {
   const opts = o || {};
   const spanAt = folderHere(found.project, opts);
   const folder = spanAt ? path.resolve(spanAt) : null;
-  if (!folder) throw refuse("This catalog is on no team, so it publishes nowhere yet. Put it on a team, or make one first.");
+  if (!folder) throw refuse("Nothing was published: this catalog is on no team yet. Put it on a team, or make a team first.");
   const read = readKeyFile(opts.key);
   if (!read) throw refuse("A team file is signed with this Studio's signing key, and Settings shows there is none yet.");
   let open;
@@ -5208,8 +5208,11 @@ async function publishProject(dir, o) {
   const beforeFolder = p.project.folder ? String(p.project.folder) : null;
   const relayTeam = !!(p.project.relay && /^[0-9a-f]{32}$/.test(String(p.project.relay.rt || "")));
   const resolved = folderHere(p.project, opts);
-  const folder = opts.folder ? String(opts.folder) : resolved; /* plant:h2-publish */
-  if (!folder) throw refuse("This catalog is on no team, so it publishes nowhere yet. Put it on a team, or make one first.");
+  /* NO CALLER NAMES THE FOLDER (the folder remnants' retirement). This line was `opts.folder ? String(opts.folder) : resolved`, which published
+     in the clear to whatever plain share a caller named; the shell never passed it, only legs did, and tests/publish-no-plain.mjs holds it out.
+     A catalog publishes to its own place: the relay team's mirror on this computer, or the folder its project names. */
+  const folder = resolved; /* plant:h2-publish */ /* plant:pnp-ignore */
+  if (!folder) throw refuse("Nothing was published: this catalog is on no team yet. Put it on a team, or make a team first.");
   const work = path.resolve(folder);
   let done;
   try {

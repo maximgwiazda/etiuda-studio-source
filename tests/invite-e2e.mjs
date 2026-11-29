@@ -360,7 +360,7 @@ async function leadWorld(lab) {
   const sealed = (await heldTeam(mirror, { key: keyAt })).team;
   const written = (await writeTeam(mirror, withChannel(sealed, { kind: "relay", rt, url: Relay.RELAY_URL }, RING), { key: keyAt, passphrase: pass })).team;
   K.chooseSealed(teamsFile, teamId, true, mirror, written);
-  const pub = await Studio.publishProject(dir, { folder: mirror, notes: "Edition one.", leadKey: keyAt, teamKeys: K.teamKeysOf(teamsFile, vault),
+  const pub = await Studio.publishProject(dir, { notes: "Edition one.", leadKey: keyAt, teamKeys: K.teamKeysOf(teamsFile, vault),
     key: keyAt, passphrase: pass, ...(await licensedOpts()) });
   const catalogId = JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8")).id;
   /* Signed in, as the shell's own sign-in leaves a Studio (its browser and loopback are tests/sign-in.mjs's): the sign-in sent through

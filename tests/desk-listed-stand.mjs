@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import * as Engine from "../src/engine.mjs";
 import { makeKeyFile, readKeyFile, unlockKey } from "../src/sign.mjs";
 
+import { publishAt } from "./plain-publish.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PINNED = path.join(ROOT, "engine", "pinned");
 const nodeRequire = createRequire(import.meta.url);
@@ -34,12 +35,12 @@ export async function publishedFromImports(scratch, S, keyAt, open) {
   const O = await S.newProject(root, "Quay source", EN);
   const sh = await S.addTag(O.dir, "shelf", { en: "General" });
   await S.addCard(O.dir, (sh.tag || sh).id, "Lamp", CARD);
-  const oPub = await S.publishProject(O.dir, { folder: share0, notes: "o", key: keyAt, passphrase: PASS });
+  const oPub = await publishAt(S, O.dir, share0, { notes: "o", key: keyAt, passphrase: PASS });
   const oEd = J(oPub.ec);
   const out = {};
   const publish = async (tag, dir) => {
     const share = path.join(scratch, "pub-" + tag); fs.mkdirSync(share, { recursive: true });
-    const r = await S.publishProject(dir, { folder: share, key: keyAt, passphrase: PASS, notes: tag, now: "2026-11-19T10:00:00.000Z" });
+    const r = await publishAt(S, dir, share, { key: keyAt, passphrase: PASS, notes: tag, now: "2026-11-19T10:00:00.000Z" });
     const ed = J(path.join(r.archive, "catalog.ec"));
     const at = path.join(scratch, "edition-" + tag + ".ec");
     fs.copyFileSync(path.join(r.archive, "catalog.ec"), at);

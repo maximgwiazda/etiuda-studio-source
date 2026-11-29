@@ -21,6 +21,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 
+import { publishAt } from "./plain-publish.mjs";
 const SELF = fileURLToPath(import.meta.url);
 const HERE = path.dirname(SELF);
 const ROOT = path.resolve(HERE, "..");
@@ -201,7 +202,7 @@ async function main(argv) {
       note: { en: "Say it once." },
       title: { pl: "Zwrot" },
     });
-    const pub = await S.publishProject(dir, { folder: share, notes: "Ed 1", now: "2026-11-16T01:00:00.000Z", key: keyAt, passphrase: PASS });
+    const pub = await publishAt(S, dir, share, { notes: "Ed 1", now: "2026-11-16T01:00:00.000Z", key: keyAt, passphrase: PASS });
     if (pub.refused) throw new Error("makeCatalog publish refused: " + JSON.stringify(pub));
     const eds = editionsIn(dir);
     const ed1 = readJson(path.join(dir, ARCHIVE, eds[eds.length - 1], CATALOG_IN_ARCHIVE));

@@ -53,6 +53,7 @@ import * as Studio from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { seatEnv } from "./seated.mjs";
+import { publishAt } from "./plain-publish.mjs";
 import { olderFolderTeam } from "./older-folder-team.mjs"; /* the folder team is made by the fixture, not by Studio (the folder team's removal) */
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -1004,7 +1005,7 @@ async function main(argv) {
   const shelf = ((await S.addTag(dir, "shelf", { en: "General" })).tag).id;
   const card = (await S.addCard(dir, shelf, "Card a", "The a answer, in full.")).card.id;
   S.setPublishFolder(dir, SHARE);
-  await S.publishProject(dir, { folder: SHARE, now: "2026-10-01T09:00:00.000Z", ...(await licensedOpts()) });
+  await publishAt(S, dir, SHARE, { now: "2026-10-01T09:00:00.000Z", ...(await licensedOpts()) });
   const catId = readJson(path.join(dir, "draft.json")).id;
   const keyAt = path.join(SCRATCH, "lead-key.json"), otherAt = path.join(SCRATCH, "other-key.json");
   const lead = await makeKeyFile({ passphrase: PASS }), other = await makeKeyFile({ passphrase: PASS });
