@@ -108,7 +108,6 @@
     "rev {REV}": "wer.\u00a0{REV}",
     "Library": "Biblioteka",
     "Overview": "Przegląd",
-    "This Studio at a glance: its catalogs, their cards and editions, and the teams they reach.": "To Studio w skrócie: katalogi, ich karty i wydania oraz zespoły, do których trafiają.",
     "Search catalogs": "Szukaj katalogów",
     "Open a folder": "Otwórz folder",
     "New catalog": "Nowy katalog",
@@ -152,7 +151,6 @@
     "Menu": "Menu",
 
     /* The rail. */
-    "Opened recently": "Ostatnio otwierane",
     "The catalog": "Katalog",
     "Cards": "Karty",
     "Intents": "Intencje",
@@ -168,7 +166,7 @@
     "{N} files": "{N} plików",
 
     /* THE REVIEW DISC'S TITLE IS A HEAD LABEL BEHIND A COLON, the count after it bare, as the review door counts. */
-    "Review: {WAITING}": "Przegląd: {WAITING}",
+    "Review: {WAITING}": "Do przejrzenia: {WAITING}",
 
     /* The project list. */
     "A catalog is one folder on disk: its draft, its published editions and its details.":
@@ -552,7 +550,7 @@
     "Was": "Było",
     "Accept": "Przyjmij",
     "Reject": "Odrzuć",
-    "decided in an earlier review": "rozstrzygnięte we wcześniejszym przeglądzie",
+    "decided in an earlier review": "rozstrzygnięte już wcześniej",
     "Check first": "Do sprawdzenia",
     "Whose proposal this is": "Czyja to propozycja",
     "This proposal asks for Etiuda {VERSION} or newer, and this Studio works with Etiuda {ENGINE}, so it may not show everything in it. Archiving keeps the proposal whole, and a newer Etiuda Studio shows all of it.":
@@ -1270,9 +1268,6 @@
     "Saved to the draft": "Zapisano w szkicu",
     "Saving": "Zapisywanie",
     "Not saved yet; Studio tries again": "Jeszcze nie zapisano; Studio spróbuje ponownie",
-    /* The one button's count of the minimised editors whose entry changed since the last edition: a placeholder for the copywriter. The
-       Polish puts the number after the word, so it needs no case. */
-    "changed: {N}": "zmienione: {N}",
     /* The editors' host (board 1018, piece G). The head's controls, the button's names and the category arrows are the desk's own
        pairs, checked with grep -o '"Minimise this editor":"[^"]*"' engine/pinned/src/modules/ui-lang.js and the same for each.
        The intent arrows, the amber dot's name and the Undo bar's two lines are the copywriter's. A window's head
@@ -1833,7 +1828,7 @@
     "The original has published rev {REV} since this copy was last brought up to it.": "Od ostatniego pobrania zmian w oryginale opublikowano wer. {REV}.",
     "Up to date with the original's latest published edition.": "Najnowsze opublikowane wydanie oryginału jest już pobrane.",
     "The original is no longer among this Studio's catalogs, so there is nothing to bring.": "Oryginału nie ma już wśród katalogów tego Studia, więc nie ma czego pobrać.",
-    "What the last press brought waits in the review queue.": "Zmiany z ostatniego pobrania czekają w przeglądzie.",
+    "What the last press brought waits in the review queue.": "Zmiany z ostatniego pobrania czekają w części Do przejrzenia.",
     "this catalog is not a linked copy, so there is no original to bring it up to": "ten katalog nie jest połączoną kopią, więc nie ma oryginału, z którego można pobrać zmiany",
     "the original of this linked copy, catalog {ID}, is not in {DIR} any more, so nothing was brought": "oryginał tej połączonej kopii, katalog {ID}, nie znajduje się już w {DIR}, więc nic nie zostało pobrane",
     "this catalog has no id yet, so a linked copy of it could not say what it was copied from": "ten katalog nie ma jeszcze identyfikatora, więc połączona kopia nie mogłaby wskazać, z czego ją skopiowano",
@@ -2255,7 +2250,7 @@
       "Do {HOST}, model {MODEL}, trafi tekst pliku {FILE} ({CHARS}), podzielony na części: {N}, oraz nazwy kategorii i intencji.",
     "Splitting… part {N} of {TOTAL}": "Dzielenie… część {N} z {TOTAL}",
     "{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their cards are in the review queue.":
-      "Przed anulowaniem wysłano części: {N} z {TOTAL}; pozostałych nie wysłano. Karty z nich są w kolejce do przeglądu.",
+      "Przed anulowaniem wysłano części: {N} z {TOTAL}; pozostałych nie wysłano. Karty z nich czekają w części Do przejrzenia.",
     "This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it split with Split into cards, which sends nothing.":
       "Ten tekst ma {CHARS}, a jeden import obejmuje najwyżej {MAX}, więc nic nie zostało wysłane. Zamiast tego można wczytać jego krótszą część albo podzielić całość przyciskiem Podziel na karty, który niczego nie wysyła.",
     "the draft is no longer waiting, so nothing was accepted": "szkic już nie czeka na przyjęcie, więc niczego nie przyjęto",
@@ -2799,8 +2794,8 @@
     "Nothing was published: this catalog is on no team yet. Put it on a team, or make a team first.": "Nic nie opublikowano: ten katalog nie należy jeszcze do żadnego zespołu. Wystarczy dodać go do zespołu albo najpierw utworzyć zespół.",
     "Move {CATALOG} to another team": "Przeniesienie katalogu {CATALOG} do innego zespołu",
     "Teammates on {FROM} working in this catalog now, each keeping the edition it has: {N}.": "Członkowie zespołu {FROM}, którzy teraz pracują w tym katalogu i zachowają swoje wydanie: {N}.",
-    "Teammates on {FROM} with changes to it waiting in review, which are withdrawn once it leaves: {N}.": "Członkowie zespołu {FROM} ze zmianami czekającymi na przegląd, które zostaną wycofane, gdy katalog odejdzie: {N}.",
-    "Review first": "Najpierw przegląd",
+    "Teammates on {FROM} with changes to it waiting in review, which are withdrawn once it leaves: {N}.": "Członkowie zespołu {FROM} ze zmianami czekającymi w części Do przejrzenia, które zostaną wycofane, gdy katalog odejdzie: {N}.",
+    "Review first": "Najpierw przejrzyj",
     "Teammates on {TO} who will receive it: {N}.": "Członkowie zespołu {TO}, do których trafi: {N}.",
     "Move to this team": "Przenieś do tego zespołu",
     "The catalog is on {TEAM} now.": "Katalog jest teraz w zespole {TEAM}.",
@@ -3193,7 +3188,6 @@
     "Cards shown": "Pokazywane karty",
     /* ---- PROJECTS AS PLACES (board 862). Claudette's, from state/drafts/studio-vision-words-2026-10-07.md,
      * rows P1 to P14; the rows it marks reused are the keys already above. */
-    "See the open catalogs side by side ({KEY})": "Pokaż otwarte katalogi obok siebie ({KEY})",
     "Ctrl+Up": "Ctrl+strzałka w górę",
     "{CARDS}, published {WHEN}": "{CARDS}, opublikowano {WHEN}",
     "{CARDS}, never published": "{CARDS}, jeszcze nie opublikowano",
@@ -3205,9 +3199,9 @@
     "Import into {PROJECT}": "Import do katalogu {PROJECT}",
     "Read first. Nothing is written until you land it.": "Najpierw tylko odczyt. Nic nie trafia do katalogu przed zapisaniem.",
     "Read {FILE}: {ROWS}.": "Odczytano plik {FILE}: {ROWS}.",
-    "Review": "Przegląd",
+    "Review": "Do przejrzenia",
     /* board 1016 item 7: the proposal's table is a view, and this line opens the stack. The copywriter's words, 2026-11-22. */
-    "Decide the waiting rows in Review": "Rozstrzygnij oczekujące wiersze w Przeglądzie",
+    "Decide the waiting rows in Review": "Rozstrzygnij oczekujące wiersze w części Do przejrzenia",
     /* The stack, board 1016 item 7 (the test architect's F6 and Claude alpha's F7). The copywriter's words, 2026-11-22. */
     "You changed this row after answering it, so the earlier answer was dropped.": "Ten wiersz zmieniono po udzieleniu odpowiedzi, więc wcześniejsza decyzja przestała obowiązywać.",
     "Accept clear rows: {N}; to check: {M}": "Przyjmij wiersze bez uwag: {N}; do sprawdzenia: {M}",
@@ -3292,7 +3286,7 @@
     "{DESK} sent this again at {TIME}, so the earlier answer was dropped.":
       "Stanowisko {DESK} przesłało to ponownie o {TIME}, więc wcześniejsza decyzja przestała obowiązywać.",
     "Write the first card with +, or drop a file anywhere on the window to bring its rows in for review.":
-      "Pierwszą kartę dodaje się przyciskiem +, a plik upuszczony w dowolnym miejscu okna trafia do przeglądu.",
+      "Pierwszą kartę dodaje się przyciskiem +, a plik upuszczony w dowolnym miejscu okna trafia do części Do przejrzenia.",
     "Not applied: {REASON}.": "Nie zastosowano: {REASON}.",
     "the licence is paused": "licencja jest wstrzymana",
     "the team already has as many members as the licence allows": "zespół ma już tylu członków, ilu pozwala licencja",
@@ -4000,36 +3994,46 @@
     "This Studio already leads three teams, the most it can, so a new one cannot be made.": "To Studio prowadzi już trzy zespoły, czyli najwięcej, ile może, więc nowego nie można utworzyć.",
     "The teams file cannot be read, so no invitation was made.": "Nie udało się odczytać pliku zespołów, więc zaproszenia nie utworzono.",
     "A name and a role. It is kept in the team file and shown to every teammate.": "Imię i nazwisko oraz stanowisko służbowe. Zostaje zapisane w pliku zespołu i jest widoczne dla każdego członka zespołu.",
-    "Connections": "Połączenia",
-    "nothing connected": "nic nie jest połączone",
-    "The relay": "Przekaźnik",
-    "teammates join by invitation": "członkowie dołączają przez zaproszenie",
-    "This Studio": "To Studio",
     "no team yet": "jeszcze bez zespołu",
-    "No teammate is connected yet.": "Nie ma jeszcze żadnych członków zespołu.",
-    "A team carries catalogs to every teammate.": "Przez zespół katalogi trafiają do wszystkich jego członków.",
-    "has an older one": "ma starsze wydanie",
-    "and 1 more teammate": "i jeszcze 1 członek zespołu",
-    "and {N} more teammates": "i kolejni członkowie: {N}",
     "{N} teammate": "członkowie:\u00a0{N}",
     "{N} teammates": "członkowie:\u00a0{N}",
-    "1 team · 1 teammate": "1 zespół · 1 członek",
-    "1 team · {N} teammates": "1 zespół · członkowie: {N}",
-    "{T} teams · {N} teammates": "zespoły: {T} · członkowie: {N}",
     "Team": "Zespół",
-    "folder away": "folder niedostępny",
     "the relay": "przekaźnik",
-    "the relay, licence ended": "przekaźnik, licencja wygasła",
-    "the relay, read-only": "przekaźnik, tylko do odczytu",
-    "the relay, stopped": "przekaźnik wstrzymany",
-    "the relay's copy deleted": "kopia na przekaźniku usunięta",
-    "leads the team": "prowadzi zespół",
-    "on the relay": "na przekaźniku",
     "catalogs": "katalogi",
-    "cards in all": "karty łącznie",
-    "editions kept": "zachowane wydania",
-    "teammates connected": "połączeni członkowie",
-    "All catalogs in the Library: {N}": "Wszystkie katalogi w Bibliotece: {N}",
+    /* ---- THE OVERVIEW AS THE CANVAS (2026-11-29): the copywriter's words (copywriter-canvas-words-2026-11-29, strings 1 to 25 and
+       42 to 46). Every count follows a colon, so neither language needs a plural form. The last four pairs are the lead engineer's
+       placeholders, in her pattern, until she has read them: the head's three totals besides the cards, and the Overview tab's title. */
+    "Your open catalogs, the teams they are published to, and what waits for you in each.": "Otwarte katalogi tego Studia, zespoły, do których trafiają, i to, co w każdym z nich czeka.",
+    "catalogs needing you: {N}": "katalogi wymagające uwagi: {N}",
+    "nothing needs you": "nic nie wymaga uwagi",
+    "cards: {N}": "karty: {N}",
+    "rev {N} · {DATE}": "wersja {N} · {DATE}",
+    "not published yet": "jeszcze nieopublikowany",
+    "to {TEAM}": "do zespołu: {TEAM}",
+    "to its team": "do swojego zespołu",
+    "Review: {N}": "Do przejrzenia: {N}",
+    "check errors and warnings: {N}": "błędy i ostrzeżenia z kontroli: {N}",
+    "on no team yet": "jeszcze bez zespołu",
+    "desks: {N}": "stanowiska: {N}",
+    "Desks with the new edition: {K} of {N}": "Stanowiska z nowym wydaniem: {K} z {N}",
+    "On the shelf": "Na półce",
+    "Closed, and on no team yet": "Zamknięte i jeszcze bez zespołu",
+    "More in the Library: {N}": "Więcej w Bibliotece: {N}",
+    "Not in view": "Poza widokiem",
+    "more: {N}": "więcej: {N}",
+    "published as the draft stands": "szkic w całości opublikowany",
+    "edits not published": "nieopublikowane edycje",
+    "desk has the new edition": "stanowisko ma nowe wydanie",
+    "desk has an older one": "stanowisko ma starsze wydanie",
+    "Catalog {NAME}. {CHIPS}. Enter opens it.": "Katalog {NAME}. {CHIPS}. Enter otwiera katalog.",
+    "Catalog {NAME}, closed. {CHIPS}.": "Katalog {NAME}, zamknięty. {CHIPS}.",
+    "Team {TEAM}. Desks: {N}. Desks with the new edition: {K}. Enter opens Team.": "Zespół {TEAM}. Stanowiska: {N}. Stanowiska z nowym wydaniem: {K}. Enter otwiera część Zespół.",
+    "{DESK}: rev {N}, the new edition": "{DESK}: wersja {N}, nowe wydanie",
+    "{DESK}: rev {N}, an older edition": "{DESK}: wersja {N}, starsze wydanie",
+    "catalogs: {N}": "katalogi: {N}",
+    "editions kept: {N}": "zachowane wydania: {N}",
+    "teammates: {N}": "członkowie zespołu: {N}",
+    "Overview ({KEY})": "Przegląd ({KEY})",
     "Every catalog this Studio holds.": "Wszystkie katalogi tego Studia.",
     "With changes to publish": "Ze zmianami do publikacji",
     "Draft": "Szkic",
