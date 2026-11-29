@@ -1296,6 +1296,9 @@
     "Next card": "Następna karta",
     "Reply": "Odpowiedź",
     "Reply shape": "Kształt odpowiedzi",
+    /* A card picked while a new card holds typing not yet created (an interim rule until the windows are keyed by entry): a
+       placeholder for the copywriter. */
+    "Create or cancel the new card first; its typing is kept here": "Najpierw utwórz albo anuluj nową kartę; to, co wpisano, zostaje tutaj",
     "Editor closed": "Edytor zamknięty",
     "Editors closed": "Edytory zamknięte",
     /* A tab kept because one of its editors holds a new entry not yet created: a placeholder for the copywriter. */

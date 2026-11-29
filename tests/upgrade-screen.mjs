@@ -27,6 +27,7 @@ import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { openStudio } from "./shell-door.mjs";
+import { windowWall } from "./window-wall.mjs";
 import * as Engine from "../src/engine.mjs";
 import { PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
@@ -100,6 +101,7 @@ function upgradeRowsHeld(heads) {
 /* COUNTS:END */
 
 async function main(argv) {
+  windowWall("tests/upgrade-screen.mjs"); /* the wall first: before any scratch, plant or licence */
   const keep = argv.indexOf("--keep") >= 0;
   clearScratch(SCRATCH);
   const projects = path.join(SCRATCH, "projects");

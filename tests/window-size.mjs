@@ -15,6 +15,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { openStudio } from "./shell-door.mjs";
+import { windowWall } from "./window-wall.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -30,6 +31,7 @@ function check(cond, line) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function main(argv) {
+  windowWall("tests/window-size.mjs"); /* the wall first: before any scratch, plant or licence */
   const keep = argv.indexOf("--keep") >= 0;
   clearScratch(SCRATCH);
   fs.mkdirSync(path.join(SCRATCH, "projects"), { recursive: true });

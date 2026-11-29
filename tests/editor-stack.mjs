@@ -26,9 +26,6 @@
  *   ef983r1  983r1 and 983r2 and 983r3  the desk in front: every editor minimised, none takes room; the button brings one back
  *   ef983t1  983t1 and 983t4  closing every editor at once keeps the unsaved ones in the Undo's order; clean ones keep nothing
  *   ef983d   983a to 983g, 983k, 983n  no drag: no place is kept, nothing moves it, and layout reads state and window only
- *   efk      (no desk leg: the desk opens one editor per kind)  a window is named by its key, so two entries of one kind stand
- *            side by side: two card records, each its own key and entry, a row at 1280 and a stack at 900 by key, find() names
- *            the window an entry stands in, a digit in the showcase and Esc held answer with the key
  * NOT TAKEN, because they assert the desk's DOM or other modules: 1018g (the sheet's CSS lines and the Polish words), 983b1 and
  * 983b3's node moves and Undo bubbles, 983b7 and 983b8 (modality and the X's click), 983r4 to 983r9 and 983z2 (focus, a dialog of
  * another kind opened over a resting editor, the keys of other modules), 983s* and 983w6 (what an entry shows after another
@@ -56,7 +53,7 @@ function load(text) {
   return mod.exports;
 }
 
-const EXPECTED = 89 + (PLANTS_OFF ? 0 : 1);
+const EXPECTED = 83 + (PLANTS_OFF ? 0 : 1);
 let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
@@ -338,25 +335,6 @@ function legs(S, say) {
     S.bringForward(y.st, "intent");
     leg("ef983d.4", at(x.lay()) === "card 68 150, intent 652 150" && y.lay().mode === "row");
   }
-  /* efk: two windows of one kind, by key. */
-  {
-    const st = S.create(), v = (W) => Object.assign(view(W), { heights: { card: 500, "card-2": 500 } });
-    S.open(st, "card", "c1");
-    S.open(st, "card-2", "c2");
-    const byKey = (lay) => lay.items.map((i) => i.key + " " + i.kind + " " + i.x + " " + i.y).sort().join(", ");
-    leg("efk.1", st.wins.length === 2 && J(st.wins.map((r) => [r.key, r.kind, r.id])) === J([["card", "card", "c1"], ["card-2", "card", "c2"]])
-      && st.active.key === "card-2" && S.kindOf("card-2") === "card" && S.kindOf("category") === "category");
-    leg("efk.2", byKey(S.layout(st, v(1280))) === "card card 68 150, card-2 card 652 150");
-    leg("efk.3", byKey(S.layout(st, v(900))) === "card card 170 44, card-2 card 170 78");
-    leg("efk.4", S.find(st, "card", "c2") === st.wins[1] && S.find(st, "card", "c3") === null && S.alreadyOpen(st, "card-2", "c2") && !S.alreadyOpen(st, "card", "c2"));
-    S.toDesk(st);
-    S.fabPress(st);
-    const k = S.keys(st, { key: "2", repeat: false });
-    leg("efk.5", k.act === "pick" && k.key === "card-2" && k.kind === "card" && st.active.key === "card-2" && !st.active.min && st.wins[0].min);
-    S.setDirty(st, "card-2", true);
-    const kept = S.closeAll(st);
-    leg("efk.6", J(kept.map((r) => [r.key, r.kind, r.id])) === J([["card-2", "card", "c2"]]));
-  }
   return out;
 }
 
@@ -386,8 +364,8 @@ if (!PLANTS_OFF) {
     ["show-scale", "const s = Math.min(SHOW_S, (W - 2 * EDGE - (n - 1) * SHOW_GAP) / Math.max(1, n * w));", "const s = SHOW_S;"],
     ["show-ring", "st.showAt = Math.max(0, list.indexOf(last(st.hist.filter((r) => r.min))));", "st.showAt = 0;"],
     ["show-arrows", "(st.showAt + (e.key === \"ArrowRight\" ? 1 : list.length - 1)) % list.length", "(st.showAt + 1) % list.length"],
-    ["show-off", "return i < 0 ? { key: r.key, kind: r.kind, off: true }", "return i < 0 ? { key: r.key, kind: r.kind, off: false, x: 0, y: 0 }"],
-    ["fab-one", "if (list.length === 1) return bringUp(st, list[0].key);", "if (list.length === 1) return openShow(st);"],
+    ["show-off", "return i < 0 ? { kind: r.kind, off: true }", "return i < 0 ? { kind: r.kind, off: false, x: 0, y: 0 }"],
+    ["fab-one", "if (list.length === 1) return bringUp(st, list[0].kind);", "if (list.length === 1) return openShow(st);"],
     ["fab-amber", "const unsaved = list.some((r) => r.dirty);", "const unsaved = st.wins.some((r) => r.dirty);"],
     ["fab-above", "above: list.length > 0 && !st.rest && !st.show,", "above: list.length > 0,"],
     ["min-next", "if (!next) return toDesk(st);", "if (!next) return false;"],
@@ -398,14 +376,11 @@ if (!PLANTS_OFF) {
     ["f6-desk", "if (st.rest) return fabPress(st);", "if (st.rest) return false;"],
     ["close-next", "const next = last(st.hist.filter((r) => !r.min)) || last(st.hist) || last(st.wins);", "const next = last(st.wins);"],
     ["close-desk", "if (next.min && !st.rest) st.rest = true;", ""],
-    ["open-kind", "const w = byKey(st, key);\n    if (st.show) endShow(st);", "const w = null;\n    if (st.show) endShow(st);"],
+    ["open-kind", "const w = byKind(st, kind);\n    if (st.show) endShow(st);", "const w = null;\n    if (st.show) endShow(st);"],
     ["open-seq", "if (w.id !== id) { w.id = id; w.dirty = false; }", "if (w.id !== id) { w.id = id; w.dirty = false; w.seq = ++st.seq; }"],
     ["open-kinds", "if (KINDS.indexOf(kind) < 0) return false;", ""],
     ["undo-order", "((a === st.active ? 0 : 1) - (b === st.active ? 0 : 1)) || (a.seq - b.seq)", "(a.seq - b.seq)"],
     ["undo-clean", "st.wins.filter((r) => r.dirty)\n      .sort", "st.wins\n      .sort"],
-    ["key-by", "const byKey = (st, key) => st.wins.filter((r) => r.key === key)[0] || null;", "const byKey = (st, key) => st.wins.filter((r) => r.kind === kindOf(key))[0] || null;"],
-    ["key-kind", "replace(/-[0-9]+$/, \"\")", "replace(/-x$/, \"\")"],
-    ["key-row", "items: up.map((r, i) => ({ key: r.key, kind: r.kind, x: x0", "items: up.map((r, i) => ({ key: r.kind, kind: r.kind, x: x0"],
   ];
   const turned = {};
   for (const [tag, from, to] of PLANTS) {

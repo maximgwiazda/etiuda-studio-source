@@ -23,6 +23,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { openStudio } from "./shell-door.mjs";
+import { windowWall } from "./window-wall.mjs";
 import * as Engine from "../src/engine.mjs";
 import { importCsv } from "../src/import.mjs";
 import { json, lintOf, PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
@@ -77,6 +78,7 @@ const NEW_NOTE_EN = "Plasib ondrork {AGENT} sarnux.";
 const NEW_NOTE_PL = "Ustondo grelud norvira brumor.";
 
 async function main(argv) {
+  windowWall("tests/edit-save.mjs"); /* the wall first: before any scratch, plant or licence */
   const keep = argv.indexOf("--keep") >= 0;
   clearScratch(SCRATCH);
   fs.mkdirSync(SCRATCH, { recursive: true });

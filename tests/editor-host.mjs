@@ -21,9 +21,7 @@
  *   edh7   with two minimised the button opens the showcase, both at half size, the last used ringed; a digit picks one back
  *   edh8   a press on the dim minimises every editor and puts the table in front: nothing modal, the dim gone, the button counts 2
  *   edh9   a short Esc is the X of the window in hand: a saved one ends as Done does (the typing on disk), a new one ends with
- *          its typing kept for the Undo bar, whose Undo brings the window back with it; a saved intent opened while a new one
- *          holds typing opens its own window beside it, the new one keeping its typing and nothing going to the Undo bar (moved
- *          with the windows keyed by entry: was "a saved intent takes the intent window: the staged one goes to the Undo bar")
+ *          its typing kept for the Undo bar, whose Undo brings the window back with it
  *   edh10  Esc held closes every editor at once, the new entries' typing kept for the one Undo, which brings them back
  *   edh11  F6 walks the windows showing in the order opened, then the desk with every one minimised, then the button
  *   edh12  a tab switch hides the windows and the tab coming back shows them again, the staged typing in place; the other
@@ -57,8 +55,6 @@
  *   edh27  the button is amber and says "unpublished: N" for the minimised windows whose entry the changed-since read names new or
  *          changed, and nothing for the ones it does not name; a window still showing is not counted
  *   edh27b a publish (the catalog's rev moving) asks the read again, so the count and the mark go
- *   edh28  two windows of one kind: a second intent opens its own window beside the first, its fields' ids its own (-w2), and a
- *          key in each window's field saves that window's intent
  *   edh18  every leg ran
  *
  * WHAT IT CANNOT SEE, said rather than implied: how the windows look, the real heights a window measures, the focus and the
@@ -83,7 +79,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "editor-host");
-const EXPECTED = 66;
+const EXPECTED = 63;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const source = process.env.EDITOR_HOST_APP ? fs.readFileSync(path.resolve(process.env.EDITOR_HOST_APP), "utf8") : undefined;
 
@@ -265,25 +261,22 @@ async function main(argv) {
   key("F6");                               /* from the desk: the button, which opens the showcase of two */
   key("Escape");                           /* leaves the showcase */
   await press("eds-fab"); key("1");        /* the intent back */
-  /* Was: "a saved intent takes the intent window: the staged one goes to the Undo bar" (replaced === 1). */
-  await press("tw-open", { "data-id": A.r1 });   /* a saved intent opens its own window beside the staged one, which keeps its typing */
+  await press("tw-open", { "data-id": A.r1 });   /* a saved intent takes the intent window: the staged one goes to the Undo bar */
   const replaced = P.S.undo && P.S.undo.eds ? P.S.undo.eds.length : 0;
-  const besides = { keys: eds().st.wins.map((r) => r.key + ":" + r.id).sort(), typed: ((eds().win.intent || {}).staged || {}).topic };
   P.S.undo = null;
-  typeIn("#tw-topic-en-w2", "en", "topic", "Berth change");
-  key("Escape"); await until(() => !eds().win["intent-2"]);
-  const savedOne = { gone: !eds().win["intent-2"], topic: (readJson(A.file).tags.find((t) => t.id === A.r1).topic || {}).en };
+  typeIn("#tw-topic-en", "en", "topic", "Berth change");
+  key("Escape"); await until(() => !eds().win.intent);
+  const savedOne = { gone: !eds().win.intent, topic: (readJson(A.file).tags.find((t) => t.id === A.r1).topic || {}).en };
   await press("tag-new");                  /* a new intent, typed, then Esc */
   typeIn("#tw-text-en", "en", "text", "asking about the crane");
   key("Escape"); await sleep(0);
   const offered = { gone: !eds().win.intent, undo: !!(P.S.undo && P.S.undo.eds), said: P.S.undo && P.S.undo.said };
   await press("card-undo");
   const back = eds().win.intent;
-  check(replaced === 0 && J(besides.keys) === J(["category:" + A.shelf, "intent-2:" + A.r1, "intent:new"]) && (besides.typed || {}).en === "Fuel stop"
-        && savedOne.gone && savedOne.topic === "Berth change" && offered.gone && offered.undo && offered.said === "Editor closed"
+  check(replaced === 1 && savedOne.gone && savedOne.topic === "Berth change" && offered.gone && offered.undo && offered.said === "Editor closed"
         && !!back && back.id === null && back.staged.text.en === "asking about the crane" && /value="asking about the crane"/.test(html("intent")),
     "edh9 a short Esc closes a saved window as Done (its typing on disk) and a new one with its typing kept for Undo, which brings it back: "
-    + J({ replaced, besides, savedOne, offered }));
+    + J({ replaced, savedOne, offered }));
 
   /* ---- edh10: Esc held ------------------------------------------------------------------------------------- */
   P.S.undo = null;
@@ -578,20 +571,6 @@ async function main(argv) {
   check(before27.say.amber && before27.say.ec === "unpublished:\u00a01" && !after27.say.amber && after27.say.ec === "" && after27.asked === before27.asked + 1,
     "edh27b a publish moves the catalog's rev and the read is asked again, so the count and the amber go with the mark: " + J({ before27, after27 }));
 
-  /* ---- edh28: two windows of one kind -------------------------------------------------------------------------------- */
-  key("Escape", { repeat: true }); P.S.undo = null; P.S.err = null;
-  await press("tw-open", { "data-id": A.r1 });
-  await press("tw-open", { "data-id": A.r2 });
-  const keys28 = eds().st.wins.map((r) => r.key + ":" + r.id), h1 = html("intent"), h2 = html("intent-2"), mode28 = lay().mode;
-  pressIn("intent"); typeIn("#tw-topic-en", "en", "topic", "Quay change");
-  pressIn("intent-2"); typeIn("#tw-topic-en-w2", "en", "topic", "Tide change");
-  await get("flushTag")(); await sleep(10);
-  const topic28 = (id) => (readJson(A.file).tags.find((t) => t.id === id).topic || {}).en;
-  const r28 = { keys28, mode28, ids1: /id="tw-topic-en"/.test(h1) && !/-w2"/.test(h1), ids2: /id="tw-topic-en-w2"/.test(h2) && /data-act="ed-x" data-k="intent-2"/.test(h2),
-    r1: topic28(A.r1), r2: topic28(A.r2) };
-  check(J(keys28) === J(["intent:" + A.r1, "intent-2:" + A.r2]) && mode28 === "row" && r28.ids1 && r28.ids2 && r28.r1 === "Quay change" && r28.r2 === "Tide change",
-    "edh28 a second intent opens its own window beside the first, its ids its own, and each window's field saves its own intent: " + J(r28));
-
   /* ---- plants -------------------------------------------------------------------------------------------- */
   copyPlants({
     root: ROOT, self: SELF, label: "editor-host", onlyVar: "EDITOR_HOST_ONLY", check, skip,
@@ -623,8 +602,6 @@ async function main(argv) {
       { mark: "ij-count-named", leg: "edh27", rel: "ui/app.js", line: "    return EDS.minimised(e.st).filter((r) => r.id !== \"new\").length;" },
       { mark: "ij-count-rev", leg: "edh27b", rel: "ui/app.js", line: "    const dir = S.open.dir, stamp = JSON.stringify(tags());" },
       { mark: "ij-count-draw", leg: "edh27", rel: "ui/app.js", line: "      if (onDir(dir) && edsUp()) edPlace();" },
-      { mark: "zk-slot", leg: "edh9", rel: "ui/app.js", line: "    const free = () => kind;" },
-      { mark: "zk-sfx", leg: "edh28", rel: "ui/app.js", line: "    const sfx = \"\";" },
     ],
   });
 

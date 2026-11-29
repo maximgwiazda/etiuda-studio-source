@@ -28,6 +28,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { openStudio } from "./shell-door.mjs";
+import { windowWall } from "./window-wall.mjs";
 import * as Engine from "../src/engine.mjs";
 import { PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
@@ -49,6 +50,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const readJson = p => JSON.parse(fs.readFileSync(p, "utf8"));
 
 async function main(argv) {
+  windowWall("tests/new-project.mjs"); /* the wall first: before any scratch, plant or licence */
   const keep = argv.indexOf("--keep") >= 0;
   clearScratch(SCRATCH);
   const projects = path.join(SCRATCH, "projects");

@@ -25,6 +25,7 @@ import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { openStudio } from "./shell-door.mjs";
+import { windowWall } from "./window-wall.mjs";
 import * as Engine from "../src/engine.mjs";
 import { publishFull, json, editionsIn, PROJECT_FILE, DRAFT_FILE, ARCHIVE,
          CATALOG_IN_ARCHIVE } from "../src/publish.mjs";
@@ -214,6 +215,7 @@ async function s5UndoHold() {
 }
 
 async function main(argv) {
+  windowWall("tests/archive-screen.mjs"); /* the wall first: before any scratch, plant or licence */
   const keep = argv.indexOf("--keep") >= 0;
   clearScratch(SCRATCH);
   const projects = path.join(SCRATCH, "projects");

@@ -30,6 +30,7 @@ import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { openStudio } from "./shell-door.mjs";
+import { windowWall } from "./window-wall.mjs";
 import * as Engine from "../src/engine.mjs";
 import { importCsv } from "../src/import.mjs";
 import { publishFull, editionsIn, PROJECT_FILE, DRAFT_FILE, ARCHIVE,
@@ -76,6 +77,7 @@ function limitsHeld(painted, required) {
 /* COUNTS:END */
 
 async function main(argv) {
+  windowWall("tests/audit-screen.mjs"); /* the wall first: before any scratch, plant or licence */
   const keep = argv.indexOf("--keep") >= 0;
   clearScratch(SCRATCH);
   const projects = path.join(SCRATCH, "projects");

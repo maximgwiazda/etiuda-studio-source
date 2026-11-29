@@ -25,14 +25,9 @@
  * the card, intent and category editors. It asks layout() after every open, close, minimise, restore, key and resize, and draws
  * what comes back. Nothing calls it yet, and ui/app.js and ui/index.html do not load it.
  *
- * THE STATE is one plain object from create(): wins (one record per window, {key, kind, id, seq, min, dirty}), hist (most
- * recently in front last), active (the record in hand), rest (the desk in front, every editor minimised), show (the showcase is
- * up), showAt (the ringed thumbnail) and seq. A function that acts changes the state and returns true where it acted, as the
- * desk's do.
- *
- * A WINDOW IS NAMED BY ITS KEY, NOT ITS KIND (board 1018): the kind's own name for the first window of a kind ("card"), and the
- * kind with a number for each more ("card-2"), so two entries of one kind stand side by side; which key an entry takes is the
- * page's choice. Every function below that takes a key reads a kind's name as its first window's key.
+ * THE STATE is one plain object from create(): wins (one record per kind, {kind, id, seq, min, dirty}), hist (most recently in
+ * front last), active (the record in hand), rest (the desk in front, every editor minimised), show (the showcase is up), showAt
+ * (the ringed thumbnail) and seq. A function that acts changes the state and returns true where it acted, as the desk's do.
  */
 (function (root) {
   const KINDS = Object.freeze(["card", "intent", "category"]);
@@ -41,10 +36,7 @@
   function create() {
     return { wins: [], hist: [], active: null, rest: false, show: false, showAt: 0, seq: 0 };
   }
-  const kindOf = (key) => String(key || "").replace(/-[0-9]+$/, "");
-  const byKey = (st, key) => st.wins.filter((r) => r.key === key)[0] || null;
-  /* The window of a kind that shows an entry, or null. */
-  const find = (st, kind, id) => st.wins.filter((r) => r.kind === kind && r.id === id)[0] || null;
+  const byKind = (st, kind) => st.wins.filter((r) => r.kind === kind)[0] || null;
   const showing = (st) => st.wins.filter((r) => !r.min).sort((a, b) => a.seq - b.seq);
   const minimised = (st) => st.wins.filter((r) => r.min).sort((a, b) => a.seq - b.seq);
   const toFrontOfHist = (st, rec) => { st.hist = st.hist.filter((r) => r !== rec); st.hist.push(rec); };
@@ -52,10 +44,10 @@
 
   /* ---- Placement. view is {W, H, w (the card's width, 560), band (36), heights: {kind: its height}}. The answer is
      {mode, items}: mode "alone" (nothing placed: one editor, or the desk in front, stands where every dialog stands, centred),
-     "row", "stack" or "show"; each item {key, kind, x, y, room (the height it may fill from y), scale, back, z, pick, off}. */
+     "row", "stack" or "show"; each item {kind, x, y, room (the height it may fill from y), scale, back, z, pick, off}. */
   function layout(st, view) {
     const W = view.W, H = view.H, w = view.w == null ? CARD_W : view.w, band = view.band == null ? BAND : view.band;
-    const heights = view.heights || {}, h = (r) => Number(heights[r.key]) || 0;
+    const heights = view.heights || {}, h = (r) => Number(heights[r.kind]) || 0;
     const floor = band + EDGE, foot = H - EDGE;
     if (st.show) {
       const list = minimised(st), n = list.length;
@@ -67,8 +59,8 @@
         mode: "show",
         items: st.wins.slice().sort((a, b) => a.seq - b.seq).map((r) => {
           const i = list.indexOf(r);
-          return i < 0 ? { key: r.key, kind: r.kind, off: true }
-            : { key: r.key, kind: r.kind, x: Math.round(x0 + i * (w * s + SHOW_GAP)), y: top, room, scale: s, pick: i === st.showAt, off: false };
+          return i < 0 ? { kind: r.kind, off: true }
+            : { kind: r.kind, x: Math.round(x0 + i * (w * s + SHOW_GAP)), y: top, room, scale: s, pick: i === st.showAt, off: false };
         }),
       };
     }
@@ -81,28 +73,27 @@
       const top = Math.max(floor, Math.round((H - tall) / 2)), x0 = Math.round((W - row) / 2);
       return {
         mode: "row",
-        items: up.map((r, i) => ({ key: r.key, kind: r.kind, x: x0 + i * (w + GAP), y: top, room: foot - top, scale: 1, back: false })),
+        items: up.map((r, i) => ({ kind: r.kind, x: x0 + i * (w + GAP), y: top, room: foot - top, scale: 1, back: false })),
       };
     }
     const behind = st.hist.filter((r) => !r.min && r !== st.active).reverse();
     const top = floor + behind.length * HEAD, left = Math.round((W - w) / 2);
     const front = st.active && !st.active.min ? st.active : last(up);
     const fh = h(front);
-    const items = [{ key: front.key, kind: front.kind, x: left, y: top, room: foot - top, scale: 1, back: false }];
+    const items = [{ kind: front.kind, x: left, y: top, room: foot - top, scale: 1, back: false }];
     behind.forEach((r, i) => items.push({
-      key: r.key, kind: r.kind, x: left, y: top - (i + 1) * HEAD, room: fh + (i + 1) * HEAD,
+      kind: r.kind, x: left, y: top - (i + 1) * HEAD, room: fh + (i + 1) * HEAD,
       scale: Math.round((1 - BACK_STEP * (i + 1)) * 100) / 100, back: true, z: behind.length - i,
     }));
     return { mode: "stack", items };
   }
 
-  /* ---- Opening. A window opens once per key: the key's window takes another entry in its place (its seq kept); asked for the
-     entry it already shows, that window comes forward untouched, minimised or not. A new key takes the next seq and the front,
+  /* ---- Opening. An editor opens once per kind: the kind's window takes another entry in its place (its seq kept); asked for the
+     entry it already shows, that window comes forward untouched, minimised or not. A new kind takes the next seq and the front,
      the desk's rest ending. True where a window was made or brought forward. */
-  function open(st, key, id) {
-    const kind = kindOf(key);
+  function open(st, kind, id) {
     if (KINDS.indexOf(kind) < 0) return false;
-    const w = byKey(st, key);
+    const w = byKind(st, kind);
     if (st.show) endShow(st);
     if (w) {
       if (w.id !== id) { w.id = id; w.dirty = false; }
@@ -112,15 +103,15 @@
       toFrontOfHist(st, w);
       return true;
     }
-    const rec = { key, kind, id, seq: ++st.seq, min: false, dirty: false };
+    const rec = { kind, id, seq: ++st.seq, min: false, dirty: false };
     st.wins.push(rec);
     st.active = rec;
     toFrontOfHist(st, rec);
     endRest(st);
     return true;
   }
-  function alreadyOpen(st, key, id) {
-    const w = byKey(st, key);
+  function alreadyOpen(st, kind, id) {
+    const w = byKind(st, kind);
     return !!w && w.id === id;
   }
   /* The editor in hand closes. The most recent still showing comes forward; where every other is minimised, the desk does. */
@@ -142,12 +133,12 @@
   function closeAll(st) {
     const kept = st.wins.filter((r) => r.dirty)
       .sort((a, b) => ((a === st.active ? 0 : 1) - (b === st.active ? 0 : 1)) || (a.seq - b.seq))
-      .map((r) => ({ key: r.key, kind: r.kind, id: r.id, seq: r.seq, front: r === st.active }));
+      .map((r) => ({ kind: r.kind, id: r.id, seq: r.seq, front: r === st.active }));
     st.wins = []; st.hist = []; st.active = null; st.rest = false; st.show = false; st.showAt = 0;
     return kept;
   }
-  function setDirty(st, key, dirty) {
-    const w = byKey(st, key);
+  function setDirty(st, kind, dirty) {
+    const w = byKind(st, kind);
     if (!w) return false;
     w.dirty = !!dirty;
     return true;
@@ -169,7 +160,7 @@
     return true;
   }
   /* A press on an editor standing aside brings it forward. */
-  function bringForward(st, key) { return activate(st, byKey(st, key)); }
+  function bringForward(st, kind) { return activate(st, byKind(st, kind)); }
   /* Every editor to the button, the desk in front (also the click on the background). */
   function toDesk(st) {
     if (st.rest || st.show || !st.wins.length) return false;
@@ -188,8 +179,8 @@
   }
   function toFront(st) { return st.rest ? endRest(st) : false; }
   /* One minimised editor shown again, the others left where they are. */
-  function bringUp(st, key) {
-    const rec = byKey(st, key);
+  function bringUp(st, kind) {
+    const rec = byKind(st, kind);
     if (!rec) return false;
     rec.min = false;
     if (rec !== st.active) { activate(st, rec); return true; }
@@ -202,7 +193,7 @@
     if (st.show || !st.wins.length) return false;
     const list = minimised(st);
     if (!list.length) return false;
-    if (list.length === 1) return bringUp(st, list[0].key);
+    if (list.length === 1) return bringUp(st, list[0].kind);
     return openShow(st);
   }
   /* What the button says: how many wait, whether the one that waits alone, and amber while a minimised one is unsaved. */
@@ -213,7 +204,7 @@
       visible: list.length > 0, count: list.length, one: list.length === 1, unsaved,
       /* The desk lifts the button above the dim while editors show. */
       above: list.length > 0 && !st.rest && !st.show,
-      dots: st.wins.filter((r) => r.dirty).map((r) => r.key),
+      dots: st.wins.filter((r) => r.dirty).map((r) => r.kind),
     };
   }
 
@@ -230,12 +221,12 @@
     st.show = false;
     return true;
   }
-  function pick(st, key) {
+  function pick(st, kind) {
     endShow(st);
-    return bringUp(st, key);
+    return bringUp(st, kind);
   }
   /* The keys the stack takes, the desk's edKeys. {key, repeat}: the answer is {taken, act}, act one of "close-all" (Esc held,
-     wherever the editors are), "leave" (a short Esc in the showcase), "pick" (with key and kind), "move" (the ring) or "" (taken and
+     wherever the editors are), "leave" (a short Esc in the showcase), "pick" (with kind), "move" (the ring) or "" (taken and
      nothing more). A short Esc with no showcase is not the stack's: the keyboard's X closes the editor in hand. */
   function keys(st, e) {
     if (!e || !st.wins.length) return { taken: false, act: "" };
@@ -244,14 +235,14 @@
     const list = minimised(st);
     if (e.key === "Escape") { endShow(st); return { taken: true, act: "leave" }; }
     const d = /^[1-9]$/.test(e.key || "") ? Number(e.key) : 0;
-    if (d && d <= list.length) { const r = list[d - 1]; pick(st, r.key); return { taken: true, act: "pick", key: r.key, kind: r.kind }; }
+    if (d && d <= list.length) { const kind = list[d - 1].kind; pick(st, kind); return { taken: true, act: "pick", kind }; }
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
       st.showAt = (st.showAt + (e.key === "ArrowRight" ? 1 : list.length - 1)) % list.length;
       return { taken: true, act: "move" };
     }
     if (e.key === "Enter" || e.key === " ") {
       const rec = list[st.showAt];
-      if (rec) { pick(st, rec.key); return { taken: true, act: "pick", key: rec.key, kind: rec.kind }; }
+      if (rec) { pick(st, rec.kind); return { taken: true, act: "pick", kind: rec.kind }; }
       return { taken: true, act: "" };
     }
     return { taken: true, act: "" };
@@ -269,7 +260,7 @@
 
   const api = Object.freeze({
     KINDS, CARD_W, BAND, EDGE, GAP, HEAD, SHOW_S, SHOW_GAP, BACK_STEP,
-    create, kindOf, find, layout, open, alreadyOpen, close, closeAll, setDirty, bringForward, bringUp, toDesk, toFront, minimise,
+    create, layout, open, alreadyOpen, close, closeAll, setDirty, bringForward, bringUp, toDesk, toFront, minimise,
     fabPress, marks, openShow, endShow, pick, keys, f6, showing, minimised,
   });
   if (typeof module === "object" && module && module.exports) module.exports = api;
