@@ -446,54 +446,34 @@ async function main() {
       "l9 at 2000 the home rail's Team, Overview and Library rows carry a glyph, and at 2000, 1500, 1280 and 1000 the canvas's wire gap and teams' column are 160 and 460, 120 and 380, 84 and 340, 56 and 264, the catalogs' column taking the rest, and the shelf's cards are equal columns (MOVED. Was: \"... and the five Opened recently cards are equal columns across the row\")",
       { rows: l9rows, l9 });
 
-    /* l13 (the keyboard pass, then: "the three dots pressed by Enter put the hand on the
-       menu's first item"; the three dots are gone since): the Menu key and Shift+F10, on the focused row and on
+    /* l13 (the test architect's keyboard pass, 2026-11-11, then: "the three dots pressed by Enter put the hand on the
+       menu's first item"; since 2026-11-29 the three dots are gone): the Menu key and Shift+F10, on the focused row and on
        its Open button, open the row's menu with the hand on its first item, and Escape gives the hand back to where it was. */
-    /* THE KEY IS PRESSED ON A SETTLED PAGE. A resize closes an open menu and a paint replaces the rows, and either one
-       arriving after the key (a slow machine delivers the resize a frame or two late) leaves no menu and the hand on
-       the page: so the window is at its width and two frames old before the row is found, and the hand is put on the
-       target again until it holds across two frames. The wait after the key is for the state the claim names. */
     await page.setViewport({ width: 1400, height: 900 });
-    await page.waitForFunction(() => innerWidth === 1400);
     await pressHome("library");
     await page.waitForFunction(() => document.querySelectorAll("#main tr").length >= 7);
-    const frames = (n) => page.evaluate((n) => new Promise((done) => {
-      const step = (k) => (k ? requestAnimationFrame(() => step(k - 1)) : done(true));
-      step(n);
-    }), n);
-    await frames(2);
     const l13 = [];
     for (const key of ["ContextMenu", "Shift+F10"]) {
       for (const where of ["row", "open"]) {
-        let held = false;
-        for (let tries = 0; tries < 20 && !held; tries++) {
-          await page.evaluate((where) => {
-            const tr = Array.from(document.querySelectorAll("#main tr")).find((r) => /Quay ropes/.test(r.innerText));
-            const t = where === "row" ? tr : tr && Array.from(tr.querySelectorAll("button")).find((x) => x.textContent.trim() === "Open");
-            if (t) { t.focus(); window.__keyedFrom = t; }
-          }, where);
-          await frames(2);
-          held = await page.evaluate(() => !!window.__keyedFrom && window.__keyedFrom.isConnected && document.activeElement === window.__keyedFrom);
-        }
+        await page.evaluate((where) => {
+          const tr = Array.from(document.querySelectorAll("#main tr")).find((r) => /Quay ropes/.test(r.innerText));
+          const t = where === "row" ? tr : tr && Array.from(tr.querySelectorAll("button")).find((x) => x.textContent.trim() === "Open");
+          if (t) { t.focus(); window.__keyedFrom = t; }
+        }, where);
         if (key === "Shift+F10") { await page.keyboard.down("Shift"); await page.keyboard.press("F10"); await page.keyboard.up("Shift"); }
         else await page.keyboard.press(key);
-        await page.waitForFunction(() => {
-          const first = document.querySelector("#ctxMenu [role='menuitem']");
-          return !!first && document.activeElement === first;
-        }, { timeout: 3000 }).catch(() => {});
+        await page.waitForFunction(() => document.querySelectorAll("#ctxMenu [role='menuitem']").length > 0, { timeout: 2000 }).catch(() => {});
         const r = await page.evaluate(() => {
           const a = document.activeElement, first = document.querySelector("#ctxMenu [role='menuitem']");
-          return { items: document.querySelectorAll("#ctxMenu [role='menuitem']").length, first: !!first && a === first, held: !!window.__keyedFrom };
+          return { items: document.querySelectorAll("#ctxMenu [role='menuitem']").length, first: !!first && a === first };
         });
-        r.held = held;
         await page.keyboard.press("Escape");
-        await page.waitForFunction(() => document.activeElement === window.__keyedFrom, { timeout: 3000 }).catch(() => {});
         r.back = await page.evaluate(() => document.activeElement === window.__keyedFrom);
         l13.push(Object.assign({ key, where }, r));
       }
     }
-    check(l13.length === 4 && l13.every((r) => r.held && r.items > 0 && r.first && r.back),
-      "l13 the Menu key and Shift+F10, on the focused row and on its Open button, open the row's menu with the hand on its first item, and Escape gives the hand back (MOVED. Was: \"the three dots pressed by Enter put the hand on the menu's first item\")", l13);
+    check(l13.length === 4 && l13.every((r) => r.items > 0 && r.first && r.back),
+      "l13 the Menu key and Shift+F10, on the focused row and on its Open button, open the row's menu with the hand on its first item, and Escape gives the hand back (before 2026-11-29: \"the three dots pressed by Enter put the hand on the menu's first item\")", l13);
 
     /* l10 to l12, in Polish, where the words are longest (the designer's dark Polish look, 2026-11-11). */
     const pl = await boot(browser, 1280, "pl");

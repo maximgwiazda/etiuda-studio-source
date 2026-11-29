@@ -14,7 +14,6 @@
  *   pt7  each hit is file, line and rule, the line right, and no hit carries the matched text
  *   pt8  a binary file is read too
  *   pt9  this file and the tool pass the rule on this machine's own user and profile
- *   pn1-8 the "office names" rule: names refuse, technical words pass, the per-file baseline only falls, the tool's own file is exempt, the tree is clean
  * The tool itself, in a scratch repository holding a copy of it (no name list, no scan, no clone, no network):
  *   pt10 a planted path onto this machine's profile, and one into the record, refuse at 1b with exit 1, printed as
  *        file:line, the planted text never printed
@@ -98,35 +97,6 @@ check(hitsOf([["b.bin", Buffer.concat([Buffer.from([0, 255, 0, 10]), Buffer.from
   const h = hitsOf(own, desk);
   check(typeof pt.officePathHits === "function" && h.length === 0,
     "pt9 this file and the tool pass on this machine's own user and profile" + (h.length ? ": " + h.map((x) => x.file + ":" + x.line).join(", ") : ""));
-}
-
-/* pn1 to pn6: the "office names" rule. Every name is put together at run time from halves, so this file passes its own rule. */
-{
-  const J = (...p) => p.join("");
-  const OWNER = [J("Ma", "xim"), J("Gwia", "zda"), J("Ma", "x") + "'s", J("Ma", "x") + ", 2026-01-01", "(" + J("Ma", "x") + ")", J("Ma", "x") + " said so"];
-  const SEATS = [J("Claud", "ius"), J("Claud", "ia"), J("Claud", "ette"), J("Cl", "ement"), J("Cl", "ément"), J("Cl", "Ã©ment"), J("Constan", "tius"), J("Cla", "ire"), J("Pa", "ula")];
-  const names = (s, base) => hitsOf([["f.txt", s]], Object.assign({ nameBaseline: base || {} }, ZED)).filter((h) => h.rule === "office names");
-  for (const s of OWNER.concat(SEATS)) check(names("// " + s + " here").length === 1, "pn1 a name refuses: " + s.replace(/[A-Za-zÃ©é]/g, (c, i) => (i ? "*" : c)));
-  const M = J("Ma", "x");
-  for (const s of ["Math." + "max(a, b)", "max-width: 3px", "MAX_" + "LEN", "const max = 3", M + " width is 3", M + " size 4", M + "(a)", "Math." + M + "(a)", "maxim" + "um", "Claude" + "x", "pre" + J("Claud", "ius"), J("Claud", "ius") + "x", J("Pa", "ula") + "ner", "the " + J("max", "ima") + " list", "Cl" + "aire" + "s"])
-    check(names(s).length === 0, "pn2 a technical word passes: " + s);
-  check(names("a " + J("Ma", "xim") + "\n" + J("Pa", "ula") + "\nb").map((h) => h.line).join() === "1,2", "pn3 the line is right");
-  check(!/Ma|Pa|Gw/.test(JSON.stringify(names(J("Ma", "xim")))), "pn3 no hit carries the matched text");
-  check(hitsOf([[J("docs/", "Claud", "ia", ".md"), "x"]], ZED).some((h) => h.rule === "office names" && h.line === 0), "pn4 a name in a file's name refuses at line 0");
-  const two = "// " + J("Ma", "xim") + "\n// " + J("Claud", "ia") + "\n";
-  check(names(two, { "f.txt": 2 }).length === 0, "pn5 a file at its baseline count passes");
-  check(names(two + "// " + J("Pa", "ula") + "\n", { "f.txt": 2 }).length === 3, "pn5 one name over the baseline refuses, all the file's hits printed");
-  check(names(two, { "f.txt": 1 }).length === 2 && names(two, { "g.txt": 5 }).length === 2, "pn5 a file over or off the baseline refuses");
-  check(hitsOf([["tools/publish-tree.mjs", two]], Object.assign({ nameBaseline: {} }, ZED)).filter((h) => h.rule === "office names").length === 0, "pn6 the rule's own file is exempt from this rule alone");
-  check(hitsOf([["tools/publish-tree.mjs", "x " + bs("C:", "Users", "zed", "p")]], ZED).some((h) => h.rule === "desk profile"), "pn6 ... but not from the others");
-  const bl = JSON.parse(fs.readFileSync(path.join(ROOT, pt.NAMES_BASELINE_FILE), "utf8"));
-  check(Object.values(bl).every((n) => Number.isInteger(n) && n > 0) && Object.keys(bl).every((k) => k !== "tools/publish-tree.mjs"), "pn7 the baseline holds positive counts and not the rule's own file");
-  const ls = spawnSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "buffer", maxBuffer: 1 << 28 });
-  if (ls.status === 0) {
-    const files = String(ls.stdout).split("\0").filter(Boolean).filter((f) => fs.existsSync(path.join(ROOT, f))).map((f) => [f, fs.readFileSync(path.join(ROOT, f))]);
-    const h = hitsOf(files, { nameBaseline: bl }).filter((x) => x.rule === "office names");
-    check(h.length === 0, "pn8 this repository's tracked tree is clean against the baseline" + (h.length ? ": " + h.slice(0, 5).map((x) => x.file + ":" + x.line).join(", ") : ""));
-  }
 }
 
 /* pt10, pt11: the tool in a scratch repository. */

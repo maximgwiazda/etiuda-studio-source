@@ -26,7 +26,9 @@
  *                                                          stays the person's; answered alike whether or not the key held one
  *   licence/admin     {provider, idToken, lead, t, sig[, seed]}  the administrator of a licence whose seats follow Entra reads
  *                                                          its seats bought and in use, its desks waiting and its dates; binds nothing
- *   person/admit      {code, lead, t, sig}                 a lead of a licence admits a person to it by their sign-in code
+ *   person/admit      {person, lead, t, sig}               a lead of a licence admits a person to it by the pseudonym on it that its
+ *                                                          list gave (board 1017); {code, lead, t, sig}, by their sign-in code, stays
+ *                                                          only while a Studio in use still sends it
  *   person/withdraw   {person, lead, t, sig}               a lead withdraws its own admission of a person by name from its
  *                                                          licence, by the per-licence pseudonym; where no other lead's stands,
  *                                                          the "person:" row goes and their desk seats there are freed, and the
@@ -38,12 +40,14 @@
  *                                                          {team, rt, url, keyId, box}; its own rows replaced, another lead's
  *                                                          untouched; an empty list clears them, and a lead whose seat lapsed
  *                                                          or was freed may still clear (the door-finding, below)
- *   seat/list         {lead, t, sig}                       the licence's owner asks for its lead seats by their codes; another
- *                                                          lead is answered their codes alone (decision 29 (b))
+ *   seat/list         {lead, t, sig}                       the licence's owner asks for its lead seats, each by pseudonym (and its
+ *                                                          code); another lead is answered each seat's pseudonym and code alone
+ *                                                          (decision 29 (b)); the codes leave with the code routes
  *   seat/free         {kind, person, lead, t, sig}         the owner, or a lead who admitted that person, frees a desk seat at
  *                                                          once, by the person a seat certificate names (anyone else's desk
  *                                                          seat here: 403 "not-yours"; an asker with no current lead seat: 403
- *                                                          "not-lead"); the owner frees a lead seat, by its code
+ *                                                          "not-lead"); the owner frees a lead seat, by the pseudonym seat/list
+ *                                                          gave, or by its code while a Studio in use still sends it
  *   store/grant       {desk, rt, lead, t, sig[, company, replace]}  a desk its sign-in seated within the hour asks its person's store grant for
  *                                                          the store's lead key S, and its store certificate; the service keeps
  *                                                          which relay team is the person's store, and with replace ends the older (A
@@ -2042,6 +2046,19 @@ function makeService(o) {
     for (const r of rows) out.push(Object.assign({ ref: await refOf(cfg, r.id) }, r));
     return out;
   }
+  /* THE PERSON ON A LICENCE'S LISTS BY THE PSEUDONYM THOSE LISTS GIVE (lead/pick; person/admit by pseudonym, board 1017): admitted to it by
+     name, seated on it (either kind), or signed in, to Studio or a desk, from an organisation it admits (never through a person), as seat/list's
+     unnamed and person/list's people are. {person, provider} of the one whose pseudonym on `licence` is `pseudonym`, or null: a pseudonym is
+     keyed by the service's secret and the licence, so a lead learns one only from these lists, and it names nobody off them. */
+  async function onLicenceLists(c, licence, pseudonym) {
+    const rows = await c.db.prepare("SELECT p.person AS person, p.provider AS provider FROM persons p WHERE p.person IN (SELECT substr(org, ?2) FROM admits WHERE licence = ?1 "
+      + "AND substr(org, 1, ?3) = ?4 UNION SELECT person FROM seats WHERE licence = ?1 "
+      + "UNION SELECT s.person FROM seats s JOIN admits a ON a.licence = ?1 AND a.provider = s.provider AND a.org = s.org WHERE s.kind = 'lead' AND substr(a.org, 1, ?3) <> ?4 "
+      + "UNION SELECT d.person FROM person_desks d JOIN persons q ON q.person = d.person JOIN admits a ON a.licence = ?1 AND a.provider = q.provider AND a.org = d.org "
+      + "WHERE substr(a.org, 1, ?3) <> ?4)").bind(licence, PERSON.length + 1, PERSON.length, PERSON).all(); /* plant:name-person-on */
+    for (const r of rows.results) if (await personOutOf(c.cfg, licence, r.person) === pseudonym) return r;
+    return null;
+  }
   /* A LEAD OF `lic` named by the pseudonym a sign-in answer gave: its owner or a lead it named (lead_names); null for anyone else. */
   async function leadNamed(db, cfg, lic, pseudonym) {
     const rows = await db.prepare("SELECT owner AS person FROM licences WHERE id = ?1 AND owner IS NOT NULL UNION SELECT person FROM lead_names WHERE licence = ?1").bind(lic.id).all();
@@ -2810,23 +2827,30 @@ function makeService(o) {
     /* A LEAD ADMITS A PERSON BY THEIR CODE (night decision 18, choice 3): a key bound by sign-in through a person who leads the
        licence (a lead seat on it, proved within PROOF_DAYS) or owns it adds the person whose code it is to the licence's admits,
        as "person:" and their keyed hash, so their desks are seated there at their next sign-in or renewal. The lead learns the
-       person's pseudonym on its licence and nothing else. A key holding no such seat and a code nobody holds are refused alike. */
+       person's pseudonym on its licence and nothing else. A key holding no such seat and a code nobody holds are refused alike.
+       BY PSEUDONYM (a lead is named by email address and no code shows on any screen): the same admission of the person
+       whose pseudonym on this licence person/list or seat/list gave (onLicenceLists), under its own signed line, answered with that pseudonym;
+       a pseudonym of nobody on those lists is refused as a code nobody holds is. The code's shape stays only while a Studio in use still
+       sends it, and leaves the service with the other code routes. */
     async "person/admit"(c) {
       const b = c.body;
-      /* BY AN ASK (the one act, acceptAsk), under its own signed line, or BY A CODE as before (kept as the hidden fallback the design names). */
-      const byAsk = b.ask !== undefined;
+      /* BY AN ASK (the one act, acceptAsk), under its own signed line; BY PSEUDONYM under its own; or BY A CODE as before. */
+      const byAsk = b.ask !== undefined, byPerson = !byAsk && b.person !== undefined;
       if ((byAsk ? !exactly(b, ["ask", "lead", "t", "sig"], ["team"]) || !ASK_ID_RE.test(String(b.ask)) || (b.team !== undefined && !DOOR_TEAM_RE.test(String(b.team)))
+          : byPerson ? !exactly(b, ["person", "lead", "t", "sig"]) || !HEX64.test(String(b.person)) /* plant:admit-person-shape */
           : !exactly(b, ["code", "lead", "t", "sig"]) || !SEAT_CODE_RE.test(String(b.code))) || !HEX64.test(String(b.lead))
           || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
       if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, byAsk ? Q.personAdmitAskBytes({ ask: b.ask, team: b.team, lead: b.lead, t: b.t })
+        : byPerson ? Q.personAdmitPersonBytes({ person: b.person, lead: b.lead, t: b.t }) /* plant:admit-person-bytes */
         : Q.personAdmitBytes({ code: b.code, lead: b.lead, t: b.t }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
       if (await managedKey(c.db, b.lead)) return managed(); /* plant:managed-admit */
       const mine = await leadOf(c.db, b.lead, c.now);
       if (!mine) return noSeatHere();
       if (byAsk) return acceptAsk(c, b, mine);
-      const who = await c.db.prepare("SELECT person, provider FROM persons WHERE code = ?1").bind(b.code).first();
+      const who = byPerson ? await onLicenceLists(c, mine.licence, b.person) /* plant:admit-person-on */
+        : await c.db.prepare("SELECT person, provider FROM persons WHERE code = ?1").bind(b.code).first();
       if (!who) return noSeatHere();
       /* The admission is the licence's, and which lead made it is kept beside it (decision 27 (a)), so one lead's withdrawal
          leaves another's standing. */
@@ -2836,7 +2860,8 @@ function makeService(o) {
         c.db.prepare("INSERT INTO admitted_by (licence, person, lead) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING")
           .bind(mine.licence, who.person, mine.person), /* plant:admit-by */
       ]);
-      return answer(200, { ok: true, admitted: b.code, person: await personOutOf(c.cfg, mine.licence, who.person) });
+      const person = await personOutOf(c.cfg, mine.licence, who.person);
+      return answer(200, { ok: true, admitted: byPerson ? person : b.code, person });
     },
 
     /* A LEAD WITHDRAWS AN ADMISSION BY NAME (night decision 22: "Remove means out"): a key leadOf admits names a person by the
@@ -3118,9 +3143,13 @@ function makeService(o) {
       /* ANOTHER LEAD learns who holds a lead seat, by code and which is theirs (decision 29 (b): "A lead who is not the owner cannot
          remove another lead, from the team or the licence"), so its Studio keeps a co-lead on the team; and, a team being its lead's own,
          which seat is the owner's, who alone names and unnames, its own team's size and the licence's desk seats in use, one pool. */
-      if (!mine.owner) return answer(200, { ok: true, seats: rows.results.filter(r => r.proved_at > 0).map(r => Object.assign({ code: r.code, you: r.person === mine.person },
-        r.person === row.owner ? { owner: true } : {}, r.person === mine.person ? { team: teams.get(r.person) || 0 } : {})), /* plant:list-owner */
-        desks: (await seatCounts(c.db, row, c.now)).desk });
+      /* And by the pseudonym on this licence (board 1017), which a desk's certificate on it names too, so a Studio keeps a co-lead without a code. */
+      if (!mine.owner) { /* plant:list-owner */
+        const shown = [];
+        for (const r of rows.results.filter(r => r.proved_at > 0)) shown.push(Object.assign({ code: r.code, person: await personOutOf(c.cfg, mine.licence, r.person) /* plant:list-colead-person */,
+          you: r.person === mine.person }, r.person === row.owner ? { owner: true } : {}, r.person === mine.person ? { team: teams.get(r.person) || 0 } : {}));
+        return answer(200, { ok: true, seats: shown, desks: (await seatCounts(c.db, row, c.now)).desk });
+      }
       /* THE OWNER also learns whom it named and who has not yet signed in on it, each team's size, the colleagues who signed in to
          Studio on a trial of their own within LIST_DAYS, ready to name, and its switch (a team is its lead's own). */
       const named = await c.db.prepare("SELECT n.person AS person, p.code AS code, n.at AS at FROM lead_names n JOIN persons p ON p.person = n.person "
@@ -3196,6 +3225,25 @@ function makeService(o) {
          itself alone: as no-seat, Studio would read a lapsed lead's press as a seat already gone and show it freed (the test
          architect's read of 364b2572). */
       if (!mine) return answer(403, { ok: false, reason: "not-lead" }); /* plant:free-lead */
+      if (b.kind === "lead" && HEX64.test(b.person)) {
+        /* A LEAD SEAT BY ITS PSEUDONYM (board 1017: no code on any screen): the lead seat, or the naming not yet signed in, of the person whose
+           pseudonym on this licence seat/list gave, freed and unnamed as by its code below, by the licence's owner alone; anyone else, or a
+           pseudonym of no lead seat or naming here, is refused as a code nobody holds is. */
+        const leads = await c.db.prepare("SELECT person FROM seats WHERE kind = 'lead' AND licence = ?1 UNION SELECT person FROM lead_names WHERE licence = ?1") /* plant:free-lead-named */
+          .bind(mine.licence).all();
+        let P = null;
+        for (const r of leads.results) if (await personOutOf(c.cfg, mine.licence, r.person) === b.person) { P = r.person; break; } /* plant:free-lead-person */
+        if (!P) return noSeatHere();
+        const res = await c.db.batch([c.db.prepare("UPDATE seats SET seen_at = 0, proved_at = 0 WHERE kind = 'lead' "
+          + "AND person = ?1 AND licence = ?2 AND EXISTS (SELECT 1 FROM licences WHERE id = ?2 AND owner = ?3) RETURNING person") /* plant:free-owner-person */
+          .bind(P, mine.licence, mine.person)].concat(unnamed(c.db, mine.licence, P, mine.person, true),
+          [removalStamp(c.db, mine.licence, P, "lead", c.now, null, {
+            cond: "EXISTS (SELECT 1 FROM seats WHERE kind = 'lead' AND person = ?5 AND licence = ?1 AND EXISTS (SELECT 1 FROM licences WHERE id = ?1 AND owner = ?6))",
+            vals: [P, mine.person] })]));
+        if (!res[0].results.length && !res[1].results.length) return noSeatHere();
+        const row = await c.db.prepare("SELECT " + LICENCE_COLUMNS + " FROM licences WHERE id = ?1").bind(mine.licence).first();
+        return answer(200, { ok: true, freed: "lead", seats: await seatCounts(c.db, row, c.now) });
+      }
       if (b.kind === "lead") {
         if (!SEAT_CODE_RE.test(b.person)) return noSeatHere();
         /* One batch, each statement only where the asker owns the licence: the seat of that code on it, and the person's name on it
@@ -3214,6 +3262,11 @@ function makeService(o) {
       const held = await c.db.prepare("SELECT person FROM seats WHERE licence = ?1 AND kind = 'desk'").bind(mine.licence).all();
       for (const r of held.results) {
         if (await keyedHash(c.cfg.hmac, KEYED.personOut, mine.licence + "\n" + r.person) !== b.person) continue;
+        /* A CO-LEAD'S DESK IS THE OWNER'S TO FREE (the owner's decision 29 (b): "A lead who is not the owner cannot remove another lead, from the
+           team or the licence"): a lead who is not the owner frees no desk seat of a person holding
+           a lead seat on this licence, whoever admitted them, refused as "lead-seat", 403, writing nothing. The owner frees it as before. */
+        if (!mine.owner && await c.db.prepare("SELECT 1 AS l FROM seats WHERE kind = 'lead' AND person = ?1 AND licence = ?2 AND proved_at > 0")
+          .bind(r.person, mine.licence).first()) return answer(403, { ok: false, reason: "lead-seat" }); /* plant:free-colead-desk */
         /* Only where this asker may free that person (FREES_DESK, decision 46), inside one batch: seat, desks, removal stamp, company store.
            A seat still here that this lead may not free is refused as "not-yours", 403, writing nothing. */
         const freesDeskAt = FREES_DESK.replace(/\?[123]/g, m => ({ "?1": "?2", "?2": "?1", "?3": "?5" }[m]));
@@ -3769,15 +3822,8 @@ function makeService(o) {
       if (await managedKey(c.db, b.lead)) return managed();
       const mine = await leadOf(c.db, b.lead, c.now);
       if (!mine || !mine.owner) return noSeatHere(); /* plant:name-person-owner */
-      /* On the licence's lists: admitted to it by name, seated on it (either kind), or signed in, to Studio or a desk, from an organisation it
-         admits (never through a person), as seat/list's unnamed and person/list's people are; found by the pseudonym those lists give. */
-      const rows = await c.db.prepare("SELECT p.person AS person, p.provider AS provider FROM persons p WHERE p.person IN (SELECT substr(org, ?2) FROM admits WHERE licence = ?1 "
-        + "AND substr(org, 1, ?3) = ?4 UNION SELECT person FROM seats WHERE licence = ?1 "
-        + "UNION SELECT s.person FROM seats s JOIN admits a ON a.licence = ?1 AND a.provider = s.provider AND a.org = s.org WHERE s.kind = 'lead' AND substr(a.org, 1, ?3) <> ?4 "
-        + "UNION SELECT d.person FROM person_desks d JOIN persons q ON q.person = d.person JOIN admits a ON a.licence = ?1 AND a.provider = q.provider AND a.org = d.org "
-        + "WHERE substr(a.org, 1, ?3) <> ?4)").bind(mine.licence, PERSON.length + 1, PERSON.length, PERSON).all(); /* plant:name-person-on */
-      let who = null;
-      for (const r of rows.results) if (await personOutOf(c.cfg, mine.licence, r.person) === b.person) { who = r; break; }
+      /* On the licence's lists, found by the pseudonym those lists give (onLicenceLists). */
+      const who = await onLicenceLists(c, mine.licence, b.person);
       if (!who) return noSeatHere();
       if (who.person === mine.person) return answer(200, { ok: true, named: b.person });
       const res = await c.db.batch(namingStatements(c, mine, who));

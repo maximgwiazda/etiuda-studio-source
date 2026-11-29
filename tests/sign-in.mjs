@@ -989,24 +989,27 @@ await leg("si17", async () => {
 /* ---- si18, the owner's lead seats, listed and freed, in Account (decision 15 (b)) ------------------------------------- */
 await leg("si18", async () => {
   const sent = [];
-  const answers = [{ status: 200, body: { ok: true, seats: [{ code: CODE1, seen: "2026-11-11", proved: "2026-11-10", you: true }, { code: "bad code", proved: "2026-11-01" },
-    { code: CODE3, seen: "2026-11-09", proved: "2026-11-01", you: false }], counts: { lead: { held: 2, of: 3 } } } },
+  /* MOVED (board 1017, Studio sends no person's code): each seat by its pseudonym, a code the service sends beside it kept nowhere, a row with no pseudonym dropped.
+     Was: each seat by its code, a malformed code dropped. */
+  const L1 = "d1".repeat(32), L3 = "d3".repeat(32);
+  const answers = [{ status: 200, body: { ok: true, seats: [{ code: CODE1, person: L1, seen: "2026-11-11", proved: "2026-11-10", you: true }, { code: CODE2, person: "short", proved: "2026-11-01" },
+    { person: L3, seen: "2026-11-09", proved: "2026-11-01", you: false }], counts: { lead: { held: 2, of: 3 } } } },
     { status: 404, body: { ok: false, reason: "no-seat" } }, { status: 200, body: { ok: true, freed: "lead" } }];
   const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) }); const a = answers.shift(); return { status: a.status, bytes: Buffer.from(JSON.stringify(a.body)) }; };
   let listed = null, refusedList = null, freed = null;
   try {
     listed = await C.seatList(ask, open, NOW);
     refusedList = await C.seatList(ask, open, NOW + 1);
-    freed = await C.freeSeat(ask, open, "lead", CODE3, NOW + 2);
+    freed = await C.freeSeat(ask, open, "lead", L3, NOW + 2);
   } catch { listed = null; }
   const pub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(open.public, "hex")]), format: "der", type: "spki" });
   const b0 = sent[0] ? sent[0].body : {}, b2 = sent[2] ? sent[2].body : {};
   const listSigned = typeof Q.seatListBytes === "function" && !!b0.sig && crypto.verify(null, Buffer.from(Q.seatListBytes({ lead: open.public, t: NOW })), pub, Buffer.from(b0.sig, "hex"));
-  const freeSigned = !!b2.sig && crypto.verify(null, Buffer.from(Q.seatFreeBytes({ kind: "lead", person: CODE3, lead: open.public, t: NOW + 2 })), pub, Buffer.from(b2.sig, "hex"));
+  const freeSigned = !!b2.sig && crypto.verify(null, Buffer.from(Q.seatFreeBytes({ kind: "lead", person: L3, lead: open.public, t: NOW + 2 })), pub, Buffer.from(b2.sig, "hex"));
   /* Account: the owner sees each lead seat and frees one at once; the row then says it was freed, by the name written beside it,
      and the count drops; a refusal keeps the seat's Free and says what happened on its row; anyone else asks nothing. */
   /* Moved for board 1017: old "each seat by its code, freed by its code, the freed row by the name written beside the code"; new: each seat by the
-     person's pseudonym, its name and address shown, freed by the pseudonym (the shell sends the code), the freed row by the name the service gave. */
+     person's pseudonym, its name and address shown, freed by the pseudonym (sent as the pseudonym since the code routes go), the freed row by the name the service gave. */
   const S1 = "f1".repeat(32), S3 = "f3".repeat(32), S4 = "f4".repeat(32);
   const SEATS = [{ person: S1, name: "Marta Nowak", seen: "2026-11-11", proved: "2026-11-10", you: true },
     { person: S3, name: "Jan", address: "jan@example.com", seen: "2026-11-09", proved: "2026-11-01", you: false },
@@ -1037,18 +1040,20 @@ await leg("si18", async () => {
   const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
   const preload = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
   const seatsAt = mainText.indexOf("async function leadSeatsNow()"), seatsBody = mainText.slice(seatsAt, mainText.indexOf("\n}\n", seatsAt));
-  check(!!listed && listed.ok === true && listed.seats.length === 2 && listed.seats[0].code === CODE1 && listed.seats[0].you === true && listed.seats[1].code === CODE3
+  check(!!listed && listed.ok === true && listed.seats.length === 2 && listed.seats[0].person === L1 && listed.seats[0].you === true && listed.seats[1].person === L3
+    && listed.seats.every((x) => !("code" in x)) && !JSON.stringify(listed).includes(CODE1)
     && refusedList.ok === false && refusedList.reason === "no-seat" && freed.ok === true
     && sent.map((s) => s.route).join(",") === "seat/list,seat/list,seat/free" && JSON.stringify(Object.keys(b0).sort()) === '["lead","sig","t"]' && listSigned
-    && b2.kind === "lead" && b2.person === CODE3 && freeSigned
+    && b2.kind === "lead" && b2.person === L3 && freeSigned
     && pagePart
     && /answer\("studio:licence-seats"/.test(mainText) && /answer\("studio:licence-seat-free"/.test(mainText)
     && /if \(st\.by !== "signin" \|\| st\.signinOwner !== true\) return \{ seats: \[\] \};/.test(seatsBody) && seatsBody.indexOf("signinOwner") < seatsBody.indexOf("leadOpen(")
     && /licenceSeats: \(\) => ipcRenderer\.invoke\("studio:licence-seats"\)/.test(preload) && /licenceSeatFree: \(person\) => ipcRenderer\.invoke\("studio:licence-seat-free", person\)/.test(preload),
-    "si18 the owner's lead seats are listed from seat/list (signed over seatListBytes, a malformed code dropped) and one freed by seat/free kind lead with its code;"
+    "si18 the owner's lead seats are listed from seat/list (signed over seatListBytes, a malformed code dropped) and one freed by seat/free kind lead with its code"
+    + " (MOVED, Studio sends no person's code: each by its pseudonym, a row without one dropped and no code kept, and freed by the pseudonym);"
     + " Account shows the owner each by name and address with a Free on another's seat still proved (moved for board 1017: by pseudonym, never a code), a press"
     + " frees it at once and the row says so by the name the service gave,"
-    + " the count dropping; a refusal keeps the Free and is said on the row; anyone else asks nothing and is shown none: " + [listed ? listed.seats.map((x) => x.code).join("+") : "NO-seatList", sent.map((s) => s.route).join(","), listSigned ? "list-signed" : "LIST-UNSIGNED",
+    + " the count dropping; a refusal keeps the Free and is said on the row; anyone else asks nothing and is shown none: " + [listed ? listed.seats.map((x) => x.person).join("+") : "NO-seatList", sent.map((s) => s.route).join(","), listSigned ? "list-signed" : "LIST-UNSIGNED",
       "calls:" + JSON.stringify(calls), "other-calls:" + otherCalls.length, pagePart ? "page" : "PAGE-FAILS"].join(" "));
 });
 
@@ -1703,17 +1708,20 @@ await leg("si35", async () => {
   const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) }); return { status: reply.status, bytes: Buffer.from(JSON.stringify(reply.body)) }; };
   const pub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(open.public, "hex")]), format: "der", type: "spki" });
   const verify = (bytes, sig) => crypto.verify(null, Buffer.from(bytes), pub, Buffer.from(String(sig), "hex"));
+  /* MOVED (board 1017, Studio sends no person's code): a row with a code beside its pseudonym is kept without the code, and one with no code is kept too.
+     Was: a row kept only with a well-formed code. */
   reply = { status: 200, body: { ok: true, people: [{ code: DORA, person: "b2".repeat(32), signedIn: "2026-11-09" }, Object.assign({ code: ADA, person: PERSON_ADA, signedIn: "2026-11-11" }, LEAKED),
-    { code: "not a code", person: PERSON_KIT, signedIn: "2026-11-10" }, { code: KIT, person: "short", signedIn: "2026-11-10" }] } };
+    { person: PERSON_KIT, signedIn: "2026-11-10" }, { code: KIT, person: "short", signedIn: "2026-11-10" }] } };
   const listed = await C.listPeople(ask, open, NOW);
   const lb = sent[0] ? sent[0].body : {};
-  reply = { status: 200, body: { ok: true, admitted: KIT, person: PERSON_KIT } };
-  const took = await C.admitPerson(ask, open, " pqrs-2345 tvwx 6789 ", NOW + 1);
+  reply = { status: 200, body: { ok: true, admitted: PERSON_KIT, person: PERSON_KIT } };
+  const took = await C.admitPerson(ask, open, PERSON_KIT, NOW + 1);
   const ab = sent[1] ? sent[1].body : {};
   reply = { status: 404, body: { ok: false, reason: "no-seat" } };
-  const no = await C.admitPerson(ask, open, KIT, NOW + 2);
+  const no = await C.admitPerson(ask, open, PERSON_ADA, NOW + 2);
   const before = sent.length;
   const shape = await C.admitPerson(ask, open, "Ada Lovelace", NOW + 3);
+  const codeShape = await C.admitPerson(ask, open, KIT, NOW + 3);
   const afterShape = sent.length;
   reply = { status: 404, body: { ok: false, reason: "no-seat" } };
   const listNo = await C.listPeople(ask, open, NOW + 4);
@@ -1721,19 +1729,24 @@ await leg("si35", async () => {
     listBody: sent[0] && sent[0].route === "person/list" && JSON.stringify(Object.keys(lb).sort()) === '["lead","sig","t"]' && lb.lead === open.public && lb.t === NOW
       && verify(Q.personListBytes({ lead: open.public, t: NOW }), lb.sig),
     /* Moved for board 1017: old keys code, person and day; new also the name the service gives (an added person's), the token's address and
-       principal name never kept. */
-    newestFirst: listed.ok === true && JSON.stringify(listed.people.map((p) => p.code)) === JSON.stringify([ADA, DORA])
-      && JSON.stringify(Object.keys(listed.people[0]).sort()) === '["code","name","person","signedIn"]',
-    admitBody: sent[1] && sent[1].route === "person/admit" && JSON.stringify(Object.keys(ab).sort()) === '["code","lead","sig","t"]' && ab.code === KIT
-      && verify(Q.personAdmitBytes({ code: KIT, lead: open.public, t: NOW + 1 }), ab.sig),
-    admitAnswer: took.ok === true && took.admitted === KIT && took.person === PERSON_KIT,
+       principal name never kept. MOVED (board 1017, Studio sends no person's code): newest first by pseudonym, the code kept nowhere, a row without one kept.
+       Was: newest first by code, keys code, name, person, signedIn. */
+    newestFirst: listed.ok === true && JSON.stringify(listed.people.map((p) => p.person)) === JSON.stringify([PERSON_ADA, PERSON_KIT, "b2".repeat(32)])
+      && JSON.stringify(Object.keys(listed.people[0]).sort()) === '["name","person","signedIn"]' && !JSON.stringify(listed).includes(DORA),
+    /* MOVED (board 1017, Studio sends no person's code): {person, lead, t, sig} over personAdmitPersonBytes, the pseudonym the list gave.
+       Was: person/admit {code, lead, t, sig} over personAdmitBytes, the code typed in any spacing made its 16 symbols. */
+    admitBody: sent[1] && sent[1].route === "person/admit" && JSON.stringify(Object.keys(ab).sort()) === '["lead","person","sig","t"]' && ab.person === PERSON_KIT
+      && verify(Q.personAdmitPersonBytes({ person: PERSON_KIT, lead: open.public, t: NOW + 1 }), ab.sig),
+    admitAnswer: took.ok === true && took.admitted === PERSON_KIT && took.person === PERSON_KIT,
     refusal: no.ok === false && no.reason === "no-seat" && listNo.ok === false && listNo.reason === "no-seat",
-    notACode: shape.ok === false && shape.reason === "no-seat" && afterShape === before,
+    notACode: shape.ok === false && shape.reason === "no-seat" && codeShape.ok === false && codeShape.reason === "no-seat" && afterShape === before,
     noName: !sent.some((x) => /Lovelace|kappa-tools|@/.test(JSON.stringify(x.body))),
   };
   check(Object.values(parts).every(Boolean),
     "si35 listPeople posts person/list {lead, t, sig} over personListBytes and keeps code, person and day, newest first; admitPerson posts person/admit"
     + " {code, lead, t, sig} over personAdmitBytes, the code typed in any spacing or case made its 16 symbols, and something else no code sends nothing;"
+    + " (MOVED, Studio sends no person's code: the list keeps person and day and no code, and admitPerson posts {person, lead, t, sig} over"
+    + " personAdmitPersonBytes, the pseudonym the list gave, a code or a name sending nothing);"
     + " a refusal passes through; no body carries a name or address: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
 });
 
@@ -1790,7 +1803,10 @@ await leg("si36", async () => {
     unsignedAsksNothing: !!unsignedList && !!unsignedList.said && unsignedList.said.why === "stopped" && sentUnsigned === 0,
     listed: JSON.stringify(codes(before)) === JSON.stringify([PERSON_ADA, "b2".repeat(32)]) && before.people.every((p) => JSON.stringify(Object.keys(p).sort()) === '["person","signedIn"]')
       && !codeIn(JSON.stringify(before)),
-    recorded: !!took && took.admitted === PERSON_ADA && !!kept[TEAM_ID] && !!kept[TEAM_ID][PERSON_ADA] && kept[TEAM_ID][PERSON_ADA].code === ADA,
+    /* MOVED (board 1017, Studio sends no person's code): the entry is an admission by pseudonym (via "admit") and carries no code, and the request carried the pseudonym.
+       Was: the entry kept the code it was admitted by (code ADA). */
+    recorded: !!took && took.admitted === PERSON_ADA && !!kept[TEAM_ID] && !!kept[TEAM_ID][PERSON_ADA] && kept[TEAM_ID][PERSON_ADA].via === "admit"
+      && !("code" in kept[TEAM_ID][PERSON_ADA]) && bodies.some((b) => /\/person\/admit$/.test(b.url) && b.body && b.body.person === PERSON_ADA && !("code" in b.body)),
     listedWithout: JSON.stringify(codes(after)) === JSON.stringify(["b2".repeat(32)]),
     /* Moved for board 1017: old "a typed code no account has is refused in its own sentence"; new: nothing is typed, and a code handed in where a
        pseudonym belongs is refused as the list's, nothing sent. */
@@ -1947,7 +1963,8 @@ await leg("si40", async () => {
     signed = asks().length;
     const last = asks().pop();
     handed = last ? last[4] : null;
-    /* Moved for board 1017: the admission is the list's, by the pseudonym it gave (the shell sends the code); none is typed. */
+    /* MOVED (board 1017, Studio sends no person's code): the admission is the list's, sent by the pseudonym it gave; none is typed.
+       Was: the admission is the list's, by the pseudonym it gave (the shell sends the code). */
     await sh.ask("studio:people-list", TEAM_DIR);
     beforeAdmit = asks().length;
     took = await sh.ask("studio:person-admit", TEAM_DIR, PERSON_ADA, "list");
@@ -2310,7 +2327,9 @@ await leg("si59", async () => {
   answer = async (url, init) => {
     const route = String(url).replace(/^.*\/v1\//, "");
     sent.push(route);
-    if (route === "seat/list") return { status: 200, body: JSON.stringify({ ok: true, seats: [{ code: CODE1, you: true }, { code: KIT, you: false }] }) };
+    /* MOVED (board 1017, Studio sends no person's code): each seat by its pseudonym beside the code, as the service answers a co-lead now, Kit's found by the pseudonym their
+       desk's certificate names. Was: each lead seat by its code alone, Kit's found by the code their desk's certificate carried. */
+    if (route === "seat/list") return { status: 200, body: JSON.stringify({ ok: true, seats: [{ code: CODE1, person: "e9".repeat(32), you: true }, { code: KIT, person: PERSON_KIT, you: false }] }) };
     return route === "person/withdraw" ? { status: 200, body: '{"ok":true}' } : { status: 404, body: "{}" };
   };
   const run = async (owner) => {
@@ -3521,7 +3540,9 @@ await leg("si75", async () => {
     sealed: !!made && !made.error && /"people":\s*\{\s*"v": 1/.test(copyText) && copyText.indexOf(P) < 0 && copyText.indexOf(ADA) < 0,
     restored: !!restored && !restored.error,
     filled: !!people[TEAM_ID] && JSON.stringify(people[TEAM_ID][P]) === JSON.stringify(PEOPLE[TEAM_ID][P])
-      && !!seats[TEAM_ID] && JSON.stringify(seats[TEAM_ID].desks[DESK]) === JSON.stringify(SEATS[TEAM_ID].desks[DESK]),
+      /* MOVED (board 1017, Studio sends no person's code): the seat book is read without the code an older Studio kept, so the copy carries
+         the entry without it. Was: JSON.stringify(seats[TEAM_ID].desks[DESK]) === JSON.stringify(SEATS[TEAM_ID].desks[DESK]). */
+      && !!seats[TEAM_ID] && JSON.stringify(seats[TEAM_ID].desks[DESK]) === JSON.stringify((({ code, ...rest }) => rest)(SEATS[TEAM_ID].desks[DESK])),
     keptHere: !!people[TEAM_ID] && JSON.stringify(people[TEAM_ID][PQ]) === JSON.stringify(HERE[TEAM_ID][PQ]),
     ownAdmission: !!removal && !!removal[DESK] && removal[DESK].scope === "licence" && !("code" in removal[DESK]),
   };
@@ -3789,8 +3810,11 @@ await leg("si82", async () => {
   const DESK_ADA = "k-ada0ada0ada0ada0", DESK_KIT = "k-c3c3c3c3c3c3c3c3", DESK_ORG = "k-d4d4d4d4d4d4d4d4";
   const PERSON_ORG = "d4".repeat(32), ORGC = "D9FA4KXM7RWC3TPB";
   const SAID = "This Studio may not free this seat, so nothing was changed. The licence's owner can free it.";
+  /* the owner's decision 29 (b): a co-lead's desk, which the service refuses as lead-seat, said as such. */
+  const DESK_LEAD = "k-e5e5e5e5e5e5e5e5", PERSON_LEAD = "e5".repeat(32);
+  const SAID_LEAD = "This teammate holds a lead seat on the licence, which only the licence's owner can free, so nothing was changed.";
   const thread = (verb) => Promise.resolve(verb === "teamFacts"
-    ? { team: { id: TEAM_ID, epoch: 1, roster: [{ id: DESK_ADA }, { id: DESK_KIT }, { id: DESK_ORG }] } } : {});
+    ? { team: { id: TEAM_ID, epoch: 1, roster: [{ id: DESK_ADA }, { id: DESK_KIT }, { id: DESK_ORG }, { id: DESK_LEAD }] } } : {});
   /* The service as a co-lead meets it: a person another lead admitted is answered as the service at 87d04b66 answered such a free
      (404 no-seat, which a shell reads as a seat already gone), an organisation's member this lead also admitted by code as the
      service answers now (403 not-yours), and its own guest freed. */
@@ -3804,6 +3828,7 @@ await leg("si82", async () => {
       if (route !== "seat/free") return { status: 404, body: "{}" };
       if (body.person === PERSON_ADA) return { status: 404, body: '{"ok":false,"reason":"no-seat"}' };
       if (body.person === PERSON_ORG) return { status: 403, body: '{"ok":false,"reason":"not-yours"}' };
+      if (body.person === PERSON_LEAD) return { status: 403, body: '{"ok":false,"reason":"lead-seat"}' };
       return { status: 200, body: '{"ok":true,"freed":"desk"}' };
     };
     const seated = (seat, code) => ({ state: "seated", seat, code, until: NOW + 86400000, last: seat });
@@ -3817,9 +3842,10 @@ await leg("si82", async () => {
       const state = (owner) => fs.writeFileSync(sh.file("licence-service.json"),
         JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1, signinOwner: owner }));
       state(false);
-      fs.writeFileSync(sh.file("team-people.json"), JSON.stringify({ [TEAM_ID]: { [PERSON_KIT]: { code: KIT, at: 1 }, [PERSON_ORG]: { code: ORGC, at: 1 } } }));
+      fs.writeFileSync(sh.file("team-people.json"), JSON.stringify({ [TEAM_ID]: { [PERSON_KIT]: { code: KIT, at: 1 }, [PERSON_ORG]: { code: ORGC, at: 1 },
+        [PERSON_LEAD]: { via: "admit", at: 1 } } }));
       fs.writeFileSync(sh.file("desk-seats.json"), JSON.stringify({ [TEAM_ID]: { desks: {
-        [DESK_ADA]: seated(PERSON_ADA, ADA), [DESK_KIT]: seated(PERSON_KIT, KIT), [DESK_ORG]: seated(PERSON_ORG, ORGC) } } }));
+        [DESK_ADA]: seated(PERSON_ADA, ADA), [DESK_KIT]: seated(PERSON_KIT, KIT), [DESK_ORG]: seated(PERSON_ORG, ORGC), [DESK_LEAD]: seated(PERSON_LEAD) } } }));
       const shown = sh.mod.seatsShownNow ? await sh.mod.seatsShownNow(TEAM_ID) : null;
       const free = (d) => !!shown && !!shown.desks[d] && shown.desks[d].free;
       out.shownCoLead = !!shown && free(DESK_ADA) === false && free(DESK_KIT) === true && free(DESK_ORG) === true;
@@ -3832,6 +3858,9 @@ await leg("si82", async () => {
         && JSON.stringify(org).includes(SAID);
       await press(DESK_KIT);
       out.ownGuest = frees().join() === PERSON_ORG + "," + PERSON_KIT && !book()[DESK_KIT].seat;
+      const lead = await press(DESK_LEAD);
+      out.leadSaid = frees().join() === PERSON_ORG + "," + PERSON_KIT + "," + PERSON_LEAD && book()[DESK_LEAD].seat === PERSON_LEAD
+        && book()[DESK_LEAD].state === "seated" && JSON.stringify(lead).includes(SAID_LEAD);
       state(true);
       const ownerShown = sh.mod.seatsShownNow ? await sh.mod.seatsShownNow(TEAM_ID) : null;
       out.shownOwner = !!ownerShown && ownerShown.desks[DESK_ADA].free === true && ownerShown.desks[DESK_ORG].free === true;
@@ -3851,6 +3880,7 @@ await leg("si82", async () => {
     ["s46-free-ask", "shell/main.js", ' && !admittedHere(entry.seat, readTeamPeople())) throw R.refuse(licenceSaid("seat-owner")); /* plant:s46-free-ask */', ") {}", "otherTeams"],
     ["s46-free-shown", "shell/main.js", "free: !!desks[d].seat && (owner || admittedHere(desks[d].seat, people)) }; /* plant:s46-free-shown */", "free: !!desks[d].seat };", "shownCoLead"],
     ["s46-free-refused", "src/licence-client.mjs", '"not-yours": "seat-owner" }); /* plant:s46-free-refused */', '});', "refusedSaid"],
+    ["cr-free-lead-said", "src/licence-client.mjs", '"lead-seat": "seat-lead", ', '', "leadSaid"],
   ];
   /* ETIUDA_PLANTS=off (a merge's area run) leaves the three copies unmade and says so; the release profile plants them. */
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -3869,7 +3899,8 @@ await leg("si82", async () => {
   check(Object.values(parts).every(Boolean),
     "si82 Free seat as decision 46 allows: offered to a lead who does not own the licence only for a person it admitted by code, to the owner"
     + " for every desk; a press for anyone else sends nothing and says the owner can free it; a refusal from the service (not-yours) is said"
-    + " the same and leaves the seat book as it was; the lead's own guest and the owner's press are freed as before: "
+    + " the same and leaves the seat book as it was; a co-lead's desk (the service's lead-seat, the owner's decision 29 (b)) is said as the owner's alone"
+    + " to free, the book as it was; the lead's own guest and the owner's press are freed as before: "
     + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " another team's desk after the co-lead's press: " + adaAfter + " " + JSON.stringify(planted));
 });
 
@@ -4013,34 +4044,33 @@ await leg("si91", async () => {
 await leg("si84", async () => {
   const sent = [];
   const answers = [
-    { ok: true, seats: [{ code: CODE1, seen: "2026-11-11", proved: "2026-11-10", you: true, named: true, team: 4 }, { code: CODE3, seen: null, proved: null, you: false, named: true, team: 0 }],
-      counts: { lead: { held: 1, of: 3 } }, orgDesks: false, unnamed: [{ code: CODE4, seen: "2026-11-09" }, { code: "bad", seen: "2026-11-09" }] },
-    { ok: true, named: CODE4 }, { ok: false, reason: "full" }, { ok: true, orgDesks: true },
-    { ok: true, people: [{ code: CODE3, person: "ab".repeat(32), signedIn: "2026-11-10", added: false }, { code: CODE4, person: "cd".repeat(32), signedIn: "2026-11-09" }] },
+    /* MOVED (board 1017, Studio sends no person's code): each row by its pseudonym, a row without one dropped; the naming by code (lead/name) is gone from the client, so its two
+       answers are no longer asked for. Was: each row by code, a bad code dropped, and two lead/name answers. */
+    { ok: true, seats: [{ code: CODE1, person: "a1".repeat(32), seen: "2026-11-11", proved: "2026-11-10", you: true, named: true, team: 4 }, { code: CODE3, person: "a3".repeat(32), seen: null, proved: null, you: false, named: true, team: 0 }],
+      counts: { lead: { held: 1, of: 3 } }, orgDesks: false, unnamed: [{ code: CODE4, person: "a4".repeat(32), seen: "2026-11-09" }, { code: "bad", seen: "2026-11-09" }] },
+    { ok: true, orgDesks: true },
+    { ok: true, people: [{ code: CODE3, person: "ab".repeat(32), signedIn: "2026-11-10", added: false }, { person: "cd".repeat(32), signedIn: "2026-11-09" }] },
   ];
   const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) }); return { status: 200, bytes: Buffer.from(JSON.stringify(answers.shift())) }; };
   const pub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(open.public, "hex")]), format: "der", type: "spki" });
   const verified = (bytes, sig) => !!sig && crypto.verify(null, Buffer.from(bytes), pub, Buffer.from(sig, "hex"));
-  let list = null, named = null, full = null, set = null, people = null, bad = null;
+  let list = null, set = null, people = null;
   try {
     list = await C.seatList(ask, open, NOW);
-    named = await C.nameLead(ask, open, "mnpq-rstv 2345 6789", NOW + 1);
-    full = await C.nameLead(ask, open, CODE3, NOW + 2);
     set = await C.setOrgDesks(ask, open, true, NOW + 3);
     people = await C.listPeople(ask, open, NOW + 4);
-    bad = await C.nameLead(ask, open, "not a code", NOW + 5);
   } catch { list = null; }
   const b = (i) => (sent[i] ? sent[i].body : {});
   const parts = {
     list: !!list && list.ok === true && list.orgDesks === false && list.seats[0].named === true && list.seats[0].team === 4 && list.seats[1].team === 0
-      && list.unnamed.length === 1 && list.unnamed[0].code === CODE4 && list.unnamed[0].seen === "2026-11-09",
-    name: !!named && named.ok === true && b(1).code === CODE4 && JSON.stringify(Object.keys(b(1)).sort()) === '["code","lead","sig","t"]'
-      && typeof Q.leadNameBytes === "function" && verified(Q.leadNameBytes({ code: CODE4, lead: open.public, t: NOW + 1 }), b(1).sig)
-      && !!full && full.ok === false && full.reason === "full",
-    set: !!set && set.ok === true && b(3).orgDesks === true && JSON.stringify(Object.keys(b(3)).sort()) === '["lead","orgDesks","sig","t"]'
-      && typeof Q.licenceSetBytes === "function" && verified(Q.licenceSetBytes({ orgDesks: true, lead: open.public, t: NOW + 3 }), b(3).sig),
-    added: !!people && people.ok === true && people.people.find((p) => p.code === CODE3).added === false && people.people.find((p) => p.code === CODE4).added === undefined,
-    unsent: !!bad && bad.ok === false && sent.length === 5 && sent.map((s) => s.route).join() === "seat/list,lead/name,lead/name,licence/set,person/list",
+      && list.unnamed.length === 1 && list.unnamed[0].person === "a4".repeat(32) && list.unnamed[0].seen === "2026-11-09" && !JSON.stringify(list).includes(CODE4),
+    /* MOVED (board 1017, Studio sends no person's code): the client has no naming by code at all (nameLead gone; lead/invite and lead/pick are si108's). Was: "lead/name is signed
+       over requests.mjs's bytes and carries exactly its fields, a typed code read in any grouping and one not a code sending nothing". */
+    name: typeof C.nameLead === "undefined",
+    set: !!set && set.ok === true && b(1).orgDesks === true && JSON.stringify(Object.keys(b(1)).sort()) === '["lead","orgDesks","sig","t"]'
+      && typeof Q.licenceSetBytes === "function" && verified(Q.licenceSetBytes({ orgDesks: true, lead: open.public, t: NOW + 3 }), b(1).sig),
+    added: !!people && people.ok === true && people.people.find((p) => p.person === "ab".repeat(32)).added === false && people.people.find((p) => p.person === "cd".repeat(32)).added === undefined,
+    unsent: sent.length === 3 && sent.map((s) => s.route).join() === "seat/list,licence/set,person/list",
     keep: C.keepWho({}, { ok: true, me: CODE1, owner: false, ask: "owner" }).signinAskOwner === true
       && C.keepWho({ signinAskOwner: true }, { ok: true, me: CODE1, owner: false }).signinAskOwner === undefined
       && C.keepWho({}, { ok: true, me: CODE1, owner: true, orgDesks: false }).orgDesks === false
@@ -4049,7 +4079,9 @@ await leg("si84", async () => {
   check(Object.values(parts).every(Boolean),
     "si84 the client: the owner's seat list keeps who is named, each team's size, the colleagues ready to name and the switch; lead/name and"
     + " licence/set are each signed over requests.mjs's bytes and carry exactly their fields, a typed code read in any grouping and one not a"
-    + " code sending nothing; the list of people keeps whether each is added; an answer's ask and the owner's switch are kept as said: "
+    + " code sending nothing; the list of people keeps whether each is added; an answer's ask and the owner's switch are kept as said"
+    + " (MOVED, Studio sends no person's code: every row by pseudonym and no code kept, and no naming by code left in the client, licence/set"
+    + " still signed over its bytes): "
     + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" "));
 });
 
@@ -4819,7 +4851,9 @@ await leg("si97", async () => {
     const out = {};
     try {
       await sh.ask("studio:key-make");
-      fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: ADA, signinOwner: true }));
+      /* MOVED (board 1017, Studio sends no person's code): the owner's own row is found by the pseudonym its own seat certificate names (seatCerts.studio).
+         Was: found by its code (signinCode). */
+      fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: ADA, signinOwner: true, seatCerts: { studio: { person: PERSON_ADA } } }));
       fs.writeFileSync(sh.file("team-people.json"), JSON.stringify({ [TEAM_ID]: { [PERSON_ADA]: { code: ADA, at: 1 }, [PERSON_KIT]: { code: KIT, at: 1 } } }));
       const listed = await sh.ask("studio:people-list", TEAM_DIR);
       const adaRow = listed && listed.people && listed.people.find((p) => p.person === PERSON_ADA);
@@ -4860,6 +4894,8 @@ await leg("si97", async () => {
   const plants = [
     ["seat-team-shell-list", "return Object.assign({ people: rows, invites, confirms, relay: !!relayId }, red ? { reduction: red } : {}, staysKept.length ? { staysKept } : {}); /* plant:seat-team-shell-list */", "return { people: rows, invites, confirms };", "listRed"],
     ["seat-team-shell-stay", "if (!a || a.ok !== true) throw R.refuse(licenceSaid(a && (C.STAY_REFUSED[a.reason] || a.reason))); /* plant:seat-team-shell-stay */", "if (!a || a.ok !== true) throw R.refuse(licenceSaid(\"unreached\"));", "refusals"],
+    /* The code routes go (board 1017): the owner's own row found by the pseudonym its own seat certificate names, no longer by its code. */
+    ["cr-shell-own", "st.signinOwner === true && !!ownP && p.person === ownP ? { owner: true } : {}, /* plant:cr-shell-own */", "{},", "listRed"],
   ];
   for (const [name, from, to, part] of PLANTS_OFF ? [] : plants) {
     const t = plantedTree(name, [[path.join("shell", "main.js"), from, to]]);
@@ -5634,7 +5670,12 @@ const run108 = async (root) => {
       && named.namings[1].candidates[0].name === "Piotr Zielinski" && named.seats.length === 2 && named.seats.every((x) => !("code" in x)) && named.seats[1].address === "jan.kowalski@example.com"
       && named.unnamed[0].person === P_TOM && named.people[0].person === P_EWA && named.people[0].name === "Ewa Lis" && !codeIn(JSON.stringify(named));
     await sh.ask("studio:licence-seat-free", P_JAN);
-    r.free = acts()[1] && acts()[1].route === "seat/free" && acts()[1].body.kind === "lead" && acts()[1].body.person === CODE2;
+    /* MOVED (board 1017, Studio sends no person's code): the seat freed by the pseudonym the page named. Was: freed by its code (CODE2), the shell keeping it. */
+    r.free = acts()[1] && acts()[1].route === "seat/free" && acts()[1].body.kind === "lead" && acts()[1].body.person === P_JAN && !sent.some((x) => JSON.stringify(x.body).includes(CODE2));
+    /* Something else than a pseudonym (a code, as an older page might hand over) sends nothing. */
+    const nFree = acts().length;
+    await refusedText(() => sh.ask("studio:licence-seat-free", CODE2));
+    r.freeShape = acts().length === nFree;
     await sh.ask("studio:licence-candidate-confirm", H_PIOTR, P_PIOTR);
     await sh.ask("studio:licence-naming-withdraw", H_ZOFIA);
     await sh.ask("studio:licence-name-person", P_EWA);
@@ -5669,14 +5710,19 @@ await leg("si108", async () => {
   const out = await run108(ROOT);
   /* Each deciding line of the shell changed alone, in a copy of the tree, turns its part red. */
   const planted = process.env.ETIUDA_PLANTS === "off" ? { off: "skipped" } : {};
-  if (!planted.off) for (const [name, from, to, part] of [
-    ["nba-shell-code", "const seats = a.seats.filter((x) => x.person).map((x) => { const y = Object.assign({}, x); delete y.code; return y; });", "const seats = a.seats;", "list"],
+  if (!planted.off) for (const [name, from, to, part, file] of [
+    /* MOVED (board 1017, Studio sends no person's code): the client drops the code now (src/licence-client.mjs seatList), so the plant keeps it there. Was: the shell's strip,
+       `const seats = a.seats.filter((x) => x.person).map(...delete y.code...)` made `const seats = a.seats;`. */
+    ["nba-shell-code", "    .slice(0, 500).map((x) => Object.assign({ seen: day(x.seen),", "    .slice(0, 500).map((x) => Object.assign({ code: x.code, seen: day(x.seen),", "list", path.join("src", "licence-client.mjs")],
     ["nba-shell-typed", "  keepTyped(\"lead\", a.naming, { address: typed, at: Date.now() });\n", "", "named"],
     ["nba-shell-confirm", "namingResult = a.reason === \"confirm\" ? \"confirm\" : \"full\";", "namingResult = \"full\";", "confirmNotFull"],
     ["nba-shell-wait", 'state: st.signinNaming.state === "blocked" ? "blocked" : st.signinNaming.state === "confirm" ? "confirm" : "ask" } : null,', 'state: st.signinNaming.state === "blocked" ? "blocked" : "ask" } : null,', "waitHanded"],
-    ["nba-shell-free", "const c = leadCodes.get(String(person == null ? \"\" : person)) || \"\";", "const c = String(person == null ? \"\" : person);", "free"],
+    /* MOVED (board 1017, Studio sends no person's code): the plant sends a code in the pseudonym's place. Was: the code looked up for the pseudonym made the pseudonym itself,
+       which is now the right act. */
+    ["nba-shell-free", "  const c = String(person == null ? \"\" : person);\n  await notManaged(R);", "  const c = \"0123456789ABCDEF\";\n  await notManaged(R);", "free"],
+    ["cr-shell-free", "!/^[0-9a-f]{64}$/.test(c)) throw R.refuse(licenceSaid(\"lead-seat-none\")); /* plant:cr-shell-free */", "!c) throw R.refuse(licenceSaid(\"lead-seat-none\"));", "freeShape"],
   ]) {
-    const t = plantedTree(name, [[path.join("shell", "main.js"), from, to]]);
+    const t = plantedTree(name, [[file || path.join("shell", "main.js"), from, to]]);
     planted[name] = !t ? "anchor" : !(await run108(t))[part] ? "red" : "held";
   }
   out.plants = !!planted.off || Object.values(planted).every((v) => v === "red");
@@ -5684,7 +5730,8 @@ await leg("si108", async () => {
   check(Object.values(out).every(Boolean),
     "si108 the shell, the owner's side: the licence handed to the page carries no code; a naming by address is sent as lead/invite, the address trimmed and"
     + " alone, and kept by its handle in typed-addresses.json; the seat list reaches the page with pseudonyms, names, addresses and the typed address beside its"
-    + " naming, and no code; Free by pseudonym is sent by the seat's code; Confirm, Withdraw and a pick by handle and pseudonym; a non-address sends nothing;"
+    + " naming, and no code; Free by pseudonym is sent by the seat's code (MOVED, Studio sends no person's code: sent by the pseudonym, a code sending"
+    + " nothing); Confirm, Withdraw and a pick by handle and pseudonym; a non-address sends nothing;"
     + " a handle no longer listed is forgotten; anyone but the owner sends nothing; a named person's Accept that made them a candidate is not the full"
     + " licence's answer: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
@@ -5704,7 +5751,7 @@ const run109 = async (root) => {
       { ask: "5e".repeat(16), person: P_OLA, name: "Ola Nowicka", address: "ola@example.com", vouched: true, provider: "google", account: "work", source: "org", kind: "desk", team: TEAM_ID, until: Date.now() + 7 * DAY_MS }],
       invites }),
     "invite": { ok: true, invite: H_MAREK, until: Date.now() + 30 * DAY_MS },
-    "person/admit": { ok: true, admitted: ADA, person: PERSON_ADA }, "ask/refuse": { ok: true }, "invite/withdraw": { ok: true },
+    "person/admit": { ok: true, admitted: PERSON_ADA, person: PERSON_ADA }, "ask/refuse": { ok: true }, "invite/withdraw": { ok: true },
   };
   return shell1017({ thread, routes, root }, async (sh, sent) => {
     const r = {};
@@ -5721,7 +5768,11 @@ const run109 = async (root) => {
       && list.confirms.length === 1 && list.confirms[0].ask === ASK_PIOTR && list.confirms[0].name === "Piotr Zielinski" && list.confirms[0].account === "personal"
       && list.relay === true && ASK_DAYS_SERVICE === 30 && list.confirms[0].at === ASK_MADE;
     await sh.ask("studio:person-admit", TEAM_DIR, PERSON_ADA, "list");
-    r.admit = acts()[1] && acts()[1].route === "person/admit" && acts()[1].body.code === ADA;
+    /* MOVED (board 1017, Studio sends no person's code): Admit sends the pseudonym itself, no code. Was: Admit sent the code kept for the pseudonym (body.code ADA). */
+    r.admit = acts()[1] && acts()[1].route === "person/admit" && acts()[1].body.person === PERSON_ADA && !("code" in acts()[1].body);
+    let keptEntry = null;
+    try { keptEntry = JSON.parse(fs.readFileSync(sh.file("team-people.json"), "utf8"))[TEAM_ID][PERSON_ADA]; } catch { keptEntry = null; }
+    r.kept = !!keptEntry && keptEntry.via === "admit" && !("code" in keptEntry);
     await sh.ask("studio:person-confirm", TEAM_DIR, ASK_PIOTR);
     await sh.ask("studio:person-decline", TEAM_DIR, ASK_PIOTR);
     await sh.ask("studio:person-invite-withdraw", TEAM_DIR, H_MAREK);
@@ -5743,7 +5794,10 @@ await leg("si109", async () => {
     /* RE-AIMED 2026-11-26: the filter reads `x.source === "unconfirmed" && x.kind === "desk" && !!relayId && x.team === relayId` now (was: `... && (relayId ? ...`, with a folder branch); the plant still drops the source test. */
     ["nba-shell-unvouched", "x.source === \"unconfirmed\" && x.kind === \"desk\" && !!relayId", "x.kind === \"desk\" && !!relayId", "list"],
     ["nba-shell-ask-days", "const ASK_SHOWN_MS = 30 * 86400000;", "const ASK_SHOWN_MS = 7 * 86400000;", "list"],
-    ["nba-shell-admit", "codeOfPerson.get(String(code == null ? \"\" : code)) || \"\"", "String(code == null ? \"\" : code)", "admit"],
+    /* MOVED (board 1017, Studio sends no person's code): the plant sends a code in the pseudonym's place, and the entry kept beside the team is planted by its own mark.
+       Was: the code looked up for the pseudonym made the pseudonym itself, which is now the right act. */
+    ["nba-shell-admit", "C.admitPerson(wire.licenceRequest, open, String(person == null ? \"\" : person), Date.now())", "C.admitPerson(wire.licenceRequest, open, \"7K3MQ9TV2XRBHN4W\", Date.now())", "admit"],
+    ["cr-shell-kept", "mine[got.person] = { via: \"admit\", at: Date.now() }; /* plant:cr-shell-kept */", "mine[got.person] = { at: Date.now() };", "kept"],
     ["nba-shell-relay", "  const a = await C.invitePerson(wire.licenceRequest, open, typed, relayId, Date.now());", "  const a = await C.invitePerson(wire.licenceRequest, open, typed, undefined, Date.now());", "invited"],
   ]) {
     const t = plantedTree(name, [[path.join("shell", "main.js"), from, to]]);
@@ -5754,7 +5808,8 @@ await leg("si109", async () => {
   check(Object.values(out).every(Boolean),
     "si109 the shell, the member's side: an invitation is sent with the address alone, trimmed, and the team's relay id, and kept by its handle; the list reaches"
     + " the page by pseudonym with no code, its invitations with the typed address and its unvouched Joins with what the provider says (a vouched ask not among"
-    + " them); Admit by pseudonym is sent by code; Confirm and admit, Decline and Withdraw go as person/admit by ask, ask/refuse and invite/withdraw by handle;"
+    + " them); Admit by pseudonym is sent by code (MOVED, Studio sends no person's code: sent by the pseudonym, kept beside the team as an admission"
+    + " with no code); Confirm and admit, Decline and Withdraw go as person/admit by ask, ask/refuse and invite/withdraw by handle;"
     + " a non-address sends nothing; a handle no longer listed is forgotten: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 
@@ -5861,7 +5916,7 @@ const run114 = async (root) => {
       { code: CODE2, person: P_JAN, name: "Jan Kowalski", address: "jan.kowalski@example.com", seen: "2026-11-09", proved: "2026-11-09", you: false, named: true, team: 6 }],
       counts: { lead: { held: 2, of: 4 }, desk: { held: 10, of: 20 } }, unnamed: [], orgDesks: false, namings: [] }),
     "person/list": { ok: true, people: [{ code: ADA, person: PERSON_ADA, signedIn: "2026-11-11" }], asks: [], invites: [] },
-    "person/admit": { ok: true, admitted: ADA, person: PERSON_ADA }, "seat/free": { ok: true, freed: "lead", seats: { lead: { held: 1, of: 4 } } },
+    "person/admit": { ok: true, admitted: PERSON_ADA, person: PERSON_ADA }, "seat/free": { ok: true, freed: "lead", seats: { lead: { held: 1, of: 4 } } },
   };
   const thread = (verb) => Promise.resolve(verb === "teamFacts" ? { team: { id: TEAM_ID, epoch: 1, roster: [] } } : {});
   return shell1017({ routes, thread, root }, async (sh, sent) => {
@@ -5877,8 +5932,11 @@ const run114 = async (root) => {
     await refusedText(() => sh.ask("studio:licence-seat-free", P_JAN));
     await refusedText(() => sh.ask("studio:person-admit", TEAM_DIR, PERSON_ADA, "list"));
     const after = sent.slice(n0);
-    r.leadCodes = !after.some((x) => x.route === "seat/free" && x.body.person === CODE2);
-    r.codeOfPerson = !after.some((x) => x.route === "person/admit" && x.body.code === ADA);
+    /* MOVED (board 1017, Studio sends no person's code): the shell keeps no code at all, so whatever a press sends after the new sign-in carries none, the pseudonym judged by the
+       service against the new account's own licence. Was: no seat/free with the earlier seat's code and no person/admit with the earlier code,
+       since the maps of codes were cleared. */
+    r.leadCodes = !after.some((x) => x.route === "seat/free" && JSON.stringify(x.body).includes(CODE2));
+    r.codeOfPerson = !after.some((x) => x.route === "person/admit" && ("code" in x.body || JSON.stringify(x.body).includes(ADA)));
     r.sawBefore = sent.slice(0, sent.length - after.length).some((x) => x.route === "person/list");
     return r;
   });
@@ -5886,9 +5944,10 @@ const run114 = async (root) => {
 await leg("si114", async () => {
   const out = await run114(ROOT);
   const planted = process.env.ETIUDA_PLANTS === "off" ? { off: "skipped" } : {};
+  /* RETIRED (board 1017, Studio sends no person's code): the shell holds no code map now; the plants that send a code in a pseudonym's place are
+     si108's nba-shell-free and si109's nba-shell-admit. Was: two plants taking the clearing of the code maps out of the sign-out
+     (nba-signout-leadcodes, nba-signout-codeofperson, on the line marked signout-maps). */
   if (!planted.off) for (const [name, from, to, part] of [
-    ["nba-signout-leadcodes", "leadCodes.clear(); peopleByCode.clear(); codeOfPerson.clear(); /* plant:signout-maps */", "peopleByCode.clear(); codeOfPerson.clear();", "leadCodes"],
-    ["nba-signout-codeofperson", "leadCodes.clear(); peopleByCode.clear(); codeOfPerson.clear(); /* plant:signout-maps */", "leadCodes.clear(); peopleByCode.clear();", "codeOfPerson"],
   ]) {
     const t = plantedTree(name, [[path.join("shell", "main.js"), from, to]]);
     planted[name] = !t ? "anchor" : !(await run114(t))[part] ? "red" : "held";
@@ -5897,7 +5956,7 @@ await leg("si114", async () => {
   out.planted = JSON.stringify(planted);
   check(Object.values(out).every(Boolean),
     "si114 a sign-out clears the pseudonym maps: after another account signs in on the same Studio, a press on an earlier account's pseudonym sends no seat/free and no"
-    + " person/admit with the earlier code: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
+    + " person/admit with the earlier code (MOVED, Studio sends no person's code: no map is kept, and nothing sent carries a code): " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 
 const run115 = async (root) => {

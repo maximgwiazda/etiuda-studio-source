@@ -84,7 +84,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
 const SCRATCH = path.join(ROOT, "scratch", "desk-seats");
-const EXPECTED = 65; /* 47 at the merge base, 17 more on main, 1 more on the folder removal */
+const EXPECTED = 69; /* 47 at the merge base, 17 more on main, 1 more on the folder removal; board 1017: ds23 and its three plants */
 /* DESK_SEATS_ONLY=<leg id> runs that leg alone, for a planted control. */
 const ONLY = process.env.DESK_SEATS_ONLY || "";
 const PASS = "harbour-lamp-passphrase";
@@ -239,7 +239,8 @@ async function main() {
     const r = await w.proofs();
     const got = r.opened[x.id].got;
     const book = D.seatBook({}, r.opened, now);
-    return w.team.roster.length === 2 && got.ok === true && got.person === personOf("mira") && got.code === codeOf("mira")
+    /* MOVED for board 1017 (Studio sends no person's code): the answer names the person and carries no code. Was: "got.code === codeOf("mira")". */
+    return w.team.roster.length === 2 && got.ok === true && got.person === personOf("mira") && !("code" in got)
       && book.desks[x.id].state === "seated" && book.desks[x.id].seat === personOf("mira") && book.desks[y.id].state === "none" && !book.desks[y.id].seat
       && r.opened[y.id].got === null;
   });
@@ -692,7 +693,8 @@ async function main() {
 
     const case0 = b0.desks[a.id].state === "seated" && b0.desks[a.id].seat === personOf("mira");
     const case1 = b1.desks[a.id].state === "seated" && b1.desks[a.id].seat === personOf("piotr")
-      && b1.desks[a.id].code === codeOf("piotr") && b1.desks[a.id].seat !== personOf("mira")
+      /* MOVED for board 1017 (Studio sends no person's code): the entry holds no code. Was: "b1.desks[a.id].code === codeOf("piotr")". */
+      && !("code" in b1.desks[a.id]) && b1.desks[a.id].seat !== personOf("mira")
       && admit1.admitted.length === 1 && admit1.admitted[0] === piotrSecond.id;
     const case2a = b2.desks[a.id].state === "expired" && !b2.desks[a.id].seat && admit2.admitted.length === 0;
     const case2b = b3.desks[a.id].state === "bad" && !b3.desks[a.id].seat && admit3.admitted.length === 0;
@@ -821,9 +823,34 @@ async function main() {
       shell: shell.includes("await (await deskSeatLib()).doorLook({ team: t.team, lookAt: Date.now(), people: readTeamPeople, admit: admitOnce,")
         && shell.includes("fresh: (since) => joinedFresh(t.team, since), keep: (people, at) => joinedKept(t.team, people, at),")
         && /answer\("studio:person-confirm"[\s\S]{0,900}joinList = Object\.assign\(\{\}, joinList, \{ at: 0 \}\);/.test(shell)
-        && shell.includes("(typeof m[person].code === \"string\" || m[person].via === \"join\")"),
+        /* MOVED for board 1017 (Studio sends no person's code): an entry by pseudonym (via "admit") counts as an admission too.
+           Was: shell.includes("(typeof m[person].code === \"string\" || m[person].via === \"join\")"). */
+        && shell.includes("(typeof m[person].code === \"string\" || m[person].via === \"admit\" || m[person].via === \"join\")"),
     };
     return Object.values(parts).every(Boolean) || (console.error("ds22 " + JSON.stringify({ parts, member: member.calls, blank: blank.calls, wait: wait.calls, noList: noList.calls })), false);
+  });
+
+  /* Board 1017 (Studio sends no person's code): the seat book keeps the person's pseudonym and never
+     their code. A seated desk's entry and checkSeat's answer carry none, and a book an older Studio wrote with codes is read without them. */
+  await leg("ds23 the seat book holds no person's code: a seated desk's entry and checkSeat's answer carry none, and a book an older Studio wrote with codes is read with them taken out", async () => {
+    const w = await teamWith(1, "ds23");
+    const [x] = w.desks;
+    w.seat(x, { person: "ola" });
+    const r = await w.proofs();
+    const got = r.opened[x.id].got;
+    const book = D.seatBook({}, r.opened, now);
+    const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").replace(/\r\n/g, "\n");
+    const at = shell.indexOf("function bookCodesOut(all) {");
+    const strip = at < 0 ? null : new Function("return (" + shell.slice(at, shell.indexOf("\n}\n", at) + 2) + ");")();
+    const older = { [w.team.id]: { desks: { [x.id]: { state: "seated", seat: personOf("ola"), code: codeOf("ola"), until: now + DAY, last: personOf("ola") } } }, other: "kept" };
+    const read = strip ? strip(older) : null;
+    const parts = {
+      answer: got.ok === true && got.person === personOf("ola") && !("code" in got),
+      entry: book.desks[x.id].state === "seated" && !("code" in book.desks[x.id]) && !JSON.stringify(book).includes(codeOf("ola")),
+      read: !!read && !JSON.stringify(read).includes(codeOf("ola")) && read[w.team.id].desks[x.id].seat === personOf("ola") && read.other === "kept",
+      wired: /return s && typeof s === "object" && !Array.isArray\(s\) \? bookCodesOut\(s\) : \{\};/.test(shell),
+    };
+    return Object.values(parts).every(Boolean) || (console.error("ds23 " + JSON.stringify(parts)), false);
   });
 
   /* ---- planted faults, each in a scratch copy ------------------------------------------------------------------------ */
@@ -839,6 +866,10 @@ async function main() {
       { mark: "a1-member-field", leg: "ds2e", rel: "src/desk-seat.mjs", line: "  const fields = (c.pooled === true ? CERT_FIELDS.concat([\"pooled\"]) : CERT_FIELDS).concat(c.deskOnly === true ? [\"deskOnly\"] : [], c.member === true ? [\"member\"] : []);" },
       { mark: "a1-desk-only-field", leg: "ds2d", rel: "src/desk-seat.mjs", line: "  const fields = c.deskOnly !== undefined ? CERT_FIELDS.concat([\"deskOnly\"]) : CERT_FIELDS;" },
       { mark: "a1-freed", leg: "ds3", rel: "src/desk-seat.mjs", line: "      if (false) e.state = \"freed\";" },
+      /* Board 1017: the book and checkSeat's answer keep no person's code. */
+      { mark: "cr-seat-no-code", leg: "ds23", rel: "src/desk-seat.mjs", line: "  return { ok: true, person: c.person, code: c.code, issued: c.issued, until: c.until };" },
+      { mark: "cr-book-seated", leg: "ds23", rel: "src/desk-seat.mjs", line: "      else { Object.assign(e, { state: \"seated\", seat: got.person, code: got.code, until: got.until, last: got.person }); delete e.freed; }" },
+      { mark: "cr-book-read", leg: "ds23", rel: "shell/main.js", line: "      void kept;" },
       { mark: "fh-admit-wait", leg: "ds20", rel: "src/join.mjs", line: "  if (false) return { team: out, admitted, skipped, spent, doors, refused };" },
       { mark: "a3-person", leg: "ds9", rel: "src/studio.mjs", line: "      return c.ok === true;" },
       { mark: "nd20-admitted", leg: "ds10", rel: "src/studio.mjs", line: "    void admittedPeople;" },

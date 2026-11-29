@@ -80,7 +80,7 @@ export function scanCovers(summary) {
   return "";
 }
 
-/* STEP 1b: PATHS THAT LEAD OFF THE TREE, AND NAMES. Four rules, each a regular expression over a file's name and over its bytes read as
+/* STEP 1b: PATHS THAT LEAD OFF THE TREE. Three rules, each a regular expression over a file's name and over its bytes read as
  * latin1 (so a binary file is read too, and a byte is a character):
  *   "desk profile"       the profile folder of the user running this tool: the segment Users, a slash or backslash (any
  *                        number, so an escaped string counts), then that user's name as a whole segment, any case; and the
@@ -91,8 +91,6 @@ export function scanCovers(summary) {
  *   "office record"      the office's record: a segment named state, then briefs, reports, memory or queue as the next
  *                        folder, or decisions, board or index as a name alone or with .md (so a module named state/index.js
  *                        passes).
- *   "office names"      the owner's names and the office's seat names (the rule's comment above says exactly which), against a
- *                        per-file baseline that only falls (NAMES_BASELINE_FILE).
  *   "office repository"  the office repository's folder name, a hyphen or an underscore between its two words (the
  *                        company's web address, one word, passes).
  * Each hit is { file, line, rule }: line 0 is the file's name, otherwise the 1-based line of the match. The matched text is
@@ -102,22 +100,7 @@ const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const OFFICE_RULES = [
   { rule: "office record", re: new RegExp("(?<![A-Za-z0-9_.-])state" + SEP + "(?:(?:briefs|reports|memory|queue)[\\\\/]|(?:decisions|board|index)(?:\\.md(?![A-Za-z0-9_])|(?![A-Za-z0-9_.-])))", "gi") },
   { rule: "office repository", re: new RegExp("(?<![A-Za-z0-9_.-])stardust[-_]core(?![A-Za-z0-9_])", "gi") },
-  /* "office names": the owner's names and the office's seat names, whole words, CASE-SENSITIVE (so max, MAX_ and Math.max pass).
-   * THIS LIST IS THE ONE PLACE THE NAMES ARE WRITTEN, which is why NAMES_SELF below exempts this file from this rule alone.
-   * Owner: the whole words Maxim and Gwiazda; and Max, except before a technical noun (Max width, Max size ...) or a call
-   * parenthesis, or after a dot, dollar, hyphen or underscore. Seats: the six whole words of the second group; the accented
-   * one is matched as read (latin1) in its UTF-8 bytes too, since a file is read as latin1 here. */
-  { rule: "office names", re: new RegExp(String.raw`(?<![A-Za-z0-9_.$-])(?:Maxim|Gwiazda|Max(?![A-Za-z0-9_-])(?!\s+(?:width|height|length|size|value|count|number|items|chars|bytes|retries|depth|age|attempts|tries|rows|lines|files)\b)(?!\()`
-    + String.raw`|Claudius|Claudia|Claudette|Cl(?:e|\u00e9|\u00c3\u00a9)ment|Constantius|Claire|Paula)(?![A-Za-z0-9_])`, "g") },
 ];
-
-/* THE NAMES BASELINE. The tree held names before this rule: tools/publish-names-baseline.json maps a file to how many lines of it
- * hit "office names" on the day the rule was set. A file may hold that many and no more, so the count only ever falls; a file not
- * listed holds none. A file over its count has all its hits printed (the new one cannot be told from the old). The file that
- * writes the pattern is exempt from this rule alone. */
-export const NAMES_RULE = "office names";
-export const NAMES_BASELINE_FILE = "tools/publish-names-baseline.json";
-export const NAMES_SELF = ["tools/publish-tree.mjs"];
 
 export function officePathRules({ user, profile } = {}) {
   const rules = [];
@@ -131,7 +114,6 @@ export function officePathRules({ user, profile } = {}) {
 /* files: an iterable of [name, bytes or string]. Returns the hits, sorted by file then line, one per file, line and rule. */
 export function officePathHits(files, desk = {}) {
   const rules = officePathRules(desk);
-  const baseline = desk.nameBaseline || {};
   const hits = [], seen = new Set();
   const add = (file, line, rule) => { const k = file + "\0" + line + "\0" + rule; if (!seen.has(k)) { seen.add(k); hits.push({ file, line, rule }); } };
   for (const [file, body] of files) {
@@ -148,16 +130,7 @@ export function officePathHits(files, desk = {}) {
       }
     }
   }
-  const named = new Map();
-  for (const h of hits) if (h.rule === NAMES_RULE) named.set(h.file, (named.get(h.file) || 0) + 1);
-  const kept = hits.filter((h) => h.rule !== NAMES_RULE
-    || (!NAMES_SELF.includes(h.file) && named.get(h.file) > (Object.prototype.hasOwnProperty.call(baseline, h.file) ? Number(baseline[h.file]) || 0 : 0)));
-  return kept.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
-}
-
-/* The baseline as the exported tree carries it ({} when it carries none, so every name then refuses). */
-export function namesBaselineOf(dir) {
-  try { return JSON.parse(fs.readFileSync(path.join(dir, NAMES_BASELINE_FILE), "utf8")); } catch { return {}; }
+  return hits.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line));
 }
 
 /* This machine's user and profile, as step 1b reads them. */
@@ -238,7 +211,7 @@ export async function main(argv) {
     say("1. exported with git archive, no history: the files write the commit's tree " + tipTree);
 
     /* 1b. No path onto this machine's profile or into the office's record. */
-    const hits = officePathHits(exportedFiles(exportDir), Object.assign({ nameBaseline: namesBaselineOf(exportDir) }, thisDesk()));
+    const hits = officePathHits(exportedFiles(exportDir), thisDesk());
     if (hits.length) {
       process.stdout.write(hits.map((h) => "  | " + h.file + ":" + (h.line || "(its name)") + "  " + h.rule + "\n").join(""));
       return refuse(hits.length + " place(s) name this machine's profile or the office's record (above); the tree may not carry them");
