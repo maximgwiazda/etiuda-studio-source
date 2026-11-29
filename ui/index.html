@@ -3233,25 +3233,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
     background-origin:padding-box,border-box,border-box,border-box,border-box,border-box;
     background-clip:padding-box,border-area,border-area,border-area,border-area,border-area}
 }
-/* THE RIM ON GROUP BORDERS (dark): the rim above (--rim, light falling from above, the desk's own), laid over the hairline of Settings'
-   groups and Maintenance's groups and tiles, by the construction the dialogs use with one change: the border goes transparent and the rim
-   and the hairline are two layers clipped to the 1px border, while the ground stays the surface's own flat background-color, held to the
-   padding box by a third, empty layer (a gradient ground would dither the interior by a level and change the text's anti-aliasing). Each surface is its own selector line, so one is taken out by
-   deleting its line (the Maintenance tiles are the closest call: a tile holds one fact, not a group). The Settings card that carries a
-   3px accent on its left border (.si-ask) keeps that border as it is. */
-@supports (background-clip:border-area){
-  :root[data-theme=dark] .sx-card:not(.si-ask),
-  :root[data-theme=dark] .mt-card,
-  :root[data-theme=dark] .mt-tile{
-    border-color:transparent;
-    background-image:var(--rim),linear-gradient(var(--line),var(--line)),linear-gradient(transparent,transparent);
-    background-origin:border-box,border-box,padding-box;
-    background-clip:border-area,border-area,padding-box}
-}
-/* THE SAME SURFACES IN LIGHT carry the desk's reply shadow (0 1px 2px at .05), so a group's edge is as soft as a desk card's. Corners stay. */
-:root:not([data-theme=dark]) .sx-card,
-:root:not([data-theme=dark]) .mt-card,
-:root:not([data-theme=dark]) .mt-tile{box-shadow:0 1px 2px rgba(15,23,42,.05)}
 </style>
 
 </head>

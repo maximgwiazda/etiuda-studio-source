@@ -3577,6 +3577,8 @@
     "This desk holds no seat to free, so nothing was changed.": "To stanowisko nie ma miejsca do zwolnienia, więc nic nie zmieniono.",
     /* Decision 46, the copywriter's words: the seat stays, and the licence's owner can free it; and this Studio's own lead seat gone. */
     "This Studio may not free this seat, so nothing was changed. The licence's owner can free it.": "To Studio nie może zwolnić tego miejsca, więc nic nie zmieniono. Może je zwolnić osoba, do której należy licencja.",
+    /* A co-lead's desk seat, the owner's alone to free (decision 29 (b)): the copywriter's words. */
+    "This teammate holds a lead seat on the licence, which only the licence's owner can free, so nothing was changed.": "Ta osoba ma miejsce lidera w licencji, które może zwolnić tylko osoba, do której należy licencja, więc nic nie zmieniono.",
     "This Studio no longer holds a lead seat on the licence, so nothing was changed. Signing in again, under Account, takes one again where the licence still has one for this account.": "To Studio nie ma już miejsca lidera w licencji, więc nic nie zmieniono. Ponowne zalogowanie się w części Konto znów je daje, jeśli licencja wciąż ma je dla tego konta.",
     /* Sign-in as the person's own (board 980): Studio's door, Settings' Account, the paid acts and the Team screen's list, the
        copywriter's final words (words-signin-screens-2026-11-12). Her rule for Studio is applied where her line names Etiuda doing
