@@ -808,8 +808,7 @@ const JOB1 = [
   ["Sends this text ({CHARS}), in {PARTS}, and the names of the categories and intents to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi ten tekst ({CHARS}), podzielony na części: {N}, oraz nazwy kategorii i intencji."],
   ["Sends the text of {FILE} ({CHARS}), in {PARTS}, and the names of the categories and intents to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi tekst pliku {FILE} ({CHARS}), podzielony na części: {N}, oraz nazwy kategorii i intencji."],
   ["Splitting… part {N} of {TOTAL}", "Dzielenie… część {N} z {TOTAL}"],
-  /* the Polish was "… są w kolejce do przeglądu." until 2026-11-29, when Review became „Do przejrzenia” in Studio's Polish */
-  ["{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their cards are in the review queue.", "Przed anulowaniem wysłano części: {N} z {TOTAL}; pozostałych nie wysłano. Karty z nich czekają w części Do przejrzenia."],
+  ["{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their cards are in the review queue.", "Przed anulowaniem wysłano części: {N} z {TOTAL}; pozostałych nie wysłano. Karty z nich są w kolejce do przeglądu."],
   ["This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it split with Split into cards, which sends nothing.", "Ten tekst ma {CHARS}, a jeden import obejmuje najwyżej {MAX}, więc nic nie zostało wysłane. Zamiast tego można wczytać jego krótszą część albo podzielić całość przyciskiem Podziel na karty, który niczego nie wysyła."],
 ];
 await block(async () => {

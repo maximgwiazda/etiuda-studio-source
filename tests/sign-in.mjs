@@ -4567,7 +4567,7 @@ await leg("si93", async () => {
    held here as constants copied byte for byte from her file, which is not in Studio's tree ---------------------------------------------------------- */
 await leg("si94", async () => {
   const W = {
-    headEn: "Review", headPl: "Do przejrzenia", /* was „Przegląd”, the Overview's word too, until 2026-11-29 */
+    headEn: "Review", headPl: "Przegląd",
     sentEn: "Proposals and flags from desks wait for sign-in.", sentPl: "Propozycje i zgłoszenia ze stanowisk czekają na logowanie.",
     propEn: "Taking proposals waits for sign-in.", propPl: "Przyjmowanie propozycji czeka na logowanie.",
     flagEn: "Answering flags waits for sign-in.", flagPl: "Odpowiadanie na zgłoszenia czeka na logowanie.",
@@ -4599,7 +4599,7 @@ await leg("si94", async () => {
     return held(said.flag) && ["proposals", "open", "decide"].every((k) => held(said[k])) && !calls.some((v) => /flagKeep|listProposals|openProposal|decideProposal/.test(v));
   };
   const real = { page: await pagePart(APP), shell: await shellPart(undefined),
-    polish: pairIn(W.flagEn, W.flagPl) && pairIn(W.propEn, W.propPl) && /\n    "Review": "Do przejrzenia",/.test(langText) };
+    polish: pairIn(W.flagEn, W.flagPl) && pairIn(W.propEn, W.propPl) && /\n    "Review": "Przegląd",/.test(langText) };
   const parts = Object.assign({}, real);
   check(Object.values(parts).every(Boolean),
     "si94 Review no longer draws a paid-waits placeholder (the gate refuses in the shell); the shell still refuses flag and proposals as a stop and the Polish keys remain in ui/lang.js: "

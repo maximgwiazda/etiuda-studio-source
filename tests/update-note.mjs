@@ -31,8 +31,7 @@
  *        of bounds before asking for the passphrase, and a note over a newer or another app's note
  *   un12 the shell looks a minute in and then hourly beside the licence check, clears both timers wherever the licence's
  *        are cleared, keeps the note beside the store and opens only releasePage's answer; the preload hands four doors
- *   un13 the page: the Overview strip under the head and above the canvas (MOVED with the canvas; was "above the number
- *        cards") with See what's new and Later, in English and Polish; the
+ *   un13 the page: the Overview strip above the number cards with See what's new and Later, in English and Polish; the
  *        status bar's mark beside the version; About's rows; Later and See what's new call the shell, with no address;
  *        with no answer from the shell, nothing anywhere
  *   un14 plants: each guarding line, changed in a scratch copy, turns its leg red (ETIUDA_PLANTS=off skips them)
@@ -415,10 +414,8 @@ async function pageLegs(ck) {
   const strip = (/<div class="up-strip">(.*?)<\/div>/.exec(main) || [])[1] || "";
   ck(text(strip) === "Etiuda Studio 0.2.0 is available See what's new Later" && /data-act="update-open" title="Opens the page of this release"/.test(strip)
     && /data-act="update-later">Later</.test(strip) && main.indexOf('class="lede"') >= 0
-    && main.indexOf('class="lede"') < main.indexOf('<div class="up-strip">') && main.indexOf('class="ov-sum"') >= 0 && main.indexOf('class="ov-sum"') < main.indexOf('<div class="up-strip">')
-    && main.indexOf('<div class="canvas') > main.indexOf('<div class="up-strip">'),
-    "un13a Overview's strip, under the head's lede and totals and above the canvas: the version, See what's new with its hover, Later "
-    + "(MOVED with the canvas. Was: \"under the lede and above the number cards\"): " + JSON.stringify(text(strip)));
+    && main.indexOf('class="lede"') < main.indexOf('<div class="up-strip">') && main.indexOf('<div class="tiles">') > main.indexOf('<div class="up-strip">'),
+    "un13a Overview's strip, under the lede and above the number cards: the version, See what's new with its hover, Later: " + JSON.stringify(text(strip)));
   const bar = text(en.P.statusRightHtml());
   ck(/Etiuda Studio 0\.1\.0 0\.2\.0 available · Made by Stardust/.test(bar) && /class="sb-up" data-act="update-open"/.test(en.P.statusRightHtml()),
     "un13b the status bar's quiet mark beside the version, an ordinary button that opens the page: " + JSON.stringify(bar));

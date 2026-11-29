@@ -69,7 +69,8 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   "intentHtml", "intentFound", "intentFoundHtml", "intentKey", "intentAdd", "intentRemove", "focusFinding",
   /* a path's end dismissed, the team's candidates in the editor and titles in the shown language (S3e-2, S3c carves) */
   "endMeant", "linkersOf", "teamHtml", "teamRead", "titleShown",
-  /* (the unconnected Overview map's noneHtml, noneGeom, noneLay, fitNone, famGuess and famFit went with the map, board 994) */
+  /* the unconnected Overview map laid out from its words (board 994) */
+  "noneHtml", "noneGeom", "noneLay", "fitNone", "famGuess", "famFit",
   /* the Paths map (board 814, step 11, S3c) */
   "PM", "pm", "pmEnds", "pathsModel", "pathsStarts", "pathsReach", "pathsTeam", "pathsCanvasHtml", "pathsPanelHtml",
   "paintPaths", "pathsWalk", "pathsKey", "pathsLink",
@@ -107,7 +108,7 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   /* the object menus, the rename in place and a project to the Recycle Bin (board 901, tests/object-menus.mjs) */
   "CTX_KINDS", "ctxItems", "ctxOpen", "ctxShow", "ctxMouse", "ctxKey", "objectKey", "ctxCopy", "ctxReveal",
   "nameStart", "nameEnd", "nameText", "cardNameKey", "cardNameLeave", "fieldNameIn", "fieldNameKey",
-  "projectRemove", "removeCommit", "listedProjects", "paintProjects", "paintUndo", "paintTeams",
+  "projectRemove", "removeCommit", "listedProjects", "recentOf", "paintProjects", "paintUndo", "paintTeams",
   /* the licence cover (board 936, S6, tests/licence-page.mjs) */
   "licenceCoverHtml", "licenceTook", "licenceSaid", "paintCover",
   /* where a team on the relay stands (board 935, G2 on Studio's side, tests/relay-studio.mjs g2s legs) */

@@ -2677,17 +2677,15 @@ answer("studio:discard-untouched", async (e, dir) => guard(async () => {
   return thread.call("discardUntouched", home);
 }));
 
-/* Draft and Checks for one Library row, after the table is on screen, and the same read for the Overview's cards. Only a catalog
-   Studio lists is read. A row that names anything else is answered with nothing to fill, as a stray row was, and the path is not
-   read. `findings` is the part of Checks that waits in the Review (its errors and warnings), which the Overview says by that name. */
+/* Draft and Checks for one Library row, after the table is on screen. Only a catalog Studio lists is read.
+   A row that names anything else is answered with nothing to fill, as a stray row was, and the path is not read. */
 answer("studio:row-facts", async (e, dir) => guard(async () => {
   const home = projectPlace(dir);
-  if (!home) return { changes: null, checks: null, findings: null };
+  if (!home) return { changes: null, checks: null };
   const changes = await thread.call("changesCount", home);
   const lint = await thread.call("lintProject", home);
-  const findings = (lint.errors | 0) + (lint.warnings | 0);
-  const checks = findings + (lint.awaiting | 0) + (lint.suggestions | 0);
-  return { changes, checks, findings };
+  const checks = (lint.errors | 0) + (lint.warnings | 0) + (lint.awaiting | 0) + (lint.suggestions | 0);
+  return { changes, checks };
 }));
 
 /* THE IMPORT WIZARD'S THREE VERBS. Pick a file, plan what would happen, land it. The plan is a
