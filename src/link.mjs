@@ -5,9 +5,6 @@
  *
  *     { from: <the original's catalog id>, dir: <where the original was last found>,
  *       brought: { rev, edition } | null,         the original's edition last brought here
-       madeAt: rev,                              the original's rev the copy was made from, written once when the copy is
-                                                 made and never by a press, so a page can say both; absent on a copy made
-                                                 before it was recorded, or from an original never published
  *       pending: { file, sha256, base, rev } }    the file the last press put in the inbox, while it waits there
  *
  * "BRING UP TO THE ORIGINAL" IS PRESSED ON THE COPY, RUNS ORIGINAL TO COPY ONLY, AND IS NEVER AUTOMATIC (settled 16:37 by
@@ -265,7 +262,7 @@ async function linkedCopy(dir, o) {
     writeWhole(keptAt(at, brought.rev), text);
   }
   writeWhole(path.join(at, PROJECT_FILE), json({ id: draft.id, rev: 0, edition: "", draft: DRAFT_FILE, folder: null,
-    displayName: named, linked: Object.assign({ from, dir: home, brought }, brought ? { madeAt: brought.rev } : {}) }));
+    displayName: named, linked: { from, dir: home, brought } }));
   return { dir: at };
 }
 
@@ -299,7 +296,7 @@ async function baseCopy(catalog, o) {
   fs.mkdirSync(path.join(at, LINK_DIR), { recursive: true });
   writeWhole(keptAt(at, brought.rev), text); /* plant:962s7g-kept */
   writeWhole(path.join(at, PROJECT_FILE), json({ id: draft.id, rev: 0, edition: "", draft: DRAFT_FILE, folder: null,
-    displayName: named, linked: { from, team: src.team, brought, madeAt: brought.rev } })); /* plant:czm-made */
+    displayName: named, linked: { from, team: src.team, brought } }));
   return { dir: at, inUse: inUseOf(from, brought.rev, signed) };
 }
 

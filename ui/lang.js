@@ -1257,6 +1257,37 @@
     "Icon": "Ikona",
     "Colour": "Kolor",
     "Supporting category": "Kategoria wspierająca",
+    /* The intent and category windows. The two heads are the desk's own pairs, checked with
+         grep -o '"Edit intent":"[^"]*"' engine/pinned/src/modules/ui-lang.js; Saving is the desk's too. Create, the fold's head and the
+         foot's two sayings are the copywriter's: the draft is „szkic” wherever Studio names it, and the retry line says
+         who tries again, so nobody presses anything. */
+    "Edit intent": "Edytuj intencję",
+    "Edit category": "Edytuj kategorię",
+    "Create": "Utwórz",
+    "Cards that answer it": "Karty, które na nią odpowiadają",
+    "Saved to the draft": "Zapisano w szkicu",
+    "Saving": "Zapisywanie",
+    "Not saved yet; Studio tries again": "Jeszcze nie zapisano; Studio spróbuje ponownie",
+    /* The editors' host (board 1018, piece G). The head's controls, the button's names and the category arrows are the desk's own
+       pairs, checked with grep -o '"Minimise this editor":"[^"]*"' engine/pinned/src/modules/ui-lang.js and the same for each.
+       The intent arrows, the amber dot's name and the Undo bar's two lines are the copywriter's. A window's head
+       says Changed of one intent, category or card, all three feminine in Polish, so it is "Changed ##card", „Zmieniona”; the
+       list's chip keeps the plural. */
+    "Minimise this editor": "Zminimalizuj ten edytor",
+    "Close this screen": "Zamknij ten ekran",
+    "Bring back the minimised editor": "Przywróć zminimalizowany edytor",
+    "Choose a minimised editor": "Wybierz zminimalizowany edytor",
+    "Its unsaved changes are kept": "Jego niezapisane zmiany są zachowane",
+    "Unsaved changes in them are kept": "Niezapisane zmiany w nich są zachowane",
+    "Previous category": "Poprzednia kategoria",
+    "Next category": "Następna kategoria",
+    "Previous intent": "Poprzednia intencja",
+    "Next intent": "Następna intencja",
+    "Not created yet": "Jeszcze nie utworzono",
+    "Editor closed": "Edytor zamknięty",
+    "Editors closed": "Edytory zamknięte",
+    /* A tab kept because one of its editors holds a new entry not yet created: a placeholder for the copywriter. */
+    "This catalog stays open while an editor holds a new entry not yet created": "Katalog zostaje otwarty, bo w edytorze jest nowy, jeszcze nieutworzony wpis",
     /* A card's own flags, address and language (board 1018, piece B): the desk's own pairs, checked the same way. */
     "{PAX} as first name only": "{PAX} jako samo imię",
     "{PAX} in the vocative": "{PAX} w wołaczu",
@@ -1856,8 +1887,8 @@
       + " i łącznik",
     "a category needs a name in {LANG}, the primary language this catalog declares":
       "kategoria musi mieć nazwę w języku głównym katalogu ({LANG})",
-    "an intent needs a name in {LANG}, the primary language this catalog declares":
-      "intencja musi mieć nazwę w języku głównym katalogu ({LANG})",
+    "an intent needs a clause in {LANG}, the primary language this catalog declares":
+      "intencja musi mieć frazę w języku głównym katalogu ({LANG})",
     "a card needs a title in {LANG}, the primary language this catalog declares":
       "karta musi mieć tytuł w języku głównym katalogu ({LANG})",
     /* On screen the wizard's own field is what a person uses, so both languages name it; the
@@ -4003,36 +4034,6 @@
     "editions kept: {N}": "zachowane wydania: {N}",
     "teammates: {N}": "członkowie zespołu: {N}",
     "Overview ({KEY})": "Przegląd ({KEY})",
-    /* THE SECOND ZONE AND A COPY'S CHIPS: the copywriter's words (the same file, strings 12 to 14 and 26 to 48, as her
-       addendum of 06:55 replaces them: the follow's six states, the copy lines after a Bring up, and Settings' "Teams and keys").
-       "{LEAD}'s team ##zone" is her heading for the zone, whose Polish puts the name after a colon; the same English stands
-       inside Settings' sentences with its own Polish. */
-    "original now at rev {N}": "oryginał ma już wersję {N}",
-    "your own catalog, a copy of {ORIGINAL} from {LEAD}'s team": "własny katalog, kopia katalogu {ORIGINAL} z zespołu lidera: {LEAD}",
-    "your own copy": "własna kopia",
-    "Yours: what you publish, and to which teams": "Własne: co publikuje to Studio i dla jakich zespołów",
-    "A team you are a member of": "Zespół, do którego należy to Studio",
-    "{LEAD}'s team ##zone": "Zespół lidera: {LEAD}",
-    "waiting for its lead to let this Studio in": "czeka na przyjęcie przez lidera",
-    "editions arrive": "wydania docierają",
-    "not verified: not signed by the lead known here. What arrived stays.": "bez potwierdzenia: brak podpisu znanego tu lidera. To, co dotarło, zostaje.",
-    "membership not readable here: leave, and join again with a new invitation": "członkostwa nie da się tu odczytać: wystarczy odejść i dołączyć ponownie z nowym zaproszeniem",
-    "taken off the team; a new invitation brings this Studio back": "usunięte z zespołu; nowe zaproszenie przywraca to Studio",
-    "not admitted; a new invitation can be asked for": "nieprzyjęte do zespołu; można poprosić o nowe zaproszenie",
-    "moved to a shared folder, which Studio cannot follow; nothing more arrives": "zespół przeniesiono do wspólnego folderu, którego Studio nie może śledzić; nic więcej nie dotrze",
-    "· you are a member": "· członek zespołu",
-    "published {DATE}": "opublikowano {DATE}",
-    "Copied at its rev {K} into {NAME}, your own catalog (now rev {M}).": "Skopiowano w wersji {K} jako {NAME}, własny katalog tego Studia (teraz wersja {M}).",
-    "Copied at its rev {K} into {NAME}, your own catalog (now rev {M}); its changes up to rev {L} went to the copy's Review.": "Skopiowano w wersji {K} jako {NAME}, własny katalog tego Studia (teraz wersja {M}); zmiany do wersji {L} trafiły do części Do przejrzenia w kopii.",
-    "Copied into {NAME}, your own catalog (now rev {M}); its changes up to rev {L} went to the copy's Review.": "Skopiowano jako {NAME}, własny katalog tego Studia (teraz wersja {M}); zmiany do wersji {L} trafiły do części Do przejrzenia w kopii.",
-    "Your desks receive {NAME}, not this one.": "Na stanowiska trafia {NAME}, a nie ten katalog.",
-    "Not copied here.": "Brak kopii w tym Studiu.",
-    "Make a linked copy in Settings, Teams and keys": "Utwórz połączoną kopię w Ustawieniach, w części Zespoły i klucze",
-    "More in Settings, Teams and keys: {N}": "Więcej w Ustawieniach, w części Zespoły i klucze: {N}",
-    "Nothing has been sent yet.": "Nic jeszcze nie przysłano.",
-    "What this team sends reaches this Studio only, never your desks.": "To, co wysyła ten zespół, trafia tylko do tego Studia, nigdy na stanowiska.",
-    "{LEAD}'s team, {STATE}. Opens Settings, Teams and keys.": "Zespół lidera: {LEAD}, {STATE}. Otwiera Ustawienia, część Zespoły i klucze.",
-    "{TITLE}, rev {N}, published {DATE}. {COPY_LINE}": "{TITLE}, wersja {N}, opublikowano {DATE}. {COPY_LINE}",
     "Every catalog this Studio holds.": "Wszystkie katalogi tego Studia.",
     "With changes to publish": "Ze zmianami do publikacji",
     "Draft": "Szkic",

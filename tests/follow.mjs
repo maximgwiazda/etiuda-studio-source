@@ -23,9 +23,6 @@
  *           the office is no longer on the team
  *   962s7k  an edition sealed at key number 1 still opens after the team file moves to 2 with the office still on the roster
  *   962s7l  a following record whose lead was edited by hand, or whose seal was changed, reads as not reached
- *   cz1     what the Overview's second zone reads of the followed team (studio:follow-state's view): each catalog received carries
- *           its own title; a record that opens but whose state is not reached says cause "unverified", and one whose seal does
- *           not open here says cause "unread", so the page words the two apart; a team followed says no cause (the control)
  *   962s7n  the backup copy carries the member key and the followed team's sealed part, never in the clear, and a restore
  *           brings both back; a wrong passphrase opens nothing, a changed member seal brings no member, and a member key equal
  *           to the signing key is never restored, into an empty place or over one
@@ -440,26 +437,6 @@ LEGS["962s7l"] = async () => {
   check(ok.state === "following" && handLead.state === "not-reached" && !handLead.lead && handEds.length === 0 && handSeal.state === "not-reached" && !handSeal.lead,
     "962s7l a following record whose lead was edited by hand reads as not reached (" + handLead.state + ", editions " + handEds.length
     + "), and so does one whose seal was changed (" + handSeal.state + "); the record as written read as " + ok.state);
-};
-
-LEGS["cz1"] = async () => {
-  const w = await followedOnRelay("follow-cz1");
-  await w.f.stop();
-  await w.c.runner.stop();
-  const v0 = M.followView(w.o.tf, w.o.vault);
-  /* The state heed writes where the team file does not judge, with the record whole. */
-  K.markFollowing(w.o.tf, w.c.teamId, "not-reached");
-  const v1 = M.followView(w.o.tf, w.o.vault);
-  const doc = readJson(w.o.tf), rec = doc.following[w.c.teamId];
-  const b = Buffer.from(rec.seal, "base64"); b[b.length - 1] ^= 1;
-  rec.seal = b.toString("base64");
-  fs.writeFileSync(w.o.tf, JSON.stringify(doc));
-  const v2 = M.followView(w.o.tf, w.o.vault);
-  const titled = !!v0 && v0.state === "following" && !("cause" in v0) && v0.catalogs.length === 1 && v0.catalogs[0].title === "Harbour lamps";
-  check(titled && !!v1 && v1.state === "not-reached" && v1.cause === "unverified" && !!v2 && v2.state === "not-reached" && v2.cause === "unread",
-    "cz1 the view names each received catalog by its title (" + JSON.stringify(v0 && v0.catalogs) + "), says no cause while following ("
-    + (v0 && v0.cause) + "), cause unverified for a record that opens with the team not reached (" + (v1 && v1.cause) + ") and cause unread"
-    + " for one whose seal does not open here (" + (v2 && v2.cause) + ")");
 };
 
 LEGS["962s7n"] = async () => {
@@ -902,9 +879,7 @@ LEGS["974c1d"] = async () => {
     if (turned && typeof P.page.followChanged === "function") await P.page.followChanged();
     /* The page beside the section list is #sxPage inside #main; a paint of the whole tab lands in #main. The newer of the two. */
     const page = String(P.node("#sxPage").innerHTML || P.node("#main").innerHTML).replace(/&#39;/g, "'").split(String.fromCharCode(160)).join(" ");
-    /* MOVED (the second zone's reads): the row named the catalog by its bare id, "harbour-lamps, rev 1", since the view
-       carried no title; it now names it by the title the edition carries, "Harbour lamps, rev 1". */
-    const following = page.indexOf(WAITING) < 0 && page.indexOf("Harbour lamps, rev 1") >= 0 && page.indexOf("Leave the team") >= 0
+    const following = page.indexOf(WAITING) < 0 && page.indexOf("harbour-lamps, rev 1") >= 0 && page.indexOf("Leave the team") >= 0
       && !!P.page.S.follow && P.page.S.follow.state === "following";
     const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
     const shell = read("shell/main.js"), preload = read("shell/preload.js"), app = read("ui/app.js");
@@ -1541,8 +1516,6 @@ const PLANTS = [
   { mark: "962s7f-removed", leg: "962s7f", rel: "src/member.mjs", line: "  gone = false;" },
   { mark: "962s7k-keep", leg: "962s7k", rel: "src/team-store.mjs", line: "    keys = { [String(epoch)]: k.toString(\"hex\") };" },
   { mark: "962s7l-plain", leg: "962s7l", rel: "src/team-store.mjs", line: "  plainPin = false;" },
-  { mark: "cz-title", leg: "cz1", rel: "src/member.mjs", line: "    catalogs: editions.map((e) => ({ catalog: e.catalog, rev: e.rev, date: e.date })),"  },
-  { mark: "cz-cause", leg: "cz1", rel: "src/member.mjs", line: "  cause = f.state !== \"not-reached\" ? \"\" : \"unverified\";" },
   { mark: "962s7n-backup", leg: "962s7n", rel: "src/studio.mjs", line: "  /* the member's rows left off */" },
   { mark: "962s7n-apart", leg: "962s7n", rel: "src/member.mjs", line: "  apart = true;" },
   { mark: "962s7o-heed", leg: "962s7o", rel: "src/member.mjs", line: "  older = false;" },

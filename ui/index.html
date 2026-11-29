@@ -1830,6 +1830,7 @@ input.vr-big{width:15em}
 /* ---- PROJECTS AS PLACES (board 862, Claudia's sheet of 2026-10-06). The overlay lies over all
    that is under the band, on the chrome's ground; each place is a copy of a project's window at
    full size, scaled into its slot and lifted by ui/app.js (placesPaint, placeLift). ---- */
+#btnPlaces[aria-expanded="true"]{background:rgba(var(--band-ink-rgb),.22)}
 .places{position:absolute;left:0;right:0;bottom:0;top:var(--band-h);z-index:5;overflow:hidden;
   background:var(--chrome)}
 .places .face{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:var(--bg);
@@ -2055,6 +2056,88 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 [data-ec="6"]{--ecat:var(--e-c6)}[data-ec="7"]{--ecat:var(--e-c7)}
 .cat-dot{box-sizing:content-box;width:14px;height:14px;padding:2.5px;border-radius:50%;background:var(--ecat);color:#fff;
   fill:none;stroke:currentColor;stroke-width:1.95;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto;display:block}
+/* THE INTENT AND CATEGORY WINDOWS' BODIES: the desk's stack in violet, in Studio's own tokens; the editors' host below holds them. */
+.tw-tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line);margin:0 0 12px}
+.tw-tab{background:none;border:0;border-bottom:2px solid transparent;padding:6px 12px;margin-bottom:-1px;font:inherit;font-size:13.5px;color:var(--dim)}
+.tw-tab.on{color:var(--ink);font-weight:600;border-bottom-color:var(--mark)}
+.tw-pane[hidden]{display:none}
+.tw-f{display:grid;gap:3px;padding:6px 0}
+.tw-f label,.tw-k{font-size:12.5px;color:var(--dim)}
+.tw-prev{padding:2px 0 10px}
+.tw-pill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px 0 8px;border-radius:13px;border:1px solid var(--ecat);
+  background:color-mix(in srgb,var(--ecat) 12%,transparent);color:var(--ecat);font:600 13px var(--sans)}
+.tw-pill-i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.95;stroke-linecap:round;stroke-linejoin:round}
+.tw-pill-l{color:var(--ink)}
+.tw-grid{display:flex;flex-wrap:wrap;gap:6px}
+.tw-ic{min-width:34px;height:34px;padding:0 8px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--panel);color:var(--ink);
+  font:inherit;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center}
+.tw-ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tw-sw{width:28px;height:28px;padding:0;border:1px solid var(--line-strong);border-radius:50%;background:none;display:inline-flex;align-items:center;justify-content:center}
+.tw-sw i{display:block;width:18px;height:18px;border-radius:50%;background:var(--sw)}
+.tw-ic.on,.tw-sw.on{border-color:var(--mark);box-shadow:0 0 0 1px var(--mark)}
+.tw-sup{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink)}
+.tw-fold{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.tw-fold-h{background:none;border:0;padding:0;font:600 13.5px var(--sans);color:var(--ink);display:inline-flex;align-items:center;gap:8px}
+.tw-chev{width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(-45deg)}
+.tw-fold-h[aria-expanded=true] .tw-chev{transform:rotate(45deg)}
+.tw-fold-n{margin-left:auto;font-size:12.5px;color:var(--dim)}
+.tw-chips{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px}
+.tw-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 5px;border:1px solid var(--line-strong);border-radius:14px;
+  background:var(--panel);color:var(--ink);font:inherit;font-size:13px}
+.tw-saved{align-self:center;margin-right:10px;font-size:12.5px;color:var(--dim)}
+/* THE EDITORS' HOST (board 1018, piece G; ui/app.js paintEds): the desk's stack in violet. The windows stand on the host's own
+   coordinates, which ui/app.js works out with editor-stack.js and writes as left, top, width, max-height and a scale; nothing here
+   places them. Over the table and under a cover's scrim (z 5), with the dim the cover's own tint and blur. Every editor
+   minimised is the desk in front: the host takes no press and draws nothing but the button in the corner. */
+.eds{position:absolute;inset:0;z-index:4}
+.eds[hidden],.edw[hidden],.eds-dim[hidden]{display:none}
+.eds.rest{pointer-events:none}
+body.s-test-service .eds{top:var(--s-tb-h)}
+.eds-dim{position:absolute;inset:0;background:rgba(15,23,42,.42);
+  -webkit-backdrop-filter:var(--scrim-filter);backdrop-filter:var(--scrim-filter)}
+.edw{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;background:var(--panel);
+  border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 20px rgba(0,0,0,.12),0 28px 68px rgba(0,0,0,.22);
+  transform-origin:50% 0;pointer-events:auto;outline:none}
+/* With more than one showing, the one in hand wears the violet line; the others' titles go quiet. */
+.eds.multi .edw.ed-front{border-color:var(--mark);box-shadow:0 0 0 1px var(--mark),0 8px 20px rgba(0,0,0,.12),0 28px 68px rgba(0,0,0,.22)}
+.eds.multi .edw:not(.ed-front) .edw-t{color:var(--dim)}
+/* In a stack the ones behind show their heads, each a step smaller, the nearest highest (the desk's .ed-back). */
+.edw.ed-back{border-color:var(--line-strong);box-shadow:0 8px 20px rgba(0,0,0,.12);cursor:pointer}
+.edw.ed-back > :not(.edw-head){visibility:hidden}
+/* The showcase: the minimised ones side by side at half size, scaled from their top left, the last used ringed. */
+.eds.show .edw{transform-origin:0 0;cursor:pointer}
+.eds.show .edw.ed-pick{outline:6px solid var(--mark);outline-offset:12px}
+.eds.show .edw:not(.ed-pick):hover{outline:6px solid color-mix(in srgb,var(--mark) 35%,transparent);outline-offset:12px}
+.edw-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-width:0;padding:12px 12px 11px 16px;border-bottom:1px solid var(--line)}
+.edw-i{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;flex:0 0 auto;
+  background:color-mix(in srgb,var(--mark) 12%,var(--panel));color:var(--mark)}
+.edw-t{margin:0;padding:0;font:600 16px var(--sans-display);color:var(--ink);white-space:nowrap}
+/* The entry's name fades where it runs out, as every cut line in Studio does (CUT_SEL in ui/app.js measures it). */
+.edw-name{min-width:0;overflow:hidden;white-space:nowrap;font-size:15px;color:var(--dim)}
+/* A new entry with typing in it: the flag's amber dot, the colour the button wears for it. */
+.edw-dot{display:none;flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--state-look)}
+.edw.ed-dirty .edw-dot{display:block}
+/* A saved entry changed since the last published edition: the sheet's amber dot and word, Changed (ui/app.js edChangedAsk). */
+.edw-ch{display:none;flex:0 0 auto;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:var(--state-look)}
+.edw-ch::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--state-look)}
+.edw.ed-changed .edw-ch{display:inline-flex}
+.edw-sp{flex:1 1 auto}
+.edw-b{flex:0 0 auto;width:28px;height:28px;padding:0;border:0;border-radius:var(--radius-xs);background:none;color:var(--dim);
+  display:inline-flex;align-items:center;justify-content:center}
+.edw-b:hover,.edw-b:focus-visible{background:var(--quiet);color:var(--ink)}
+.edw-b[disabled]{opacity:.35;pointer-events:none}
+.edw .body{flex:1 1 auto;min-height:0;overflow:auto;padding:12px 18px 8px}
+.edw .foot{background:none;border-top:1px solid var(--line);padding:12px 18px;justify-content:flex-end;gap:8px;z-index:auto}
+/* THE ONE BUTTON (the desk's edFab): a disc with its count in a badge, amber while a minimised one holds unsaved work. Taken out
+   of the row while away, so the corner does not move for it; while editors show it alone stands above their dim. */
+.disc.eds{position:relative}
+.disc.eds:not(.on){display:none}
+.disc.eds .eb{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;
+  background:var(--mark-fill);color:#fff;font:700 11px/18px var(--sans);text-align:center;pointer-events:none}
+.disc.eds .eb:empty{display:none}
+.disc.eds.unsaved .eb{background:var(--state-look)}
+body.eds-up .discs{z-index:6}
+body.eds-up .discs > :not(#discEds){visibility:hidden}
 /* A search's find, in the marker's ink: the one violet these ideas lend to words. */
 mark.hit{background:color-mix(in srgb,var(--mark) 16%,transparent);color:inherit;border-radius:3px;padding:0 1px}
 :root[data-theme=dark] mark.hit{background:color-mix(in srgb,#b79cf0 26%,transparent)}
@@ -2281,6 +2364,7 @@ html.carrying,html.carrying *{cursor:default!important;user-select:none!importan
 body[data-discs="3"]{--disc-room:186px}
 body[data-discs="4"]{--disc-room:240px}
 body[data-discs="5"]{--disc-room:294px}
+body[data-discs="6"]{--disc-room:348px}
 #main > .pad.desks-screen{padding-right:max(var(--app-pad),var(--disc-room,0px))}
 body.bd-on .row2.acts{padding-right:282px}
 body.bd-on .bulk{padding-right:calc(var(--app-pad) + 282px)}
@@ -2298,7 +2382,7 @@ body.s-test-service section.screen{height:calc(100vh - var(--s-tb-h))}
 body.s-test-service .scrim{top:var(--s-tb-h)}
 body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 @media (min-width:1100px){body.s-test-service .cols>#cardEditor{max-height:calc(100vh - 176px - var(--s-tb-h))}}
-:root:has(#scrim.press:not([hidden])) #tabs,
+:root:has(#scrim.press:not([hidden])) #tabs,:root:has(#scrim.press:not([hidden])) #btnPlaces,
 :root:has(#scrim.press:not([hidden])) #btnMenu{pointer-events:none}
 .dlg.press{max-width:none;width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none;border:0;background:var(--bg)}
 :root[data-theme=dark] .dlg.press{border:0}
@@ -2513,19 +2597,11 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .ov .cv:focus-visible{outline:2px solid var(--mark);outline-offset:3px}
 .ov .cv.cur{border-color:var(--mark);box-shadow:0 0 0 1px var(--mark)}
 .ov .cvh{display:flex;align-items:center;gap:10px;padding:11px 16px;font-size:15.5px;min-width:0}
-.ov .cvh>.ic,.ov .cvh .nm>.ic,.ov .cvn>.ic{width:19px;height:19px;color:var(--dim);flex:none}
+.ov .cvh>.ic,.ov .cvh .nm>.ic{width:19px;height:19px;color:var(--dim);flex:none}
 .ov .cvh b{font-weight:600;white-space:nowrap;overflow:hidden;min-width:0}
-/* A LARGE CARD'S AND A TEAM CARD'S HEADER WRAP, NAME FIRST (the handoff, section 3, ruled 08:30): where the name and the words beside
-   it do not both fit, those words go to a second line at the right, the port's dot with them (the wire is drawn to where it is
-   measured). The name takes two lines at most and fades at the foot of the second (CUT_FOOT); the port's words never wrap and fade
-   where they alone are too wide; a team's desk count never wraps or shortens. */
-.ov .cv.open .cvh,.ov .cv.team .cvh{flex-wrap:wrap;row-gap:4px} /* plant:cz-wrap */
-.ov .cvn{display:flex;align-items:center;gap:10px;min-width:0;flex:0 1 auto}
-.ov .cv.open .cvn b,.ov .cv.team .cvn b{white-space:normal;overflow-wrap:anywhere;line-height:1.3;max-height:2.6em}
-.ov .cvs{display:flex;align-items:center;gap:10px;margin-left:auto;flex:none;white-space:nowrap}
 .ov .cvh .nm{display:flex;align-items:center;gap:10px;min-width:0}
 .ov .cvh>.mono{font:12px var(--mono);color:var(--dim);white-space:nowrap}
-.ov .cports{margin-left:auto;display:flex;justify-content:flex-end;min-width:0;max-width:100%}
+.ov .cports{margin-left:auto;display:flex;justify-content:flex-end;min-width:0}
 .ov .cvb{display:grid;grid-template-columns:minmax(190px,min(33%,400px)) minmax(0,1fr);gap:16px;padding:0 16px 14px;align-items:start}
 .ov-face{position:relative;display:block;aspect-ratio:1440/860;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
 .ov-face>.face{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:var(--bg);display:flex;flex-direction:column;pointer-events:none}
@@ -2537,10 +2613,7 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .ov .cc>.ic{width:15px;height:15px;color:var(--dim);flex:none}
 .ov .cc.look{background:color-mix(in srgb,var(--state-look) 16%,var(--panel))}.ov .cc.look>.ic{color:var(--state-look)}
 .ov .cc:hover,.ov .cc:focus-visible{box-shadow:inset 0 0 0 1px var(--line-strong)}
-.ov .cc.out{background:none;box-shadow:inset 0 0 0 1px var(--line-strong)}.ov .cc.out:hover,.ov .cc.out:focus-visible{box-shadow:inset 0 0 0 1px var(--dim)}
-.ov .cv.open .cc.out{white-space:normal;line-height:1.35}
-.ov .cp{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;position:relative;padding-right:8px;white-space:nowrap;min-width:0}
-.ov .cp>span{white-space:nowrap;overflow:hidden;min-width:0}
+.ov .cp{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;position:relative;padding-right:8px;white-space:nowrap}
 .ov .port{position:absolute;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--mark);border:2px solid var(--mark);z-index:2;box-sizing:border-box}
 .ov .port.old{background:var(--panel);border-color:var(--state-look)}
 .ov .cp .port.out{right:-31px}
@@ -2553,7 +2626,7 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .ov .cv.new .ic{width:20px;height:20px}
 .ov .cv.new:hover,.ov .cv.new:focus-visible{color:var(--ink);border-color:var(--dim)}
 /* a team this Studio leads */
-.ov .cv.team .cvn>.ic{color:var(--mark)}
+.ov .cv.team .cvh>.ic{color:var(--mark)}.ov .cv.team .cvh>.mono{margin-left:auto}
 .ov .tin,.ov .tdk{display:grid;gap:7px;padding:0 16px 12px}
 .ov .tlab{font:600 11.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
 .ov .tr{position:relative;display:flex;align-items:baseline;gap:10px;font-size:14px;font-weight:600;min-width:0}
@@ -2605,45 +2678,6 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .ov-row .np[hidden]{display:none}.ov-row .np.more{color:var(--dim)}
 .ov-row .cc{padding:3px 8px 3px 9px}
 @media (prefers-reduced-motion:reduce){ .ov-row,.ov-row.on{transition:none} }
-/* THE TWO ZONES (section 6): only while this Studio follows a team. The second stands on the canvas's dotted ground with no ground,
-   border or rule of its own, beside the canvas or under it (section 7), and nothing ties it to the canvas. */
-.ov .zh{font:600 11.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:0 0 10px}
-.ov .zone-y,.ov .zone-m{min-width:0}
-.ov .zone-m{margin-top:20px}
-.ov .zwho{display:flex;align-items:center;gap:10px;margin:2px 0 12px;min-width:0}
-.ov .zdisc{width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;font:600 14px var(--sans);color:var(--mark);
-  background:color-mix(in srgb,var(--mark) 14%,var(--panel))}
-.ov .zt{display:grid;gap:2px;min-width:0}
-.ov .zt>b{font-size:15.5px;font-weight:600;overflow-wrap:anywhere}
-.ov .zst{display:flex;align-items:baseline;font-size:12.5px;color:var(--dim);line-height:1.4}
-.ov .zst .st-dot{position:relative;top:-1px}
-.ov .zwho>.arr{margin-left:auto}
-.ov .zcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;align-items:start}
-.ov .zc{display:grid;gap:5px;padding:13px 16px;font-size:13.5px;background:var(--panel);border:1px solid var(--line);border-radius:16px;min-width:0}
-.ov .zt1{display:flex;align-items:center;gap:8px;min-width:0}
-.ov .zt1>.ic{width:16px;height:16px;color:var(--dim);flex:none}
-.ov .zt1>b{font-size:14.5px;font-weight:600;overflow-wrap:anywhere}
-.ov .zc .mono{font:12px var(--mono);color:var(--dim)}
-.ov .zt1>.mono{white-space:nowrap}
-.ov .zin{padding-left:24px}
-.ov .zcopy{display:flex;gap:8px;line-height:1.45}.ov .zcopy>.ic{width:16px;height:16px;color:var(--dim);flex:none;margin-top:2px}
-.ov .zcopy b{font-weight:600}
-.ov .zdim{color:var(--dim);font-size:12.5px}
-.ov a.zmk{display:block;font-size:13px;font-weight:600}.ov a.zmk>.arr{vertical-align:-2px;margin-left:6px}
-.ov .zc.none{border:1px dashed var(--line-strong);background:none;color:var(--dim);padding:14px 16px}
-.ov a.zc.more{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 16px;color:var(--dim)}
-.ov .zstand{margin:12px 0 0;font-size:12.5px;color:var(--dim)}
-.ov a.zwho:focus-visible,.ov a.zmk:focus-visible,.ov a.zc.more:focus-visible{outline:2px solid var(--mark);outline-offset:3px;border-radius:8px}
-/* beside the canvas: few catalogs (two at most, one led team) from 1280, more from 1440 with a slimmer team column */
-@media (min-width:1280px){
-  .ov .zones.few{display:grid;grid-template-columns:minmax(0,1fr) 324px;column-gap:30px;align-items:start}
-  .ov .zones.few>.zone-m{margin-top:0}.ov .zones.few .zcards{grid-template-columns:minmax(0,1fr)}
-}
-@media (min-width:1440px){
-  .ov .zones:not(.few){display:grid;grid-template-columns:minmax(0,1fr) 300px;column-gap:24px;align-items:start}
-  .ov .zones:not(.few)>.zone-m{margin-top:0}.ov .zones:not(.few) .zcards{grid-template-columns:minmax(0,1fr)}
-  .ov .zones:not(.few) .canvas{grid-template-columns:minmax(0,1fr) 84px 300px}
-}
 /* the window's widths (section 7) */
 @media (min-width:1700px){ .ov .canvas{grid-template-columns:minmax(0,1fr) 160px 460px} }
 @media (max-width:1340px){ .ov .canvas{grid-template-columns:minmax(0,1fr) 84px 340px} }
@@ -2897,7 +2931,7 @@ a.sx-crumb:hover,a.sx-crumb:focus-visible{color:var(--ink);text-decoration-color
 :root{--si-ok:var(--state-ok);--si-warn:var(--state-look)}
 .va .work:has(> #main > .si-door){grid-template-columns:1fr}
 .va .work:has(> #main > .si-door) .rail{display:none}
-#screen:has(#main > .si-door) #tabs,#screen:has(#main > .si-door) .band .sep{visibility:hidden}
+#screen:has(#main > .si-door) #tabs,#screen:has(#main > .si-door) #btnPlaces,#screen:has(#main > .si-door) .band .sep{visibility:hidden}
 #main:has(> .si-door){background-image:none}
 .si-door{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(360px,1fr);min-height:100%}
 .si-door .l{padding:8vh 6vw 48px;display:flex;flex-direction:column;
@@ -3087,10 +3121,12 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .cols.team-cols{grid-template-columns:minmax(0,1fr)}
 @media (min-width:1900px){ .cols.team-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} }
 /* 1900px was measured with one corner disc's 78px; the corner now always holds three discs or more (186, 240 or 294px of --disc-room: Import,
-   Publish and New card, Review beside them, the backup disc beyond), and the panes need that much more window, so they stay stacked to 2008, 2062 and 2116px. */
-@media (min-width:1900px) and (max-width:2007.98px){ body:is([data-discs="3"],[data-discs="4"],[data-discs="5"]) .cols.team-cols{grid-template-columns:minmax(0,1fr)} }
-@media (min-width:1900px) and (max-width:2061.98px){ body:is([data-discs="4"],[data-discs="5"]) .cols.team-cols{grid-template-columns:minmax(0,1fr)} }
-@media (min-width:1900px) and (max-width:2115.98px){ body[data-discs="5"] .cols.team-cols{grid-template-columns:minmax(0,1fr)} }
+   Publish and New card, Review beside them, the backup disc beyond, the editors' one button with them while an editor
+   is minimised), and the panes need that much more window, so they stay stacked to 2008, 2062, 2116 and 2170px. */
+@media (min-width:1900px) and (max-width:2007.98px){ body:is([data-discs="3"],[data-discs="4"],[data-discs="5"],[data-discs="6"]) .cols.team-cols{grid-template-columns:minmax(0,1fr)} }
+@media (min-width:1900px) and (max-width:2061.98px){ body:is([data-discs="4"],[data-discs="5"],[data-discs="6"]) .cols.team-cols{grid-template-columns:minmax(0,1fr)} }
+@media (min-width:1900px) and (max-width:2115.98px){ body:is([data-discs="5"],[data-discs="6"]) .cols.team-cols{grid-template-columns:minmax(0,1fr)} }
+@media (min-width:1900px) and (max-width:2169.98px){ body[data-discs="6"] .cols.team-cols{grid-template-columns:minmax(0,1fr)} }
 #main .team-cols table.desks .ksig,#main .team-cols table.desks .ksig .mono,#main .team-cols table.desks th{white-space:normal}
 #main .team-cols table.desks td .btn{margin:2px 0}
 /* The key cell of Members never breaks, whatever the width; the headings and the other words still wrap between words. */
@@ -3230,6 +3266,8 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
             tabindex="-1" aria-hidden="true"></button>
     <button type="button" class="disc q" id="discReview" data-act="disc-review"
             tabindex="-1" aria-hidden="true"></button>
+    <button type="button" class="disc q eds" id="discEds" data-act="eds-fab"
+            tabindex="-1" aria-hidden="true"></button>
     <button type="button" class="disc" id="discImport" data-act="import"></button>
     <button type="button" class="disc solid" id="discPublish" data-act="publish"></button>
     <button type="button" class="disc" id="discNew" data-act="card-new"></button>
@@ -3268,6 +3306,15 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
     <p id="veilLine"></p>
   </div>
 </section>
+<!-- THE EDITORS' HOST (board 1018, piece G): the card, intent and category editors as windows over the table, placed by
+     editor-stack.js. One element per kind, kept whole while it is minimised or held under a cover; ui/app.js paintEds() draws and
+     places them. Beside the cover's scrim and under it, so a dialog of another kind opened over editors covers them. -->
+<div class="eds" id="eds" hidden>
+  <div class="eds-dim" id="edsDim" data-act="eds-rest"></div>
+  <section class="edw" id="edw-card" role="dialog" tabindex="-1" hidden></section>
+  <section class="edw" id="edw-intent" role="dialog" tabindex="-1" hidden></section>
+  <section class="edw" id="edw-category" role="dialog" tabindex="-1" hidden></section>
+</div>
 <div class="scrim" id="scrim" hidden><div class="dlg" id="dlg"></div></div>
 <!-- THE MENU'S LIST (S1, 2026-10-06), outside .screen so the band's drag region never swallows it;
      ui/app.js paintMenu() fills it and hangs it under #btnMenu. -->
@@ -3307,5 +3354,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 <script src="opening.js"></script>
 <script src="keys.js"></script>
 <script src="proxy-ask.js"></script>
+<script src="editor-stack.js"></script>
 <script src="app.js"></script>
 </body></html>
