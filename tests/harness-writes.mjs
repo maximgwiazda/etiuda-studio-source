@@ -32,9 +32,12 @@ async function writesOf(src, harness) {
   let wrote = 0;
   const app = { setJumpList: () => {}, getPath: () => "C:\\lab\\ud" };
   const S = { listProjects: () => ({ projects: [{ name: "A", dir: "C:\\lab\\a", opened: "2026-11-11T10:00:00Z" }] }) };
-  const make = new Function("app", "trayWords", "studio", "projectsRoot", "readStore", "path", "setJumpList", "harnessLaunch",
+  /* Was: the names were app, trayWords, studio, projectsRoot, readStore, path, setJumpList and harnessLaunch. updateJumpList now asks listOpts() for what a
+     listing is given (the catalogs the lead pointed at), a name this stand-in did not have, so the function threw inside its own try and wrote nothing,
+     which the control read as a customer losing the jump list. The product has the name; the stand-in gets it. */
+  const make = new Function("app", "trayWords", "studio", "projectsRoot", "readStore", "path", "setJumpList", "harnessLaunch", "listOpts",
     text + "\nreturn updateJumpList;");
-  const fn = make(app, () => ({}), async () => S, () => "C:\\lab\\projects", () => ({}), path, () => { wrote++; }, () => harness);
+  const fn = make(app, () => ({}), async () => S, () => "C:\\lab\\projects", () => ({}), path, () => { wrote++; }, () => harness, () => ({}));
   await fn();
   return wrote;
 }

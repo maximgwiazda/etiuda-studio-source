@@ -114,7 +114,9 @@ function run() {
   const intIdx = html.indexOf('id="cardIntents"');
   const blkIdx = html.indexOf('data-f="title"');
   check(catIdx > 0 && intIdx > 0, "ci2a Category and Intent containers are present in editorHtml");
-  check(catIdx < blkIdx && intIdx < blkIdx, "ci2b Category and Intent move before language blocks (cat: " + catIdx + ", int: " + intIdx + ", blocks: " + blkIdx + ")");
+  /* MOVED (board 1018, H): the card window's body is the sheet's order, the language's fields first and the folds after, Category
+     then Intents. Was: "ci2b Category and Intent move before language blocks" (board 960). */
+  check(catIdx > blkIdx && intIdx > catIdx, "ci2b Category and then Intents follow the language's fields, folds in the sheet's order (cat: " + catIdx + ", int: " + intIdx + ", blocks: " + blkIdx + ")");
   if (retIdx >= 0) check(retIdx < catIdx && retIdx < intIdx, "ci2c retBox stays before Category and Intent");
 
   // ci3: Assigned intents show as chips, each with a remove button

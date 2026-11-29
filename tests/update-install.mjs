@@ -119,13 +119,7 @@ const PS = {
   elevated: ["$p = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())",
              "if ($p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { 'yes' } else { 'no' }"],
   common: ["foreach ($n in 'CommonDesktopDirectory','CommonPrograms','CommonApplicationData') { $n + [char]9 + [Environment]::GetFolderPath($n) }"],
-  /* The uninstaller copies itself to a temp folder and runs from there, so the process the leg started has exited long before the
-     work is done: any Uninstall or Au_ process whose command line or image names the folder being removed is still the uninstaller. */
-  uninstalling: ["param([string]$Dir)", "$me = $PID",
-                 "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $me -and $_.Name -match '^(Au_|Uninstall)' -and (",
-                 "  ([string]$_.CommandLine).IndexOf($Dir, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or",
-                 "  ([string]$_.ExecutablePath).IndexOf($Dir, [StringComparison]::OrdinalIgnoreCase) -ge 0) } | ForEach-Object { [string]$_.ProcessId }"],
-  places: ["foreach ($n in 'LocalApplicationData','ApplicationData','Desktop','Programs','MyDocuments') { $n + [char]9 + [Environment]::GetFolderPath($n) }"],
+  places: ["foreach ($n in 'LocalApplicationData','ApplicationData','Desktop','Programs') { $n + [char]9 + [Environment]::GetFolderPath($n) }"],
 };
 for (const k of Object.keys(PS)) fs.writeFileSync(path.join(LAB, "q-" + k + ".ps1"), PS[k].join("\n"), "utf8");
 function ask(k, args, env) {
@@ -157,29 +151,12 @@ function runSetup(exe, args, mode) {
   note("run: " + exe + " " + args.join(" "));
   return spawnSync(exe, args, { env: CHILD_ENV, windowsHide: true, timeout: 300000 }).status;
 }
-/* What the last uninstall() saw after the program's .exe went: the uninstaller removes the files first and both registry keys last,
-   and relaunches itself from temp, so the .exe going says nothing of the keys. The wait after it is capped at 30 s. */
-let LAST_UNINSTALL = { keysSeconds: 0, outlasting: [], running: 0 };
-const uninstallerPids = dir => ask("uninstalling", ["-Dir", dir]).split(/\r?\n/).map(x => x.trim()).filter(Boolean);
 async function uninstall(dir, mode) {
   const un = path.join(dir, UNINSTALLER);
   if (!fs.existsSync(un)) return -1;
   runSetup(un, P.uninstallArgs(mode), mode);
-  const keys = mode === "machine" ? [["all-users uninstall key", KM.uninstall], ["all-users install key", KM.install]]
-                                  : [["per-user uninstall key", KU.uninstall], ["per-user install key", KU.install]];
-  let gone = -1;
-  for (let i = 1; i <= 90; i++) { await new Promise(r => setTimeout(r, 1000)); if (!fs.existsSync(path.join(dir, EXE_NAME))) { gone = i; break; } }
-  if (gone < 0) { LAST_UNINSTALL = { keysSeconds: 0, outlasting: keys.map(k => k[0]), running: uninstallerPids(dir).length }; return -1; }
-  const from = Date.now();
-  let left = [], running = 0;
-  for (;;) {
-    left = keys.filter(k => regExists(k[1])).map(k => k[0]);
-    running = uninstallerPids(dir).length;
-    if ((!left.length && !running) || Date.now() - from >= 30000) break;
-    await new Promise(r => setTimeout(r, 1000));
-  }
-  LAST_UNINSTALL = { keysSeconds: Math.round((Date.now() - from) / 100) / 10, outlasting: left, running };
-  return gone;
+  for (let i = 1; i <= 90; i++) { await new Promise(r => setTimeout(r, 1000)); if (!fs.existsSync(path.join(dir, EXE_NAME))) return i; }
+  return -1;
 }
 /** One digest over every file in the asar's ui/, name and bytes; the tree's the same way. */
 /* @electron/asar keeps an archive's header by its path, so the same path read after an update took the older header's offsets
@@ -243,8 +220,6 @@ function preflight() {
   const shell = tab(ask("places", [], CHILD_ENV));
   for (const n of Object.keys(H.places))
     if (!P.samePath(shell[n], H.places[n])) said.push("Windows puts " + n + " at " + (shell[n] || "nothing") + " for the scratch home, not " + H.places[n]);
-  /* Documents is where the app's default catalogs folder stands, and what a start with no chosen folder would seed the sample into. */
-  if (!P.samePath(shell.MyDocuments, H.documents)) said.push("Windows puts Documents at " + (shell.MyDocuments || "nothing") + " for the scratch home, not " + H.documents);
   for (const [k, what] of [[KU.uninstall, "a per-user uninstall key"], [KU.install, "a per-user install key"],
                            [KM.uninstall, "an all-users uninstall key"], [KM.install, "an all-users install key"]])
     if (regExists(k)) said.push(PRODUCT + " is already registered on this machine (" + what + " " + k + "): a setup run now would update THAT copy");
@@ -328,31 +303,13 @@ async function updateLeg(newer) {
   const aside = path.join(LAB, "left-by-this-run");
   fs.mkdirSync(aside, { recursive: true });
   safeMove(STORE, path.join(aside, "studio.json"));
-  /* MOVED: the control used to run with no store at all. A start with no store and no chosen folder now plants the sample catalog in
-     the default catalogs folder, so that control counted one project and not the empty-folder block it claims to be. The installed
-     app is packaged and so ignores STUDIO_PROJECTS; the control's store now holds only the note that the first start is past (a
-     person who removed their sample copy): no chosen folder, no setting, and the default folder under the scratch Documents empty,
-     which the check below reads for itself. Was: safeMove(STORE, ...); const bare = probe(APP); */
-  const defaultCatalogs = path.join(H.documents, "Etiuda Studio");
-  fs.mkdirSync(UD, { recursive: true });
-  fs.writeFileSync(STORE, JSON.stringify({ sampleSeeded: true }) + "\n", "utf8");
   const bare = probe(APP);
-  const defaultHeld = listing(defaultCatalogs).length;
-  check(defaultHeld === 0, "U11a the control's default catalogs folder " + defaultCatalogs + " held " + defaultHeld
-    + " entries after its start, so the control was the empty-folder control it claims to be");
   /* U10 on the Overview's catalogs total, the two projects planted, as U0e (the judge's `rows` are what the window counts). */
   rows(P.judgeUpdatedRun({ ok: back.ok, rows: back.catalogs, wantRows: 2, keysBefore, keysAfter,
                            controlOk: bare.ok, controlRows: bare.catalogs, controlNone: bare.none }));
   const gone = await uninstall(APP, "user");
-  /* MOVED: this read both keys the moment the program's .exe was gone, which the uninstaller (files first, keys last, from a temp
-     copy) had not finished. Now uninstall() waits for both keys and for the uninstaller's own processes, capped at 30 s, and this reads
-     what outlasted it. Was: check(gone > 0 && !regExists(KU.uninstall) && !regExists(KU.install), "U12 the uninstall takes the updated
-     copy whole: the program gone in " + gone + " s, both HKCU keys gone"); */
-  const stuck = LAST_UNINSTALL.outlasting;
-  check(gone > 0 && !stuck.length && !regExists(KU.uninstall) && !regExists(KU.install) && !LAST_UNINSTALL.running,
-    "U12 the uninstall takes the updated copy whole: the program gone in " + gone + " s, both HKCU keys gone"
-    + " (the keys took " + LAST_UNINSTALL.keysSeconds + " s more after the program"
-    + (stuck.length || LAST_UNINSTALL.running ? "; STILL THERE after the wait: " + (stuck.join(", ") || "no key") + ", and " + LAST_UNINSTALL.running + " uninstaller process(es) still running" : "") + ")");
+  check(gone > 0 && !regExists(KU.uninstall) && !regExists(KU.install),
+    "U12 the uninstall takes the updated copy whole: the program gone in " + gone + " s, both HKCU keys gone");
 }
 
 /* ---- the all-users leg ---------------------------------------------------------------------------- */

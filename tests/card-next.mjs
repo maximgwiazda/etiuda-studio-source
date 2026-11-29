@@ -184,10 +184,12 @@ async function main(argv) {
     const A = () => P.cardById(id.a);
     let ed = P.editorHtml(A());
     const rows = [...ed.matchAll(/<li class="cn-row" data-i="(\d)" data-id="([^"]+)"[^>]*>.*?<\/li>/g)];
-    check(ed.indexOf('id="cardCommit"') > 0 && ed.indexOf('id="cardCommit"') < ed.indexOf('id="cardNext"')
-          && ed.indexOf('id="cardNext"') < ed.indexOf('id="cardBag"')
+    /* MOVED (board 1018, H): the window's folds run Next cards, Keywords, then the commitment's fold among the pane's three after
+       the sheet's five. Was: "the editor holds the mark, then the list in the file's order, then the keywords". */
+    check(ed.indexOf('id="cardCommit"') > 0 && ed.indexOf('id="cardNext"') > 0 && ed.indexOf('id="cardNext"') < ed.indexOf('id="cardBag"')
+          && ed.indexOf('id="cardBag"') < ed.indexOf('id="cardCommit"')
           && rows.map(m => m[2]).join(",") === [id.b, id.c, id.d, id.e, id.f].join(","),
-      "cn4a the editor holds the mark, then the list in the file's order, then the keywords");
+      "cn4a the editor holds the list in the file's order, then the keywords, then the mark in its own fold");
     const keys = rows.map(m => (/<span class="key( off)?"[^>]*>Ctrl\+(\d)</.exec(m[0]) || []).slice(1).join(""));
     check(keys.join(",") === "1,2,3,4, off5",
       "cn4b the first four carry Ctrl+1 to 4 and the fifth only a hidden place for one: " + keys.join(","));
