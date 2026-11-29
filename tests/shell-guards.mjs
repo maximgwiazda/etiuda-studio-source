@@ -137,7 +137,7 @@ const UI = path.join(ROOT, "ui", "index.html");
 const require = createRequire(import.meta.url);
 /* Off in a merge's area run, which runs no planted fault: 4h, the one plant here, is then not run. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = PLANTS_OFF ? 211 - 6 + 5 + 4 : 240 - 6 + 8 + 4; /* four of the review count's (2l2, 12j, 12k, 12l); two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added */
+const EXPECTED = PLANTS_OFF ? 211 - 6 + 5 : 240 - 6 + 8; /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added */
 let LR_PROBE = null; /* 21b probe of the refused licence file name, kept for 22h10 */
 const REG_TOOL = "C:\\Windows\\System32\\reg.exe";
 const REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
@@ -1052,7 +1052,6 @@ async function main() {
     await s.ask("studio:publish", "d", { notes: "n", teamKeys: { [TEAM]: { 2: Buffer.alloc(32, 9) } }, leadKey: "C:/page/key.json",
                                           unsealed: [TEAM] });
     await s.ask("studio:proposals", "d");
-    await s.ask("studio:review-count", "d");
     const proposal = path.join(ud, "Etiuda Studio", "d", "inbox", "f");
     await s.ask("studio:proposal-open", "d", proposal, "en");
     await s.ask("studio:proposal-decide", "d", proposal, {}, "", null);
@@ -1063,9 +1062,6 @@ async function main() {
     check(keyIn(p) && JSON.stringify(p.unsealed) === JSON.stringify([PLAIN]) && p.leadKey === St.defaultKeyFile(ud),
       "2k the publish channel hands the thread the team key opened from this process's teams.json, its Plain teams and its own"
       + " key file, and none of the three the page sent: " + JSON.stringify([keyIn(p), p.unsealed, p.leadKey === St.defaultKeyFile(ud)]));
-    check(keyIn(call("reviewCounts")[2]),
-      "2l2 the review count's read (the Overview's \"Review: N\" for each catalog) is handed the same key as the listing, so a sealed desk file counts: "
-      + JSON.stringify(keyIn(call("reviewCounts")[2])));
     check(keyIn(call("listProposals")[2]) && keyIn(call("openProposal")[3]) && keyIn(call("decideProposal")[6]),
       "2l the review queue's listing, opening and deciding are each handed the same key, so a desk's sealed file is a row: "
       + JSON.stringify([keyIn(call("listProposals")[2]), keyIn(call("openProposal")[3]), keyIn(call("decideProposal")[6])]));
@@ -2860,25 +2856,6 @@ async function main() {
     const dropped = PRELOAD_TEXT.replace(PROXY_ASKS_LINE, "");
     check(PROXY_ASKS_LINE.test(PRELOAD_TEXT) && dropped !== PRELOAD_TEXT && !proxyWired(bridgeOf(dropped)),
       "12h CONTROL: a preload with proxyAsks dropped fails 12g");
-    /* 12j THE REVIEW COUNT'S BRIDGE MEMBER REACHES ITS OWN CHANNEL: the Overview legs stub window.STUDIO.reviewCount, so nothing else joins the
-       page's call to the shell's studio:review-count; 12k is its control, a preload with the member dropped. */
-    const countWired = ({ api, calls }) => {
-      if (!api || typeof api.reviewCount !== "function") return false;
-      calls.length = 0;
-      api.reviewCount("d");
-      return JSON.stringify(calls) === JSON.stringify([["invoke", "studio:review-count", ["d"]]]);
-    };
-    check(countWired(bridgeOf(PRELOAD_TEXT)), "12j the preload's reviewCount invokes studio:review-count with the catalog's folder");
-    const COUNT_LINE = /^[ \t]*reviewCount:[^\n]*\n/m;
-    const countDropped = PRELOAD_TEXT.replace(COUNT_LINE, "");
-    check(COUNT_LINE.test(PRELOAD_TEXT) && countDropped !== PRELOAD_TEXT && !countWired(bridgeOf(countDropped)),
-      "12k CONTROL: a preload with reviewCount dropped fails 12j");
-    /* 12l THE REVIEW COUNT IS A READ THE WORKER DOES NOT QUEUE BEHIND A WRITE (src/studio-thread-body.mjs READS): it lists the inbox, lints the draft and
-       reads the drafts' file, and writes nothing; queued, a count would wait behind every save while the Overview says it is counting. */
-    const BODY_TEXT = fs.readFileSync(path.join(ROOT, "src", "studio-thread-body.mjs"), "utf8");
-    const READS_LIST = (/const READS = new Set\(\[([^\]]*)\]\)/.exec(BODY_TEXT) || [])[1] || "";
-    check(/"reviewCounts"/.test(READS_LIST) && /"listProposals"/.test(READS_LIST),
-      "12l the worker's READS set lists reviewCounts beside listProposals, so a count does not queue behind a save: " + JSON.stringify(READS_LIST.replace(/\s+/g, " ")));
     /* 12i EVERY TEAM VERB THE SHELL ANSWERS HAS A MEMBER ON THE BRIDGE (the pass over the retired folder mechanics, 2026-11-26): 12a holds that the page
        calls every member, and this holds the other way for the verbs that make and change a team, so a team verb that only a leg reaches cannot stay
        behind as a second way to make a team. studio:team-sealed and studio:team-relay stood so, with their bridge members gone since the
@@ -4226,7 +4203,7 @@ async function main() {
     };
     const SAMPLE = (lib) => [["studio:teams"], ["studio:open", lib.a], ["studio:new", "Gamma"], ["studio:save-card", lib.a, {}],
       ["studio:tag-add", lib.a, "shelf", { en: "Other" }], ["studio:card-add", lib.a, "x", "Title", "Body"], ["studio:row-facts", lib.a],
-      ["studio:publish", lib.a, {}], ["studio:publish-plan", lib.a], ["studio:stats", lib.a], ["studio:proposals", lib.a], ["studio:review-count", lib.a],
+      ["studio:publish", lib.a, {}], ["studio:publish-plan", lib.a], ["studio:stats", lib.a], ["studio:proposals", lib.a],
       ["studio:desks", lib.a], ["studio:team-exports", lib.a, true], ["studio:follow-join", "junk", "n"], ["studio:ai-settings"],
       ["studio:tabs", {}], ["studio:key-make"], ["studio:pick-root", "t"], ["studio:people-list", lib.a], ["studio:audit", lib.a, "x"],
       ["studio:changes", lib.a], ["studio:import-pick", "t", {}], ["studio:diff", lib.b, "a", "b"], ["studio:rename", lib.a, "Renamed"]];
@@ -4256,7 +4233,7 @@ async function main() {
     check(!!stopped && !stopped.threw && stopped.served.length === 0 && stopped.refused.length === SAMPLE_N && stopped.calls === 0
       && stopped.wire === 0 && !stopped.changed,
       "22b a Studio that does not work refuses " + SAMPLE_N + " closed channels (the teams, open, new, a card's save, a tag, a card,"
-      + " a row's facts, publish, its plan, statistics, proposals, the review count, the desks, a team's exports, following, the AI's settings, tabs, a"
+      + " a row's facts, publish, its plan, statistics, proposals, the desks, a team's exports, following, the AI's settings, tabs, a"
       + " signing key, the folder pick, the people, the audit, the changes, an import, a diff, a rename) in the sentence marked as a stop,"
       + " reaching the thread and the wire for none, and the library, the keys and the team record are the same bytes after: "
       + JSON.stringify(stopped && (stopped.threw || { refused: stopped.refused.length, served: stopped.served, calls: stopped.calls, wire: stopped.wire, changed: stopped.changed })));

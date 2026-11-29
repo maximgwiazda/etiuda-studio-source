@@ -81,7 +81,6 @@ contextBridge.exposeInMainWorld("STUDIO", {
   },
 
   proposals: (dir) => ipcRenderer.invoke("studio:proposals", dir),
-  reviewCount: (dir) => ipcRenderer.invoke("studio:review-count", dir),
   /* The Desks screen (board 834): what the folder's team says, Sealed or Plain, and the desks asking to join, each change
      signed by the key the operating system keeps, so nothing here carries a passphrase. */
   desks: (dir) => ipcRenderer.invoke("studio:desks", dir),

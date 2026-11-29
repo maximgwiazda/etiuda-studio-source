@@ -1580,6 +1580,7 @@
         + signInFootHtml();
       return;
     }
+    if (S.rv) ovSeen.set(S.open.dir, reviewCount()); /* the Overview's "Review: {N}" is the rail's number, read this session */
     const c = S.open.counts, f = S.open.lint;
     $("#rail").innerHTML = '<div class="grp">' + esc(T("The catalog")) + "</div>"
       + railRow("cards", T("Cards"), c.cards, S.section === "cards", I("cards"))
@@ -1841,21 +1842,14 @@
    * row pinned to the foot for the needs whose chips are out of view. The wire means "is published to"; dashed and amber where the
    * draft has edits not published. No card has a coloured edge.
    *
-   * WHAT A NUMBER COUNTS. "Review: {N}" is the Review's own count (reviewCount, the rail's number), for every catalog and above
-   * nought only, whether or not its Review was ever opened. Every catalog is read by studio:review-count, one at a time after the page is
-   * on screen (ovFillReview), and summed by the same rule (ovReviewSum). No catalog is fronted on the Overview, so the fresh read always
-   * wins and a number is true now, not as it was when a Review was last read. A read is made again at each visit to the Overview (a visit
-   * ends when another screen paints), a number from an earlier visit stands as not read until the new one lands, a read that fails or
-   * does not answer in OV_REVIEW_LIMIT says "not counted" on the card and is tried again on the next paint, and a catalog listed while
-   * the reads run is read by the same pass. A catalog whose count is not read yet shows no chip, and while any is
-   * still unread the head says it is counting and states no total (paintOverview). Nothing else stands under the Review's name. */
+   * WHAT A NUMBER COUNTS. "Review: {N}" is the Review's own count (reviewCount, the rail's number) and is shown only for a catalog whose
+   * Review was read in this session (ovSeen, written by the rail). Every other catalog says what the Library's row read can carry at
+   * no cost, its checks' errors and warnings (rowFacts' `findings`), in words that name exactly that, and leads to the same Review;
+   * the lesser number never stands under the Review's name. The full count for a closed catalog means reading its inbox, its drafts
+   * and its flags, which is a later build. */
+  const ovSeen = new Map();
   const ovFacts = new Map();
-  /* The parts of each catalog's Review read by studio:review-count: dir -> { key, parts } (parts null where the read failed). */
-  const ovReview = new Map();
-  /* ovRevGen counts the visits to the Overview (ovVisitOpen is true from its first paint until another screen paints); ovPass is the one
-     pass reading the counts, if one runs. */
-  let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
-  const OV_REVIEW_LIMIT = 20000; /* ms a read may take before it counts as not counted */
+  let ovFill = 0, ovFront = "";
   const ovFactsKey = (p) => [p.dir, p.edited || "", p.rev | 0].join("|");
   /** What the Overview knows of a catalog's draft: its unpublished edits and its checks' errors and warnings, null while unread. */
   function ovFactsOf(p) {
@@ -1888,60 +1882,6 @@
       if (moved && gen === ovFill && S.screen === "projects" && S.home === "overview" && !S.cover) { if (S.places) S.places.repaint = true; else paintOverview(true); }
     })();
   }
-  /** The Review's number from the parts studio:review-count read: waiting rows, flags, findings, and the model's drafts only where a service is set. */
-  const ovReviewSum = (r) => (r.files | 0) + (r.flags | 0) + (r.findings | 0) + (aiSet() ? r.drafts | 0 : 0); /* plant:rv-draft */
-  /** What the read of this catalog left, for its present folder facts: { key, gen (the visit it landed in), failed, parts }. */
-  const ovReviewEntry = (p) => { const e = ovReview.get(p.dir); return e && e.key === ovFactsKey(p) ? e : null; };
-  const ovReviewFailed = (p) => { const e = ovReviewEntry(p); return !!e && e.failed === true; };
-  const ovReviewHere = (e) => e.gen === ovRevGen; /* plant:rv-visit */
-  /** A catalog's Review count: what the read of this visit found; null while unread, and for a count that failed. */
-  function ovReviewN(p) {
-    const e = ovReviewEntry(p);
-    return e && e.parts && ovReviewHere(e) ? ovReviewSum(e.parts) : null; /* plant:rv-chip */
-  }
-  /** Whether a catalog's count is still to come: not read in this visit. A count that failed is known to have failed, and is not pending. */
-  const ovReviewPending = (p) => {
-    if (p.unreadable || !API || typeof API.reviewCount !== "function") return false;
-    const e = ovReviewEntry(p);
-    return !e || (!e.failed && !ovReviewHere(e));
-  };
-  /** One catalog's Review parts. A read that fails, or has not answered by OV_REVIEW_LIMIT, is kept as failed, never as nothing waiting.
-   *  Answers whether what is kept changed. Only the one pass (ovFillReview) asks, so no catalog is read twice at once. */
-  async function ovReviewRead(p) {
-    const key = ovFactsKey(p);
-    let r = null, timer = 0;
-    const limit = new Promise((done) => { timer = setTimeout(() => done(null), OV_REVIEW_LIMIT); }); /* plant:rv-limit */
-    try { r = await Promise.race([API.reviewCount(p.dir), limit]); } catch (e) { r = null; } finally { clearTimeout(timer); }
-    const ok = !!r && !r.error && typeof r.files === "number";
-    const was = ovReview.get(p.dir);
-    const next = ok ? { key, gen: ovRevGen, failed: false, parts: { files: r.files, flags: r.flags | 0, findings: r.findings | 0, drafts: r.drafts | 0 } }
-      : { key, gen: ovRevGen, failed: true, parts: null }; /* plant:rv-failed */
-    ovReview.set(p.dir, next);
-    return !was || was.key !== key || was.gen !== next.gen || was.failed !== next.failed || JSON.stringify(was.parts) !== JSON.stringify(next.parts);
-  }
-  /** The reads of every listed catalog, after the page is on screen, one at a time, in one pass. The pass takes the next catalog from the list
-   *  as it stands, so one listed meanwhile is read by it, and from a paint when none runs; a catalog is read once per pass, and one whose count
-   *  failed is tried again by the next pass. One paint at the end if anything moved or was waited on; it stops when the Overview is left. */
-  function ovFillReview() {
-    if (!API || typeof API.reviewCount !== "function" || ovPass) return; /* plant:rv-join */
-    let tried = new Set(), at = ovRevGen, moved = false;
-    const listed = () => listedProjects(); /* plant:rv-added */
-    const next = () => listed().find((x) => !x.unreadable && !tried.has(x.dir) && (ovReviewPending(x) || ovReviewFailed(x))); /* plant:rv-retry */
-    if (!next()) return;
-    ovPass = (async () => {
-      if (!S.ai && typeof API.aiSettings === "function") await aiLoad().catch(() => null);
-      for (;;) {
-        if (S.screen !== "projects" || S.home !== "overview") break; /* plant:rv-leave */
-        if (at !== ovRevGen) { tried = new Set(); at = ovRevGen; }
-        const p = next();
-        if (!p) break;
-        tried.add(p.dir);
-        const wasPending = ovReviewPending(p);
-        if ((await ovReviewRead(p)) || wasPending) moved = true;
-      }
-      if (moved && S.screen === "projects" && S.home === "overview" && !S.cover) paintOverview(true);
-    })().finally(() => { ovPass = null; });
-  }
   /** The teams of S.teams, as the Team screen lists them (the old map drew each too); a team this Studio follows is not among them. */
   const ovLed = () => (S.teams || []).filter(Boolean);
   const ovTeamOf = (p) => ovLed().find((t) => teamCarries(t, p)) || null;
@@ -1967,7 +1907,7 @@
   function ovChips(p, team, open) {
     const f = ovFactsOf(p), dir = esc(p.dir), out = [];
     const n = (p.counts && p.counts.cards) | 0;
-    const seen = ovReviewN(p);
+    const seen = ovSeen.has(p.dir) ? ovSeen.get(p.dir) : null;
     out.push({ ico: "cards", words: T("cards: {N}", { N: n }), act: 'data-act="ov-sec" data-v="cards" data-dir="' + dir + '"', plain: 1 });
     out.push({ ico: "archive", words: p.rev ? (p.edition ? T("rev {N} · {DATE}", { N: p.rev, DATE: String(p.edition) }) : T("rev {N}", { N: p.rev }))
       : T("not published yet"), act: 'data-act="ov-sec" data-v="archive" data-dir="' + dir + '"', plain: 1 });
@@ -1979,8 +1919,11 @@
         words: open && cp.orig && cp.orig.title && cp.lead ? T("your own catalog, a copy of {ORIGINAL} from {LEAD}'s team", { ORIGINAL: cp.orig.title, LEAD: cp.lead }) : T("your own copy") });
       if (cp.ahead) out.push({ ico: "sync", words: T("original now at rev {N}", { N: cp.ahead }), act: 'data-act="ov-orig" data-dir="' + dir + '"', look: 1, orig: 1 });
     }
-    if (ovReviewFailed(p)) out.push({ ico: "proposal", words: T("Review: not counted"), act: 'data-act="ov-sec" data-v="proposals" data-dir="' + dir + '"', soft: 1 });
-    else if (seen != null && seen > 0) out.push({ ico: "proposal", words: T("Review: {N}", { N: seen }), act: 'data-act="ov-sec" data-v="proposals" data-dir="' + dir + '"', look: 1 });
+    if (seen != null) {
+      if (seen > 0) out.push({ ico: "proposal", words: T("Review: {N}", { N: seen }), act: 'data-act="ov-sec" data-v="proposals" data-dir="' + dir + '"', look: 1 });
+    } else if ((f.findings | 0) > 0) {
+      out.push({ ico: "proposal", words: T("check errors and warnings: {N}", { N: f.findings }), act: 'data-act="ov-sec" data-v="proposals" data-dir="' + dir + '"', look: 1 });
+    }
     if ((f.changes | 0) > 0) out.push({ ico: "diff", words: T("edits not published: {N}", { N: f.changes }), act: 'data-act="ov-sec" data-v="changes" data-dir="' + dir + '"', look: 1 });
     if (!team && (open || (f.changes | 0) > 0)) out.push({ ico: "desks", words: T("on no team yet"), act: 'data-act="ov-team-pick" data-dir="' + dir + '"', look: 1, go: 1, port: 1 });
     return out;
@@ -2003,7 +1946,7 @@
   }
   function ovCardHtml(p, team, open, cur, faces) {
     const chips = ovChips(p, team, open), dir = esc(p.dir);
-    const look = chips.filter((c) => c.look && !c.port), plain = chips.filter((c) => c.plain), copy = chips.filter((c) => c.copy), soft = chips.filter((c) => c.soft);
+    const look = chips.filter((c) => c.look && !c.port), plain = chips.filter((c) => c.plain), copy = chips.filter((c) => c.copy);
     const noTeam = chips.find((c) => c.port);
     const old = (ovFactsOf(p).changes | 0) > 0;
     const port = team ? '<span class="port out' + (old ? " old" : "") + '" data-port-out="' + dir + '"></span>' : "";
@@ -2016,7 +1959,7 @@
         + (team ? ' data-team-id="' + esc(team.id) + '"' : "") + ' tabindex="0" role="group" aria-label="' + esc(say) + '">'
         + '<div class="cvh"><span class="cvn">' + I("catalog") + '<b title="' + esc(p.name) + '">' + esc(p.name) + '</b></span><span class="cports">' + portHtml + "</span></div>"
         + '<div class="cvb"><a class="ov-face" data-act="open" data-dir="' + dir + '" tabindex="-1" aria-hidden="true" data-face="' + (faces.length - 1) + '"></a>'
-        + '<span class="cchips">' + plain.concat(copy, soft, look).map(ovChipHtml).join("") + "</span></div></div>";
+        + '<span class="cchips">' + plain.concat(copy, look).map(ovChipHtml).join("") + "</span></div></div>";
     }
     const sayShut = T("Catalog {NAME}, closed. {CHIPS}.", { NAME: p.name, CHIPS: chips.map((c) => c.words).join(". ") });
     return '<div class="cv shut" data-cv="cat" data-catalog data-proj="' + dir + '" data-dir="' + dir + '"'
@@ -2024,7 +1967,7 @@
       + '<div class="cvh"><a class="nm" data-act="open" data-dir="' + dir + '" tabindex="0">' + I("catalog") + '<b title="' + esc(p.name) + '">' + esc(p.name) + "</b></a>"
       /* the rev alone, its date in the title (board 902's short label) */
       + '<span class="mono"' + (p.rev ? revTitle(p.rev, p.edition) : "") + ">" + esc(p.rev ? T("rev {N}", { N: p.rev }) : T("not published yet")) + "</span>" /* plant:rd8-shut */
-      + '<span class="cchips">' + copy.concat(soft, look, noTeam ? [noTeam] : []).map(ovChipHtml).join("") + "</span>" + (team ? port.replace('class="port out', 'class="port out edge') : "") + "</div></div>";
+      + '<span class="cchips">' + copy.concat(look, noTeam ? [noTeam] : []).map(ovChipHtml).join("") + "</span>" + (team ? port.replace('class="port out', 'class="port out edge') : "") + "</div></div>";
   }
   function ovDeskHtml(m) {
     const c = m.catalog || {}, cur = !!(m.admitted && c.current), rev = c.rev != null && c.rev !== "" ? c.rev : null;
@@ -2136,8 +2079,6 @@
   }
 
   function paintOverview(keepFocus) {
-    if (!ovVisitOpen) ovRevGen++; /* the first paint of a visit: every count read before stands as not read until it is read again */
-    ovVisitOpen = true;
     const q = searchFold(S.q);
     const all = listedProjects();
     const hasProjects = all.length > 0;
@@ -2149,24 +2090,19 @@
     const head = (() => {
       const lede = '<p class="lede">' + esc(T("Your open catalogs, the teams they are published to, and what waits for you in each.")) + "</p>";
       if (!hasProjects) return '<div class="ov-head"><div class="ov-title"><h1>' + esc(T("Overview")) + "</h1>" + lede + "</div></div>";
-      const needN = all.filter((p) => !p.unreadable && ovNeedy(ovChips(p, ovTeamOf(p), tabbed(p)), ovTeamOf(p))).length; /* plant:rv-twice */
+      const needN = all.filter((p) => !p.unreadable && ovNeedy(ovChips(p, ovTeamOf(p), tabbed(p)), ovTeamOf(p))).length;
       const totalCards = all.reduce((acc, p) => acc + ((p.counts && p.counts.cards) | 0), 0);
       /* the archive's editions (listProjects' `editions`), not the rev, which is the project's own counter */
       const totalEditions = all.reduce((acc, p) => acc + (p.editions | 0), 0); /* plant:txpr-pr18 */
       const totalTeammates = led.reduce((acc, t) => acc + ((t.teammates && t.teammates.length) || 0), 0);
-      /* While any catalog's Review is still being read, or one could not be counted, the head states no number and no "nothing needs you",
-         and its dot is neither amber nor green: a number it does not have is never told. */
-      const counting = all.some(ovReviewPending); /* plant:rv-head */
-      const notAll = !counting && all.some(ovReviewFailed);
-      const count = '<span class="hn"><i class="st-dot' + (needN && !counting && !notAll ? " look" : "") + '" aria-hidden="true"></i>'
-        + esc(counting ? T("catalogs needing you: still counting") : notAll ? T("catalogs needing you: not all counted")
-          : needN ? T("catalogs needing you: {N}", { N: needN }) : T("nothing needs you")) + "</span>";
+      const count = '<span class="hn"><i class="st-dot' + (needN ? " look" : "") + '" aria-hidden="true"></i>'
+        + esc(needN ? T("catalogs needing you: {N}", { N: needN }) : T("nothing needs you")) + "</span>";
       const sep = " · ";
       const totals = '<span class="tot">' + ovNumHtml(T("catalogs: {N}", { N: "\u0001" }), "catalogs", all.length) /* plant:ov-total */
         + sep + ovNumHtml(T("cards: {N}", { N: "\u0001" }), "cards", totalCards)
         + sep + ovNumHtml(T("editions kept: {N}", { N: "\u0001" }), "editions", totalEditions)
         + sep + ovNumHtml(T("teammates: {N}", { N: "\u0001" }), "teammates", totalTeammates) + "</span>";
-      return '<div class="ov-head"><div class="ov-title"><h1>' + esc(T("Overview")) + "</h1>" + lede + '</div><div class="ov-sum">' + count + totals + "</div></div>"; /* plant:rv-totals */
+      return '<div class="ov-head"><div class="ov-title"><h1>' + esc(T("Overview")) + "</h1>" + lede + '</div><div class="ov-sum">' + count + totals + "</div></div>";
     })();
 
     if (!hasProjects) {
@@ -2229,7 +2165,6 @@
     ovFit();
     projectsMark();
     if (!keepFocus) ovFillFacts();
-    ovFillReview();
   }
 
   /* THE CANVAS LAID OUT FROM WHAT THE PAGE MEASURED: each face scaled into its box, each team card levelled so that its first in-port
@@ -9338,6 +9273,19 @@
      card, and every paid act waits as it does for a Studio nobody signed in to. */
   const adminIn = () => signInOffered().length > 0 && !!(S.lic && S.lic.by === "admin" && S.lic.admin && SIGN_IN_NAMES[S.lic.provider]);
   const signedWith = () => T("Signed in with {PROVIDER}", { PROVIDER: (S.lic && SIGN_IN_NAMES[S.lic.provider]) || "" });
+  /* THE ACCOUNT ITSELF (shell/main.js licenceNow, accountName and picture), wherever Studio stands for the person signed in: the band's
+     account button, its panel and Settings' Account. Its picture where the provider has one, else the initial of its full name, else the
+     person mark; never a provider's mark. The full name heads the card, "Signed in with ..." under it; with none kept, that line alone. */
+  const acctName = () => (S.lic && typeof S.lic.accountName === "string" ? S.lic.accountName.trim() : "");
+  function acctAvHtml(cls, off) {
+    const n = S.lic || {}, name = acctName();
+    const pic = typeof n.picture === "string" && /^data:image\/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+\/]+=*$/.test(n.picture) ? n.picture : ""; /* plant:st-av-picture */
+    const c = "si-av" + (cls ? " " + cls : "") + (off ? " off" : "");
+    if (pic) return '<span class="' + c + ' pic" aria-hidden="true"><img src="' + esc(pic) + '" alt=""></span>';
+    return '<span class="' + c + '" aria-hidden="true">' + (name ? esc(Array.from(name)[0].toLocaleUpperCase()) : I("user")) + "</span>"; /* plant:st-av-initial */
+  }
+  /** The card's who: [the bold line, the line under it], the account's full name over "Signed in with ...", or that line alone. */
+  const acctWho = (said) => (acctName() ? [acctName(), said] : [said, ""]); /* plant:st-account-name-card */
   /* BOARD 1017 (Max, 2026-11-20 22:16, "I definitely agree."; 2026-11-16 16:15, "It involves sharing codes, which is something I specifically
      ruled against."): no screen shows, asks, copies or sends a code to sign in by. A person is shown by the name and address their provider gave;
      the product designer's sheet of 2026-11-22 (name-by-address.png) and the copywriter's words
@@ -9592,7 +9540,8 @@
   /** THE SIGNED-IN RE-ASK, ONE PIECE for Account's card and the administrator's (board 1016, item 4): the line that says the renewal
    *  needs the person again, the card's own acts, and the providers' buttons, which are Account's to draw. */
   function acctReaskHtml(top, ident, acts, tag) {
-    return top(ident(signedWith(), T("This Studio could not renew its sign-in by itself. Sign in again below."), false, false, tag)
+    const who = acctWho(signedWith());
+    return top(ident(who[0], T("This Studio could not renew its sign-in by itself. Sign in again below."), false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : ""))
       + acts + "<div>" + signInButtons(true) + "</div>", true);
   }
   function acctTopHtml() {
@@ -9603,7 +9552,7 @@
     /* `dot` false for a fact where nothing stopped (the preview's press): no amber. */
     /* On a managed computer, "Managed by your organisation" stands under the first line (`tag`), and who decides is its line. */
     const managed = managedOn(), tag = managed ? '<span class="tag si-managed" data-managed>' + esc(T("Managed by your organisation")) + "</span>" : "";
-    const ident = (b, small, fact, dot = fact, under = "") => '<div class="si-id"><span class="si-av' + (off ? " off" : "") + '">' + I("user") + "</span><div>"
+    const ident = (b, small, fact, dot = fact, under = "") => '<div class="si-id">' + (on || adminIn() ? acctAvHtml("", off) : '<span class="si-av">' + I("user") + "</span>") + "<div>"
       + "<b" + (fact ? " data-signin-fact" : "") + ">" + (dot ? '<span class="si-dot"></span>' : "") + esc(b) + "</b>" + under
       + (small ? "<small>" + esc(small) + "</small>" : "") + "</div></div>";
     const top = (inner, col) => '<div class="sx-row si-top' + (col ? " col" : "") + '" data-row="account" data-signin-account>' + inner + "</div>";
@@ -9622,7 +9571,10 @@
     /* Where the system seals nothing for real (shell/main.js signinKeeps), no refresh token is kept, and the next renewal asks. */
     const unkept = n.signinKeeps === false ? '<p class="si-cap si-unkept" data-signin-unkept>'
       + esc(T("No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.")) + "</p>" : "";
-    if (on) return top(ident(off ? signedWith() + " · " + T("service not reached just now") : signedWith(), managed ? managedSaid() : "", false, false, tag) + acts + unkept);
+    if (on) {
+      const who = acctWho(off ? signedWith() + " · " + T("service not reached just now") : signedWith());
+      return top(ident(who[0], managed ? managedSaid() : "", false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : "")) + acts + unkept);
+    }
     const fact = f ? signInFact(f) : null;
     /* Managed, the organisation's refusal or an account with no role is the card's whole content: the fact, its line and Try again,
        with no other provider, account, trial or purchase (the product designer's refused panel). */
@@ -10117,7 +10069,8 @@
     if (n.signinAsk) return acctReaskHtml(top, ident, acts, "");
     const who = org ? T("{ORG} decides who uses Etiuda Studio here, and with which account. Its IT department can change that.", { ORG: org })
       : T("The organisation decides who uses Etiuda Studio here, and with which account. Its IT department can change that.");
-    return top('<div class="si-id" data-admin-id><span class="si-av">' + I("user") + "</span><div><b>" + esc(signedWith()) + "</b>"
+    const me = acctWho(signedWith());
+    return top('<div class="si-id" data-admin-id>' + acctAvHtml("", false) + "<div><b>" + esc(me[0]) + "</b>" + (me[1] ? '<small data-signed-with>' + esc(me[1]) + "</small>" : "")
       + '<span class="si-managed">' + esc(T("Managed by your organisation")) + "</span><small>" + esc(who) + "</small></div></div>" + acts);
   }
   /** Under the card: the sign-in the organisation sets, the seat this account does not hold and why, and the last check. */
@@ -10170,10 +10123,11 @@
   /* The band's account panel while signed in: who, the seat, and Account settings (no code, board 1017). */
   function acctPopHtml() {
     onScreen("chrome");
-    if (adminIn()) return '<div class="si-id"><span class="si-av">' + I("user") + "</span><div><b>" + esc(signedWith()) + "</b></div></div>"
+    const me = acctWho(signedWith()), who = acctAvHtml("", false) + "<div><b>" + esc(me[0]) + "</b>" + (me[1] ? '<small data-signed-with>' + esc(me[1]) + "</small>" : "") + "</div>";
+    if (adminIn()) return '<div class="si-id">' + who + "</div>"
       + '<div class="ln">' + I("accept") + "<span>" + esc(T("No seat")) + "</span></div>"
       + '<div class="si-acts"><button class="btn sm" data-act="acct-open">' + esc(T("Account settings")) + "</button></div>";
-    return '<div class="si-id"><span class="si-av">' + I("user") + "</span><div><b>" + esc(signedWith()) + "</b></div></div>"
+    return '<div class="si-id">' + who + "</div>"
       + '<div class="ln">' + I("accept") + "<span>" + esc(T("Etiuda Studio, lead seat")) + "</span></div>"
       + '<div class="si-acts"><button class="btn sm" data-act="acct-open">' + esc(T("Account settings")) + "</button></div>";
   }
@@ -10181,7 +10135,7 @@
     const box = $("#acctPop"), btn = $("#btnAcct"), shown = signedIn() || adminIn();
     if (btn) {
       btn.hidden = !shown;
-      if (shown) bandBtn(btn, I("user"), T("Account"));
+      if (shown) bandBtn(btn, acctAvHtml("s", false), T("Account")); /* plant:st-av-button */
       btn.classList.toggle("si-ask-dot", signedIn() && switchAsking());
       btn.setAttribute("aria-expanded", S.acctPop && shown ? "true" : "false");
     }
@@ -10745,8 +10699,6 @@
     refocus();
   }
   function paintMainOnly() {
-    /* A visit to the Overview ends when anything else paints in its place (ovVisitOpen). */
-    if (onScreenTab() || S.wiz || S.screen !== "projects" || doorShown() || S.home === "library" || S.home === "team") ovVisitOpen = false;
     /* THE PANEL IS DROPPED BEFORE THE ELEMENT IT POINTS AT IS REPLACED. It is the one thing on
        this screen that lives outside #main, so nothing else here would take it down with the
        mark it belongs to and it would float over the next screen pointing at nothing. */
@@ -11329,6 +11281,7 @@
       onScreen("chrome");
       const num = $('#rail a[data-v="proposals"] .num');
       if (num) rollTo(num, String(reviewCount()));
+      if (S.open) ovSeen.set(S.open.dir, reviewCount());
       paintDiscs();
       return [];
     }
@@ -11344,6 +11297,7 @@
     onScreen("chrome");
     const num = $('#rail a[data-v="proposals"] .num');
     if (num) rollTo(num, String(reviewCount()));
+    if (S.open) ovSeen.set(S.open.dir, reviewCount());
     paintDiscs();
     paintStatus();
     const desk = come.find((p) => p.desk && p.desk.name);
@@ -16474,6 +16428,7 @@
     if (S.screen !== "project" || !S.open) return;
     const a = document.querySelector('#rail a[data-v="proposals"] .num');
     if (a) a.textContent = String(reviewCount());
+    ovSeen.set(S.open.dir, reviewCount());
     paintDiscs();
   }
 

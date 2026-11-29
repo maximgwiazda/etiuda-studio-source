@@ -55,11 +55,6 @@ const PLANTS = [
     line: "    return rows; /* plant:flag-review-count */" },
   { mark: "flag-answered-never", leg: "fl11", rel: "src/review.mjs",
     line: "const NEVER = new Set([\"id\", \"rev\", \"date\", \"hash\", \"sig\", \"modified\", \"evaluation\"].concat(DESK_FILE_HEADER)); /* plant:flag-answered-never */" },
-  /* studio:review-count's parts: a file's rows counted with its flags in them, and the flags left out */
-  { mark: "rc-files", leg: "fl2", rel: "src/studio.mjs",
-    line: "    .reduce((n, p) => n + Math.max(0, (p.pending | 0)), 0); /* plant:rc-files */" },
-  { mark: "rc-flags", leg: "fl2", rel: "src/studio.mjs",
-    line: "  const flags = 0; /* plant:rc-flags */" },
   { mark: "flag-count-switch-off", leg: "fl2", rel: "src/flags.mjs",
     line: "let FLAGS_IN_REVIEW_COUNT = false; /* plant:flag-count-switch-off */" },
 ];
@@ -269,8 +264,6 @@ async function main(argv) {
     page.paintProposalList();
     const listHtmlOn = node("#main").innerHTML;
     const rcOn = page.__get("reviewCount")();
-    /* studio:review-count's parts (the Overview's "Review: N" for a catalog nobody opened) add up to the Review's own number for what the inbox holds */
-    const verbOn = await S.reviewCounts(p.dir);
     const gatheredOn = page.__get("stkGather")();
     const discTitleOn = node("#discReview").title;
     const railHtmlOn = node("#rail").innerHTML;
@@ -288,17 +281,15 @@ async function main(argv) {
     page.S.rv = page.rvState(clone(listedEditOn));
     const rcEditOn = page.__get("reviewCount")();
     const waitEditOn = await countWaiting({ projects: [{ dir: p.dir, name: "Flags-fl2" }], listProposals: (d) => S.listProposals(d) });
-    const verbEdit = await S.reviewCounts(p.dir);
     fs.rmSync(bobAt);
 
     /* When switch is toggled off, count drops back to 0 */
-    let rcOff = -1, verbOff = null;
+    let rcOff = -1;
     Flags.setFlagsInReviewCount(false);
     try {
       const listedOff = await S.listProposals(p.dir);
       page.S.rv = page.rvState(clone(listedOff));
       rcOff = page.__get("reviewCount")();
-      verbOff = await S.reviewCounts(p.dir);
     } finally {
       Flags.setFlagsInReviewCount(true);
     }
@@ -316,9 +307,6 @@ async function main(argv) {
       rvFilesOn: /^1\s+file$/.test(rvFilesOn),
       editOn: !!(bobRowOn && bobRowOn.pending === 2 && rcEditOn === 2 && waitEditOn.proposalsWaiting === 2),
       rcOff: rcOff === 0,
-      verbOn: verbOn.files + verbOn.flags === rcOn && verbOn.flags === 1 && verbOn.files === 0 && verbOn.drafts === 0,
-      verbEdit: verbEdit.files + verbEdit.flags === rcEditOn && verbEdit.flags === 1 && verbEdit.files === 1,
-      verbOff: !!verbOff && verbOff.files + verbOff.flags === rcOff && verbOff.files === 0 && verbOff.flags === 0,
       opened: !!(opened.ok && !opened.unknownHead && unknownHeadKeys(doc, []).length === 0),
       rev: !!(rev.ok && rev.changes.length === 0),
       draftUntouched: fs.readFileSync(path.join(p.dir, DRAFT_FILE), "utf8") === draftBefore,
