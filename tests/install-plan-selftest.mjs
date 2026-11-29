@@ -169,13 +169,13 @@ holdJudge("judgeUpdate", P.judgeUpdate, {
   ["the cached setup left", f => { f.cacheExists = true; }, "U9"],
 ]);
 holdJudge("judgeUpdatedRun", P.judgeUpdatedRun, {
-  ok: true, rows: 3, wantRows: 3, keysBefore: { root: "C:\\lab\\home\\Work\\projects", theme: "dark", trialFrom: "2026-09-29" },
-  keysAfter: { root: "C:\\lab\\home\\Work\\projects", theme: "dark", trialFrom: "2026-09-29" },
+  ok: true, rows: 3, wantRows: 3, keysBefore: { root: "C:\\lab\\home\\Work\\projects", theme: "dark", lang: "pl" },
+  keysAfter: { root: "C:\\lab\\home\\Work\\projects", theme: "dark", lang: "pl" },
   controlOk: true, controlRows: 0, controlNone: true,
 }, [
   ["the chosen folder forgotten, the default listed", f => { f.rows = 0; }, "U10"],
   ["the probe did not paint", f => { f.ok = false; }, "U10"],
-  ["the trial restarted", f => { f.keysAfter.trialFrom = "2026-10-01"; }, "U10c"],
+  ["the language changed", f => { f.keysAfter.lang = "en"; }, "U10c"],
   ["the theme lost", f => { delete f.keysAfter.theme; }, "U10c"],
   ["the control still lists projects", f => { f.controlRows = 3; f.controlNone = false; }, "U11"],
 ]);

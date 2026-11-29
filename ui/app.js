@@ -2275,11 +2275,9 @@
         : '<span class="pn" data-proj="' + esc(p.dir) + '" title="' + esc(shown) + '">' + esc(shown) + "</span>") + "</td>";
     };
     const actsCell = (p) => '<td class="lib-acts">'
-      + '<button type="button" class="btn sm" data-act="open" data-dir="' + esc(p.dir) + '">' + esc(T("Open")) + "</button>"
-      + '<button type="button" class="btn sm" data-act="row-more" data-ctx-skip aria-label="'
-      + esc(T("More for {NAME}", { NAME: p.name })) + '">\u00B7\u00B7\u00B7</button></td>';
+      + '<button type="button" class="btn sm" data-act="open" data-dir="' + esc(p.dir) + '">' + esc(T("Open")) + "</button></td>"; /* plant:txom-om11 */
     const rowOpen = (p, cls) => '<tr class="' + cls + '" data-ctx="project" data-where="row" data-act="open"' /* plant:txpr-pr1 */
-      + ' data-dir="' + esc(p.dir) + '" tabindex="0">';
+      + ' data-dir="' + esc(p.dir) + '" tabindex="0">'; /* plant:txom-om12 */
     const rows = list.map((p) => p.unreadable
       ? rowOpen(p, "pick unread") + nameCell(p) + '<td colspan="7">'
         + esc(T("{FILE} is damaged and cannot be read, so this catalog cannot open. Studio has left the file as it is.",
@@ -7542,7 +7540,7 @@
         { head: T("Starting and closing"), rows: [sxStartWinRow(), sxCloseHowRow(), sxFirstCloseRow()].filter(Boolean) },
       ] },
     { id: "appearance", glyph: "theme-system", name: () => T("Appearance"),
-      lede: () => T("How the app looks and moves."), rows: () => [sxSizeRow(), sxThemeRow(), sxAnimationsRow()].filter(Boolean) },
+      lede: () => T("How the app looks and moves."), rows: () => [sxThemeRow(), sxAnimationsRow()] },
     { id: "layout", glyph: "places", name: () => T("Layout"),
       lede: () => T("How the screen is laid out."), rows: () => [sxDensityRow(), sxOpenInRow()] },
     { id: "keys", glyph: "keyboard", name: () => T("Keyboard shortcuts"),
@@ -7630,14 +7628,6 @@
     const on = S.notifyRequests !== false;
     return sxRow("notifyrequests", "desks", T("Someone asks to join a team"), "",
       seg("set-notify-requests", [["no", T("Off")], ["yes", T("On")]], on ? "yes" : "no", "", T("Someone asks to join a team")));
-  }
-  /* The size of everything, first in Appearance, in the shell's own steps named in percent; 100 is the way back and carries the dot. */
-  function sxSizeRow() {
-    const steps = S.host && Array.isArray(S.host.sizeSteps) ? S.host.sizeSteps : null;
-    if (!steps) return null;
-    return sxRow("size", "expand", T("Size"),
-      T("The size of everything in Etiuda. Ctrl with the mouse wheel, or Ctrl with + and -, changes it anywhere; Ctrl with 0 puts it back."),
-      seg("set-size", steps.map((p) => [String(p), p + "%"]), String(S.size == null ? 100 : S.size), "", T("Size")));
   }
   /* THE LINE UNDER THE THEME IS NOT A DESCRIPTION OF WHAT THE SCREEN SHOWS: Light and Dark are the things themselves; System
      names a setting that lives somewhere else entirely, and the engine prints exactly that line for exactly that reason. */
@@ -18393,14 +18383,8 @@
       else paint();
     },
     "to-team": async () => openHomeTeam(S.open && S.open.dir), /* plant:team-leads-to */
-    /* The three dots open the row's own menu, the one a right-click opens, and nothing else; the hand goes onto its first
-       item, as the Menu button's list and the tab list take it (the test architect's keyboard pass, 2026-11-11). */
-    "row-more": (el) => {
-      const tr = el.closest ? el.closest("tr[data-ctx='project']") : null;
-      if (!tr) return;
-      const r = el.getBoundingClientRect ? el.getBoundingClientRect() : { left: 8, bottom: 8 };
-      ctxOpen(tr, { x: Math.round(r.left), y: Math.round(r.bottom + 4) }, true);
-    },
+    /* A CATALOG'S ROW HAS NO BUTTON FOR ITS MENU (the owner, 2026-11-29: a three-dot button did what the right-click does).
+       The menu is the right-click's, and by keys the Menu key or Shift+F10 on the focused row or its Open button. */
     "to-teams": async () => openHomeTeam(),
     /* MAKE A TEAM, WITH NO CATALOG OPEN (findings 29 and 31): the cover asks nothing of a catalog, and the press makes the team on the relay;
        a catalog is put on it afterwards. */
@@ -21417,7 +21401,6 @@
       if (API) API.theme(S.theme);
       paint();
     },
-    "set-size": async (el) => { await sizeAsk(+el.getAttribute("data-v"), true); }, /* plant:size-seg */
     "set-reopen": async (el) => {
       const v = el.getAttribute("data-v") === "yes";
       if (!S.prefs) S.prefs = Object.assign({}, PREF_DEFAULTS);
@@ -22067,52 +22050,6 @@
     e.preventDefault();
     ACTS[cleared ? "clear-undo" : listed ? "project-undo" : "card-undo"]();
   });
-  /* THE SIZE OF EVERYTHING lives in the shell, which knows the steps (shell/main.js sizeSet). Ctrl with the wheel moves one step per
-     notch as a browser's zoom does (a pinch arrives as the same wheel, in small deltas, so they add up to a notch), up for a wheel
-     turned away; every move, by key or wheel, shows a note with the size and, away from 100, a Reset, for about two seconds. */
-  const SIZE_NOTE_MS = 2000, SIZE_NOTCH = 60, SIZE_IDLE_MS = 300;
-  let sizeAcc = 0, sizeAt = 0, sizeNoteTimer = 0;
-  function sizeShow(pct) {
-    S.size = pct;
-    document.querySelectorAll('.sx-row[data-row="size"] .seg span').forEach((el) => saidOnIn(el, "radio", +el.getAttribute("data-v") === pct));
-  }
-  function sizeNote(pct) {
-    let n = document.getElementById("szNote");
-    if (!n) {
-      n = document.createElement("div");
-      n.id = "szNote"; n.className = "sz-note"; n.setAttribute("role", "status");
-      n.addEventListener("mouseenter", () => clearTimeout(sizeNoteTimer));
-      n.addEventListener("mouseleave", () => { sizeNoteTimer = setTimeout(() => n.remove(), SIZE_NOTE_MS); });
-      document.body.appendChild(n);
-    }
-    n.innerHTML = "<span>" + pct + "%</span>" + (pct === 100 ? "" : "<small>" + esc(T("Ctrl+0 puts it back")) + '</small><button type="button" class="btn sm" id="szNoteReset">' + esc(T("Reset")) + "</button>");
-    const b = n.querySelector("#szNoteReset");
-    if (b) b.onclick = () => sizeAsk("reset");
-    clearTimeout(sizeNoteTimer);
-    sizeNoteTimer = setTimeout(() => n.remove(), SIZE_NOTE_MS);
-  }
-  /* Asks the shell (in, out, reset, state or a step's percent) and shows what it kept. */
-  function sizeAsk(how, quiet) {
-    if (!API || !API.size) return Promise.resolve(null);
-    return API.size(how).then((r) => {
-      if (!r || r.error || typeof r.percent !== "number") return null;
-      sizeShow(r.percent);
-      if (!quiet) sizeNote(r.percent);
-      return r;
-    });
-  }
-  document.addEventListener("wheel", (e) => {
-    if (!e.ctrlKey || !API || !API.size) return;
-    e.preventDefault(); e.stopPropagation();
-    const now = Date.now();
-    if (now - sizeAt > SIZE_IDLE_MS) sizeAcc = 0;
-    sizeAt = now;
-    sizeAcc += e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
-    if (Math.abs(sizeAcc) < SIZE_NOTCH) return;
-    const how = sizeAcc < 0 ? "in" : "out";
-    sizeAcc = 0;
-    sizeAsk(how); /* plant:size-wheel */
-  }, { passive: false, capture: true });
   /* THE ZOOM KEYS (sense pass 3, item 33): Ctrl with plus, minus or 0, the main row's or the
      keypad's, in any field. */
   document.addEventListener("keydown", (e) => {
@@ -22130,7 +22067,6 @@
     if (!how) return;
     e.preventDefault();
     API.zoom(how);
-    sizeAsk("state"); /* the shell has the key by now: the same channel, in order */
   });
 
   /* ---- raising and dropping the marker pen's panel (604) -----------------------------------
@@ -22417,7 +22353,7 @@
     let shown = null;
     launchStart(new Promise((r) => { shown = r; }));
     const h = await API.host();
-    S.host = h; S.theme = h.theme || "system"; S.size = typeof h.size === "number" ? h.size : 100;
+    S.host = h; S.theme = h.theme || "system";
     if (h.prefs) S.prefs = Object.assign({}, PREF_DEFAULTS, h.prefs);
     if (h.shortcuts && typeof StudioKeys !== "undefined" && StudioKeys.loadShortcuts) {
       StudioKeys.loadShortcuts(h.shortcuts);

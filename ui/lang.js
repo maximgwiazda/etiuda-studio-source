@@ -1514,11 +1514,6 @@
     "Reopen the last catalogs": "Przywracaj ostatnio otwarte katalogi",
     "Their tabs come back as they were.": "Ich zakładki wracają w tym samym układzie.",
     "Animations": "Animacje",
-    "Size": "Rozmiar",
-    "The size of everything in Etiuda. Ctrl with the mouse wheel, or Ctrl with + and -, changes it anywhere; Ctrl with 0 puts it back.":
-      "Rozmiar wszystkiego w Etiudzie. Ctrl z kółkiem myszy albo Ctrl z + i - zmienia go w każdym miejscu; Ctrl z 0 przywraca.",
-    "Ctrl+0 puts it back": "Ctrl+0 przywraca",
-    "Reset": "Przywróć",
     "The publish map, the opening and the turning mark. Off when the system asks for reduced motion.":
       "Mapa publikacji, otwarcie i obracający się znak. Wyłączone, gdy system prosi o ograniczenie ruchu.",
     "Density": "Gęstość",
@@ -3989,7 +3984,6 @@
     "All catalogs in the Library: {N}": "Wszystkie katalogi w Bibliotece: {N}",
     "Every catalog this Studio holds.": "Wszystkie katalogi tego Studia.",
     "With changes to publish": "Ze zmianami do publikacji",
-    "More for {NAME}": "Więcej dla katalogu {NAME}",
     "Draft": "Szkic",
     "as published": "bez zmian",
     "edits not published: {N}": "nieopublikowane edycje: {N}",

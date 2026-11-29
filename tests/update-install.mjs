@@ -23,7 +23,7 @@
  * Studio is already registered or a shortcut of its name already stands in a machine-wide place.
  *
  * WHAT STUDIO KEEPS, and so what an update must keep: its settings in <userData>/studio.json
- * (where the projects live, the theme, the language, the tour, and the trial's first day) and the
+ * (where the projects live, the theme, the language and the tour) and the
  * person's catalogs as project folders wherever they chose. So the leg puts the projects in a
  * folder that is NOT the default, names it in the store as Settings would, and reads the updated
  * app listing them: an update that lost the store would list the empty default instead.
@@ -267,9 +267,9 @@ async function updateLeg(newer) {
   fs.writeFileSync(STORE, JSON.stringify({ root: CHOSEN, theme: "dark", lang: "pl", tour: { offered: true, taken: true, at: 0 } }, null, 1) + "\n", "utf8");
   const first = probe(APP);
   const keysBefore = store();
-  check(first.ok && first.catalogs === 2 && typeof keysBefore.trialFrom === "string" && keysBefore.root === CHOSEN,
-    "U0e the older copy names the two projects from the chosen folder (" + first.catalogs + " catalogs in the Overview) and wrote its trial's"
-    + " first day into the store (" + JSON.stringify(keysBefore.trialFrom) + "): " + first.line);
+  check(first.ok && first.catalogs === 2 && keysBefore.root === CHOSEN && keysBefore.theme === "dark" && keysBefore.lang === "pl",
+    "U0e the older copy names the two projects from the chosen folder (" + first.catalogs + " catalogs in the Overview) and keeps the store"
+    + " the person set: root " + JSON.stringify(keysBefore.root) + ", theme " + JSON.stringify(keysBefore.theme) + ", language " + JSON.stringify(keysBefore.lang) + ": " + first.line);
   const storeBefore = shaFile(STORE), projectsBefore = digestDir(CHOSEN);
 
   phase("[3/5] two plants: a file of the person's in the install folder, which no list names, and the person's own shortcut hotkey");

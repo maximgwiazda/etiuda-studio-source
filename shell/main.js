@@ -901,9 +901,6 @@ function createWindow() {
   /* Nothing in Studio links out, and a navigation that got through would replace the app with a
      web page and leave no way back to it. Both routes are refused. */
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  /* The remembered size, put on before the first paint where it can be and again once loaded. */
-  win.webContents.on("dom-ready", () => { sizeApply(win.webContents); });
-  win.webContents.on("did-finish-load", () => { sizeApply(win.webContents); });
   win.webContents.on("will-navigate", (e, url) => {
     if (url !== win.webContents.getURL()) e.preventDefault();
   });
@@ -1013,7 +1010,7 @@ function hear(channel, fn) {
 const OPEN_STOPPED = new Set([
   /* The page's start and its settings: no project in them, for host's tabs are empty while Studio does not work (tabsNow). */
   "studio:host", "studio:ui-lang", "studio:theme", "studio:prefs", "studio:shortcuts", "studio:tour", "studio:reset-defaults",
-  "studio:agreement", "studio:maker", "studio:window", "studio:zoom", "studio:size",
+  "studio:agreement", "studio:maker", "studio:window", "studio:zoom",
   /* THE WAY OUT: whatever a person made is theirs to save, so every export stays open and a Studio that does not work still hands
      each project's cards out as a sheet, an edition out as a file, the audit pack and the statistics workbook, each with its
      picker, the archive's list the editions are named from, and the library's list the projects are named from (a way out that
@@ -1874,8 +1871,6 @@ answer("studio:host", async () => ({
   backdrop: hostBackdrop(),
   maximized: !!(theWindow && theWindow.isMaximized()),
   theme: themeNow(),
-  size: sizeNow(),
-  sizeSteps: SIZE_STEPS,
   uiLang: uiLangNow(),
   tour: tourNow(),
   tabs: await tabsNow(),
@@ -2017,40 +2012,14 @@ hear("studio:window", (e, act) => {
   else if (act === "close") win.close();
 });
 
-/* THE SIZE OF EVERYTHING, which the application menu's zoom roles carried and this window has no menu for (sense pass 3, item
-   33): fixed steps named in percent, kept in the store so it is this program's on this computer, and put on every window. The
-   page hears Ctrl with plus, minus or 0 or the wheel and asks (studio:zoom, studio:size); Settings' Appearance shows it. */
-const SIZE_STEPS = [75, 80, 90, 100, 110, 125, 150];
-function sizeSnap(pct) {
-  if (typeof pct !== "number" || !Number.isFinite(pct)) return 100;
-  return SIZE_STEPS.reduce((best, s) => (Math.abs(s - pct) < Math.abs(best - pct) ? s : best), 100);
-}
-/* One step up (dir > 0), one down (dir < 0), or back to 100 (dir 0), never past either end. */
-function sizeMove(from, dir) {
-  if (!dir) return 100;
-  const i = SIZE_STEPS.indexOf(sizeSnap(from)) + (dir > 0 ? 1 : -1);
-  return SIZE_STEPS[Math.max(0, Math.min(SIZE_STEPS.length - 1, i))];
-}
-function sizeNow() { return sizeSnap(readStore().size); }
-function sizeApply(wc) {
-  try { if (wc && !wc.isDestroyed() && typeof wc.setZoomFactor === "function") wc.setZoomFactor(sizeNow() / 100); } catch { /* the window has gone */ }
-}
-function sizeSet(pct, from) {
-  const to = sizeSnap(pct);
-  if (to !== sizeNow()) { const s = readStore(); s.size = to; writeStore(s); } /* plant:size-keep */
-  sizeApply(from);
-  try { for (const w of BrowserWindow.getAllWindows()) sizeApply(w.webContents); } catch { /* no window list */ }
-  return to;
-}
-const SIZE_HOW = { in: 1, out: -1, reset: 0 };
+/* THE ZOOM, which the application menu's roles carried and this window has no menu for (sense
+   pass 3, item 33): the page hears Ctrl with plus, minus or 0 and asks, and each step is half a
+   level, as the roles' was. */
 hear("studio:zoom", (e, how) => {
-  if (typeof how === "string" && Object.prototype.hasOwnProperty.call(SIZE_HOW, how)) sizeSet(sizeMove(sizeNow(), SIZE_HOW[how]), e.sender); /* plant:size-key */
-});
-/* The size as the page asks it: "state" or nothing reads it, a step's percent sets it, in, out and reset move it. */
-answer("studio:size", async (e, how) => {
-  if (typeof how === "number") sizeSet(how, e.sender);
-  else if (typeof how === "string" && Object.prototype.hasOwnProperty.call(SIZE_HOW, how)) sizeSet(sizeMove(sizeNow(), SIZE_HOW[how]), e.sender);
-  return ok({ steps: SIZE_STEPS, percent: sizeNow() });
+  const wc = e.sender, level = wc.getZoomLevel();
+  if (how === "in") wc.setZoomLevel(Math.min(level + 0.5, 5));
+  else if (how === "out") wc.setZoomLevel(Math.max(level - 0.5, -3));
+  else if (how === "reset") wc.setZoomLevel(0);
 });
 
 answer("studio:theme", async (e, v) => {
