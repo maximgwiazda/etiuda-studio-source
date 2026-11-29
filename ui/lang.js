@@ -1278,6 +1278,13 @@
     /* An icon or a colour left to the look a desk works out; the copywriter's, the same brief. */
     "Automatic": "Automatycznie",
     "Export": "Eksportuj",
+    /* N14, a catalog's menu: the row, the dialog's title where the file holds edits the team has not received, and the line after the export,
+       which says what was written. Placeholders for the copywriter. */
+    "Export as a catalog file": "Eksportuj jako plik katalogu",
+    "Export: the file holds edits the team has not received yet": "Eksport: plik zawiera zmiany, których zespół jeszcze nie dostał",
+    "Saved the catalog as it stands, which has not been published, to {FILE}.": "Zapisano katalog w obecnym stanie, który nie był jeszcze opublikowany, w pliku {FILE}.",
+    "Saved the catalog as it stands, with the edits made since edition {EDITION} (rev {REV}), to {FILE}.": "Zapisano katalog w obecnym stanie, ze zmianami od wydania {EDITION} (wer. {REV}), w pliku {FILE}.",
+    "Saved the catalog, as in edition {EDITION} (rev {REV}), to {FILE}.": "Zapisano katalog w stanie z wydania {EDITION} (wer. {REV}) w pliku {FILE}.",
     /* The name of the file type in the export and upgrade dialogs' lists, which the shell wrote
        in English until the page passed it (survey finding 26); the engine's own pair, the name
        its desk gives the same list:
@@ -1514,6 +1521,11 @@
     "Reopen the last catalogs": "Przywracaj ostatnio otwarte katalogi",
     "Their tabs come back as they were.": "Ich zakładki wracają w tym samym układzie.",
     "Animations": "Animacje",
+    "Size": "Rozmiar",
+    "The size of everything in Etiuda Studio. Ctrl with the mouse wheel, or Ctrl with + and -, changes it anywhere; Ctrl with 0 puts it back.":
+      "Rozmiar wszystkiego w programie Etiuda Studio. Ctrl z kółkiem myszy albo Ctrl z + i - zmienia go w każdym miejscu; Ctrl z 0 przywraca.",
+    "Ctrl+0 puts it back": "Ctrl+0 przywraca",
+    "Reset": "Przywróć",
     "The publish map, the opening and the turning mark. Off when the system asks for reduced motion.":
       "Mapa publikacji, otwarcie i obracający się znak. Wyłączone, gdy system prosi o ograniczenie ruchu.",
     "Density": "Gęstość",

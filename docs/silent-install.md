@@ -37,7 +37,8 @@ not expand variables. The exit code says what to do next:
 An update writes the new files to `<folder>.setup-staging` beside the install first and checks locked files there; only once every file the package lists (`etiuda-files.ini`) is there, at its size, does it ask the open copy to close and swap the folders by two renames (`<folder>.setup-previous`), so a failed upgrade leaves the old version as it was until the deployment tool retries. Anything in the folder that the old version's own list does not name goes straight back into it. The old version waits in `<folder>.setup-previous` until the new one has started; an account that cannot write there, as with an all-users install, leaves it for the next update or the uninstall. A deployment tool that names a folder inside or above the registered one keeps the old copy there, no longer registered, to be removed by hand.
 
 An all-users install looks for an open copy in every session, and asks only the installing account's own copy to
-close: another person's is never closed, so the run ends with 1618 and the deployment tool tries again later. A
+close: another person's is never closed, so the run ends with 1618 and the deployment tool tries again later. That
+look comes first, before anything is asked or closed, so the installing account's own copy stays open when it ends. A
 per-user install looks in its own account alone, since another account's copy runs from that account's own folder.
 An all-users install started already elevated, with no person's own instance to act through, leaves that account's
 per-user copy to its own uninstaller, run silently as that account the next time it signs in, keeping its data.

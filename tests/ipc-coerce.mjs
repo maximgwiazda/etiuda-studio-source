@@ -742,7 +742,7 @@ async function behaviour() {
       this.webContents = {
         id: 1, on() {}, once() {}, send() {}, setWindowOpenHandler() {},
         getURL: () => pathToFileURL(UI).href, reload() {}, forcefullyCrashRenderer() {},
-        getZoomLevel: () => zoom, setZoomLevel: (n) => { zoom = n; },
+        getZoomLevel: () => zoom, setZoomLevel: (n) => { zoom = n; }, setZoomFactor: (f) => { zoom = f; }, isDestroyed: () => false,
       };
       windows.push(this);
     }
@@ -860,7 +860,7 @@ async function behaviour() {
   };
   const event = () => ({
     senderFrame: { parent: null, url: pathToFileURL(UI).href },
-    sender: { getZoomLevel: () => zoom, setZoomLevel: (n) => { zoom = n; } },
+    sender: { getZoomLevel: () => zoom, setZoomLevel: (n) => { zoom = n; }, setZoomFactor: (f) => { zoom = f; }, isDestroyed: () => false },
   });
   const ask = async (ch, ...a) => {
     if (handlers[ch]) return await handlers[ch](event(), ...a);
@@ -905,7 +905,8 @@ async function behaviour() {
     await ask("studio:zoom", num); keep("zoom number", zoom, z0);
     await ask("studio:zoom", null); keep("zoom null", zoom, z0);
     await ask("studio:zoom", "in\0"); keep("zoom nul", zoom, z0);
-    await ask("studio:zoom", "in"); keep("zoom in", zoom, z0 + 0.5);
+    /* The zoom was half a level a press; it is a step of the size now (75 to 150 per cent), as a zoom factor. */
+    await ask("studio:zoom", "in"); keep("zoom in", zoom, 1.1);
     const beforeAct = actions.length;
     for (const how of [obj, arr, num, null, "minimize\0"]) await ask("studio:window", how);
     keep("window hostile", actions.length, beforeAct);

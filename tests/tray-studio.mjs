@@ -568,8 +568,9 @@ async function run() {
       && !/2563eb|37,99,235/i.test(vl + vd),
       "tbs20 the tray bubble is violet, Studio's own: the light theme's fill #5729a6 with its glow, the dark theme's lighter #6d3fc4 with its glow, and the desk's blue nowhere in its page: "
       + JSON.stringify([fillOf(vl), glowOf(vl), fillOf(vd), glowOf(vd)]));
-    check(/nativeTheme\.shouldUseDarkColors/.test(fnOf(mainText, "showTrayBubble")) && /bubbleDoc\(w, first\.side, first\.tip, dark\)/.test(fnOf(mainText, "showTrayBubble")),
-      "tbs21 the bubble is drawn in the theme Studio shows (the dark flag is read from nativeTheme where the window is made and passed to the document)");
+    check(/nativeTheme\.shouldUseDarkColors/.test(fnOf(mainText, "showTrayBubble")) && /bubbleDoc\(w, first\.side, [^;]*, dark\)/.test(fnOf(mainText, "showTrayBubble")),
+      /* MOVED with the size of everything: was the literal bubbleDoc(w, first.side, first.tip, dark); the tip is now scaled to the size. */
+      "tbs21 the bubble is drawn in the theme Studio shows (the dark flag is read from nativeTheme where the window is made and passed to the document, beside the tip scaled to the size)");
 
     if (PLANTS_OFF) console.log("  NOT RUN tbs14 to tbs17, the bubble's plant proofs (ETIUDA_PLANTS=off)");
     else {

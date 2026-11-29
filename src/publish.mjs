@@ -269,11 +269,20 @@ function readProject(dir) {
   return { dir, project, draft, draftAt };
 }
 
-/** Every edition already archived, newest last by the engine's own ordering. */
+/* THE ENGINE'S ORDER OF TWO EDITIONS, read once: the letters after a date run like spreadsheet columns, by length and then
+   alphabetically, so a day's 27th publish ("...aa") is newer than its 26th ("...z"), which a plain text sort reverses
+   ("...aa" sorts before "...b"). The menu's export, the sign-in door and the list's last edition all take the last of this order. */
+let EDITION_OLDER = null;
+const editionOlder = () => EDITION_OLDER || (EDITION_OLDER = Engine.editionRules().catalogEditionOlder);
+
+/** Every edition already archived, newest last by the engine's own ordering (catalogEditionOlder); a folder name that is no
+ *  edition is placed by text among them. */
 function editionsIn(dir) {
   const at = path.join(dir, ARCHIVE);
   if (!fs.existsSync(at)) return [];
-  return fs.readdirSync(at).filter(n => fs.statSync(path.join(at, n)).isDirectory()).sort();
+  const older = editionOlder();
+  return fs.readdirSync(at).filter(n => fs.statSync(path.join(at, n)).isDirectory())
+    .sort((x, y) => (older(x, y) ? -1 : older(y, x) ? 1 : x < y ? -1 : x > y ? 1 : 0)); /* plant:cf-order */
 }
 
 /** The catalog of an archived edition, for a diff or a rollback. */
@@ -726,6 +735,71 @@ async function sealingFor(folder, id, homes, o, mark) {
   throw new Error("this project has published sealed for team " + mark + ", and " + why + "; nothing was written");
 }
 
+/* THE CONTENT OF AN EDITION, the one place it is made: the draft with its revision and edition on it, dated, floored, noted and hashed.
+   A publish calls it with the next rev and edition and goes on to lint, sign and write; the export of a catalog as it stands
+   (catalogAsItStands) calls it with the rev and edition the catalog already has, signs nothing and writes nothing of the
+   archive, so the file a desk reads is built by the same steps as an edition and cannot come to a different view of a card.
+   `c.answeredFor(catalog)` returns the answered flags to carry (a publish asks the team's record; the export asks nobody). */
+async function editionContent(c) {
+  const { F, home, project, draft, before, rev, edition } = c;
+  const revOf = (v) => (Number.isFinite(+v) ? +v : 0);
+  /* The published document: the draft with its revision and edition on it, and the engine's
+     own content hash recomputed last, because the hash covers everything but itself. */
+  const catalog = Object.assign({}, draft, { rev, date: edition });
+  delete catalog.hash; delete catalog.sig;
+  /* DATE MODIFIED (board 982, src/dated.mjs): each card, shelf and request new or changed against the edition before is
+     dated from what Studio recorded, never from this clock, before the lint, the hash and the signature, which cover it.
+     The journal counts only while it is this edition's: Studio starts it again at each publish of its own (journalFrom,
+     src/studio.mjs), and one left from before a publish made elsewhere would date a change by an older one. */
+  const acceptances = acceptancesSince(home);
+  let changes = null;
+  if (c.fromProject) {
+    try { changes = readJson(path.join(home, CHANGES_FILE)); } catch { changes = null; }
+    if (changes && changes.since != null && revOf(changes.since) !== revOf(project.rev)) changes = null;
+  }
+  Object.assign(catalog, datesFor({ before, doc: catalog, journal: changes, acceptances: acceptances.reviews, parseKey,
+    edited: c.fromProject ? project.edited : null, F }));
+  /* THE OLDEST DESK THIS EDITION ASKS FOR is the floor this line of Studio writes for, raised only by a feature the edition
+     uses that older desks cannot show (src/engine-floor.mjs; the version policy, point 1). Whatever the draft carried, an
+     import of a newer desk's file included, does not raise it. */
+  catalog.minEngine = minEngineFor(catalog); /* plant:p1-min-engine */
+  /* THE LEAD'S NOTE FOR THIS EDITION, written before the hash and the signature because both
+     cover it. It is the engine's own `notes` table (text by language), which the desk's offer
+     shows; it is not the archive's notes.md, which stays the author's account of the revision.
+     Nobody gave a note, or every box was blank, and the edition carries none, not even an older
+     note the draft brought in; a draft without one publishes as its own to the byte. */
+  const lead = leadNotesOf(c.leadNotes, catalog.langs);
+  if (lead) catalog.notes = lead; else delete catalog.notes;
+  /* An older Studio stamped a mark on an edition it published; a draft that carries one (it travels with a copied project) goes out
+     without it, before the hash and the signature, both of which cover every key. */
+  delete catalog.evaluation;
+  const answered = c.answeredFor ? c.answeredFor(catalog) : [];
+  if (answered.length) catalog.answered = answered;
+  else delete catalog.answered;
+  catalog.hash = F.contentHash(catalog);
+  return { catalog, acceptances };
+}
+
+/* A CATALOG AS IT STANDS (N14), the file the menu's Export as a catalog file writes: the draft as the person has it now, edits since the last
+   edition included, a catalog never published too. It is built by editionContent, the steps an edition is, at the rev and edition the catalog
+   already has (nothing is counted past them: no edition is made, nothing is archived and the project's record does not move), and it is
+   NOT SIGNED, so a desk takes it as a personal catalog and the team's key vouches for nothing it holds. `base` is the edition it
+   stands on ({edition, rev}), null before the first publish. The lint is not a gate here: the file is a copy of work in progress,
+   and a desk says what it finds as it says it of any file. */
+async function catalogAsItStands(dir) {
+  const read = readProject(path.resolve(String(dir || "")));
+  const { project, draft } = read, home = read.dir;
+  const taken = editionsIn(home);
+  const last = taken.length ? taken[taken.length - 1] : null;
+  const before = last ? archivedCatalog(home, last) : null; /* plant:cf-never */
+  const revOf = (v) => (Number.isFinite(+v) ? +v : 0);
+  const rev = Math.max(revOf(project.rev), before ? revOf(before.rev) : 0) || revOf(draft.rev);
+  const edition = last || project.edition || draft.date || "";
+  const F = await Engine.format();
+  const { catalog } = await editionContent({ F, home, project, draft, before, rev, edition, fromProject: true, leadNotes: null, answeredFor: null });
+  return { catalog, text: json(catalog), base: last ? { edition: last, rev: before && Number.isFinite(+before.rev) ? +before.rev : null } : null }; /* plant:cf-hash */
+}
+
 /**
  * @param {object} o
  *   o.project   a project folder, or
@@ -823,45 +897,17 @@ async function publishFull(o) {
   const folderNewer = atRev > ownRev ? atRev : 0;
   const edition = stampEdition(rules, project.edition || draft.date || "", taken);
 
-  /* The published document: the draft with its revision and edition on it, and the engine's
-     own content hash recomputed last, because the hash covers everything but itself. */
-  const catalog = Object.assign({}, draft, { rev, date: edition });
-  delete catalog.hash; delete catalog.sig;
-  /* DATE MODIFIED (board 982, src/dated.mjs): each card, shelf and request new or changed against the edition before is
-     dated from what Studio recorded, never from this clock, before the lint, the hash and the signature, which cover it.
-     The journal counts only while it is this edition's: Studio starts it again at each publish of its own (journalFrom,
-     src/studio.mjs), and one left from before a publish made elsewhere would date a change by an older one. */
-  const acceptances = acceptancesSince(home);
-  let changes = null;
-  if (opts.project) {
-    try { changes = readJson(path.join(home, CHANGES_FILE)); } catch { changes = null; }
-    if (changes && changes.since != null && revOf(changes.since) !== revOf(project.rev)) changes = null;
-  }
-  Object.assign(catalog, datesFor({ before, doc: catalog, journal: changes, acceptances: acceptances.reviews, parseKey,
-    edited: opts.project ? project.edited : null, F }));
-  /* THE OLDEST DESK THIS EDITION ASKS FOR is the floor this line of Studio writes for, raised only by a feature the edition
-     uses that older desks cannot show (src/engine-floor.mjs; the version policy, point 1). Whatever the draft carried, an
-     import of a newer desk's file included, does not raise it. */
-  catalog.minEngine = minEngineFor(catalog); /* plant:p1-min-engine */
-  /* THE LEAD'S NOTE FOR THIS EDITION, written before the hash and the signature because both
-     cover it. It is the engine's own `notes` table (text by language), which the desk's offer
-     shows; it is not the archive's notes.md, which stays the author's account of the revision.
-     Nobody gave a note, or every box was blank, and the edition carries none, not even an older
-     note the draft brought in; a draft without one publishes as its own to the byte. */
-  const lead = leadNotesOf(opts.leadNotes, catalog.langs);
-  if (lead) catalog.notes = lead; else delete catalog.notes;
-  /* An older Studio stamped a mark on an edition it published; a draft that carries one (it travels with a copied project) goes out
-     without it, before the hash and the signature, both of which cover every key. */
-  delete catalog.evaluation;
-  const flagPlan = opts.project
-    ? answeredForCatalog(home, catalog, {
+  /* The published document, made by editionContent above; the flag plan is kept for the commit at the end of the publish. */
+  let flagPlan = { answered: [], newlyChanged: [] };
+  const { catalog, acceptances } = await editionContent({ F, home, project, draft, before, rev, edition, fromProject: !!opts.project,
+    leadNotes: opts.leadNotes,
+    answeredFor: opts.project ? (cat) => {
+      flagPlan = answeredForCatalog(home, cat, {
         folder, teamKeys: opts.teamKeys, removed: opts.removed,
         userData: opts.userData, teamsFile: opts.teamsFile,
-      })
-    : { answered: [], newlyChanged: [] };
-  if (flagPlan.answered.length) catalog.answered = flagPlan.answered;
-  else delete catalog.answered;
-  catalog.hash = F.contentHash(catalog);
+      });
+      return flagPlan.answered;
+    } : null });
 
   /* ---- validate what will be written, and refuse unless an override note says otherwise ---
    *
@@ -1160,7 +1206,7 @@ function latestEdition(home) {
  */
 async function publish(o) { return (await publishFull(o)).ec; }
 
-export { publish, publishFull, signedEarlier, carryEdition, latestEdition, licenceFileFor, readProject, editionsIn, archivedCatalog, stampEdition, editionRules, lintOf, primaryOf,
+export { publish, publishFull, catalogAsItStands, signedEarlier, carryEdition, latestEdition, licenceFileFor, readProject, editionsIn, archivedCatalog, stampEdition, editionRules, lintOf, primaryOf,
          fileSlug, suggestFileName, fixedName, projectName, holdsId, idHeld, EMPTY_SLUG_REFUSAL, CARRY_TAKEN_REFUSAL, DEVICE_NAME,
          awaitingOf, releaseNotes, acceptanceRecord, json, viewInput,
          PROJECT_FILE, DRAFT_FILE, plainName, ARCHIVE, CATALOG_IN_ARCHIVE, RELEASE_IN_ARCHIVE,

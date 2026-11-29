@@ -71,7 +71,7 @@ import { findingKey, cardHash, findingsLeftOf, withoutLeft, withLeft } from "./f
 import { writeWhole, renamePatiently, OWNER_ONLY } from "./whole-write.cjs";
 import { cloudOf, onSystemDisk } from "./where.cjs";
 import {
-  publishFull, signedEarlier, carryEdition, readProject, editionsIn, archivedCatalog, lintOf, awaitingOf, stampEdition, editionRules,
+  publishFull, catalogAsItStands, signedEarlier, carryEdition, readProject, editionsIn, archivedCatalog, lintOf, awaitingOf, stampEdition, editionRules,
   viewInput,
   json, primaryOf, fileSlug, suggestFileName, fixedName, projectName, holdsId, EMPTY_SLUG_REFUSAL,
   DEVICE_NAME,
@@ -2427,6 +2427,24 @@ function exportEdition(dir, edition, to, o) {
       + " nothing was written.", { FOLDER: path.resolve(folder) });
   fs.copyFileSync(from, at);
   return { file: at, from, bytes: fs.statSync(at).size };
+}
+
+/** THE CATALOG AS IT STANDS, written where the person chose (N14): the draft with the edits made since the last edition, a catalog never
+ *  published too, unsigned, as src/publish.mjs catalogAsItStands builds it from the steps an edition is. Nothing is archived, no rev is
+ *  counted and the project is not touched. The refusals are exportEdition's: a file to write that is not the project's own, and never
+ *  into the folder this project publishes to sealed, where a plain copy would be read by anyone. */
+async function exportCatalogFile(dir, to, o) {
+  const home = path.resolve(dir);
+  const at = path.resolve(String(to || ""));
+  if (!String(to || "") || at === path.join(home, PROJECT_FILE) || at === path.join(home, DRAFT_FILE))
+    throw refuse("an export needs a file to write, and not the archived copy itself");
+  const found = projectAt(home), folder = found && found.project.sealedTeam && folderHere(found.project, o);
+  if (folder && insideOf(folder, [at]))
+    throw refuse("{FOLDER} is where this catalog publishes sealed, and a plain copy there would be read by anyone;"
+      + " nothing was written.", { FOLDER: path.resolve(folder) });
+  const made = await catalogAsItStands(home);
+  writeWhole(at, made.text);
+  return { file: at, bytes: Buffer.byteLength(made.text), base: made.base };
 }
 
 /* ---- a whole edition taken back into the draft (the outside review of 2026-10-21, its item 1) ----
@@ -6648,7 +6666,7 @@ export { listProjects, openProject, newProject, discardUntouched, saveCard, setP
          sheetPlan, sheetLand,
          cardHistory, restoreText, diffCardEditions,
          upgradePlan, upgradeLand, saveFacts, saveVariables,
-         archiveTimeline, diffEditions, exportEdition, restoreEdition, renameProject, changeFileName,
+         archiveTimeline, diffEditions, exportEdition, exportCatalogFile, restoreEdition, renameProject, changeFileName,
          addLang, moveLang, removeLang, setCommentLang, langState, langUses,
          builtLangs, agreementText, MIN_ENGINE,
          auditEdition, exportAuditPack,

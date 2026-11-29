@@ -595,6 +595,18 @@ ok(P.uninstallContextFault(contextCut) !== "", "6b a script that never switches 
     const other = everySession(hook) ? hook.replace(/(\$\{If\} \$installMode == "all"\s+)StrCpy \$R5 ""/, "$1StrCpy $R5 $R5")
       : hook.replace(/!macro customCheckAppRunning\r?\n/, '!macro customCheckAppRunning\n  ${If} $installMode == "all"\n    StrCpy $R5 ""\n');
     ok(!notesMatch(other, doc), "13d control: the pin's close check turned the other way, with the notes unchanged, reads red");
+
+    /* 13e. The engine's all-users install looks for another account's copy before it asks or closes anything (the engine's
+       13i); a pin move that brings that look turns this red until the notes say so, as 13d does for the sessions. */
+    const lookFirst = text => /\$\{If\} \$R7 == 0\s+\$\{If\} \$installMode == "all"\s+nsExec::Exec `[^\n]*USERNAME ne %USERNAME%[^\n]*`[^\n]*\n\s*Pop \$R8\s+\$\{If\} \$R8 == 0\s+StrCpy \$R7 20\s+\$\{EndIf\}\s+\$\{EndIf\}\s+\$\{EndIf\}\s+\$\{If\} \$R7 == 0\s+DetailPrint "\$R6"/
+      .test(macro(text, "customCheckAppRunning"));
+    const saysFirst = d => /That\s+look\s+comes\s+first,\s+before\s+anything\s+is\s+asked\s+or\s+closed/.test(d);
+    const firstMatch = (h, d) => lookFirst(h) === saysFirst(d);
+    ok(firstMatch(hook, doc), "13e the notes say whether another account's copy is looked for before anything is closed as the pinned hook does: "
+      + (lookFirst(hook) ? "first" : "not first") + " at this pin");
+    const turned = lookFirst(hook) ? hook.replace(/(USERNAME )ne( %USERNAME%" \/FI "IMAGENAME eq)/, "$1eq$2")
+      : hook.replace(/(!macro customCheckAppRunning\r?\n)/, "$1  ${If} $R7 == 0\n    ${If} $installMode == \"all\"\n      nsExec::Exec `x /FI \"USERNAME ne %USERNAME%\"`\n      Pop $R8\n      ${If} $R8 == 0\n        StrCpy $R7 20\n      ${EndIf}\n    ${EndIf}\n  ${EndIf}\n  ${If} $R7 == 0\n    DetailPrint \"$R6\"\n  ${EndIf}\n");
+    ok(!firstMatch(turned, doc), "13e control: the pin's look for another account's copy turned the other way, with the notes unchanged, reads red");
   }
 }
 

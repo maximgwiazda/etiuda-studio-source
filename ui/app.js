@@ -2215,6 +2215,7 @@
       + tabs
       + map
       + recentHtml
+      + fileToastHtml()
       + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
       + "</div>";
     famFit();
@@ -2302,6 +2303,7 @@
       + filters
       + (kept.length ? "" : none)
       + (kept.length ? '<div class="pane lib-pane"><table>' + head + rows + "</table></div>" : "")
+      + fileToastHtml()
       + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
       + "</div>";
     fillLibraryFacts();
@@ -2610,6 +2612,10 @@
       return '<span class="mono" data-ctx="path" data-path="' + esc(whole) + '">' + esc(whole) + "</span>";
     }
     return pathChip(whole);
+  }
+  /** The line after an exported catalog file (N14): the edition written and its rev, drawn on Overview and Library, where the menu is used. */
+  function fileToastHtml() {
+    return S.fileToast ? '<div class="after" data-toast style="margin-top:14px">' + esc(S.fileToast) + "</div>" : "";
   }
   function sentLine(p) {
     return p ? '<p class="lede" style="margin-top:12px">' + pathObject(p) + "</p>" : "";
@@ -7540,7 +7546,7 @@
         { head: T("Starting and closing"), rows: [sxStartWinRow(), sxCloseHowRow(), sxFirstCloseRow()].filter(Boolean) },
       ] },
     { id: "appearance", glyph: "theme-system", name: () => T("Appearance"),
-      lede: () => T("How the app looks and moves."), rows: () => [sxThemeRow(), sxAnimationsRow()] },
+      lede: () => T("How the app looks and moves."), rows: () => [sxSizeRow(), sxThemeRow(), sxAnimationsRow()].filter(Boolean) },
     { id: "layout", glyph: "places", name: () => T("Layout"),
       lede: () => T("How the screen is laid out."), rows: () => [sxDensityRow(), sxOpenInRow()] },
     { id: "keys", glyph: "keyboard", name: () => T("Keyboard shortcuts"),
@@ -7628,6 +7634,14 @@
     const on = S.notifyRequests !== false;
     return sxRow("notifyrequests", "desks", T("Someone asks to join a team"), "",
       seg("set-notify-requests", [["no", T("Off")], ["yes", T("On")]], on ? "yes" : "no", "", T("Someone asks to join a team")));
+  }
+  /* The size of everything, first in Appearance, in the shell's own steps named in percent; 100 is the way back and carries the dot. */
+  function sxSizeRow() {
+    const steps = S.host && Array.isArray(S.host.sizeSteps) ? S.host.sizeSteps : null;
+    if (!steps) return null;
+    return sxRow("size", "expand", T("Size"),
+      T("The size of everything in Etiuda Studio. Ctrl with the mouse wheel, or Ctrl with + and -, changes it anywhere; Ctrl with 0 puts it back."),
+      seg("set-size", steps.map((p) => [String(p), p + "%"]), String(S.size == null ? 100 : S.size), "", T("Size")));
   }
   /* THE LINE UNDER THE THEME IS NOT A DESCRIPTION OF WHAT THE SCREEN SHOWS: Light and Dark are the things themselves; System
      names a setting that lives somewhere else entirely, and the engine prints exactly that line for exactly that reason. */
@@ -14968,6 +14982,7 @@
       const acts = [];
       if (!here) acts.push(ctxRow(T("Open"), I("open-project"), () => openDir(dir), where === "row" ? "Enter" : ""));
       if (rename) acts.push(ctxRow(T("Rename"), I("rename"), rename, keyLabel("rename", "F2"))); /* plant:txom-rn4 */
+      if (!(p && p.unreadable)) acts.push(ctxRow(T("Export as a catalog file"), I("export"), () => catalogFileExport(dir))); /* plant:cf-menu */
       if (tab) acts.push(ctxRow(T("Close catalog"), I("close"), () => closeTab(dir)));
       if (tab && where === "tab" && S.tabs.length > 1) acts.push(ctxRow(T("Close the other catalogs"), "", () => closeOthers(dir)));
       if (del) acts.push(ctxRow(T("Move to the Recycle Bin"), I("delete"), del, "Delete"));
@@ -15121,6 +15136,7 @@
     if (!items.length) return false;
     if (S.menu) menuShow(false);
     if (S.tabList) tabListShow(false);
+    S.fileToast = "";
     const was = document.activeElement;
     S.ctx = { kind: el.getAttribute("data-ctx"), items, back: was && was !== document.body ? was : el, on: el };
     const box = $("#ctxMenu");
@@ -15340,6 +15356,36 @@
     return "back";
   }
 
+  /** A CATALOG AS A CATALOG FILE (N14): the catalog as it stands in Studio now, edits since the last edition included, whether or not it was
+   *  ever published, written where the person chooses by the shell's save dialog. The file is unsigned, so a desk opens it as a personal
+   *  catalog. The published edition as a file is the Archive's Export, which this menu does not repeat. Where the file holds edits the
+   *  team has not received (the journal since the last edition is not empty, or there is no edition at all) the dialog's title says so
+   *  in one line, and the line after the export says what was written: the edition it stands on and its rev, and whether edits ride on it. */
+  async function catalogFileExport(dir) {
+    if (!API || !API.exportPick || !API.exportCatalogFile) return false;
+    S.fileToast = "";
+    const p = (S.projects || []).find((x) => x.dir === dir) || null;
+    const tab = S.tabs.find((t) => t.dir === dir) || null;
+    const arc = API.archive ? await API.archive(dir) : null;
+    const editions = arc && !arc.error && Array.isArray(arc.editions) ? arc.editions : [];
+    const last = editions[editions.length - 1] || null; /* the timeline runs oldest first */
+    const chg = API.changesSince ? await API.changesSince(dir) : null;
+    const edited = !!(chg && !chg.error && Array.isArray(chg.list) && chg.list.length > 0);
+    const unreceived = !last || edited; /* plant:cf-title */
+    const base = ((p && p.fileName ? p.fileName.replace(/\.ec$/, "") : "") || (p && p.name) || (tab && tab.name) || "catalog");
+    const title = unreceived ? T("Export: the file holds edits the team has not received yet") : T("Export");
+    const to = await API.exportPick(title, base + ".ec", T("Etiuda catalog file"));
+    if (!to || to.error || !to.file) { if (to && to.error) { S.err = errOf(to); paint(); } return false; } /* plant:cf-cancel */
+    const r = await API.exportCatalogFile(dir, to.file); /* plant:cf-write */
+    if (!r || r.error) { S.err = errOf(r); S.sent = ""; paint(); return false; }
+    const at = r.base || (last ? { edition: String(last.edition || ""), rev: last.rev } : null); /* plant:cf-toast */
+    /* What was written is said: the edition it stands on and its rev, and whether the draft's later edits ride on it. */
+    S.fileToast = !at ? T("Saved the catalog as it stands, which has not been published, to {FILE}.", { FILE: r.file })
+      : edited ? T("Saved the catalog as it stands, with the edits made since edition {EDITION} (rev {REV}), to {FILE}.", { EDITION: at.edition, REV: at.rev == null ? 0 : at.rev, FILE: r.file })
+      : T("Saved the catalog, as in edition {EDITION} (rev {REV}), to {FILE}.", { EDITION: at.edition, REV: at.rev == null ? 0 : at.rev, FILE: r.file });
+    S.err = null; S.sent = r.file; paint(); tell(S.fileToast);
+    return true;
+  }
   /* ---- A PROJECT TO THE RECYCLE BIN, WITH UNDO (board 901, the sense pass's finding 27) --------------------------
    * Remove takes the row out of the list at once and puts Undo at the foot, as a card's Delete does; the folder itself
    * goes to the Recycle Bin when the Undo goes: at the next act, when the list is left, or when Studio closes. The shell
@@ -20172,6 +20218,7 @@
         return;
       }
       S.recentCleared = r.recentCleared || null;
+      S.size = typeof r.size === "number" ? r.size : 100;
       S.theme = r.theme || "system";
       applyTheme(S.theme);
       if (r.lang) {
@@ -20221,6 +20268,7 @@
       }
       const s = r.store || {};
       S.recentCleared = s.recentCleared || null;
+      S.size = typeof s.size === "number" ? s.size : 100;
       S.theme = s.theme || "system";
       applyTheme(S.theme);
       if (s.lang) {
@@ -20976,7 +21024,8 @@
         let ed = p.lastEdition || "";
         if (!ed && API.archive) {
           const arc = await API.archive(p.dir);
-          if (arc && !arc.error && Array.isArray(arc.editions) && arc.editions[0]) ed = arc.editions[0].edition || "";
+          /* The timeline runs oldest first, so the newest is the last. */
+          if (arc && !arc.error && Array.isArray(arc.editions) && arc.editions.length) ed = arc.editions[arc.editions.length - 1].edition || ""; /* plant:s3-door-newest */
         }
         if (ed && API.exportPick && API.exportEdition) {
           const to = await API.exportPick(T("Export"), base + "-" + ed + ".ec", T("Etiuda catalog file"));
@@ -21401,6 +21450,7 @@
       if (API) API.theme(S.theme);
       paint();
     },
+    "set-size": async (el) => { await sizeAsk(+el.getAttribute("data-v"), true); }, /* plant:size-seg */
     "set-reopen": async (el) => {
       const v = el.getAttribute("data-v") === "yes";
       if (!S.prefs) S.prefs = Object.assign({}, PREF_DEFAULTS);
@@ -21486,6 +21536,7 @@
           applyAnimations(S.prefs.animations);
           applyDensity(S.prefs.density);
           S.err = null;
+          S.size = typeof r.size === "number" ? r.size : 100;
           if (typeof StudioKeys !== "undefined" && StudioKeys.resetShortcuts) {
             StudioKeys.resetShortcuts();
           }
@@ -22050,6 +22101,52 @@
     e.preventDefault();
     ACTS[cleared ? "clear-undo" : listed ? "project-undo" : "card-undo"]();
   });
+  /* THE SIZE OF EVERYTHING lives in the shell, which knows the steps (shell/main.js sizeSet). Ctrl with the wheel moves one step per
+     notch as a browser's zoom does (a pinch arrives as the same wheel, in small deltas, so they add up to a notch), up for a wheel
+     turned away; every move, by key or wheel, shows a note with the size and, away from 100, a Reset, for about two seconds. */
+  const SIZE_NOTE_MS = 2000, SIZE_NOTCH = 60, SIZE_IDLE_MS = 300;
+  let sizeAcc = 0, sizeAt = 0, sizeNoteTimer = 0;
+  function sizeShow(pct) {
+    S.size = pct;
+    document.querySelectorAll('.sx-row[data-row="size"] .seg span').forEach((el) => saidOnIn(el, "radio", +el.getAttribute("data-v") === pct));
+  }
+  function sizeNote(pct) {
+    let n = document.getElementById("szNote");
+    if (!n) {
+      n = document.createElement("div");
+      n.id = "szNote"; n.className = "sz-note"; n.setAttribute("role", "status");
+      n.addEventListener("mouseenter", () => clearTimeout(sizeNoteTimer));
+      n.addEventListener("mouseleave", () => { sizeNoteTimer = setTimeout(() => n.remove(), SIZE_NOTE_MS); });
+      document.body.appendChild(n);
+    }
+    n.innerHTML = "<span>" + pct + "%</span>" + (pct === 100 ? "" : "<small>" + esc(T("Ctrl+0 puts it back")) + '</small><button type="button" class="btn sm" id="szNoteReset">' + esc(T("Reset")) + "</button>");
+    const b = n.querySelector("#szNoteReset");
+    if (b) b.onclick = () => sizeAsk("reset");
+    clearTimeout(sizeNoteTimer);
+    sizeNoteTimer = setTimeout(() => n.remove(), SIZE_NOTE_MS);
+  }
+  /* Asks the shell (in, out, reset, state or a step's percent) and shows what it kept. */
+  function sizeAsk(how, quiet) {
+    if (!API || !API.size) return Promise.resolve(null);
+    return API.size(how).then((r) => {
+      if (!r || r.error || typeof r.percent !== "number") return null;
+      sizeShow(r.percent);
+      if (!quiet) sizeNote(r.percent);
+      return r;
+    });
+  }
+  document.addEventListener("wheel", (e) => {
+    if (!e.ctrlKey || !API || !API.size) return;
+    e.preventDefault(); e.stopPropagation();
+    const now = Date.now();
+    if (now - sizeAt > SIZE_IDLE_MS) sizeAcc = 0;
+    sizeAt = now;
+    sizeAcc += e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+    if (Math.abs(sizeAcc) < SIZE_NOTCH) return;
+    const how = sizeAcc < 0 ? "in" : "out";
+    sizeAcc = 0;
+    sizeAsk(how); /* plant:size-wheel */
+  }, { passive: false, capture: true });
   /* THE ZOOM KEYS (sense pass 3, item 33): Ctrl with plus, minus or 0, the main row's or the
      keypad's, in any field. */
   document.addEventListener("keydown", (e) => {
@@ -22067,6 +22164,7 @@
     if (!how) return;
     e.preventDefault();
     API.zoom(how);
+    sizeAsk("state"); /* the shell has the key by now: the same channel, in order */
   });
 
   /* ---- raising and dropping the marker pen's panel (604) -----------------------------------
@@ -22353,7 +22451,7 @@
     let shown = null;
     launchStart(new Promise((r) => { shown = r; }));
     const h = await API.host();
-    S.host = h; S.theme = h.theme || "system";
+    S.host = h; S.theme = h.theme || "system"; S.size = typeof h.size === "number" ? h.size : 100;
     if (h.prefs) S.prefs = Object.assign({}, PREF_DEFAULTS, h.prefs);
     if (h.shortcuts && typeof StudioKeys !== "undefined" && StudioKeys.loadShortcuts) {
       StudioKeys.loadShortcuts(h.shortcuts);

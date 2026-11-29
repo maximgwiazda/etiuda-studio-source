@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   maximize: () => ipcRenderer.send("studio:window", "maximize"),
   close: () => ipcRenderer.send("studio:window", "close"),
   zoom: (how) => ipcRenderer.send("studio:zoom", how),
+  size: (how) => ipcRenderer.invoke("studio:size", how),
   onMaximized: (fn) => ipcRenderer.on("studio:maximized", (_e, v) => fn(v)),
   onTrayGo: (fn) => ipcRenderer.on("studio:tray-go", (_e, v) => fn(v)),
   onOpenDir: (fn) => ipcRenderer.on("studio:open-dir", (_e, dir) => fn(dir)),
@@ -254,6 +255,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
      importPick's `kinds` are: the shell has no table of its own. */
   exportPick: (title, name, kind) => ipcRenderer.invoke("studio:export-pick", title, name, kind),
   exportEdition: (dir, edition, file) => ipcRenderer.invoke("studio:export-edition", dir, edition, file),
+  exportCatalogFile: (dir, file) => ipcRenderer.invoke("studio:export-catalog-file", dir, file),
   restoreEdition: (dir, edition) => ipcRenderer.invoke("studio:edition-restore", dir, edition),
 
   audit: (dir, edition) => ipcRenderer.invoke("studio:audit", dir, edition),

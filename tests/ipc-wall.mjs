@@ -185,7 +185,7 @@ async function loadShell(label, watch) {
       this.webContents = {
         id: 1, on() {}, once() {}, send() {}, setWindowOpenHandler() {},
         getURL: () => pathToFileURL(UI).href, reload() {}, forcefullyCrashRenderer() {},
-        getZoomLevel: () => zoom, setZoomLevel: (n) => { zoom = n; },
+        getZoomLevel: () => zoom, setZoomLevel: (n) => { zoom = n; }, setZoomFactor: (f) => { zoom = f; }, isDestroyed: () => false,
       };
       windows.push(this);
     }
@@ -264,7 +264,7 @@ async function loadShell(label, watch) {
   for (let i = 0; i < 1000 && !windows.length; i++) await new Promise((r) => setTimeout(r, 25));
   const event = () => ({
     senderFrame: { parent: null, url: pathToFileURL(UI).href },
-    sender: { getZoomLevel: () => zoom, setZoomLevel: (n) => { zoom = n; } },
+    sender: { getZoomLevel: () => zoom, setZoomLevel: (n) => { zoom = n; }, setZoomFactor: (f) => { zoom = f; }, isDestroyed: () => false },
   });
   const ask = async (ch, ...a) => {
     if (!handlers[ch]) throw new Error("no door for " + ch);
