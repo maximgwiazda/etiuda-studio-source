@@ -272,7 +272,7 @@ async function updateLeg(newer) {
     + " first day into the store (" + JSON.stringify(keysBefore.trialFrom) + "): " + first.line);
   const storeBefore = shaFile(STORE), projectsBefore = digestDir(CHOSEN);
 
-  phase("[3/5] two plants: a file only the older copy has, and the person's own shortcut hotkey");
+  phase("[3/5] two plants: a file of the person's in the install folder, which no list names, and the person's own shortcut hotkey");
   fs.writeFileSync(path.join(APP, "left-by-the-older-copy.txt"), "planted by " + WHO + "\n", "utf8");
   const hotkeyWant = ask("hotkey", ["-File", path.join(H.places.Desktop, SHORTCUT), "-Keys", "CTRL+ALT+S"]);
   check(!!hotkeyWant, "U0f the Desktop shortcut takes a hotkey, read back as " + JSON.stringify(hotkeyWant));
@@ -285,8 +285,8 @@ async function updateLeg(newer) {
     setupExit: code, dir: APP, exe, exeThere: fs.existsSync(exe), installLocation: regValue(KU.install, "InstallLocation"),
     defaultDir, defaultDirExists: fs.existsSync(defaultDir),
     programOld: oldUi, programNew: uiDigest(APP), programTree: treeUi,
-    oldOnlyGone: !fs.existsSync(path.join(APP, "left-by-the-older-copy.txt")),
-    besideClear: P.BESIDE.every(s => !fs.existsSync(APP + s)),
+    plantKept: fs.existsSync(path.join(APP, "left-by-the-older-copy.txt")),
+    stagingClear: !fs.existsSync(APP + P.BESIDE[0]),
     appKeys: namedKeys(KU.uninstallParent), keyName: regExists(KU.uninstall) ? GUID : "", keyBefore: GUID,
     version: regValue(KU.uninstall, "DisplayVersion"), wantVersion: String(TREE_PKG.version),
     uninstallString: regValue(KU.uninstall, "UninstallString"),

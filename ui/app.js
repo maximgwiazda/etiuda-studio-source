@@ -14970,6 +14970,7 @@
       const acts = [];
       if (!here) acts.push(ctxRow(T("Open"), I("open-project"), () => openDir(dir), where === "row" ? "Enter" : ""));
       if (rename) acts.push(ctxRow(T("Rename"), I("rename"), rename, keyLabel("rename", "F2"))); /* plant:txom-rn4 */
+      if (!(p && p.unreadable)) acts.push(ctxRow(T("Export as a catalog file"), I("export"), () => catalogFileExport(dir))); /* plant:cf-menu */
       if (tab) acts.push(ctxRow(T("Close catalog"), I("close"), () => closeTab(dir)));
       if (tab && where === "tab" && S.tabs.length > 1) acts.push(ctxRow(T("Close the other catalogs"), "", () => closeOthers(dir)));
       if (del) acts.push(ctxRow(T("Move to the Recycle Bin"), I("delete"), del, "Delete"));
@@ -15342,6 +15343,31 @@
     return "back";
   }
 
+  /** A CATALOG AS A CATALOG FILE (N14): the file a desk opens, which is the catalog's newest published edition, written where the
+   *  person chooses by the shell's save dialog and by the writer the Archive's Export and the plain copy already use
+   *  (exportEdition, byte for byte, so the signature is the one the publish made). The newest edition is read from the archive
+   *  at the press, so a list that is a little old cannot name an older one. A catalog never published has no file yet, and says so. */
+  async function catalogFileExport(dir) {
+    if (!API || !API.archive || !API.exportPick || !API.exportEdition) return false;
+    const p = (S.projects || []).find((x) => x.dir === dir) || null;
+    const tab = S.tabs.find((t) => t.dir === dir) || null;
+    const arc = await API.archive(dir);
+    const editions = arc && !arc.error && Array.isArray(arc.editions) ? arc.editions : [];
+    const last = editions[editions.length - 1]; /* the timeline runs oldest first */ /* plant:cf-last */
+    const ed = last ? String(last.edition || "") : "";
+    if (!ed) { /* plant:cf-never */
+      S.err = arc && arc.error ? errOf(arc) : T("This catalog has not been published yet, so it has no catalog file. Publish it first.");
+      S.sent = ""; paint();
+      return false;
+    }
+    const base = ((p && p.fileName ? p.fileName.replace(/\.ec$/, "") : "") || (p && p.name) || (tab && tab.name) || "catalog");
+    const to = await API.exportPick(T("Export"), base + ".ec", T("Etiuda catalog file"));
+    if (!to || to.error || !to.file) { if (to && to.error) { S.err = errOf(to); paint(); } return false; } /* plant:cf-cancel */
+    const r = await API.exportEdition(dir, ed, to.file); /* plant:cf-write */
+    if (!r || r.error) { S.err = errOf(r); S.sent = ""; paint(); return false; }
+    S.err = null; S.sent = r.file; paint(); tell(r.file);
+    return true;
+  }
   /* ---- A PROJECT TO THE RECYCLE BIN, WITH UNDO (board 901, the sense pass's finding 27) --------------------------
    * Remove takes the row out of the list at once and puts Undo at the foot, as a card's Delete does; the folder itself
    * goes to the Recycle Bin when the Undo goes: at the next act, when the list is left, or when Studio closes. The shell
@@ -20984,7 +21010,8 @@
         let ed = p.lastEdition || "";
         if (!ed && API.archive) {
           const arc = await API.archive(p.dir);
-          if (arc && !arc.error && Array.isArray(arc.editions) && arc.editions[0]) ed = arc.editions[0].edition || "";
+          /* The timeline runs oldest first, so the newest is the last. */
+          if (arc && !arc.error && Array.isArray(arc.editions) && arc.editions.length) ed = arc.editions[arc.editions.length - 1].edition || ""; /* plant:s3-door-newest */
         }
         if (ed && API.exportPick && API.exportEdition) {
           const to = await API.exportPick(T("Export"), base + "-" + ed + ".ec", T("Etiuda catalog file"));

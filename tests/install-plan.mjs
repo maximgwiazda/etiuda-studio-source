@@ -162,9 +162,11 @@ export function judgeUpdate(f) {
   row("U3", !!f.programNew && f.programNew === f.programTree && f.programNew !== f.programOld,
     "the program was replaced: the asar's ui is " + String(f.programNew).slice(0, 12) + ", the tree's "
     + String(f.programTree).slice(0, 12) + " and the older copy's was " + String(f.programOld).slice(0, 12));
-  row("U4", f.oldOnlyGone === true && f.besideClear === true,
-    "a file only the older copy had, planted in its folder, is gone (" + f.oldOnlyGone + ") and neither upgrade folder remains ("
-    + f.besideClear + "): the older copy was moved aside, not written over");
+  /* An update keeps what the older copy's own list does not name, and the copy aside waits for the new one's first start: the old
+     reading, the planted file gone and nothing beside, was the contract before those mends. */
+  row("U4", f.plantKept === true && f.stagingClear === true,
+    "a file the person kept in the install folder, which no list names, is still there after the update (" + f.plantKept + ");"
+    + " and no staged copy is left beside the folder (" + f.stagingClear + ")");
   row("U5", f.appKeys === 1 && f.keyName === f.keyBefore && f.version === f.wantVersion
     && /\/currentuser/.test(String(f.uninstallString || "")),
     "one uninstall key for the product (" + f.appKeys + "), the same one as before (" + JSON.stringify(f.keyName)

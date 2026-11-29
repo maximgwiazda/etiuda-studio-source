@@ -418,6 +418,24 @@ async function runSuite(source, langSource, ck) {
       "dw10 way out writes the current cards of a project with an edition (edited since) as well as of one without: " + JSON.stringify({ edition, alphaCurrent, betaCurrent }));
   });
 
+  /* THE NEWEST EDITION, WHERE THE LIST NAMES NONE (N14 follow-up): a project whose row carries no lastEdition (the open project stands in for the
+     list) is exported at the newest edition of its archive, and the archive's timeline runs oldest first. */
+  await leg("dw12", async () => {
+    const p = pageFor(LIC_TRIAL_ENDED_6A, {
+      source,
+      api: {
+        projects: async () => ({ root: "C:/studio", projects: [ { dir: "C:/studio/gamma", name: "Gamma", fileName: "gamma.ec", lastEdition: "" } ] }),
+        archive: async () => ({ editions: [ { edition: "2026-11-01-01" }, { edition: "2026-11-02-01" }, { edition: "2026-11-03-01" } ] }),
+      },
+    });
+    const html = p.main();
+    const actMatch = /<button[^>]*data-act="([^"]+)"[^>]*data-door-save/.exec(html) || /<button[^>]*data-door-save[^>]*data-act="([^"]+)"/.exec(html);
+    if (actMatch && p.P.ACTS[actMatch[1]]) await p.P.ACTS[actMatch[1]]();
+    const wrote = p.calls.filter((c) => c[0] === "exportEdition" && c[1] === "C:/studio/gamma").map((c) => c[2]);
+    ck(!!actMatch && wrote.length === 1 && wrote[0] === "2026-11-03-01",
+      "dw12 way out exports the newest edition of the archive where the list names none, not the oldest: " + JSON.stringify(wrote));
+  });
+
   /* THE REFUSED LICENCE FILE (class B, 2026-11-22; since S-1b a stopped Studio stood at the door without the file, the reason or the way on).
      One check id per reason the licence file's verification gives (src/licence.mjs verifyLicence): the door and Account's seat row name the
      file, say the reason in plain words and say what to do. The words are the copywriter's; old sentences in the commit that moved them. */
@@ -495,6 +513,9 @@ const PLANTS = [
   { mark: "s3-door-save", reds: ["dw4"],
     from: "      /* plant:s3-door-save */",
     to: "      return; /* plant:s3-door-save */" },
+  { mark: "s3-door-newest", reds: ["dw12"],
+    from: "          if (arc && !arc.error && Array.isArray(arc.editions) && arc.editions.length) ed = arc.editions[arc.editions.length - 1].edition || \"\"; /* plant:s3-door-newest */",
+    to: "          if (arc && !arc.error && Array.isArray(arc.editions) && arc.editions[0]) ed = arc.editions[0].edition || \"\"; /* plant:s3-door-newest */" },
   { mark: "s3-door-cards", reds: ["dw4", "dw10"],
     from: "        if (API.csvPick && API.exportCards) { /* plant:s3-door-cards */",
     to: "        if (false) { /* plant:s3-door-cards */" },
