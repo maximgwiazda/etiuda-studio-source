@@ -137,7 +137,7 @@ const UI = path.join(ROOT, "ui", "index.html");
 const require = createRequire(import.meta.url);
 /* Off in a merge's area run, which runs no planted fault: 4h, the one plant here, is then not run. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = PLANTS_OFF ? 211 - 6 + 5 : 240 - 6 + 8; /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added */
+const EXPECTED = PLANTS_OFF ? 211 - 6 + 5 + 9 + 5 + 1 : 240 - 6 + 8 + 9 + 5 + 5 + 4 + 2; /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
 let LR_PROBE = null; /* 21b probe of the refused licence file name, kept for 22h10 */
 const REG_TOOL = "C:\\Windows\\System32\\reg.exe";
 const REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
@@ -271,6 +271,8 @@ async function loadShell(name, o) {
                                  setSpellCheckerDictionaryDownloadURL: (u) => { got.spell.push((got.windows.length ? "AFTER-WINDOW " : "") + "address " + u); },
                                  setSpellCheckerEnabled: (on) => { got.spell.push((got.windows.length ? "AFTER-WINDOW " : "") + "enabled " + on); } } },
     shell: { openPath: (p) => { got.opened.push(p); return Promise.resolve(""); },
+      /* What "Show in folder" asks of the system, recorded and not done. */
+      showItemInFolder: (p) => { (got.revealed = got.revealed || []).push(String(p)); },
       /* The Recycle Bin, stood in for: the folder is renamed into this profile's scratch, never
          removed, so a later plant can reuse the name and the test can still read the old bytes. */
       trashItem: (p) => {
@@ -4887,6 +4889,259 @@ async function main() {
       await planted(16, "hold-max-shown", "", async () => { const r = await probeMax(copyMain, "p16"); return !r.taken; }, "24s");
       await planted(17, "hold-shown-arg", "  askPage(win, \"shown\", HIDE_WAIT_MS).catch(() => {});", async () => { const r = await probeHide(copyMain, "p17"); return !(r.shownSrcs.length === 2 && /DESK-OF-ANA/.test(r.shownSrcs[1])); }, "24q");
       await planted(11, "hold-nostamp-shell", '  return thread.call("openProject", home, withHere());', async () => { const r = await probeQuiet(copyMain, "p11"); return !r.unchanged; }, "24n");
+    }
+  }
+
+  /* ---- 25. POINT TO THIS CATALOG'S FOLDER (the unopened tab's second act; shell/main.js studio:point-catalog, src/studio.mjs pointCheck,
+     ui/app.js point-catalog). A catalog whose folder moved away from the catalogs folder is pointed at where it is now: the page, the shell,
+     the thread and the store run together, only the folder picker answered (STUDIO_TEST_POINT). Taken only where the folder holds the same
+     catalog id; the tab, the id, the row and what the catalog's own files say (its team, its link) stay; a folder outside the catalogs
+     folder is recorded under the store's `placed`, and is still reachable after a restart, where nothing else outside the folder is. */
+  {
+    const { loadPage } = await import("./page-stand-in.mjs");
+    const L = [{ code: "en" }, { code: "pl" }];
+    const TEAM = "t-0123456789abcdef";
+    const threadOf = (M) => (verb, ...a) => typeof M[verb] === "function" ? M[verb](...a) : Promise.resolve({ verb });
+    const putProject = (dir, patch) => {
+      const f = path.join(dir, "project.json");
+      fs.writeFileSync(f, JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(f, "utf8")), patch), null, 1));
+    };
+    const withPoint = async (dir, fn) => {
+      if (dir) process.env.STUDIO_TEST_POINT = dir; else delete process.env.STUDIO_TEST_POINT;
+      try { return await fn(); } finally { delete process.env.STUDIO_TEST_POINT; }
+    };
+    /* One whole walk, over the shell, the studio module and the page source it is given; the planted copies run the same walk. */
+    const scene = async (tag, o) => {
+      const here = { main: MAIN, M: Studio, source: undefined, ...(o || {}) };
+      const base = path.join(SCRATCH, "point-" + tag), root = path.join(base, "catalogs"), away = path.join(base, "elsewhere");
+      fs.mkdirSync(root, { recursive: true }); fs.mkdirSync(away, { recursive: true });
+      const rec = {};
+      const A = await here.M.newProject(root, "Alpha catalog", L), B = await here.M.newProject(root, "Beta catalog", L);
+      const X = await here.M.newProject(away, "Other catalog", L);
+      const id = A.project.id;
+      putProject(A.dir, { sealedTeam: TEAM, linked: { from: "a-source-catalog", team: TEAM } });
+      const twin = path.join(away, "Twin of Alpha"); fs.cpSync(A.dir, twin, { recursive: true });
+      const empty = path.join(away, "Nothing here"); fs.mkdirSync(empty);
+      const broken = path.join(away, "Broken one"); fs.mkdirSync(broken); fs.writeFileSync(path.join(broken, "project.json"), "{ not json");
+      const sh = await loadShell("point-" + tag, { main: here.main, env: { STUDIO_PROJECTS: root }, thread: threadOf(here.M) });
+      try {
+        const ask = (ch, ...a) => sh.ask(ch, ...a);
+        const lang = (uiLang) => {
+          const home = loadPage({ uiLang, source: here.source, api: {
+            open: (d) => ask("studio:open", d), projects: () => ask("studio:projects"), tabs: (v) => ask("studio:tabs", v),
+            pointCatalog: (t, w) => ask("studio:point-catalog", t, w), proposals: (d) => ask("studio:proposals", d) } });
+          home.page.S.host = { tour: { offered: true }, langs: here.M.builtLangs() };
+          return home;
+        };
+        const press = async (P, act, dir) => { if (typeof P.ACTS[act] !== "function") return false; await P.ACTS[act]({ getAttribute: (k) => (k === "data-act" ? act : k === "data-dir" || k === "data-v" ? dir : null) }); await settle(); await settle(); };
+        const store = () => JSON.parse(fs.readFileSync(storeOfName("point-" + tag), "utf8"));
+        const home = lang("en"), P = home.page, main = () => home.node("#main").innerHTML;
+        P.S.projects = (await ask("studio:projects")).projects;
+        await press(P, "open", A.dir); await press(P, "open", B.dir);
+        rec.tabIds = P.S.tabs.map((t) => t.id).join();
+        rec.kept = JSON.stringify((store().tabs || {}).open && store().tabs.open.map((t) => t.id));
+        const at = P.S.tabs.findIndex((t) => t.dir === A.dir);
+        const moved = path.join(away, "Alpha moved here");
+        fs.renameSync(A.dir, moved);
+        await press(P, "to-project", A.dir);
+        rec.unopened = P.S.screen === "unopened" && /data-act="point-catalog"/.test(main()) && /data-act="pick-root"/.test(main());
+        const sentence = (re) => re.test(main().replace(/&#39;/g, "'"));
+        /* a folder with another catalog, an empty one, a broken one, one a tab already holds, and a closed picker: nothing changes */
+        const before = fs.readFileSync(storeOfName("point-" + tag));
+        await withPoint(X.dir, () => press(P, "point-catalog"));
+        rec.other = sentence(new RegExp(X.dir.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&") + " holds another catalog, Other catalog, not Alpha catalog, so nothing was changed\\."));
+        await withPoint(empty, () => press(P, "point-catalog"));
+        rec.empty = sentence(new RegExp(empty.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&") + " holds no catalog, so nothing was changed\\."));
+        await withPoint(broken, () => press(P, "point-catalog"));
+        rec.broken = sentence(new RegExp("The catalog in " + broken.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&") + " could not be read, so nothing was changed\\."));
+        P.S.tabs.push({ dir: twin, name: "Twin of Alpha", rev: 0, id });
+        await withPoint(twin, () => press(P, "point-catalog"));
+        rec.twice = sentence(/That catalog is already open in another tab\./);
+        P.S.tabs.pop();
+        await withPoint("", () => press(P, "point-catalog"));
+        rec.refusedHeld = P.S.screen === "unopened" && P.S.tabs[at].dir === A.dir && Buffer.compare(before, fs.readFileSync(storeOfName("point-" + tag))) === 0
+          && !("placed" in store()) && rec.other && rec.empty && rec.broken && rec.twice;
+        /* the same refusals in Polish */
+        const pl = lang("pl"); pl.page.S.projects = P.S.projects; pl.page.S.tabs = P.S.tabs.slice(); pl.page.S.unopened = { dir: A.dir, name: "Alpha catalog", err: null };
+        pl.page.S.screen = "unopened"; pl.page.paint();
+        await withPoint(X.dir, () => press(pl.page, "point-catalog"));
+        rec.pl = pl.node("#main").innerHTML.indexOf("jest inny katalog: Other catalog, a nie Alpha catalog, więc niczego nie zmieniono.") >= 0;
+        /* the folder holding this catalog: it opens as itself, in its own tab, with its team and link */
+        await withPoint(moved, () => press(P, "point-catalog"));
+        rec.landed = P.S.screen === "project" && !!P.S.open && P.S.open.dir === moved && P.S.open.project.id === id;
+        rec.tab = P.S.tabs.length === 2 && P.S.tabs[at] && P.S.tabs[at].dir === moved && P.S.tabs[at].id === id && P.S.tabs.every((t) => t.dir !== A.dir);
+        rec.team = !!P.S.open && P.S.open.project.sealedTeam === TEAM && !!P.S.open.project.linked && P.S.open.project.linked.from === "a-source-catalog";
+        rec.row = P.S.projects.some((p) => p.dir === moved && p.id === id) && P.S.projects.filter((p) => p.id === id).length === 1;
+        rec.placed = (store().placed || {})[id];
+        rec.listed = (await ask("studio:projects")).projects.some((p) => p.dir === moved && p.id === id);
+        rec.tabKept = JSON.stringify(((store().tabs || {}).open || []).map((t) => t.dir === moved && t.id === id));
+      } finally { sh.done(); }
+      /* a restart: a new shell on the same profile */
+      const sh2 = await loadShell("point-" + tag, { main: here.main, env: { STUDIO_PROJECTS: root }, thread: threadOf(here.M) });
+      try {
+        const moved = path.join(away, "Alpha moved here");
+        const list = (await sh2.ask("studio:projects")).projects;
+        rec.afterList = list.some((p) => p.dir === moved && p.id === id);
+        const opened = await sh2.ask("studio:open", moved);
+        rec.afterOpen = !opened.error && opened.project.id === id;
+        const stranger = await sh2.ask("studio:open", X.dir);
+        rec.confined = !!stranger.error;
+        const tabs = await sh2.ask("studio:tabs", { open: [{ dir: moved, name: "Alpha catalog", rev: 0, id }, { dir: X.dir, name: "Other catalog", rev: 0 }], on: "" });
+        rec.afterTabs = tabs.tabs.open.length === 1 && tabs.tabs.open[0].dir === moved && tabs.tabs.open[0].id === id;
+      } finally { sh2.done(); }
+      return rec;
+    };
+    const run = await scene("run");
+    check(run.tabIds.split(",").every(Boolean) && JSON.parse(run.kept).every(Boolean),
+      "25a a catalog's tab remembers the catalog's id, and the store keeps it with the tab: " + run.tabIds);
+    check(run.unopened === true,
+      "25b the tab of a catalog whose folder moved shows the unopened screen with both acts, Point to this catalog's folder and Change catalogs folder");
+    check(run.other && run.empty && run.broken && run.twice && run.refusedHeld,
+      "25c a folder holding another catalog, no catalog, one that cannot be read, or a catalog a tab already holds is refused with a sentence saying which, and nothing changes (the store's bytes, the tab, the screen): " + JSON.stringify({ other: run.other, empty: run.empty, broken: run.broken, twice: run.twice }));
+    check(run.pl === true, "25d the refusal says itself in Polish");
+    check(run.landed && run.tab && run.team && run.row,
+      "25e the folder holding this catalog opens it as itself: same id, same tab in the same place, its team and link as its files say, one row in the list: " + JSON.stringify({ landed: run.landed, tab: run.tab, team: run.team, row: run.row }));
+    check(typeof run.placed === "string" && run.listed === true && JSON.parse(run.tabKept).some(Boolean),
+      "25f a folder outside the catalogs folder is recorded under the store's placed by the catalog's id, and listed, and its tab kept with the new folder: " + JSON.stringify({ placed: run.placed, listed: run.listed, tabKept: run.tabKept }));
+    check(run.afterList && run.afterOpen && run.afterTabs,
+      "25g after a restart the catalog is listed, opens and keeps its tab: " + JSON.stringify({ list: run.afterList, open: run.afterOpen, tabs: run.afterTabs }));
+    check(run.confined === true, "25h CONTROL: after the same restart a folder outside the catalogs folder that nothing pointed at is still refused");
+
+    /* 25i: a folder inside the catalogs folder, where the catalog was only renamed, needs no record */
+    {
+      const base = path.join(SCRATCH, "point-inside"), root = path.join(base, "catalogs");
+      fs.mkdirSync(root, { recursive: true });
+      const A = await Studio.newProject(root, "Gamma catalog", L);
+      const sh = await loadShell("point-inside", { env: { STUDIO_PROJECTS: root }, thread: threadOf(Studio) });
+      try {
+        const nowhere = path.join(root, "Gamma renamed");
+        fs.renameSync(A.dir, nowhere);
+        const r = await withPoint(nowhere, () => sh.ask("studio:point-catalog", "t", { id: A.project.id, name: "Gamma catalog", others: [] }));
+        const kept = fs.existsSync(storeOfName("point-inside")) ? JSON.parse(fs.readFileSync(storeOfName("point-inside"), "utf8")) : {};
+        check(r && !r.error && r.dir === nowhere && r.placed === false && !("placed" in kept),
+          "25i a folder inside the catalogs folder is taken with no record in the store: " + JSON.stringify({ error: r && r.error, placed: kept.placed }));
+      } finally { sh.done(); }
+    }
+
+    /* The pointed-at catalog's other doors (the read of 4b08efbb: F1, F3, F4): a share is refused before anything is written, the files of a
+       placed catalog can be shown, a team's folder inside a placed catalog stops a removal, removing or closing the catalog takes its record out.
+       Shell, thread and store; only the folder picker is answered, and the system's own show and Recycle Bin are the stand-in's. */
+    const scene2 = async (tag, o) => {
+      const here = { main: MAIN, M: Studio, ...(o || {}) };
+      const base = path.join(SCRATCH, "point2-" + tag), root = path.join(base, "catalogs"), away = path.join(base, "elsewhere");
+      /* `viaLink`: the whole folder is reached through a junction (a link on Linux), so a catalog's path as the shell was given it is not its real path */
+      if (here.viaLink) {
+        const real = base + "-real";
+        fs.mkdirSync(real, { recursive: true });
+        fs.symlinkSync(real, base, process.platform === "win32" ? "junction" : "dir");
+      }
+      fs.mkdirSync(root, { recursive: true }); fs.mkdirSync(away, { recursive: true });
+      const R = await here.M.newProject(root, "Root catalog", L), P = await here.M.newProject(away, "Placed catalog", L);
+      const X = await here.M.newProject(away, "Unpointed catalog", L);
+      const idP = P.project.id;
+      fs.mkdirSync(path.join(R.dir, "team-folder"));
+      putProject(P.dir, { folder: path.join(R.dir, "team-folder") });
+      const rec = {};
+      const storeFile = storeOfName("point2-" + tag);
+      const placedNow = () => (fs.existsSync(storeFile) ? JSON.parse(fs.readFileSync(storeFile, "utf8")).placed : undefined) || {};
+      const sh = await loadShell("point2-" + tag, { main: here.main, env: { STUDIO_PROJECTS: root }, thread: threadOf(here.M) });
+      try {
+        const point = (dir, name) => withPoint(dir, () => sh.ask("studio:point-catalog", "t", { id: idP, name: name || "Placed catalog", others: [] }));
+        /* F1: a share, refused by its own sentence, nothing written */
+        const share = "\\\\server\\share\\Placed catalog";
+        const bytes = fs.existsSync(storeFile) ? fs.readFileSync(storeFile) : null;
+        const net = await point(share);
+        rec.net = !!net.error && net.said && net.said.frame === "That folder is on a network share, which Studio does not open catalogs from, so nothing was changed."
+          && Object.keys(placedNow()).length === 0 && (bytes === null ? !fs.existsSync(storeFile) || !("placed" in placedNow()) : Buffer.compare(bytes, fs.readFileSync(storeFile)) === 0);
+        const ok1 = await point(P.dir);
+        rec.pointed = !ok1.error && placedNow()[idP] === P.dir;
+        /* F3: the files of a placed catalog can be shown, the files of one nothing pointed at cannot */
+        const shown = await sh.ask("studio:show", path.join(P.dir, "draft.json"));
+        const stranger = await sh.ask("studio:show", path.join(X.dir, "draft.json"));
+        rec.show = !shown.error && (sh.revealed || []).indexOf(path.join(P.dir, "draft.json")) >= 0 && !!stranger.error && (sh.revealed || []).length === 1;
+        /* F4: a team's folder inside the placed catalog... here the placed catalog's team folder lies inside the root catalog, so removing the root catalog is refused */
+        const blocked = await sh.ask("studio:project-remove", R.dir);
+        rec.teamInside = blocked.removed === false && !!blocked.said && blocked.said.frame === "The folder the team of {OTHER} reads from is inside {NAME}, so the catalog stays where it is."
+          && blocked.said.vars.OTHER === "Placed catalog" && fs.existsSync(R.dir);
+      } finally { sh.done(); }
+      /* a restart: the files still show, with no pick made in this process */
+      const sh2 = await loadShell("point2-" + tag, { main: here.main, env: { STUDIO_PROJECTS: root }, thread: threadOf(here.M) });
+      try {
+        const shown = await sh2.ask("studio:show", path.join(P.dir, "draft.json"));
+        rec.showAfter = !shown.error && (sh2.revealed || []).length === 1;
+        /* F4, closing: a tab closed forgets nothing, whether the folder is there or gone (a drive only away); the record stays either way */
+        const keep = await sh2.ask("studio:tabs", { open: [], on: "" });
+        rec.closedKept = !keep.error && placedNow()[idP] === P.dir;
+        const aside = path.join(base, "moved-aside");
+        fs.renameSync(P.dir, aside);
+        const open = await sh2.ask("studio:tabs", { open: [{ dir: P.dir, name: "Placed catalog", rev: 0, id: idP }], on: "" });
+        rec.openKept = !open.error && placedNow()[idP] === P.dir;
+        const closed = await sh2.ask("studio:tabs", { open: [], on: "" });
+        rec.closedGone = !closed.error && placedNow()[idP] === P.dir; /* kept: a tab closed over a folder that is gone is no act that forgets the catalog */
+        fs.renameSync(aside, P.dir);
+        /* F4, removing: a placed catalog taken to the Recycle Bin takes its record with it */
+        await withPoint(P.dir, () => sh2.ask("studio:point-catalog", "t", { id: idP, name: "Placed catalog", others: [] }));
+        const had = placedNow()[idP] === P.dir;
+        putProject(P.dir, { folder: null });
+        const gone = await sh2.ask("studio:project-remove", P.dir);
+        rec.removed = had && gone.removed === true && !(idP in placedNow());
+      } finally { sh2.done(); }
+      return rec;
+    };
+    const run2 = await scene2("run");
+    check(run2.net === true, "25k a folder on a network share is refused before anything is written, by its own sentence, and the store is as it was");
+    check(run2.pointed === true && run2.show === true && run2.showAfter === true,
+      "25l the files of a placed catalog can be shown, with no other pick and after a restart, and the files of a catalog nothing pointed at cannot: " + JSON.stringify({ pointed: run2.pointed, show: run2.show, after: run2.showAfter }));
+    check(run2.teamInside === true, "25m a removal is refused where the folder a placed catalog's team reads from lies inside the catalog to be removed, naming the placed catalog");
+    /* MOVED: 25n said "closing the catalog whose folder is gone takes its record out of the store; a folder still there, or a tab still open, keeps
+       it"; a drive only away must never lose its pointing, so a closed tab and a missing folder both keep it, and only Remove to Recycle Bin (25o) takes it out. */
+    check(run2.closedKept === true && run2.openKept === true && run2.closedGone === true,
+      "25n a tab closed keeps the catalog's record whether its folder is there or gone, and so does a tab still open; only Remove to Recycle Bin takes it out (was: closing the catalog whose folder is gone took its record out): " + JSON.stringify({ kept: run2.closedKept, open: run2.openKept, gone: run2.closedGone }));
+    check(run2.removed === true, "25o a placed catalog taken to the Recycle Bin takes its record with it");
+    /* 25p: the same through a link, where the path the pick answered is not the catalog's real path (the hosted Linux run's 25l, red at 41b8c655) */
+    const run3 = await scene2("link", { viaLink: true });
+    check(run3.show === true && run3.showAfter === true,
+      "25p the files of a placed catalog can be shown, also after a restart, when its folder is reached through a link: " + JSON.stringify({ show: run3.show, after: run3.showAfter }));
+
+    /* 25j: EACH DECIDING LINE TAKEN OUT, ALONE, in a copy of the tree, turns its check red. */
+    if (PLANTS_OFF) console.log("  NOT RUN 25j, each line of the pointing taken out of a copy turns its check red (ETIUDA_PLANTS=off)");
+    else {
+      const copy = path.join(SCRATCH, "point-plant-copy");
+      for (const d of ["shell", "src", "ui", "engine/pinned", "service"]) fs.cpSync(path.join(ROOT, d), path.join(copy, d), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, "package.json"), path.join(copy, "package.json"));
+      const swap = (file, tag, to) => {
+        const f = path.join(copy, file), text = fs.readFileSync(f, "utf8");
+        const lines = text.split("\n"), hit = lines.filter((l) => l.indexOf("plant:" + tag + " ") >= 0 || l.endsWith("plant:" + tag + " */") || l.endsWith("plant:" + tag));
+        if (hit.length !== 1) return false;
+        fs.writeFileSync(f, lines.map((l) => (l === hit[0] ? to : l)).join("\n"));
+        return true;
+      };
+      const restore = (file) => fs.copyFileSync(path.join(ROOT, file), path.join(copy, file));
+      let n = 0;
+      const planted = async (file, tag, to, redIf, what, which) => {
+        let red = false, said = "";
+        try {
+          if (!swap(file, tag, to)) said = "the anchor did not match once";
+          else {
+            const M = await import(pathToFileURL(path.join(copy, "src", "studio.mjs")).href + "?p" + (++n));
+            const source = fs.readFileSync(path.join(copy, "ui", "app.js"), "utf8");
+            const r = await (which || scene)("plant" + n, { main: path.join(copy, "shell", "main.js"), M, source });
+            red = redIf(r); said = red ? "red" : "DID NOT BITE";
+          }
+        } catch (e) { said = "threw " + String(e && e.message).slice(0, 120); }
+        restore(file);
+        check(red, "25j" + n + " PLANT: " + tag + " taken out of a copy turns " + what + " red: " + said);
+      };
+      await planted("shell/main.js", "point-confined", "    throw outsideCatalog(); /* plant:point-confined */", (r) => !r.afterOpen, "25g");
+      await planted("shell/main.js", "point-store", "    /* plant:point-store */", (r) => !r.afterList, "25g");
+      await planted("src/studio.mjs", "point-id", "  if (false) { /* plant:point-id */", (r) => !(r.other && r.refusedHeld), "25c");
+      await planted("ui/app.js", "point-offered", "      + \"\" /* plant:point-offered */", (r) => !r.unopened, "25b");
+      await planted("ui/app.js", "point-refused-said", "      if (r && r.error) { paint(); return; } /* plant:point-refused-said */", (r) => !r.other, "25c");
+      await planted("shell/main.js", "point-unc", "  /* plant:point-unc */", (r) => !r.net, "25k", scene2);
+      await planted("shell/main.js", "point-show", "  for (const dir of []) { /* plant:point-show */", (r) => !r.showAfter, "25l", scene2);
+      await planted("shell/main.js", "point-team-inside", "  ;", (r) => !r.teamInside, "25m", scene2);
+      await planted("shell/main.js", "point-show-spelling", "    ;", (r) => !r.showAfter, "25p", (tag, o) => scene2(tag, Object.assign({ viaLink: true }, o)));
+      await planted("shell/main.js", "point-drop-removed", "  ; /* plant:point-drop-removed */", (r) => !r.removed, "25o", scene2);
     }
   }
 

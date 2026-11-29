@@ -1,15 +1,10 @@
-/* THE REPLY'S SHAPE ON NEW CARD (E2), in the card's window since board 1018, piece H.
+/* THE REPLY'S SHAPE ON THE NEW CARD COVER (the Studio batch of 2026-10-12, E2).
  *
  *     node tests/card-new-shape.mjs
  *
  * A card was made plain and its shape chosen in the editor afterwards. The New card cover now offers One reply,
  * Alternatives or Steps, so a lead making a card of steps says so once, at the start; the shape goes through addCard, and
  * the text typed on the cover is the first reply, written as the Replies block writes it.
- *
- * MOVED WITH BOARD 1018, PIECE H: the New card cover is the card's window in new mode, its fields the cover's own and staged
- * until Create. Every check below reads the window (#edw-card) where it read the cover (#dlg), and where a check asked S.cover it
- * asks the window's new mode (ceNew). The sentences are as they were, "the cover" now meaning the new card's window; was: the
- * same sentences, read from #dlg and S.cover "card" (ns5 to ns12, ns14, ns15).
  *
  *   ns1  addCard with Steps writes a step card whose body is the one saveCard's `replies` writes for the same text, by the
  *        pinned engine's v2Mark (a blank line kept as one break), lint clean, and the desk's own read finds one step; in a
@@ -182,10 +177,10 @@ async function main() {
     const find = h.doc.querySelector;
     function take() { h.doc.focused = this; }
     h.doc.querySelector = (sel) => { const n = find.call(h.doc, sel); if (n && n.focus !== take) { n.focus = take; n.isConnected = true; } return n; };
-    const dlg = h.node("#edw-card");
+    const dlg = h.node("#dlg");
     /* A rebuilt cover has fresh, empty fields and a fresh note, hidden as its markup says, as a real one has; what the page
-       keeps of them it puts back itself. The cover is the card's window in new mode (board 1018, piece H). */
-    dlg.querySelectorAll = () => (P.__get("ceNew")() ? ids.map((id) => Object.assign(h.node("#" + id), { id })) : []);
+       keeps of them it puts back itself. */
+    dlg.querySelectorAll = () => (P.S.cover === "card" ? ids.map((id) => Object.assign(h.node("#" + id), { id })) : []);
     Object.defineProperty(dlg, "innerHTML", { configurable: true, get() { return this._html; },
       set(v) { this._html = String(v); ids.forEach((id) => { h.node("#" + id).value = ""; });
         h.node("#newCardBlank").hidden = /id="newCardBlank" hidden/.test(this._html); } });
@@ -205,13 +200,13 @@ async function main() {
   };
   const STEPS_LINE = "Sent one after another, each when the agent is ready.", ALTS_LINE = "The agent chooses one of these to send.";
   /** The radio for a shape, as the act finds it after a repaint, and the one the keyboard is on when it presses it. */
-  const radioOf = (h, v) => h.node('#edw-card [data-act="card-new-shape"][data-v="' + v + '"]');
+  const radioOf = (h, v) => h.node('#dlg [data-act="card-new-shape"][data-v="' + v + '"]');
   const handOn = (h) => (h.doc.focused ? h.doc.focused.__sel : null);
 
   const h = page("en"), P = h.page;
   Object.assign(P.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", sel: null, err: null });
   await P.ACTS["card-new"]();
-  const c0 = h.node("#edw-card").innerHTML;
+  const c0 = h.node("#dlg").innerHTML;
   check(radios(c0).join() === "plain*,alts,steps" && /role="radiogroup" aria-label="Replies"/.test(c0)
         && /data-v="plain"[^>]*>One reply</.test(c0) && /data-v="alts"[^>]*>Alternatives</.test(c0) && /data-v="steps"[^>]*>Steps</.test(c0)
         && label(c0) === "Text" && !/newCardBlank/.test(c0) && !/The agent chooses|Sent one after another/.test(c0)
@@ -222,12 +217,11 @@ async function main() {
   /* ns6: typed first, then the shape chosen */
   h.node("#newCard").value = "Widuma typed"; h.node("#newCardCat").value = shelf; h.node("#newCardBody").value = "Sarnesk.";
   await P.ACTS["card-new-shape"](el({ "data-v": "steps" }));
-  const c1 = h.node("#edw-card").innerHTML;
+  const c1 = h.node("#dlg").innerHTML;
   const kept = [h.node("#newCard").value, h.node("#newCardCat").value, h.node("#newCardBody").value];
-  /* MOVED (board 1018, piece H): the tab keeps the window, whose new mode stages the shape. Was: coverKept()'s coverKind. */
-  const keptByTab = (() => { P.__get("ceStageTyped")(); const w = P.__get("ceNew")(); return w && { kind: "card", coverKind: w.staged.shape }; })();
+  const keptByTab = P.__get("coverKept")();
   await P.ACTS["card-new-shape"](el({ "data-v": "alts" }));
-  const c2 = h.node("#edw-card").innerHTML;
+  const c2 = h.node("#dlg").innerHTML;
   check(radios(c1).join() === "plain,alts,steps*" && label(c1) === "First step" && shapeLine(c1) === STEPS_LINE
         && radios(c2).join() === "plain,alts*,steps" && label(c2) === "First alternative" && shapeLine(c2) === ALTS_LINE
         && JSON.stringify(kept) === JSON.stringify(["Widuma typed", shelf, "Sarnesk."])
@@ -245,7 +239,7 @@ async function main() {
   await P.ACTS["card-new-shape"](el({ "data-v": "steps" }));            /* painted again over the blank line typed */
   said.push(!h.node("#newCardBlank").hidden, typeIn("Line one.\nLine two."), typeIn("Line one.\n \nLine two."));
   await P.ACTS["card-new-shape"](el({ "data-v": "plain" }));
-  const c3 = h.node("#edw-card").innerHTML;
+  const c3 = h.node("#dlg").innerHTML;
   check(note.test(c2) && said.join() === "true,true,false,true" && !/newCardBlank/.test(c3) && label(c3) === "Text",
     "ns7 with a shape set a blank line typed in the text is said under it in the Replies block's words, still after the"
     + " shape is changed, and with One reply there is no such line: " + JSON.stringify(said));
@@ -266,7 +260,7 @@ async function main() {
   const hf = page("en", { first: true }), PF = hf.page;
   Object.assign(PF.S, { open: await wire(S.openProject(bareMade.dir)), screen: "project", section: "cards", lang: "en", sel: null, err: null });
   await PF.ACTS["card-new"]();
-  const f0 = hf.node("#edw-card").innerHTML;
+  const f0 = hf.node("#dlg").innerHTML;
   await PF.ACTS["card-new-shape"](el({ "data-v": "steps" }));
   hf.node("#newCard").value = "Widuma first"; hf.node("#newCardCatName").value = "Widuma shelf"; hf.node("#newCardBody").value = "Raz.";
   calls.length = 0;
@@ -297,11 +291,11 @@ async function main() {
         && madeCard && madeCard.bodyShape === "steps" && madeCard.body.en === "[step]\nPierwszy.\nNadal pierwszy."
         && JSON.stringify(askedPlain) === JSON.stringify([[shelf, "Widuma made plain", "Plain."]])
         && plainCard && sansId(plainCard) === JSON.stringify({ shelf, title: { en: "Widuma made plain" }, bodyShape: "plain", body: { en: "Plain." } })
-        && !P.__get("ceNew")() && madeId && madeId !== P.S.sel
+        && P.S.cover === null && madeId && madeId !== P.S.sel
         && /id="newCardCatName"/.test(f0) && !/id="newCardCat"/.test(f0) && !!firstShelf
         && JSON.stringify(askedFirst) === JSON.stringify([[firstShelf.id, "Widuma first", "Raz.", "steps"]])
         && firstCard && firstCard.shelf === firstShelf.id && firstCard.bodyShape === "steps" && JSON.stringify(firstCard.body) === JSON.stringify({ en: "[step]\nRaz." })
-        && !PF.__get("ceNew")()
+        && PF.S.cover === null
         && JSON.stringify(askedAlts) === JSON.stringify([[shelf, "Widuma alts", "Sarnesk kelbun.", "alts"]])
         && altsCard && altsCard.bodyShape === "alts" && !!(altsCard.body && altsCard.body.en && altsCard.body.en.startsWith("[alt]\n"))
         && !!nexanShelf
@@ -388,9 +382,9 @@ async function main() {
   /* ns9: the cover opens at One reply whatever was chosen last */
   await P.ACTS["card-new"]();
   await P.ACTS["card-new-shape"](el({ "data-v": "alts" }));
-  await P.ACTS["ce-cancel"]();   /* the cover left (moved, board 1018 H: was P.S.cover = null) */
+  P.S.cover = null;
   await P.ACTS["card-new"]();
-  const c4 = h.node("#edw-card").innerHTML;
+  const c4 = h.node("#dlg").innerHTML;
   check(radios(c4).join() === "plain*,alts,steps" && label(c4) === "Text" && shapeLine(c4) === null,
     "ns9 the cover opens at One reply again after Alternatives was chosen and the cover left: " + JSON.stringify(radios(c4)));
 
@@ -398,11 +392,11 @@ async function main() {
   const hp = page("pl"), PP = hp.page;
   Object.assign(PP.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", sel: null, err: null });
   await PP.ACTS["card-new"]();
-  const p0 = hp.node("#edw-card").innerHTML;
+  const p0 = hp.node("#dlg").innerHTML;
   await PP.ACTS["card-new-shape"](el({ "data-v": "steps" }));
-  const p1 = hp.node("#edw-card").innerHTML;
+  const p1 = hp.node("#dlg").innerHTML;
   await PP.ACTS["card-new-shape"](el({ "data-v": "alts" }));
-  const p2 = hp.node("#edw-card").innerHTML;
+  const p2 = hp.node("#dlg").innerHTML;
   /* `>Replies<` is the row's visible label, which a screen reader's aria-label does not stand in for */
   const english = /One reply|Alternatives|>Steps<|>Replies<|First step|First alternative|Sent one after|The agent chooses|A blank line|aria-label="Replies"/;
   const rowLabel = (html) => (/<span class="k">([^<]*)<\/span><div class="row2">/.exec(html) || [])[1] || null;
@@ -423,7 +417,7 @@ async function main() {
     hands.push(handOn(h));
   }
   const handKept = [h.node("#newCard").value, h.node("#newCardBody").value];
-  check(hands.every((x, i) => x === '#edw-card [data-act="card-new-shape"][data-v="' + ["steps", "alts", "plain"][i] + '"]')
+  check(hands.every((x, i) => x === '#dlg [data-act="card-new-shape"][data-v="' + ["steps", "alts", "plain"][i] + '"]')
         && JSON.stringify(handKept) === JSON.stringify(["Widuma hand", "Raz."]),
     "ns11 choosing a shape puts the hand back on the shape chosen, not in the card's title: " + JSON.stringify(hands));
 
@@ -441,22 +435,21 @@ async function main() {
   ht.node("#newCard").value = "Widuma away"; ht.node("#newCardCat").value = shelf; ht.node("#newCardBody").value = "Najpierw to.\n\nPotem to.";
   await PT.ACTS["card-new-shape"](el({ "data-v": "steps" }));
   await toTab(plMade.dir);
-  /* MOVED (board 1018, piece H): away, the tab shows no card window. Was: no cover and an empty #dlg. */
-  const away = { on: path.basename(PT.S.open.dir), cover: PT.__get("ceNew")() ? "card" : null, painted: ht.node("#eds").hidden ? "" : "shown" };
+  const away = { on: path.basename(PT.S.open.dir), cover: PT.S.cover, painted: ht.node("#dlg").innerHTML };
   /* the other tab has a New card cover of its own, at Alternatives, so the shape coming back is the tab's and not the last chosen */
   await PT.ACTS["card-new"]();
   ht.node("#newCard").value = "Widuma tam"; ht.node("#newCardCat").value = plShelf; ht.node("#newCardBody").value = "Tak.";
   await PT.ACTS["card-new-shape"](el({ "data-v": "alts" }));
   await toTab(dir);
-  const t1 = ht.node("#edw-card").innerHTML;
-  const backAt = { on: path.basename(PT.S.open.dir), cover: PT.__get("ceNew")() ? "card" : null, radios: radios(t1).join(), label: label(t1), line: shapeLine(t1),
+  const t1 = ht.node("#dlg").innerHTML;
+  const backAt = { on: path.basename(PT.S.open.dir), cover: PT.S.cover, radios: radios(t1).join(), label: label(t1), line: shapeLine(t1),
     typed: [ht.node("#newCard").value, ht.node("#newCardCat").value, ht.node("#newCardBody").value], blank: /id="newCardBlank"/.test(t1) && !ht.node("#newCardBlank").hidden };
   calls.length = 0;
   await PT.ACTS["do-card-new"]();
   const askedBack = calls.slice(), backCard = PT.S.sel ? cardOnDisk(dir, PT.S.sel) : null;
   await toTab(plMade.dir);
-  const t2 = ht.node("#edw-card").innerHTML;
-  const there = { cover: PT.__get("ceNew")() ? "card" : null, radios: radios(t2).join(), label: label(t2), typed: [ht.node("#newCard").value, ht.node("#newCardBody").value] };
+  const t2 = ht.node("#dlg").innerHTML;
+  const there = { cover: PT.S.cover, radios: radios(t2).join(), label: label(t2), typed: [ht.node("#newCard").value, ht.node("#newCardBody").value] };
   check(away.on === "Kroki" && away.cover === null && away.painted === ""
         && backAt.on === path.basename(dir) && backAt.cover === "card" && backAt.radios === "plain,alts,steps*"
         && backAt.label === "First step" && backAt.line === STEPS_LINE && backAt.blank

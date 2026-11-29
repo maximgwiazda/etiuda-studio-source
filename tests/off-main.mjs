@@ -352,8 +352,7 @@ async function main(argv) {
       const second = rows()[4];
       second.click();
       await new Promise(r => setTimeout(r, 300));
-      /* the editor is the card's window since board 1018, H; its title is the window's head (was: #cardEditor h3) */
-      const title = (document.querySelector("#edw-card .ce-name") || {}).textContent || "";
+      const title = (document.querySelector("#cardEditor h3") || {}).textContent || "";
       return { same: document.querySelector("#main table") === table, tables: window.__tables,
                sel: rows().filter(r => r.classList.contains("sel")).map(r => r.getAttribute("data-id")),
                want: second.getAttribute("data-id"),

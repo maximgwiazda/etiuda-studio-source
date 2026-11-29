@@ -277,6 +277,33 @@ function projectsRoot() {
   catch { return path.join(os.homedir(), "Etiuda Studio"); }
 }
 
+/* A CATALOG WHOSE FOLDER MOVED OUT OF THE CATALOGS FOLDER. The store's `placed` is a flat map from a catalog's id to the one folder the lead
+   pointed Studio at ("Point to this catalog's folder", studio:point-catalog), kept only for a folder that is not directly under the catalogs
+   folder; one that is needs nothing, the listing finds it. It is the single record a catalog outside the folder has, so everything that lists
+   or confines catalogs asks it: projectDir takes exactly these folders and no other outside the root, the list and the teams' reader read them
+   beside the folder's own, and a tab kept for one opens at the next launch. The page never writes it: only the verb does, from a folder a
+   picker answered and the id that folder itself holds. */
+function placedMap() {
+  const p = readStore().placed;
+  return p && typeof p === "object" && !Array.isArray(p) ? p : {};
+}
+function placedDirs() {
+  return Object.values(placedMap()).filter((d) => typeof d === "string" && path.isAbsolute(d)).map((d) => path.resolve(d));
+}
+/** Takes out of the store's `placed` every record whose folder `gone` names; one read, one write. A store a newer Studio wrote stays as it is. */
+function placedDrop(gone) {
+  const was = placedMap(), kept = {};
+  for (const id of Object.keys(was)) if (!(typeof was[id] === "string" && gone(path.resolve(was[id])))) kept[id] = was[id];
+  if (Object.keys(kept).length === Object.keys(was).length) return;
+  const s = readStore();
+  if (Object.keys(kept).length) s.placed = kept; else delete s.placed;
+  writeStore(s);
+}
+/** What a listing is given beside the folder: where the user data is and the catalogs pointed at. */
+function listOpts() {
+  return { userData: app.getPath("userData"), placed: placedDirs() };
+}
+
 /* ONE STUDIO HOLDS THE PROJECTS FOLDER AT A TIME (src/root-hold.cjs; Max, 2026-11-22 21:14, by Claude alpha: two Studios working in
    one shared projects folder is retired). The hold is taken the first time anything asks for the folder, kept fresh while this
    Studio runs and let go at quit. Where another live Studio has it, this one opens nothing from the folder: the list, a new
@@ -455,6 +482,13 @@ function projectDir(dir) {
   holdCheck(root);
   if (uncBarred(named, root)) throw outsideCatalog();
   const home = path.isAbsolute(named) ? path.resolve(named) : path.resolve(root, named);
+  /* A CATALOG THE LEAD POINTED AT, outside the catalogs folder: exactly the folders the store's `placed` names, and the same refusal of a link. */
+  if (!pathsSame(path.dirname(home), root) && placedDirs().some((d) => pathsSame(d, home))) {
+    let pst = null;
+    try { pst = fs.lstatSync(home); } catch { pst = null; }
+    if (pst && pst.isSymbolicLink()) throw outsideCatalog();
+    return home; /* plant:point-confined */
+  }
   if (uncBarred(home, root) || !pathsSame(path.dirname(home), root)) throw outsideCatalog(); /* plant:txic-uncroot */
   let st = null;
   try { st = fs.lstatSync(home); } catch { st = null; }
@@ -550,6 +584,18 @@ function listedPlaces() {
     if (!pathsSame(path.dirname(real), realOf(root))) continue;
     places.push(real);
     const folder = storedTeamFolder(child);
+    if (folder) places.push(folder);
+  }
+  /* A CATALOG THE LEAD POINTED AT is listed too (placedMap), its team folder with it; a link is not followed, as in the folder's own. */
+  for (const dir of placedDirs()) { /* plant:point-show */
+    let st = null;
+    try { st = fs.lstatSync(dir); } catch { continue; }
+    if (!st.isDirectory() || st.isSymbolicLink()) continue;
+    places.push(realOf(dir));
+    /* AND AS THE PICK ANSWERED IT: staysIn compares the places by text first, and a catalog reached through a junction or a link is not at its real path
+       (the folder's own catalogs are put on one form by rootRealSpelling, which a catalog elsewhere does not fall under). */
+    places.push(path.resolve(dir)); /* plant:point-show-spelling */
+    const folder = storedTeamFolder(dir);
     if (folder) places.push(folder);
   }
   return places;
@@ -1045,7 +1091,7 @@ const CLOSED_STOPPED = new Set([
   /* The signing key made, set aside, removed or restored: no project, but only project work signs with it. */
   "studio:key-aside", "studio:key-make", "studio:key-remove", "studio:key-restore-pick", "studio:key-restore",
   /* The library's folder and its tabs. */
-  "studio:tabs", "studio:teams", "studio:team-end", "studio:pick-root",
+  "studio:tabs", "studio:teams", "studio:team-end", "studio:pick-root", "studio:point-catalog",
   "studio:open", "studio:new", "studio:discard-untouched", "studio:row-facts", "studio:project-remove", "studio:reveal", "studio:show",
   /* Importing. */
   "studio:import-pick", "studio:bring-pick", "studio:import-dropped", "studio:import-paste", "studio:import-plan", "studio:import-land",
@@ -2100,7 +2146,7 @@ function confinedTabs(kept) {
   for (const t of raw.open) {
     const home = t && typeof t.dir === "string" ? projectPlace(t.dir) : null;
     if (!home) continue;
-    open.push({ dir: home, name: t.name, rev: t.rev });
+    open.push(Object.assign({ dir: home, name: t.name, rev: t.rev }, typeof t.id === "string" && t.id ? { id: t.id } : {}));
   }
   const onHome = typeof raw.on === "string" ? projectPlace(raw.on) : null;
   const on = onHome && open.some((t) => pathsSame(t.dir, onHome)) ? onHome : "";
@@ -2108,7 +2154,12 @@ function confinedTabs(kept) {
 }
 answer("studio:tabs", async (e, v) => {
   const tabs = confinedTabs((await studio()).keptTabs(v));
-  const s = readStore(); s.tabs = tabs; writeStore(s);
+  const s = readStore(); s.tabs = tabs;
+  /* THE STORE'S `placed` IS NEVER TOUCHED HERE. A tab closed, or a folder that is not there (a drive only away included), keeps the pointing: with the
+     record gone the catalog would leave the Library and no tab would be left to point from, which strands it again, the very thing pointing
+     exists to prevent. A record goes only by an explicit act that forgets the catalog: Remove to Recycle Bin (placedDrop). "Close catalog" only closes
+     the tab and forgets nothing, so a stale record stays, harmless. */
+  writeStore(s);
   return ok({ tabs });
 });
 
@@ -2302,6 +2353,9 @@ function resetStudioUserData(userDataDir) {
       if (typeof storeToRewrite.root === "string" && storeToRewrite.root) {
         kept.root = storeToRewrite.root;
       }
+      /* The catalogs pointed at outside the catalogs folder stay reachable, as the folder itself does. */
+      const pl = storeToRewrite.placed;
+      if (pl && typeof pl === "object" && !Array.isArray(pl)) kept.placed = pl;
       /* Where the signing key's backup copy is, a date and a folder and no key, so the row and the disc still find it. */
       const kb = storeToRewrite.keyBackup;
       if (kb && typeof kb === "object" && !Array.isArray(kb) && typeof kb.keyId === "string") kept.keyBackup = kb;
@@ -2432,7 +2486,7 @@ answer("studio:maintenance", async () => guard(async () => {
   try {
     libPresent = fs.existsSync(root);
     if (libPresent) {
-      const p = await thread.call("listProjects", root, { userData: app.getPath("userData") });
+      const p = await thread.call("listProjects", root, listOpts());
       catCount = (p && Array.isArray(p.projects) ? p.projects.length : 0);
     }
   } catch {}
@@ -2632,12 +2686,12 @@ async function seedSampleOnce() {
 answer("studio:projects", async () => guard(async () => {
   holdCheck(projectsRoot(), true);
   await seedSampleOnce();
-  return thread.call("listProjects", projectsRoot(), { userData: app.getPath("userData") });
+  return thread.call("listProjects", projectsRoot(), listOpts());
 }));
 
 answer("studio:teams", async () => guard(async () => {
   return thread.call("readAllTeams", withHere({
-    projectsRoot: projectsRoot(),
+    projectsRoot: projectsRoot(), placed: placedDirs(),
     keyFile: await keyFileNow(),
     passphrase: await keySecret("open"),
     teamKeys: (await teamsNow()).teamKeys
@@ -2664,7 +2718,46 @@ answer("studio:pick-root", async (e, title) => guard(async () => {
   const to = S.rootFor(chosen);
   holdCheck(to.root, true); /* a folder another Studio has is not chosen: the old one stays */
   const s = readStore(); s.root = to.root; writeStore(s);
-  return Object.assign(await thread.call("listProjects", to.root, { userData: app.getPath("userData") }), { open: to.open });
+  return Object.assign(await thread.call("listProjects", to.root, listOpts()), { open: to.open });
+}));
+
+/* POINT TO THIS CATALOG'S FOLDER (the unopened tab's second act, beside the one above). The page names the catalog by what its tab remembers, the
+   id and the name, and never a path; the folder is the picker's (STUDIO_TEST_POINT answers it for a gate), and it is taken only if it holds
+   a catalog with that id (src/studio.mjs pointCheck, which refuses in the copywriter's words and changes nothing). A folder directly under
+   the catalogs folder needs no record, the listing finds it, and drops a record an earlier pointing left; any other is written under the
+   store's `placed`, the id its key, in one read and one write with nothing between, so another write to the store is never put back. A store a
+   newer Studio wrote is not written over: writeStore says so and nothing is changed. Other tabs already at that folder are the page's to
+   refuse (it names them in `others`, and a catalog open twice would be two tabs on one folder). */
+const POINT_OPEN_TWICE = "That catalog is already open in another tab.";
+const POINT_NOT_WRITTEN = "Studio's settings file comes from a newer Studio, which this one cannot write over, so nothing was changed.";
+const POINT_NETWORK = "That folder is on a network share, which Studio does not open catalogs from, so nothing was changed.";
+answer("studio:point-catalog", async (e, title, want) => guard(async () => {
+  const w = want && typeof want === "object" ? want : {};
+  const id = String(w.id == null ? "" : w.id), name = String(w.name == null ? "" : w.name);
+  const others = Array.isArray(w.others) ? w.others.map((d) => String(d == null ? "" : d)) : [];
+  let picked = testOnly("STUDIO_TEST_POINT");
+  if (!picked) {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const r = await pick("open", win, { title: String(title || ""), properties: ["openDirectory"] });
+    if (r.canceled || !r.filePaths.length) return { dir: null };
+    picked = r.filePaths[0];
+  }
+  /* A SHARE IS REFUSED HERE, BEFORE ANYTHING IS READ OR WRITTEN: projectDir bars a network name while the catalogs folder is a local one, so a
+     folder recorded in `placed` would be a row that never opens and a tab dropped at the next launch. */
+  if (uncBarred(String(picked), path.resolve(projectsRoot()))) throw (await refusal()).refuse(POINT_NETWORK); /* plant:point-unc */
+  const found = await thread.call("pointCheck", picked, { id, name });
+  const home = path.resolve(found.dir);
+  if (others.some((d) => d && pathsSame(path.resolve(d), home))) throw (await refusal()).refuse(POINT_OPEN_TWICE);
+  const s = readStore();
+  const kept = Object.assign({}, placedMap());
+  const inside = pathsSame(path.dirname(home), path.resolve(projectsRoot()));
+  if (inside) delete kept[found.id]; else kept[found.id] = home;
+  if (JSON.stringify(kept) !== JSON.stringify(placedMap())) {
+    if (Object.keys(kept).length) s.placed = kept; else delete s.placed;
+    if (writeStore(s) === false) throw (await refusal()).refuse(POINT_NOT_WRITTEN); /* plant:point-store */
+  }
+  chosen.keep("point", home); /* the folder is a pick like any other, so "Show in folder" reaches its files (mayShow) */
+  return { dir: home, id: found.id, name: found.name, rev: found.rev, placed: !inside };
 }));
 
 answer("studio:open", async (e, dir) => guard(async () => {
@@ -3451,7 +3544,7 @@ async function keysAndRemovals() {
 /* The project of this Studio that publishes through team `team`: by the team it is sealed to, or by its folder. */
 async function projectOfTeam(team, folder) {
   let list = [];
-  try { const l = await thread.call("listProjects", projectsRoot(), { userData: app.getPath("userData") }); list = l && Array.isArray(l.projects) ? l.projects : []; }
+  try { const l = await thread.call("listProjects", projectsRoot(), listOpts()); list = l && Array.isArray(l.projects) ? l.projects : []; }
   catch { list = []; }
   const hit = list.find((p) => p && p.dir && (p.sealedTeam === team || (p.folder && folder && pathsSame(p.folder, folder))));
   return hit ? hit.dir : "";
@@ -4110,7 +4203,7 @@ async function relayLapses() {
     /* The relay refused the key that signed the grant. Said until a grant it accepts is in place. A taken place stays taken. */
     else if (t.revoked) s = { step: t.revokedNone ? "revoked-none" : "revoked", until: null, readOnly: null, swept: null }; /* plant:rr-shell-revoked */
     if (!s) continue;
-    if (!projects.length) { try { const l = await thread.call("listProjects", projectsRoot(), { userData: app.getPath("userData") }); projects = l && Array.isArray(l.projects) ? l.projects : []; } catch { projects = []; } }
+    if (!projects.length) { try { const l = await thread.call("listProjects", projectsRoot(), listOpts()); projects = l && Array.isArray(l.projects) ? l.projects : []; } catch { projects = []; } }
     const names = projects.filter((p) => p && p.folder && pathsSame(p.folder, t.folder)).map((p) => String(p.name || ""));
     const row = { team: t.team, names, step: s.step, until: dayOf(s.until), readOnly: dayOf(s.readOnly), swept: dayOf(s.swept) };
     if (s.first === true) row.first = true;
@@ -4297,7 +4390,7 @@ async function teamCatalogsOf(folder, ownId) {
   try { const r = await (await teamLib()).readTeam(folder); ids = r.team && Array.isArray(r.team.catalogs) ? r.team.catalogs.map(String) : []; } catch { ids = []; }
   ids = ids.filter((id) => id && id !== String(ownId || ""));
   let rows = [];
-  try { const l = await thread.call("listProjects", projectsRoot(), { userData: app.getPath("userData") }); rows = l && Array.isArray(l.projects) ? l.projects : []; } catch { rows = []; }
+  try { const l = await thread.call("listProjects", projectsRoot(), listOpts()); rows = l && Array.isArray(l.projects) ? l.projects : []; } catch { rows = []; }
   const team = ids.map((id) => { const p = rows.find((r) => r && r.id === id); return p ? { id, title: String(p.name || ""), rev: p.rev, dir: p.dir } : { id }; });
   const library = rows.filter((r) => r && r.id && String(r.id) !== String(ownId || "") && ids.indexOf(String(r.id)) < 0)
     .map((r) => ({ id: String(r.id), title: String(r.name || ""), dir: r.dir }));
@@ -4696,7 +4789,7 @@ answer("studio:team-leave", async (e, dir, teamId, catalog) => guard(async () =>
     const place = await teamPlaceFor(named, LEAVE_SAID);
     const K = await teamStore(), at = await teamsAt();
     const r = await thread.call("leaveTeam", project || null, withHere({ key: place.keyFile, passphrase: await keySecret(), teamId: named, catalog: cat,
-      folder: place.folder, work: place.work, relay: place.relay, root: projectsRoot(), teamKeys: (await teamsNow()).teamKeys }));
+      folder: place.folder, work: place.work, relay: place.relay, root: projectsRoot(), placed: placedDirs(), teamKeys: (await teamsNow()).teamKeys }));
     /* The kept copy never lists a catalog the share no longer does, so the next choose's `elsewhere` does not find it (Argon's 6). */
     K.chooseSealed(at, named, true, place.folder, r.written); /* plant:leave-keep-file */
     if (place.relay) relaySync();
@@ -4742,13 +4835,13 @@ answer("studio:team-move-catalog", async (e, dir, toTeam) => guard(async () => {
     const out = await teamPlaceFor(from, LEAVE_SAID), into = await teamPlaceFor(to, CHOOSE_SAID);
     const secret = await keySecret(), teamKeys = (await teamsNow()).teamKeys;
     const left = await thread.call("leaveTeam", project, withHere({ key: out.keyFile, passphrase: secret, teamId: from, folder: out.folder,
-      work: out.work, relay: out.relay, root: projectsRoot(), moving: mv || { from, to }, teamKeys }));
+      work: out.work, relay: out.relay, root: projectsRoot(), placed: placedDirs(), moving: mv || { from, to }, teamKeys }));
     K.chooseSealed(at, from, true, out.folder, left.written);
     if (!(await teamWriteSettled(from, !!out.relay))) throw R.refuse(MOVE_UNSETTLED); /* plant:move-settled */
     const still = projectRecord(project);
     if (still && still.sealedTeam === to) { /* plant:move-back-free */
       const freed = await thread.call("leaveTeam", project, withHere({ key: into.keyFile, passphrase: secret, teamId: to, folder: into.folder,
-        work: into.work, relay: into.relay, root: projectsRoot(), moving: mv || { from, to }, teamKeys }));
+        work: into.work, relay: into.relay, root: projectsRoot(), placed: placedDirs(), moving: mv || { from, to }, teamKeys }));
       K.chooseSealed(at, to, true, into.folder, freed.written);
     }
     const r = await thread.call("chooseTeam", project, withHere({ key: into.keyFile, passphrase: secret, teamId: to, folder: into.folder,
@@ -4963,7 +5056,7 @@ async function runHandover(dir, why) {
 
   /* Step (iii) */
   const r = await thread.call("handoverTeam", project, {
-    userData: app.getPath("userData"), projectsRoot: projectsRoot(),
+    userData: app.getPath("userData"), projectsRoot: projectsRoot(), placed: placedDirs(),
     folder: facts.folder,
     oldKey: oldKey.file,
     oldPassphrase: oldKey.secret,
@@ -5082,7 +5175,7 @@ async function resumeHandover(o) {
          a write made without the hold outranks a handover waiting until the window is shown (Claudius, 2026-11-22 23:50). */
       if (holdBlocks(projectsRoot())) { resumeOwed = true; return; } /* plant:hold-resume */
       const r = await thread.call("handoverTeam", ho.projectDir || ho.folder, {
-        userData: app.getPath("userData"), projectsRoot: projectsRoot(),
+        userData: app.getPath("userData"), projectsRoot: projectsRoot(), placed: placedDirs(),
         folder: ho.folder,
         oldKey: ho.oldKeyFile,
         oldPassphrase: oldKey.secret,
@@ -5271,6 +5364,52 @@ function serviceStateAt() { return path.join(app.getPath("userData"), "licence-s
    moved out at the first read. */
 const TOKEN_FILE = "signin-token.json";
 function tokenAt() { return path.join(app.getPath("userData"), TOKEN_FILE); }
+/* THE ACCOUNT'S PICTURE (src/licence-client.mjs, THE ACCOUNT'S PICTURE AND NAME): its bytes kept in account-picture.json for the
+   account they came with (signinPerson, the hash the state keeps beside the name), handed to the page as a data: address in licenceNow
+   while that account is signed in, and forgotten at a sign-out. Like the token's, the file is on neither keep list, so Reset takes it and
+   the next sign-in, or Google's next renewal, brings it back. A file that does not read as one is none. */
+const PICTURE_FILE = "account-picture.json";
+/* How long a sign-in's answer to the page waits for its picture once the browser has landed; a slower one is kept when it comes and
+   drawn at the next answer. */
+const PICTURE_WAIT_MS = 8000;
+function pictureAt() { return path.join(app.getPath("userData"), PICTURE_FILE); }
+function pictureRead() {
+  let d = null;
+  try { d = JSON.parse(fs.readFileSync(pictureAt(), "utf8")); } catch { d = null; }
+  const ok = !!d && d.format === 1 && /^[0-9a-f]{32}$/.test(String(d.person)) && typeof d.provider === "string" && typeof d.source === "string"
+    && typeof d.url === "string" && /^data:image\/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+\/]+=*$/.test(d.url) && d.url.length <= 2 * 262144;
+  return ok ? { person: d.person, provider: d.provider, source: d.source, url: d.url } : null;
+}
+function pictureKeep(kept) {
+  if (!kept) { fs.rmSync(pictureAt(), { force: true }); return; } /* plant:st-picture-forget */
+  writeWhole(pictureAt(), JSON.stringify(Object.assign({ format: 1 }, kept)) + "\n");
+}
+/** The signed-in account's picture as a data: address, "" where none is kept for it. */
+function pictureNow(st) {
+  const k = pictureRead(), s = st || {};
+  return k && (s.by === "signin" || s.by === "admin") && k.person === s.signinPerson && k.provider === s.provider ? k.url : ""; /* plant:st-picture-who */
+}
+/** What `ask()` (a sign-in's picture(), or a renewal's fetch) answers, kept for `account` while that account is still the one signed in:
+ *  an image kept, Microsoft's no-photo forgotten, anything else leaving what is kept. True where what is kept changed. Never rejects. */
+async function pictureTake(provider, account, ask) {
+  try {
+    const got = await ask();
+    const st = readServiceState();
+    if (!got || !account || st.signinPerson !== account.person || st.provider !== provider) return false;
+    if (got.none === true) { const had = !!pictureRead(); pictureKeep(null); return had; }
+    if (typeof got.url !== "string") return false;
+    pictureKeep({ person: account.person, provider: String(provider), source: String(got.source || ""), url: got.url });
+    return true;
+  } catch { return false; }
+}
+/** After a renewal: Google's picture fetched where the refreshed token names an address other than the one kept for this account. */
+async function accountRenewed(provider, account) {
+  if (provider !== "google" || !account || !account.picture) return false;
+  const k = pictureRead();
+  if (k && k.person === account.person && k.source === account.picture) return false; /* plant:st-picture-new-only */
+  const C = await licenceClient(), io = await signInIo();
+  return pictureTake(provider, account, () => C.pictureFetch(io, "google", account.picture));
+}
 /* A STATE FILE THAT DOES NOT PARSE IS NO FILE (the test architect's D3; tests/licence-studio.mjs lsx3): here, and in seatedNow below, it reads as
    absent, so the gate and the cover say what they say of a Studio nobody signed in to, which asks for a sign-in and keeps every draft, and never
    throw. Only a file another program holds (EPERM, EACCES, EBUSY) is a file that is there but unreadable, and keeps the last certificate verified. */
@@ -5543,6 +5682,9 @@ async function licenceNow() {
     /* Sign-in (board 980): the providers offered, by name alone, the one signed in with, and whether a renewal needs the lead. */
     ...(await signInOffer()),
     provider: (st.by === "signin" || st.by === "admin") && typeof st.provider === "string" ? st.provider : null,
+    /* The account signed in, for this computer's own drawing of it: its full name, and its picture as a data: address ("" where none). */
+    accountName: (st.by === "signin" || st.by === "admin") && typeof st.signinName === "string" ? st.signinName : "", /* plant:st-account-name-handed */
+    picture: pictureNow(st),
     signinAsk: st.signinAsk === true,
     /* An administrator of a licence whose seats follow Entra, signed in with no seat (decision 49): the provider and the licence's
        card as licence/admin last answered it. */
@@ -5638,7 +5780,7 @@ async function licenceAct(way, act, sealed, provider) {
     for (const k of SIGNED_IN_STATE.concat(["keySealed", "keyUnread", "licenceRef"])) delete next[k];
     Object.assign(next, { by: "admin", lead: open.public, checked: now, tried: now, provider: String(provider || ""), adminCard: a.card });
     if (keep && keep.refreshSealed) next.refreshSealed = keep.refreshSealed;
-    writeServiceState(next);
+    writeServiceState(C.accountKept(next, keep && keep.account)); /* plant:st-account-kept-admin */
     return Object.assign(await licenceNow(), { took: { admin: "kept" } });
   }
   const got = await C.take(a, await licenceCtx(open.public, now));
@@ -5670,6 +5812,8 @@ async function licenceAct(way, act, sealed, provider) {
   delete next.signinNoRole;
   delete next.signinBuy;
   delete next.signinManaged;
+  delete next.signinName;
+  delete next.signinPerson;
   delete next.signinNoLicence;
   if (way === "signin") {
     next.provider = String(provider || "");
@@ -5682,6 +5826,8 @@ async function licenceAct(way, act, sealed, provider) {
        token, so the next sign-in and every renewal start on the managed path; cleared at sign-out (SIGNED_IN_STATE). */
     if (keep && keep.access === true) next.signinAccess = true;
     Object.assign(next, C.keepWho({}, a));
+    /* The account's full name and the hash standing for it, for this computer's own drawing of it (THE ACCOUNT'S PICTURE). */
+    if (keep && keep.account) Object.assign(next, C.accountKept({}, keep.account)); /* plant:st-account-kept-lead */
   }
   writeServiceState(next);
   /* A grant kept goes to every team on the relay at once (src/relay.mjs owesGrant), so a bought trial's team works on. */
@@ -5800,6 +5946,7 @@ async function signInIo(sender) {
     openPage: (url) => { signInLinkTo(sender, url); return openSignInPage(url); },
     tokenAsk: wire.identityRequest,
     ask: wire.licenceRequest,
+    picture: wire.identityPicture,
     seal: (token) => C.sealRefresh(vault, token),
     unseal: (sealed) => String(vault.open(Buffer.from(String(sealed), "base64"))),
     /* The member key's public half, where this Studio has one, named for its seat's certificate on a licence that follows Entra. */
@@ -5838,17 +5985,31 @@ answer("studio:licence-signin", async (e, id) => guard(async () => {
   const same = managedHere() ? { who: heldWho, code: held && !heldWho && typeof st0.signinCode === "string" ? st0.signinCode : "" } : undefined;
   /* The service's earlier "access-token" for this sign-in, which puts it on the managed path (src/licence-client.mjs managedScope). */
   const remembered = st0.by === "signin" && st0.signinAccess === true;
+  /* Microsoft refused this computer's sign-in for the picture's scope within PICTURE_OFF_MS: asked without it (signInFlow askPicture). */
+  io.pictureOff = Number.isSafeInteger(st0.pictureOff) && st0.pictureOff > 0 && Date.now() - st0.pictureOff < C.PICTURE_OFF_MS; /* plant:st-picture-off-read */
   /* The browser's landing page, held at the loopback until the sign-in is taken or refused, says which. */
   const land = (kind) => { if (signInLoop && typeof signInLoop.land === "function") signInLoop.land(kind); }; /* plant:st-land-wired */
   /* An administrator holds no seat (decision 49): the landing says only that Studio has the sign-in and shows the result. */
   signInRun = licenceAct("signin", async (Cl, open) => {
     const r = await Cl.signInFlow(io, provider, open, Date.now, same, remembered);
     flowed = r.answer;
+    /* The refusal of the picture's scope is this computer's, kept whatever the service answers and through a sign-out, by its date. */
+    if (r.pictureDropped === true) writeServiceState(Object.assign({}, readServiceState(), { pictureOff: Date.now() })); /* plant:st-picture-off-keep */
     kept = { refreshSealed: r.refreshSealed || "", seed: r.seed || "", org: r.org || "" };
     if (same && r.who) kept.who = r.who;
     if (r.access === true) kept.access = true;
+    if (r.account) kept.account = r.account;
+    if (typeof r.picture === "function") kept.picture = r.picture;
     return r.answer;
-  }, () => kept, provider.id).then((v) => { land(v && v.by === "admin" ? "back" : "seat"); return v; }, (err) => { land(signInLanding(flowed, managedHere())); throw err; })
+  }, () => kept, provider.id).then(async (v) => {
+    land(v && v.by === "admin" ? "back" : "seat");
+    /* The account's picture, once the browser has landed: waited for PICTURE_WAIT_MS at most, so the answer usually carries it. */
+    if (kept && kept.account && typeof kept.picture === "function") { /* plant:st-picture-signin */
+      const ask = kept.picture;
+      await Promise.race([pictureTake(provider.id, kept.account, ask), new Promise((r) => { const w = setTimeout(r, PICTURE_WAIT_MS); if (w.unref) w.unref(); })]);
+    }
+    return Object.assign(v, { picture: pictureNow(readServiceState()) });
+  }, (err) => { land(signInLanding(flowed, managedHere())); throw err; })
     .finally(() => { signInRun = null; signInLoop = null; signInOpened = ""; });
   return signInRun;
 }));
@@ -5872,7 +6033,7 @@ answer("studio:licence-signin-again", async () => guard(async () => {
    rather than when the lead's proof lapses; then a sync, which closes the standing doors at the relay (src/relay.mjs keepDoor). A
    service not reached or refusing leaves the sign-out done, says so (`doorsLeft`), and the relay's next sync sets the empty set
    (keepServiceDoors). A Studio that never held a door sends nothing. */
-const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signinOwner", "signinOrg", "signinAsk", "signinSeed", "signinAskOwner", "signinNaming", "orgDesks", "adminCard", "signinCause", "seatCerts", "signinNoRole", "signinWho", "signinBuy", "signinManaged", "signinNoLicence", "signinAccess"]; /* plant:ma-signout */
+const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signinOwner", "signinOrg", "signinAsk", "signinSeed", "signinAskOwner", "signinNaming", "orgDesks", "adminCard", "signinCause", "seatCerts", "signinNoRole", "signinWho", "signinBuy", "signinManaged", "signinNoLicence", "signinAccess", "signinName", "signinPerson"]; /* plant:ma-signout */
 answer("studio:licence-signout", async () => guard(async () => {
   /* A managed computer keeps its person signed in unless it is shared (decision 49). */
   if (managedHere() && !sharedHere()) await notManaged(await refusal());
@@ -5887,6 +6048,8 @@ answer("studio:licence-signout", async () => guard(async () => {
     delete next.refreshSealed; /* plant:signout-token */
     writeServiceState(next);
   }
+  /* The account's picture goes with who signed in (THE ACCOUNT'S PICTURE). */
+  pictureKeep(null); /* plant:st-picture-signout */
   const doors = st.by === "signin" ? await doorsClosedAtSignOut() : true;
   const out = await licenceNow();
   if (!doors) out.doorsLeft = true;
@@ -6979,6 +7142,7 @@ async function seatRenewStep() {
   if (st.by !== "signin" || !open) return;
   const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), { ok: true, proof: "due" }, st, open, Date.now);
   writeServiceState(after.state);
+  if (after.account) await accountRenewed(st.provider, after.account);
 }
 function relaySeatTold(team, state) {
   const was = relaySeatRefused.has(String(team));
@@ -7017,6 +7181,7 @@ async function licenceStep(force) {
      afterCheck). */
   const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), a, readServiceState(), open, Date.now);
   writeServiceState(after.state);
+  if (after.account) await accountRenewed(st.provider, after.account); /* plant:st-picture-renew */
   a = after.answer;
   if (!a || a.ok !== true) {
     process.stderr.write("studio  the licence check was not answered: " + String(a && a.reason) + "\n");
@@ -7057,7 +7222,7 @@ async function erasedStep(erased) {
 async function erasedTeams() {
   const K = await teamStore(), T = await teamLib(), Rl = await relayLib(), at = await teamsAt(), keyFile = await keyFileNow();
   let projects = [];
-  try { const l = await thread.call("listProjects", projectsRoot(), { userData: app.getPath("userData") }); projects = l && Array.isArray(l.projects) ? l.projects : []; } catch { projects = []; }
+  try { const l = await thread.call("listProjects", projectsRoot(), listOpts()); projects = l && Array.isArray(l.projects) ? l.projects : []; } catch { projects = []; }
   const out = [];
   for (const w of K.relayTeams(at)) {
     let held = null;
@@ -7775,7 +7940,8 @@ answer("studio:show", async (e, p) => guard(async () => {
   return { shown: at };
 }));
 
-/* A PROJECT TO THE RECYCLE BIN (board 901, the sense pass's finding 27). Only a folder directly in the projects folder that
+/* A PROJECT TO THE RECYCLE BIN (board 901, the sense pass's finding 27). Only a folder directly in the projects folder, or one the
+ * lead pointed a catalog at (the store's `placed`; projectPlace takes those and no other), that
  * holds a project, never one reached through a link, and never one that holds a team folder the desks read: this
  * project's own or any other project's, in the projects folder or open in a tab, compared by real path so that a
  * junction, a subst drive or a short name cannot hide one inside it (the test architect's conditions 1 and 2, his read of
@@ -7820,6 +7986,7 @@ async function teamOf(dir) {
 async function teamInside(home) {
   const root = projectsRoot(), dirs = [home];
   try { for (const n of fs.readdirSync(root)) dirs.push(path.join(root, n)); } catch { /* no folder to read */ } /* plant:txpr-pr14 */
+  for (const d of placedDirs()) dirs.push(d); /* a catalog the lead pointed at may hold a team's folder too: plant:point-team-inside */
   const kept = readStore().tabs;
   for (const t of kept && Array.isArray(kept.open) ? kept.open : []) if (t && typeof t.dir === "string" && t.dir) dirs.push(t.dir); /* plant:txpr-pr14-2 */
   for (const d of dirs) {
@@ -7845,6 +8012,7 @@ answer("studio:project-remove", async (e, dir) => guard(async () => {
   try { await shell.trashItem(gone); } /* plant:txpr-pr9 */
   catch { return projectStays(PROJECT_STAYED, gone); } /* plant:txpr-pr11 */
   if (fs.existsSync(gone)) return projectStays(PROJECT_STAYED, gone);
+  placedDrop((d) => pathsSame(d, gone)); /* plant:point-drop-removed */
   return { removed: true, dir: gone };
 }));
 
@@ -8301,7 +8469,7 @@ async function runWaitingCheck() {
   let projects = [];
   try {
     const S = await studio();
-    const l = S.listProjects(projectsRoot(), { userData: app.getPath("userData") });
+    const l = S.listProjects(projectsRoot(), listOpts());
     projects = (l && Array.isArray(l.projects)) ? l.projects : [];
   } catch {
     projects = [];
@@ -8626,7 +8794,7 @@ async function isOpenedRecently(dir) {
   try {
     const S = await studio();
     const root = projectsRoot();
-    const l = S.listProjects(root, { userData: app.getPath("userData") });
+    const l = S.listProjects(root, listOpts());
     const projects = l && Array.isArray(l.projects) ? l.projects : [];
     const recentCleared = readStore().recentCleared || null;
     const target = path.resolve(dir);
@@ -8657,7 +8825,7 @@ async function updateJumpList() {
     const w = trayWords();
     const S = await studio();
     const root = projectsRoot();
-    const l = S.listProjects(root, { userData: app.getPath("userData") });
+    const l = S.listProjects(root, listOpts());
     const projects = l && Array.isArray(l.projects) ? l.projects : [];
     const recentCleared = readStore().recentCleared || null;
     const recent = projects

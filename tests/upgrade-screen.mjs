@@ -166,7 +166,7 @@ async function main(argv) {
       open: !document.querySelector("#scrim").hidden,
     }`);
     const rows2 = upgradeRowsHeld(cover.heads);
-    check(cover.open && cover.h2 === "A catalog file from an earlier Etiuda" && rows2.ok,
+    check(cover.open && cover.h2 === "A catalog file" && rows2.ok,
       "2a the cover opens on the picked file and no folder written yet"
       + (rows2.missing.length ? ", missing " + rows2.missing.join(", ") : "")
       + ": " + JSON.stringify(cover.heads));

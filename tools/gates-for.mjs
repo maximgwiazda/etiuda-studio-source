@@ -214,6 +214,10 @@ export const SCANS = {
   /* the sign-in lab's seam: the leg loads the door, the client and the licence by joined paths, from the tree and from a copy under
      app.asar, and slices the shell's relayRootsNow out of its text */
   "tests/signin-lab.mjs": ["src/signin-lab.cjs", "src/wire.cjs", "src/licence-client.mjs", "src/licence.mjs", "shell/main.js", "service/licence/*.{mjs,sql}", "tools/engine-pin"],
+  /* the account's picture and name: the leg loads the door and the client by joined paths, the shell from a scratch copy of the tree
+     (shell/, src/, ui/, service/licence/ and the pin), and reads the page and its rules as text */
+  "tests/account-picture.mjs": ["src/wire.cjs", "src/licence-client.mjs", "shell/*.{js,cjs,mjs,html}", "src/*.{mjs,cjs,js}", "ui/app.js", "ui/lang.js", "ui/index.html",
+    "service/licence/*.{mjs,sql}", "tools/engine-pin", "tests/page-stand-in.mjs", "tests/seated.mjs", "tests/plant-copy.mjs", "tests/plants-tree.mjs"],
   "tests/signin-renewal.mjs": ["src/licence-client.mjs", "src/desk-seat.mjs", "src/licence.mjs", "src/engine.mjs", "service/licence/*.{mjs,sql}", "shell/main.js", "tools/engine-pin"],
   "tests/signin-pinned.mjs": ["service/licence/*.{mjs,sql}", "tools/engine-pin", "src/licence.mjs", "tests/d1-stand-in.mjs", "tests/scratch.mjs", "tests/fixtures/signin-answers.json"],
   "tests/fade-off.mjs": ["ui/index.html", "src/*.{mjs,cjs,js}", "shell/*.{js,cjs,mjs,html}", "ui/app.js", "ui/lang.js", "ui/icons.js"],
