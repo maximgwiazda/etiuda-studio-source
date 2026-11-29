@@ -2051,7 +2051,7 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 .tw-fold-h[aria-expanded=true] .tw-chev{transform:rotate(45deg)}
 .tw-fold-n{margin-left:auto;font-size:12.5px;color:var(--dim)}
 .tw-chips{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px}
-.chip .nm[data-act]{border:0;background:none;padding:0;font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer}
+.chip .nm[data-act]{border:0;background:none;padding:0;font:inherit;letter-spacing:inherit;color:inherit}
 .chip .nm[data-act]:hover,.chip .nm[data-act]:focus-visible{color:var(--ink);text-decoration:underline;outline:none}
 .tw-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 5px;border:1px solid var(--line-strong);border-radius:14px;
   background:var(--panel);color:var(--ink);font:inherit;font-size:13px}
@@ -2074,6 +2074,19 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 .ce-fold-b{padding:0 0 10px}
 .ce-fold-b[hidden]{display:none}
 .ce-fold-b>.kv{border-top:0;padding-top:0}
+/* THE CARD WINDOW'S ON THE DESK AND CHECKS FOLDS (board 1018, piece K; ui/app.js deskHtml, checksHtml). The reply is the family's bubble
+   in the fill the program's bubbles wear (--bub, violet in Studio), at rest, a small corner toward the customer it is sent to; each
+   reply of alternatives or steps has its caption above it. A card's finding is its pill, its Jump, the sentence and the reason. */
+.ce-desk .vr-for{margin:0 0 10px}
+.ce-say-row{display:grid;gap:3px;margin:0 0 8px}
+.ce-say-k{font-size:12px;color:var(--dim)}
+.ce-say{justify-self:start;max-width:92%;padding:10px 14px;border-radius:14px 14px 14px 4px;background:var(--bub);color:var(--bub-ink);
+  font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.ck-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.ck-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center}
+.ck-row .btn{grid-column:2;grid-row:1;justify-self:end}
+.ck-what{grid-column:1 / -1;font-size:13.5px;overflow-wrap:anywhere}
+.ck-why{grid-column:1 / -1;font-size:12.5px;color:var(--dim);overflow-wrap:anywhere}
 .edw .foot .ed-acts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}
 .edw .foot .ed-acts [data-act=card-del]{color:#c44;border-color:currentColor}
 .edw .ce-name .chip{margin-left:6px}
@@ -2093,11 +2106,12 @@ body.s-test-service .eds{top:var(--s-tb-h)}
 /* With more than one showing, the one in hand wears the violet line; the others' titles go quiet. */
 .eds.multi .edw.ed-front{border-color:var(--mark);box-shadow:0 0 0 1px var(--mark),0 8px 20px rgba(0,0,0,.12),0 28px 68px rgba(0,0,0,.22)}
 .eds.multi .edw:not(.ed-front) .edw-t{color:var(--dim)}
-/* In a stack the ones behind show their heads, each a step smaller, the nearest highest (the desk's .ed-back). */
-.edw.ed-back{border-color:var(--line-strong);box-shadow:0 8px 20px rgba(0,0,0,.12);cursor:pointer}
+/* In a stack the ones behind show their heads, each a step smaller, the nearest highest (the desk's .ed-back). The cursor stays the arrow over them as everywhere
+   (tests/cursor.mjs 1c): the stack and the showcase's ringed outline are the sign, not a hand. */
+.edw.ed-back{border-color:var(--line-strong);box-shadow:0 8px 20px rgba(0,0,0,.12)}
 .edw.ed-back > :not(.edw-head){visibility:hidden}
 /* The showcase: the minimised ones side by side at half size, scaled from their top left, the last used ringed. */
-.eds.show .edw{transform-origin:0 0;cursor:pointer}
+.eds.show .edw{transform-origin:0 0}
 .eds.show .edw.ed-pick{outline:6px solid var(--mark);outline-offset:12px}
 .eds.show .edw:not(.ed-pick):hover{outline:6px solid color-mix(in srgb,var(--mark) 35%,transparent);outline-offset:12px}
 .edw-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-width:0;padding:12px 12px 11px 16px;border-bottom:1px solid var(--line)}

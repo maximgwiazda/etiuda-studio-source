@@ -35,6 +35,7 @@ import * as S from "../src/studio.mjs";
 import * as Engine from "../src/engine.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
+import { loadEngineText, dropEngineText } from "./engine-text.mjs";
 import { LINT_FRAMES } from "../src/lint-said.mjs";
 import { DRAFT_FILE } from "../src/publish.mjs";
 
@@ -341,19 +342,24 @@ async function main(argv) {
   {
     await wire(S.saveVariables(dir, { list: [{ name: "PAX", rules: VARS.varAddressRules("titleFirst", "first") },
       { name: "REPLYBY", rules: [{ when: [{ fact: "gender", op: "is", value: "m" }], write: { pl: "jutro" } }, { when: [], write: { pl: "dziś" } }] }] }));
+    /* The card hands {PAX} to the team's address (the override off), as a team's cards do; the chips are the pinned engine's fill(). */
+    await wire(S.saveCard(dir, cardId, { paxOwn: 0 }));
     const { home, P } = pageIn("en");
     await openIn(P, "cards");
     P.S.sel = cardId;
+    const ET = await loadEngineText();
+    P.__set("CV2", ET.CV2);
+    P.__set("TXT", { fill: ET.I.fill, greetTableOf: ET.G.greetTableOf, cardLang: ET.M.cardLang });
     const body = "{GREET}, {PAX}. Czy {GENDER:otrzymał Pan|otrzymała Pani} wiadomość {REPLYBY}? {NOPE}";
     const ed = P.editorHtml(P.cardById(cardId));
     check(ed.indexOf('data-act="vr-insert"') >= 0 && text(ed).indexOf("Insert variable") >= 0 && text(ed).indexOf("or type { in the text") >= 0,
       "7a under the text, Insert variable and the line beside it");
-    const chips = P.chipsFor(body, "pl");
+    const chips = P.chipsFor(body, "pl", P.cardById(cardId));
     const pairs = [...chips.matchAll(/<span class="vr-pair"><span class="chip">([^<]*)<\/span><span class="vr-val">([^<]*)<\/span><\/span>/g)]
       .map(m => text(m[1]) + "=" + text(m[2]));
     check(pairs.join("|") === "{GREET}=Dzień dobry|{PAX}=Pani Anno|{GENDER:otrzymał Pan|otrzymała Pani}=otrzymała Pani|{REPLYBY}=dziś"
           && /<span class="chip err">\{NOPE\}<\/span>/.test(chips),
-      "7b each chip says what it writes for Anna on Tuesday at 17:20, and a token nobody defines stays an error: " + JSON.stringify(pairs));
+      "7b each chip says what it writes for Anna on Tuesday at 17:20, and a token nobody defines stays an error (moved: the chips are the pinned engine's fill() for the card, not Studio's own evaluation): " + JSON.stringify(pairs));
     check(text(chips).indexOf("Shown for Anna Kowalska (female), Tuesday 17:20, opóźnioną dostawą") >= 0 && /data-act="vr-test"/.test(chips),
       "7c the customer is said above the chips, with Another customer beside it");
     const inl = text(chips);
@@ -362,9 +368,10 @@ async function main(argv) {
           && inl.indexOf("This card gives {GENDER} no words for nonbinary") >= 0,
       "7d the inline form explained rule by rule, the nonbinary place left to the agent said");
     P.ACTS["vr-test"]();
-    const chips2 = P.chipsFor(body, "pl");
+    const chips2 = P.chipsFor(body, "pl", P.cardById(cardId));
     check(text(chips2).indexOf("Shown for Tomasz Nowak (male)") >= 0 && chips2.indexOf(">Panie Tomaszu<") >= 0 && chips2.indexOf(">jutro<") >= 0,
-      "7e Another customer turns the chips to Tomasz, his address and the team's own word for him");
+      "7e Another customer turns the chips to Tomasz, his address and the team's own word for him (moved: by the pinned fill(), as 7b)");
+    dropEngineText(ET);
     P.S.vrTest = 0;
     const menu = P.vrInsHtml("pl");
     const items = [...menu.matchAll(/data-act="vr-ins" data-v="([^"]+)"/g)].map(m => m[1]);

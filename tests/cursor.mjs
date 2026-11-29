@@ -34,7 +34,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { openStudio } from "./shell-door.mjs";
-import { windowWall } from "./window-wall.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { ROOT, plantWalkable, walkScreens } from "./screen-walk.mjs";
 
@@ -201,7 +200,6 @@ async function main(argv) {
   const keep = argv.indexOf("--keep") >= 0;
   textHalf();
   if (argv.indexOf("--text") >= 0) return finish();
-  windowWall("tests/cursor.mjs"); /* the wall first: before any scratch, plant or licence */
 
   clearScratch(SCRATCH);
   fs.mkdirSync(SCRATCH, { recursive: true });

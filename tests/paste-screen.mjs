@@ -19,7 +19,6 @@ import { importCsv } from "../src/import.mjs";
 import { json, PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
 import { INBOX } from "../src/studio.mjs";
 import { openStudio } from "./shell-door.mjs";
-import { windowWall } from "./window-wall.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { pressWhen, settleOn } from "./press.mjs";
 
@@ -89,7 +88,6 @@ async function pasteBoth(page) {
 }
 
 async function main(argv) {
-  windowWall("tests/paste-screen.mjs"); /* the wall first: before any scratch, plant or licence */
   const keep = argv.indexOf("--keep") >= 0;
   clearScratch(SCRATCH);
   fs.mkdirSync(SCRATCH, { recursive: true });

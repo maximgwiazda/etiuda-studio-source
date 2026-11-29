@@ -64,6 +64,7 @@ const HELPERS = {
   "tests/older-folder-team.mjs": "the team an older Studio kept for a shared folder, written by the fixture for the legs that still read one, not a gate",
   "tests/page-stand-in.mjs": "the page stand-in the node legs load, not a gate",
   "tests/plant-copy.mjs": "the scratch-copy plants phase the fd legs' suites call, each child running one leg, not a gate",
+  "tests/engine-text.mjs": "the pinned engine's text modules copied beside a package.json that says module and loaded in bare node, which card-window-desk and variables-page call, not a gate",
   "tests/plain-publish.mjs": "the helper a leg uses to publish a catalog whose own place is a plain folder (publishProject takes no folder), not a gate",
   "tests/js-literals.mjs": "the literal tokeniser plant-hold and chosen-said import, not a gate",
   "tests/plants-tree.mjs": "the scratch copy the plants phases plant in and the checkout sha256 they compare, not a gate",
