@@ -12601,7 +12601,7 @@
   }
   function statsExportButton(t) {
     if (!t || !t.folder || t.refusal || !t.views) return "";
-    return '<button class="btn" data-act="stats-export">' + esc(T("Export to Excel…")) + "</button>";
+    return '<button class="btn" data-act="stats-export">' + I("export") + esc(T("Export to Excel…")) + "</button>";
   }
   /** The head every view shares: the name, the way of reading it, and the counting period. */
   function statsHead(t) {

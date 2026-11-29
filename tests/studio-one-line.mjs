@@ -382,6 +382,61 @@ function checkDarkEdge(name, { info, img, ox, oy }, dpr, extra = {}, fails = [])
   return { topRuns, cornerRuns, footRatio, topPeak, footPeak, gLum };
 }
 
+/* THE GROUP BORDERS. The rim also lies over the hairline of Settings' groups (.sx-card) and Maintenance's groups and tiles
+   (.mt-card, .mt-tile) in dark, and in light the same surfaces carry the desk's reply shadow. The read is computed style on the
+   Settings and Maintenance screens: dark, the computed background holds the falling gradient (RIM_GROUP) on every one of them, except
+   the Settings card with a 3px accent on its left border (.si-ask), which keeps that border as it is; light, the box shadow is the
+   reply's, 0 1px 2px at .05. The controls are two plants (the Maintenance tile's dark rule and its light rule, each given a selector
+   that matches nothing). */
+const RIM_GROUP = "linear-gradient(rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.09) 16px, rgba(255, 255, 255, 0.07) calc(100% - 16px), rgba(255, 255, 255, 0.04))";
+const SOFT_GROUP = /rgba\(15, 23, 42, 0\.05\) 0px 1px 2px 0px/;
+async function groupReads(browser, url, theme) {
+  const page = await openCatalogPage(browser, url, theme, 1);
+  try {
+    const read = () => page.evaluate(() => [...document.querySelectorAll(".sx-card,.mt-card,.mt-tile")].filter((e) => {
+      const q = e.getBoundingClientRect();
+      if (q.width < 4 || q.height < 4) return false;
+      for (let p = e; p; p = p.parentElement) { const c = getComputedStyle(p); if (c.display === "none" || c.visibility === "hidden") return false; }
+      return true;
+    }).map((e) => {
+      const cs = getComputedStyle(e);
+      return { kind: e.classList.contains("sx-card") ? "sx-card" : e.classList.contains("mt-card") ? "mt-card" : "mt-tile", ask: e.classList.contains("si-ask"),
+        bg: cs.backgroundImage, shadow: cs.boxShadow, bw: cs.borderTopWidth, blw: cs.borderLeftWidth, blc: cs.borderLeftColor, btc: cs.borderTopColor };
+    }));
+    /* The catalog is open: back to the Overview, whose rail holds Settings. */
+    await page.evaluate(() => { const t = document.querySelector('.tab[data-act="to-projects"]'); if (t) t.click(); });
+    await page.waitForSelector('#rail [data-act="settings"]', { timeout: 10000 });
+    await page.evaluate(() => document.querySelector('#rail [data-act="settings"]').click());
+    await page.waitForSelector(".sx-card", { timeout: 10000 });
+    await page.evaluate(() => { const b = document.querySelector('[data-act="sx-all"]'); if (b) b.click(); });
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 900)));
+    const settings = await read();
+    await page.evaluate(() => document.querySelector('[data-act="to-screen"][data-v="maintenance"]').click());
+    await page.waitForSelector(".mt-tile", { timeout: 10000 });
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 900)));
+    const maint = await read();
+    return { settings, maint };
+  } finally {
+    await page.close();
+  }
+}
+function groupFails(reads, theme, dpr, fails) {
+  const sx = reads.settings.filter((x) => x.kind === "sx-card"), mc = reads.maint.filter((x) => x.kind === "mt-card"), mt = reads.maint.filter((x) => x.kind === "mt-tile");
+  const tag = `${theme} groups (${dpr}x)`;
+  if (sx.length < 4 || mt.length < 4) fails.push(`${tag}: too few surfaces seen (sx-card ${sx.length}, mt-card ${mc.length}, mt-tile ${mt.length})`);
+  for (const [kind, rows] of [["sx-card", sx], ["mt-card", mc], ["mt-tile", mt]]) {
+    if (theme === "dark") {
+      const missing = rows.filter((x) => !x.ask && !x.bg.includes(RIM_GROUP));
+      if (missing.length) fails.push(`${tag}: ${missing.length} of ${rows.length} ${kind} do not carry the rim`);
+      const ask = rows.filter((x) => x.ask && (parseFloat(x.blw) < 3 || x.blc === "rgba(0, 0, 0, 0)"));
+      if (ask.length) fails.push(`${tag}: ${ask.length} .si-ask lost its 3px accent border`);
+    } else {
+      const bare = rows.filter((x) => !SOFT_GROUP.test(x.shadow));
+      if (bare.length) fails.push(`${tag}: ${bare.length} of ${rows.length} ${kind} lack the reply's soft shadow`);
+    }
+  }
+}
+
 async function runSuiteOnPage(browser, url, dpr) {
   const fails = [];
   // ---- DARK THEME ----
@@ -506,6 +561,9 @@ async function runSuiteOnPage(browser, url, dpr) {
     await page.close();
   }
 
+  // ---- THE GROUP BORDERS, dark ----
+  if (dpr === 1) groupFails(await groupReads(browser, url, "dark"), "dark", dpr, fails);
+
   // ---- LIGHT THEME (parity + color-scheme) ----
   if (dpr === 1) {
     const lpage = await openCatalogPage(browser, url, "light", 1);
@@ -552,6 +610,7 @@ async function runSuiteOnPage(browser, url, dpr) {
       await lpage.click("#pmCanvas .pm-node");
       await lpage.waitForSelector("#pmPanel:not([hidden])");
       await checkLight("pmpanel", "#pmPanel");
+      groupFails(await groupReads(browser, url, "light"), "light", dpr, fails);   // the group borders, light
     } finally {
       await lpage.close();
     }
@@ -604,6 +663,11 @@ try {
     await runPlant(browser, url, "corner-second-line", /pmpanel [(]1x[)]: 45-deg corner lit runs = 2.*/, (h) => overrideHtml = h, (html) =>
       html.replace("</head>", "<style>:root[data-theme=dark] .pm-panel::before{content:\"\";position:absolute;top:2px;left:2px;width:12px;height:12px;"
         + "border-top:1px solid rgba(255,255,255,.45);border-left:1px solid rgba(255,255,255,.45);border-top-left-radius:10px;pointer-events:none}</style></head>"));
+    /* The group borders: the Maintenance tile's dark rule and its light rule, each given a selector that matches nothing. */
+    await runPlant(browser, url, "group-rim-removed", /dark groups [(]1x[)]: \d+ of \d+ mt-tile do not carry the rim/, (h) => overrideHtml = h, (html) =>
+      html.replace(":root[data-theme=dark] .mt-tile{", ":root[data-theme=dark] .never-mt-tile{"));
+    await runPlant(browser, url, "group-shadow-removed", /light groups [(]1x[)]: \d+ of \d+ mt-tile lack the reply's soft shadow/, (h) => overrideHtml = h, (html) =>
+      html.replace(":root:not([data-theme=dark]) .mt-tile{box-shadow", ":root:not([data-theme=dark]) .never-mt-tile{box-shadow"));
     await runPlant(browser, url, "drop-light-color-scheme", /light: root color-scheme normal != light/, (h) => overrideHtml = h, (html) =>
       html.replace("color-scheme:light", "color-scheme:normal"));
   }

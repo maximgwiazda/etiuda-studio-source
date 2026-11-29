@@ -2051,7 +2051,7 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 .tw-fold-h[aria-expanded=true] .tw-chev{transform:rotate(45deg)}
 .tw-fold-n{margin-left:auto;font-size:12.5px;color:var(--dim)}
 .tw-chips{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px}
-.chip .nm[data-act]{border:0;background:none;padding:0;font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer}
+.chip .nm[data-act]{border:0;background:none;padding:0;font:inherit;letter-spacing:inherit;color:inherit}
 .chip .nm[data-act]:hover,.chip .nm[data-act]:focus-visible{color:var(--ink);text-decoration:underline;outline:none}
 .tw-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 5px;border:1px solid var(--line-strong);border-radius:14px;
   background:var(--panel);color:var(--ink);font:inherit;font-size:13px}
@@ -2093,11 +2093,12 @@ body.s-test-service .eds{top:var(--s-tb-h)}
 /* With more than one showing, the one in hand wears the violet line; the others' titles go quiet. */
 .eds.multi .edw.ed-front{border-color:var(--mark);box-shadow:0 0 0 1px var(--mark),0 8px 20px rgba(0,0,0,.12),0 28px 68px rgba(0,0,0,.22)}
 .eds.multi .edw:not(.ed-front) .edw-t{color:var(--dim)}
-/* In a stack the ones behind show their heads, each a step smaller, the nearest highest (the desk's .ed-back). */
-.edw.ed-back{border-color:var(--line-strong);box-shadow:0 8px 20px rgba(0,0,0,.12);cursor:pointer}
+/* In a stack the ones behind show their heads, each a step smaller, the nearest highest (the desk's .ed-back). The cursor stays the arrow over them as everywhere
+   (tests/cursor.mjs 1c): the stack and the showcase's ringed outline are the sign, not a hand. */
+.edw.ed-back{border-color:var(--line-strong);box-shadow:0 8px 20px rgba(0,0,0,.12)}
 .edw.ed-back > :not(.edw-head){visibility:hidden}
 /* The showcase: the minimised ones side by side at half size, scaled from their top left, the last used ringed. */
-.eds.show .edw{transform-origin:0 0;cursor:pointer}
+.eds.show .edw{transform-origin:0 0}
 .eds.show .edw.ed-pick{outline:6px solid var(--mark);outline-offset:12px}
 .eds.show .edw:not(.ed-pick):hover{outline:6px solid color-mix(in srgb,var(--mark) 35%,transparent);outline-offset:12px}
 .edw-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-width:0;padding:12px 12px 11px 16px;border-bottom:1px solid var(--line)}
@@ -3233,6 +3234,25 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
     background-origin:padding-box,border-box,border-box,border-box,border-box,border-box;
     background-clip:padding-box,border-area,border-area,border-area,border-area,border-area}
 }
+/* THE RIM ON GROUP BORDERS (dark): the rim above (--rim, light falling from above, the desk's own), laid over the hairline of Settings'
+   groups and Maintenance's groups and tiles, by the construction the dialogs use with one change: the border goes transparent and the rim
+   and the hairline are two layers clipped to the 1px border, while the ground stays the surface's own flat background-color, held to the
+   padding box by a third, empty layer (a gradient ground would dither the interior by a level and change the text's anti-aliasing). Each surface is its own selector line, so one is taken out by
+   deleting its line (the Maintenance tiles are the closest call: a tile holds one fact, not a group). The Settings card that carries a
+   3px accent on its left border (.si-ask) keeps that border as it is. */
+@supports (background-clip:border-area){
+  :root[data-theme=dark] .sx-card:not(.si-ask),
+  :root[data-theme=dark] .mt-card,
+  :root[data-theme=dark] .mt-tile{
+    border-color:transparent;
+    background-image:var(--rim),linear-gradient(var(--line),var(--line)),linear-gradient(transparent,transparent);
+    background-origin:border-box,border-box,padding-box;
+    background-clip:border-area,border-area,padding-box}
+}
+/* THE SAME SURFACES IN LIGHT carry the desk's reply shadow (0 1px 2px at .05), so a group's edge is as soft as a desk card's. Corners stay. */
+:root:not([data-theme=dark]) .sx-card,
+:root:not([data-theme=dark]) .mt-card,
+:root:not([data-theme=dark]) .mt-tile{box-shadow:0 1px 2px rgba(15,23,42,.05)}
 </style>
 
 </head>
