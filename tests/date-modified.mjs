@@ -34,6 +34,7 @@ import { publishFull, DRAFT_FILE, PROJECT_FILE } from "../src/publish.mjs";
 import { diffCatalogs } from "../src/diff.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
+import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "date-modified");
@@ -77,7 +78,7 @@ async function main(argv) {
   let clock = 0;
   const publish = async (notes) => {
     clock++;
-    const r = await S.publishProject(dir, { folder: share, notes, now: "2026-11-0" + clock + "T09:00:00.000Z" });
+    const r = await publishAt(S, dir, share, { notes, now: "2026-11-0" + clock + "T09:00:00.000Z" });
     return readJson(r.ec);
   };
 

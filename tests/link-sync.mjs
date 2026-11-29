@@ -56,6 +56,7 @@ import { newTeam, withChannel, writeTeam, heldTeam, newEpoch } from "../src/team
 import { relayWorld, makeVault, hex, placeGrant, GRANT_ROOTS, memberSeat } from "./relay-lab.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 
+import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "link-sync");
@@ -105,7 +106,7 @@ async function lsLegs() {
   const ids = [];
   for (const t of ["Alpha", "Bravo", "Charlie"]) ids.push((await S.addCard(o.dir, sid, t, t + " answer, as first written.")).card.id);
   const [cA, cB, cC] = ids;
-  await S.publishProject(o.dir, { folder: shareA, notes: "one" });
+  await publishAt(S, o.dir, shareA, { notes: "one" });
 
   /* ---- ls7: the copy -------------------------------------------------------------------------------------------- */
   const copy = await S.makeLinkedCopy(o.dir);
@@ -130,7 +131,7 @@ async function lsLegs() {
 
   /* The copy goes to its own team's place and publishes there. */
   S.setPublishFolder(copy.dir, shareB);
-  await S.publishProject(copy.dir, { folder: shareB, notes: "copy one" });
+  await publishAt(S, copy.dir, shareB, { notes: "copy one" });
 
   /* ---- each side edits; the original publishes again -------------------------------------------------------------- */
   await S.saveCard(o.dir, cA, { body: { en: "Alpha answer, as the original rewrote it." } });   /* both change A */
@@ -138,12 +139,12 @@ async function lsLegs() {
   /* The copy publishes its own edits three times, so no edition near its rev is the original's: read against the copy's
      own archive, as any other file of its id is, the original's rows would undo the copy's edits without a conflict. */
   await S.saveCard(copy.dir, cA, { body: { en: "Alpha answer, as the copy rewrote it." } });    /* both change A */
-  await S.publishProject(copy.dir, { folder: shareB, notes: "copy two" });
+  await publishAt(S, copy.dir, shareB, { notes: "copy two" });
   await S.saveCard(copy.dir, cC, { body: { en: "Charlie answer, as the copy first rewrote it." } });
-  await S.publishProject(copy.dir, { folder: shareB, notes: "copy three" });
+  await publishAt(S, copy.dir, shareB, { notes: "copy three" });
   await S.saveCard(copy.dir, cC, { body: { en: "Charlie answer, as the copy rewrote it." } });  /* only the copy changes C */
-  await S.publishProject(copy.dir, { folder: shareB, notes: "copy four" });
-  await S.publishProject(o.dir, { folder: shareA, notes: "two" });
+  await publishAt(S, copy.dir, shareB, { notes: "copy four" });
+  await publishAt(S, o.dir, shareA, { notes: "two" });
   const oRev2 = readJson(path.join(o.dir, PROJECT_FILE)).rev;
 
   const signed = await S.linkedState(copy.dir);
@@ -195,7 +196,7 @@ async function lsLegs() {
 
   /* ---- ls6: a newer publish while the file still waits keeps the base the copy saw ---------------------------------- */
   await S.saveCard(o.dir, cC, { title: { en: "Charlie, retitled by the original" } });
-  await S.publishProject(o.dir, { folder: shareA, notes: "three" });
+  await publishAt(S, o.dir, shareA, { notes: "three" });
   const oRev3 = readJson(path.join(o.dir, PROJECT_FILE)).rev;
   const third = await S.bringUpToOriginal(copy.dir);
   const look3 = await S.openProposal(copy.dir, third.file);
@@ -214,7 +215,7 @@ async function lsLegs() {
   const draft = readJson(path.join(copy.dir, DRAFT_FILE));
   const card = (id) => draft.cards.find((x) => x.id === id);
   await S.saveCard(o.dir, cB, { title: { en: "Bravo, retitled by the original" } });
-  await S.publishProject(o.dir, { folder: shareA, notes: "four" });
+  await publishAt(S, o.dir, shareA, { notes: "four" });
   const fourth = await S.bringUpToOriginal(copy.dir);
   const look4 = await S.openProposal(copy.dir, fourth.file);
   const keys4 = ((look4 && (look4.changes || look4.rows)) || []).map((x) => x.key);
@@ -303,7 +304,7 @@ async function world(name) {
   let day = 0;
   const publish = async () => {
     day++;
-    const r = await S.publishProject(p.dir, { folder: mirror, key: c.keyAt, passphrase: PASS, teamKeys: K.teamKeysOf(c.tf, c.vault),
+    const r = await S.publishProject(p.dir, { key: c.keyAt, passphrase: PASS, teamKeys: K.teamKeysOf(c.tf, c.vault),
       now: "2026-11-0" + day + "T08:00:00.000Z" });
     await runner.sync(); await runner.idle();
     return r;
@@ -435,7 +436,7 @@ V3["962s7i"] = async () => {
     const t = await w.take();
     await w.S.saveCard(t.dir, w.cards.Alpha, { body: { en: "Alpha answer, in the office's words." } });
     w.S.setPublishFolder(t.dir, w.oshare);
-    await w.S.publishProject(t.dir, { folder: w.oshare, key: w.o.keyAt, passphrase: PASS, now: "2026-11-09T09:00:00.000Z" });
+    await publishAt(w.S, t.dir, w.oshare, { key: w.o.keyAt, passphrase: PASS, now: "2026-11-09T09:00:00.000Z" });
     const files = fs.readdirSync(w.oshare).filter((n) => /\.ec$/i.test(n));
     const text = files.length === 1 ? fs.readFileSync(path.join(w.oshare, files[0]), "utf8") : "";
     const marks = { catalog: w.catId, team: w.teamId, leadKeyId: w.c.open.keyId, leadPublic: w.c.open.public, leadName: "Central lead" };

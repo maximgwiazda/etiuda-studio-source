@@ -49,6 +49,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 
+import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
@@ -158,7 +159,7 @@ async function main(argv) {
     "tgs6 reopened, the draft carries every field, and the answer the icons and colours a category is offered: "
     + J({ icons: opened.offered && opened.offered.icons.length, hues: opened.offered && opened.offered.hues }));
 
-  const pub = await S.publishProject(dir, { folder: share, notes: "fields" });
+  const pub = await publishAt(S, dir, share, { notes: "fields" });
   const ed = pub && pub.ec ? readJson(pub.ec) : { tags: [] };
   const et = (id) => ed.tags.find((t) => t.id === id) || {};
   const { loadCatalog, lintCatalog } = Engine.lint();

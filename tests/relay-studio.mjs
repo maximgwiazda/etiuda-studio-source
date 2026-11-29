@@ -396,6 +396,7 @@ import { dropPlantsTree } from "./plants-tree.mjs";
 import { processStart as lockProcessStart } from "../tools/machine-lock.mjs";
 import { seatEnv } from "./seated.mjs";
 import { licensedOpts } from "./licensed.mjs";
+import { publishAt } from "./plain-publish.mjs";
 import { olderFolderTeam } from "./older-folder-team.mjs"; /* a team at the relay mirror is made by the fixture, not by Studio's Sealed switch, which writes no team at a folder (the folder team's removal) */
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -1067,7 +1068,7 @@ LEGS.rs8q = async () => {
   const made = await S.newProject(path.join(lab, "projects"), "Quay lamps", [{ code: "en", name: "English" }]);
   const shelf = (await S.addTag(made.dir, "shelf", { en: "General" })).tag.id;
   const card = (await S.addCard(made.dir, shelf, "Lamp hours", "The lamps are lit at dusk.")).card.id;
-  await S.publishProject(made.dir, { folder: share, notes: "Edition 1.", now: "2026-10-17T09:00:00.000Z", ...LIC });
+  await publishAt(S, made.dir, share, { notes: "Edition 1.", now: "2026-10-17T09:00:00.000Z", ...LIC });
   const eds = editionsIn(made.dir);
   const from = JSON.parse(fs.readFileSync(path.join(made.dir, ARCHIVE, eds[eds.length - 1], CATALOG_IN_ARCHIVE), "utf8"));
   const pair = crypto.generateKeyPairSync("ed25519");
@@ -1936,7 +1937,7 @@ LEGS.rs12 = async () => {
   let team = withDesk((await heldTeam(mirror, { key: keyAt })).team, { id: X.keyId, key: X.pub, box: X.box.pub });
   team.roster.find((e) => e.desk.id === X.keyId).wrap = Engine.hpkeRules().wrapTeamKey(teamKey, X.box.pub, teamId, 1, X.keyId);
   await writeTeam(mirror, withChannel(team, { kind: "relay", rt, url: Relay.RELAY_URL }, RING), { key: keyAt, passphrase: labSecret(keyAt) });
-  const publish = (notes, now) => S.publishProject(proj, { folder: mirror, notes, now, leadKey: keyAt, teamKeys: K.teamKeysOf(teamsFile, vault),
+  const publish = (notes, now) => S.publishProject(proj, { notes, now, leadKey: keyAt, teamKeys: K.teamKeysOf(teamsFile, vault),
     key: keyAt, passphrase: labSecret(keyAt), ...LIC });
   const pub1 = await publish("Edition one.", "2026-10-18T07:00:00.000Z");
   const t = world.transport("studio"), lines = [];
@@ -2015,7 +2016,7 @@ async function quayEdition(lab, folder) {
   const aside = path.join(lab, "quay-edition-aside");
   fs.mkdirSync(aside, { recursive: true });
   await S.setPublishFolder(made.dir, aside);
-  await S.publishProject(made.dir, { folder: aside, notes: "Edition 1.", now: "2026-10-18T09:00:00.000Z", ...LIC });
+  await S.publishProject(made.dir, { notes: "Edition 1.", now: "2026-10-18T09:00:00.000Z", ...LIC });
   await S.setPublishFolder(made.dir, folder);
   const eds = editionsIn(made.dir);
   const from = JSON.parse(fs.readFileSync(path.join(made.dir, ARCHIVE, eds[eds.length - 1], CATALOG_IN_ARCHIVE), "utf8"));
@@ -5648,13 +5649,36 @@ LEGS.rs934a = async () => {
 
 /* ---- R1, the test architect's condition of the first-hour triage (2026-10-20): the published edition comes along ------------ */
 
-/* A project that published before its team moved: rev 1 into a share that holds no team, signed by `key` (the lead's, unless a
-   leg says otherwise) or, with `key` false, not signed. Answers the share and the publish. */
+/* MOVED 2026-11-26 with the folder remnants' retirement (the last plain-share publish): a project that published before its team moved
+   used to publish rev 1 into a plain share that held no team (publishProject { folder: share }, which no longer takes a folder). It now
+   publishes into a relay team of its own, the way the product does: the team is made on its own, the catalog chooses it, publishes into
+   its mirror, and leaves it, so what is left is a catalog on no team with its edition in the archive, and the first team's mirror as the
+   leave left it. The first team is forgotten, so the team a leg then makes is the only relay team. */
+async function earlierTeam(R, lab) {
+  const rt = Relay.relayId(), teamId = "t-" + crypto.randomBytes(8).toString("hex"), teamKey = crypto.randomBytes(32);
+  K.keepTeamKey(R.teamsFile, R.vault, teamId, 1, teamKey);
+  const mirror = K.keepRelay(R.teamsFile, teamId, rt, Relay.RELAY_URL);
+  const keys = () => K.teamKeysOf(R.teamsFile, R.vault), pass = labSecret(R.keyAt), relay = { rt, url: Relay.RELAY_URL };
+  await R.S.startRelayTeam(null, { key: R.keyAt, passphrase: pass, teamId, rt, url: Relay.RELAY_URL, mirror, teamKeys: keys(), userData: R.ud });
+  const made = await R.S.chooseTeam(R.proj, { key: R.keyAt, passphrase: pass, teamId, folder: mirror, work: mirror, relay, elsewhere: [], teamKeys: keys(), userData: R.ud });
+  K.chooseSealed(R.teamsFile, teamId, true, mirror, made.written);
+  const publish = (opts) => R.S.publishProject(R.proj, Object.assign({ teamKeys: keys(), userData: R.ud }, opts));
+  const leave = async () => {
+    await R.S.leaveTeam(R.proj, { key: R.keyAt, passphrase: pass, teamId, folder: mirror, work: mirror, relay, root: path.join(lab, "projects"), userData: R.ud, teamKeys: keys() });
+    K.forgetTeam(R.teamsFile, teamId);
+  };
+  return { mirror, publish, leave };
+}
+/* A project that published before its team moved: rev 1 into a team of its own it then left, signed by `key` (the lead's, unless a
+   leg says otherwise) or, with `key` false, not signed. Answers the folder it published into (that team's mirror, as the leave left it,
+   named `share` as the legs name it) and the publish. */
 async function publishedBefore(R, lab, key) {
-  const share = path.join(lab, "share");
-  const named = key === false ? { ...LIC } : { leadKey: key || R.keyAt, key: key || R.keyAt, passphrase: labSecret(key || R.keyAt), ...LIC };
-  const pub = await R.S.publishProject(R.proj, Object.assign({ folder: share, notes: "Edition one.", now: "2026-10-20T07:00:00.000Z", teamKeys: {} }, named));
-  return { share, pub };
+  const E = await earlierTeam(R, lab);
+  /* The team is the lead's, so the team's publish is the lead's (leadKey); the edition's signature is `key`'s, another key's or none (was: leadKey and key both `key`, into a share no team held). */
+  const named = key === false ? { leadKey: R.keyAt, ...LIC } : { leadKey: R.keyAt, key: key || R.keyAt, passphrase: labSecret(key || R.keyAt), ...LIC };
+  const pub = await E.publish(Object.assign({ notes: "Edition one.", now: "2026-10-20T07:00:00.000Z" }, named));
+  await E.leave();
+  return { share: E.mirror, pub };
 }
 /* The lead presses the relay through the shell's handler, and what the mirror holds at that moment, before any sync, is read.
    Then a desk is invited, asks, is admitted by the thread's own watch, and catches up through the lab relay: what its mirror
@@ -5872,14 +5896,16 @@ LEGS.rsce1 = async () => {
    carryEdition always did. rev 1 and rev 2 are published; the move carries rev 2; rev 1 is put back; a second carry brings rev 2. */
 LEGS.rsce2 = async () => {
   const lab = labDir("relay-rsce2"), R0 = await leadAtRest(lab, "Lantern Quay");
-  const share = path.join(lab, "share"), named = { leadKey: R0.keyAt, key: R0.keyAt, passphrase: labSecret(R0.keyAt), teamKeys: {}, ...LIC };
-  const one = await R0.S.publishProject(R0.proj, Object.assign({ folder: share, notes: "Edition one.", now: "2026-10-20T07:00:00.000Z" }, named));
+  /* MOVED 2026-11-26: the two editions went into a plain share (publishProject { folder: share }); they go into a team of its own now (earlierTeam), left before the move. */
+  const E0 = await earlierTeam(R0, lab), named = { leadKey: R0.keyAt, key: R0.keyAt, passphrase: labSecret(R0.keyAt), ...LIC };
+  const one = await E0.publish(Object.assign({ notes: "Edition one.", now: "2026-10-20T07:00:00.000Z" }, named));
   let two = null;
   try {
     const tagId = (await R0.S.addTag(R0.proj, "shelf", { en: "Closers" })).tag.id;
     await R0.S.addCard(R0.proj, tagId, "Warm closing", "Thank you, and good evening from Lantern Quay.");
-    two = await R0.S.publishProject(R0.proj, Object.assign({ folder: share, notes: "Edition two.", now: "2026-10-20T08:00:00.000Z" }, named));
+    two = await E0.publish(Object.assign({ notes: "Edition two.", now: "2026-10-20T08:00:00.000Z" }, named));
   } catch (e) { two = { refused: String(e && e.message || e) }; }
+  await E0.leave();
   const shell = await loadStudioShell(R0.ud, { env: R0.env, thread: R0.thread });
   let reply = null;
   try { { reply = await madeWithCatalog(shell, R0.proj); await shellSettled(shell); } } finally { shell.done(); }
@@ -5963,7 +5989,7 @@ LEGS.rs920 = async () => {
     try {
       const pendingKeys = typeof K.pendingEpochsOf === "function" ? K.pendingEpochsOf(s.teamsFile) : {};
       const r = await S.publishProject(proj, {
-        folder: s.mirror, notes: "After a removal that did not land.", now: "2026-10-19T09:00:00.000Z",
+        notes: "After a removal that did not land.", now: "2026-10-19T09:00:00.000Z",
         leadKey: s.keyAt, key: s.keyAt, passphrase: labSecret(s.keyAt), ...LIC,
         teamKeys: K.teamKeysOf(s.teamsFile, s.vault), pendingKeys,
       });
@@ -6064,7 +6090,7 @@ LEGS.rs920b = async () => {
   try {
     const pendingKeys = typeof K.pendingEpochsOf === "function" ? K.pendingEpochsOf(s.teamsFile) : {};
     await S.publishProject(proj, {
-      folder: s.mirror, notes: "After rollback attempt.", now: "2026-10-19T09:00:00.000Z",
+      notes: "After rollback attempt.", now: "2026-10-19T09:00:00.000Z",
       leadKey: s.keyAt, key: s.keyAt, passphrase: labSecret(s.keyAt), ...LIC,
       teamKeys: K.teamKeysOf(s.teamsFile, s.vault), pendingKeys, teamsFile: s.teamsFile,
     });
@@ -6101,7 +6127,7 @@ LEGS.rsC2 = async () => {
   const realOpen = fs.openSync;
   let threw = "", ecName = "", mid = {}, look = null, atTwo = false, reached = false, before = false, why = "";
   try {
-    const pub = await S.publishProject(proj, { folder: s.mirror, notes: "Edition one.", now: "2026-10-19T09:00:00.000Z",
+    const pub = await S.publishProject(proj, { notes: "Edition one.", now: "2026-10-19T09:00:00.000Z",
       leadKey: s.keyAt, key: s.keyAt, passphrase: labSecret(s.keyAt), teamKeys: K.teamKeysOf(s.teamsFile, s.vault), ...LIC });
     ecName = path.basename(String(pub && pub.ec || ""));
     await s.runner.sync(); await s.runner.idle();
@@ -11410,7 +11436,7 @@ const PLANTS = [
   { leg: "g2s39", file: "src/relay.mjs", mark: "rr-ask-none", line: "    if (expired) noneLeft(team);" },
   { leg: "h2a", file: "shell/main.js", mark: "h2-folder", line: "    if (p.folder !== mirror) {" },
   { leg: "h2a", file: "src/team-store.mjs", mark: "h2-mirror", line: "  return stored;" },
-  { leg: "h2e", file: "src/studio.mjs", mark: "h2-publish", line: "  const folder = opts.folder ? String(opts.folder) : p.project.folder;" },
+  { leg: "h2e", file: "src/studio.mjs", mark: "h2-publish", line: "  const folder = p.project.folder;" }, /* MOVED 2026-11-26: the fault was `opts.folder ? String(opts.folder) : p.project.folder` while publishProject took a named folder */
   { leg: "h2b", file: "ui/app.js", mark: "h2-licence", line: "      ? T(\"The team comes back with the signing key's backup copy. There is nothing else to keep.\")" },
   { leg: "h2b", file: "shell/main.js", mark: "h2-grant", line: "  const withLicence = Object.assign({}, facts || {}, { relayLicence: \"holds\" });" },
   { leg: "h2d", file: "shell/main.js", mark: "h2-keymade", line: "  ;" },

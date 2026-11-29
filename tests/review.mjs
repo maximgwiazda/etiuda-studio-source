@@ -41,6 +41,7 @@ import { reviewProposal, parseDecisions, resolveDecisions, readLog,
 import { copyPlants } from "./plant-copy.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 
+import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "review-legs");
@@ -493,7 +494,7 @@ async function madeFromEarlier() {
   const id = {};
   for (const w of ["Alpha", "Bravo", "Charlie", "Echo"])
     id[w] = (await S.addCard(dir, shelf, w, "The " + w.toLowerCase() + " answer, in full.")).card.id;
-  const ed1 = readJson((await S.publishProject(dir, { folder: share, notes: "one" })).ec);
+  const ed1 = readJson((await publishAt(S, dir, share, { notes: "one" })).ec);
   const exportOf = (from, edit, asEdition) => {
     const x = JSON.parse(JSON.stringify(from));
     edit(x);
@@ -520,7 +521,7 @@ async function madeFromEarlier() {
   const BRAVO = "The bravo answer, being rewritten today.";
   id.Delta = (await S.addCard(dir, shelf, "Delta", DELTA)).card.id;
   await S.saveCard(dir, id.Alpha, { body: { en: ALPHA } });
-  const ed2 = readJson((await S.publishProject(dir, { folder: share, notes: "two" })).ec);
+  const ed2 = readJson((await publishAt(S, dir, share, { notes: "two" })).ec);
   await S.saveCard(dir, id.Bravo, { body: { en: BRAVO } });
 
   /* WHAT THE SCREEN'S ACCEPT ALL TICKS, and landed the way the screen lands it. */
@@ -585,7 +586,7 @@ async function madeFromEarlier() {
   /* AN EDITION PUBLISHED AFTER THE QUEUE HAS READ THE ARCHIVE is read too: the archive's listing
      is kept between reviews, and a stale one would read this file against edition 2, where
      Bravo still had the words the author has since published, and hold the row. */
-  const ed3 = readJson((await S.publishProject(dir, { folder: share, notes: "three" })).ec);
+  const ed3 = readJson((await publishAt(S, dir, share, { notes: "three" })).ec);
   const deskE = exportOf(ed3, x => { cardOf(x, id.Bravo).body.en = "Bravo, as a desk put it."; },
     false);
   const e = await S.openProposal(dir, drop("desk-e.ec", deskE), {});
