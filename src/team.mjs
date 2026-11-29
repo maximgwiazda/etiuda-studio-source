@@ -36,6 +36,7 @@ import { writeWhole } from "./whole-write.cjs";
 import { readWithin, TEAM_READ_MAX } from "./share-read.cjs";
 import { jsonText as json } from "./plain-json.mjs";
 import { hintOf } from "./desk-seat.mjs";
+import { refuse } from "./refusal.mjs";
 
 const HELD = new WeakSet();
 const hold = t => { HELD.add(t); return t; };
@@ -232,16 +233,49 @@ async function heldTeam(folder, o) {
   return Object.assign(read, { team: reason ? null : hold(t), reason }, older ? { older: true } : {});
 }
 
+/* A TEAM'S NAME is the pinned engine's rule (Engine.teamNameRules): the sentence each of its refusals is said in, and the name a
+   held team or a kept copy carries where the rule takes it, else "". A pin before names reads every team as unnamed. */
+const TEAM_NAME_SAID = {
+  empty: "A team's name needs at least one letter. Nothing was changed.",
+  long: "A team's name is at most {MAX} characters, and this one has {N}. Nothing was changed.",
+  hidden: "A team's name cannot hold a line break or a character that does not show. Nothing was changed.",
+  space: "A team's name has one space between words and none at either end. Nothing was changed.",
+  marks: "A team's name has at most two accents on one letter, and none standing alone. Nothing was changed.",
+  blank: "A team's name needs at least one letter or digit. Nothing was changed.",
+  text: "A team's name is text. Nothing was changed."
+};
+function teamNameRefusal(name) {
+  const N = Engine.teamNameRules(), why = N.v2TeamNameWhy(name);
+  if (!why) return null;
+  return refuse(TEAM_NAME_SAID[why] || TEAM_NAME_SAID.text, why === "long" ? { MAX: N.V2_TEAM_NAME_MAX, N: Array.from(name).length } : {}); /* plant:team-name-refuse */
+}
+function teamNameOf(team) {
+  try { return team && Engine.teamNameRules().v2TeamNameWhy(team.name) === "" ? team.name : ""; } catch { return ""; }
+}
+
 /** A new team for these catalogs, led by this key: the first epoch, nobody met, unsealed unless `o.sealed` and
- *  `o.exportsSealed` say otherwise. `o.id` names it where the caller kept its key under that id first. */
+ *  `o.exportsSealed` say otherwise. `o.id` names it where the caller kept its key under that id first. `o.name`, where given, is the
+ *  team's name, refused unless the pinned engine's rule takes it; none given leaves the team unnamed. */
 function newTeam(o) {
   const T = Engine.teamRules(), opts = o || {};
   const id = opts.id == null ? "t-" + crypto.randomBytes(8).toString("hex") : String(opts.id);
   if (!T.V2_TEAM_ID_RE.test(id)) throw new Error("a team id is t- and 16 lower-case hex characters");
-  return hold({ format: T.V2_TEAM_FORMAT, kind: T.V2_TEAM_KIND, id,
+  if (opts.name !== undefined) { const no = teamNameRefusal(opts.name); if (no) throw no; } /* plant:new-team-name */
+  return hold(Object.assign({ format: T.V2_TEAM_FORMAT, kind: T.V2_TEAM_KIND, id,
                 catalogs: (opts.catalogs || []).map(String),
                 lead: { keyId: String(opts.lead.keyId), public: String(opts.lead.public) },
-                sealed: opts.sealed === true, exportsSealed: opts.exportsSealed === true, epoch: 1, roster: [] });
+                sealed: opts.sealed === true, exportsSealed: opts.exportsSealed === true, epoch: 1, roster: [] },
+                opts.name !== undefined ? { name: opts.name } : {}));
+}
+
+/** The held team named `name`, refused unless the pinned engine's rule takes it. Nothing is written. */
+function withName(team, name) {
+  if (!isHeld(team)) throw new Error(NOT_HELD + "; nothing changed");
+  const no = teamNameRefusal(name);
+  if (no) throw no;
+  const out = JSON.parse(JSON.stringify(team));
+  out.name = name; /* plant:with-name-field */
+  return hold(out);
 }
 
 /** The held team saying `sealed`, and where it seals, listing `catalog` among its catalogs. Nothing is written. */
@@ -672,5 +706,5 @@ function rosterName(team, deskId) {
   return null;
 }
 
-export { teamPath, readTeam, heldTeam, heldCopy, newTeam, withSealed, withCatalog, withoutCatalog, withExportsSealed, withSharing, withSignin, withChannel, withRing, withDesk, withoutDesk, withHandover, admit, admitRequest, admitAsked, newEpoch, withRecovery, openRecovery, recoveryOf,
+export { teamPath, readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, TEAM_NAME_SAID, withSealed, withCatalog, withoutCatalog, withExportsSealed, withSharing, withSignin, withChannel, withRing, withDesk, withoutDesk, withHandover, admit, admitRequest, admitAsked, newEpoch, withRecovery, openRecovery, recoveryOf,
   writeTeam, rosterName, revsFile, revFloor, raiseRevFloor, forkRevFloor, conflictSiblingName };

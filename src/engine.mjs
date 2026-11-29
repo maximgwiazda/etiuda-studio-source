@@ -440,6 +440,16 @@ function hpkeRulesFrom(src, where) {
   fns.pinnedWrap = slicesOf(src, WRAP_DECLS, where, "shell/main.js").join("\n");
   return fns;
 }
+/* A TEAM'S NAME, AS THE PINNED ENGINE STATES THE RULE (catalog-v2.js v2TeamNameWhy, and v2TeamNameClean for what a typed name
+ * becomes): a name Studio signs into a team file is one the desk's own rule takes, and there is no copy of the rule here. A pin before
+ * team names is refused by the declaration it lacks. */
+const TEAM_NAME_DECLS = ["function v2Str(", "const V2_TEAM_NAME_MAX=", "function v2TeamNameClean(", "function v2TeamNameWhy("];
+let TEAM_NAME = null;
+function teamNameRules() {
+  if (!TEAM_NAME) TEAM_NAME = rulesFrom(fs.readFileSync(at("src", "modules", "catalog-v2.js"), "utf8"), TEAM_NAME_DECLS,
+    { where: "the pinned engine", file: "src/modules/catalog-v2.js", names: ["v2TeamNameClean", "v2TeamNameWhy", "V2_TEAM_NAME_MAX"] });
+  return TEAM_NAME;
+}
 let HPKE = null;
 /** HPKE and the team key's wrap as the PINNED engine states them. */
 function hpkeRules() {
@@ -887,10 +897,6 @@ function catLooks() {
   const offered = {
     icons: icons.CAT_ICON_KEYS.slice(),
     hues: cycle.map((n) => ({ slot: n, name: icons.E_HUE_NAMES[n] || String(n) })),
-    /* THE DRAWING OF EACH ICON KEY, as the inner markup of the desk's 20 by 20 box (catIconInner), for the category window's grid
-       the page cannot draw a key it only has the name of. Every key the engine can draw, a retired one
-       included, so a category that still wears one shows it in the grid as the desk's does. */
-    drawn: Object.keys(icons.CAT_ICONS).reduce((m, k) => { m[k] = icons.catIconInner(k); return m; }, {}), /* plant:twb-drawn */
   };
   return { lookOf, offered, from: "src/modules/icons.js" };
 }
@@ -996,6 +1002,6 @@ function flagRules() {
 export { format, lint, converter, readCatalogV1, cardTokens, builtInLangs, langSupport, bodyRules, flagRules,
   langSupportFrom, langEndonyms,
          editionRules, sigRules, sigRulesFrom, ringRules, ringRulesFrom, wordRules, fileStem,
-         deskRules, deskRulesFrom, countRules, shellSlicesFrom, SHELL_SLICES, installerHooksFrom, INSTALLER_HOOKS, teamRules, hpkeRules, hpkeRulesFrom, sealRules, sealRulesFrom, joinRules, joinRulesFrom, inviteRules, inviteRulesFrom, statsRules, statsRulesFrom, answerLeadRules, answerLeadRulesFrom, branchLeadRules, branchLeadRulesFrom, namedFields, engineVersion,
+         deskRules, deskRulesFrom, countRules, shellSlicesFrom, SHELL_SLICES, installerHooksFrom, INSTALLER_HOOKS, teamRules, teamNameRules, hpkeRules, hpkeRulesFrom, sealRules, sealRulesFrom, joinRules, joinRulesFrom, inviteRules, inviteRulesFrom, statsRules, statsRulesFrom, answerLeadRules, answerLeadRulesFrom, branchLeadRules, branchLeadRulesFrom, namedFields, engineVersion,
          teamFileRules, teamFileRulesFrom, relayRules, relayStatusNames, relayStatusNamesFrom, placeRules, placeRulesFrom, driveLook, driveLookFor, folderRules, folderRulesFrom,
          pin, policyTemplate, sampleCatalog, PINNED, ROOT, v2BodyTools, catLooks, addressForms };

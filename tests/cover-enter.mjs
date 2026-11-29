@@ -85,8 +85,7 @@ const pressed = [];
 function watch(act) {
   P.ACTS[act] = () => { pressed.push(act); };
 }
-/* MOVED: the New intent and New category cover is the window's new mode, and its press is tw-create. Was: "do-tag-new". */
-["do-new", "do-card-new", "tw-create", "do-lang-new", "do-publish", "do-key-backup",
+["do-new", "do-card-new", "do-tag-new", "do-lang-new", "do-publish", "do-key-backup",
   "new-lang-add"].forEach(watch);
 
 const heard = home.doc.heard.some((h) => h.type === "keydown" && h.fn === P.confirmKey);
@@ -164,10 +163,10 @@ P.S.open = {
   lint: { errors: 0, warnings: 0 }, awaiting: [],
 };
 /* New catalog is a page in its own tab since board 1019 (12), not a cover: its Enter is tests/new-catalog-one.mjs nco9. */
-/* MOVED (board 1018, G): the New intent and New category cover is gone; its window stands in the editors' host, and its Enter, in a
-   field and from nothing, is tests/editor-host.mjs edh15 and edh15b. Was: tag and intent covers here, and in ce17 below. */
 const covers = {
   lang: cover("lang"),
+  tag: cover("tag", { coverKind: "shelf" }),
+  intent: cover("tag", { coverKind: "request" }),
   card: cover("card"),
   key: cover("key", { keyWant: "backup" }),
 };
@@ -248,10 +247,10 @@ check(c1.act === "" && !c1.prevented && c2.act === "" && !c2.prevented && presse
 /* Every cover with a field, from nothing, presses its own solid button. The team's Seal and Start the new team
    have no field and are confirmations, pressed for themselves (ce21 holds the destructive no-field set). */
 const withField = {
-  lang: painted(covers.lang),
+  lang: painted(covers.lang), tag: painted(covers.tag), intent: painted(covers.intent),
   card: painted(covers.card), key: painted(covers.key), keyRestore: painted(cover("key", { keyWant: "restore" })), publish: pubWarn,
 };
-const kindOf = { keyRestore: "key" };
+const kindOf = { intent: "tag", keyRestore: "key" };
 /* MOVED 2026-11-26 (findings 29 and 31): the team's covers that asked where a team meets, Seal and Start the new team over another lead's, are
    gone; the team made on its own is the one cover with a press and no field. */
 const started = painted(cover("team", { teamWant: "new" }));
@@ -263,8 +262,16 @@ for (const [name, box] of Object.entries(withField)) {
   if (!box.typed || !box.act || r.act !== box.act || pressed.join() !== box.act) wrong.push(name);
 }
 pressed.length = 0;
-check(wrong.length === 0 && started.act === "do-team-new" && !started.typed,
-  "ce17 from nothing, each cover with a field presses its own solid button, and the team's cover, which has none, has its own solid button and no field"
+/* MOVED 2026-11-29 (a team has a name): Start a team on the Etiuda relay carries the Team name field now, so it is a cover with a field
+   like the others. It said: "ce17 from nothing, each cover with a field presses its own solid button, and the team's cover, which has
+   none, has its own solid button and no field (ce20 holds its Enter)", asking !started.typed. */
+pressed.length = 0;
+const teamWent = nowhere("team", started);
+went.team = teamWent.act;
+if (!started.typed || teamWent.act !== "do-team-new" || pressed.join() !== "do-team-new") wrong.push("team");
+pressed.length = 0;
+check(wrong.length === 0 && started.act === "do-team-new" && started.typed,
+  "ce17 from nothing, each cover with a field presses its own solid button, Start a team on the Etiuda relay among them with its Team name field"
   + " (ce20 holds its Enter): " + JSON.stringify(went) + (wrong.length ? "; wrong " + wrong.join() : ""));
 
 /* ---- AN IME'S ENTER (the test architect's E7) ---------------------------------------------------------------------
@@ -322,9 +329,11 @@ pressed.length = 0;
 P.S.cover = "lang";
 const named = key(field("INPUT", "newLang", { closest: (sel) => (sel === "#dlg" ? withField.lang : null) }));
 const kept = named.act === "do-lang-new" && named.prevented && pressed.join() === "do-lang-new";
-check(!relayStart.typed && relayStart.act === "do-team-new" && relayStart.enter && rs.act === "do-team-new" && rs.prevented
+/* MOVED 2026-11-29 (a team has a name): the cover has its Team name field, so it is asked with one. It said: "ce20 Enter on Start a team on
+   the Etiuda relay, which has no field, starts it, and Enter in a text field still presses", asking !relayStart.typed. */
+check(relayStart.typed && relayStart.act === "do-team-new" && relayStart.enter && rs.act === "do-team-new" && rs.prevented
     && rsPressed === "do-team-new" && kept,
-  "ce20 Enter on Start a team on the Etiuda relay, which has no field, starts it, and Enter in a text field still"
+  "ce20 Enter on Start a team on the Etiuda relay, its Team name field and all, starts it, and Enter in a text field still"
   + " presses: " + JSON.stringify({ act: relayStart.act, marked: relayStart.enter, pressed: rsPressed })
   + (kept ? "" : "; name " + named.act));
 

@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   maximize: () => ipcRenderer.send("studio:window", "maximize"),
   close: () => ipcRenderer.send("studio:window", "close"),
   zoom: (how) => ipcRenderer.send("studio:zoom", how),
+  size: (how) => ipcRenderer.invoke("studio:size", how),
   onMaximized: (fn) => ipcRenderer.on("studio:maximized", (_e, v) => fn(v)),
   onTrayGo: (fn) => ipcRenderer.on("studio:tray-go", (_e, v) => fn(v)),
   onOpenDir: (fn) => ipcRenderer.on("studio:open-dir", (_e, dir) => fn(dir)),
@@ -84,7 +85,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
      signed by the key the operating system keeps, so nothing here carries a passphrase. */
   desks: (dir) => ipcRenderer.invoke("studio:desks", dir),
   /* A team made on its own, on the relay (findings 29 and 31): no catalog, no argument; the reply holds no path, address or relay team id. */
-  teamNew: () => ipcRenderer.invoke("studio:team-new"),
+  teamNew: (name) => ipcRenderer.invoke("studio:team-new", name),
   /* A catalog with no team joins a sealed team this Studio leads (board 962 stage 5, T3 and T5): the project and the team id, the
      cover's third choice and the Teams screen's Add a catalog to this team the callers. */
   teamChoose: (dir, teamId) => ipcRenderer.invoke("studio:team-choose", dir, teamId),
@@ -98,6 +99,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   seatFree: (dir, desk) => ipcRenderer.invoke("studio:seat-free", dir, desk),
   teamExports: (dir, sealed) => ipcRenderer.invoke("studio:team-exports", dir, sealed),
   teamSharing: (dir, on) => ipcRenderer.invoke("studio:team-sharing", dir, on),
+  teamRename: (dir, name) => ipcRenderer.invoke("studio:team-name", dir, name),
   /* Invitations (board 885, S2): made, copied and cancelled by the shell, the link going to the
      clipboard from there and never to the page (a desk that proves one is let in by the shell's watch, with no press);
      and the watch telling the page that a team's folder moved. */
@@ -231,7 +233,6 @@ contextBridge.exposeInMainWorld("STUDIO", {
   commitCards: (dir, ids) => ipcRenderer.invoke("studio:cards-commit", dir, ids),
   dismissMany: (dir, pairs) => ipcRenderer.invoke("studio:cards-not-promise", dir, pairs),
   changesSince: (dir) => ipcRenderer.invoke("studio:changes", dir),
-  changedSince: (dir) => ipcRenderer.invoke("studio:changed-since", dir),
   undoChange: (dir, n, spot) => ipcRenderer.invoke("studio:change-undo", dir, n, spot),
   csvPick: (title) => ipcRenderer.invoke("studio:csv-pick", title),
   exportCards: (dir, ids, folder) => ipcRenderer.invoke("studio:csv-export", dir, ids, folder),
@@ -255,6 +256,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
      importPick's `kinds` are: the shell has no table of its own. */
   exportPick: (title, name, kind) => ipcRenderer.invoke("studio:export-pick", title, name, kind),
   exportEdition: (dir, edition, file) => ipcRenderer.invoke("studio:export-edition", dir, edition, file),
+  exportCatalogFile: (dir, file) => ipcRenderer.invoke("studio:export-catalog-file", dir, file),
   restoreEdition: (dir, edition) => ipcRenderer.invoke("studio:edition-restore", dir, edition),
 
   audit: (dir, edition) => ipcRenderer.invoke("studio:audit", dir, edition),

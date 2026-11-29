@@ -18,7 +18,7 @@ import * as Engine from "./engine.mjs";
 import { readKeyFile, unlockKey, openLeadBox, statsKeysOf, keyIdFor } from "./sign.mjs";
 import { teamsFile, relayMirror, liveInvitesOf } from "./team-store.mjs";
 import { versionParts } from "./engine-floor.mjs";
-import { readTeam, heldTeam } from "./team.mjs";
+import { readTeam, heldTeam, teamNameOf } from "./team.mjs";
 import { classify, editionsOf } from "./catalog-use.mjs";
 
 const TEAM_ID = /^t-[0-9a-f]{16}$/;
@@ -494,6 +494,8 @@ export async function readAllTeams(opts) {
       relay: { rt: entry.relay.rt, url: entry.relay.url },
       leadPrint,
       catalogs,
+      /* The name the lead signed into the team file, where the pinned engine's rule takes it. */
+      ...(teamNameOf(teamObj) ? { name: teamNameOf(teamObj) } : {}), /* plant:reader-team-name */
       /* Sealed where this computer's record and the team file both say so, as the shell's choose and the thread's each read one. */
       sealed: entry.sealed === true && teamObj.sealed === true,
       led: !!ownLead && !!(teamObj.lead && teamObj.lead.public === ownLead),
