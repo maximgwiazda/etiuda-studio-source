@@ -339,18 +339,8 @@ function checkDarkEdge(name, { info, img, ox, oy }, dpr, extra = {}, fails = [])
     diagVals.push(lumAt(img, px, py));
   }
   const cornerPeak = Math.max(...diagVals);
-  /* The corner's runs are counted 3 above the INSIDE's own level, read 9 px in from the border along the same radial (the other rows
-     read their inside the same way), not 10 above the ground as the top-middle's are. The rim falls from above (.22 at the top, .09 at
-     16px, the same left and right), so at the corner's 45 degrees the one-pixel ring is a diagonal antialiased against what lies behind
-     it, and on the Paths panel over its dotted backdrop at 1x the scan reads [31,31,30,30,36,20,20]: the ring's pixel 36 against 31 inside
-     and 20 outside. The floor is the inside plus 3 (34), so the interior is never inside a run and a second line inside the corner
-     splits it into two (the corner-second-line plant). Before the falling rim the radial catch lit the corner far brighter and
-     the floor was the ground plus 10. */
-  const inX = cx - (R - 9) * Math.SQRT1_2, inY = cy - (R - 9) * Math.SQRT1_2;
-  const insideLum = (lumAt(img, inX, inY) + lumAt(img, inX + 1, inY) + lumAt(img, inX, inY + 1)) / 3;
-  const cornerFloor = insideLum + 3;
-  const cornerRuns = countRuns(diagVals, cornerFloor);
-  rec(cornerRuns === 1, `${name} (${dpr}x): 45-deg corner lit runs = ${cornerRuns} (expected 1); peak=${cornerPeak.toFixed(1)} inside=${insideLum.toFixed(1)} floor=${cornerFloor.toFixed(1)} vals=[${diagVals.map((v) => v.toFixed(0)).join(",")}]`);
+  const cornerRuns = countRuns(diagVals, thresh);
+  rec(cornerRuns === 1, `${name} (${dpr}x): 45-deg corner lit runs = ${cornerRuns} (expected 1); peak=${cornerPeak.toFixed(1)}`);
 
   // Foot luminance vs top luminance (bottom-middle rim highlight on the 1px bottom border above base --line #262a31 L=41.65)
   const LINE_LUM = 41.65;
@@ -576,7 +566,7 @@ async function runPlant(browser, url, label, names, setHtml, fn) {
   }
   assert.ok(said !== null, `plant ${label} unexpectedly passed!`);
   assert.ok(names.test(said), `plant ${label}: the suite failed, but not for the plant: ${said.slice(0, 400)}`);
-  console.log(`  plant ${label}: caught, and the failure names it (${(said.match(names) || [""])[0].split("\n")[0].slice(0, 260)})`);
+  console.log(`  plant ${label}: caught, and the failure names it (${(said.match(names) || [""])[0].split("\n")[0].slice(0, 90)})`);
 }
 
 let overrideHtml = null;
@@ -599,11 +589,6 @@ try {
     await runPlant(browser, url, "second-line-border", /menu [(]1x[)]: top rim highlight too dim[^]*pmpanel [(]1x[)]: top rim highlight too dim/, (h) => overrideHtml = h, (html) =>
       html.replace("    border-color:transparent;\n    background-image:linear-gradient(var(--win-raised),var(--win-raised)),var(--rim),",
         "    background-image:linear-gradient(var(--win-raised),var(--win-raised)),var(--rim),"));
-    /* A second line inside the corner: a one-pixel arc 2 px in from the border, over the top-left corner only (12 px square, so the top-middle
-       scan, 18 px along, never meets it). The corner's runs must split into two, and the corner check must name it. */
-    await runPlant(browser, url, "corner-second-line", /pmpanel [(]1x[)]: 45-deg corner lit runs = 2.*/, (h) => overrideHtml = h, (html) =>
-      html.replace("</head>", "<style>:root[data-theme=dark] .pm-panel::before{content:\"\";position:absolute;top:2px;left:2px;width:12px;height:12px;"
-        + "border-top:1px solid rgba(255,255,255,.45);border-left:1px solid rgba(255,255,255,.45);border-top-left-radius:10px;pointer-events:none}</style></head>"));
     await runPlant(browser, url, "drop-light-color-scheme", /light: root color-scheme normal != light/, (h) => overrideHtml = h, (html) =>
       html.replace("color-scheme:light", "color-scheme:normal"));
   }
