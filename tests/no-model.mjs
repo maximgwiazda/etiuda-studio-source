@@ -90,7 +90,12 @@
  *      a sign-in provider's page for the browser and POST its token request only at IDENTITY_HOSTS' fixed hosts, https, in
  *      canonical form, with no port, user or fragment, the token request with no query, a form of at most IDENTITY_MAX_SEND
  *      bytes and an answer read to IDENTITY_MAX_BYTES, and listen on 127.0.0.1 alone at a port the system picks for the one
- *      GET of "/" the browser brings back, closed once answered or after LOOPBACK_WAIT_MS;
+ *      GET of "/" the browser brings back, closed once answered or after LOOPBACK_WAIT_MS (since the account's picture: or
+ *      once sending that same browser window on, by a 303, to a provider's page the door admits, for one more such GET);
+ *      and, since the account's picture, GET the signed-in
+ *      account's picture at its provider's one host each: Google's at an address on lh3.googleusercontent.com of
+ *      PICTURE_GOOGLE's shape with no header, Microsoft's at Graph's one photo address with the sign-in's token alone, its
+ *      answer read to PICTURE_MAX and no further;
  *      and every one of these calls goes through Chromium's request with a company proxy's sign-in listener (claim 15's
  *      module), and the relay's socket through the proxy Chromium names for its address, as a tunnel to that same address;
  *      and nothing else is reached. Held as claims 8 and 10
@@ -347,7 +352,17 @@ const WIRE_STATEMENTS = [
   'const server = http.createServer((req, res) => {',
   'if (ended || req.method !== "GET" || where !== "/") { res.writeHead(404, { connection: "close" }); res.end(); return; }',
   'server.listen(0, "127.0.0.1", () => {',
-  'module.exports = { relayRequest, relayConnect, licenceRequest, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS };',
+  /* the account's picture:
+     one GET at one host per provider, Google's address of one shape with no header, Graph's one address with the
+     sign-in's token alone, through the bounded call with its cap; and the loopback's one onward step, to a page the door admits */
+  'const PICTURE_GOOGLE = /^https:\\/\\/lh3\\.googleusercontent\\.com\\/[A-Za-z0-9._~\\/=-]{1,1024}$/;',
+  'const PICTURE_GRAPH = "https://graph.microsoft.com/v1.0/me/photos/96x96/$value";',
+  'const PICTURE_TOKEN = /^[A-Za-z0-9._~+\\/=-]{1,8192}$/;',
+  'const PICTURE_MAX = 262144;',
+  'async function identityPicture(provider, given) { const google = provider === "google" && PICTURE_GOOGLE.test(String(given)), microsoft = provider === "microsoft" && PICTURE_TOKEN.test(String(given)); if (!google && !microsoft) throw new Error(',
+  'return bounded("the picture\'s service", "GET", google ? String(given) : PICTURE_GRAPH, google ? {} : { authorization: "Bearer " + String(given) }, null, 0, PICTURE_MAX);',
+  'if (!taken || landed || sent || !identityAdmitted(url, true)) return null;',
+  'module.exports = { relayRequest, relayConnect, licenceRequest, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };',
 ];
 /* THE FOURTH EXCEPTION (claim 12), held the same way: the statements below each exactly once, and nothing left beside them
    that starts a program, asks the registry another read, or uses another verb. */
@@ -383,6 +398,7 @@ const WIRE_ELSEWHERE = [/child_process/, /\bnet\b\s*\./, /\bloadedNet\b/, /\bWeb
   /\bcreateRequire\b/, /\beval\s*\(/, /\bnew\s+Function\b/, /\bprocess\s*\.\s*(?:binding|dlopen)\b/, /\bexports\b/, /\bglobalThis\b/,
   /\bredirect\s*:/, /\bAI_(?:ROUTE|HEADERS|WAIT_MS|MAX_SEND|MAX_BYTES)\s*=/, /\baiAdmitted\b/,
   /\bIDENTITY_(?:HOSTS|MAX_SEND|MAX_BYTES)\s*=/, /\bLOOPBACK_WAIT_MS\s*=/, /\bidentityAdmitted\b/, /\bhttp\s*\./, /\bcreateServer\b/, /\.listen\s*\(/, /\bcap\s*&&/, /\bRELAY_(?:ORIGIN|SOCKET|TEST|TEST_SOCKET)\s*=/, /\bTESTING\s*=/, /\bLICENCE_(?:ORIGIN|AT|ROUTE)\s*=/, /\bbounded\s*\(/, /\btls\s*\./, /\bsetDefaultCACertificates\b/, /\bprocess\s*\.\s*env\b/, /(?<![.\w])(?:spawn|spawnSync|exec|execSync|execFile|fork)\s*\(/, /\bshell\s*:/,
+  /\bPICTURE_(?:GOOGLE|GRAPH|TOKEN|MAX)\s*=/, /\bauthorization\s*:/,
   /\bproxyNet\b/, /\bloadedSession\b/, /\basker\b/, /\bwireFetch\b/, /\brelaySocket\b/, /\bproxySession\b/, /\bresolveProxy\b/, /\bfetchThrough\b/, /\bproxiedConnect\b/, /\.tunnel\b/];
 /* THE SIXTH EXCEPTION (claim 15), to claim 7: the pinned engine's proxy module, read with its comments taken out (jsWithoutComments),
    since its own sentences name Electron's fetch it rebuilds. Each statement exactly once; the rest reaches nothing. */
@@ -998,7 +1014,8 @@ async function main() {
   opened("11h", "the runtime's own fetch beside it", t => t + "\nconst r = await fetch(u);\n");
   opened("11i", "another network module required", t => t + '\nconst https = require("node:https");\n');
   opened("11j", "a second socket", t => t + "\nconst w = new WebSocket(u);\n");
-  opened("11k", "more handed out", t => t.replace("NOTE_MAX, IDENTITY_HOSTS };", "NOTE_MAX, IDENTITY_HOSTS, net };"));
+  /* Moved for the account's picture: old, net added after IDENTITY_HOSTS, the export's last name; new, after PICTURE_MAX, its last now. */
+  opened("11k", "more handed out", t => t.replace("IDENTITY_HOSTS, PICTURE_MAX };", "IDENTITY_HOSTS, PICTURE_MAX, net };"));
   opened("11m", "the relay override honoured in an installed copy", t => t.replace('const RELAY_ORIGIN = !/[\\\\/]app\\.asar([\\\\/]|$)/i.test(__dirname) && ', "const RELAY_ORIGIN = "));
   opened("11l", "a second address beside the relay's", t => t + '\nconst OTHER = "https://example.com/";\n');
   /* The test service build's relay (Max, 2026-11-13 10:26): taken only under the switch, at its one fixed address. */
@@ -1089,6 +1106,7 @@ async function main() {
         const doors = [["relay", () => wire.relayRequest("POST", "https://etiuda.dev/relay/v1/teams", {}, Buffer.from("{}"))],
           ["licence", () => wire.licenceRequest("check", Buffer.from("{}"))], ["note", () => wire.licenceNote()],
           ["sign-in token", () => wire.identityRequest("https://oauth2.googleapis.com/token", Buffer.from("grant_type=refresh_token"))],
+          ["picture", () => wire.identityPicture("google", "https://lh3.googleusercontent.com/a/picture")],
           ["AI service", () => wire.customerAiRequest("https://ai.example.test/v1/", "chat/completions", { "content-type": "application/json" }, Buffer.from("{}"))]];
         for (const [name, call] of doors) { door = name; seen[name] = "not sent"; try { await call(); } catch (e) { seen[name] = "threw " + (e && e.message); } }
         return seen;
@@ -1096,7 +1114,8 @@ async function main() {
     };
     const real = await credsOf(wireTree);
     const realSaid = Object.entries(real).map(([k, v]) => k + ":" + v).join(", ");
-    check(Object.keys(real).length === 5 && Object.values(real).every((v) => v === "omit"),
+    /* Moved for the account's picture: old, five doors; new, six, the picture's beside them. */
+    check(Object.keys(real).length === 6 && Object.values(real).every((v) => v === "omit"),
       "11cr every door of src/wire.cjs asks Chromium for no credentials (credentials \"omit\"), so no cookie a host set rides a call: " + realSaid);
     if (process.env.ETIUDA_PLANTS === "off") process.stdout.write("  SKIP 11cs lifting plant:wire-omit (ETIUDA_PLANTS=off)\n");
     else {
@@ -1363,6 +1382,15 @@ async function main() {
   opened("11aw", "the loopback answering every path", t => t.replace('req.method !== "GET" || where !== "/")', 'req.method !== "GET")'));
   opened("11ax", "a longer wait at the loopback", t => t.replace("const LOOPBACK_WAIT_MS = 300000;", "const LOOPBACK_WAIT_MS = 3000000;"));
   opened("11ay", "the sign-in page admitted without the door's judgement", t => t.replace('function identityAuthorize(url) { return identityAdmitted(url, true) ? String(url) : ""; }', 'function identityAuthorize(url) { return String(url); }'));
+  /* ---- 11, the account's picture: each way its door could widen, planted on the shipped text --------------------------- */
+  opened("11dp", "Google's picture admitted at any host", t => t.replace("const PICTURE_GOOGLE = /^https:\\/\\/lh3\\.googleusercontent\\.com\\/", "const PICTURE_GOOGLE = /^https:\\/\\/[a-z0-9.-]+\\/"));
+  opened("11dq", "a query let into Google's picture address", t => t.replace("[A-Za-z0-9._~\\/=-]{1,1024}$/;", "[A-Za-z0-9._~\\/=?&-]{1,1024}$/;"));
+  opened("11dr", "another Graph address for Microsoft's picture", t => t.replace('"https://graph.microsoft.com/v1.0/me/photos/96x96/$value"', '"https://graph.microsoft.com/v1.0/me/messages"'));
+  opened("11ds", "the picture's cap taken off", t => t.replace("null, 0, PICTURE_MAX);", "null, 0, 0);"));
+  opened("11dt", "the picture's refusal taken out", t => t.replace("if (!google && !microsoft) throw new Error(", "if (false) throw new Error("));
+  opened("11du", "a header the caller hands carried to the picture's host", t => t.replace('google ? {} : { authorization: "Bearer " + String(given) }', 'google ? {} : Object.assign({ authorization: "Bearer " + String(given) }, given.headers)'));
+  opened("11dv", "the onward step sent to a page the door did not admit", t => t.replace("if (!taken || landed || sent || !identityAdmitted(url, true)) return null;", "if (!taken || landed || sent) return null;"));
+  opened("11dw", "a second definition of the picture's host", t => t + '\nconst PICTURE_GRAPH = "https://example.com/";\n');
 
   /* ---- 13. the fifth exception, held to its exact shape ---------------------------------------- */
   const policyFile = files.find(f => f.rel === POLICY_FILE);

@@ -9273,6 +9273,19 @@
      card, and every paid act waits as it does for a Studio nobody signed in to. */
   const adminIn = () => signInOffered().length > 0 && !!(S.lic && S.lic.by === "admin" && S.lic.admin && SIGN_IN_NAMES[S.lic.provider]);
   const signedWith = () => T("Signed in with {PROVIDER}", { PROVIDER: (S.lic && SIGN_IN_NAMES[S.lic.provider]) || "" });
+  /* THE ACCOUNT ITSELF (shell/main.js licenceNow, accountName and picture), wherever Studio stands for the person signed in: the band's
+     account button, its panel and Settings' Account. Its picture where the provider has one, else the initial of its full name, else the
+     person mark; never a provider's mark. The full name heads the card, "Signed in with ..." under it; with none kept, that line alone. */
+  const acctName = () => (S.lic && typeof S.lic.accountName === "string" ? S.lic.accountName.trim() : "");
+  function acctAvHtml(cls, off) {
+    const n = S.lic || {}, name = acctName();
+    const pic = typeof n.picture === "string" && /^data:image\/(?:jpeg|png|gif|webp);base64,[A-Za-z0-9+\/]+=*$/.test(n.picture) ? n.picture : ""; /* plant:st-av-picture */
+    const c = "si-av" + (cls ? " " + cls : "") + (off ? " off" : "");
+    if (pic) return '<span class="' + c + ' pic" aria-hidden="true"><img src="' + esc(pic) + '" alt=""></span>';
+    return '<span class="' + c + '" aria-hidden="true">' + (name ? esc(Array.from(name)[0].toLocaleUpperCase()) : I("user")) + "</span>"; /* plant:st-av-initial */
+  }
+  /** The card's who: [the bold line, the line under it], the account's full name over "Signed in with ...", or that line alone. */
+  const acctWho = (said) => (acctName() ? [acctName(), said] : [said, ""]); /* plant:st-account-name-card */
   /* BOARD 1017 (Max, 2026-11-20 22:16, "I definitely agree."; 2026-11-16 16:15, "It involves sharing codes, which is something I specifically
      ruled against."): no screen shows, asks, copies or sends a code to sign in by. A person is shown by the name and address their provider gave;
      the product designer's sheet of 2026-11-22 (name-by-address.png) and the copywriter's words
@@ -9527,7 +9540,8 @@
   /** THE SIGNED-IN RE-ASK, ONE PIECE for Account's card and the administrator's (board 1016, item 4): the line that says the renewal
    *  needs the person again, the card's own acts, and the providers' buttons, which are Account's to draw. */
   function acctReaskHtml(top, ident, acts, tag) {
-    return top(ident(signedWith(), T("This Studio could not renew its sign-in by itself. Sign in again below."), false, false, tag)
+    const who = acctWho(signedWith());
+    return top(ident(who[0], T("This Studio could not renew its sign-in by itself. Sign in again below."), false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : ""))
       + acts + "<div>" + signInButtons(true) + "</div>", true);
   }
   function acctTopHtml() {
@@ -9538,7 +9552,7 @@
     /* `dot` false for a fact where nothing stopped (the preview's press): no amber. */
     /* On a managed computer, "Managed by your organisation" stands under the first line (`tag`), and who decides is its line. */
     const managed = managedOn(), tag = managed ? '<span class="tag si-managed" data-managed>' + esc(T("Managed by your organisation")) + "</span>" : "";
-    const ident = (b, small, fact, dot = fact, under = "") => '<div class="si-id"><span class="si-av' + (off ? " off" : "") + '">' + I("user") + "</span><div>"
+    const ident = (b, small, fact, dot = fact, under = "") => '<div class="si-id">' + (on || adminIn() ? acctAvHtml("", off) : '<span class="si-av">' + I("user") + "</span>") + "<div>"
       + "<b" + (fact ? " data-signin-fact" : "") + ">" + (dot ? '<span class="si-dot"></span>' : "") + esc(b) + "</b>" + under
       + (small ? "<small>" + esc(small) + "</small>" : "") + "</div></div>";
     const top = (inner, col) => '<div class="sx-row si-top' + (col ? " col" : "") + '" data-row="account" data-signin-account>' + inner + "</div>";
@@ -9557,7 +9571,10 @@
     /* Where the system seals nothing for real (shell/main.js signinKeeps), no refresh token is kept, and the next renewal asks. */
     const unkept = n.signinKeeps === false ? '<p class="si-cap si-unkept" data-signin-unkept>'
       + esc(T("No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.")) + "</p>" : "";
-    if (on) return top(ident(off ? signedWith() + " · " + T("service not reached just now") : signedWith(), managed ? managedSaid() : "", false, false, tag) + acts + unkept);
+    if (on) {
+      const who = acctWho(off ? signedWith() + " · " + T("service not reached just now") : signedWith());
+      return top(ident(who[0], managed ? managedSaid() : "", false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : "")) + acts + unkept);
+    }
     const fact = f ? signInFact(f) : null;
     /* Managed, the organisation's refusal or an account with no role is the card's whole content: the fact, its line and Try again,
        with no other provider, account, trial or purchase (the product designer's refused panel). */
@@ -10052,7 +10069,8 @@
     if (n.signinAsk) return acctReaskHtml(top, ident, acts, "");
     const who = org ? T("{ORG} decides who uses Etiuda Studio here, and with which account. Its IT department can change that.", { ORG: org })
       : T("The organisation decides who uses Etiuda Studio here, and with which account. Its IT department can change that.");
-    return top('<div class="si-id" data-admin-id><span class="si-av">' + I("user") + "</span><div><b>" + esc(signedWith()) + "</b>"
+    const me = acctWho(signedWith());
+    return top('<div class="si-id" data-admin-id>' + acctAvHtml("", false) + "<div><b>" + esc(me[0]) + "</b>" + (me[1] ? '<small data-signed-with>' + esc(me[1]) + "</small>" : "")
       + '<span class="si-managed">' + esc(T("Managed by your organisation")) + "</span><small>" + esc(who) + "</small></div></div>" + acts);
   }
   /** Under the card: the sign-in the organisation sets, the seat this account does not hold and why, and the last check. */
@@ -10105,10 +10123,11 @@
   /* The band's account panel while signed in: who, the seat, and Account settings (no code, board 1017). */
   function acctPopHtml() {
     onScreen("chrome");
-    if (adminIn()) return '<div class="si-id"><span class="si-av">' + I("user") + "</span><div><b>" + esc(signedWith()) + "</b></div></div>"
+    const me = acctWho(signedWith()), who = acctAvHtml("", false) + "<div><b>" + esc(me[0]) + "</b>" + (me[1] ? '<small data-signed-with>' + esc(me[1]) + "</small>" : "") + "</div>";
+    if (adminIn()) return '<div class="si-id">' + who + "</div>"
       + '<div class="ln">' + I("accept") + "<span>" + esc(T("No seat")) + "</span></div>"
       + '<div class="si-acts"><button class="btn sm" data-act="acct-open">' + esc(T("Account settings")) + "</button></div>";
-    return '<div class="si-id"><span class="si-av">' + I("user") + "</span><div><b>" + esc(signedWith()) + "</b></div></div>"
+    return '<div class="si-id">' + who + "</div>"
       + '<div class="ln">' + I("accept") + "<span>" + esc(T("Etiuda Studio, lead seat")) + "</span></div>"
       + '<div class="si-acts"><button class="btn sm" data-act="acct-open">' + esc(T("Account settings")) + "</button></div>";
   }
@@ -10116,7 +10135,7 @@
     const box = $("#acctPop"), btn = $("#btnAcct"), shown = signedIn() || adminIn();
     if (btn) {
       btn.hidden = !shown;
-      if (shown) bandBtn(btn, I("user"), T("Account"));
+      if (shown) bandBtn(btn, acctAvHtml("s", false), T("Account")); /* plant:st-av-button */
       btn.classList.toggle("si-ask-dot", signedIn() && switchAsking());
       btn.setAttribute("aria-expanded", S.acctPop && shown ? "true" : "false");
     }
