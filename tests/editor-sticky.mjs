@@ -1,34 +1,36 @@
-/* THE CARD EDITOR STAYS IN PLACE WHILE THE TABLE SCROLLS (the cards screen, from 1100px wide).
+/* THE CARD EDITOR IS A WINDOW AND THE TABLE KEEPS ITS FULL WIDTH (the cards screen; board 1018, piece H).
  *
  *     node tests/editor-sticky.mjs
  *
- * The cards screen is a two-column grid, the table pane beside #cardEditor, inside one scroller (#main). The table has no height
- * limit, so the editor used to scroll away with the first rows. It is now `position:sticky` with a cap on its height and its own
- * scroll for the fields, so a card too tall for the window is still reachable. This leg reads ui/index.html's rules the way the
- * browser cascades them at a given width, and the markup ui/app.js paints, on the stand-in of tests/page-stand-in.mjs.
+ * Until piece H the cards screen was a two-column grid, the table pane beside #cardEditor inside one scroller (#main), and the
+ * editor was `position:sticky` from 1100px with a cap on its height. The owner's rule for the editors made it a window over the
+ * table (the editors' stack, tests/editor-host.mjs and tests/card-window.mjs), so the column is gone. This leg keeps its old ids,
+ * each check moved: the old sentence stands beside the new in its line. It reads ui/index.html's rules the way the browser
+ * cascades them at a given width, and the markup ui/app.js paints, on the stand-in of tests/page-stand-in.mjs.
  *
- *   stk1  from 1100px the editor is sticky, pinned 16px from the top of the scroller (the pad's own 16)
- *   stk2  it is not sticky below 1100px, where the editor sits under the table: a pinned box there would cover the rows
- *   stk3  it aligns to the start of its grid row: a stretched grid item fills the row and a sticky box that fills its row has
- *         nowhere to move, so without this the pin does nothing
- *   stk4  its height is capped at the window less what is always around #main (the band, the chrome row and the pad), so the
- *         box is never taller than the room it sticks in
- *   stk5  its fields scroll inside it: the box is a column, and the scrolling child may shrink
- *   stk6  nothing between the editor and the scroller clips or scrolls (a sticky box sticks to its nearest scrolling ancestor,
- *         which must be #main), and the cards screen is a plain pad, not the split pad whose overflow is hidden
- *   stk7  the markup the rules were written for is the markup painted: the editor is the second child of the .cols the screen
- *         builds, and its fields are in a `.sc` that is its direct child
- *   stk8  the two columns are still side by side from 1100 and one column below (the premise of stk2)
+ *   stk1  no rule pins the card editor at any width (was: from 1100px the editor is sticky, 16px from the top of the scroller)
+ *   stk2  no rule caps the editor's height or sizes it as a column (was: it is not sticky below 1100px)
+ *   stk3  with a card open the work area holds no editor and no .cols: the editor is in the card's window (was: it aligns to the
+ *         start of its grid row)
+ *   stk4  the table's pane is the pad's own child, with no width of its own (was: its height is capped at the window less what is
+ *         always around #main)
+ *   stk5  the window's body scrolls inside it: a flex child that may shrink (was: its fields scroll inside it)
+ *   stk6  nothing between the table and the scroller clips or scrolls, and the cards screen is a plain pad
+ *   stk7  the editor is #cardEditor in the card window's body, under its head, and its acts are in the window's foot (was: the
+ *         editor is the second child of the .cols the screen builds, its fields in a direct `.sc`)
+ *   stk8  the cards screen builds no .cols at any width; .cols stays the other screens' pair of panes (was: the two columns are
+ *         side by side from 1100 and one column below)
+ *   stk10 the table's pane takes the pad's whole width at 900, 1280 and 1440: no rule gives the pad, the pane or the table a width,
+ *         a cap, a basis or a grid column at any of the three, whether a card is open or not
  *   stk9  every leg ran
  *
- * WHAT IT CANNOT SEE, said rather than implied: that the editor really stays on the screen, how tall it looks, whether the
- * 176px cap leaves room at the foot or lets the last field be cut by the undo and ticked bars. That is Maxim's eye; the
- * number is one `calc` in ui/index.html. A pin is layout, and node has none.
+ * WHAT IT CANNOT SEE, said rather than implied: where the window stands and how it looks over the table. That is
+ * tests/card-window.mjs's arithmetic, the window legs' and the owner's eye.
  *
- * PROVED BY MAKING IT FAIL: STICKY_HTML=<a copy of ui/index.html> and STICKY_APP=<a copy of ui/app.js> read those copies.
- * main's index.html (no rule) reddens stk1, stk3, stk4 and stk5; a copy with the rule's media widened to 600px reddens
- * stk2; with `align-self:start` removed, stk3; with the cap removed, stk4; with `.sc` overflow hidden, stk5; with
- * `.cols{overflow:hidden}` added, stk6; and an app.js that wraps the editor in a div, stk7.
+ * PROVED BY MAKING IT FAIL: STICKY_HTML=<a copy of ui/index.html> and STICKY_APP=<a copy of ui/app.js> read those copies. The
+ * tree before piece H (its index.html and app.js) reddens stk1, stk2, stk3, stk4, stk7 and stk8; an index.html with
+ * `.edw .body{overflow:hidden}` reddens stk5; with `.pad{overflow:hidden}` added, stk6; with `.pad>.pane{max-width:50%}` added,
+ * stk10, which the tree before piece H reddens too.
  *
  * Node only, no window, no Electron. Exit 0 when every check holds, 1 when any fails.
  */
@@ -39,7 +41,7 @@ import { loadPage } from "./page-stand-in.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
-const EXPECTED = 9;
+const EXPECTED = 10;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -111,36 +113,17 @@ const px = (v) => { const m = /^(-?\d+(?:\.\d+)?)px$/.exec(String(v || "")); ret
 const summary = (o) => JSON.stringify(o);
 
 function main() {
-  const wide = styleAt(1100, EDITOR), narrow = styleAt(1099, EDITOR), huge = styleAt(1920, EDITOR);
+  const at = [1099, 1100, 1920].map((w) => styleAt(w, EDITOR));
+  check(at.every((x) => !x.position || x.position === "static"),
+    "stk1 no rule pins the card editor at any width (was: from 1100px the editor is sticky, 16px from the top): "
+    + summary(at.map((x) => x.position || null)));
 
-  check(wide.position === "sticky" && huge.position === "sticky" && px(wide.top) === 16 && px(huge.top) === 16,
-    "stk1 from 1100px the editor is sticky, 16px from the top: at 1100 " + summary({ p: wide.position, top: wide.top })
-    + ", at 1920 " + summary({ p: huge.position, top: huge.top }));
-
-  check(!narrow.position || narrow.position === "static",
-    "stk2 at 1099px the editor is not pinned: " + summary({ p: narrow.position, top: narrow.top }));
-
-  check(wide["align-self"] === "start" && huge["align-self"] === "start",
-    "stk3 the editor aligns to the start of its row, which a sticky grid item needs to move: " + summary({ a: wide["align-self"] }));
-
-  const cap = /^calc\(\s*100vh\s*-\s*(\d+)px\s*\)$/.exec(wide["max-height"] || "");
-  /* what always surrounds #main: the band (--band-h), the chrome row (9 + 32 + 9 padding and field, and its 1px line) and the
-     pad's top and bottom 16 */
-  const band = px((RULES.find((r) => r.sel === ":root" && r.decl["--band-h"]) || { decl: {} }).decl["--band-h"]);
-  const floor = (band == null ? NaN : band) + (9 + 32 + 9 + 1) + 32;
-  check(!!cap && +cap[1] >= floor && !!huge["max-height"],
-    "stk4 the height is capped at the window less at least what is always around #main (" + floor + "px): "
-    + JSON.stringify(wide["max-height"] || null));
-
-  const sc = styleAt(1100, EDITOR_SC);
-  check(wide.display === "flex" && wide["flex-direction"] === "column" && /^(auto|scroll)$/.test(sc.overflow || sc["overflow-y"] || "")
-      && sc["min-height"] === "0",
-    "stk5 the fields scroll inside the box (a flex column, the scrolling child allowed to shrink): "
-    + summary({ display: wide.display, dir: wide["flex-direction"], sc }));
+  check(at.every((x) => !x["max-height"] && !x["align-self"]) && styleAt(1100, EDITOR_SC).overflow == null,
+    "stk2 no rule caps the editor's height or sizes it as a column (was: at 1099px the editor is not pinned): "
+    + summary(at.map((x) => ({ h: x["max-height"] || null, a: x["align-self"] || null }))));
 
   const scroller = styleAt(1100, [".va .main", ".main", "#main"]);
-  /* .pane is overflow:hidden for its own corners; it is the sticky box here, not an ancestor of it, so it is not read */
-  const ancestors = styleAt(1100, [".pad", ".cols"]);
+  const ancestors = styleAt(1100, [".pad"]);
   const aClips = ["overflow", "overflow-x", "overflow-y", "contain"].filter((k) => ancestors[k] && !/^(visible|none)$/.test(ancestors[k]));
 
   const { page: P, node } = loadPage({ uiLang: "en", source: appSource });
@@ -150,23 +133,50 @@ function main() {
     cards: [1, 2, 3].map((n) => ({ id: "c-" + n, shelf: "s1", title: { en: "Card " + n, pl: "Karta " + n },
       body: { en: "Text " + n, pl: "Tekst " + n }, requests: [] })),
   };
-  P.S.open = { draft, awaiting: [], lint: { errors: 0, warnings: 0 } };
-  P.S.screen = "project"; P.S.section = "cards"; P.S.sel = "c-2";
+  P.S.open = { dir: "sticky", draft, awaiting: [], lint: { errors: 0, warnings: 0 } };
+  P.S.screen = "project"; P.S.section = "cards"; P.S.sel = null;
   P.paintCards();
-  const main = node("#main").innerHTML;
+  /* A pick, as a row's press makes it; the tree before the window (STICKY_APP) is read as it painted a pick, S.sel and a paint. */
+  try { P.ACTS.pick({ getAttribute: (k) => (k === "data-id" ? "c-2" : null) }); } catch (e) { P.S.sel = "c-2"; }
+  P.paintCards();
+  const main = node("#main").innerHTML, win = node("#edw-card").innerHTML;
+
+  check(!/id="cardEditor"/.test(main) && !/class="cols"/.test(main) && /id="cardEditor"/.test(win),
+    "stk3 with a card open the work area holds no editor and no .cols, the card's window does (was: the editor aligns to the start"
+    + " of its row): " + summary({ inMain: /id="cardEditor"/.test(main), cols: /class="cols"/.test(main), inWindow: /id="cardEditor"/.test(win) }));
+
+  check(/^<div class="pad">(<div class="strip"[^]*?<\/div>)?<div class="pane"><\/div>/.test(main),
+    "stk4 the table's pane is the pad's own child, with no width of its own (was: the editor's height is capped at the window"
+    + " less what is around #main): " + JSON.stringify(main.slice(0, 60)));
+
+  const body = styleAt(1100, [".edw .body"]);
+  check(/^(auto|scroll)$/.test(body.overflow || body["overflow-y"] || "") && body["min-height"] === "0" && /^1 1 auto$/.test(body.flex || ""),
+    "stk5 the window's body scrolls inside it, a flex child that may shrink (was: the editor's fields scroll inside it): " + summary(body));
 
   check(/^(auto|scroll)$/.test(scroller.overflow || scroller["overflow-y"] || "") && aClips.length === 0
       && /^<div class="pad">/.test(main),
-    "stk6 #main is the scroller, .pad and .cols clip nothing, and the screen is a plain pad: scroller "
+    "stk6 #main is the scroller, .pad clips nothing, and the screen is a plain pad: scroller "
     + summary(scroller) + ", clipping " + summary(aClips) + ", opens " + JSON.stringify(main.slice(0, 22)));
 
-  check(/<div class="cols"><div class="pane" style="min-width:0"><\/div><div class="pane" id="cardEditor"><h3 class="t">[^]*<\/h3><div class="row2 acts ed-acts">[^]*<\/div><div class="sc">/.test(main),
-    "stk7 the editor is the second child of the screen's .cols, its acts sit under the heading, and its fields are in its direct .sc: "
-    + JSON.stringify((/<div class="cols">[^]{0,140}/.exec(main) || [""])[0]));
+  check(/<div class="edw-head">[^]*<\/div><div class="body ce-body"><div class="ce" id="cardEditor">[^]*<\/div><div class="foot"><div class="row2 acts ed-acts">/.test(win),
+    "stk7 the editor is #cardEditor in the card window's body, under its head, and its acts are in the window's foot (was: the"
+    + " second child of the screen's .cols, its acts under the heading): " + JSON.stringify((/<div class="body[^]{0,80}/.exec(win) || [""])[0]));
 
   const cols = (w) => styleAt(w, [".cols"])["grid-template-columns"];
-  check(cols(1099) === "1fr" && cols(1100) === "1fr 1fr" && cols(1920) === "1fr 1fr",
-    "stk8 .cols is one column at 1099 and two from 1100: " + summary([cols(1099), cols(1100), cols(1920)]));
+  check(!/class="cols"/.test(main) && cols(1100) === "1fr 1fr",
+    "stk8 the cards screen builds no .cols at any width, and .cols stays the other screens' pair (was: .cols is one column at 1099"
+    + " and two from 1100): " + summary([cols(1099), cols(1100)]));
+
+  const SIZERS = ["width", "max-width", "flex", "flex-basis", "grid-template-columns", "grid-column", "display"];
+  const boxes = { pad: [".pad", "#main .pad", ".main .pad"], pane: [".pane", ".pad>.pane", "#main .pad>.pane", ".pad>.pane:has(>table)"],
+    table: ["table", ".pane>table", ".pane table", "#main table"] };
+  const sized = [];
+  for (const W of [900, 1280, 1440]) for (const k of Object.keys(boxes)) {
+    const st = styleAt(W, boxes[k]);
+    SIZERS.forEach((p) => { const v = st[p]; if (v != null && !(p === "display" && /^(block|table)$/.test(v)) && !(p === "width" && k === "table" && v === "100%")) sized.push(W + " " + k + " " + p + ":" + v); });
+  }
+  check(sized.length === 0 && !/class="cols"/.test(main),
+    "stk10 the table's pane takes the pad's whole width at 900, 1280 and 1440, nothing sizing the pad, the pane or the table: " + JSON.stringify(sized));
 
   check(asserted + 1 === EXPECTED, "stk9 every leg ran: " + (asserted + 1) + " of " + EXPECTED + " assertion(s)");
   process.stdout.write("editor-sticky: " + asserted + " assertion(s), " + failed + " failure(s)\n");

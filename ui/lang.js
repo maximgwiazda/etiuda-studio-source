@@ -1238,7 +1238,7 @@
     "New category": "Nowa kategoria",
     "New card": "Nowa karta",
     /* Studio's own: the desk says Load for opening a catalog and leaves Import to Studio. */
-    "A catalog file from an earlier Etiuda": "Plik katalogu z wcześniejszej wersji Etiudy",
+    "A catalog file": "Plik katalogu",
     "It becomes a catalog here, ready to edit and publish.": "Stanie się tu katalogiem, gotowym do edycji i publikacji.",
     "Make it a catalog": "Utwórz z niego katalog",
     "Quick facts": "Szybkie fakty",
@@ -1288,6 +1288,17 @@
     "Previous intent": "Poprzednia intencja",
     "Next intent": "Następna intencja",
     "Not created yet": "Jeszcze nie utworzono",
+    /* The card as a window (board 1018, piece H). Edit card, the card arrows and Reply are the desk's own pairs, checked with
+         grep -o '"Edit card":"[^"]*"' engine/pinned/src/modules/ui-lang.js and the same for each; the shape fold's head is a
+         placeholder for the copywriter. */
+    "Edit card": "Edytuj kartę",
+    "Previous card": "Poprzednia karta",
+    "Next card": "Następna karta",
+    "Reply": "Odpowiedź",
+    "Reply shape": "Kształt odpowiedzi",
+    /* A card picked while a new card holds typing not yet created (an interim rule until the windows are keyed by entry): a
+       placeholder for the copywriter. */
+    "Create or cancel the new card first; its typing is kept here": "Najpierw utwórz albo anuluj nową kartę; to, co wpisano, zostaje tutaj",
     "Editor closed": "Edytor zamknięty",
     "Editors closed": "Edytory zamknięte",
     /* A tab kept because one of its editors holds a new entry not yet created: a placeholder for the copywriter. */
@@ -1866,8 +1877,8 @@
       "Zespół czyta ten katalog z folderu {DIR}, który leży w folderze samego katalogu, więc zmiana nazwy przeniosłaby go poza jego zasięg.",
     "there is already a folder at {DIR}; an import never writes over a catalog that is already there":
       "pod ścieżką {DIR} jest już folder; import nigdy nie nadpisuje katalogu, który już tam jest",
-    "there is already a folder at {DIR}; an upgrade never writes over a catalog that is already there":
-      "pod ścieżką {DIR} jest już folder; aktualizacja nigdy nie nadpisuje katalogu, który już tam jest",
+    "there is already a folder at {DIR}, and Studio never writes over a catalog that is already there":
+      "w miejscu {DIR} jest już folder, a Studio nigdy nie zapisuje niczego na istniejącym katalogu",
     "This catalog is already in Studio at {DIR}, so it comes in as a second copy under the name above.":
       "Ten katalog jest już w Studiu, w folderze {DIR}, więc trafi tu jako druga kopia pod nazwą podaną wyżej.",
     "{FILE} is a table rather than a catalog file: Import into this catalog, in any open catalog, reads tables and can make one a new catalog":
@@ -2723,7 +2734,20 @@
     "This Studio now holds that team's keys, or the project names no team any more, so nothing was let go.": "To Studio ma już klucze tego zespołu albo projekt nie wskazuje już żadnego zespołu, więc niczego nie odłączono.",
     "This Studio does not hold the team's current key, so a sealed publish waits for it.": "To Studio nie ma bieżącego klucza zespołu, więc zapieczętowana publikacja na niego czeka.",
     /* Board 949 W5 and W6, the copywriter's words of 2026-10-30 04:05. */
-    "To open {NAME}, Studio needs its folder, which is no longer at {FOLDER} or is on a drive not connected now. Once the drive is connected, the catalog opens here again. If the folder was moved, choose where it is now with Change catalogs folder: the catalog opens from there, and Studio keeps its catalogs there from then on. A catalog that is gone for good can be closed with Close catalog.": "Aby otworzyć katalog {NAME}, Studio potrzebuje jego folderu, a nie ma go już w miejscu {FOLDER} albo leży on na dysku, który nie jest teraz podłączony. Gdy dysk zostanie podłączony, katalog znów się tu otworzy. Jeśli folder przeniesiono, wskaż przyciskiem Zmień folder katalogów, gdzie jest teraz: katalog otworzy się stamtąd, a Studio będzie odtąd tam trzymać swoje katalogi. Katalog, którego już nie ma, można zamknąć przyciskiem Zamknij katalog.",
+    "To open {NAME}, Studio needs its folder, which is no longer at {FOLDER}. If it is on a drive not connected now, nothing needs doing: the catalog opens here again once the drive is back. If this one catalog's folder was moved, Point to this catalog's folder shows Studio where it is now, and the catalog opens as itself, with its team and links. If the whole catalogs folder was moved, or its drive letter changed, Change catalogs folder tells Studio where to look for all its catalogs. A catalog that is gone for good can be closed with Close catalog.":
+      "Aby otworzyć katalog {NAME}, Studio potrzebuje jego folderu, a nie ma go już w miejscu {FOLDER}. Jeśli leży on na dysku, który nie jest teraz podłączony, nic nie trzeba robić: katalog znów się tu otworzy, gdy dysk wróci. Jeśli przeniesiono folder tylko tego katalogu, przycisk Wskaż folder tego katalogu pozwala pokazać Studiu, gdzie teraz jest, a katalog otworzy się jako ten sam, z zespołem i połączeniami. Jeśli przeniesiono cały folder katalogów albo zmieniła się litera dysku, przycisk Zmień folder katalogów pozwala wskazać, gdzie Studio ma szukać wszystkich swoich katalogów. Katalog, którego już nie ma, można zamknąć przyciskiem Zamknij katalog.",
+    /* The same screen for a tab that remembers no catalog id (one kept before tabs did): its own paragraph, the two-act one without the point act. */
+    "To open {NAME}, Studio needs its folder, which is no longer at {FOLDER}. If it is on a drive not connected now, nothing needs doing: the catalog opens here again once the drive is back. If the whole catalogs folder was moved, or its drive letter changed, Change catalogs folder tells Studio where to look for all its catalogs. A catalog that is gone for good can be closed with Close catalog.":
+      "Aby otworzyć katalog {NAME}, Studio potrzebuje jego folderu, a nie ma go już w miejscu {FOLDER}. Jeśli leży on na dysku, który nie jest teraz podłączony, nic nie trzeba robić: katalog znów się tu otworzy, gdy dysk wróci. Jeśli przeniesiono cały folder katalogów albo zmieniła się litera dysku, przycisk Zmień folder katalogów pozwala wskazać, gdzie Studio ma szukać wszystkich swoich katalogów. Katalog, którego już nie ma, można zamknąć przyciskiem Zamknij katalog.",
+    "Point to this catalog's folder…": "Wskaż folder tego katalogu…",
+    "Point to this catalog's folder": "Wskaż folder tego katalogu",
+    "{DIR} holds another catalog, {OTHER}, not {NAME}, so nothing was changed.": "W folderze {DIR} jest inny katalog: {OTHER}, a nie {NAME}, więc niczego nie zmieniono.",
+    "{DIR} holds another catalog, not {NAME}, so nothing was changed.": "W folderze {DIR} jest inny katalog niż {NAME}, więc niczego nie zmieniono.",
+    "{DIR} holds no catalog, so nothing was changed.": "W folderze {DIR} nie ma katalogu, więc niczego nie zmieniono.",
+    "The catalog in {DIR} could not be read, so nothing was changed.": "Nie udało się odczytać katalogu w folderze {DIR}, więc niczego nie zmieniono.",
+    "That catalog is already open in another tab.": "Ten katalog jest już otwarty w innej karcie.",
+    "That folder is on a network share, which Studio does not open catalogs from, so nothing was changed.": "Ten folder leży w udziale sieciowym, z którego Studio nie otwiera katalogów, więc niczego nie zmieniono.",
+    "Studio's settings file comes from a newer Studio, which this one cannot write over, so nothing was changed.": "Plik ustawień Studia pochodzi z nowszej wersji Studia, której ta wersja nie może nadpisać, więc niczego nie zmieniono.",
     "No teammate can open what is published here until one is admitted.": "Nikt z zespołu nie otworzy tego, co tu trafia, dopóki ktoś nie zostanie przyjęty.",
     "Publishing": "Publikowanie",
     "Sealed": "Zapieczętowane",
