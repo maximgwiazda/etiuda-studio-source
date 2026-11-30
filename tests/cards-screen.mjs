@@ -491,7 +491,17 @@ async function main(argv) {
       await page.evaluate(() => { const d = document.querySelector('[data-act="eds-rest"]'); if (d) d.click(); });
       await settleOn(page, '!(((window.STUDIO_READY || {}).eds) || []).some(w => !w.min)', { bound: 30000 });
     };
-    await toDesk();
+    /* DONE WITH EVERY CARD: each window's own close (ed-x), so nothing stands and nothing is minimised; a minimised editor keeps
+       the stack's disc in the corner (1i), which is not "nothing open". Was: toDesk, which minimises. */
+    const closeAll = async () => {
+      for (let i = 0; i < 12; i++) {
+        const left = await page.evaluate(() => { const b = document.querySelector('.edw[data-wk] [data-act="ed-x"]'); if (b) b.click(); return !!b; });
+        if (!left) break;
+        await sleep(250);
+      }
+      await settleOn(page, '((((window.STUDIO_READY || {}).eds) || []).length === 0)', { bound: 30000 });
+    };
+    await closeAll();
     gone = await state(`{
       rows: Array.from(document.querySelectorAll("#main tr[data-id]")).map(e => e.getAttribute("data-id")),
       rail: (document.querySelector('#rail a[data-v="cards"] .num') || {}).textContent || "",
