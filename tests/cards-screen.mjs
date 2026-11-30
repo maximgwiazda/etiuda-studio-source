@@ -484,6 +484,14 @@ async function main(argv) {
     /* ---- the linked copy, taken away in one press ------------------------------------------- */
     await press(win(dupId) + ' [data-act="card-del"]', 900);   /* the copy's own window (was: the page's first Delete card) */
     await settleOn(page, 'document.querySelectorAll("#main tr[data-id]").length === 4', { bound: 30000 });
+    /* EVERY EDITOR TO THE DESK (board 1018, entry-keyed): the new card's window and c-two's still stand after the copy goes, and a
+       standing window is a card open, so the corner's edge stays closed and the host takes the clicks. The press on the dim is the
+       person's own way to the desk. Was: the one window went with the deleted card, so nothing stood here. */
+    const toDesk = async () => {
+      await page.evaluate(() => { const d = document.querySelector('[data-act="eds-rest"]'); if (d) d.click(); });
+      await settleOn(page, '!(((window.STUDIO_READY || {}).eds) || []).some(w => !w.min)', { bound: 30000 });
+    };
+    await toDesk();
     gone = await state(`{
       rows: Array.from(document.querySelectorAll("#main tr[data-id]")).map(e => e.getAttribute("data-id")),
       rail: (document.querySelector('#rail a[data-v="cards"] .num') || {}).textContent || "",
@@ -518,14 +526,18 @@ async function main(argv) {
       said: Array.from(document.querySelectorAll('.bub, [role="alertdialog"], #toast, .toast')).filter(e => !e.hidden && e.offsetParent)
         .map(e => (e.textContent || "").replace(/\s+/g, " ").trim().slice(0, 120)).filter(Boolean),
     }`);
+    const hitAt = [];
     const middle = async (sel) => {
       const box = JSON.parse(await page.evaluate(`JSON.stringify((function () {
         const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       })())`));
+      hitAt.push(await page.evaluate((x, y) => { const e = document.elementFromPoint(x, y);
+        return e ? (e.tagName + (e.id ? "#" + e.id : "") + (e.getAttribute("data-act") ? "[" + e.getAttribute("data-act") + "]" : "")) : ""; }, box.x, box.y));
       await page.mouse.click(box.x, box.y, { button: "middle" });
       await sleep(700);
     };
+    await toDesk();   /* the tabs stand clear of any window (board 1018) */
     const open1 = await tabs();
     await middle('#tabs .tab[data-act="to-projects"]');
     const kept = await tabs();
@@ -537,7 +549,7 @@ async function main(argv) {
     const shut6 = await tabs();
     check(shut6.tabs.indexOf("to-project") < 0 && shut6.screen,
       "6b the middle button on the open project's tab closes it and returns to Projects: "
-      + JSON.stringify(shut6));
+      + JSON.stringify(shut6) + ", the click landing on " + JSON.stringify(hitAt));
   } finally {
     await studio.shut();
   }

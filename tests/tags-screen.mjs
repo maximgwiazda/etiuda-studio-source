@@ -265,7 +265,7 @@ async function main(argv) {
       rail: (document.querySelector('#rail a[data-v="intents"] .num') || {}).textContent || "",
       /* MOVED (board 1018): the editors' host stands open while any window does (the card Jump opened stays), so "nothing
          left up" is the old cover hidden and no window still in new mode. Was: #scrim and #eds both hidden. */
-      cover: !document.querySelector("#scrim").hidden || !!document.querySelector('#eds [data-act="tw-create"]'),
+      cover: !document.querySelector("#scrim").hidden || !!document.querySelector('#eds .edw:not([hidden]) [data-act="tw-create"]'),   /* a closed window stays in the page, hidden */
       /* what stands in the host, for the sentence below: each window's key, kind and whether it is in new mode */
       wins: Array.from(document.querySelectorAll("#eds .edw")).map(w => (w.id || "?") + ":" + (w.getAttribute("data-kind") || "")
         + (w.querySelector('[data-act="tw-create"]') ? ":new" : "") + (w.hidden ? ":hidden" : "")),
