@@ -266,11 +266,14 @@ async function main(argv) {
       /* MOVED (board 1018): the editors' host stands open while any window does (the card Jump opened stays), so "nothing
          left up" is the old cover hidden and no window still in new mode. Was: #scrim and #eds both hidden. */
       cover: !document.querySelector("#scrim").hidden || !!document.querySelector('#eds [data-act="tw-create"]'),
+      /* what stands in the host, for the sentence below: each window's key, kind and whether it is in new mode */
+      wins: Array.from(document.querySelectorAll("#eds .edw")).map(w => (w.id || "?") + ":" + (w.getAttribute("data-kind") || "")
+        + (w.querySelector('[data-act="tw-create"]') ? ":new" : "") + (w.hidden ? ":hidden" : "")),
     }`);
     idAfterRename = added.ids[added.ids.length - 1];
     check(!added.cover && added.fields.length === 4 && added.rail === "4",
       "3a the new intent lands at the foot of the list and the rail's count follows it (rail "
-      + added.rail + ", " + added.fields.length + " fields, cover " + added.cover + ")");
+      + added.rail + ", " + added.fields.length + " fields, cover " + added.cover + ", windows " + JSON.stringify(added.wins) + ")");
     check(added.ids[3] === F.tagId(NEW_INTENT),
       "3b with the id the pinned format's own tagId gives its name: " + added.ids[3]);
 

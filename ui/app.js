@@ -18166,6 +18166,12 @@
          not the state behind it. */
       tour: S.tour == null ? 0 : S.tour + 1,
       invite: !!($("#tourInvite") && !$("#tourInvite").hidden),
+      /* THE EDITORS' WINDOWS, FOR THE GATES THAT DRIVE THEM: each window's key, kind, card, whether it is minimised and whether it
+         holds typing not yet created or saved, read from the stack rather than from the elements the stack writes. */
+      eds: (() => { const e = edsHere(); if (!e || !e.st || !Array.isArray(e.st.wins)) return [];
+        return e.st.wins.map((r) => { const w = (e.win && e.win[r.key]) || {};
+          return { key: r.key, kind: edKindOf(r.key), card: w.id || null, min: !!r.min,
+                   staged: !!(w.staged && typeof w.staged === "object" && Object.keys(w.staged).length) }; }); })(),
     };
   }
 

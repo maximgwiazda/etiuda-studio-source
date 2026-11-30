@@ -191,7 +191,9 @@ function cardsFitHeld(u) {
   if (rights.length !== names.length) missing.push("edges " + rights.length + " names " + names.length);
   rights.forEach((x, i) => { if (!(x <= u.edge)) missing.push((names[i] || ("act " + i)) + " past the corner"); });
   if ((u.taken || []).length !== 0) missing.push("covered " + (u.taken || []).join(", "));
-  if ((u.discs || 0) < 1) missing.push("no disc");
+  /* With no window minimised the stack's disc is not drawn, and with a card window up the corner's other discs stand back, so no
+     disc over the screen is right then and there is nothing to cover (was: at least one disc, always). */
+  if ((u.discs || 0) < 1 && (u.minimised || 0) > 0) missing.push("no disc, with " + u.minimised + " window(s) minimised");
   if (names.length < CARD_ACTS.length) missing.push("acts under " + CARD_ACTS.length);
   return { ok: missing.length === 0, missing };
 }
@@ -420,6 +422,7 @@ async function main(argv) {
                  .map(e => (e.textContent || "").trim()),
                acts: Array.from((${HAND} || { querySelectorAll: () => [] }).querySelectorAll(".row2.acts button"))
                  .map(e => Math.round(e.getBoundingClientRect().right)),
+               minimised: (((window.STUDIO_READY || {}).eds) || []).filter(w => w.min).length,
                edge: Math.round((document.querySelector("#discs")
                  || { getBoundingClientRect: () => ({ left: 0 }) }).getBoundingClientRect().left),
                vw: innerWidth };
@@ -503,12 +506,17 @@ async function main(argv) {
       "3d nothing is picked afterwards, so the acts about a card are gone with it, no filter with"
       + " none retired, the refusal is gone, and the corner's edge opens again"
       + (goneActs.missing.length ? ", missing " + goneActs.missing.join(", ") : "")
-      + ": " + JSON.stringify(gone.acts) + " and " + JSON.stringify(gone.view));
+      + ": " + JSON.stringify(gone.acts) + " and " + JSON.stringify(gone.view)
+      + " (each: acts gone " + goneActs.ok + ", view " + viewIs(gone.view, 4, 0, 4) + ", refusal gone " + !gone.note
+      + (gone.note ? " [" + gone.note.slice(0, 80) + "]" : "") + ", edge open " + !newDisc(gone).live + ")");
 
     /* ---- a tab closes on the middle button (sense pass item 27) ----------------------------- */
     const tabs = () => state(`{
       tabs: Array.from(document.querySelectorAll("#tabs .tab")).map(e => e.getAttribute("data-act")),
       screen: !!document.querySelector('#tabs .tab.on[data-act="to-projects"]'),
+      eds: ((window.STUDIO_READY || {}).eds) || [],
+      said: Array.from(document.querySelectorAll('.bub, [role="alertdialog"], #toast, .toast')).filter(e => !e.hidden && e.offsetParent)
+        .map(e => (e.textContent || "").replace(/\s+/g, " ").trim().slice(0, 120)).filter(Boolean),
     }`);
     const middle = async (sel) => {
       const box = JSON.parse(await page.evaluate(`JSON.stringify((function () {
