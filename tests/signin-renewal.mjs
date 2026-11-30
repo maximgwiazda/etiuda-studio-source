@@ -37,6 +37,10 @@
  *        will not renew (Argon's review of 2026-11-12, finding 7)
  *   sr10c Studio's client keeps a member-slot certificate only where it carries the member mark: a desk's certificate answered as a
  *        member's is dropped, alone or beside a lead certificate (the addendum on the member certificate, point 1)
+ *   sr13 a check that finds the licence running while the Studio's own certificate has ended (bought on the trial, past its end) renews
+ *        the sign-in at once, and a Studio whose certificate holds renews nothing (the sign-in bug hunt, finding 1, Studio's half)
+ *   sr14 the service answers proof "due" where the trial's end cut the last proof's certificate short and the licence now runs past it
+ *   sr15 the same for a certificate the old paid date cut short, once a yearly payment moved the date (finding 1, the service's half)
  *
  * PLANTED FAULTS, each in a scratch copy (tests/plant-copy.mjs), turn their leg red: the proof due left unrenewed (sr3), the
  * renewal posted to signin (sr3), the lapse left unanswered (sr7), the seal kept at the lapse (sr7), the licence's reference
@@ -59,7 +63,7 @@ const ROOT = path.resolve(path.dirname(SELF), "..");
 const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "signin-renewal");
 const ONLY = process.env.SIGNIN_RENEWAL_ONLY || "";
-const EXPECTED = 34;
+const EXPECTED = 41; /* 34 before sr13, sr14 and sr15 and their four plants (the sign-in bug hunt, finding 1) */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; read by its syntax, as
    tests/licence-service.mjs reads it. */
@@ -143,7 +147,7 @@ function accessToken(o) {
   const h = b64u(JSON.stringify({ typ: "JWT", alg: "RS256", kid: RSA.jwk.kid })), p = b64u(JSON.stringify(claims));
   return h + "." + p + "." + b64u(crypto.sign("sha256", Buffer.from(h + "." + p), RSA.privateKey));
 }
-const provider = { refuse: false, codes: new Map(), refresh: new Map(), n: 0, asked: [] };
+const provider = { refuse: false, codes: new Map(), refresh: new Map(), tids: new Map(), n: 0, asked: [] };
 /* The token address: a code answered with a token carrying the nonce its request asked for; a refresh token answered with a
    fresh token carrying none and a rotated refresh token, unless the provider refuses. */
 async function tokenAsk(url, form) {
@@ -163,7 +167,8 @@ async function tokenAsk(url, form) {
     if (provider.refuse || !sub) return json(400, { error: "invalid_grant", error_description: "the account is disabled" });
     const rt = "rt-" + (++provider.n);
     provider.refresh.set(rt, sub);
-    return json(200, { token_type: "Bearer", id_token: idToken({ sub }), refresh_token: rt, access_token: "opaque" });
+    /* A person of another tenant (sr13 to sr15) is refreshed in their own; anyone else in TENANT, as before. */
+    return json(200, { token_type: "Bearer", id_token: idToken({ sub, tid: provider.tids.get(sub) }), refresh_token: rt, access_token: "opaque" });
   }
   return json(400, { error: "unsupported_grant_type" });
 }
@@ -369,7 +374,9 @@ await leg("sr7", "at day 30 the check answers \"signin\", the seat stops countin
 await leg("sr8", "the shell's own check runs the client's afterCheck before it takes anything", async () => {
   const main = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
   const at = main.indexOf("async function licenceStep("), step = main.slice(at, main.indexOf("\n}\n", at));
-  const call = step.indexOf("C.afterCheck(await signInIo(), C.providerOf(st.provider), a, readServiceState(), open, Date.now)");
+  /* Moved for the sign-in bug hunt's finding 20: the state read once before the renewal (was), so a sign-out made while it was in flight is
+     seen. Old: "C.afterCheck(await signInIo(), C.providerOf(st.provider), a, readServiceState(), open, Date.now)". */
+  const call = step.indexOf("C.afterCheck(await signInIo(), C.providerOf(st.provider), a, was, open, Date.now)");
   const write = step.indexOf("writeServiceState(after.state);"), take = step.indexOf("C.take(");
   return { ok: at > 0 && call > 0 && write > call && take > write, said: "order " + [call, write, take].join("<") };
 });
@@ -582,6 +589,107 @@ await leg("sr12", "the role removed: the renewal answers no-role, which the clie
       "lead session " + (refused ? "opened" : "refused"), "wired " + wired].join(" ") };
 });
 
+/* ---- A CERTIFICATE CUT SHORT (the sign-in bug hunt, finding 1) --------------------------------------------------------------------------
+   A lead who buys during the trial, or whose paid date renews, holds the certificate of its last proof, which ended at the trial's end or at
+   the old paid date: past it the Studio stopped while its licence ran. The purchase and the renewal are the attach's own statements
+   (service/licence/attach.mjs), as scripts/attach-seats.mjs and the payment routes run them, over this stand-in D1. Each leg has its own
+   person, organisation and key. */
+const Attach = await import(pathToFileURL(path.join(SERVICE, "attach.mjs")).href);
+const orgKeyed = (tid) => crypto.createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).update("etiuda-licence-org\nmicrosoft\n" + tid).digest("hex");
+/** The attach for the owner whose code is `code`, of organisation `tid`: a new paid licence to `end`, or the paid licence raised to it. */
+const attachPaid = async (tag, code, tid, end) => {
+  const day = new Date(end).toISOString().slice(0, 10), org = orgKeyed(tid);
+  const made = Attach.attachStatements({ tag, run: "run-" + tag, now: clock.now, code, deskOnly: false,
+    org: { provider: (q) => q("microsoft"), org: (q) => q(org) },
+    raise: (q) => "paid_until = MAX(paid_until, " + q(end) + "), updates_until = MAX(updates_until, " + q(day) + ")",
+    fresh: { org: "Cut Tools", seats: (q) => q(3), leadSeats: (q) => q(1), paidUntil: (q) => q(end), updatesUntil: (q) => q(day),
+      invoicedUntil: (q) => q(end), invoicedUpdatesUntil: (q) => q(day), orgDesks: (q) => q(1) },
+    noKey: Core.NO_KEY, personPrefix: Core.PERSON, personal: Core.PERSONAL });
+  await db.batch(made.statements.map((x) => db.prepare(x.sql).bind(...x.values)));
+};
+/** A lead of organisation `tid` signed in on its own trial through Studio's client, its refresh token sealed: {key, st, a}. */
+const trialLead = async (sub, tid) => {
+  const key = keyOf(crypto.generateKeyPairSync("ed25519").privateKey), seed = crypto.randomBytes(32).toString("hex");
+  const a = await C.signIn(ask, key, "microsoft", idToken({ sub, tid, nonce: await Q.signinNonce(key.public, seed) }), clock.now, seed);
+  provider.refresh.set("rt-" + sub, sub);
+  provider.tids.set(sub, tid);
+  const st = Object.assign({ by: "signin", provider: "microsoft", lead: key.public, checked: clock.now, tried: clock.now,
+    refreshSealed: C.sealRefresh(vault, "rt-" + sub) }, C.keepWho({}, a));
+  return { key, st, a };
+};
+/** Whether `st`'s own seat certificate holds for `key` now, as the shell's seatedNow judges it (src/desk-seat.mjs checkOwnSeat). */
+const seatedOn = (st, key) => !!(st.seatCerts && st.seatCerts.studio)
+  && D.checkOwnSeat(st.seatCerts.studio, { key: key.public, now: clock.now, trustedKey: ROOTK.public }).ok === true;
+/* The renewal the shell's seatRenewStep makes once renewsUnseated says so: afterCheck asked as for a proof "due". */
+const renewNow = (st, key) => C.afterCheck(io, MS, { ok: true, proof: "due" }, st, key, () => clock.now);
+const certDay = (st) => (st.seatCerts && st.seatCerts.studio ? new Date(st.seatCerts.studio.until).toISOString().slice(0, 10) : "none");
+/* A Studio whose own certificate holds: renewsUnseated asks nothing, so a running licence is not renewed at every check. */
+const renewsHeld = (st, key) => C.renewsUnseated({ ok: true, licence: { kind: "stand-in" } }, st, seatedOn(st, key));
+
+await leg("sr13", "a check that finds the licence running while the Studio's own certificate has ended renews the sign-in at once: a lead who bought on the trial's fifth day, past the trial's end, the check asking no proof, holds a certificate past its end, and Studio renews and works again; a Studio whose certificate holds renews nothing, and the shell's check asks this of its own certificate as its gate judges it", async () => {
+  clock.now = T0 + 100 * DAY;
+  const tid = "cccc1111-2222-dddd-3333-eeee44445555", { key, st: st0, a: first } = await trialLead("cut-client", tid);
+  const trialCert = !!(first.trial && st0.seatCerts && st0.seatCerts.studio && st0.seatCerts.studio.until === first.trial.ends);
+  clock.now += 5 * DAY;
+  await attachPaid("cut-client-buy", st0.signinCode, tid, clock.now + 365 * DAY);
+  const heldBefore = renewsHeld(st0, key);
+  clock.now = st0.seatCerts.studio.until + DAY;
+  /* The check's answer with no proof asked of it, as a check answers where the service asks none (a seat proved before it kept its
+     certificate's end, or a certificate lost): this leg holds the Studio's own half whatever the service asks. */
+  const a = Object.assign({}, await C.quietCheck(ask, key, clock.now));
+  delete a.proof;
+  const after = await C.afterCheck(io, MS, a, st0, key, () => clock.now);
+  const seated = seatedOn(after.state, key), renews = C.renewsUnseated(a, after.state, seated);
+  provider.asked.length = 0;
+  const renewed = renews ? await renewNow(after.state, key) : after;
+  const back = seatedOn(renewed.state, key);
+  const main = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+  const at = main.indexOf("async function licenceStep("), step = main.slice(at, main.indexOf("\n}\n", at));
+  const rat = main.indexOf("async function seatRenewStep("), rstep = main.slice(rat, main.indexOf("\n}\n", rat));
+  const wired = step.indexOf("if (C.renewsUnseated(a, readServiceState(), await seatedNow())) await seatRenewNow();") > 0
+    && rstep.indexOf('C.afterCheck(await signInIo(), C.providerOf(st.provider), { ok: true, proof: "due" }, st, open, Date.now)') > 0;
+  return { ok: trialCert && a.ok === true && !!a.licence && !seated && renews && provider.asked.join(",") === "refresh_token" && renewed.answer.ok === true && !!renewed.answer.licence
+    && back && renewed.state.seatCerts.studio.until > clock.now + 25 * DAY && heldBefore === false && wired,
+    said: ["trial cert to its end " + trialCert, "check " + (a.ok ? "ok" : a.reason) + " licence " + !!a.licence, "seated " + seated, "renews " + renews,
+      "asked " + provider.asked.join(","), "renewed " + (renewed.answer.ok ? "ok" : renewed.answer.reason), "cert until " + certDay(renewed.state), "seated after " + back,
+      "renews while seated " + heldBefore, "wired " + wired].join(" ") };
+});
+
+await leg("sr14", "the service asks a fresh proof of a certificate the trial's end cut short: bought on the trial's fifth day, the next check answers proof \"due\" though the last proof is five days old, and the quiet renewal brings a certificate to thirty days ahead; once renewed, the check asks nothing more", async () => {
+  clock.now = T0 + 130 * DAY;
+  const tid = "dddd1111-2222-eeee-3333-ffff44445555", { key, st: st0 } = await trialLead("cut-trial", tid);
+  clock.now += 5 * DAY;
+  await attachPaid("cut-trial-buy", st0.signinCode, tid, clock.now + 365 * DAY);
+  const a = await C.quietCheck(ask, key, clock.now);
+  const after = await C.afterCheck(io, MS, a, st0, key, () => clock.now);
+  clock.now += DAY;
+  const next = await C.quietCheck(ask, key, clock.now);
+  return { ok: a.ok === true && a.proof === "due" && after.answer.ok === true && after.answer !== a && seatedOn(after.state, key)
+    && after.state.seatCerts.studio.until > clock.now + 25 * DAY && next.ok === true && next.proof === undefined,
+    said: ["check " + (a.ok ? "ok" : a.reason) + " proof " + a.proof, "renewed " + (after.answer !== a && after.answer.ok), "cert until " + certDay(after.state),
+      "next proof " + next.proof].join(" ") };
+});
+
+await leg("sr15", "the service asks a fresh proof of a certificate the old paid date cut short: proved ten days before a yearly licence's end, renewed for a year three days before it, past the old date the check answers proof \"due\" and the quiet renewal brings a certificate to thirty days ahead", async () => {
+  clock.now = T0 + 160 * DAY;
+  const tid = "eeee1111-2222-ffff-3333-aaaa44445555", { key, st: st0 } = await trialLead("cut-year", tid);
+  const end = clock.now + DAY + 10 * DAY;
+  clock.now += DAY;
+  await attachPaid("cut-year-buy", st0.signinCode, tid, end);
+  /* Its certificate cut at the paid date: the lead proved again (the shell's renewal) ten days before it. */
+  const proved = await renewNow(st0, key);
+  const cutAt = proved.state.seatCerts && proved.state.seatCerts.studio ? proved.state.seatCerts.studio.until : 0;
+  clock.now = end - 3 * DAY;
+  await attachPaid("cut-year-renew", st0.signinCode, tid, end + 365 * DAY);
+  clock.now = end + DAY;
+  const a = await C.quietCheck(ask, key, clock.now);
+  const after = await C.afterCheck(io, MS, a, proved.state, key, () => clock.now);
+  return { ok: cutAt === end && a.ok === true && !!a.licence && a.proof === "due" && after.answer !== a && after.answer.ok === true && seatedOn(after.state, key)
+    && after.state.seatCerts.studio.until > clock.now + 25 * DAY,
+    said: ["cert cut at the paid date " + (cutAt === end), "check " + (a.ok ? "ok" : a.reason) + " proof " + a.proof, "renewed " + (after.answer !== a && after.answer.ok),
+      "cert until " + certDay(after.state)].join(" ") };
+});
+
 /* ---- planted faults, each in a scratch copy ------------------------------------------------------------------------ */
 if (!ONLY) {
   copyPlants({ root: ROOT, self: SELF, label: "signin-renewal", onlyVar: "SIGNIN_RENEWAL_ONLY",
@@ -605,6 +713,10 @@ if (!ONLY) {
       { mark: "h-revoked", leg: "sr9", rel: "src/licence-client.mjs", line: "  const withRevoked = (x) => x;" },
       { mark: "client-revoked-refusal", leg: "sr9", rel: "src/licence-client.mjs", line: "  void json;" },
       { mark: "client-take-refusal", leg: "sr9", rel: "src/licence-client.mjs", line: "  if (!a || a.ok !== true) return out;" },
+      { mark: "renew-unseated", leg: "sr13", rel: "src/licence-client.mjs", line: '  return !!a && a.ok === true && !!a.licence && !!st && st.by === "signin" && !!st.refreshSealed && !(st.seatCerts && st.seatCerts.studio);' },
+      { mark: "seat-renew-missing", leg: "sr13", rel: "shell/main.js", line: "  if (a.licence && readServiceState().by === \"signin\" && !(readServiceState().seatCerts && readServiceState().seatCerts.studio)) await seatRenewNow();" },
+      { mark: "proof-cut", leg: "sr14", rel: "service/licence/core.mjs", line: "    const cut = () => false;" },
+      { mark: "cert-until-kept", leg: "sr15", rel: "service/licence/core.mjs", line: '      const certUntil = "0";' },
     ] });
 }
 

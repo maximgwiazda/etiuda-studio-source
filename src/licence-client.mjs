@@ -551,7 +551,10 @@ function tokensOf(res, provider, pending, now, withAccess) {
   /* The service's audience rule (Argon 8d): the client id, or a list of exactly that one. */
   const audOk = !!c && (typeof c.aud === "string" ? c.aud === provider.clientId
     : Array.isArray(c.aud) && c.aud.length === 1 && c.aud[0] === provider.clientId);
-  if (!c || !audOk || !issuerOk(provider, c) || !(Number(c.exp) * 1000 > now - SKEW_MS)) return { ok: false, reason: "signin-token" };
+  if (!c || !audOk || !issuerOk(provider, c)) return { ok: false, reason: "signin-token" };
+  /* A token the provider has just issued that reads expired here says this computer's clock is out, so the answer is the service's own
+     "stale", said in the clock's sentence (the sign-in bug hunt, finding 18); every other fault of the token is "signin-token" as before. */
+  if (!(Number(c.exp) * 1000 > now - SKEW_MS)) return { ok: false, reason: "stale" }; /* plant:token-stale */
   if (pending && (typeof c.nonce !== "string" || !sameText(c.nonce, pending.nonce))) return { ok: false, reason: "signin-token" };
   /* A provider an organisation pinned (pinnedProviders) takes only its own accounts, at a sign-in and at every renewal. */
   if (provider.pin && pinRefuses(provider.pin, c)) return { ok: false, reason: "signin-tenant" }; /* plant:mp-pin-checked */
@@ -882,7 +885,8 @@ async function renewSignIn(io, provider, open, sealed, clock, remembered, post =
   const extra = managedScope(provider, false);
   const got = await refreshed(io, provider, token, clock, hide, extra);
   if (!got.ok) {
-    if (got.reason === "unreached") return { answer: got, refreshSealed: sealed };
+    /* A clock out of step heals by itself, as a provider not reached does: the seal is kept (finding 18; RENEW_KEEPS). */
+    if (got.reason === "unreached" || got.reason === "stale") return { answer: got, refreshSealed: sealed }; /* plant:renew-stale-kept */
     /* A pin's refusal is named, so the check forgets the seal whatever it asked (afterCheck). */
     return { answer: { ok: false, reason: got.reason === "signin-tenant" ? "signin-tenant" : "signin-ask" }, refreshSealed: "" };
   }
@@ -921,6 +925,12 @@ async function refreshed(io, provider, token, clock, hide, extra) {
   let res = null;
   try { res = await io.tokenAsk(provider.token, refreshForm(provider, token, extra)); } catch (err) {
     trace(io, provider.id, "refresh", "unreached", { detail: err && err.message }, hide);
+    return { ok: false, reason: "unreached" };
+  }
+  /* A provider that is busy or failing (429, or 5xx with or without a body) has not refused the token: the renewal is "unreached", the seal
+     kept and the renewal asked again at the next check (the sign-in bug hunt, finding 11). Any other refusal is read as before. */
+  if (res && (res.status === 429 || res.status >= 500)) { /* plant:renew-provider-busy */
+    trace(io, provider.id, "refresh", "unreached", traceSaid(res, hide), hide);
     return { ok: false, reason: "unreached" };
   }
   const got = tokensOf(res, provider, null, clock(), !!extra);
@@ -987,6 +997,9 @@ function keepWho(st, a) {
      trial's end; an answer with no licence forgets it. Read by no gate. */
   const shown = licenceShownOf(a);
   if (shown) next.licenceShown = shown; else if (a.licence === null) delete next.licenceShown; /* plant:keep-shown */
+  /* A PAID LICENCE THAT HAS ENDED (the service's PAID_ENDED, at a sign-in or a check): kept so the door says so and offers Buy or the
+     portal, never the bare "no licence"; each answer says it afresh, and one that brings a licence or says nothing of an end forgets it. */
+  if (a.ended === PAID_ENDED) next.signinEnded = true; else delete next.signinEnded; /* plant:keep-ended */
   const certs = seatCertsOf(a.certificates); /* plant:c1-certs-whole */
   if (certs) next.seatCerts = certs; /* plant:c1-keep-certs */
   /* AN ANSWER SAYING THE LICENCE OR TRIAL HAS ENDED (a refund, a paid end, a trial ended early, or no licence) takes the Studio's own
@@ -1075,12 +1088,27 @@ async function afterCheckOf(io, provider, a, st, open, clock) {
   /* The service found the account without an Etiuda role (a licence whose seats follow Entra): its relay refusal reads as a removal. */
   if (r.answer && r.answer.reason === "signin-no-role") next.signinNoRole = true; /* plant:c1-no-role */
   if (due) return { answer: a, state: keepWho(next, a) };
-  /* A provider or service not reached is asked again at the next check; anything else needs the lead. */
-  if (r.answer && r.answer.reason === "unreached") return { answer: withRevoked(r.answer), state: next };
+  /* A provider or service not reached, or a service that answered only that it cannot take the request now, is asked again at the next
+     check, the seal kept (RENEW_KEEPS); anything else needs the lead. */
+  if (r.answer && RENEW_KEEPS.has(r.answer.reason)) return { answer: withRevoked(r.answer), state: next };
   delete next.refreshSealed; /* plant:h-forget */
   next.signinAsk = true;
   return { answer: withRevoked({ ok: false, reason: "signin-ask" }), state: next };
 }
+
+/** Whether a check's answer `a`, with the state `st` it left, renews the sign-in at once: the licence or trial runs, this Studio is
+ *  signed in with a seal to renew by, and its own seat certificate does not hold now (`seated`, the shell's seatedNow). One held but past
+ *  its end counts as none: a certificate a trial's end or an old paid end cut short stays held once the licence is paid again, and the
+ *  check brings no new one before the proof's own day. */
+function renewsUnseated(a, st, seated) {
+  return !!a && a.ok === true && !!a.licence && !!st && st.by === "signin" && !!st.refreshSealed && seated !== true; /* plant:renew-unseated */
+}
+
+/* WHAT A LAPSED RENEWAL KEEPS ITS SEAL THROUGH (the sign-in bug hunt, finding 11): the provider or the service not reached (a provider's 429 or
+   5xx is "unreached", refreshed), and the service's own passing refusals, too many tries, unavailable, a fault of its own and a clock out of
+   step; each heals by itself, so the renewal is asked again at the next check. The provider's refusal of the token, the service's token,
+   signin, no-licence and full, and anything else, forget the seal and ask the lead, as before. */
+const RENEW_KEEPS = new Set(["unreached", "slow-down", "unavailable", "fault", "stale"]); /* plant:renew-keeps */
 
 /* A STUDIO ACTIVATED BEFORE SIGN-IN by a purchase key, an address's code or a trial by code: the service keeps a seat by sign-in
    alone, so its "signin" is said as "signin-moved", which asks the lead to sign in; the licence file stays where it is, and the
@@ -1354,7 +1382,7 @@ async function setDoors(ask, open, doors, now) {
 
 export { quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS, ENDED, PAID_ENDED, BEFORE_SIGNIN,
   SIGN_IN_PROVIDERS, PROVIDERS_NOW, signInProviders, signInPreview, providerOf, authorizeRequest, loopbackAnswer, loopbackEnds, codeForm, refreshForm,
-  tokensOf, signIn, signInRenew, sealRefresh, signInFlow, renewSignIn, keepWho, afterCheck, seatList, nameLeadAddress, nameLeadPerson, withdrawNaming,
+  tokensOf, signIn, signInRenew, sealRefresh, signInFlow, renewSignIn, keepWho, afterCheck, renewsUnseated, seatList, nameLeadAddress, nameLeadPerson, withdrawNaming,
   confirmLead, invitePerson, withdrawInvite, admitAsk, refuseAsk, addressForm, acceptNaming, setOrgDesks, freeSeat, SEAT_REFUSED, STAY_REFUSED, seatStay, SEAT_CODE,
   listPeople, admitPerson, withdrawPerson, setDoors, licenceAdmin, adminCard, adminCheck, SIGNIN_SECRET_FILE, SIGNIN_SECRET_SHAPE, signinSecretRead, setSigninPacked, signinSecretPart, traceLine,
   setSigninPolicy, pinnedProviders, pinRefuses, whoOf, serviceScopeOf, ACCESS_MAX,

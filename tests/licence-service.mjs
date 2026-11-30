@@ -28,6 +28,9 @@
  *        the delegation's, the grant's and the relay's, every live route's bytes begin with its own, and the three retired
  *        routes' lines stay reserved, distinct from every live route's
  *   s18  rate limits per IP and per lead, on the check
+ *   CR4  a co-lead frees no desk seat of a person the owner named a lead, before their first Studio sign-in too (the sign-in bug hunt, finding 15)
+ *   CR5  which leads stay (seat/stay of kind "lead") is the owner's choice alone; a co-lead's is refused (finding 9)
+ *   KB1  the key's bucket only once its signature holds: junk signatures naming a key slow only their own address (the sign-in bug hunt, finding 4)
  *   s19  what the service signs is accepted by Studio and the relay, and a licence or grant from a key not delegated is
  *        refused by both; a service whose delegation is not the root's, not for its key or not for both uses signs nothing
  *   s20  the forms are the pin's: worker.mjs imports the files Studio reads, the bytes agree, the constants are Studio's
@@ -373,7 +376,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 1418; /* fold 97: 1329 + 6 (Buy) + 42 (the service people mends) + 4 (PM15, PM16) + 21 (the relay door); the code routes go: + 6 (CR1, CR2) + 6 (their plants); + 2 (CR2c, CR3) + 2 (their plants) */
+const EXPECTED = 1426; /* fold 97: 1329 + 6 (Buy) + 42 (the service people mends) + 4 (PM15, PM16) + 21 (the relay door); the code routes go: + 6 (CR1, CR2) + 6 (their plants); + 2 (CR2c, CR3) + 2 (their plants); the sign-in bug hunt, finding 4: + 2 (KB1a, KB1b) + 2 (their plants); findings 15 and 9: + 2 (CR4, CR5) + 2 (their plants) */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -1165,7 +1168,9 @@ async function recordAnswers(K0, rules, extraEnv) {
   keep("token", "signin/desk", "a token the service does not take, one body whatever the cause",
     await deskSignin(w3, msToken(w3, { sub: "s110-r" }), { desk: "s110-f4", provider: "nobody" }));
   let slow = null;
-  for (let i = 0; i < 40 && (!slow || slow.status !== 429); i++) slow = await deskSignin(w3, msToken(w3, { sub: "s110-r" }), { desk: "s110-f5", signer: newKey(), t: w3.clock.now + 100 + i });
+  /* Signed by the desk's own key: since the sign-in bug hunt's finding 4 a body whose signature does not hold never spends the key's bucket
+     (was: signer newKey(), a junk signature, which reached the same 429 then). */
+  for (let i = 0; i < 40 && (!slow || slow.status !== 429); i++) slow = await deskSignin(w3, msToken(w3, { sub: "s110-r" }), { desk: "s110-f5", t: w3.clock.now + 100 + i });
   keep("slow-down", "signin/desk", "over the route's limit for this desk key or address", slow);
   const w4 = world(K, { env: Object.assign({ PROVIDERS: "not a list", REVOKED: RECORD_REVOKED }, extraEnv) });
   keep("unavailable", "signin/desk", "the service holds no list of providers it can read", await deskSignin(w4, msToken(w4, { sub: "s110-u" }), { desk: "s110-g1" }));
@@ -1457,6 +1462,44 @@ async function legs(K, ck) {
     ck(lseen[19] === 200 && lseen[20] === 429, "s18c per lead, from a new IP each time: twenty checks an hour, the twenty-first slowed: " + lseen.slice(18).join(","));
   });
 
+  /* THE KEY'S BUCKET ONLY ONCE ITS SIGNATURE HOLDS (the sign-in bug hunt, finding 4): bodies with a junk signature naming a desk's or a
+     Studio's public key, sent from one address, spend that address's hour alone, and the key's real requests from another address are
+     answered; the key's own bucket still counts its signed requests (s18c). Every route with a key bucket counts the address alone before
+     signedOk and the key after it, read from the service's own text. */
+  await leg("KB1", async () => {
+    const w = world(K), ATT = "198.51.100.77";
+    const why = r => r.status + " " + (r.body && (r.body.reason || (r.body.ok ? "ok" : "")));
+    const desk = deskOf("kb1-desk");
+    await deskSignin(w, msToken(w, { sub: "kb1-agent" }), { desk: "kb1-desk", t: w.clock.now + 1 });
+    const junkDesk = [];
+    for (let i = 0; i < 25; i++) junkDesk.push(why(await w.call("signin/desk", { provider: "microsoft", idToken: "x.y.z", desk: desk.pub, t: w.clock.now + 10 + i, sig: "00".repeat(64) }, { ip: ATT })));
+    const realDesk = await deskSignin(w, msToken(w, { sub: "kb1-agent" }), { desk: "kb1-desk", t: w.clock.now + 100, renew: true });
+    const { lead } = await paidLead(w, { sub: "kb1-lead" });
+    const junkLead = [], junkCheck = [];
+    for (let i = 0; i < 15; i++) junkLead.push(why(await w.call("signin", { provider: "microsoft", idToken: "x.y.z", lead: lead.pub, t: w.clock.now + 200 + i, sig: "00".repeat(64), seed: "11".repeat(32) }, { ip: ATT })));
+    for (let i = 0; i < 25; i++) junkCheck.push(why(await w.call("check", { lead: lead.pub, t: w.clock.now + 300 + i, sig: "00".repeat(64) }, { ip: ATT })));
+    const realLead = await signin(w, lead, MS, msToken(w, { sub: "kb1-lead" }), { t: w.clock.now + 400 });
+    const realCheck = await w.call("check", checkBody(w, lead, { t: w.clock.now + 401 }));
+    ck(junkDesk.every(x => x !== "429 slow-down") && realDesk.status === 200 && junkLead.every(x => x === "403 signature") && junkCheck.every(x => x !== "429 slow-down")
+      && realLead.status === 200 && realLead.body && realLead.body.ok === true && realCheck.status === 200,
+      "KB1a junk signatures naming a desk's key (25 on signin/desk) and a Studio's key (15 on signin, 25 on check) from one address slow only that address,"
+      + " and the key's real sign-ins and check from another address are answered (was: the key locked out for the hour, 429): "
+      + JSON.stringify({ junkDesk: [junkDesk[0], junkDesk[24]], realDesk: why(realDesk), junkLead: [junkLead[0], junkLead[14]], junkCheck: [junkCheck[0], junkCheck[24]],
+        realLead: why(realLead), realCheck: why(realCheck) }));
+    /* Every route LIMITS gives a key's bucket: the address alone counted before anything is judged, the key once signedOk has passed. */
+    const text = fs.readFileSync(path.join(SERVICE, "core.mjs"), "utf8");
+    const routes = Object.keys(C.LIMITS).filter(r => C.LIMITS[r].lead !== undefined), wrong = [];
+    for (const r of routes) {
+      const at = text.indexOf("    async " + JSON.stringify(r) + "(c) {"), end = at < 0 ? -1 : text.indexOf(String.fromCharCode(10) + "    async \"", at + 10);
+      const body = at < 0 ? "" : text.slice(at, end < 0 ? undefined : end);
+      const ipAt = body.indexOf('if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();');
+      const okAt = body.indexOf("if (no) return no;"), keyAt = body.indexOf("if (await keyOver(c, ");
+      if (!body || ipAt < 0 || okAt < ipAt || keyAt < okAt || /overLimit\([^)]*\["lead"/.test(body)) wrong.push(r);
+    }
+    ck(routes.length === 30 && wrong.length === 0, "KB1b each of the " + routes.length + " routes with a key's bucket counts the address alone first and the key after signedOk: "
+      + (wrong.length ? "not so: " + wrong.join(", ") : "all"));
+  });
+
   await leg("s19", async () => {
     const w = world(K), { lead, res: r } = await paidLead(w);
     const lic = r.body.licence, g = r.body.grant;
@@ -1569,8 +1612,8 @@ async function legs(K, ck) {
       "s23b it declares the D1 binding DB with a database_id of D1's shape (the placeholder until a chief writes the staging database's), worker.mjs and nodejs_compat");
     /* The migrations, applied in order to an empty database, make schema.sql's shape (s49 holds the shape table by table). */
     const migs = fs.readdirSync(path.join(SERVICE, "migrations")).sort();
-    ck(migs.join() === "0001_init.sql,0002_signin.sql,0003_desk_keys.sql,0004_hardening.sql,0005_desks_own.sql,0006_signout_list.sql,0007_admitted_by.sql,0008_doors.sql,0009_retention.sql,0010_paddle.sql,0011_pay.sql,0012_pay_org.sql,0013_team_own.sql,0014_seat_source.sql,0015_entra_keys.sql,0016_erase.sql,0017_pooled_desks.sql,0018_freed_desks.sql,0019_stores.sql,0020_erasure2.sql,0021_person_names.sql,0022_one_act.sql,0023_desk_trials.sql,0024_member_keys.sql,0025_seat_stays.sql,0026_naming_press.sql,0027_naming_by_address.sql,0028_buyer_facts.sql,0029_pay_parts.sql" && shapeOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n"))
-      === shapeOf(SCHEMA), "s23c D1 migrations 0001_init.sql to 0029_pay_parts.sql make schema.sql's tables, columns and indexes: " + migs.join());
+    ck(migs.join() === "0001_init.sql,0002_signin.sql,0003_desk_keys.sql,0004_hardening.sql,0005_desks_own.sql,0006_signout_list.sql,0007_admitted_by.sql,0008_doors.sql,0009_retention.sql,0010_paddle.sql,0011_pay.sql,0012_pay_org.sql,0013_team_own.sql,0014_seat_source.sql,0015_entra_keys.sql,0016_erase.sql,0017_pooled_desks.sql,0018_freed_desks.sql,0019_stores.sql,0020_erasure2.sql,0021_person_names.sql,0022_one_act.sql,0023_desk_trials.sql,0024_member_keys.sql,0025_seat_stays.sql,0026_naming_press.sql,0027_naming_by_address.sql,0028_buyer_facts.sql,0029_pay_parts.sql,0030_seat_cert_until.sql" && shapeOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n"))
+      === shapeOf(SCHEMA), "s23c D1 migrations 0001_init.sql to 0030_seat_cert_until.sql make schema.sql's tables, columns and indexes (moved for the sign-in bug hunt's finding 1; was: to 0029_pay_parts.sql): " + migs.join());
     const refundScript = path.join(SERVICE, "scripts", "refund-licence.mjs");
     let refundOk = true, refundWhy = "";
     if (K.core === C) {
@@ -2133,7 +2176,10 @@ async function legs(K, ck) {
     /* Moved 2026-11-22 (Grok alpha's payments review, A2 and B4): old 0001 to 0028, new 0001 to 0029, orders' five payment-part columns. */
     const m29p = path.join(SERVICE, "migrations", "0029_pay_parts.sql");
     const m29 = fs.existsSync(m29p) ? fs.readFileSync(m29p, "utf8") : "";
-    ck(!!m2 && !!m3 && !!m4 && !!m5 && !!m6 && !!m7 && !!m8 && !!m9 && !!m10 && !!m11 && !!m12 && !!m13 && !!m14 && !!m15 && !!m16 && !!m17 && !!m18 && !!m19 && !!m20 && !!m21 && !!m22 && !!m24 && !!m25 && !!m26 && !!m27 && !!m28 && !!m29 && shapeOf([m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29].join(NL)) === shapeOf(K.schema), "s49a 0001 to 0029 make exactly schema.sql's tables, columns and indexes (0023 moves rows alone)");
+    /* Moved for the sign-in bug hunt's finding 1: old 0001 to 0029, new 0001 to 0030, seats' cert_until. */
+    const m30p = path.join(SERVICE, "migrations", "0030_seat_cert_until.sql");
+    const m30 = fs.existsSync(m30p) ? fs.readFileSync(m30p, "utf8") : "";
+    ck(!!m2 && !!m3 && !!m4 && !!m5 && !!m6 && !!m7 && !!m8 && !!m9 && !!m10 && !!m11 && !!m12 && !!m13 && !!m14 && !!m15 && !!m16 && !!m17 && !!m18 && !!m19 && !!m20 && !!m21 && !!m22 && !!m24 && !!m25 && !!m26 && !!m27 && !!m28 && !!m29 && !!m30 && shapeOf([m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30].join(NL)) === shapeOf(K.schema), "s49a 0001 to 0030 make exactly schema.sql's tables, columns and indexes (0023 moves rows alone)");
     /* a database made before sign-in, holding a purchase and the key it bound, keeps both through 0002 to 0009 */
     const db = standInD1(m1);
     const lead = newKey();
@@ -2162,7 +2208,8 @@ async function legs(K, ck) {
     /* 0025 too: a sign-in reads seat_stays where a person who stays is asked for (takeSeat), so a database it signs in on has the table, as a
        deploy applies every migration before the code (the test architect's read of 7e15261b, class B). */
     /* And 0028: a quiet check reads pay_events' person for what the buyer is told (pay.mjs buyerFacts; board 1020). */
-    d3.raw.exec([m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m25, m26, m27, m28].filter(Boolean).join(NL));
+    /* And 0030: a sign-in or a check's seat keeps cert_until (the sign-in bug hunt, finding 1). */
+    d3.raw.exec([m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m25, m26, m27, m28, m30].filter(Boolean).join(NL));
     const columns = () => d3.raw.prepare("SELECT * FROM seats").get();
     const kept = columns();
     const w4 = world(K);
@@ -2180,7 +2227,7 @@ async function legs(K, ck) {
       .run(T0 + 300 * DAY);
     d4.raw.prepare("INSERT INTO seats (kind, person, licence, provider, org, seated_at, seen_at, proved_at, code) VALUES ('lead', ?, 1, 'microsoft', 'o49', ?, ?, ?, ?)")
       .run(p5, seenAt, seenAt, seenAt, code5);
-    if (m5) d4.raw.exec([m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m25, m26, m27, m28].filter(Boolean).join(NL));
+    if (m5) d4.raw.exec([m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m25, m26, m27, m28, m30].filter(Boolean).join(NL));
     w5.env.DB = d4;
     const desk5 = await deskSignin(w5, msToken(w5, { sub: "s49-p5" }), { desk: "s49-5" });
     ck(desk5.status === 200 && desk5.body.code === code5,
@@ -3631,6 +3678,68 @@ async function legs(K, ck) {
       && byOwner.status === 200 && byOwner.body.freed === "desk" && seatOf(w, "desk", pd).proved_at === 0,
       "CR3 a co-lead who admitted another lead cannot free that lead's desk seat (403 lead-seat, nothing written), and the licence's owner frees it:"
       + " " + [setUp, byCoLead.status, byCoLead.text, keptSeat, byOwner.status].join(" "));
+  });
+
+  await leg("CR4", async () => {
+    /* THE SAME RULE FOR A PERSON THE OWNER NAMED A LEAD BEFORE THEIR FIRST STUDIO SIGN-IN (the sign-in bug hunt, finding 15): co-lead B admits X,
+       of another organisation, by code; the owner names X a lead; X has no lead seat yet. B can neither withdraw X nor free X's desk seat; the
+       owner frees it. Was: B's seat/free freed it, the guard reading only a lead seat row. */
+    const w = world(K), ko = newKey();
+    let n = 0;
+    const tn = () => w.clock.now + 10 * (++n);
+    const own = await signin(w, ko, MS, msToken(w, { sub: "cr4-owner" }));
+    const lic = await attach(w, { team: true, tenant: TENANT_A, leadSeats: 3, seats: 9, order: "INV-CR4", owner: own.body.me });
+    const kb = newKey(), sb = await signin(w, kb, MS, msToken(w, { sub: "cr4-b" }), { t: tn() });
+    await nameLead(w, ko, sb.body.me, { t: tn() });
+    await signin(w, kb, MS, msToken(w, { sub: "cr4-b" }), { t: tn() });
+    const dx = await deskSignin(w, msToken(w, { sub: "cr4-x", tid: TENANT_B }), { desk: "cr4-x-desk", t: tn() });
+    await admitPerson(w, kb, dx.body.code, { t: tn() });
+    w.db.raw.prepare("UPDATE licences SET trial_ends = ? WHERE trial_ends > ? AND desk_only = 1").run(w.clock.now - 1, w.clock.now);
+    const dx2 = await deskSignin(w, msToken(w, { sub: "cr4-x", tid: TENANT_B }), { desk: "cr4-x-desk", t: tn() });
+    const pX = personHash(w, msIss(TENANT_B), "cr4-x");
+    const named = await nameLead(w, ko, dx.body.code, { t: tn() });
+    const pseudoX = personOn(w, lic.id, pX);
+    const setUp = !!(dx2.body && dx2.body.certificate) && seatOf(w, "desk", pX) && seatOf(w, "desk", pX).licence === lic.id && named.status === 200
+      && !(seatOf(w, "lead", pX) && seatOf(w, "lead", pX).licence === lic.id)
+      && !!w.db.raw.prepare("SELECT 1 AS n FROM lead_names WHERE licence = ? AND person = ?").get(lic.id, pX);
+    const byCoLead = await freeSeat(w, kb, "desk", pseudoX, { t: tn() });
+    const kept = seatOf(w, "desk", pX) && seatOf(w, "desk", pX).proved_at > 0;
+    const byOwner = await freeSeat(w, ko, "desk", pseudoX, { t: tn() });
+    ck(setUp && byCoLead.status === 403 && byCoLead.body.reason === "lead-seat" && kept && byOwner.status === 200 && byOwner.body.freed === "desk"
+      && seatOf(w, "desk", pX).proved_at === 0,
+      "CR4 a co-lead cannot free the desk seat of a person the owner named a lead, before that person's first Studio sign-in (403 lead-seat, nothing"
+      + " written), and the owner frees it (was: the co-lead freed it): " + [setUp, byCoLead.status, byCoLead.text, kept, byOwner.status].join(" "));
+  });
+
+  await leg("CR5", async () => {
+    /* WHICH LEADS STAY IS THE OWNER'S (the sign-in bug hunt, finding 9, its lead-kind half; the owner's decision 29 (b)): two co-leads seated, the
+       later one names itself alone to stay of kind "lead"; refused 403 not-yours, nothing written; the owner's own choice is taken, and a co-lead's
+       choice of desks still is. Was: the co-lead's choice was taken, and once lead seats fell it pushed the earlier co-lead out. */
+    const w = world(K), ko = newKey();
+    let n = 0;
+    const tn = () => w.clock.now + 10 * (++n);
+    const own = await signin(w, ko, MS, msToken(w, { sub: "cr5-owner" }));
+    const lic = await attach(w, { team: true, tenant: TENANT_A, leadSeats: 3, seats: 9, order: "INV-CR5", owner: own.body.me });
+    const k2 = newKey(), s2 = await signin(w, k2, MS, msToken(w, { sub: "cr5-victim" }), { t: tn() });
+    await nameLead(w, ko, s2.body.me, { t: tn() });
+    await signin(w, k2, MS, msToken(w, { sub: "cr5-victim" }), { t: tn() });
+    w.clock.now += 60000;
+    const k1 = newKey(), s1 = await signin(w, k1, MS, msToken(w, { sub: "cr5-actor" }), { t: tn() });
+    await nameLead(w, ko, s1.body.me, { t: tn() });
+    await signin(w, k1, MS, msToken(w, { sub: "cr5-actor" }), { t: tn() });
+    const p1 = personHash(w, msIss(TENANT_A), "cr5-actor"), p2 = personHash(w, msIss(TENANT_A), "cr5-victim");
+    const stays = () => w.db.raw.prepare("SELECT kind, person FROM seat_stays WHERE licence = ?").all(lic.id);
+    const byCo = await staySeat(w, k1, "lead", [personOn(w, lic.id, p1)], { t: tn() });
+    const afterCo = stays();
+    const coDesk = await staySeat(w, k1, "desk", [], { t: tn() });
+    const afterCoDesk = stays();
+    const byOwner = await staySeat(w, ko, "lead", [personOn(w, lic.id, p2)], { t: tn() });
+    const afterOwner = stays();
+    /* Moved with the owner's ruling on finding 9: a co-lead's choice of desks is refused too (was: "a co-lead's choice of desks still is"). */
+    ck(byCo.status === 403 && byCo.body.reason === "not-yours" && afterCo.length === 0 && coDesk.status === 403 && coDesk.body.reason === "not-yours" && afterCoDesk.length === 0
+      && byOwner.status === 200 && afterOwner.length === 1 && afterOwner[0].kind === "lead" && afterOwner[0].person === p2,
+      "CR5 a co-lead's choice of who stays is refused, of leads and of desks alike (403 not-yours, nothing written), and the owner's is taken"
+      + " (was: the co-lead's choice taken, replacing the owner's): " + [byCo.status, byCo.text, afterCo.length, coDesk.status, byOwner.status, afterOwner.length].join(" "));
   });
 
   /* ---- decision 27 (Claude alpha's, 08:42): an admission is each lead's own, and the owner's removal of a co-lead frees the
@@ -5751,11 +5860,20 @@ async function legs(K, ck) {
       for (const x of body.seats) delete x.person;
       return "seat/list 200 " + JSON.stringify(body);
     };
-    const mine = raw.map(m => (okDesk(m) && m.endsWith(OFFER) ? m.slice(0, -OFFER.length) + "}" : m)).map(unStudio).map(unWords).map(unAct).map(unPaid).map(unNaming).map(unFreed).map(unCoLead);
+    /* AND THE PROOF ASKED OF A CERTIFICATE CUT SHORT (the sign-in bug hunt, finding 1): the owner signed in on a trial, then the attach made the
+       paid licence, so the trial's end cut the last proof's certificate short and the check asks a fresh proof, which the base never did; taken
+       out of a check's ok answer carrying a licence, only where the base's answer at the same place has none, and counted. */
+    let cutN = 0;
+    const unCut = (m, i) => {
+      if (!m.startsWith("check 200 ") || m.indexOf(',"proof":"due"') < 0 || !theirs[i] || theirs[i].indexOf('"proof":"due"') >= 0 || m.indexOf('"licence":{') < 0) return m;
+      cutN++;
+      return m.replace(',"proof":"due"', "");
+    };
+    const mine = raw.map(m => (okDesk(m) && m.endsWith(OFFER) ? m.slice(0, -OFFER.length) + "}" : m)).map(unStudio).map(unWords).map(unAct).map(unPaid).map(unNaming).map(unFreed).map(unCoLead).map(unCut);
     const diff = mine.findIndex((m, i) => !theirs[i] || m !== theirs[i]);
     ck(mine.length === theirs.length && diff < 0 && mine.length >= 20 && okCount > 0 && carried === okCount && listed === raw.filter(lists).length && listed > 0 && named === raw.filter(asksOwner).length
       && seats > 0 && seats === raw.filter(seatedDesk).length && raw.filter(m => !seatedDesk(m) && m.indexOf('"seat":') >= 0).length === 0 && trialsN > 0
-      && paidN > 0 && paidN === fullN && namingLists === raw.filter(ownerLists).length && studioN > 0 && studioBad === 0 && coLists === raw.filter(coLeadLists).length,
+      && paidN > 0 && paidN === fullN && namingLists === raw.filter(ownerLists).length && studioN > 0 && studioBad === 0 && coLists === raw.filter(coLeadLists).length && cutN >= 1,
       "E6 an \"admit\" licence's answers, " + mine.length + " routes' worth over a whole team's life, are the base's (" + E6_BASE + ") byte for byte,"
       + " storeOffer apart, which " + carried + " of the " + okCount + " ok signin/desk answers carried, and the one act's fields of a lead's list"
       + " apart, which " + listed + " lists carried, names and addresses on R = " + listedRows + " rows, bare on B = " + bareRows + " rows, and the leads " + named + " sign-ins told to ask carried,"
@@ -5765,6 +5883,7 @@ async function legs(K, ck) {
       + ", and the Studio's own seat certificate apart (review xi), carried by " + studioN + " answers (" + studioBad + " not of its shape)"
       + ", and the freed list apart (engine 547dab28), carried by " + freedN + " grants"
       + ", and a co-lead's seat list's pseudonyms apart (the code routes go), carried by " + coLists + " of the " + raw.filter(coLeadLists).length + " co-leads' lists"
+      + ", and the proof asked of a certificate cut short apart (the owner bought on a trial), on " + cutN + " checks"
       + (diff >= 0 ? ": first differs at " + diff + ": " + String(mine[diff]).slice(0, 160) + " | base: " + String(theirs[diff]).slice(0, 160) : ""));
   });
 
@@ -12536,11 +12655,13 @@ async function legs(K, ck) {
     const freedNone = await freeSeat(g.w, kn, "lead", sn.body.me, { t: g.tn() });
     const byNone = await staySeat(g.w, kn, "desk", [pseudo(g.w, g.lic.id, "ss2g-d")], { t: g.tn() });
     const byAbsent = await staySeat(g.w, newKey(), "desk", [pseudo(g.w, g.lic.id, "ss2g-d")], { t: g.tn() });
-    ck(byCo.status === 200 && byPerson && byPerson.by === personHash(g.w, msIss(TENANT_A), "ss2g-lead")
+    /* Moved with the owner's ruling on the sign-in bug hunt's finding 9: only the owner chooses who stays. Old: "SS2g a co-lead may choose who
+       stays, and a non-lead may not" (byCo 200, the choice recorded by the co-lead); new: the co-lead is refused, 403 not-yours, nothing written. */
+    ck(byCo.status === 403 && byCo.body.reason === "not-yours" && !byPerson
       && sn.status === 200 && freedNone.status === 200
       && byNone.status === 403 && byNone.body.reason === "not-lead"
       && byAbsent.status === 403 && byAbsent.body.reason === "not-lead",
-      "SS2g a co-lead may choose who stays, and a non-lead may not: "
+      "SS2g a co-lead may not choose who stays (403 not-yours, nothing written), nor a non-lead: "
       + JSON.stringify([why(byCo), byPerson && byPerson.by, why(freedNone), why(byNone), why(byAbsent)]));
 
     /* SS2h: a choice that omits the owner does not take the owner's seat. */
@@ -12619,7 +12740,8 @@ async function legs(K, ck) {
     const ownKept = Array.isArray(ownList.body && ownList.body.staysKept) ? ownList.body.staysKept : [];
     const coList = await listPeople(k.w, kCo, { t: k.tn() });
     const coKept = Array.isArray(coList.body && coList.body.staysKept) ? coList.body.staysKept : [];
-    const savedWithKept = await staySeat(k.w, kCo, "desk", coKept.concat([pNewK]), { t: k.tn() });
+    /* Moved with the owner's ruling on finding 9: the owner saves with staysKept (was: the co-lead, kCo, with coKept), only the owner choosing. */
+    const savedWithKept = await staySeat(k.w, k.ko, "desk", ownKept.concat([pNewK]), { t: k.tn() });
     const stayedRows = k.w.db.raw.prepare("SELECT person FROM seat_stays WHERE licence = ? AND kind = 'desk' ORDER BY at ASC").all(k.lic.id).map(r => r.person);
     ck(firstChoice.status === 200 && ownList.status === 200 && !rowOf(ownList, pOldK) && ownKept.join() === pOldK
       && coList.status === 200 && !rowOf(coList, pOldK) && coKept.join() === pOldK
@@ -13515,6 +13637,20 @@ const PLANTS = [
     "if (await overLimit(env.DB, name, [[\"ip\", ip]], now)) return slowDown(); /* plant:note-rate */", ""]] },
   { name: "note-max", reds: ["s37c"], subs: [["core.mjs",
     "if (bytes.length > NOTE_MAX) return missing(); /* plant:note-max */", ""]] },
+  /* The sign-in bug hunt, findings 15 and 9: a named lead's desk held from a co-lead, and which leads stay the owner's alone. */
+  { name: "free-named-lead", reds: ["CR4"], subs: [["core.mjs",
+    "          + \"OR EXISTS (SELECT 1 FROM lead_names WHERE licence = ?2 AND person = ?1)\") /* plant:free-named-lead */",
+    "          + \"\") /* plant:free-named-lead */"]] },
+  { name: "seat-stay-chooser", reds: ["CR5", "SS2g"], subs: [["core.mjs",
+    "      if (!mine.owner) return answer(403, { ok: false, reason: \"not-yours\" }); /* plant:seat-stay-chooser */",
+    "      /* plant:seat-stay-chooser */"]] },
+  /* The sign-in bug hunt, finding 4: the key's bucket charged after the signature, and still charged. */
+  { name: "key-before-sig", reds: ["KB1a"], subs: [["core.mjs",
+    "      if (await overLimit(c.db, c.route, [[\"ip\", c.ip]], c.now)) return slowDown();\n      const tokenHash = await Q.tokenHash(b.idToken), later = {};",
+    "      if (await overLimit(c.db, c.route, [[\"ip\", c.ip], [\"lead\", b.lead]], c.now)) return slowDown();\n      const tokenHash = await Q.tokenHash(b.idToken), later = {};"]] },
+  { name: "key-over", reds: ["s18c"], subs: [["core.mjs",
+    "  const keyOver = (c, key) => overLimit(c.db, c.route, [[\"lead\", key]], c.now); /* plant:key-over */",
+    "  const keyOver = () => Promise.resolve(false); /* plant:key-over */"]] },
   { name: "rate", reds: ["s18a", "s18c"], subs: [["core.mjs",
     "return buckets.some(([kind], i) => res[i + 1].results[0].n > limits[kind]); /* plant:rate */", "return false;"]] },
   { name: "config-root", reds: ["s19d1"], subs: [["core.mjs", "if (!roo) return null; /* plant:config-root */", ""]] },

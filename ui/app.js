@@ -10051,7 +10051,9 @@
       /* placeholder: Claudette */
       const line = ds.unusable ? licenceRefusedWords(ds.unusable)
         : ds.status === "none" ? T("This account holds no licence on this computer. No project opens until a licence is held.")
-        : T("Studio cannot open projects in this state ({STATUS}).", { STATUS: ds.status });
+        /* Reached only by a paid licence that ended ("paid-ended": a sign-in's or a check's answer, or a licence the root signed, past its
+           paid date): the copywriter's line, which names no status. */
+        : T("The licence for this account has ended, so catalogs do not open now. Check now asks the licence service again."); /* plant:door-paid-ended */
       left = '<div class="l"><span class="mk">' + markHtml() + "</span>"
         + "<h1>" + esc(T("No licence is active for this Studio.")) + '</h1><p class="lede">' + esc(line) + "</p></div>";
     } else {
@@ -10095,7 +10097,8 @@
       const acts = managedOn() && !sharedOn() ? "" : '<button class="btn sm" data-act="lic-signin" data-v="' + esc(prov) + '" data-other>'
         + esc(T("Use another account")) + '</button><button class="btn sm q" data-act="acct-signout">' + esc(T("Sign out")) + "</button>";
       /* Board 1020: where the trial has ended, Buy (or, for an owner who already pays, the way seats are added) stands first. */
-      const buyAt = ds.state === "trial-over" ? buyHtml() : ""; /* plant:buy-door */
+      /* And where a paid licence has ended, the same Buy or portal, so an owner whose paid time is over renews from here. */
+      const buyAt = ds.state === "trial-over" || ds.status === "paid-ended" ? buyHtml() : ""; /* plant:buy-door */
       right = "<h2>" + esc(signedWith()) + "</h2>" + buyAt
         + '<div class="si-acts" style="margin-top:' + (buyAt ? "12px" : "0") + '"><button class="btn sm' + (/data-act="buy-open"/.test(buyAt) ? "" : " solid")
         + '" data-act="acct-check">' + esc(T("Check now")) + "</button>"
@@ -10296,7 +10299,7 @@
       seatVal = T("No seat");
       seatLine = ds.unusable ? licenceRefusedWords(ds.unusable)
         : ds.status === "none" ? T("This account holds no licence on this computer. No project opens until a licence is held.")
-        : T("Studio cannot open projects in this state ({STATUS}).", { STATUS: ds.status });
+        : T("The licence for this account has ended, so catalogs do not open now. Check now asks the licence service again.");
     } else {
       seatLine = n.signinCause === "own-licence"
         ? T("Your organisation's licence follows the roles its IT department assigns, and this account has none, so it keeps its seat on the licence bought before.")
@@ -13215,6 +13218,9 @@
     const isOwner = (p) => p.owner === true; /* plant:seat-team-ui-owner */
     const stayOrder = (P && Array.isArray(P.stayOrder)) ? P.stayOrder : list.filter((p) => p.stays === true && !isOwner(p)).map((p) => p.person);
     const staying = (p) => isOwner(p) || stayOrder.indexOf(p.person) >= 0;
+    /* Only the licence's owner chooses who keeps a seat (the owner's ruling on the sign-in bug hunt's finding 9); a co-lead sees the result,
+       each staying row marked, with nothing to press. */
+    const choosesStays = !!(S.lic && S.lic.signinOwner === true); /* plant:seat-team-ui-colead */
     const day = signDay;
     /* The row once admitted, by the person's name where the service gave one, or "this account". On a relay team a new computer still
        finds the team by an invitation (how it learns the team's door is still to be ruled), so the row says that. */
@@ -13226,7 +13232,7 @@
       if (r.admitted) return '<div class="si-prow got" data-person="' + esc(p.person) + '" data-person-admitted>' + I("user") + "<span>" + got(p.name) + "</span></div>";
       const on = red ? staying(p) : false;
       const stayTag = red && on ? '<span class="tag" data-person-stays>' + esc(T("stays")) + "</span>" : "";
-      const stayCtrl = red && !isOwner(p) ? '<label class="row2">' + tickCell(on, T("Keeps a seat"), "person-stay", ' data-v="' + esc(p.person) + '"') + "<span>" + esc(T("Keeps a seat")) + "</span></label>" : "";
+      const stayCtrl = red && !isOwner(p) && choosesStays ? '<label class="row2">' + tickCell(on, T("Keeps a seat"), "person-stay", ' data-v="' + esc(p.person) + '"') + "<span>" + esc(T("Keeps a seat")) + "</span></label>" : "";
       const waitTag = p.waiting === true ? '<span class="tag" data-person-waiting>' + esc(T("waiting for a free seat")) + "</span>" : ""; /* plant:seat-wait-ui-tag */
       const addSeatCtrl = ""; /* plant:seat-wait-ui-add */
       const admitBtn = p.seated ? "" : '<button class="btn sm' + (i === 0 ? " solid" : "")
@@ -13240,7 +13246,7 @@
     const redLine = red ? '<p class="n" data-people-reduction>' /* plant:seat-team-ui-line */
       + esc(T("From {DATE}, seats on this licence: {COUNT}. Seated now: {SEATED}.", { DATE: day(red.at), COUNT: String(red.seats), SEATED: String(red.seated) }))
       + "</p>" + '<p class="n" data-people-reduction-rest>' + esc(T("From {DATE}, the seats of those not chosen are not renewed: each of their desks and Studios works until its last confirmation runs out, then stops.", { DATE: day(red.at) })) + "</p>" : "";
-    const saveStrip = red ? '<div class="strip"><button class="btn sm" data-act="seat-stay-save">' + esc(T("Save who stays")) + "</button>"
+    const saveStrip = red && choosesStays ? '<div class="strip"><button class="btn sm" data-act="seat-stay-save">' + esc(T("Save who stays")) + "</button>"
       + (P && P.staySaved ? '<span class="n" data-seat-stay-saved>' + esc(T("Who stays is saved.")) + "</span>"
         : P && P.staySaid ? '<span class="n" data-seat-stay-refused>' + esc(saidText(P.staySaid)) + "</span>" : "") + "</div>" : "";
     return (list.length ? '<p class="lede" data-people>' + esc(T("People of your organisation who signed in")) + "</p>" + redLine + '<div class="si-people">'
@@ -22885,7 +22891,7 @@
     "person-decline": async (el) => peopleAct(el, API && API.personDecline),
     "person-stay": (el) => {
       const code = el.getAttribute("data-v"), dir = teamTargetDir();
-      if (!code || !dir || !S.people || !samePath(S.people.dir, dir) || !S.people.reduction) return;
+      if (!code || !dir || !S.people || !samePath(S.people.dir, dir) || !S.people.reduction || !(S.lic && S.lic.signinOwner === true)) return;
       const isOwner = (p) => p.owner === true;
       const row = S.people.list.find((p) => p.person === code);
       if (!row || isOwner(row)) return;
@@ -22899,6 +22905,7 @@
     "seat-stay-save": async () => {
       const dir = teamTargetDir();
       if (!dir || !API || !API.seatStay || !S.people || !samePath(S.people.dir, dir) || !S.people.reduction) return;
+      if (!(S.lic && S.lic.signinOwner === true)) return; /* only the owner chooses who stays (peopleHtml's choosesStays) */
       const isOwner = (p) => p.owner === true;
       const shown = Array.isArray(S.people.stayOrder) ? S.people.stayOrder.slice()
         : S.people.list.filter((p) => p.stays === true && !isOwner(p)).map((p) => p.person);

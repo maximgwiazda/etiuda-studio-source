@@ -42,6 +42,8 @@
  *          managed trial-over door says the organisation's line, not the build's
  *   sbuy14 a checkout pending (a held entry of kind "pending" and no pays) keeps Buy's address: the trial-over door offers Buy with the
  *          pending line beside it; Account, while the trial runs, shows the line and no second Buy (C6, and the test architect's F3)
+ *   sbuy15 a paid licence that ended (the sign-in bug hunt, finding 3): kept from the service's answer, the door and Account's seat row
+ *          saying the copywriter's line, never the bare status, with Buy or the portal, EN and PL
  *   sbuy9  plants: each deciding line, changed in a copy, turns its legs red; the real files are unchanged
  * Claude alpha's four conditions on the open (2026-11-22): the two shapes (sbuy2, and tests/no-model.mjs 5z5 holds them in the gate),
  * the fragment only and never sent by Studio (sbuy2, sbuy7), the plain sentence where Buy is hidden (sbuy4); the fourth, the test
@@ -85,6 +87,9 @@ const WORDS = {
   portal: { en: "This account already pays for its licence, so this opens its subscription at {PROVIDER} instead of a second order; seats are added there.",
     pl: "To konto już płaci za licencję, więc ten przycisk otwiera jego subskrypcję w serwisie {PROVIDER} zamiast drugiego zamówienia; tam dodaje się miejsca." },
   addSeats: { en: "Add seats…", pl: "Dodaj miejsca…" },
+  /* The copywriter's line for an ended paid licence (the sign-in bug hunt, finding 3). */
+  ended: { en: "The licence for this account has ended, so catalogs do not open now. Check now asks the licence service again.",
+    pl: "Licencja tego konta wygasła, więc katalogi się teraz nie otwierają. Przycisk Sprawdź teraz ponownie pyta usługę licencji." },
   /* The trial-over door where the organisation holds the licence (words-studio-buy-2026-11-22.md, second addendum). */
   managedDoor: { en: "Your organisation holds the Etiuda licence for this account, so there is nothing to buy here. Its IT department gives the seat, and Check now looks for it again.",
     pl: "Licencję Etiudy dla tego konta ma organizacja, więc nie ma tu czego kupować. Miejsce daje jej dział IT, a przycisk Sprawdź teraz szuka go ponownie." },
@@ -160,6 +165,8 @@ const LIC_TRIAL_ON = { licence: { status: "trial", trial: { until: "2026-12-01",
   works: true, grant: { until: "2026-12-01", paid: false }, by: "signin", provider: "microsoft", signIn: OFFERED, trials: { studio: "2026-12-01", day: 4 } };
 /* Signed in as nobody, sign-in offered: the first door. */
 const LIC_OUT = { licence: { status: "none", trial: null, unusable: null }, works: false, grant: null, by: null, provider: null, signIn: OFFERED };
+/* A paid licence that ended, as the shell's licenceShown hands it for a sign-in or check answered "expired" (finding 3). */
+const LIC_PAID_ENDED = { licence: { status: "paid-ended", paused: true, trial: null, unusable: null }, works: false, grant: null, by: "signin", provider: "microsoft", signIn: OFFERED };
 const LIC_PAID = { licence: { status: "active", org: "North Quay", seats: 2, devicesEach: 3, updatesUntil: "2027-11-01", trial: null, unusable: null },
   works: true, grant: { until: "2027-11-01", paid: true }, by: "signin", provider: "microsoft", signIn: OFFERED };
 
@@ -507,6 +514,26 @@ async function runSuite(o, ck) {
     ck(ok, "sbuy14 a checkout pending: Buy keeps the order page, the trial-over door offers Buy with the pending line beside it, and Account while the trial runs shows the line and no second Buy, EN and PL: "
       + JSON.stringify({ addr, view, parts }));
   });
+
+  /* THE ENDED DOOR (the sign-in bug hunt, finding 3): a paid licence that ended, said by the service at a sign-in or a check, is kept as
+     signinEnded and drawn as "paid-ended": the copywriter's line in place of the bare status, with Buy or the portal as the trial-over door
+     offers them; an answer that brings a licence forgets it, and a refund never sets it. */
+  await leg("sbuy15", async () => {
+    const keep = (a, st) => C.keepWho(Object.assign({ by: "signin" }, st || {}), a).signinEnded;
+    const kept = keep({ ok: true, licence: null, grant: null, ended: "expired", me: CODE }), forgot = keep({ ok: true, licence: { kind: "etiuda-studio-license" } }, { signinEnded: true });
+    const refund = keep({ ok: true, licence: null, grant: null, ended: "refunded" });
+    const parts = { kept: kept === true && forgot === undefined && refund === undefined };
+    for (const lang of ["en", "pl"]) {
+      const order = pageFor(LIC_PAID_ENDED, VIEW.order, { lang, source: o.app }), portal = pageFor(LIC_PAID_ENDED, VIEW.portal, { lang, source: o.app });
+      const d = order.door(), dp = portal.door(), seat = plain(rowOf(order.rows(), "seat"));
+      const btnText = (h) => plain((/<button[^>]*data-act="buy-open"[^>]*>([\s\S]*?)<\/button>/.exec(h) || [])[1] || "");
+      parts[lang] = /data-signin-door/.test(d) && plain(d).indexOf(WORDS.ended[lang]) >= 0 && buyBtn(d) && plain(d).indexOf(WORDS.order[lang]) >= 0
+        && btnText(dp) === WORDS.addSeats[lang] && seat.indexOf(WORDS.ended[lang]) >= 0 && !/paid-ended|\(\{?STATUS/.test(plain(d) + seat);
+    }
+    ck(Object.values(parts).every(Boolean), "sbuy15 a paid licence that ended: kept from the service's answer and forgotten by one bringing a licence, never set by a refund;"
+      + " the door says the copywriter's line, never the bare status, with Buy to the order page or Add seats to the portal, and Account's seat row the same line, EN and PL: "
+      + JSON.stringify(parts));
+  });
 }
 
 /* Each plant: the file it changes, the text and its replacement, and the legs it must turn red. */
@@ -570,8 +597,15 @@ const PLANTS = [
     to: "pays: pays ? { provider: pays.provider, portal: pays.portal || false } : null, held }, /* plant:buy-view-portal */", reds: ["sbuy3"] },
   { mark: "buy-keep", file: "client", from: "if (buy) next.signinBuy = buy; else delete next.signinBuy; /* plant:buy-keep */",
     to: "if (buy) next.signinBuy = buy; /* plant:buy-keep */", reds: ["sbuy1"] },
-  { mark: "buy-door", file: "app", from: "    const buyAt = ds.state === \"trial-over\" ? buyHtml() : \"\"; /* plant:buy-door */",
-    to: "    const buyAt = \"\"; /* plant:buy-door */", reds: ["sbuy4"] },
+  { mark: "buy-door", file: "app", from: "    const buyAt = ds.state === \"trial-over\" || ds.status === \"paid-ended\" ? buyHtml() : \"\"; /* plant:buy-door */",
+    to: "    const buyAt = \"\"; /* plant:buy-door */", reds: ["sbuy4", "sbuy15"] },
+  /* Finding 3: the ended door's Buy, its line, and the end kept from the answer. */
+  { mark: "buy-door-ended", file: "app", from: "    const buyAt = ds.state === \"trial-over\" || ds.status === \"paid-ended\" ? buyHtml() : \"\"; /* plant:buy-door */",
+    to: "    const buyAt = ds.state === \"trial-over\" ? buyHtml() : \"\"; /* plant:buy-door */", reds: ["sbuy15"] },
+  { mark: "door-paid-ended", file: "app", from: "        : T(\"The licence for this account has ended, so catalogs do not open now. Check now asks the licence service again.\"); /* plant:door-paid-ended */",
+    to: "        : T(\"Studio cannot open projects in this state ({STATUS}).\", { STATUS: ds.status }); /* plant:door-paid-ended */", reds: ["sbuy15"] },
+  { mark: "keep-ended", file: "client", from: "  if (a.ended === PAID_ENDED) next.signinEnded = true; else delete next.signinEnded; /* plant:keep-ended */",
+    to: "  /* plant:keep-ended */", reds: ["sbuy15"] },
   { mark: "buy-pays-first", file: "app", from: "    if (b.pays) return b.pays.portal /* plant:buy-pays-first */",
     to: "    if (b.pays && b.offer && !b.pays) return b.pays.portal /* plant:buy-pays-first */", reds: ["sbuy4", "sbuy5"] },
   { mark: "buy-portal-btn", file: "app", from: "      ? { line: T(\"This account already pays for its licence, so this opens its subscription at {PROVIDER} instead of a second order; seats are added there.\", { PROVIDER: payName(b.pays.provider) }), btn: T(\"Add seats…\") } /* plant:buy-portal-btn */",
@@ -627,8 +661,9 @@ async function main() {
   }
   dropScratch(SCRATCH, "studio-buy-path");
   const skipped = off ? PLANTS.length + 1 : 0;
-  /* EXPECTED: the thirteen legs, one check per plant and the unchanged files. Moved 2026-11-22: old twelve legs, new thirteen (sbuy14). */
-  const EXPECTED = 13 + PLANTS.length + 1;
+  /* EXPECTED: the fourteen legs, one check per plant and the unchanged files. Moved 2026-11-22: old twelve legs, new thirteen (sbuy14);
+     moved 2026-11-30: fourteen (sbuy15). */
+  const EXPECTED = 14 + PLANTS.length + 1;
   if (asserted + skipped !== EXPECTED) check(false, "the count: " + (asserted + skipped) + " checks, " + EXPECTED + " expected");
   process.stdout.write("#counts checks=" + asserted + " skipped=" + skipped + " failed=" + failed + "\n");
   process.stdout.write("studio-buy-path  " + asserted + " assertion(s), " + skipped + " skipped, " + failed + " failure(s)\n");

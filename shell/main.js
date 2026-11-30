@@ -1434,7 +1434,7 @@ async function absorbLeadFolder(folder) {
       team: held.team, keyFile, secret, teamsFile: at, vault, folder,
       keptFile: kept && kept.file, ledger, now: Date.now(),
     });
-    if (applied && applied.ledger) writeLanded(folder, ledger);
+    if (applied && applied.ledger) writeLanded(folder, ledger); /* plant:f8-absorb-after-land */
     if (applied && applied.auto && kept && typeof kept.sealed === "boolean" && kept.file) {
       const fileRev = Number(held.team.rev) || 0, keptRev = Number(kept.file.rev) || 0;
       if (keptRev <= fileRev) K.chooseSealed(at, held.team.id, kept.sealed, kept.folder || folder, held.team);
@@ -5448,7 +5448,8 @@ function writeServiceState(next) {
 const LICENCE_SAID = {
   /* The copywriter's, 2026-11-13. */
   refused: "The licence service did not accept this, so nothing was changed. Try again; if it happens again, write to us through etiuda.dev.",
-  stale: "This computer's clock is more than five minutes out, so the licence service did not take the request. Once the clock is right, try again.",
+  /* "Nothing changed." added by the copywriter for the sign-in bug hunt, finding 5, so the desk's sentence and Studio's read alike. */
+  stale: "This computer's clock is more than five minutes out, so the licence service did not take the request. Nothing changed. Once the clock is right, try again.",
   "slow-down": "There have been too many tries in the last hour. Try again later.",
   untrusted: "The licence service answered with nothing this Studio accepts, so nothing was kept. Write to us through etiuda.dev.",
   signature: "The licence service could not confirm this request against this Studio's key, so nothing was changed. Try again; if it happens again, write to us through etiuda.dev.", /* plant:s6-signature */
@@ -5747,6 +5748,8 @@ function licenceShown(lic, st, seated, now) {
     return plain({ status: "active", org: s && s.org, seats: s && s.seats, devicesEach: s && s.seats ? 3 : null, updatesUntil: s && s.updatesUntil });
   }
   if (ends !== null && ends <= now) return plain({ status: "trial-ended", paused: true, trial: trial(true) }); /* plant:shown-trial-ended */
+  /* A paid licence the service said has ended (keepWho's signinEnded): said as a root-signed licence past its paid date is, "paid-ended". */
+  if (st && st.signinEnded === true) return plain({ status: "paid-ended", paused: true }); /* plant:shown-paid-ended */
   return plain({ status: "none", unusable: lic && lic.status === "none" && lic.unusable ? { reason: lic.unusable.reason,
     file: lic.unusable.file ? path.basename(lic.unusable.file) : null } : null }); /* plant:lr-file-name */
 }
@@ -5795,7 +5798,10 @@ async function licenceAct(way, act, sealed, provider) {
     return Object.assign(await licenceNow(), { took: { admin: "kept" } });
   }
   const got = await C.take(a, await licenceCtx(open.public, now));
-  if (got.licence !== "kept" && got.grant !== "kept" && got.grant !== "older") throw R.refuse(licenceSaid("untrusted"));
+  /* A sign-in answered that the paid licence has ended is taken: the sign-in, the person and what they pay for are kept, and the door says
+     the licence ended, with Buy or the portal (src/licence-client.mjs keepWho, signinEnded). Nothing else is taken without a licence or a grant. */
+  const ended = way === "signin" && got.licence === "ended" && a.ended === C.PAID_ENDED; /* plant:signin-ended-taken */
+  if (!ended && got.licence !== "kept" && got.grant !== "kept" && got.grant !== "older") throw R.refuse(licenceSaid("untrusted"));
   const next = Object.assign({}, readServiceState(), { by: way, lead: open.public, checked: now, tried: now });
   /* A purchase key sealed by an activation before sign-in is forgotten at a sign-in (the test architect's note 7 on S6); a
      sign-in's refresh token is kept only sealed and only for a sign-in (board 980). */
@@ -5823,6 +5829,7 @@ async function licenceAct(way, act, sealed, provider) {
   delete next.signinNoRole;
   delete next.signinBuy;
   delete next.signinManaged;
+  delete next.signinEnded;
   delete next.signinName;
   delete next.signinPerson;
   delete next.signinNoLicence;
@@ -6046,7 +6053,7 @@ answer("studio:licence-signin-again", async () => guard(async () => {
    rather than when the lead's proof lapses; then a sync, which closes the standing doors at the relay (src/relay.mjs keepDoor). A
    service not reached or refusing leaves the sign-out done, says so (`doorsLeft`), and the relay's next sync sets the empty set
    (keepServiceDoors). A Studio that never held a door sends nothing. */
-const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signinOwner", "signinOrg", "signinAsk", "signinSeed", "signinAskOwner", "signinNaming", "orgDesks", "adminCard", "signinCause", "seatCerts", "signinNoRole", "signinWho", "signinBuy", "signinManaged", "signinNoLicence", "signinAccess", "signinName", "signinPerson"]; /* plant:ma-signout */
+const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signinOwner", "signinOrg", "signinAsk", "signinSeed", "signinAskOwner", "signinNaming", "orgDesks", "adminCard", "signinCause", "seatCerts", "signinNoRole", "signinWho", "signinBuy", "signinManaged", "signinNoLicence", "signinAccess", "signinName", "signinPerson", "signinEnded"]; /* plant:ma-signout */
 answer("studio:licence-signout", async () => guard(async () => {
   /* A managed computer keeps its person signed in unless it is shared (decision 49). */
   if (managedHere() && !sharedHere()) await notManaged(await refusal());
@@ -6552,14 +6559,18 @@ async function withdrawPass() {
     }
     writeWhole(teamPeopleAt(), JSON.stringify(all, null, 1) + "\n");
   };
+  /* A licence whose seats follow Entra answers "managed": its admissions are the tenant's roles, so there is nothing to withdraw there, now or
+     later; the entry is settled as an answered one is, and the pass goes on, so the unplaces behind it are sent (was: kept owed and asked again
+     at every look, holding every unplace behind it). Anything else not answered stays owed, as before. */
+  const settled = (a) => !!a && (a.ok === true || a.reason === "managed"); /* plant:withdraw-managed-settled */
   for (const p of owed) {
     const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now());
-    if (!a || a.ok !== true) return;
+    if (!settled(a)) return;
     settle((id, q, e) => q === p && owedOf(e), "withdraw");
   }
   for (const [id, p] of unplaced) {
     const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now(), id); /* plant:jd-shell-unplace-send */
-    if (!a || a.ok !== true) return;
+    if (!settled(a)) return;
     settle((tid, q, e) => tid === id && q === p && unplaceOf(e), "unplace");
   }
 }
@@ -7143,10 +7154,16 @@ function seatRenewNow() {
   seatRenewAt = now;
   return seatRenewStep().catch(() => {});
 }
+/* A RENEWAL A SIGN-OUT OVERTOOK (the sign-in bug hunt, finding 20): what a quiet renewal leaves is written only where the sign-in it began on
+   still stands, by the same way, provider and key; a sign-out, or another account's sign-in, made while it was in flight is left as it is. */
+function sameSignIn(was, now) {
+  return !!was && !!now && now.by === was.by && now.provider === was.provider && now.lead === was.lead; /* plant:same-signin */
+}
 async function seatRenewStep() {
   const C = await licenceClient(), st = readServiceState(), open = await leadOpen();
   if (st.by !== "signin" || !open) return;
   const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), { ok: true, proof: "due" }, st, open, Date.now);
+  if (!sameSignIn(st, readServiceState())) return;
   writeServiceState(after.state);
   if (after.account) await accountRenewed(st.provider, after.account);
 }
@@ -7185,7 +7202,9 @@ async function licenceStep(force) {
   /* A signed-in Studio's proof (decision 15 item 1): "due" renews quietly, "signin" renews or asks the lead in the cover; one
      activated before sign-in is asked to sign in. The licence file is left where it is either way (src/licence-client.mjs
      afterCheck). */
-  const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), a, readServiceState(), open, Date.now);
+  const was = readServiceState();
+  const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), a, was, open, Date.now);
+  if (!sameSignIn(was, readServiceState())) return { plan };
   writeServiceState(after.state);
   if (after.account) await accountRenewed(st.provider, after.account); /* plant:st-picture-renew */
   a = after.answer;
@@ -7198,10 +7217,10 @@ async function licenceStep(force) {
   const got = await C.take(a, await licenceCtx(open.public, now));
   writeServiceState(Object.assign({}, readServiceState(), { lead: open.public, checked: now, tried: now }));
   await keepRevokedSerial();
-  /* A check that finds the licence running while this Studio holds no certificate of its own (paid again after a paid end, or a renewal
-     missed) renews the sign-in at once, so the certificate its gate rests on comes back without waiting for the proof's day (review xi). */
-  const held = readServiceState();
-  if (a.licence && held.by === "signin" && held.refreshSealed && !(held.seatCerts && held.seatCerts.studio)) await seatRenewNow(); /* plant:seat-renew-missing */
+  /* A check that finds the licence running while this Studio's own certificate does not hold (none kept, or one past its end: paid again
+     after a paid end, bought during the trial, a yearly renewal, a renewal missed) renews the sign-in at once, so the certificate its gate
+     rests on comes back without waiting for the proof's day (review xi; src/licence-client.mjs renewsUnseated). */
+  if (C.renewsUnseated(a, readServiceState(), await seatedNow())) await seatRenewNow(); /* plant:seat-renew-missing */
   process.stderr.write("studio  the licence check: licence " + got.licence + ", grant " + got.grant + ", revoked keys " + got.revoked + "\n");
   /* The renewed grant goes to the relay with the next sync, run now (src/relay.mjs owesGrant). A sync already in
      progress posts the grant itself; asking relaySync from inside it would wait on that same sync. */

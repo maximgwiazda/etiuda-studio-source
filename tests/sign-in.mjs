@@ -216,6 +216,14 @@
  *   si125 a removal the thread refuses sends no unplace and owes none; si127 a
  *        service that never answers holds Remove for the unplace's three seconds at most, and Remove does wait for it (the test architect's read of the relay door, D)
  *   si128 a removal that waits (refused as a fork, the relay not holding the move) tells the service of nothing and owes nothing; the person stays as they were
+ *   si130 a lapsed renewal that meets a busy provider or a passing refusal of the service keeps the seal; a lost token still asks the lead
+ *        (the sign-in bug hunt, finding 11)
+ *   si133 a withdrawal an Entra licence answers "managed" is settled, and the unplaces behind it are sent
+ *   si132 a sign-out made while a quiet renewal waits on the provider stands when it comes back (the sign-in bug hunt, finding 20)
+ *   si131 a clock an hour or more ahead is said as the clock ("stale", the copywriter's sentence), and a renewal meeting it keeps the seal
+ *        (the sign-in bug hunt, findings 18 and 5)
+ *   si129 a sign-in answered that the paid licence has ended is taken: the sign-in, the person's code and the end kept, the cover reading the
+ *        licence as ended, Buy to the order page with the person's own code; a refusal keeps nothing (the sign-in bug hunt, finding 3)
  *
  * si44 to si47's controls (a fault planted in the worktree, the named leg red, restored) are in the lead engineer's report of
  * 2026-11-12 on A6.
@@ -612,7 +620,8 @@ check(!!studioTaken && !!studioTaken.seatCerts && !!studioTaken.seatCerts.studio
     refused: C.tokensOf({ status: 400, bytes: Buffer.from('{"error":"invalid_grant"}') }, MS, pending, NOW).reason,
     noToken: C.tokensOf({ status: 200, bytes: Buffer.from('{"access_token":"a"}') }, MS, pending, NOW).reason,
   };
-  check(cases.good === true && cases.audience === "signin-token" && cases.issuer === "signin-token" && cases.template === "signin-token" && cases.expired === "signin-token"
+  /* Moved for the sign-in bug hunt's finding 18: an expired token read here is a clock out of step, "stale" (was: expired=signin-token). */
+  check(cases.good === true && cases.audience === "signin-token" && cases.issuer === "signin-token" && cases.template === "signin-token" && cases.expired === "stale"
     && cases.noNonce === "signin-token" && cases.otherNonce === "signin-token" && cases.refreshNoNonce === true && cases.googleFull === true && cases.googleBare === true
     && cases.googleAsMs === "signin-token" && cases.refused === "signin-expired" && cases.noToken === "signin-refused",
     "si8 an ID token is read before it goes on: " + Object.entries(cases).map(([k, v]) => k + "=" + v).join(" "));
@@ -4954,8 +4963,10 @@ await leg("si98", async () => {
       savedChoice: own.calls.indexOf("seatStay:" + TEAM_DIR + "," + PERSON_KIT) >= 0 && /data-seat-stay-saved/.test(savedH)
         && /data-person-stays/.test(rowOf(savedH, PERSON_KIT)) && !/data-person-stays/.test(rowOf(savedH, PERSON_DORA)),
       refusalShown: /data-seat-stay-refused/.test(refusedH) && plainText(refusedH).indexOf("More people are chosen than the licence will have seats for, so nothing was changed.") >= 0,
-      coLeadCanChange: /data-people-reduction/.test(coH) && /data-act="person-stay"/.test(coH) && /data-act="seat-stay-save"/.test(coH)
-        && co.calls.indexOf("seatStay:" + TEAM_DIR + ",") >= 0,
+      /* Moved with the owner's ruling on the sign-in bug hunt's finding 9. Old (coLeadCanChange): the co-lead's rows carried the tick and Save
+         who stays, and its press saved; new: the co-lead sees the line and each staying row marked, with nothing to press and nothing sent. */
+      coLeadSeesOnly: /data-people-reduction/.test(coH) && /data-person-stays/.test(rowOf(coH, PERSON_DORA)) && !/data-act="person-stay"/.test(coH)
+        && !/data-act="seat-stay-save"/.test(coH) && !co.calls.some((c) => /^seatStay/.test(c)),
     };
   };
   const real = await scenario(APP);
@@ -4965,6 +4976,7 @@ await leg("si98", async () => {
     ["seat-team-ui-line", "const redLine = red ? '<p class=\"n\" data-people-reduction>' /* plant:seat-team-ui-line */", "const redLine = false ? '<p class=\"n\" data-people-reduction>'", "reductionLine"],
     ["seat-team-ui-owner", "const isOwner = (p) => p.owner === true; /* plant:seat-team-ui-owner */", "const isOwner = () => false;", "ownerRowLocked"],
     ["seat-team-ui-save", "const r = await API.seatStay(dir, chosen); /* plant:seat-team-ui-save */", "const r = null;", "savedChoice"],
+    ["seat-team-ui-colead", "const choosesStays = !!(S.lic && S.lic.signinOwner === true); /* plant:seat-team-ui-colead */", "const choosesStays = true;", "coLeadSeesOnly"],
   ];
   for (const [name, from, to, part] of PLANTS_OFF ? [] : plants) {
     const t = plantedTree(name, [[path.join("ui", "app.js"), from, to]]);
@@ -4975,7 +4987,7 @@ await leg("si98", async () => {
   const parts = Object.assign({}, real, { plants: PLANTS_OFF || Object.values(planted).every((v) => v === "red") });
   check(Object.values(parts).every(Boolean),
     "si98 Team screen shows reduction line with DATE/COUNT/SEATED only when reduction is present, marks staying rows, keeps owner staying with no control,"
-    + " lets owner and co-lead toggle and save through seat/stay: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(planted));
+    + " lets the owner toggle and save through seat/stay, and shows a co-lead the result with nothing to press (was: lets owner and co-lead toggle and save): " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(planted));
 });
 
 /* ---- si99, listPeople keeps waiting: true and drops any other value (piece d) ---- */
@@ -6257,6 +6269,8 @@ const removeKit = async (root, people, o = {}) => {
     const body = init && init.body ? JSON.parse(Buffer.from(init.body).toString("utf8")) : null;
     if (route === "person/withdraw") sent.push({ team: body && body.team, person: body && body.person, removals });
     if (route === "person/withdraw" && o.hangs) return new Promise(() => {});
+    /* `o.managed`: a licence whose seats follow Entra answers every withdrawal "managed" (si133). */
+    if (route === "person/withdraw" && o.managed) return { status: 403, body: '{"ok":false,"reason":"managed"}' };
     return route === "person/withdraw" ? { status: 200, body: '{"ok":true}' } : { status: 404, body: "{}" };
   };
   const settle = async () => { for (let i = 0; i < 200; i++) {
@@ -6407,6 +6421,258 @@ await leg("si128", async () => {
   check(Object.values(out).filter((v) => typeof v === "boolean").every(Boolean),
     "si128 on a relay team, a removal the relay does not hold (refused as a fork) waits and tells the service of nothing: the reply says it waits, nothing is sent"
     + " and Kit's entry is as it was: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
+});
+
+/* ---- si129, a sign-in answered that the paid licence has ended (the sign-in bug hunt, finding 3) --------------------------------------
+   An owner whose paid time has ended signs in afresh (a new computer, after a sign-out or a Reset): the service answers ok with no licence,
+   ended "expired" and their buyer facts (service/licence/core.mjs signedIn). The shell took it as nothing it accepts, kept nothing and said
+   "untrusted"; now it keeps the sign-in, the person's code and the end, the cover reads the licence as ended and the Studio not working, and
+   Buy goes to the order page with the person's own code. The control: a refusal still keeps nothing. */
+const ENDED_ANSWER = { ok: true, licence: null, grant: null, ended: "expired", me: CODE1, owner: true, ref: "5e".repeat(16) };
+const run129 = async (root, service) => {
+  /* No root trusted: a licence an earlier leg's profile left in this process's memory of what was verified is no licence here. */
+  const sh = await shellOn({ root, stopped: true, env: { STUDIO_VENDOR_KEY: null } });
+  let said = null, st = {};
+  try {
+    const setNonce = standIn(MS, { service, claims: { iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 } });
+    const seen = sh.opened.length;
+    const press = sh.ask("studio:licence-signin", "microsoft").catch((e) => ({ threw: String(e && e.message || e) }));
+    for (let i = 0; i < 200 && sh.opened.length === seen; i++) await new Promise((r) => setTimeout(r, 10));
+    let q = new URL(sh.opened[seen] || "https://x.invalid/").searchParams;
+    const redirect = q.get("redirect_uri") || "http://127.0.0.1:1";
+    setNonce(q.get("nonce"));
+    let back = await getWhole(redirect + "/?code=c0de&state=" + encodeURIComponent(q.get("state") || ""));
+    const page = await getWhole(redirect + String(back.headers.location || "/none"));
+    /* Microsoft's first window asks User.Read; a stand-in answer naming none lands as it is. */
+    if (page.status === 303 && /^https:\/\/login\.microsoftonline\.com\//.test(String(page.headers.location || ""))) {
+      q = new URL(String(page.headers.location)).searchParams;
+      back = await getWhole(redirect + "/?code=c0de&state=" + encodeURIComponent(q.get("state") || ""));
+      await getWhole(redirect + String(back.headers.location || "/none"));
+    }
+    said = await press;
+    try { st = JSON.parse(fs.readFileSync(sh.file("licence-service.json"), "utf8")); } catch { st = {}; }
+  } finally { sh.done(); }
+  return { said, st };
+};
+await leg("si129", async () => {
+  const { tree, planted: once } = treeWithIds("tree-ended", MS.clientId, "");
+  const B = require(path.join(ROOT, "src", "buy-path.cjs"));
+  const { said, st } = await run129(tree, ENDED_ANSWER);
+  const refused = await run129(tree, { ok: false, reason: "no-licence" });
+  const lic = said && said.licence ? said.licence : {};
+  const order = B.buyAddress(st, "https://etiuda.dev", false, "en");
+  const facts = (r) => ({ error: r.said && (r.said.error || r.said.threw) ? "refused" : "taken", status: r.said && r.said.licence ? r.said.licence.status : null,
+    works: r.said ? r.said.works : null, by: r.st.by || null, ended: r.st.signinEnded === true });
+  /* The deciding line planted back as it stood: the answer refused as untrusted, nothing kept. */
+  let planted = "skipped";
+  if (process.env.ETIUDA_PLANTS !== "off") {
+    const at = path.join(tree, "shell", "main.js"), text = fs.readFileSync(at, "utf8");
+    const from = '  const ended = way === "signin" && got.licence === "ended" && a.ended === C.PAID_ENDED; /* plant:signin-ended-taken */';
+    if (text.split(from).length !== 2) planted = "anchor";
+    else {
+      fs.writeFileSync(at, text.replace(from, () => "  const ended = false; /* plant:signin-ended-taken */"));
+      const p = await run129(tree, ENDED_ANSWER);
+      fs.writeFileSync(at, text);
+      planted = facts(p).error === "refused" && !facts(p).ended ? "red" : "held";
+    }
+  }
+  const parts = { planted: once,
+    taken: !!said && !said.error && !said.threw && st.by === "signin" && st.provider === "microsoft" && st.signinCode === CODE1 && st.signinOwner === true && st.signinEnded === true,
+    shown: lic.status === "paid-ended" && said.works === false,
+    buy: order === "https://etiuda.dev/en/order/team/#code=" + CODE1,
+    control: facts(refused).error === "refused" && refused.st.by === undefined && refused.st.signinEnded === undefined,
+    plant: planted === "red" || planted === "skipped" };
+  check(Object.values(parts).every(Boolean),
+    "si129 a sign-in answered that the paid licence has ended is taken: the sign-in, the person's code and the end kept, the cover reading the licence as ended"
+    + " (paid-ended) and the Studio not working, and Buy goes to the order page with the person's own code (was: refused as untrusted, nothing kept); a refusal"
+    + " still keeps nothing: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify({ ended: facts({ said, st }), refused: facts(refused), planted }));
+});
+
+/* ---- si130, a lapsed renewal that meets a passing refusal keeps the seal (the sign-in bug hunt, finding 11) ----------------------------
+   The check answers "signin" (the proof lapsed) and the quiet renewal meets a provider that is busy or failing (429, 503 with a JSON body,
+   500 with none), or a service that answers too many tries, unavailable, a fault of its own or a clock out of step: the sealed refresh
+   token is kept and nothing asks the lead, so the next check renews by itself. The provider's invalid_grant, and the service's token, signin,
+   no-licence and full, still forget the seal and ask the lead (the control). */
+const run130 = async (CC) => {
+  const seal = CC.sealRefresh(vaultOn, RAW_REFRESH);
+  const st = { by: "signin", provider: "microsoft", lead: open.public, checked: NOW - 1000, tried: NOW - 1000, refreshSealed: seal, signinCode: CODE1, signinOwner: true };
+  const lapsed = { ok: false, reason: "signin" };
+  const io130 = (extra) => Object.assign({ tokenAsk: wire.identityRequest, ask: wire.licenceRequest, seal: (t) => CC.sealRefresh(vaultOn, t),
+    unseal: (s) => vaultOn.open(Buffer.from(String(s), "base64")) }, extra || {});
+  const after = async (extra) => { try { return await CC.afterCheck(io130(extra), MS, lapsed, st, open, () => NOW); } catch (e) { return { answer: { reason: "threw:" + e.message }, state: {} }; } };
+  const provider = (status, body) => async () => ({ status, bytes: Buffer.from(body) });
+  const kept = (x) => !!x.state && x.state.refreshSealed === seal && x.state.signinAsk !== true;
+  const forgot = (x) => !!x.state && x.state.refreshSealed === undefined && x.state.signinAsk === true;
+  const out = {};
+  out.p429 = kept(await after({ tokenAsk: provider(429, JSON.stringify({ error: "temporarily_unavailable" })) }));
+  out.p503 = kept(await after({ tokenAsk: provider(503, JSON.stringify({ error: "temporarily_unavailable", error_description: "busy" })) }));
+  out.p500 = kept(await after({ tokenAsk: provider(500, "<html>server error</html>") }));
+  out.pGrant = forgot(await after({ tokenAsk: provider(400, JSON.stringify({ error: "invalid_grant" })) }));
+  for (const reason of ["slow-down", "unavailable", "fault", "stale"]) {
+    standIn(MS, { renew: { ok: false, reason } });
+    out["s-" + reason] = kept(await after());
+  }
+  for (const reason of ["token", "signin", "no-licence", "full"]) {
+    standIn(MS, { renew: { ok: false, reason } });
+    out["s-" + reason + "-forgot"] = forgot(await after());
+  }
+  return out;
+};
+await leg("si130", async () => {
+  const out = await run130(C);
+  const planted = {};
+  if (process.env.ETIUDA_PLANTS !== "off") {
+    const plants = [
+      ["renew-provider-busy", "  if (res && (res.status === 429 || res.status >= 500)) { /* plant:renew-provider-busy */", "  if (false) { /* plant:renew-provider-busy */", "p503"],
+      ["renew-keeps", 'const RENEW_KEEPS = new Set(["unreached", "slow-down", "unavailable", "fault", "stale"]); /* plant:renew-keeps */', 'const RENEW_KEEPS = new Set(["unreached"]); /* plant:renew-keeps */', "s-slow-down"],
+    ];
+    for (const [mark, from, to, leg130] of plants) {
+      const t = plantedTree("st130-" + mark, [[path.join("src", "licence-client.mjs"), from, to]]);
+      if (!t) { planted[mark] = "anchor"; continue; }
+      const CC = await import(pathToFileURL(path.join(t, "src", "licence-client.mjs")).href);
+      planted[mark] = (await run130(CC))[leg130] === false ? "red" : "held";
+    }
+  }
+  const parts = Object.assign({}, out, { plants: Object.values(planted).every((v) => v === "red") });
+  check(Object.values(parts).every(Boolean),
+    "si130 a lapsed renewal keeps the seal and asks the lead nothing where the provider is busy or failing (429, 503, 500) or the service answers slow-down,"
+    + " unavailable, fault or stale; the provider's invalid_grant and the service's token, signin, no-licence and full forget it and ask the lead: "
+    + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(planted));
+});
+
+/* ---- si131, a clock an hour or more fast is said as the clock (the sign-in bug hunt, findings 18 and 5, Studio's half) ---------------------
+   A token the provider issues now reads expired on a computer whose clock is an hour or more ahead: the sign-in is answered "stale", which Studio
+   says in the copywriter's clock sentence, English and Polish, not "not accepted, write to us"; a renewal meeting it keeps the seal. A clock a
+   few minutes ahead takes the token as before (the control). */
+const STALE_EN = "This computer's clock is more than five minutes out, so the licence service did not take the request. Nothing changed. Once the clock is right, try again.";
+const STALE_PL = "Zegar tego komputera różni się o ponad pięć minut, więc usługa licencji nie przyjęła prośby. Nic nie zmieniono. Gdy zegar będzie ustawiony dobrze, można spróbować ponownie.";
+const run131 = async (CC) => {
+  const pending = { nonce: "n-131" };
+  const tok = (o) => ({ status: 200, bytes: Buffer.from(JSON.stringify({ id_token: jwt(Object.assign({ aud: MS.clientId, iss: "https://login.microsoftonline.com/" + TID + "/v2.0", tid: TID,
+    sub: "s131", iat: Math.floor(NOW / 1000), exp: Math.floor(NOW / 1000) + 3600, nonce: pending.nonce }, o || {})), refresh_token: "r" })) });
+  const at = (min) => { const g = CC.tokensOf(tok(), MS, pending, NOW + min * 60000); return g.ok ? "ok" : g.reason; };
+  const seal = CC.sealRefresh(vaultOn, RAW_REFRESH);
+  const renewed = await CC.renewSignIn({ tokenAsk: async () => tok({ nonce: undefined }), ask: wire.licenceRequest, seal: (t) => CC.sealRefresh(vaultOn, t),
+    unseal: (x) => vaultOn.open(Buffer.from(String(x), "base64")) }, MS, open, seal, () => NOW + 70 * 60000);
+  return { ahead4: at(4), ahead70: at(70), aheadDay: at(24 * 60), renewKept: renewed.refreshSealed === seal && renewed.answer.reason === "stale" };
+};
+await leg("si131", async () => {
+  const out = await run131(C);
+  const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"), langText = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
+  const planted = {};
+  if (process.env.ETIUDA_PLANTS !== "off") {
+    for (const [mark, from, to, key] of [
+      ["token-stale", '  if (!(Number(c.exp) * 1000 > now - SKEW_MS)) return { ok: false, reason: "stale" }; /* plant:token-stale */', '  if (!(Number(c.exp) * 1000 > now - SKEW_MS)) return { ok: false, reason: "signin-token" }; /* plant:token-stale */', "ahead70"],
+      ["renew-stale-kept", '    if (got.reason === "unreached" || got.reason === "stale") return { answer: got, refreshSealed: sealed }; /* plant:renew-stale-kept */', '    if (got.reason === "unreached") return { answer: got, refreshSealed: sealed }; /* plant:renew-stale-kept */', "renewKept"]]) {
+      const t = plantedTree("st131-" + mark, [[path.join("src", "licence-client.mjs"), from, to]]);
+      if (!t) { planted[mark] = "anchor"; continue; }
+      const got = (await run131(await import(pathToFileURL(path.join(t, "src", "licence-client.mjs")).href)))[key];
+      planted[mark] = got === "stale" || got === true ? "held" : "red";
+    }
+  }
+  const parts = { control: out.ahead4 === "ok", hour: out.ahead70 === "stale", day: out.aheadDay === "stale", renewKept: out.renewKept,
+    said: mainText.indexOf("  stale: " + JSON.stringify(STALE_EN) + ",") > 0 && langText.indexOf(JSON.stringify(STALE_EN) + ":\n      " + JSON.stringify(STALE_PL) + ",") > 0,
+    plants: Object.values(planted).every((v) => v === "red") };
+  check(Object.values(parts).every(Boolean),
+    "si131 a clock an hour or a day ahead reads the provider's fresh token as \"stale\", said in the copywriter's clock sentence in English and Polish"
+    + " (was: signin-token, \"not accepted, write to us\"); a renewal meeting it keeps the seal; four minutes ahead the token is taken: "
+    + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(Object.assign({}, out, { planted })));
+});
+
+/* ---- si132, a sign-out made while a quiet renewal is in flight stands (the sign-in bug hunt, finding 20) ------------------------------------
+   Signed in, the check asks a fresh proof and Studio renews; the provider is slow, and the person signs out meanwhile. When the renewal comes
+   back, its state is not written over the sign-out: no sign-in and no sealed token come back. The control: with no sign-out, the renewal's
+   rotated token is kept. */
+const run132 = async (root, signOut) => {
+  const sh = await shellOn({ root, stopped: true, env: { STUDIO_VENDOR_KEY: null } });
+  let st = {}, tokenKept = false;
+  try {
+    const setNonce = standIn(MS, { service: ENDED_ANSWER, claims: { iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 } });
+    const seen = sh.opened.length;
+    const press = sh.ask("studio:licence-signin", "microsoft").catch((e) => ({ threw: String(e && e.message || e) }));
+    for (let i = 0; i < 200 && sh.opened.length === seen; i++) await new Promise((r) => setTimeout(r, 10));
+    let q = new URL(sh.opened[seen] || "https://x.invalid/").searchParams;
+    const redirect = q.get("redirect_uri") || "http://127.0.0.1:1";
+    setNonce(q.get("nonce"));
+    let back = await getWhole(redirect + "/?code=c0de&state=" + encodeURIComponent(q.get("state") || ""));
+    const page = await getWhole(redirect + String(back.headers.location || "/none"));
+    if (page.status === 303 && /^https:\/\/login\.microsoftonline\.com\//.test(String(page.headers.location || ""))) {
+      q = new URL(String(page.headers.location)).searchParams;
+      back = await getWhole(redirect + "/?code=c0de&state=" + encodeURIComponent(q.get("state") || ""));
+      await getWhole(redirect + String(back.headers.location || "/none"));
+    }
+    await press;
+    /* The renewal: the check asks a proof, the provider answers only once released, the service renews. */
+    let release = null;
+    const held = new Promise((r) => { release = r; });
+    const now = Math.floor(Date.now() / 1000);
+    answer = async (url) => {
+      if (url === MS.token) {
+        await held;
+        return { status: 200, body: JSON.stringify({ token_type: "Bearer", refresh_token: "rt-rotated-132",
+          id_token: jwt({ iss: "https://login.microsoftonline.com/" + TID + "/v2.0", aud: MS.clientId, sub: "harbour-lamp-person", tid: TID, iat: now, exp: now + 3600 }) }) };
+      }
+      if (/\/licence\/v1\/check$/.test(url)) return { status: 200, body: JSON.stringify({ ok: true, proof: "due", me: CODE1, owner: true }) };
+      if (/\/licence\/v1\/signin\/renew$/.test(url)) return { status: 200, body: JSON.stringify(ENDED_ANSWER) };
+      return { status: 404, body: "{}" };
+    };
+    asked.length = 0;
+    const check = sh.ask("studio:licence-check").catch((e) => ({ threw: String(e && e.message || e) }));
+    for (let i = 0; i < 300 && !asked.some((x) => x.url === MS.token); i++) await new Promise((r) => setTimeout(r, 10));
+    if (signOut) await sh.ask("studio:licence-signout");
+    release();
+    await check;
+    try { st = JSON.parse(fs.readFileSync(sh.file("licence-service.json"), "utf8")); } catch { st = {}; }
+    tokenKept = fs.existsSync(sh.file("signin-token.json"));
+  } finally { sh.done(); }
+  return { st, tokenKept };
+};
+await leg("si132", async () => {
+  const { tree, planted: once } = treeWithIds("tree-overtaken", MS.clientId, "");
+  const out = await run132(tree, true), control = await run132(tree, false);
+  let planted = "skipped";
+  if (process.env.ETIUDA_PLANTS !== "off") {
+    const at = path.join(tree, "shell", "main.js"), text = fs.readFileSync(at, "utf8");
+    const from = "  return !!was && !!now && now.by === was.by && now.provider === was.provider && now.lead === was.lead; /* plant:same-signin */";
+    if (text.split(from).length !== 2) planted = "anchor";
+    else {
+      fs.writeFileSync(at, text.replace(from, () => "  return true; /* plant:same-signin */"));
+      const p = await run132(tree, true);
+      fs.writeFileSync(at, text);
+      planted = p.st.by === "signin" || p.tokenKept ? "red" : "held";
+    }
+  }
+  const parts = { planted: once, signedOut: out.st.by === undefined && out.st.signinCode === undefined && !out.tokenKept,
+    control: control.st.by === "signin" && control.tokenKept, plant: planted === "red" || planted === "skipped" };
+  check(Object.values(parts).every(Boolean),
+    "si132 a sign-out made while a quiet renewal waits on the provider stands when the renewal comes back: no sign-in and no sealed token return"
+    + " (was: the renewal wrote them back); with no sign-out the renewal keeps its token: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ")
+    + " " + JSON.stringify({ out: { by: out.st.by, token: out.tokenKept }, control: { by: control.st.by, token: control.tokenKept }, planted }));
+});
+
+/* ---- si133, a "managed" answer settles an owed withdrawal (an Entra licence's admissions are the tenant's) ------------------------------
+   On a licence whose seats follow Entra the service answers every person/withdraw "managed". A Remove on a relay team owes the licence
+   withdrawal and the team's unplace: both are sent, both settled, and nothing is left owed, so the pass never asks again for ever nor holds
+   the unplaces behind it. Was: the "managed" answer counted as not answered, the withdrawal stayed owed, and the unplace was never sent. */
+const run133 = async (root) => {
+  const r = await removeKit(root, plain122, { managed: true });
+  return { both: r.sent.some((x) => x.team === undefined && x.person === PERSON_KIT) && r.sent.some((x) => x.team === TEAM_ID && x.person === PERSON_KIT),
+    settled: !!r.after && Number.isFinite(r.after.ackAt) && r.after.withdraw === undefined && r.after.unplace === undefined };
+};
+await leg("si133", async () => {
+  const out = await run133(ROOT);
+  const planted = process.env.ETIUDA_PLANTS === "off" ? { off: "skipped" } : {};
+  if (!planted.off) {
+    const t = plantedTree("withdraw-managed-settled", [[path.join("shell", "main.js"),
+      '  const settled = (a) => !!a && (a.ok === true || a.reason === "managed"); /* plant:withdraw-managed-settled */', "  const settled = (a) => !!a && a.ok === true;"]]);
+    const p = t ? await run133(t) : null;
+    planted["withdraw-managed-settled"] = !t ? "anchor" : !p.both || !p.settled ? "red" : "held";
+  }
+  out.plants = !!planted.off || Object.values(planted).every((v) => v === "red");
+  out.planted = JSON.stringify(planted);
+  check(Object.values(out).filter((v) => typeof v === "boolean").every(Boolean),
+    "si133 on a licence that follows Entra, a Remove's owed withdrawal answered \"managed\" is settled and the team's unplace behind it is sent, nothing"
+    + " left owed (was: kept owed for ever, the unplace never sent): " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 
 dropScratch(A5_SCRATCH, "sign-in");

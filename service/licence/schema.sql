@@ -134,7 +134,9 @@ CREATE INDEX IF NOT EXISTS lead_names_by_person ON lead_names (person);
 -- counting and stays while its licence lives, deleted with it by the retention purge; one freed or withdrawn goes REMOVAL_DAYS
 -- after (removals), and every seat of a person who asks to be erased at once (core.mjs person/erase). proved_at is when the
 -- provider last attested the person for this seat, 0 where its lead or the licence's owner freed it; a lead seat's code is its
--- person's pseudonym, random, one per person, kept as long as the seat.
+-- person's pseudonym, random, one per person, kept as long as the seat. cert_until (migrations/0030_seat_cert_until.sql) is the
+-- end the certificate of the seat's last proof was given: the earlier of PROOF_DAYS after it and its licence's end then; 0 where
+-- none is known.
 CREATE TABLE IF NOT EXISTS seats (
   kind TEXT NOT NULL CHECK (kind IN ('lead', 'desk')),
   person TEXT NOT NULL,
@@ -147,6 +149,7 @@ CREATE TABLE IF NOT EXISTS seats (
   seen_at INTEGER NOT NULL,
   proved_at INTEGER NOT NULL DEFAULT 0,
   code TEXT,
+  cert_until INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (kind, person)
 );
 CREATE INDEX IF NOT EXISTS seats_by_licence ON seats (licence, kind, seen_at);

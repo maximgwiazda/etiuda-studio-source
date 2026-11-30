@@ -903,6 +903,11 @@ function makeService(o) {
     return buckets.some(([kind], i) => res[i + 1].results[0].n > limits[kind]); /* plant:rate */
   }
 
+  /* THE KEY'S OWN BUCKET IS CHARGED ONLY ONCE ITS SIGNATURE HOLDS (the sign-in bug hunt, finding 4): a route counts the address's bucket
+     before it judges anything, and the bucket of the key the body names (LIMITS' "lead") only after signedOk, so bodies with a junk
+     signature naming someone else's desk or Studio key spend only their own address's hour and never lock that key's real sign-in out. */
+  const keyOver = (c, key) => overLimit(c.db, c.route, [["lead", key]], c.now); /* plant:key-over */
+
   /* A SIGNED REQUEST: fresh, signed by `signer` over `bytes`, and not answered before. The replay record is written only
      after the signature holds, so nobody fills it with junk. Null where it stands, else the refusal to answer.
      `later` ({}), on a route whose body carries a field its bytes do not (a sign-in's seed; Argon's second review of the sign-in, finding
@@ -1289,12 +1294,16 @@ function makeService(o) {
          another licence is freed here too, as a lead's renewal reads it. */
       if (opt.notFreed) gate += "AND NOT EXISTS (SELECT 1 FROM seats WHERE kind = " + K + " AND person = " + P
         + " AND proved_at = 0) "; /* plant:desk-renew-freed */
-      return "INSERT INTO seats (kind, person, licence, provider, org, tid, oid, seated_at, seen_at, proved_at, code) SELECT "
+      /* A proof records the end its certificate is given (certificateFor: PROOF_DAYS ahead, cut at the licence's end), which followSeat
+         reads to ask a fresh proof once the licence runs past a certificate its end cut short. */
+      const certUntil = opt.proved ? "MIN(" + q(now + PROOF_MS) + ", (SELECT COALESCE(trial_ends, paid_until) FROM licences WHERE id = " + L + "))" : "0"; /* plant:cert-until-kept */
+      return "INSERT INTO seats (kind, person, licence, provider, org, tid, oid, seated_at, seen_at, proved_at, code, cert_until) SELECT "
         + [K, P, L, q(s.provider), q(s.org), q(s.tid), q(s.oid), NOW, NOW, q(opt.proved ? now : 0),
-          s.kind === "lead" ? "(SELECT code FROM persons WHERE person = " + P + ")" : "NULL"].join(", ") + " " + gate
+          s.kind === "lead" ? "(SELECT code FROM persons WHERE person = " + P + ")" : "NULL", certUntil].join(", ") + " " + gate
         + "ON CONFLICT (kind, person) DO UPDATE SET licence = excluded.licence, provider = excluded.provider, "
         + "org = excluded.org, tid = excluded.tid, oid = excluded.oid, seen_at = excluded.seen_at, "
         + "proved_at = CASE WHEN excluded.proved_at > 0 THEN excluded.proved_at ELSE seats.proved_at END, "
+        + "cert_until = CASE WHEN excluded.proved_at > 0 THEN excluded.cert_until ELSE seats.cert_until END, "
         + "code = COALESCE(seats.code, excluded.code), "
         + "seated_at = CASE WHEN seats.licence = excluded.licence THEN seats.seated_at ELSE excluded.seated_at END "
         + "WHERE excluded.proved_at > 0 OR seats.proved_at > " + FRESH; /* plant:check-retake */
@@ -1408,7 +1417,7 @@ function makeService(o) {
     if (h.kind === "none" || h.kind === "signin") return h;
     const b = await db.prepare("SELECT person FROM bindings WHERE lead = ?1").bind(lead).first();
     if (!b || !b.person) return Object.assign({}, h, await managedOf(db, h, null));
-    const seat = await db.prepare("SELECT provider, org, tid, oid, proved_at, code, (SELECT seat_source FROM licences WHERE id = seats.licence) AS source "
+    const seat = await db.prepare("SELECT provider, org, tid, oid, proved_at, code, cert_until, (SELECT seat_source FROM licences WHERE id = seats.licence) AS source "
       + "FROM seats WHERE kind = 'lead' AND person = ?1").bind(b.person).first();
     if (!seat) return Object.assign({}, h, await managedOf(db, h, null)); /* plant:follow-no-seat-managed */
     if (lapsed(seat.proved_at, now)) return { kind: "signin" };
@@ -1425,8 +1434,13 @@ function makeService(o) {
       if (pre) { target = pre; mineBefore = true; }
     }
     const ask = await askOwner(db, seat, target, now);
+    /* A CERTIFICATE CUT SHORT (a trial bought, a paid end renewed): the last proof's certificate ended at the licence's end then, before
+       PROOF_DAYS ran out, and the licence now runs past it, so the Studio holds a certificate that ended while its licence runs; a fresh
+       proof is asked at once, which brings one to the new end. 0, a seat proved before cert_until was kept, asks nothing more. */
+    const endOf = row => (row.trial_ends !== null && row.trial_ends !== undefined ? row.trial_ends : row.paid_until);
+    const cut = row => !row.refunded && seat.cert_until > 0 && seat.cert_until < seat.proved_at + PROOF_MS && endOf(row) > seat.cert_until; /* plant:proof-cut */
     const who0 = row => ({ person: b.person, me: seat.code, owner: row.seat_source !== "entra" && !!row.owner && row.owner === b.person,
-      due: now - seat.proved_at >= PROOF_ASK_DAYS * DAY, ask }); /* plant:proof-due */
+      due: now - seat.proved_at >= PROOF_ASK_DAYS * DAY || cut(row), ask }); /* plant:proof-due */
     /* On a licence whose seats follow Entra, the answer says so, and a proof is asked from half its window. A person of such a tenant on
        a licence of their own bought before it turned is told so too, and why (Claude alpha, 21:34), as the sign-in that seated them was. */
     const ent = typeof seat.org === "string" && seat.org.slice(0, PERSON.length) !== PERSON ? await entraLicence(db, { provider: seat.provider, org: seat.org }) : null;
@@ -2405,9 +2419,10 @@ function makeService(o) {
           || !HEX128.test(String(b.sig))) return malformed();
       if (b.proofs !== undefined && (!Array.isArray(b.proofs) || b.proofs.length > PROOFS_MAX
           || !b.proofs.every(p => HEX64.test(String(p))) || new Set(b.proofs).size !== b.proofs.length)) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.checkBytes({ lead: b.lead, t: b.t, proofs: b.proofs }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       /* The key is marked seen only once the check is not refused (a refusal writes nothing; the test architect's survey of
          2026-11-12), so a key asked to sign in again keeps the seen_at it had. */
       const h = await followSeat(c.db, b.lead, await holdingOf(c.db, b.lead), c.now); /* plant:check-unseen */
@@ -2440,9 +2455,10 @@ function makeService(o) {
       const b = c.body;
       if (!exactly(b, ["lead", "proof", "t", "sig"]) || !HEX64.test(String(b.lead)) || !HEX64.test(String(b.proof))
           || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.grantFetchBytes({ lead: b.lead, proof: b.proof, t: b.t }), b.proof, b.sig, b.t, c.now); /* plant:domain */
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       if (b.proof !== b.lead) {
         const reg = await c.db.prepare("SELECT 1 AS r FROM proofs WHERE lead = ?1 AND proof = ?2").bind(b.lead, b.proof).first();
         if (!reg) return refused(); /* plant:proof */
@@ -2464,12 +2480,13 @@ function makeService(o) {
           || !isT(b.t) || !HEX128.test(String(b.sig)) || (b.seed !== undefined && !HEX64.test(String(b.seed)))
           || (b.accessToken !== undefined && typeof b.accessToken !== "string") || !memberOk(b)) return malformed();
       /* The seed is required (below): a body without one is refused as a bad token, alike with one that does not bind. */
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const tokenHash = await Q.tokenHash(b.idToken), later = {};
       const signinAccess = b.accessToken === undefined ? undefined : await Q.tokenHash(b.accessToken);
       const no = await signedOk(c.db, c.cfg, await seedSigned(seed => (signinAccess === undefined ? Q.signinBytes({ provider: b.provider, tokenHash, lead: b.lead, t: b.t, member: b.member, seed }) /* plant:member-signed-ordinary */
         : Q.signinManagedBytes({ provider: b.provider, tokenHash, accessHash: signinAccess, lead: b.lead, t: b.t, member: b.member, seed })), b.seed, b.lead, b.sig), b.lead, b.sig, b.t, c.now, later); /* plant:member-signed */
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       const providers = providersOf(c.env);
       if (!providers) return unavailable();
       const p = providers.get(b.provider);
@@ -2529,11 +2546,12 @@ function makeService(o) {
       if (!exactly(b, ["provider", "idToken", "lead", "t", "sig"], ["accessToken", "member"]) || typeof b.provider !== "string"
           || !/^[a-z][a-z0-9-]{1,30}$/.test(b.provider) || typeof b.idToken !== "string" || !HEX64.test(String(b.lead))
           || !isT(b.t) || !HEX128.test(String(b.sig)) || (b.accessToken !== undefined && typeof b.accessToken !== "string") || !memberOk(b)) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const tokenHash = await Q.tokenHash(b.idToken);
       const no = await signedOk(c.db, c.cfg, b.accessToken === undefined ? Q.signinRenewBytes({ provider: b.provider, tokenHash, lead: b.lead, t: b.t, member: b.member }) /* plant:member-renew-signed */
         : Q.signinRenewManagedBytes({ provider: b.provider, tokenHash, accessHash: await Q.tokenHash(b.accessToken), lead: b.lead, t: b.t, member: b.member }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       const providers = providersOf(c.env);
       if (!providers) return unavailable();
       const p = providers.get(b.provider);
@@ -2595,7 +2613,7 @@ function makeService(o) {
       /* POOLED (section 12.2 point 3): only a desk whose machine policy sets NonPersistent sends it, and only as true, so the claim is
          the company administrator's; it is signed under its own line, and every answer without it is as before. */
       const pooled = b.pooled === true;
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.desk]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       /* The revoked keys' list rides every answer that names a seat or asks for a sign-in, as the check's does; undefined where
          REVOKED is unset, and so absent from the answer. */
       const revoked = revokedOf(c.env).revoked; /* plant:desk-revoked-sent */
@@ -2616,6 +2634,7 @@ function makeService(o) {
         : (pooled ? Q.signinDeskManagedPooledBytes : Q.signinDeskManagedBytes)({ provider: b.provider, tokenHash, accessHash, desk: b.desk, t: b.t, seed })), /* plant:desk-managed-pooled-bytes */
         b.seed, b.desk, b.sig), b.desk, b.sig, b.t, c.now, later);
       if (no) return no;
+      if (await keyOver(c, b.desk)) return slowDown();
       const providers = providersOf(c.env);
       if (!providers) return unavailable();
       const p = providers.get(b.provider);
@@ -2812,9 +2831,10 @@ function makeService(o) {
     async "signout/desk"(c) {
       const b = c.body;
       if (!exactly(b, ["desk", "t", "sig"]) || !HEX64.test(String(b.desk)) || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.desk]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.signoutDeskBytes({ desk: b.desk, t: b.t }), b.desk, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.desk)) return slowDown();
       await c.db.batch([
         /* A pooled desk's place freed here is named to the relay as freed, as one taken over is (Argon's second review, finding 8). */
         freedPooled(c.db, "desk_key = ?1", [b.desk], c.now), /* plant:signout-freed */
@@ -2840,11 +2860,12 @@ function makeService(o) {
           : byPerson ? !exactly(b, ["person", "lead", "t", "sig"]) || !HEX64.test(String(b.person)) /* plant:admit-person-shape */
           : !exactly(b, ["code", "lead", "t", "sig"]) || !SEAT_CODE_RE.test(String(b.code))) || !HEX64.test(String(b.lead))
           || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, byAsk ? Q.personAdmitAskBytes({ ask: b.ask, team: b.team, lead: b.lead, t: b.t })
         : byPerson ? Q.personAdmitPersonBytes({ person: b.person, lead: b.lead, t: b.t }) /* plant:admit-person-bytes */
         : Q.personAdmitBytes({ code: b.code, lead: b.lead, t: b.t }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed(); /* plant:managed-admit */
       const mine = await leadOf(c.db, b.lead, c.now);
       if (!mine) return noSeatHere();
@@ -2881,9 +2902,10 @@ function makeService(o) {
       const b = c.body;
       if (!exactly(b, ["person", "lead", "t", "sig"], ["team"]) || !HEX64.test(String(b.person)) || !HEX64.test(String(b.lead))
           || !isT(b.t) || !HEX128.test(String(b.sig)) || (b.team !== undefined && !DOOR_TEAM_RE.test(String(b.team)))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.personWithdrawBytes({ person: b.person, team: b.team, lead: b.lead, t: b.t }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed(); /* plant:managed-withdraw */
       const mine = await leadOf(c.db, b.lead, c.now);
       if (!mine) return noSeatHere(); /* plant:withdraw-lead */
@@ -2961,9 +2983,10 @@ function makeService(o) {
     async "person/list"(c) {
       const b = c.body;
       if (!exactly(b, ["lead", "t", "sig"]) || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.personListBytes({ lead: b.lead, t: b.t }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed(); /* plant:managed-list */
       const mine = await leadOf(c.db, b.lead, c.now);
       if (!mine) return noSeatHere();
@@ -3101,9 +3124,10 @@ function makeService(o) {
       const b = c.body;
       if (!exactly(b, ["lead", "t", "doors", "sig"]) || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))
           || !doorsShape(b.doors, await Q.leadKeyId(b.lead), apiPrefixOf(c.env) !== API)) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.doorSetBytes({ lead: b.lead, t: b.t, doors: b.doors }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       const mine = b.doors.length ? await leadOf(c.db, b.lead, c.now)
         : await c.db.prepare("SELECT b.licence AS licence FROM bindings b JOIN licences l ON l.id = b.licence WHERE b.lead = ?1 "
           + "AND b.person IS NOT NULL AND l.refunded = 0").bind(b.lead).first(); /* plant:door-clear */
@@ -3130,9 +3154,10 @@ function makeService(o) {
     async "seat/list"(c) {
       const b = c.body;
       if (!exactly(b, ["lead", "t", "sig"]) || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.seatListBytes({ lead: b.lead, t: b.t }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed(); /* plant:managed-seat-list */
       const mine = await leadOf(c.db, b.lead, c.now);
       if (!mine) return noSeatHere();
@@ -3216,9 +3241,10 @@ function makeService(o) {
       if (!exactly(b, ["kind", "person", "lead", "t", "sig"]) || (b.kind !== "lead" && b.kind !== "desk")
           || !(HEX64.test(String(b.person)) || SEAT_CODE_RE.test(String(b.person)))
           || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.seatFreeBytes({ kind: b.kind, person: b.person, lead: b.lead, t: b.t }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed(); /* plant:managed-free */
       const mine = await leadOf(c.db, b.lead, c.now);
       /* An asker with no current lead seat (none, freed, lapsed, refunded) is told so, 403 "not-lead", and about
@@ -3265,7 +3291,10 @@ function makeService(o) {
         /* A CO-LEAD'S DESK IS THE OWNER'S TO FREE (the owner's decision 29 (b): "A lead who is not the owner cannot remove another lead, from the
            team or the licence"): a lead who is not the owner frees no desk seat of a person holding
            a lead seat on this licence, whoever admitted them, refused as "lead-seat", 403, writing nothing. The owner frees it as before. */
-        if (!mine.owner && await c.db.prepare("SELECT 1 AS l FROM seats WHERE kind = 'lead' AND person = ?1 AND licence = ?2 AND proved_at > 0")
+        /* A person the owner named a lead is held too, signed in to Studio yet or not (lead_names; the sign-in bug hunt, finding 15), as
+           person/withdraw keeps them. */
+        if (!mine.owner && await c.db.prepare("SELECT 1 AS l WHERE EXISTS (SELECT 1 FROM seats WHERE kind = 'lead' AND person = ?1 AND licence = ?2 AND proved_at > 0) "
+          + "OR EXISTS (SELECT 1 FROM lead_names WHERE licence = ?2 AND person = ?1)") /* plant:free-named-lead */
           .bind(r.person, mine.licence).first()) return answer(403, { ok: false, reason: "lead-seat" }); /* plant:free-colead-desk */
         /* Only where this asker may free that person (FREES_DESK, decision 46), inside one batch: seat, desks, removal stamp, company store.
            A seat still here that this lead may not free is refused as "not-yours", 403, writing nothing. */
@@ -3294,8 +3323,9 @@ function makeService(o) {
       return noSeatHere();
     },
 
-    /* WHO STAYS (piece b): the owner or a co-lead (leadOf: named or the owner, not only the people that lead admitted) replaces
-       this licence's choice for one kind, in one batch. Persons are the pseudonyms person/list gives, in the order named, which is
+    /* WHO STAYS (piece b): the licence's owner alone replaces this licence's choice for one kind, in one batch (the owner's ruling on the
+       sign-in bug hunt's finding 9: only the owner chooses which computers keep their seats when a licence shrinks; a co-lead's Studio shows
+       the result with nothing to press). Was: the owner or a co-lead (leadOf). Persons are the pseudonyms person/list gives, in the order named, which is
        the priority (oldest at first). The owner's seat is never a choice this route can take away: stayingPersons keeps the owner
        whether or not they are named. A managed key is answered "managed", as seat/free answers it; a key with no current lead seat,
        a non-lead included, is "not-lead", as seat/free answers it; a person not seated on this licence for that kind is no-seat, and
@@ -3305,12 +3335,17 @@ function makeService(o) {
       if (!exactly(b, ["lead", "kind", "persons", "t", "sig"]) || (b.kind !== "lead" && b.kind !== "desk")
           || !Array.isArray(b.persons) || b.persons.some(p => !HEX64.test(String(p))) || new Set(b.persons).size !== b.persons.length
           || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.seatStayBytes({ kind: b.kind, persons: b.persons, lead: b.lead, t: b.t }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed(); /* plant:seat-stay-list-managed */
       const mine = await leadOf(c.db, b.lead, c.now);
       if (!mine) return answer(403, { ok: false, reason: "not-lead" }); /* plant:seat-stay-list-nonlead */ /* plant:seat-stay-list-colead */
+      /* WHO STAYS IS THE OWNER'S, OF EITHER KIND (the sign-in bug hunt, finding 9, and the owner's ruling on it): a co-lead's choice is
+         refused as "not-yours", 403, writing nothing, as seat/free refuses a seat that lead may not free. Was: a co-lead's choice of either
+         kind replaced the owner's, and of kind "lead" pushed an earlier-seated co-lead out. */
+      if (!mine.owner) return answer(403, { ok: false, reason: "not-yours" }); /* plant:seat-stay-chooser */
       const held = await c.db.prepare("SELECT person FROM seats WHERE licence = ?1 AND kind = ?2").bind(mine.licence, b.kind).all();
       const ids = [];
       for (const pseudo of b.persons) {
@@ -3346,9 +3381,10 @@ function makeService(o) {
       const b = c.body;
       if (!exactly(b, ["code", "lead", "t", "sig"]) || !SEAT_CODE_RE.test(String(b.code)) || !HEX64.test(String(b.lead))
           || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.leadNameBytes({ code: b.code, lead: b.lead, t: b.t }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed(); /* plant:managed-name */
       const mine = await leadOf(c.db, b.lead, c.now);
       if (!mine || !mine.owner) return noSeatHere(); /* plant:name-owner */
@@ -3370,9 +3406,10 @@ function makeService(o) {
     async "lead/accept"(c) {
       const b = c.body;
       if (!exactly(b, ["lead", "t", "sig"]) || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.leadAcceptBytes({ lead: b.lead, t: b.t }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       const bound = await c.db.prepare("SELECT person FROM bindings WHERE lead = ?1").bind(b.lead).first();
       if (!bound || !bound.person) return noSeatHere();
       const n = await pendingNaming(c.db, bound.person, c.now);
@@ -3399,9 +3436,10 @@ function makeService(o) {
       const b = c.body;
       if (!exactly(b, ["orgDesks", "lead", "t", "sig"]) || typeof b.orgDesks !== "boolean" || !HEX64.test(String(b.lead))
           || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.licenceSetBytes({ orgDesks: b.orgDesks, lead: b.lead, t: b.t }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed(); /* plant:managed-set */
       const mine = await leadOf(c.db, b.lead, c.now);
       if (!mine || !mine.owner) return noSeatHere(); /* plant:set-owner */
@@ -3433,12 +3471,13 @@ function makeService(o) {
           || !/^[a-z][a-z0-9-]{1,30}$/.test(b.provider) || typeof b.idToken !== "string" || !HEX64.test(String(b.lead))
           || !isT(b.t) || !HEX128.test(String(b.sig)) || (b.seed !== undefined && !HEX64.test(String(b.seed)))
           || (b.accessToken !== undefined && typeof b.accessToken !== "string")) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const tokenHash = await Q.tokenHash(b.idToken);
       const adminAccess = b.accessToken === undefined ? undefined : await Q.tokenHash(b.accessToken);
       const later = {}, no = await signedOk(c.db, c.cfg, await seedSigned(seed => (adminAccess === undefined ? Q.licenceAdminBytes({ provider: b.provider, tokenHash, lead: b.lead, t: b.t, seed })
         : Q.licenceAdminManagedBytes({ provider: b.provider, tokenHash, accessHash: adminAccess, lead: b.lead, t: b.t, seed })), b.seed, b.lead, b.sig, false), b.lead, b.sig, b.t, c.now, later);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       const providers = providersOf(c.env);
       if (!providers) return unavailable();
       const p = providers.get(b.provider);
@@ -3479,10 +3518,11 @@ function makeService(o) {
       if (!exactly(b, ["provider", "idToken", "key", "seed", "t", "sig"]) || typeof b.provider !== "string"
           || !/^[a-z][a-z0-9-]{1,30}$/.test(b.provider) || typeof b.idToken !== "string" || !HEX64.test(String(b.key))
           || !HEX64.test(String(b.seed)) || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.key]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const tokenHash = await Q.tokenHash(b.idToken);
       const no = await signedOk(c.db, c.cfg, Q.personEraseBytes({ provider: b.provider, tokenHash, key: b.key, t: b.t }), b.key, b.sig, b.t, c.now); /* plant:erase-signed */
       if (no) return no;
+      if (await keyOver(c, b.key)) return slowDown();
       const providers = providersOf(c.env);
       if (!providers) return unavailable();
       const p = providers.get(b.provider);
@@ -3570,10 +3610,11 @@ function makeService(o) {
       if (!exactly(b, ["desk", "rt", "lead", "t", "sig"], ["company", "replace"]) || !HEX64.test(String(b.desk)) || !DOOR_RT_RE.test(String(b.rt))
           || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig)) || (b.company !== undefined && b.company !== true)
           || (b.replace !== undefined && b.replace !== true)) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.desk]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       if (!storeForms()) return unavailable();
       const no = await signedOk(c.db, c.cfg, Q.storeGrantBytes({ desk: b.desk, rt: b.rt, lead: b.lead, t: b.t, company: b.company, replace: b.replace }), b.desk, b.sig, b.t, c.now); /* plant:store-grant-signed */
       if (no) return no;
+      if (await keyOver(c, b.desk)) return slowDown();
       /* This very desk, seated by a sign-in of its own (desk_keys, which every seated signin/desk stamps and a sign-out, a freed seat or a
          withdrawal zeroes), on its person's desk seat proved within PROOF_DAYS on a running licence: a computer whose sign-in ended at the
          provider, or whose seat was freed, is handed no store certificate after its last, which runs a day. */
@@ -3623,10 +3664,11 @@ function makeService(o) {
       const b = c.body;
       if (!exactly(b, ["desk", "rt", "t", "sig"]) || !HEX64.test(String(b.desk)) || !DOOR_RT_RE.test(String(b.rt)) || !isT(b.t)
           || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.desk]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       if (!storeForms()) return unavailable();
       const no = await signedOk(c.db, c.cfg, Q.storeEndBytes({ desk: b.desk, rt: b.rt, t: b.t }), b.desk, b.sig, b.t, c.now); /* plant:store-end-signed */
       if (no) return no;
+      if (await keyOver(c, b.desk)) return slowDown();
       /* A DESK HOLDING ITS PLACE NOW (Argon's second review of the sign-in, finding 7): its place on a licence (desk_keys), which a sign-out,
          a freed seat, a withdrawal, an Entra removal and a pooled desk's place taken over each zero, seen within that licence's grace, as
          store/grant's desk must be; not a desk merely ever signed in (person_desks), which none of those touch but the sign-out. The store
@@ -3648,9 +3690,10 @@ function makeService(o) {
       if (!exactly(b, ["kind", "key", "licence", "lead", "t", "sig"], ["team"]) || (b.kind !== "desk" && b.kind !== "studio") || !HEX64.test(String(b.key))
           || !REF_RE.test(String(b.licence)) || !HEX64.test(String(b.lead)) || (b.team !== undefined && !DOOR_TEAM_RE.test(String(b.team)))
           || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.key]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.askBytes({ kind: b.kind, key: b.key, licence: b.licence, lead: b.lead, team: b.team, t: b.t }), b.key, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.key)) return slowDown();
       const who = await askerOf(c.db, c.cfg, b.kind, b.key, c.now);
       if (!who) return noSeatHere(); /* plant:ask-who */
       const lic = (await askable(c.db, c.cfg, who, c.now)).find(x => x.ref === b.licence);
@@ -3667,9 +3710,10 @@ function makeService(o) {
       const b = c.body;
       if (!exactly(b, ["kind", "key", "t", "sig"]) || (b.kind !== "desk" && b.kind !== "studio") || !HEX64.test(String(b.key)) || !isT(b.t)
           || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.key]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.askStatusBytes({ kind: b.kind, key: b.key, t: b.t }), b.key, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.key)) return slowDown();
       const who = await askerOf(c.db, c.cfg, b.kind, b.key, c.now);
       return answer(200, who ? await statusOf(c.db, c.cfg, who, c.now) : { ok: true, state: "gone" });
     },
@@ -3684,10 +3728,11 @@ function makeService(o) {
       if ((back ? !exactly(b, ["kind", "key", "t", "sig"]) || (b.kind !== "desk" && b.kind !== "studio") || !HEX64.test(String(b.key))
           : !exactly(b, ["ask", "lead", "t", "sig"]) || !ASK_ID_RE.test(String(b.ask)) || !HEX64.test(String(b.lead))) || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
       const signer = back ? b.key : b.lead;
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", signer]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, back ? Q.askBackBytes({ kind: b.kind, key: b.key, t: b.t }) : Q.askRefuseBytes({ ask: b.ask, lead: b.lead, t: b.t }),
         signer, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, signer)) return slowDown();
       if (back) {
         const who = await askerOf(c.db, c.cfg, b.kind, b.key, c.now);
         if (who) await c.db.prepare("DELETE FROM asks WHERE person = ?1 AND state <> 'accepted'").bind(who.person).run(); /* plant:ask-back */
@@ -3708,9 +3753,10 @@ function makeService(o) {
       const b = c.body;
       if (!exactly(b, ["ask", "to", "lead", "t", "sig"]) || !ASK_ID_RE.test(String(b.ask)) || !HEX64.test(String(b.to)) || !HEX64.test(String(b.lead))
           || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.askPassBytes({ ask: b.ask, to: b.to, lead: b.lead, t: b.t }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed();
       const mine = await leadOf(c.db, b.lead, c.now);
       if (!mine || !mine.owner) return noSeatHere(); /* plant:pass-owner */
@@ -3732,9 +3778,10 @@ function makeService(o) {
       const b = c.body;
       if (!exactly(b, ["address", "lead", "t", "sig"], ["team"]) || addressOf(b.address) !== b.address || (b.team !== undefined && !DOOR_TEAM_RE.test(String(b.team)))
           || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed(); /* plant:invite-shape */
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.inviteBytes({ address: b.address, team: b.team, lead: b.lead, t: b.t }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed();
       const mine = await leadOf(c.db, b.lead, c.now);
       if (!mine) return noSeatHere();
@@ -3757,10 +3804,11 @@ function makeService(o) {
       if ((byHandle ? !exactly(b, ["invite", "lead", "t", "sig"]) || !REF_RE.test(String(b.invite))
           : !exactly(b, ["address", "lead", "t", "sig"]) || addressOf(b.address) !== b.address) || !HEX64.test(String(b.lead)) || !isT(b.t)
           || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, byHandle ? Q.inviteWithdrawHandleBytes({ invite: b.invite, lead: b.lead, t: b.t })
         : Q.inviteWithdrawBytes({ address: b.address, lead: b.lead, t: b.t }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed();
       const mine = await leadOf(c.db, b.lead, c.now);
       if (!mine) return noSeatHere();
@@ -3792,9 +3840,10 @@ function makeService(o) {
       const b = c.body;
       if (!exactly(b, ["address", "lead", "t", "sig"]) || addressOf(b.address) !== b.address || !HEX64.test(String(b.lead)) || !isT(b.t)
           || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.leadNameAddressBytes({ address: b.address, lead: b.lead, t: b.t }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed();
       const mine = await leadOf(c.db, b.lead, c.now);
       if (!mine || !mine.owner) return noSeatHere(); /* plant:name-address-owner */
@@ -3816,9 +3865,10 @@ function makeService(o) {
     async "lead/pick"(c) {
       const b = c.body;
       if (!exactly(b, ["person", "lead", "t", "sig"]) || !HEX64.test(String(b.person)) || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.leadNamePersonBytes({ person: b.person, lead: b.lead, t: b.t }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed();
       const mine = await leadOf(c.db, b.lead, c.now);
       if (!mine || !mine.owner) return noSeatHere(); /* plant:name-person-owner */
@@ -3841,9 +3891,10 @@ function makeService(o) {
       const b = c.body;
       if (!exactly(b, ["naming", "person", "lead", "t", "sig"]) || !REF_RE.test(String(b.naming)) || !HEX64.test(String(b.person)) || !HEX64.test(String(b.lead))
           || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.leadConfirmBytes({ naming: b.naming, person: b.person, lead: b.lead, t: b.t }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed();
       const mine = await leadOf(c.db, b.lead, c.now);
       if (!mine || !mine.owner) return noSeatHere(); /* plant:confirm-owner */
@@ -3862,9 +3913,10 @@ function makeService(o) {
     async "lead/withdraw"(c) {
       const b = c.body;
       if (!exactly(b, ["naming", "lead", "t", "sig"]) || !REF_RE.test(String(b.naming)) || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip], ["lead", b.lead]], c.now)) return slowDown();
+      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
       const no = await signedOk(c.db, c.cfg, Q.leadNameWithdrawBytes({ naming: b.naming, lead: b.lead, t: b.t }), b.lead, b.sig, b.t, c.now);
       if (no) return no;
+      if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed();
       const mine = await leadOf(c.db, b.lead, c.now);
       if (!mine || !mine.owner) return noSeatHere(); /* plant:name-withdraw-owner */

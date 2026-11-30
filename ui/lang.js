@@ -3542,8 +3542,8 @@
     "Licences are now held by signing in. This Studio's licence file stays where it is but no longer counts: publishing needs this Studio signed in, and signing in brings the licence this account holds.":
       "Licencje są teraz utrzymywane przez logowanie. Plik licencji tego Studia zostaje na swoim miejscu, ale już się nie liczy: do publikowania potrzeba zalogowania tego Studia, a logowanie przynosi licencję, którą ma to konto.",
     "the key that signed it was withdrawn by Etiuda": "Etiuda wycofała klucz, którym ją podpisano",
-    "This computer's clock is more than five minutes out, so the licence service did not take the request. Once the clock is right, try again.":
-      "Zegar tego komputera różni się o ponad pięć minut, więc usługa licencji nie przyjęła prośby. Gdy zegar będzie ustawiony dobrze, można spróbować ponownie.",
+    "This computer's clock is more than five minutes out, so the licence service did not take the request. Nothing changed. Once the clock is right, try again.":
+      "Zegar tego komputera różni się o ponad pięć minut, więc usługa licencji nie przyjęła prośby. Nic nie zmieniono. Gdy zegar będzie ustawiony dobrze, można spróbować ponownie.",
     "There have been too many tries in the last hour. Try again later.": "W ostatniej godzinie było za dużo prób. Można spróbować ponownie później.",
     "The licence service answered with nothing this Studio accepts, so nothing was kept. Write to us through etiuda.dev.":
       "Usługa licencji odpowiedziała czymś, czego to Studio nie przyjmuje, więc nic nie zapisano. Prosimy o wiadomość przez etiuda.dev.",
@@ -3611,7 +3611,7 @@
     "Check now asks for a fresh licence, and so does signing in again. If the new one is refused too, write to contact@etiuda.dev with this message.": "Sprawdź teraz prosi o nową licencję, podobnie jak ponowne zalogowanie. Jeśli i nowa zostanie odrzucona, wystarczy napisać na kontakt@etiuda.dev, podając ten komunikat.",
     "This account holds no licence on this computer. No project opens until a licence is held.":
       "To konto nie ma licencji na tym komputerze. Żaden projekt się nie otworzy, dopóki nie ma licencji.",
-    "Studio cannot open projects in this state ({STATUS}).": "Studio nie może otworzyć projektów w tym stanie ({STATUS}).",
+    "The licence for this account has ended, so catalogs do not open now. Check now asks the licence service again.": "Licencja tego konta wygasła, więc katalogi się teraz nie otwierają. Przycisk Sprawdź teraz ponownie pyta usługę licencji.",
     "What happens": "Co się stanie",
     "Where it stopped": "Gdzie się zatrzymało",
     "The browser opens the sign-in page": "W przeglądarce otwiera się strona logowania",

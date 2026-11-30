@@ -61,12 +61,14 @@
  *         was: statistics waiting for sign-in and then paused, on a period counted from the first run)
  *   ls17  watchOnce unlocks the signing key lazily: a run with nothing changed makes no unlock (board 945 item 9, test architect E1; the
  *         pause flip it once also held cannot happen while the watch runs, which is only where Studio works)
- *   ls18  watchOnce memos the team file's rev and lead: two watch runs where only a desk's file changed between them
- *         absorb once, and a run after the team file's rev or lead changed absorbs again (board 945 item 8, test architect E1).
- *         The count is the signing key. The epoch key finding 4 keeps is opened on the same pass and is not counted
- *   ls19  the memo of ls18 is set last and only where the recovery copy opened: a copy that did not open, and a throw in
- *         writeLanded after the book was absorbed, are each read again at the next run where only a desk's file changed (board
- *         945 item 8, the test architect's follow-up of 2026-10-30). The count is the signing key, as ls18's is
+ *   ls18  watchOnce memos the team file's rev and lead, over a relay team whose mirror holds a genuine team file: a look where only
+ *         a desk's file changed does not absorb again, and a look after the team file's rev or lead changed absorbs again (board 945
+ *         item 8, test architect E1). The count is the absorb the memo decides: keySecret's unlock while absorbLeadFolder awaits it,
+ *         told apart from the relay's own signing and the watch's pause-note unlock by its stack; that unlock is the control that a
+ *         look saw the desk's file
+ *   ls19  the memo of ls18 is set last and only where the recovery copy opened: a copy that did not open (ls19a), and a throw in
+ *         writeLanded after the book was absorbed (ls19b), are each read again at the next look where only a desk's file changed,
+ *         over the same relay team (board 945 item 8, the test architect's follow-up). The count is ls18's
  *   ls21  the paid end (piece S-0): signed in on a paid licence, its file stating its paid end; past it, Check now sets the file aside as
  *         .ended, byte for byte, Studio reads no licence as after a refund and the sign-in stays; paid again, the next Check now brings it
  *         back with a paid grant; ended again, .ended-2, the first kept; a refund still moves the file to .ended as before
@@ -93,7 +95,7 @@ const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "licence-studio-legs");
 const nodeRequire = createRequire(import.meta.url);
 const NL = "\n";
-const EXPECTED = 113; /* 116 less ls18, ls19a and ls19b, retired (the shared-folder team's removal) */
+const EXPECTED = 117; /* ls18, ls19a and ls19b over a relay team (was 113 while they stood retired); + the plant f8-absorb-after-land on ls19b */
 const ONLY = process.env.LICENCE_STUDIO_ONLY || "";
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; read by its syntax, as
@@ -889,10 +891,10 @@ LEGS.ls16 = async () => {
   } finally { sh.done(); }
 };
 
-/* The signing key's secret is hex. An epoch key finding 4 keeps is 32 bytes sealed as base64. ls18 and ls19 count the
-   signing key only: once for the pause note when a focus saw a change, and once more for the absorb only when the team
-   file's rev or lead changed. The epoch key is read to see it is already kept, handed to the running syncer, used when a
-   changed folder is landed, and loaded when a new lead restarts the syncer. */
+/* The signing key's secret is hex. An epoch key finding 4 keeps is 32 bytes sealed as base64. ls18 and ls19 count signing-key
+   unlocks only, and of those only the absorb's (absorbRig, below): the watch unlocks once for the pause note when a focus saw a
+   change, and the relay's own signing unlocks the same key many times. The epoch key is read to see it is already kept, handed to
+   the running syncer, used when a changed folder is landed, and loaded when a new lead restarts the syncer. */
 function countsAsSigningUnlock(plain) {
   const raw = Buffer.from(String(plain), "base64");
   return !(raw.length === 32 && raw.toString("base64") === plain);
@@ -959,15 +961,24 @@ LEGS.ls17 = async () => {
   } finally { sh.done(); }
 };
 
-/* RETIRED (the shared-folder team's removal, db433b79; red there and on every tree since): ls18, "watchOnce absorbs once across desk file changes and absorbs again when
-   team file rev or lead changes". It counted signing-key unlocks over a world whose team is kept at a shared folder, which Studio no longer watches; over a relay team
-   the same watch unlocks for the relay's own signing too, so the counts 2, 1, 2, 2 do not hold and say nothing of the memo. The memo is held where it is kept (src/studio.mjs). */
-LEGS.ls18 = async () => {};
-
-/* The memo is set only where the book was read and kept: a recovery copy that did not open, and a throw after the book was
-   absorbed, are each tried again at the next run that sees the folder change (board 945 item 8, the test architect's follow-up). */
+/* THE ABSORB MEMO OVER A RELAY TEAM (ls18, ls19). The watch reads the mirror of each relay team, and absorbLeadFolder memoises
+   the team file's rev and lead per folder: a look where only a desk's file changed returns before keySecret("open") and
+   absorbLeadBook. What the memo decides is that call, so the count is it: an unlock of the signing key made by keySecret while
+   absorbLeadFolder awaits it, told apart by the call's own stack. The relay's own signing and the watch's unlock for the pause
+   note open the same key and are not this count; the watch's unlock is counted beside it, as the control that a look saw the
+   desk's file at all. A renamed keySecret or absorbLeadFolder counts nothing and turns the legs red, never green. */
+const stackHas = (...names) => {
+  const was = Error.stackTraceLimit;
+  Error.stackTraceLimit = 60;
+  const s = String(new Error().stack);
+  Error.stackTraceLimit = was;
+  return names.every((n) => new RegExp("\\b" + n + "\\b").test(s));
+};
+/* A Studio that works, its lead key kept by the vault, leading one relay team whose mirror holds a genuine team file signed by
+   that key, with the relay channel and its ring inside it, as a relay team's file is (tests/relay-studio.mjs studioLead).
+   `o.recovery` writes a recovery copy this key does not open; `o.book` seals into the file a book naming one handled answer. */
 async function absorbRig(name, o) {
-  let unlocks = 0;
+  const opt = o || {}, n = { absorbs: 0, watch: 0, signing: 0 };
   const vault = {
     isEncryptionAvailable: () => true,
     encryptString: (s) => Buffer.from("sealed:" + Buffer.from(String(s), "utf8").reverse().toString("hex"), "utf8"),
@@ -975,48 +986,139 @@ async function absorbRig(name, o) {
       const t = Buffer.from(b).toString("utf8");
       if (!t.startsWith("sealed:")) throw new Error("not sealed here");
       const plain = Buffer.from(t.slice(7), "hex").reverse().toString("utf8");
-      if (countsAsSigningUnlock(plain)) unlocks++;
+      if (countsAsSigningUnlock(plain)) {
+        n.signing++;
+        if (stackHas("keySecret", "absorbLeadFolder")) n.absorbs++;
+        else if (stackHas("keySecret", "watchUnlock")) n.watch++;
+      }
       return plain;
     },
   };
   const { ud, sh } = await world(name, { safeStorage: vault, seat: true });
-  const share = path.join(ud, "share");
-  fs.mkdirSync(share, { recursive: true });
   const pair = await Sign.makePair();
   fs.writeFileSync(sh.keyFile(), JSON.stringify(Sign.osFile(pair, vault.encryptString(pair.der)), null, 1) + "\n");
-  const teamId = "t-" + crypto.randomBytes(8).toString("hex"), teamKey = crypto.randomBytes(32);
-  let team = Team.newTeam({ id: teamId, catalogs: ["cat-1"], lead: { keyId: pair.keyId, public: pair.public }, sealed: true });
-  team = Team.withRecovery(team, teamKey, o.recovery || Team.recoveryOf(sh.keyFile(), pair.der));
-  team = (await Team.writeTeam(share, team, { key: sh.keyFile(), passphrase: pair.der })).team;
-  const teamsFile = path.join(ud, Store.TEAMS_FILE);
+  const teamId = "t-" + crypto.randomBytes(8).toString("hex"), teamKey = crypto.randomBytes(32), rt = Rl.relayId();
+  const teamsFile = Store.teamsFile(ud), ring = { format: 1, kind: "etiuda-ring", keys: [] };
   fs.writeFileSync(teamsFile, JSON.stringify({ format: 1, kind: "etiuda-studio-teams", teams: {
-    [teamId]: { name: "Team 1", folder: share, autoAdmit: false, epoch: 1 } } }, null, 1) + "\n");
-  if (o.book) {
+    [teamId]: { name: "Team 1", folder: "", autoAdmit: false, epoch: 1 } } }, null, 1) + "\n");
+  const mirror = Store.keepRelay(teamsFile, teamId, rt, Rl.RELAY_URL);
+  fs.mkdirSync(mirror, { recursive: true });
+  const teamOf = (p, rev) => {
+    let t = Team.newTeam({ id: teamId, catalogs: ["cat-1"], lead: { keyId: p.keyId, public: p.public }, sealed: true });
+    if (rev) t.rev = rev;
+    t = Team.withChannel(t, { kind: "relay", rt, url: Rl.RELAY_URL }, ring);
+    return Team.withRecovery(t, teamKey, opt.recovery || Team.recoveryOf(sh.keyFile(), p.der));
+  };
+  await Team.writeTeam(mirror, teamOf(pair), { key: sh.keyFile(), passphrase: pair.der });
+  if (opt.book) {
     /* A book that names one handled answer, so that absorbing it changes the landing record and writes it. */
     const quiet = { isEncryptionAvailable: vault.isEncryptionAvailable, encryptString: vault.encryptString,
       decryptString: (b) => Buffer.from(Buffer.from(b).toString("utf8").slice(7), "hex").reverse().toString("utf8") };
     const Book = await import("../src/lead-book.mjs");
-    const held = await Team.heldTeam(share, { key: sh.keyFile() });
-    await Book.publishLeadBook({ folder: share, team: held.team, keyFile: sh.keyFile(), secret: pair.der, teamsFile, vault: quiet,
+    const held = await Team.heldTeam(mirror, { key: sh.keyFile() });
+    await Book.publishLeadBook({ folder: mirror, team: held.team, keyFile: sh.keyFile(), secret: pair.der, teamsFile, vault: quiet,
       teamKey, ledger: { done: { "desk-answer-1": true } }, now: Date.now() });
   }
-  const focus = async () => {
+  /* A focus starts a look; the count is taken once no look is still running, as ls17 takes it. */
+  const shellMod = () => nodeRequire(path.join(ROOT, "shell", "main.js"));
+  const looksDone = async () => {
+    const end = Date.now() + 25000;
+    let idle = 0;
+    while (Date.now() < end) {
+      let running = null;
+      try { running = shellMod().teamWatchNow && shellMod().teamWatchNow(); } catch { running = null; }
+      if (running) { idle = 0; try { await running; } catch { /* the watch said why */ } continue; }
+      await wait(20);
+      idle += 20;
+      if (idle >= 120) return;
+    }
+  };
+  /* One look: what it absorbed, and whether the watch unlocked for it (it does only where the folder moved). */
+  const look = async () => {
+    const a = n.absorbs, w = n.watch;
     sh.windows[0].winOn["focus"][0]();
     await wait(20);
-    await wait(480);
+    await looksDone();
+    return { absorbs: n.absorbs - a, saw: n.watch - w };
   };
   const deskWrites = () => {
-    const deskDir = path.join(share, "desks", "k-" + crypto.randomBytes(8).toString("hex"));
+    const deskDir = path.join(mirror, "desks", "k-" + crypto.randomBytes(8).toString("hex"));
     fs.mkdirSync(deskDir, { recursive: true });
-    /* A file a folder team's mirror takes, as ls18's (board 945 stage 3 (b)). */
+    /* A file the watch's stamp reads (src/team-watch.mjs folderStamp), changing neither the team file's rev nor its lead. */
     fs.writeFileSync(path.join(deskDir, "stats.estat"), JSON.stringify({ format: 1, kind: "etiuda-stats-sealed", team: teamId }) + "\n");
   };
-  return { ud, sh, focus, deskWrites, unlocks: () => unlocks };
+  /* The team file again under the same lead, its rev moved on by writeTeam. */
+  const revMoves = async () => {
+    const held = await Team.heldTeam(mirror, { key: sh.keyFile() });
+    await Team.writeTeam(mirror, held.team, { key: sh.keyFile(), passphrase: pair.der });
+  };
+  /* The team file under another lead, this Studio's key changed to it. */
+  const leadMoves = async () => {
+    const pair2 = await Sign.makePair();
+    fs.writeFileSync(sh.keyFile(), JSON.stringify(Sign.osFile(pair2, vault.encryptString(pair2.der)), null, 1) + "\n");
+    await Team.writeTeam(mirror, teamOf(pair2, 2), { key: sh.keyFile(), passphrase: pair2.der });
+  };
+  const revOf = async () => { const h = await Team.heldTeam(mirror, { key: sh.keyFile() }); return h && h.team ? Number(h.team.rev) : null; };
+  return { ud, sh, mirror, look, deskWrites, revMoves, leadMoves, revOf, n };
 }
 
-/* RETIRED (as ls18): ls19a, "a recovery copy that did not open is read again at the next run where only a desk's file changed", and ls19b, "a throw in writeLanded is not
-   memoised: the next run where only a desk's file changed reads the book again and lands it"; absorbRig above is kept for them. */
-LEGS.ls19 = async () => {};
+/* Was: "watchOnce absorbs once across desk file changes and absorbs again when team file rev or lead changes", over a team kept at
+   a shared folder; retired with the shared-folder team's removal (db433b79), since over a relay team the same watch unlocks for the
+   relay's own signing too, so the counts 2, 1, 2, 2 did not hold and said nothing of the memo. */
+LEGS.ls18 = async () => {
+  const r = await absorbRig("ls18");
+  try {
+    const first = await r.look();
+    r.deskWrites();
+    const desk = await r.look();
+    const rev0 = await r.revOf();
+    await r.revMoves();
+    const rev1 = await r.revOf();
+    const rev = await r.look();
+    await r.leadMoves();
+    const lead = await r.look();
+    /* The memo's three answers, each on a look that saw its folder move: a desk's file alone absorbs nothing, a moved rev or lead
+       absorbs once. The relay's own signing is in the total and not in the count. Without the memo the desk's look absorbs once. */
+    const counts = [first.absorbs, desk.absorbs, rev.absorbs, lead.absorbs];
+    check(first.absorbs === 1 && desk.saw >= 1 && desk.absorbs === 0 && rev1 > rev0 && rev.saw >= 1 && rev.absorbs === 1 && lead.saw >= 1 && lead.absorbs === 1,
+      "ls18 over a relay team's mirror, a look where only a desk's file changed does not absorb again, and a look after the team file's rev or"
+      + " its lead changed absorbs again: " + JSON.stringify({ absorbs: counts, saw: [first.saw, desk.saw, rev.saw, lead.saw], rev: [rev0, rev1],
+        signing: r.n.signing }));
+  } finally { r.sh.done(); }
+};
+
+/* Was: ls19a, "a recovery copy that did not open is read again at the next run where only a desk's file changed", and ls19b, "a throw
+   in writeLanded is not memoised: the next run where only a desk's file changed reads the book again and lands it"; retired as ls18
+   was, absorbRig kept for them. */
+LEGS.ls19 = async () => {
+  /* a. The recovery copy does not open with this key: the book was not read, so the next look is read again. */
+  const a = await absorbRig("ls19a", { recovery: "a passphrase this key does not make" });
+  try {
+    const first = await a.look();
+    a.deskWrites();
+    const desk = await a.look();
+    check(first.absorbs === 1 && desk.saw >= 1 && desk.absorbs === 1,
+      "ls19a over a relay team's mirror, a recovery copy that did not open is read again at the next look where only a desk's file changed: "
+      + JSON.stringify({ absorbs: [first.absorbs, desk.absorbs], saw: desk.saw }));
+  } finally { a.sh.done(); }
+  /* b. The landing record cannot be written (a throw after the book was absorbed): once it can, the next look reads again. */
+  const b = await absorbRig("ls19b", { book: true });
+  try {
+    const landed = path.join(b.ud, "catalog-landed.json");
+    fs.writeFileSync(landed, JSON.stringify({ folders: 5 }) + "\n");
+    const first = await b.look();
+    const threw = b.sh.said.some((s) => /the lead's book could not be read/.test(s));
+    fs.writeFileSync(landed, JSON.stringify({ folders: {} }) + "\n");
+    b.deskWrites();
+    const desk = await b.look();
+    let kept = "";
+    try { kept = fs.readFileSync(landed, "utf8"); } catch { kept = ""; }
+    check(threw && first.absorbs === 1 && desk.saw >= 1 && desk.absorbs === 1 && kept.indexOf("desk-answer-1") >= 0,
+      "ls19b over a relay team's mirror, a throw in writeLanded after the book was absorbed is not memoised: the next look where only a desk's"
+      + " file changed reads the book again and lands it: " + JSON.stringify({ threw, absorbs: [first.absorbs, desk.absorbs], saw: desk.saw,
+        landed: kept.indexOf("desk-answer-1") >= 0 }));
+  } finally { b.sh.done(); }
+};
 
 
 /* What each route's body may hold, and nothing else. */
@@ -1039,10 +1141,12 @@ LEGS.ls21 = async () => {
     await wait(1600);
     const r1 = await sh.ask("studio:licence-check");
     const st1 = sh.state();
-    check(!fs.existsSync(file) && !fs.existsSync(aside) && r1 && !r1.error && r1.licence && r1.licence.status === "none" && r1.works === false
-      && !(st1.seatCerts && st1.seatCerts.studio) && st1.by === "signin" && st1.lead === sh.lead() && typeof st1.signinCode === "string",
-      "ls21b past the paid end, Check now takes the certificate away and the Studio stops, reading no licence, nothing set aside; the sign-in,"
-      + " its key and its seat's code stay (was: the file set aside as .ended): " + JSON.stringify([fs.existsSync(aside), r1 && (r1.error || [r1.licence.status, r1.works]), st1.by]));
+    /* Moved for the sign-in bug hunt's finding 3. Old: "...the Studio stops, reading no licence, nothing set aside" (status "none"); new: it
+       reads the licence as ended (status "paid-ended", the service's PAID_ENDED kept as signinEnded), so the door says so with Buy. */
+    check(!fs.existsSync(file) && !fs.existsSync(aside) && r1 && !r1.error && r1.licence && r1.licence.status === "paid-ended" && r1.works === false
+      && !(st1.seatCerts && st1.seatCerts.studio) && st1.by === "signin" && st1.lead === sh.lead() && typeof st1.signinCode === "string" && st1.signinEnded === true,
+      "ls21b past the paid end, Check now takes the certificate away and the Studio stops, reading the licence as ended (paid-ended), nothing set aside; the sign-in,"
+      + " its key and its seat's code stay (was: the file set aside as .ended; then: reading no licence): " + JSON.stringify([fs.existsSync(aside), r1 && (r1.error || [r1.licence.status, r1.works]), st1.by]));
     setPaid(Date.now() + 365 * DAY);
     await sh.ask("studio:licence-check");
     const r2 = await signedIn(sh, svc), g2 = grantFor(sh.grantFile());
@@ -1317,9 +1421,12 @@ LEGS.lsx2 = async () => {
     svc.db.raw.prepare("UPDATE licences SET paid_until = ? WHERE id = ?").run(Date.now() - 1000, id);
     const ended = await sh.ask("studio:licence-check");
     const stays = fs.existsSync(sh.licenceFile()) && fs.readFileSync(sh.licenceFile(), "utf8") === old && !fs.existsSync(sh.licenceFile() + Client.ENDED);
-    check(stays && ended && !ended.error && ended.works === false && ended.by === "signin" && ended.licence && ended.licence.status === "none",
+    /* Moved for the sign-in bug hunt's finding 3: the cover read "none" at the paid end; it reads "paid-ended", which the door says as an
+       ended licence with Buy or the portal (tests/studio-buy-path.mjs sbuy15). Old: "...which stops the Studio, its cover the door's stopped
+       state that offers the drafts as files and Check now (studio-door-words dw6)". */
+    check(stays && ended && !ended.error && ended.works === false && ended.by === "signin" && ended.licence && ended.licence.status === "paid-ended",
       "lsx2b a licence file already on disk is left in place, byte for byte, and set aside never, even at a paid end, which stops the Studio,"
-      + " its cover the door's stopped state that offers the drafts as files and Check now (studio-door-words dw6): "
+      + " its cover reading the licence as ended (paid-ended), the door's stopped state that offers the drafts as files and Check now (studio-door-words dw6): "
       + JSON.stringify(ended && (ended.error || [stays, ended.works, ended.licence && ended.licence.status])));
     svc.db.raw.prepare("UPDATE licences SET paid_until = ? WHERE id = ?").run(Date.now() + 365 * DAY, id);
     await signedIn(sh, svc);
@@ -1424,6 +1531,8 @@ const PLANTS = [
      The mark stays in shell/main.js; whether the line is still wanted is the lead engineer's. */
   { leg: "ls18", file: "shell/main.js", mark: "f8-absorb-memo", line: "" },
   { leg: "ls19", file: "shell/main.js", mark: "f8-absorb-opened", line: "    absorbMemo.set(path.resolve(folder), { rev, lead });" },
+  /* ls19b: the memo set before writeLanded, so a throw there is memoised and the next look reads nothing again. */
+  { leg: "ls19", file: "shell/main.js", mark: "f8-absorb-after-land", line: "    if (applied && applied.opened) absorbMemo.set(path.resolve(folder), { rev, lead }); if (applied && applied.ledger) writeLanded(folder, ledger);" },
   /* The paid end (piece S-0, ls21). */
   { leg: "ls1", file: "src/licence-client.mjs", mark: "keep-shown", line: "  ;" },
   { leg: "ls15", file: "shell/main.js", mark: "shown-trial-ended", line: "" },
