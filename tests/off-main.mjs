@@ -34,6 +34,7 @@ import { publishFull, json, PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs"
 import * as S from "../src/studio.mjs";
 import { reviewProposal } from "../src/review.mjs";
 import { openStudio } from "./shell-door.mjs";
+import { windowWall } from "./window-wall.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -59,6 +60,7 @@ async function fresh() {
 }
 
 async function main(argv) {
+  windowWall("tests/off-main.mjs"); /* the wall first: before any scratch, plant or licence */
   const keep = argv.indexOf("--keep") >= 0;
   clearScratch(SCRATCH);
   fs.mkdirSync(SCRATCH, { recursive: true });

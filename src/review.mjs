@@ -575,7 +575,7 @@ function baseOf(dir, proposal, origin, imported, F, Publish, D) {
     const home = path.join(dir, DECIDED);
     const decided = folderOf(home, false);
     const files = (decided ? decided.names : [])
-      .filter(n => /\.(ec|json|js)$/i.test(n) && !/\.lint\.json$/i.test(n));
+      .filter(n => /\.(ec|json)$/i.test(n) && !/\.lint\.json$/i.test(n));
     let best = null;
     files.forEach(n => {
       const at = path.join(home, n);

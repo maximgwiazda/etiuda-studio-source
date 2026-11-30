@@ -47,6 +47,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { openStudio } from "./shell-door.mjs";
+import { windowWall } from "./window-wall.mjs";
 import { source, region, spliced, OPEN, SHUT } from "../tools/bubble-css.mjs";
 import * as Engine from "../src/engine.mjs";
 import { newProject, addTag, addCard } from "../src/studio.mjs";
@@ -153,6 +154,7 @@ function tourStringsHeld(pack, unanswered) {
 /* COUNTS:END */
 
 async function main(argv) {
+  windowWall("tests/tour.mjs"); /* the wall first: before any scratch, plant or licence */
   const keep = argv.indexOf("--keep") >= 0;
   clearScratch(SCRATCH);
   const projects = path.join(SCRATCH, "projects");

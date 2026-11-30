@@ -21,6 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as S from "../src/studio.mjs";
 import { openStudio } from "./shell-door.mjs";
+import { windowWall } from "./window-wall.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { pressWhen, settleOn } from "./press.mjs";
 
@@ -55,6 +56,7 @@ async function openCatalog(page, dir) {
 }
 
 async function main(argv) {
+  windowWall("tests/tab-strip.mjs"); /* the wall first: before any scratch, plant or licence */
   clearScratch(SCRATCH);
   const projects = path.join(SCRATCH, "projects");
   fs.mkdirSync(projects, { recursive: true });

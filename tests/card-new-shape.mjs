@@ -193,6 +193,14 @@ async function main() {
     h.doc.absent = new Set([first ? "#newCardCat" : "#newCardCatName", "#newName", "#upName", "#newLang", "#newTag"]);
     return h;
   }
+  /* MOVED (board 1018, the windows keyed by entry). Was: New card took the one card window, so a card just made gave its window up.
+     Now a card made keeps its own window and New card opens beside it; every check here reads the new card's window as #edw-card,
+     so each New card starts with the made cards' windows closed, as Done would close them. */
+  const newCard = async (Pg) => {
+    const e = Pg.__get("edsHere")(), keys = Pg.__get("ceKeys")();
+    keys.filter((k) => e && e.win[k] && e.win[k].id).forEach((k) => Pg.__get("edCloseWin")(k, false));
+    await Pg.ACTS["card-new"]();
+  };
   const el = (attrs) => ({ getAttribute: (k) => (k in attrs ? attrs[k] : null) });
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const radios = (html) => Array.from(html.matchAll(/<span class="(?:on)?" role="radio" aria-checked="(true|false)" data-act="card-new-shape" data-v="(\w+)"/g),
@@ -210,7 +218,7 @@ async function main() {
 
   const h = page("en"), P = h.page;
   Object.assign(P.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", sel: null, err: null });
-  await P.ACTS["card-new"]();
+  await newCard(P);
   const c0 = h.node("#edw-card").innerHTML;
   check(radios(c0).join() === "plain*,alts,steps" && /role="radiogroup" aria-label="Replies"/.test(c0)
         && /data-v="plain"[^>]*>One reply</.test(c0) && /data-v="alts"[^>]*>Alternatives</.test(c0) && /data-v="steps"[^>]*>Steps</.test(c0)
@@ -256,7 +264,7 @@ async function main() {
   calls.length = 0;
   await P.ACTS["do-card-new"]();
   const asked = calls.slice(), madeId = P.S.sel, madeCard = madeId ? cardOnDisk(dir, madeId) : null;
-  await P.ACTS["card-new"]();
+  await newCard(P);
   h.node("#newCard").value = "Widuma made plain"; h.node("#newCardCat").value = shelf; h.node("#newCardBody").value = "Plain.";
   calls.length = 0;
   await P.ACTS["do-card-new"]();
@@ -265,7 +273,7 @@ async function main() {
   const bareMade = await S.newProject(root, "Pusty", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
   const hf = page("en", { first: true }), PF = hf.page;
   Object.assign(PF.S, { open: await wire(S.openProject(bareMade.dir)), screen: "project", section: "cards", lang: "en", sel: null, err: null });
-  await PF.ACTS["card-new"]();
+  await newCard(PF);
   const f0 = hf.node("#edw-card").innerHTML;
   await PF.ACTS["card-new-shape"](el({ "data-v": "steps" }));
   hf.node("#newCard").value = "Widuma first"; hf.node("#newCardCatName").value = "Widuma shelf"; hf.node("#newCardBody").value = "Raz.";
@@ -275,7 +283,7 @@ async function main() {
   const firstShelf = (firstDraft.tags || []).find((t) => t.kind === "shelf");
   const firstCard = PF.S.sel ? cardOnDisk(bareMade.dir, PF.S.sel) : null;
   /* Alternatives from the press. The Steps press above does not ask for it, and neither does the first card's. */
-  await P.ACTS["card-new"]();
+  await newCard(P);
   await P.ACTS["card-new-shape"](el({ "data-v": "alts" }));
   h.node("#newCard").value = "Widuma alts"; h.node("#newCardCat").value = shelf; h.node("#newCardBody").value = "Sarnesk kelbun.";
   calls.length = 0;
@@ -285,7 +293,7 @@ async function main() {
   const bareAlts = await S.newProject(root, "Nexan", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
   const ha = page("en", { first: true }), PA = ha.page;
   Object.assign(PA.S, { open: await wire(S.openProject(bareAlts.dir)), screen: "project", section: "cards", lang: "en", sel: null, err: null });
-  await PA.ACTS["card-new"]();
+  await newCard(PA);
   await PA.ACTS["card-new-shape"](el({ "data-v": "alts" }));
   ha.node("#newCard").value = "Widuma nexan"; ha.node("#newCardCatName").value = "Nexan shelf"; ha.node("#newCardBody").value = "Sarnesk raz.";
   calls.length = 0;
@@ -315,13 +323,13 @@ async function main() {
 
   /* ns14: Steps, then Alternatives, each with a body of only spaces. The press still names the shape; the card is that shape and has no body,
      which is what addCard writes when the text trims to nothing (ns4 asks the verb; this asks the press). */
-  await P.ACTS["card-new"]();
+  await newCard(P);
   await P.ACTS["card-new-shape"](el({ "data-v": "steps" }));
   h.node("#newCard").value = "Widuma spaces"; h.node("#newCardCat").value = shelf; h.node("#newCardBody").value = "  ";
   calls.length = 0;
   await P.ACTS["do-card-new"]();
   const askedSpaces = calls.slice(), spacesCard = P.S.sel ? cardOnDisk(dir, P.S.sel) : null;
-  await P.ACTS["card-new"]();
+  await newCard(P);
   await P.ACTS["card-new-shape"](el({ "data-v": "alts" }));
   h.node("#newCard").value = "Widuma spaces alts"; h.node("#newCardCat").value = shelf; h.node("#newCardBody").value = "  ";
   calls.length = 0;
@@ -339,7 +347,7 @@ async function main() {
 
   /* ns15: a card created as Steps or Alternatives opens with a second empty reply focused; One reply holds one */
   P.__set("CV2", await import("data:text/javascript;base64," + Buffer.from(CV2src).toString("base64")));
-  await P.ACTS["card-new"]();
+  await newCard(P);
   await P.ACTS["card-new-shape"](el({ "data-v": "steps" }));
   h.node("#newCard").value = "Widuma steps two"; h.node("#newCardCat").value = shelf; h.node("#newCardBody").value = "Krok pierwszy.";
   await P.ACTS["do-card-new"]();
@@ -360,7 +368,7 @@ async function main() {
   const stDiskAfter = cardOnDisk(dir, stId);
   const stErrAfter = await errorsOf(stId);
 
-  await P.ACTS["card-new"]();
+  await newCard(P);
   await P.ACTS["card-new-shape"](el({ "data-v": "alts" }));
   h.node("#newCard").value = "Widuma alts two"; h.node("#newCardCat").value = shelf; h.node("#newCardBody").value = "Wariant pierwszy.";
   await P.ACTS["do-card-new"]();
@@ -369,7 +377,7 @@ async function main() {
   const alDiskBefore = cardOnDisk(dir, alId);
   const alErrBefore = await errorsOf(alId);
 
-  await P.ACTS["card-new"]();
+  await newCard(P);
   await P.ACTS["card-new-shape"](el({ "data-v": "plain" }));
   h.node("#newCard").value = "Widuma plain one"; h.node("#newCardCat").value = shelf; h.node("#newCardBody").value = "Tylko jedna odpowiedz.";
   await P.ACTS["do-card-new"]();
@@ -386,10 +394,10 @@ async function main() {
     + JSON.stringify([stRp && stRp.blocks, stFocus, alRp && alRp.blocks, alFocus, plRp && plRp.blocks]));
 
   /* ns9: the cover opens at One reply whatever was chosen last */
-  await P.ACTS["card-new"]();
+  await newCard(P);
   await P.ACTS["card-new-shape"](el({ "data-v": "alts" }));
   await P.ACTS["ce-cancel"]();   /* the cover left (moved, board 1018 H: was P.S.cover = null) */
-  await P.ACTS["card-new"]();
+  await newCard(P);
   const c4 = h.node("#edw-card").innerHTML;
   check(radios(c4).join() === "plain*,alts,steps" && label(c4) === "Text" && shapeLine(c4) === null,
     "ns9 the cover opens at One reply again after Alternatives was chosen and the cover left: " + JSON.stringify(radios(c4)));
@@ -397,7 +405,7 @@ async function main() {
   /* ns10: in Polish */
   const hp = page("pl"), PP = hp.page;
   Object.assign(PP.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", sel: null, err: null });
-  await PP.ACTS["card-new"]();
+  await newCard(PP);
   const p0 = hp.node("#edw-card").innerHTML;
   await PP.ACTS["card-new-shape"](el({ "data-v": "steps" }));
   const p1 = hp.node("#edw-card").innerHTML;
@@ -437,14 +445,14 @@ async function main() {
   PT.S.projects = S.listProjects(root).projects;
   const toTab = async (d) => { await PT.ACTS["to-project"](el({ "data-act": "to-project", "data-dir": d })); await sleep(40); };
   await toTab(dir);
-  await PT.ACTS["card-new"]();
+  await newCard(PT);
   ht.node("#newCard").value = "Widuma away"; ht.node("#newCardCat").value = shelf; ht.node("#newCardBody").value = "Najpierw to.\n\nPotem to.";
   await PT.ACTS["card-new-shape"](el({ "data-v": "steps" }));
   await toTab(plMade.dir);
   /* MOVED (board 1018, piece H): away, the tab shows no card window. Was: no cover and an empty #dlg. */
   const away = { on: path.basename(PT.S.open.dir), cover: PT.__get("ceNew")() ? "card" : null, painted: ht.node("#eds").hidden ? "" : "shown" };
   /* the other tab has a New card cover of its own, at Alternatives, so the shape coming back is the tab's and not the last chosen */
-  await PT.ACTS["card-new"]();
+  await newCard(PT);
   ht.node("#newCard").value = "Widuma tam"; ht.node("#newCardCat").value = plShelf; ht.node("#newCardBody").value = "Tak.";
   await PT.ACTS["card-new-shape"](el({ "data-v": "alts" }));
   await toTab(dir);

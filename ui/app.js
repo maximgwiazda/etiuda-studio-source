@@ -3313,15 +3313,18 @@
     if (!rows.length) { tell(T("Every finding is answered.")); return; }
     const at = rows.findIndex((r) => r.card === S.sel), r = rows[(at + 1) % rows.length], idx = (at + 1) % rows.length;
     const lang0 = segOn("#chrome .seg.langs");
+    /* the window of the card in hand walks to the next finding's card, as Prev and Next step it (ceInto's into) */
+    const was = ceKeyOf(S.sel);
     S.section = "cards"; S.find = null; S.err = null; S.sel = r.card; S.mgDone = null;
     if (shown().indexOf(r.lang) < 0 && langs().indexOf(r.lang) >= 0) S.lang = r.lang;
-    const cw = ceWin();
+    if (was && EDS) ceInto(r.card, was);
+    const cw = ceWinOf(r.card);
     if (cw && cw.id && langs().indexOf(r.lang) >= 0) cw.lang = r.lang;
     paint();
     segSlide("#chrome .seg.langs", lang0);
     const row = document.querySelector('#main tr.pick[data-id="' + CSS.escape(r.card) + '"]');
     if (row && row.scrollIntoView) row.scrollIntoView({ block: "center", behavior: still() ? "auto" : "smooth" });
-    glideAnim($("#cardEditor"), [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], 200);
+    glideAnim(ceQ("#cardEditor"), [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], 200);
     mgSettle(true);
     const c = cardById(r.card);
     tell(T("Finding {AT} of {ALL}: “{TITLE}”, {CODE} text.", { AT: idx + 1, ALL: rows.length,
@@ -3426,11 +3429,11 @@
   /** One part of the open editor put back in place, never the whole of it (a rebuilt field loses its caret), with
    *  focus returned to what `keep` finds in the new part when focus was inside the old one. */
   function edPart(id, html, keep) {
-    const was = $("#" + id);
+    const was = ceQ("#" + id);
     if (!was) return;
     const had = keep && was.contains && was.contains(document.activeElement);
     was.outerHTML = html;
-    if (had) { const el = document.querySelector("#" + id + " " + keep); if (el) el.focus({ preventScroll: true }); }
+    if (had) { const el = ceQ("#" + id + " " + keep); if (el) el.focus({ preventScroll: true }); }
     ceFoldsSay();
   }
   const nextPaint = (c, keep) => { onScreen("cards"); if (S.sel === c.id) edPart("cardNext", nextHtml(c), keep); };
@@ -3526,7 +3529,7 @@
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       S.intentPick.at = Math.max(0, Math.min(n - 1, S.intentPick.at + (e.key === "ArrowDown" ? 1 : -1)));
-      const box = $("#intentFound");
+      const box = ceQ("#intentFound");
       if (box) {
         box.innerHTML = intentFoundHtml(c);
         const on = box.querySelector(".ci-hit.on");
@@ -3605,7 +3608,7 @@
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         S.nextPick.at = Math.max(0, Math.min(n - 1, S.nextPick.at + (e.key === "ArrowDown" ? 1 : -1)));
-        const box = $("#nextFound"); if (box) box.innerHTML = nextFoundHtml(c);
+        const box = ceQ("#nextFound"); if (box) box.innerHTML = nextFoundHtml(c);
         return "walk";
       }
       if (e.key === "Enter") {
@@ -4521,12 +4524,17 @@
   }
   const shaped = (c) => !!c && (c.bodyShape === "steps" || c.bodyShape === "alts");
   /** The card's replies as the desks read them: per language, the body cut at each marker line, each reply's label and text. */
+  const rpAside = new Map();
   function repliesOf(c) {
     const R = cv2Ready();
     if (!R || !c) return null;
     /* KEPT WHILE IT IS THE NEWER: until its save has gone and come back, it holds what was typed; after, the body read
        afresh, which is how a change from elsewhere (the undo bar, a merge) reaches the block. */
     if (S.rp && S.rp.id === c.id && (S.rp.from === c.body || (pending && pending.id === c.id) || S.saving)) return S.rp;
+    /* TWO CARD WINDOWS EACH KEEP THEIR CARD'S BLOCK: the one put aside is taken back while it is still the newer, as above. */
+    if (S.rp && S.rp.id !== c.id) rpAside.set(S.rp.id, S.rp);
+    const aside = rpAside.get(c.id);
+    if (aside && (aside.from === c.body || (pending && pending.id === c.id) || S.saving)) { S.rp = aside; return aside; }
     const isMark = (t) => !!t && !R.v2Mark(t + "\nx", "\u0001").startsWith("\u0001");
     const langs = Object.keys(c.body || {}), per = {};
     let n = 1;
@@ -4604,13 +4612,13 @@
    *  A field being typed into keeps its caret: the box built in its place does not know it, so the next key of a word, or
    *  the variable chosen for a { just typed, would land wherever the new box starts its caret (E3). */
   function repliesPaint(c, focus) {
-    const was = $("#cardEditor"), old = focus ? document.querySelector(focus) : null;
+    const was = ceQ("#cardEditor", c.id), old = focus ? ceQ(focus, c.id) : null;
     const caret = old && old === document.activeElement && typeof old.selectionStart === "number"
       ? [old.selectionStart, old.selectionEnd] : null;
     const keep = focus ? null : edFocusHeld();
     if (was && S.sel === c.id) { was.outerHTML = editorHtml(c); }
     if (focus) {
-      const f = document.querySelector(focus);
+      const f = ceQ(focus, c.id);
       if (f) { f.focus({ preventScroll: true }); if (caret && f.setSelectionRange) f.setSelectionRange(caret[0], caret[1]); }
     } else if (keep) {
       edFocusRestore(keep);
@@ -4687,7 +4695,7 @@
   }
   /** The bubbles brought up to the words in the open card's window, in place. */
   function deskPaint(c) {
-    const w = ceWin(), was = w && w.id === c.id ? $("#cardDesk") : null;
+    const was = ceWinOf(c.id) ? ceQ("#cardDesk", c.id) : null;
     if (!was) return;
     onScreen("cards");
     was.outerHTML = deskHtml(c);
@@ -4709,7 +4717,7 @@
   }
   /** The Checks fold brought up to the lint in the open card's window, in place, and the folds' heads said again. */
   function checksPaint() {
-    const w = ceWin(), c = w && w.id ? cardById(w.id) : null, was = c ? $("#cardChecks") : null;
+    const w = ceWin(), c = w && w.id ? cardById(w.id) : null, was = c ? ceQ("#cardChecks", c.id) : null;
     if (!was) return;
     onScreen("cards");
     was.outerHTML = checksHtml(c);
@@ -4720,6 +4728,12 @@
    *  sheet's order. Built outside a window (a leg reading it whole) it draws the toolbar's languages and no tabs. */
   function editorHtml(c) {
     if (!c) return "";
+    const own = ceWinOf(c.id), was = ceDrawing;
+    if (!own) return editorHtmlIn(c);
+    ceDrawing = own;
+    try { return editorHtmlIn(c); } finally { ceDrawing = was; }
+  }
+  function editorHtmlIn(c) {
     const ls = ceLangs(), w = ceWin(), cw = w && w.id === c.id ? w : null;
     /* A MODEL'S DRAFT FOR AN EMPTY LANGUAGE FILLS THAT LANGUAGE'S FIELDS, marked, until Accept (board 992, stage 4): it is not
        the card's text, so its fields are not the card's own and nothing typed in them is saved to the card. Where none waits,
@@ -4798,10 +4812,11 @@
    * The card editor is the third of the editors' windows (the host below), never a pane beside the table: the table and the
    * shelves keep the work area's whole width, and a card picked opens its window over them, or brings it forward.
    *
-   * ONE CARD WINDOW, as the stack opens one editor per kind. Its state is S.eds.win.card, {kind: "card", id, lang, folds,
-   * staged}: id is the card it shows, null in new mode. S.sel stays what it has always been, the card in hand, which every act
-   * of the editor reads: the window in hand sets it (edBind), the window closing clears it (edCloseKind), and a card chosen on
-   * the cards screen by any door (a row, a tile, a Jump, the map's Open in the editor) opens its window (ceSync).
+   * A WINDOW PER CARD, as the stack opens one per entry (the host's ED_SHOWN). Its state is S.eds.win[key], {kind: "card", id, lang,
+   * folds, staged}: id is the card it shows, null in new mode, of which there is one. S.sel stays what it has always been, the
+   * card in hand, which every act of the editor reads: the window in hand sets it (edBind), a press or a key inside a window
+   * sets it to that window's card (ceRebind), the window closing clears it (edCloseWin), and a card chosen on the cards screen by
+   * any door (a row, a tile, a Jump, the map's Open in the editor) opens its own window, or brings it forward (ceSync).
    *
    * THE BODY IS editorHtml, in the sheet's order; the head is the host's, with the card's title and its marks; the foot carries
    * Delete, Duplicate and Retire, the save line, and Done. The window is drawn again where the pane was (every paint of the
@@ -4813,12 +4828,47 @@
    *
    * NOTHING ASSUMES TWO LANGUAGES: the tabs are winLangTabs, the one rule of the three windows; the toolbar's language is where
    * a window opens, and after that the window's own. */
-  /** The card window of the project on screen, or null; ceNew is the one in new mode. */
-  function ceWin() {
+  /* The window editorHtml is drawing for (its card's own), and the card in hand the last ceSync saw. */
+  let ceDrawing = null, ceSelWas = null;
+  /** The card windows of the project on screen, by key, in the order opened. */
+  function ceKeys() {
     const e = edsHere();
-    return e && e.win && e.win.card ? e.win.card : null;
+    return e ? e.st.wins.filter((r) => r.kind === "card" && e.win[r.key]).sort((a, b) => a.seq - b.seq).map((r) => r.key) : [];
   }
-  const ceNew = () => { const w = ceWin(); return w && !w.id ? w : null; };
+  /** The key of the window that shows a saved card, or null; ceNewKey is the new card's. */
+  const ceKeyOf = (id) => (id ? edKeyOf("card", id) : null);
+  const ceNewKey = () => edKeyOf("card", null);
+  function ceWinOf(id) {
+    const k = ceKeyOf(id);
+    return k ? edsHere().win[k] : null;
+  }
+  /** The card window acted on: the one being drawn, else the one in hand, else the card in hand's, else the last used; ceNew is
+   *  the one in new mode. */
+  function ceWin() {
+    if (ceDrawing) return ceDrawing;
+    const e = edsHere();
+    if (!e || !e.win) return null;
+    const a = e.st.active;
+    if (a && a.kind === "card" && e.win[a.key]) return e.win[a.key];
+    const k = ceKeyOf(S.sel);
+    if (k) return e.win[k];
+    const r = e.st.hist.filter((x) => x.kind === "card" && e.win[x.key]).pop();
+    return r ? e.win[r.key] : null;
+  }
+  const ceNew = () => { const k = ceNewKey(); return k ? edsHere().win[k] : null; };
+  /** The card window a press came from (its element), else the one acted on. */
+  function ceWinFrom(el) {
+    const e = edsHere(), box = el && el.closest ? el.closest(".edw") : null;
+    const k = box && box.getAttribute ? box.getAttribute("data-wk") : null;
+    return e && k && e.win[k] && edKindOf(k) === "card" ? e.win[k] : ceWin();
+  }
+  /** A part of the card editor in the window that shows card `id` (the card in hand where none is named). Every card window draws
+   *  the same ids: the first window's part is the document's first (#edw-card stands first in #eds), another's is found under it.
+   *  Off the cards screen the parts are the document's, where the Paths panel draws them before #eds. */
+  function ceQ(sel, id) {
+    const k = S.section === "cards" ? ceKeyOf(id === undefined ? S.sel : id) : null;
+    return k && k !== "card" ? $("#edw-" + k + " " + sel) : $(sel);
+  }
   /* The new card's fields, by id: what new mode stages, draws back and reads at Create. */
   const CE_NEW = ["newCard", "newCardCat", "newCardCatName", "newCardBody"];
   /** The new card's fields as they stand, staged: a tab left keeps them (placeOf), as a cover's typing was kept. */
@@ -4872,35 +4922,39 @@
   }
   /** The folds' heads said again in place after a part of the editor changed (an intent added, a category picked). */
   function ceFoldsSay() {
-    const w = ceWin(), c = w && w.id ? cardById(w.id) : null;
-    if (!c || !document.querySelectorAll) return;
-    Array.prototype.forEach.call(document.querySelectorAll("#edw-card [data-fold-v]"), (el) => {
-      const html = ceFoldSaid(c, el.getAttribute("data-fold-v"));
-      if (el.innerHTML !== html) el.innerHTML = html;
+    const e = edsHere();
+    if (!e || !document.querySelectorAll) return;
+    ceKeys().forEach((k) => {
+      const c = e.win[k].id ? cardById(e.win[k].id) : null;
+      if (c) Array.prototype.forEach.call(document.querySelectorAll("#edw-" + k + " [data-fold-v]"), (el) => {
+        const html = ceFoldSaid(c, el.getAttribute("data-fold-v"));
+        if (el.innerHTML !== html) el.innerHTML = html;
+      });
     });
   }
-  /** One fold opened, the window drawn again with it open (a Jump to a field it holds). */
-  function ceFoldOpen(key) {
-    const w = ceWin();
+  /** One fold opened in the window of card `id` (the one acted on where none is named), drawn again with it open (a Jump to a field
+   *  it holds). */
+  function ceFoldOpen(key, id) {
+    const w = id ? ceWinOf(id) : ceWin();
     if (!w || !w.id || !key) return;
     if (!w.folds) w.folds = {};
     if (w.folds[key]) return;
     w.folds[key] = true; /* plant:ckw-fold */
-    edDraw("card", true);
+    edDraw(edKeyOfWin(edsHere(), w), true);
   }
   /** The save line under the card: the card's own queue, as the intent and category windows say theirs. */
   function ceSaveWord() {
     return S.diskErr ? T("Not saved yet; Studio tries again") : pending || S.saving ? T("Saving") : T("Saved to the draft");
   }
-  /** The window's head, body and foot: edit mode, or new mode (ceNewParts). */
-  function ceHtml(w) {
+  /** The window's head, body and foot: edit mode, or new mode (ceNewParts); `key` is the window's own. */
+  function ceHtml(w, key) {
     const c = w.id ? cardById(w.id) : null;
     if (w.id && !c) return null;
     onScreen(c ? "cards" : "card");
     let nav = "", body, foot;
     if (c) {
       const list = visibleCards().map((x) => x.id), at = list.indexOf(c.id);
-      const step = (d, icon, word) => '<button type="button" class="edw-b" data-act="ed-step" data-k="card" data-d="' + d + '"'
+      const step = (d, icon, word) => '<button type="button" class="edw-b" data-act="ed-step" data-k="' + key + '" data-d="' + d + '"'
         + (at < 0 || !list[at + d] ? " disabled" : "") + ' title="' + esc(word) + '" aria-label="' + esc(word) + '">' + I(icon) + "</button>";
       nav = step(-1, "chevron-up", T("Previous card")) + step(1, "chevron-down", T("Next card"));
       const said = S.err ? '<div class="kv"><span class="n" data-err>' + esc(errText()) + "</span></div>" : "";
@@ -4912,54 +4966,50 @@
       body = p.body; foot = p.foot;
     }
     return '<div class="edw-head"><span class="edw-i">' + I("card") + "</span>"
-      + '<h2 class="edw-t" id="edwT-card">' + esc(c ? T("Edit card") : T("New card")) + "</h2>"
+      + '<h2 class="edw-t" id="edwT-' + key + '">' + esc(c ? T("Edit card") : T("New card")) + "</h2>"
       + '<span class="edw-name ce-name">' + (c ? edHead(c) : "") + "</span>"
       + '<span class="edw-dot" title="' + esc(T("Not created yet")) + '"></span>'
       + '<span class="edw-ch">' + esc(T("Changed ##card")) + "</span>"
       + '<span class="edw-sp"></span>' + nav
-      + '<button type="button" class="edw-b" data-act="ed-min" data-k="card" title="' + esc(T("Minimise this editor"))
+      + '<button type="button" class="edw-b" data-act="ed-min" data-k="' + key + '" title="' + esc(T("Minimise this editor"))
       + '" aria-label="' + esc(T("Minimise this editor")) + '"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'
       + '<path d="M5 10h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>'
-      + '<button type="button" class="edw-b" data-act="ed-x" data-k="card" title="' + esc(T("Close this screen"))
+      + '<button type="button" class="edw-b" data-act="ed-x" data-k="' + key + '" title="' + esc(T("Close this screen"))
       + '" aria-label="' + esc(T("Close this screen")) + '">' + I("close") + "</button></div>"
       + '<div class="body ce-body">' + body + '</div><div class="foot">' + foot + "</div>";
   }
-  /** The window opened, or taken over, for a saved card, and put in hand; nothing painted (the caller paints). A new card's
-   *  typing in the window it takes over is kept for Undo, as the intent and category windows keep theirs. */
-  function ceInto(id) {
+  /** A saved card's own window opened, or brought forward, and put in hand; nothing painted (the caller paints). `into`, a
+   *  window that steps (Prev and Next, the next finding), takes the card in its place where no window shows it yet. A window in new
+   *  mode is never taken: the new card stays where it stands, its typing in it (edSlot). The key, or "" where there is no card. */
+  function ceInto(id, into) {
     const e = edsMake();
-    if (!e || !cardById(id)) return false;
-    const was = e.win.card;
-    /* AN INTERIM RULE, until the windows are keyed by entry (then the pick goes through and the new card stays beside it or
-       minimised): while a new card holds typing not yet created, no other card takes the card window. The new card's window comes
-       forward and says why, as a tab's close does, and nothing typed goes to an Undo that lapses. */
-    if (was && !was.id && edStaged(was)) { /* plant:ckw-held */
-      S.sel = null;
-      if (e.st.show) EDS.endShow(e.st);
-      EDS.bringUp(e.st, "card");
-      S.err = T("Create or cancel the new card first; its typing is kept here");
-      return false;
-    }
+    if (!e || !cardById(id)) return "";
     if (!e.st.wins.length || e.st.rest) edKeepDeskFocus();
-    if (!(was && was.id === id)) { /* plant:ckw-one */
-      e.win.card = ceOpenState(id, was ? was.lang : null);
-      edDrawn.card = null;
+    let k = ceKeyOf(id);
+    if (!k) { /* plant:ckw-one */
+      k = into && e.win[into] && e.win[into].id ? into : edSlot("card"); /* plant:ckw-held */
+      const was = e.win[k];
+      e.win[k] = ceOpenState(id, was ? was.lang : null);
+      edDrawn[k] = null;
     }
-    EDS.open(e.st, "card", id); /* plant:ckw-pick */
+    const way = edWayIn();
+    if (way) e.win[k].wayIn = way;
+    EDS.open(e.st, k, id); /* plant:ckw-pick */
     S.sel = id;
-    return true;
+    return k;
   }
-  /** The window follows S.sel on the cards screen, whichever door set it: a card chosen opens its window, none chosen closes
-   *  it, and a card gone from the draft takes its window with it. True where a window was opened. */
+  /** The windows follow S.sel on the cards screen, whichever door set it: a card chosen opens its own window, the card in hand let
+   *  go by a door outside the windows closes that card's, and a card gone from the draft takes its window with it. The key of a
+   *  window opened, else "". */
   function ceSync() {
-    if (!EDS || S.screen !== "project" || !S.open || S.wiz) return false;
-    const w = ceWin();
-    if (w && w.id && !cardById(w.id)) edCloseKind("card", false); /* plant:ckw-gone */
-    if (S.section !== "cards" || S.find) return false;
-    const now = ceWin(), sel = S.sel && cardById(S.sel) ? S.sel : null;
-    if (sel && !(now && now.id === sel)) { ceInto(sel); edBind(); return true; }
-    if (!S.sel && now && now.id) edCloseKind("card", false);
-    return false;
+    if (!EDS || S.screen !== "project" || !S.open || S.wiz) return "";
+    ceKeys().forEach((k) => { const w = edsHere().win[k]; if (w.id && !cardById(w.id)) edCloseWin(k, false); }); /* plant:ckw-gone */
+    if (S.section !== "cards" || S.find) return "";
+    const sel = S.sel && cardById(S.sel) ? S.sel : null, was = ceSelWas;
+    ceSelWas = S.sel;
+    if (sel && !ceKeyOf(sel)) { const k = ceInto(sel); ceSelWas = S.sel; edBind(); return k; }
+    if (!S.sel && was && ceKeyOf(was)) edCloseWin(ceKeyOf(was), false);
+    return "";
   }
   /** Whether a part of the card's window has an Escape of its own now, which the host leaves to it. */
   function ceOwnEscape() {
@@ -4973,42 +5023,49 @@
      screens set too (the Paths map sets it on every paint): before any handler hears a press, a key or a field inside the card's
      window, the card in hand is the window's own. */
   function ceRebind(ev) {
-    const t = ev && ev.target, w = ceWin();
-    if (!w || !w.id || !t || !t.closest || !t.closest("#edw-card")) return;
+    const t = ev && ev.target, e = edsHere();
+    if (!e || !t || !t.closest) return;
+    const k = ceKeys().filter((x) => t.closest("#edw-" + x))[0], w = k ? e.win[k] : null; /* plant:zk-rebind */
+    if (!w || !w.id) return;
     if (S.sel !== w.id) S.sel = w.id; /* plant:ckw-rebind */
   }
   ["pointerdown", "click", "keydown", "input", "change", "focusin"].forEach((type) => document.addEventListener(type, ceRebind, true));
-  /** Where the pane was rebuilt (a paint of the cards screen), the card window is drawn again, on ITS OWN card: S.sel may name another
-   *  (the Paths map and a Jump leave it there), and a paint for that card left this window showing the customer before Another
-   *  customer. `c` is the card the paint was for and no longer decides which window is drawn. */
+  /** Where the pane was rebuilt (a paint of the cards screen), EVERY card window that stands drawn is drawn again, each on ITS OWN
+   *  card: S.sel may name another (the Paths map and a Jump leave it there), and a paint for that card left the others showing the
+   *  customer before Another customer. `c` is the card the paint was for and no longer decides which windows are drawn. */
   function ceRepaint(c) {
-    const w = ceWin();
-    const own = w && w.id ? cardById(w.id) : null; /* plant:cwd-own-card */
-    if (own && edDrawn.card) edDraw("card", true);
+    const e = edsHere();
+    const ks = e && e.win ? Object.keys(e.win).filter((k) => edKindOf(k) === "card") : []; /* plant:cwd-own-card */
+    ks.forEach((k) => { if (edDrawn[k]) edDraw(k, true); });
   }
   /** A new card made: the window becomes that card's own, in hand. */
   function ceBecome(w, id) {
     w.id = id; w.staged = null; w.folds = {};
     edRekey(w);
     S.sel = id;
-    edDrawn.card = null;
+    const k = edKeyOfWin(edsHere(), w);
+    if (k) edDrawn[k] = null;
     edBind();
   }
-  /** The save line and the head's title said in place while typing, never redrawing a field under the hand. */
+  /** The save line and the head's title of every card window said in place while typing, never redrawing a field under the hand. */
   function ceSaidInPlace() {
-    const w = ceWin(), c = w && w.id ? cardById(w.id) : null;
-    if (!c || !document.querySelector) return;
-    const s = document.querySelector("#edw-card .tw-saved"), n = document.querySelector("#edw-card .ce-name");
-    if (s) s.textContent = ceSaveWord();
-    if (n && n.innerHTML !== edHead(c)) n.innerHTML = edHead(c);
+    const e = edsHere();
+    if (!e || !document.querySelector) return;
+    ceKeys().forEach((k) => {
+      const c = e.win[k].id ? cardById(e.win[k].id) : null;
+      if (!c) return;
+      const s = document.querySelector("#edw-" + k + " .tw-saved"), n = document.querySelector("#edw-" + k + " .ce-name");
+      if (s) s.textContent = ceSaveWord();
+      if (n && n.innerHTML !== edHead(c)) n.innerHTML = edHead(c);
+    });
   }
   /** New card: the window in new mode, the one already open coming forward as it was; `draftId`, a situation's draft shown in
-   *  it. The card in hand is let go, so the window does not go back to it (ceSync). */
+   *  it. The card in hand is let go, and the window it stands in stays where it is. */
   function ceNewOpen(draftId) {
     const e = edsMake();
     if (!e) return;
-    const was = e.win.card, w = was && !was.id ? was : ceNewState();
-    S.sel = null; S.err = null; S.aiShow = draftId || null;
+    const w = ceNew() || ceNewState();
+    S.sel = null; ceSelWas = null; S.err = null; S.aiShow = draftId || null;
     edOpenTag(w);
   }
 
@@ -5038,10 +5095,11 @@
   /** The open card's editor, the New card cover or the queue, whichever shows the jobs now; the editor only where its card is
    *  still the one on screen, built whole as repliesPaint builds it. */
   function aiRepaint() {
-    if (ceNew()) { edDraw("card", true); return; }
+    const nk = ceNewKey();
+    if (nk) { edDraw(nk, true); if (!ceKeyOf(S.sel)) return; }
     if (S.screen !== "project") return;
     if (S.section === "proposals" && S.rv && !S.rv.open) { paintMain(); return; }
-    const c = S.sel ? cardById(S.sel) : null, was = $("#cardEditor");
+    const c = S.sel ? cardById(S.sel) : null, was = ceQ("#cardEditor");
     if (!c || !was) return;
     const keep = edFocusHeld();
     was.outerHTML = editorHtml(c);
@@ -5364,13 +5422,13 @@
     onScreen("cards");
     const c = S.sel ? cardById(S.sel) : null;
     if (!c || S.section !== "cards") return;
-    const was = $("#cardHist"), html = histHtml(c);
+    const was = ceQ("#cardHist"), html = histHtml(c);
     if (was) was.outerHTML = html;
-    else if (html) { const box = $("#cardHistBox"); if (box) box.innerHTML = html; }
+    else if (html) { const box = ceQ("#cardHistBox"); if (box) box.innerHTML = html; }
     /* the History fold stands only where there is a history (editorHtml) */
-    const fold = document.querySelector('#edw-card [data-fold="history"]');
+    const fold = document.querySelector("#edw-" + (ceKeyOf(c.id) || "card") + ' [data-fold="history"]');
     if (fold) fold.hidden = !html;
-    const box = $("#retiredBox");
+    const box = ceQ("#retiredBox");
     if (box) box.outerHTML = retBox(c);
   }
 
@@ -5498,11 +5556,12 @@
     document.querySelectorAll("#shv .tile.sel").forEach((x) => x.classList.remove("sel"));
     const tile = document.querySelector('#shv .tile[data-id="' + CSS.escape(id) + '"]');
     if (tile) tile.classList.add("sel");
-    ceInto(id);
+    const k = ceInto(id);
+    ceSelWas = S.sel;
     edBind();
     paintEds();
     paintDiscs();
-    edFocus("card");
+    edFocus(k || "card");
     histFor(id);
     requestAnimationFrame(() => mgSettle(false));
     return true;
@@ -5517,7 +5576,7 @@
 
   /** The focused control in the card editor before a paint replaces it, with its caret. */
   function edFocusHeld() {
-    const a = document.activeElement, ed = $("#cardEditor");
+    const a = document.activeElement, ed = ceQ("#cardEditor");
     if (!a || a === document.body || !ed || !ed.contains(a)) return null;
     const f = a.getAttribute ? a.getAttribute("data-f") : null;
     const l = a.getAttribute ? a.getAttribute("data-l") : null;
@@ -5534,11 +5593,11 @@
     else if (act) sel = '[data-act="' + escCss(act) + '"]' + (id ? '[data-id="' + escCss(id) + '"]' : "") + (v ? '[data-v="' + escCss(v) + '"]' : "");
     else if (a.id) sel = "#" + escCss(a.id);
     const caret = typeof a.selectionStart === "number" ? [a.selectionStart, a.selectionEnd] : null;
-    return sel ? { sel, caret } : null;
+    return sel ? { sel, caret, id: S.sel } : null;
   }
   function edFocusRestore(held) {
     if (!held) return;
-    const ed = $("#cardEditor"), el = ed ? ed.querySelector(held.sel) : null;
+    const ed = ceQ("#cardEditor", held.id), el = ed ? ed.querySelector(held.sel) : null;
     if (el && el.focus) {
       el.focus({ preventScroll: true });
       if (held.caret && el.setSelectionRange) el.setSelectionRange(held.caret[0], held.caret[1]);
@@ -6435,8 +6494,10 @@
     const offered = (S.open && S.open.offered) || { icons: [], hues: [], drawn: {} };
     const hint = (f, l) => ((TAG_HINT[f] || {})[l] || "");
     /* The intent and the category windows can stand side by side, so an id is the window's own: a category's name is tw-name-*,
-       which an intent's clause (tw-text-*) never is. data-tw stays the field the save sends. */
-    const fid = (f, l) => "tw-" + (req ? f : "name") + "-" + esc(l);
+       which an intent's clause (tw-text-*) never is, and a second window of a kind adds its number (edSfx). data-tw stays the
+       field the save sends. */
+    const sfx = edSfx(edKeyOfWin(edsHere(), w)); /* plant:zk-sfx */
+    const fid = (f, l) => "tw-" + (req ? f : "name") + "-" + esc(l) + sfx;
     const field = (f, l, word, ph, first) => '<div class="tw-f"><label for="' + fid(f, l) + '">' + esc(word) + "</label>"
       + '<input class="field" id="' + fid(f, l) + '" data-tw="' + f + '" data-l="' + esc(l) + '"' + (first ? " data-tw-first" : "")
       + ' value="' + esc(v[f](l)) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + ' autocomplete="off" spellcheck="false"></div>';
@@ -6458,9 +6519,9 @@
         + (key ? '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + ((offered.drawn || {})[key] || "") + "</svg>" : esc(T("Automatic"))) + "</button>";
       const sw = (slot, name) => '<button type="button"' + saidOn("radio", slot === v.hue, "tw-sw") + ' data-act="tw-hue" data-v="' + slot
         + '" style="--sw:var(--e-c' + slot + ')" title="' + esc(name) + '" aria-label="' + esc(name) + '"><i></i></button>';
-      look = '<div class="tw-f"><span class="tw-k">' + esc(T("Icon")) + '</span><div class="tw-grid" id="twIcons" role="radiogroup" aria-label="' + esc(T("Icon")) + '">'
+      look = '<div class="tw-f"><span class="tw-k">' + esc(T("Icon")) + '</span><div class="tw-grid" id="twIcons' + sfx + '" role="radiogroup" aria-label="' + esc(T("Icon")) + '">'
         + ic("") + icons.map(ic).join("") + "</div></div>"
-        + '<div class="tw-f"><span class="tw-k">' + esc(T("Colour")) + '</span><div class="tw-grid" id="twCols" role="radiogroup" aria-label="' + esc(T("Colour")) + '">'
+        + '<div class="tw-f"><span class="tw-k">' + esc(T("Colour")) + '</span><div class="tw-grid" id="twCols' + sfx + '" role="radiogroup" aria-label="' + esc(T("Colour")) + '">'
         + '<button type="button"' + saidOn("radio", v.hue == null, "tw-ic") + ' data-act="tw-hue" data-v="">'
         + esc(T("Automatic")) + "</button>" + offered.hues.map((h) => sw(h.slot, h.name)).join("") + "</div></div>"
         + '<div class="tw-f tw-sup"><span class="cbx' + (v.supporting ? " on" : "") + '"' + ticked(!!v.supporting) + ' data-act="tw-sup" tabindex="0" aria-label="'
@@ -6484,7 +6545,7 @@
       title: isNew ? (req ? T("New intent") : T("New category")) : (req ? T("Edit intent") : T("Edit category")),
       name: t ? label(t, langs()) : "",
       tabs: winTabsHtml(lt),
-      body: (req ? "" : '<div class="tw-prev" id="twPrev">' + tagWinPrevHtml(t, v, lt) + "</div>") + '<div class="tw-panes">' + panes + "</div>"
+      body: (req ? "" : '<div class="tw-prev" id="twPrev' + sfx + '">' + tagWinPrevHtml(t, v, lt) + "</div>") + '<div class="tw-panes">' + panes + "</div>"
         + look + answered + use + said,
       foot: isNew
         ? '<span class="spacer"></span><button class="btn" data-act="tw-cancel">' + esc(T("Cancel")) + '</button><button class="btn solid" data-act="tw-create">'
@@ -6495,14 +6556,14 @@
   }
   /** The window repainted where it stands, which is the editors' host (edDraw): what is typed in it is kept through the paint. */
   function tagWinPaint() {
-    const e = edsHere(), k = e && S.tagWin ? edKindOfWin(e, S.tagWin) : null;
+    const e = edsHere(), k = e && S.tagWin ? edKeyOfWin(e, S.tagWin) : null;
     if (!k) return;
     edDraw(k, true);
     edPlace();
   }
   /** The live pill follows the name typed and the look picked, in place, so the field keeps its caret. */
   function tagWinPrevPaint() {
-    const w = S.tagWin, box = $("#twPrev");
+    const w = S.tagWin, box = $("#twPrev" + edSfx(edKeyOfWin(edsHere(), w)));
     if (!w || w.kind !== "shelf" || !box) return;
     const t = w.id ? tags().find((x) => x.id === w.id) || null : null;
     box.innerHTML = tagWinPrevHtml(t, tagWinVals(w, t), winLangTabs(langs(), w.lang));
@@ -6519,9 +6580,9 @@
   }
   /** The window in hand ends (Done, Cancel, Create, Delete: the person's own leaving, so nothing is kept for Undo). */
   function tagWinClose() {
-    const e = edsHere(), k = e && S.tagWin ? edKindOfWin(e, S.tagWin) : null;
+    const e = edsHere(), k = e && S.tagWin ? edKeyOfWin(e, S.tagWin) : null;
     S.tagWin = null;
-    if (k) edCloseKind(k, false);
+    if (k) edCloseWin(k, false);
     S.err = null;
     paint();
     if (k) edFocusHand();
@@ -6562,10 +6623,12 @@
    * desk's dialog.js; this is what it leaves to the page: the windows themselves, their head, where each stands, the button, the
    * dim, the keys, the focus, a tab's keeping, and a dialog of another kind opened over them.
    *
-   * ONE ELEMENT PER KIND, NEVER REBUILT TO MOVE. #edw-card, #edw-intent and #edw-category stand in #eds beside the cover's
-   * #scrim; a window is drawn when it opens, when its own act repaints it (tagWinPaint) or when the interface language changes,
-   * and every other move (minimise, restore, a key, a resize, a paint of the page) only places it, so typing survives. A
-   * redraw of the same entry puts back what was typed and the caret.
+   * ONE ELEMENT PER WINDOW, NEVER REBUILT TO MOVE, AND A WINDOW PER ENTRY. A window is named by its key (ui/editor-stack.js):
+   * #edw-card, #edw-intent and #edw-category stand in #eds beside the cover's #scrim for the first of each kind, and a second
+   * entry of a kind takes #edw-card-2 and so on, made beside them (edEl), each window's fields and acts its own entry's. A window
+   * is drawn when it opens, when its own act repaints it (tagWinPaint) or when the interface language changes, and every other
+   * move (minimise, restore, a key, a resize, a paint of the page) only places it, so typing survives. A redraw of the same entry
+   * puts back what was typed and the caret.
    *
    * THE COVER AND THE HOST ARE NEVER BOTH MODAL. A dialog of another kind (Publish, Team, a question) keeps S.cover and #dlg as
    * before; while it is up the host is inert under its scrim with the windows whole, and comes back when it closes, as the
@@ -6581,6 +6644,11 @@
   const EDS = typeof window !== "undefined" && window.STUDIO_EDITOR_STACK ? window.STUDIO_EDITOR_STACK : null;
   const ED_KINDS = ["card", "intent", "category"];
   const ED_OF_TAG = { request: "intent", shelf: "category", card: "card" };
+  /* AT MOST THREE WINDOWS SHOW AT ONCE, AND A WINDOW THE LEAD OPENED NEVER GOES UNASKED: a fourth shown puts the least recently used
+     of the others on the one button, minimised with everything in it (edShelf). How many stand open has no limit. */
+  const ED_SHOWN = 3;
+  /* The keys whose element is on the page: the three in ui/index.html, and every one edEl made. */
+  const edMade = new Set(ED_KINDS);
   /* Where the windows last stood and how each was drawn, for the legs and for the next paint. */
   let edLast = { mode: "", items: [] }, edDrawn = {}, edDeskFocus = null;
   /* WHAT HAS CHANGED SINCE THE LAST PUBLISHED EDITION (src/studio.mjs changedSince, the read door): the ids of the intents and the
@@ -6596,9 +6664,58 @@
     if (!edsHere()) S.eds = { dir: S.open.dir, st: EDS.create(), win: {}, heights: {} };
     return S.eds;
   }
-  const edRec = (e, kind) => (e ? e.st.wins.filter((r) => r.kind === kind)[0] || null : null);
-  function edKindOfWin(e, w) {
-    return ED_KINDS.filter((k) => e.win[k] === w)[0] || null;
+  const edRec = (e, key) => (e ? e.st.wins.filter((r) => r.key === key)[0] || null : null);
+  const edKindOf = (key) => (EDS ? EDS.kindOf(key) : String(key || ""));
+  /** The key of the window that holds a window state, or null. */
+  function edKeyOfWin(e, w) {
+    return e && w ? Object.keys(e.win).filter((k) => e.win[k] === w)[0] || null : null;
+  }
+  /** The window of the project on screen that shows an entry of a kind (null for its new entry), by key, or null. */
+  function edKeyOf(kind, id) {
+    const e = edsHere(), r = e ? EDS.find(e.st, kind, id == null ? "new" : id) : null;
+    return r && e.win[r.key] ? r.key : null;
+  }
+  /** What a window's own ids add: nothing for the first of a kind, "-w2" for "card-2", so two windows of a kind never share one. */
+  function edSfx(key) {
+    const k = edKindOf(key);
+    return key && key !== k ? "-w" + key.slice(k.length + 1) : "";
+  }
+  /** A window's element; one past a kind's first is made beside the others in #eds the first time it is asked for. */
+  function edEl(key) {
+    if (!key) return null;
+    let el = $("#edw-" + key);
+    if (!el && edKindOf(key) !== key && typeof document.createElement === "function" && $("#eds")) {
+      el = document.createElement("section");
+      el.className = "edw"; el.id = "edw-" + key; el.hidden = true;
+      el.setAttribute("role", "dialog"); el.setAttribute("tabindex", "-1");
+      $("#eds").appendChild(el);
+    }
+    if (el) edMade.add(key);
+    return el;
+  }
+  /** The key an entry of a kind not yet open takes: the kind's first free one. */
+  function edSlot(kind) {
+    const e = edsHere();
+    for (let i = 1; ; i++) { const k = i === 1 ? kind : kind + "-" + i; if (!edRec(e, k)) return k; } /* plant:zk-slot */
+  }
+  /** More than ED_SHOWN showing: the least recently used of those not in hand goes to the button, as its own minimise would put it. */
+  function edShelf(e) {
+    while (EDS.showing(e.st).length > ED_SHOWN) {
+      const lru = e.st.hist.filter((r) => !r.min && r !== e.st.active)[0]; /* plant:zk-spare */
+      if (!lru || !EDS.shelve(e.st, lru.key)) return;
+    }
+  }
+  /** A window taken out of a stack quietly: never brought forward first, the rest standing as they stood. */
+  function edDrop(e, key) {
+    const rec = edRec(e, key), st = e.st, w = e.win[key];
+    st.wins = st.wins.filter((r) => r !== rec);
+    st.hist = st.hist.filter((r) => r !== rec);
+    if (st.active === rec) st.active = st.hist.filter((r) => !r.min).pop() || st.hist[st.hist.length - 1] || null;
+    if (!st.wins.length) { st.rest = false; st.show = false; st.showAt = 0; }
+    else if (st.active && st.active.min) st.rest = true;
+    if (st.show && EDS.minimised(st).length < 2) st.show = false;
+    delete e.win[key];
+    if (w && S.tagWin === w) S.tagWin = null;
   }
   /** Whether editors stand over the table now: a project on screen, at least one window, no wizard. */
   function edsUp() {
@@ -6622,15 +6739,16 @@
   function edBind() {
     const e = edsHere();
     if (!e) return;
-    const a = e.st.active, k = a && a.kind !== "card" && e.win[a.kind] ? a.kind : null;
+    edShelf(e); /* plant:zk-shelf */
+    const a = e.st.active, k = a && a.kind !== "card" && e.win[a.key] ? a.key : null;
     if (k) S.tagWin = e.win[k];
     /* the card window showing in hand is the card in hand, which every act of the card editor reads (board 1018, piece H) */
-    const cw = a && a.kind === "card" && !a.min && !e.st.rest ? e.win.card : null;
+    const cw = a && a.kind === "card" && !a.min && !e.st.rest ? e.win[a.key] : null;
     if (cw && cw.id) S.sel = cw.id;
   }
   /** A window's record follows its entry once a new one is made (a Create whose second write was refused). */
   function edRekey(w) {
-    const e = edsHere(), k = e ? edKindOfWin(e, w) : null, rec = edRec(e, k);
+    const e = edsHere(), k = e ? edKeyOfWin(e, w) : null, rec = edRec(e, k);
     if (rec) rec.id = w.id || "new";
   }
   /** The window that was in hand before anything opened: where the keyboard goes back when the desk comes to the front. */
@@ -6638,25 +6756,33 @@
     const at = document.activeElement, host = $("#eds");
     if (at && at !== document.body && !(host && host.contains && host.contains(at))) edDeskFocus = at;
   }
+  /** What had the keyboard outside the windows when one opened: that window's own way back, recorded whatever else stands open. */
+  function edWayIn() {
+    const at = document.activeElement, host = $("#eds");
+    return at && at !== document.body && !(host && host.contains && host.contains(at)) ? at : null;
+  }
 
-  /** A tag window into the host. Its kind's window takes it, a new entry's window already open coming forward as it is. */
+  /** A window state into the host: its entry's own window, opened beside the others (edSlot), or the one already showing that entry
+   *  coming forward as it is. */
   function edOpenTag(w) {
     const e = edsMake();
     if (!e || !w) return false;
     const kind = ED_OF_TAG[w.kind], id = w.id || "new";
-    if (kind === "card" && !w.id) S.sel = null;   /* a new card's window (and its Undo) lets the card in hand go */
+    if (kind === "card" && !w.id) { S.sel = null; ceSelWas = null; }   /* a new card's window (and its Undo) lets the card in hand go */
     if (!e.st.wins.length || e.st.rest) edKeepDeskFocus();
-    if (!(EDS.alreadyOpen(e.st, kind, id) && e.win[kind])) {
-      const was = e.win[kind];
-      if (was && edStaged(was)) edKeepUndo([{ kind, w: was }]);
-      e.win[kind] = w;
-      edDrawn[kind] = null;
+    const way = edWayIn();
+    let key = edKeyOf(kind, w.id);
+    if (!key) {
+      key = edSlot(kind);
+      e.win[key] = w;
+      edDrawn[key] = null;
     }
-    EDS.open(e.st, kind, id);
+    if (way) w.wayIn = way;
+    EDS.open(e.st, key, id);
     S.err = null;
     edBind();
     paint();
-    edFocus(kind);
+    if (edRec(edsHere(), key)) edFocus(key);
     return true;
   }
   /** A Jump on an intent or a category: its window opens (or comes forward) over the table of its kind, on the language the finding is
@@ -6665,37 +6791,37 @@
     const w = tagWinOpen(id), ls = langs(), at = lang && ls.indexOf(lang) >= 0 ? lang : "";
     S.section = sec; S.q = ""; S.err = null; S.tagUse = null;
     if (!edOpenTag(w)) return;
-    const e = edsHere(), kind = ED_OF_TAG[w.kind], cur = e ? e.win[kind] : null;
+    const e = edsHere(), key = edKeyOf(ED_OF_TAG[w.kind], w.id), cur = e && key ? e.win[key] : null;
     if (!cur) return;
     if (at && cur.lang !== at) { cur.lang = at; tagWinPaint(); } /* plant:ij-jump-lang */
     /* A clause (an intent) and a name (a category) are the entry's own text field: tw-text-<lang> and tw-name-<lang>. */
-    const el = field ? $("#tw-" + (w.kind === "request" ? "text" : "name") + "-" + cur.lang) : null;
+    const el = field ? $("#tw-" + (w.kind === "request" ? "text" : "name") + "-" + cur.lang + edSfx(key)) : null;
     if (el && el.focus) el.focus({ preventScroll: true }); /* plant:ij-jump-focus */
   }
   /** One window closes; `keep` offers a new entry's typing to the Undo bar, as Esc and the X do. */
-  function edCloseKind(kind, keep) {
-    const e = edsHere(), rec = edRec(e, kind);
+  function edCloseWin(key, keep) {
+    const e = edsHere(), rec = edRec(e, key);
     if (!rec) return;
-    const w = e.win[kind];
-    if (keep && edStaged(w)) edKeepUndo([{ kind, w }]); /* plant:edh-keep */ /* plant:ckw-keep */
-    if (e.st.active !== rec) EDS.bringForward(e.st, kind);
+    const w = e.win[key];
+    if (keep && edStaged(w)) edKeepUndo([{ kind: rec.kind, w }]); /* plant:edh-keep */ /* plant:ckw-keep */
+    if (e.st.active !== rec) EDS.bringForward(e.st, key);
     EDS.close(e.st);
-    delete e.win[kind];
-    edDrawn[kind] = null;
+    delete e.win[key];
+    edDrawn[key] = null;
     if (S.tagWin === w) S.tagWin = null;
     /* the card window gone, no card is in hand (board 1018, piece H) */
-    if (kind === "card" && w && w.id && S.sel === w.id) S.sel = null; /* plant:ckw-close */
+    if (rec.kind === "card" && w && w.id && S.sel === w.id) S.sel = null; /* plant:ckw-close */
     edBind();
   }
   /** The X, and a short Esc: a saved entry ends as Done ends it (what is typed goes first, a refusal keeps the window); a new
    *  entry ends with its typing kept for Undo. */
-  function edX(kind) {
+  function edX(key) {
     const e = edsHere();
-    if (!e || !e.win[kind]) return;
-    edHand(kind);
-    const w = e.win[kind];
-    if (w.id) return kind === "card" ? ACTS["ce-done"]() : ACTS["tw-done"]();
-    edCloseKind(kind, true);
+    if (!e || !e.win[key]) return;
+    edHand(key);
+    const w = e.win[key];
+    if (w.id) return edKindOf(key) === "card" ? ACTS["ce-done"]() : ACTS["tw-done"]();
+    edCloseWin(key, true);
     S.err = null;
     paint();
     edFocusHand();
@@ -6706,8 +6832,8 @@
     if (!e) return;
     edDirtySync(e);
     flushTag();
-    const kept = EDS.closeAll(e.st).map((r) => ({ kind: r.kind, w: e.win[r.kind], front: r.front })).filter((x) => x.w);
-    if (e.win.card && e.win.card.id && S.sel === e.win.card.id) S.sel = null;
+    const kept = EDS.closeAll(e.st).map((r) => ({ kind: r.kind, w: e.win[r.key], front: r.front })).filter((x) => x.w);
+    if (Object.keys(e.win).some((k) => edKindOf(k) === "card" && e.win[k].id && e.win[k].id === S.sel)) S.sel = null;
     e.win = {};
     edDrawn = {};
     S.tagWin = null; S.err = null;
@@ -6731,79 +6857,74 @@
     list.forEach((x) => edOpenTag(x.w));
     if (!list.length) paint();
   }
-  /** The kinds whose window in a catalog's tab holds a new entry's typing: the tab on screen's from the host, another's from its place. */
+  /** The keys of the windows in a catalog's tab that hold a new entry's typing: the tab on screen's from the host, another's from its
+   *  place. */
   function edHeldIn(dir) {
     const here = edsHere(), tab = S.tabs.find((t) => t.dir === dir);
     const e = here && here.dir === dir ? here : tab && tab.place && tab.place.eds;
-    return e && e.dir === dir ? ED_KINDS.filter((k) => edStaged(e.win[k])) : [];
+    return e && e.dir === dir ? e.st.wins.map((r) => r.key).filter((k) => edStaged(e.win[k])) : []; /* plant:zk-held */
   }
   /** A tab kept for a window's typing: the tab in front, that window forward with what was typed in it, and why it stayed said there. */
-  async function edShowHeld(dir, kind) {
+  async function edShowHeld(dir, key) {
     if (!onDir(dir)) await openDir(dir);
     const e = edsHere();
-    if (!e || !edRec(e, kind)) return;
+    if (!e || !edRec(e, key)) return;
     if (e.st.show) EDS.endShow(e.st);
-    EDS.bringUp(e.st, kind);
+    EDS.bringUp(e.st, key);
     S.err = T("This catalog stays open while an editor holds a new entry not yet created");
-    edMoved(kind);
+    edMoved(key);
     tagWinPaint();
   }
   /** An answer that lands for a tab that is not on screen: its window ends there, or keeps the sentence for its return. */
   function edSettle(w, err) {
     S.tabs.forEach((t) => {
       const e = t.place && t.place.eds;
-      const k = e ? edKindOfWin(e, w) : null;
+      const k = e ? edKeyOfWin(e, w) : null;
       if (!k) return;
       if (err) { w.err = err; return; }
       /* The stack's own close works on the editor in hand and would bring this one forward first, which a tab not on screen
-         must not do: the record is taken out as close takes it, and the rest stands as it stood. */
-      const rec = edRec(e, k), st = e.st;
-      st.wins = st.wins.filter((r) => r !== rec);
-      st.hist = st.hist.filter((r) => r !== rec);
-      if (st.active === rec) st.active = st.hist.filter((r) => !r.min).pop() || st.hist[st.hist.length - 1] || null;
-      if (!st.wins.length) { st.rest = false; st.show = false; st.showAt = 0; }
-      else if (st.active && st.active.min) st.rest = true;
-      if (st.show && EDS.minimised(st).length < 2) st.show = false;
-      delete e.win[k];
+         must not do: the record is taken out as close takes it, and the rest stands as it stood (edDrop). */
+      edDrop(e, k);
     });
   }
   /** The window pressed or reached is the one in hand. */
-  function edHand(kind) {
-    const e = edsHere(), rec = edRec(e, kind);
+  function edHand(key) {
+    const e = edsHere(), rec = edRec(e, key);
     if (!rec || rec.min) return false;
-    if (e.st.active !== rec) { EDS.bringForward(e.st, kind); edBind(); edPlace(); }
+    if (e.st.active !== rec) { EDS.bringForward(e.st, key); edBind(); edPlace(); }
     else edBind();
     return true;
   }
   function edDirtySync(e) {
-    e.st.wins.forEach((r) => EDS.setDirty(e.st, r.kind, edStaged(e.win[r.kind])));
+    e.st.wins.forEach((r) => EDS.setDirty(e.st, r.key, edStaged(e.win[r.key]))); /* plant:zk-dirty */
   }
 
   /** A window's head, body and foot. The head carries the kind's mark, the title, the entry's name, the amber dot, the arrows to
    *  the previous and next entry, minimise and the X, as the desk's head does. */
-  function edHtml(kind, w) {
-    if (kind === "card") return ceHtml(w);
+  function edHtml(key, w) {
+    const kind = edKindOf(key);
+    if (kind === "card") return ceHtml(w, key);
     const prevS = S.tagWin;
     S.tagWin = w;
     const p = tagWinParts();
     S.tagWin = prevS;
     if (!p) return null;
     const list = w.id ? tags().filter((t) => t.kind === w.kind) : [], at = w.id ? list.findIndex((t) => t.id === w.id) : -1;
-    const step = (d, icon, word) => '<button type="button" class="edw-b" data-act="ed-step" data-k="' + kind + '" data-d="' + d + '"'
+    const step = (d, icon, word) => '<button type="button" class="edw-b" data-act="ed-step" data-k="' + key + '" data-d="' + d + '"'
       + (at < 0 || !list[at + d] ? " disabled" : "") + ' title="' + esc(word) + '" aria-label="' + esc(word) + '">' + I(icon) + "</button>";
     const req = kind === "intent";
     const nav = w.id ? step(-1, "chevron-up", req ? T("Previous intent") : T("Previous category"))
       + step(1, "chevron-down", req ? T("Next intent") : T("Next category")) : "";
     return '<div class="edw-head"><span class="edw-i">' + I(req ? "intent" : "categories") + "</span>"
-      + '<h2 class="edw-t" id="edwT-' + kind + '">' + esc(p.title) + "</h2>"
+      + '<h2 class="edw-t" id="edwT-' + key + '">' + esc(p.title) + "</h2>"
       + '<span class="edw-name">' + esc(p.name) + "</span>"
       + '<span class="edw-dot" title="' + esc(T("Not created yet")) + '"></span>'
       + '<span class="edw-ch">' + esc(T("Changed ##card")) + "</span>" /* plant:edh-ch-word */
       + '<span class="edw-sp"></span>' + nav
-      + '<button type="button" class="edw-b" data-act="ed-min" data-k="' + kind + '" title="' + esc(T("Minimise this editor"))
+      + '<button type="button" class="edw-b" data-act="ed-min" data-k="' + key + '" title="' + esc(T("Minimise this editor"))
       + '" aria-label="' + esc(T("Minimise this editor")) + '"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'
       + '<path d="M5 10h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>'
-      + '<button type="button" class="edw-b" data-act="ed-x" data-k="' + kind + '" title="' + esc(T("Close this screen"))
+      + '<button type="button" class="edw-b" data-act="ed-x" data-k="' + key + '" title="' + esc(T("Close this screen"))
       + '" aria-label="' + esc(T("Close this screen")) + '">' + I("close") + "</button></div>"
       + '<div class="body tw">' + p.tabs + p.body + '</div><div class="foot">' + p.foot + "</div>";
   }
@@ -6814,46 +6935,48 @@
     return typed;
   }
   /** Draws one window: when it is new, when its entry changed, when the language did, or when its own act asks (force). */
-  function edDraw(kind, force) {
-    const e = edsHere(), el = $("#edw-" + kind);
+  function edDraw(key, force) {
+    const e = edsHere(), el = edEl(key), kind = edKindOf(key);
     if (!e || !el) return;
     onScreen(kind === "card" ? "cards" : "tag");
-    const w = e.win[kind], was = edDrawn[kind], lang = window.STUDIO_T.lang();
+    const w = e.win[key], was = edDrawn[key], lang = window.STUDIO_T.lang();
     if (!w) return;
     const same = !!was && was.w === w && was.eds === e;
     /* BROUGHT BACK AFTER ITS ENTRY CHANGED (the table edits it while the window is minimised or at rest): drawn again from the entry,
        nothing put back over it, so a key typed next saves on what the entry now holds. While the window shows, its own typing is
        what changes the entry, so the mark follows it there. */
-    const rec = edRec(e, kind), live = !!rec && !rec.min && !e.st.rest && !e.st.show;
+    const rec = edRec(e, key), live = !!rec && !rec.min && !e.st.rest && !e.st.show;
     const ent = w.id ? JSON.stringify(kind === "card" ? cardById(w.id) || null : tags().find((t) => t.id === w.id) || null) : "";
     /* A CARD'S WINDOW IS DRAWN AGAIN WHEREVER ITS CARD CHANGED, shown or not, as the pane was rebuilt at every paint: what is typed
        is on the card the moment it is typed, so a redraw puts it back, and the field in hand is found again by what it is. */
     const stale = same && !was.live && live && was.ent !== ent; /* plant:edh-back-stale */
     const cardStale = kind === "card" && same && was.ent !== ent;
     if (same && !force && was.lang === lang && !stale && !cardStale) { if (live) was.ent = ent; was.live = live; return; }
-    const held = kind === "card" ? edFocusHeld() : null;
+    const held = kind === "card" && el.contains && el.contains(document.activeElement) ? edFocusHeld() : null;   /* this window's own */
     /* A NEW CARD'S FIELDS ARE STAGED BEFORE IT IS DRAWN AGAIN (its shape chosen, a refusal said), so what the window draws is what
        was typed, whether or not every key reached the input handler. */
     const typedNew = kind === "card" && !w.id && same ? edTypedIn(el) : null;
     if (typedNew) CE_NEW.forEach((id) => { if (typedNew[id] != null) ceStage(w, id, typedNew[id]); });
-    const html = edHtml(kind, w);
+    const html = edHtml(key, w);
     if (html == null) return;    /* the entry is gone from the draft: paintEds closes the window */
     const typed = same && !stale && kind !== "card" ? edTypedIn(el) : typedNew || {};
     const at = document.activeElement, atId = at && at.id && el.contains && el.contains(at) ? at.id : "";
     const caret = atId && typeof at.selectionStart === "number" ? [at.selectionStart, at.selectionEnd] : null;
     el.innerHTML = html;
     el.setAttribute("data-kind", kind);
-    el.setAttribute("aria-labelledby", "edwT-" + kind);
+    el.setAttribute("data-wk", key);
+    el.setAttribute("aria-labelledby", "edwT-" + key);
     const byId = (id) => (typeof document.getElementById === "function" ? document.getElementById(id) : null);
     Object.keys(typed).forEach((id) => { const f = byId(id); if (f && (!el.contains || el.contains(f))) f.value = typed[id]; });
-    const back = atId ? byId(atId) : null;
+    /* the field found again in this window, never by a page-wide id: every card window draws the same ids */
+    const back = atId && el.querySelector ? el.querySelector("#" + CSS.escape(atId)) : null; /* plant:zk-draw-focus */
     if (back && back.focus) {
       back.focus({ preventScroll: true });
       if (caret && back.setSelectionRange) try { back.setSelectionRange(caret[0], caret[1]); } catch (x) { /* a field with no caret */ }
     }
     if (held) edFocusRestore(held);
     if (kind === "card" && !w.id && w.staged) CE_NEW.forEach((id) => { const f = byId(id); if (f && w.staged[id] != null && f.value !== w.staged[id]) f.value = w.staged[id]; });
-    edDrawn[kind] = { w, eds: e, lang, ent, live };
+    edDrawn[key] = { w, eds: e, lang, ent, live };
     const said = el.querySelector ? el.querySelector("[data-err]") : null;
     if (said && said.scrollIntoView) said.scrollIntoView({ block: "nearest" });
   }
@@ -6862,7 +6985,7 @@
     const e = edsHere();
     if (!e) return;
     ceSaidInPlace();
-    ["intent", "category"].forEach((k) => {
+    Object.keys(e.win).filter((k) => edKindOf(k) !== "card").forEach((k) => {
       const w = e.win[k];
       if (!w || !w.id) return;
       const t = tags().find((x) => x.id === w.id), s = document.querySelector("#edw-" + k + " .tw-saved"), n = document.querySelector("#edw-" + k + " .edw-name");
@@ -6886,12 +7009,12 @@
     const w = Math.min(EDS.CARD_W, W - 32); /* plant:edh-width */
     /* Each window with a record is measured shown, a window just drawn or minimised included (hidden it measures 0 and would
        stand centred on nothing); the placing below hides again what stands nowhere, before anything is painted. */
-    ED_KINDS.forEach((k) => {
-      const el = $("#edw-" + k);
-      if (!el || !edRec(e, k)) return;
+    st.wins.forEach((r) => {
+      const el = edEl(r.key);
+      if (!el) return;
       if (el.hidden) el.hidden = false;
       const h = el.offsetHeight | 0;
-      if (h > 0) e.heights[k] = h;
+      if (h > 0) e.heights[r.key] = h;
     });
     const lay = EDS.layout(st, { W, H, w, band, heights: e.heights });
     const floor = band + EDS.EDGE, foot = H - EDS.EDGE;
@@ -6900,8 +7023,8 @@
     if (lay.mode === "alone" && !st.rest) {
       const one = st.active && !st.active.min ? st.active : EDS.showing(st).pop();
       if (one) {
-        const h = Math.min(e.heights[one.kind] || 0, foot - floor), top = Math.max(floor, Math.round((H - h) / 2));
-        items.push({ kind: one.kind, x: Math.round((W - w) / 2), y: top, room: foot - top, scale: 1, back: false });
+        const h = Math.min(e.heights[one.key] || 0, foot - floor), top = Math.max(floor, Math.round((H - h) / 2));
+        items.push({ key: one.key, kind: one.kind, x: Math.round((W - w) / 2), y: top, room: foot - top, scale: 1, back: false });
       }
     }
     const multi = lay.mode === "row" || lay.mode === "stack";
@@ -6910,10 +7033,10 @@
     host.classList.toggle("multi", multi);
     const dim = $("#edsDim");
     if (dim) dim.hidden = st.rest && !st.show;
-    ED_KINDS.forEach((k) => {
-      const el = $("#edw-" + k), rec = edRec(e, k);
+    edMade.forEach((k) => {
+      const el = edEl(k), rec = edRec(e, k);
       if (!el) return;
-      const it = items.filter((i) => i.kind === k && !i.off)[0];
+      const it = items.filter((i) => i.key === k && !i.off)[0]; /* plant:zk-place */
       el.hidden = !rec || !it;
       if (!rec || !it) return;
       el.style.left = it.x + "px";
@@ -6936,17 +7059,17 @@
       Array.prototype.forEach.call(el.children || [], (c) => { if ("inert" in c) c.inert = !!st.show; });
     });
     edLast = { mode: st.rest && !st.show ? "rest" : lay.mode, W, H, band, w,
-      items: items.filter((i) => !i.off).map((i) => ({ kind: i.kind, x: i.x, y: i.y, scale: i.scale || 1, back: !!i.back, pick: !!i.pick, changed: !!i.changed })) };
+      items: items.filter((i) => !i.off).map((i) => ({ key: i.key, kind: i.kind, x: i.x, y: i.y, scale: i.scale || 1, back: !!i.back, pick: !!i.pick, changed: !!i.changed })) };
     cutSoon();   /* a width written into a style: the cut pass measures the heads' names again (wireCut) */
   }
   /** The changed-since answer for the project on screen, asked once per state of its tags while a saved entry's window stands. */
   function edChangedAsk() {
     const e = edsHere();
     if (!e || !S.open || !API || typeof API.changedSince !== "function") return;
-    if (!ED_KINDS.some((k) => e.win[k] && e.win[k].id)) return;
-    const cw = e.win.card && e.win.card.id ? cardById(e.win.card.id) : null;
-    /* The tags, the card window's card AND the catalog's rev: a publish moves the last edition and leaves the draft's tags as they were. */
-    const dir = S.open.dir, stamp = JSON.stringify(tags()) + (cw ? JSON.stringify(cw) : "") + "|" + String((S.open.project || {}).rev); /* plant:ij-count-rev */
+    if (!Object.keys(e.win).some((k) => e.win[k] && e.win[k].id)) return;
+    const cw = ceKeys().map((k) => (e.win[k].id ? cardById(e.win[k].id) : null)).filter(Boolean);
+    /* The tags, the card windows' cards AND the catalog's rev: a publish moves the last edition and leaves the draft's tags as they were. */
+    const dir = S.open.dir, stamp = JSON.stringify(tags()) + (cw.length ? JSON.stringify(cw) : "") + "|" + String((S.open.project || {}).rev); /* plant:ij-count-rev */
     if (edChanged.asking || (edChanged.dir === dir && edChanged.stamp === stamp)) return;
     edChanged.asking = true;
     Promise.resolve(API.changedSince(dir)).then((r) => {
@@ -6971,38 +7094,38 @@
     const opened = ceSync();
     const e = edsHere();
     /* A window whose entry left the draft (deleted elsewhere, an undo) closes; nothing of it is left to save. */
-    if (e) ["intent", "category"].forEach((k) => {
+    if (e) Object.keys(e.win).filter((k) => edKindOf(k) !== "card").forEach((k) => {
       const w = e.win[k];
-      if (w && w.id && !tags().some((t) => t.id === w.id)) { if (S.tagWin === w) S.tagWin = null; edCloseKind(k, false); }
+      if (w && w.id && !tags().some((t) => t.id === w.id)) { if (S.tagWin === w) S.tagWin = null; edCloseWin(k, false); }
     });
     const up = edsUp();
     host.hidden = !up;
     host.classList.toggle("held", up && !!S.cover);
     host.inert = up && !!S.cover; /* plant:edh-held */
     document.body.classList.toggle("eds-up", up && !S.cover && !e.st.rest && !e.st.show);
-    if (!up) { ED_KINDS.forEach((k) => { const el = $("#edw-" + k); if (el) el.hidden = true; }); edLast = { mode: "", items: [] }; return; }
+    if (!up) { edMade.forEach((k) => { const el = edEl(k); if (el) el.hidden = true; }); edLast = { mode: "", items: [] }; return; }
     edDirtySync(e);
-    ED_KINDS.forEach((k) => { if (e.win[k]) edDraw(k, false); });
+    e.st.wins.forEach((r) => { if (e.win[r.key]) edDraw(r.key, false); });
     edSaidInPlace();
     edPlace();
     edChangedAsk();
-    if (opened) edFocus("card");
+    if (opened) edFocus(opened);
   }
   /** The window in hand's element while it shows, for Enter pressed with the focus on nothing. */
   function edFrontEl() {
     const e = edsHere();
-    return e && e.st.active && !e.st.active.min && !e.st.rest && !e.st.show ? $("#edw-" + e.st.active.kind) : null;
+    return e && e.st.active && !e.st.active.min && !e.st.rest && !e.st.show ? edEl(e.st.active.key) : null;
   }
   /** The keyboard into a window: where its first field is, else its own Done. */
-  function edFocus(kind) {
-    const el = $("#edw-" + kind);
+  function edFocus(key) {
+    const el = edEl(key);
     if (!el || !el.querySelector) return;
     const f = el.querySelector("[data-tw-first]") || el.querySelector(".foot .btn.solid") || el;
     if (f && f.focus) f.focus({ preventScroll: true });
   }
   /** The controls Tab reaches in a window, in order: enabled, shown, and not taken out of the order by tabindex="-1". */
-  function edTabOrder(kind) {
-    const el = $("#edw-" + kind);
+  function edTabOrder(key) {
+    const el = edEl(key);
     if (!el || !el.querySelectorAll) return [];
     return Array.prototype.filter.call(el.querySelectorAll("button, [href], input, select, textarea, [tabindex]"), (c) => !c.disabled && !c.hidden
       && c.getAttribute("tabindex") !== "-1" && !(c.closest && c.closest("[hidden]")) && c.getClientRects().length > 0);
@@ -7010,11 +7133,13 @@
   /** After a window closes or another comes forward: the one in hand, else the desk. */
   function edFocusHand() {
     const e = edsHere();
-    if (e && e.st.active && !e.st.rest && !e.st.show) edFocus(e.st.active.kind);
+    if (e && e.st.active && !e.st.rest && !e.st.show) edFocus(e.st.active.key);
     else edFocusDesk();
   }
   function edFocusDesk() {
-    const back = edDeskFocus && edDeskFocus.isConnected ? edDeskFocus : null;
+    /* the window in hand's own way in, where it is still on the page, else the one before anything opened */
+    const e = edsHere(), a = e && e.st.active ? e.win[e.st.active.key] : null, own = a && a.wayIn && a.wayIn.isConnected ? a.wayIn : null;
+    const back = own || (edDeskFocus && edDeskFocus.isConnected ? edDeskFocus : null); /* plant:zk-way-in */
     if (back && back.focus) back.focus({ preventScroll: true });
     else { const at = document.activeElement, host = $("#eds"); if (at && host && host.contains && host.contains(at) && at.blur) at.blur(); }
   }
@@ -7045,7 +7170,7 @@
     if (k.taken) {
       take();
       if (k.act === "close-all") edCloseAll();
-      else if (k.act === "pick") edMoved(k.kind);
+      else if (k.act === "pick") edMoved(k.key);
       else if (k.act === "leave") { paintEds(); paintDiscs(); edFocusDesk(); }
       else if (k.act === "move") edPlace();
       return;
@@ -7054,7 +7179,7 @@
        comes back to its first, Shift+Tab before its first goes to its last, and from anywhere outside it Tab comes into it; between
        its own controls Tab is the browser's. F6 is the way out to the table, where, every editor minimised, Tab is the page's again. */
     if (ev.key === "Tab" && !st.show && edsModal() && st.active && !st.active.min) { /* plant:edh-trap-rest */
-      const order = edTabOrder(st.active.kind), i = order.indexOf(document.activeElement), end = order.length - 1;
+      const order = edTabOrder(st.active.key), i = order.indexOf(document.activeElement), end = order.length - 1;
       const to = !order.length ? null : ev.shiftKey ? (i <= 0 ? order[end] : null) : (i < 0 || i === end ? order[0] : null);
       if (to) { take(); to.focus({ preventScroll: true }); } /* plant:edh-trap */
       return;
@@ -7062,7 +7187,7 @@
     /* A PART OF THE CARD'S WINDOW WITH AN ESCAPE OF ITS OWN KEEPS IT (board 1018, piece H): an open intent or card picker, the
        Insert variable menu, a model's job at work; the next Escape is the window's. */
     if (ev.key === "Escape" && st.active && st.active.kind === "card" && ceOwnEscape()) return;
-    if (ev.key === "Escape" && !ev.repeat && !ev.shiftKey && !st.rest && st.active && !st.active.min) { take(); edX(st.active.kind); } /* plant:edh-esc */
+    if (ev.key === "Escape" && !ev.repeat && !ev.shiftKey && !st.rest && st.active && !st.active.min) { take(); edX(st.active.key); } /* plant:edh-esc */
   }, true);
   /* A PRESS IN A WINDOW PUTS IT IN HAND before its act runs, and a press on one in the showcase brings it back. */
   function edPressIn(ev) {
@@ -7070,10 +7195,10 @@
     const win = ev.target && ev.target.closest ? ev.target.closest(".edw[data-kind]") : null;
     const e = edsHere();
     if (!win) return;
-    const kind = win.getAttribute("data-kind"), rec = edRec(e, kind);
+    const key = win.getAttribute("data-wk") || win.getAttribute("data-kind"), rec = edRec(e, key);
     if (!rec) return;
-    if (e.st.show) { if (rec.min && ev.type === "pointerdown") { EDS.pick(e.st, kind); edMoved(kind); } return; }
-    if (rec !== e.st.active && !rec.min) edHand(kind);
+    if (e.st.show) { if (rec.min && ev.type === "pointerdown") { EDS.pick(e.st, key); edMoved(key); } return; }
+    if (rec !== e.st.active && !rec.min) edHand(key);
   }
   document.addEventListener("pointerdown", edPressIn, true);
   document.addEventListener("focusin", edPressIn);
@@ -19003,7 +19128,7 @@
       edDrawn = {};
       const e = edsHere();
       if (e) {
-        ["intent", "category"].forEach((k) => { const w = e.win[k]; if (w && w.err) { if (!S.err) S.err = w.err; delete w.err; } });
+        Object.keys(e.win).filter((k) => edKindOf(k) !== "card").forEach((k) => { const w = e.win[k]; if (w && w.err) { if (!S.err) S.err = w.err; delete w.err; } });
         edBind();
       }
     }
@@ -19422,7 +19547,7 @@
       sec: "cards",
       prep: () => {
         /* the card in hand's window brought up (board 1018, piece H: the editor is a window over the table), else a row's */
-        if (S.sel && cardById(S.sel)) { ceInto(S.sel); edBind(); paintEds(); paintDiscs(); return; }
+        if (S.sel && cardById(S.sel)) { ceInto(S.sel); ceSelWas = S.sel; edBind(); paintEds(); paintDiscs(); return; }
         const row = document.querySelector("#main table tr.pick");
         if (row) row.click();
       },
@@ -20140,12 +20265,12 @@
       const c = cardById(S.sel); if (!c) return;
       S.nextPick = { dir: S.open.dir, id: c.id, q: "", at: 0 };
       nextPaint(c);
-      const f = $("#nextFind"); if (f) f.focus({ preventScroll: true });
+      const f = ceQ("#nextFind"); if (f) f.focus({ preventScroll: true });
     },
     "next-pick-close": () => {
       const c = cardById(S.sel);
       S.nextPick = null;
-      if (c) { nextPaint(c); const b = document.querySelector('#cardNext [data-act="next-pick"]'); if (b) b.focus({ preventScroll: true }); }
+      if (c) { nextPaint(c); const b = ceQ('#cardNext [data-act="next-pick"]'); if (b) b.focus({ preventScroll: true }); }
     },
     "next-add": (el) => {
       const c = cardById(S.sel); if (!c || !S.nextPick) return;
@@ -20160,9 +20285,9 @@
       const v = el.getAttribute("data-v"), w = ceNew();
       if (!w || rpShapes().every((x) => x[0] !== v) || v === ncShape()) return;
       w.staged.shape = v;
-      edDraw("card", true);
+      edDraw(ceNewKey(), true);
       edPlace();
-      const b = document.querySelector('#edw-card [data-act="card-new-shape"][data-v="' + v + '"]');
+      const b = document.querySelector("#edw-" + ceNewKey() + ' [data-act="card-new-shape"][data-v="' + v + '"]');
       if (b) b.focus({ preventScroll: true });
     },
     "do-card-new": async () => {
@@ -20179,7 +20304,7 @@
       if (!name) {
         const r = await API.addCard(dir, pick ? pick.value : "", "", "");
         if (!onDir(dir)) { edSettle(w, errOf(r)); return; }
-        S.err = errOf(r); edDraw("card", true);
+        S.err = errOf(r); edDraw(edKeyOfWin(edsHere(), w), true);
         const f = $("#newCard"); if (f) f.focus();
         return;
       }
@@ -20189,7 +20314,7 @@
         const box = {}; box[langs()[0] || "en"] = first.value.trim();
         const made = await API.addTag(dir, "shelf", box);
         if (!made || made.error) {
-          if (onDir(dir)) { S.err = errOf(made); edDraw("card", true); } else edSettle(w, errOf(made));
+          if (onDir(dir)) { S.err = errOf(made); edDraw(edKeyOfWin(edsHere(), w), true); } else edSettle(w, errOf(made));
           return;
         }
         if (onDir(dir)) tookTags(made);
@@ -20198,7 +20323,7 @@
       const text = said ? said.value : "";
       const r = await (shape ? API.addCard(dir, shelf, name, text, shape) : API.addCard(dir, shelf, name, text));
       if (!onDir(dir)) { edSettle(w, !r || r.error ? errOf(r) : null); return; }   /* as deskAsk */
-      if (!r || r.error) { S.err = errOf(r); edDraw("card", true); return; }
+      if (!r || r.error) { S.err = errOf(r); edDraw(edKeyOfWin(edsHere(), w), true); return; }
       S.err = null; S.aiShow = null;
       if (shape && !CV2) {
         try { CV2 = await cv2Module(); } catch (_) {}
@@ -20277,12 +20402,12 @@
     "bk-none": () => bkAnswer(false),
     /* In the margin: the editor's own tick and its own Dismiss, said from the bubble, which then folds (mgFold). */
     "mg-mark": () => {
-      const c = cardById(S.sel), box = document.querySelector('#cardCommit [data-act="commits"]');
+      const c = cardById(S.sel), box = ceQ('#cardCommit [data-act="commits"]'); /* plant:zk-mg-mark */
       if (!c || c.commits) return;
       mgFold(c, true);
       if (box && box.getAttribute) ACTS.commits(box);
       else { c.commits = true; queueSave(c.id, { commits: true }); touchRow(c); }
-      glideAnim(document.querySelector("#cardCommit .cn-tick svg"), [{ transform: "scale(1.7) rotate(-14deg)", opacity: 0.4 },
+      glideAnim(ceQ("#cardCommit .cn-tick svg"), [{ transform: "scale(1.7) rotate(-14deg)", opacity: 0.4 },
         { transform: "scale(.92)", opacity: 1, offset: 0.7 }, { transform: "none" }], 320, { fade: false });
     },
     "mg-not": async () => {
@@ -20964,25 +21089,27 @@
     "tw-open": (el) => { edOpenTag(tagWinOpen(el.getAttribute("data-id"))); },
     /* THE WINDOWS' HEADS, THE DIM AND THE ONE BUTTON (the editors' host). */
     "ed-min": (el) => {
-      const e = edsHere(), kind = el.getAttribute("data-k");
-      if (!e || !edRec(e, kind)) return;
-      edHand(kind);
+      const e = edsHere(), key = el.getAttribute("data-k");
+      if (!e || !edRec(e, key)) return;
+      edHand(key);
       edKeepDeskFocus();
       if (EDS.minimise(e.st)) edMoved();
     },
     "ed-x": (el) => edX(el.getAttribute("data-k")),
     /* Prev and Next: the entry before or after this one in its list takes the window, what was typed having gone first. */
     "ed-step": async (el) => {
-      const e = edsHere(), kind = el.getAttribute("data-k"), d = +el.getAttribute("data-d");
-      const w = e && e.win[kind];
+      const e = edsHere(), key = el.getAttribute("data-k"), d = +el.getAttribute("data-d");
+      const w = e && e.win[key];
       if (!w || !w.id) return;
-      edHand(kind);
-      if (kind === "card") {
-        if (!(await flush())) { edDraw("card", true); return; }
+      edHand(key);
+      if (edKindOf(key) === "card") {
+        if (!(await flush())) { edDraw(key, true); return; }
         const list = visibleCards().map((x) => x.id); /* plant:ckw-step */
         const to = list[list.indexOf(w.id) + d];
         if (list.indexOf(w.id) < 0 || !to) return;
-        ceInto(to); S.err = null; edBind(); paint(); edFocus("card");
+        /* this window takes the card stepped to, or the window already showing it comes forward */
+        const k = ceInto(to, key); /* plant:zk-step */
+        ceSelWas = S.sel; S.err = null; edBind(); paint(); edFocus(k || key);
         /* Done goes back to the card the arrows landed on, not the row first picked */
         const row = document.querySelector('#main tr.pick[data-id="' + CSS.escape(to) + '"]');
         if (row) edDeskFocus = row; /* plant:ckw-step-focus */
@@ -20991,15 +21118,19 @@
       if (!(await flushTag())) { tagWinPaint(); return; }
       const list = tags().filter((t) => t.kind === w.kind), at = list.findIndex((t) => t.id === w.id), to = list[at + d];
       if (at < 0 || !to) return;
-      const next = tagWinOpen(to.id);
-      next.lang = w.lang;
-      e.win[kind] = next;
-      edDrawn[kind] = null;
-      EDS.open(e.st, kind, to.id);
+      /* this window takes the entry stepped to, or the window already showing it comes forward */
+      const has = edKeyOf(edKindOf(key), to.id);
+      if (!has) {
+        const next = tagWinOpen(to.id);
+        next.lang = w.lang;
+        e.win[key] = next;
+        edDrawn[key] = null;
+      }
+      EDS.open(e.st, has || key, to.id);
       S.err = null;
       edBind();
       paint();
-      edFocus(kind);
+      edFocus(has || key);
     },
     /* A press on the dim: every editor to the button and the table in front; in the showcase, the showcase leaves. */
     "eds-rest": () => {
@@ -21013,43 +21144,44 @@
       const e = edsHere();
       if (!e) return;
       const one = EDS.minimised(e.st).length === 1;
-      if (EDS.fabPress(e.st)) edMoved(one ? e.st.active && e.st.active.kind : null); /* plant:edh-fab */
+      if (EDS.fabPress(e.st)) edMoved(one ? e.st.active && e.st.active.key : null); /* plant:edh-fab */
       if (e.st.show) { const b = $("#discEds"); if (b && b.blur) b.blur(); }
     },
     /* THE CARD'S WINDOW (board 1018, piece H): Done leaves once what was typed is on disk, a refused write keeping the window;
        Cancel leaves a new card with nothing kept; a tab draws the fields in its language; a fold opens or closes. */
-    "ce-done": async () => {
-      const w = ceWin();
-      if (!w || !w.id) return;
-      edHand("card");
-      if (!(await flush())) { edDraw("card", true); return; }
-      edCloseKind("card", false);
+    "ce-done": async (el) => {
+      const w = ceWinFrom(el), key = edKeyOfWin(edsHere(), w);
+      if (!w || !w.id || !key) return;
+      edHand(key);
+      if (!(await flush())) { edDraw(key, true); return; }
+      edCloseWin(key, false);
       S.err = null;
       paint();
       edFocusHand();
     },
     "ce-cancel": () => {
-      if (!ceWin()) return;
+      const key = ceNewKey();
+      if (!key) return;
       S.aiShow = null; S.err = null;
-      edCloseKind("card", false);
+      edCloseWin(key, false);
       paint();
       edFocusHand();
     },
     "ce-tab": (el) => {
-      const w = ceWin(), v = el.getAttribute("data-v");
-      if (!w || langs().indexOf(v) < 0 || w.lang === v) return;
+      const w = ceWinFrom(el), v = el.getAttribute("data-v"), key = edKeyOfWin(edsHere(), w);
+      if (!w || !key || langs().indexOf(v) < 0 || w.lang === v) return;
       w.lang = v; /* plant:ckw-tab */
-      edDraw("card", true);
+      edDraw(key, true);
       edPlace();
-      const b = document.querySelector('#edw-card [data-act="ce-tab"][data-v="' + v + '"]');
+      const b = document.querySelector("#edw-" + key + ' [data-act="ce-tab"][data-v="' + v + '"]');
       if (b && b.focus) b.focus({ preventScroll: true });
     },
     "ce-fold": (el) => {
-      const w = ceWin(), k = el.getAttribute("data-v");
+      const w = ceWinFrom(el), k = el.getAttribute("data-v");
       if (!w || !k) return;
       if (!w.folds) w.folds = {};
       w.folds[k] = !w.folds[k];
-      edDraw("card", true);
+      edDraw(edKeyOfWin(edsHere(), w), true);
       edPlace();
     },
     /* THE WINDOW'S OWN ACTS: the tabs and the fold, the look, Create, Done, Delete and Cancel. */
@@ -22919,7 +23051,7 @@
       if (!r || r.error) { S.err = errOf(r); paint(); return; }
       delete S.aiEdit[id];
       S.aiDrafts = { dir, drafts: r.drafts || [] };
-      if (d.job === "situation") { S.aiShow = null; if (ceNew()) edCloseKind("card", false); }
+      if (d.job === "situation") { S.aiShow = null; if (ceNew()) edCloseWin(ceNewKey(), false); }
       const opened = await API.open(dir);
       if (!opened || opened.error) { S.err = errOf(opened); paint(); return; }
       landOn(opened);
@@ -23144,9 +23276,9 @@
     let sel = null;
     if (sec === "cards") {
       const l = lang || langs()[0] || "en";
-      const cw = ceWin();
-      if (cw && cw.id === id && langs().indexOf(l) >= 0 && cw.lang !== l && /^(title|body|note)$/.test(field)) { cw.lang = l; edDraw("card", true); }
-      ceFoldOpen({ shelf: "category", requests: "intents", commits: "commit", next: "next" }[field]);
+      const cw = ceWinOf(id);
+      if (cw && langs().indexOf(l) >= 0 && cw.lang !== l && /^(title|body|note)$/.test(field)) { cw.lang = l; edDraw(ceKeyOf(id), true); }
+      ceFoldOpen({ shelf: "category", requests: "intents", commits: "commit", next: "next" }[field], id);
       /* A SHAPED CARD HAS NO BODY FIELD: its replies are the boxes, so a finding on the body lands on the first reply with words in
          that language, else the first (board 1018, piece K). */
       if (field === "title" || field === "body" || field === "note") {
@@ -23170,7 +23302,7 @@
     } else if (id) {
       sel = 'input[data-tag="' + CSS.escape(id) + '"]' + (lang ? '[data-l="' + lang + '"]' : "");
     }
-    const el = sel ? document.querySelector(sel) : null;
+    const el = !sel ? null : sec === "cards" ? ceQ(sel, id) : document.querySelector(sel);
     if (el && el.focus) el.focus();
     return !!el;
   }
@@ -23794,7 +23926,7 @@
     let b = null;
     if (i == null) {
       c.body = Object.assign({}, c.body, { [l]: v });
-      const holder = document.querySelector('[data-chips="' + CSS.escape(l) + '"]');
+      const holder = ceQ('[data-chips="' + CSS.escape(l) + '"]', c.id);
       if (holder) holder.innerHTML = chipsFor(v, l, c);
     } else {
       b = S.rp && S.rp.id === c.id ? S.rp.blocks[i] : null;
@@ -23840,7 +23972,7 @@
       if (c) {
         if (!S.intentPick) S.intentPick = { dir: S.open && S.open.dir, id: c.id, q: el.value, at: 0, open: true };
         else { S.intentPick.q = el.value; S.intentPick.at = 0; S.intentPick.open = true; }
-        const box = $("#intentFound");
+        const box = ceQ("#intentFound");
         if (box) box.innerHTML = intentFoundHtml(c);
         else intentPaint(c, "#intentFind");
       }
@@ -23848,7 +23980,7 @@
     }
     if (el.id === "nextFind" && S.nextPick) {
       S.nextPick.q = el.value; S.nextPick.at = 0;
-      const c = cardById(S.sel), box = $("#nextFound");
+      const c = cardById(S.sel), box = ceQ("#nextFound");
       if (c && box) box.innerHTML = nextFoundHtml(c);
       return;
     }
@@ -23901,8 +24033,10 @@
     if (tag) { queueTagSave(tag, el.getAttribute("data-l"), el.value, el.getAttribute("data-tf")); return; }
     if (el.getAttribute && el.getAttribute("data-facts")) { queueFacts(el.value); return; }
     const rpAt = el.getAttribute && (el.getAttribute("data-rp") || el.getAttribute("data-rp-label"));
-    if (rpAt != null && rpAt !== "" && S.sel && S.rp && S.rp.id === S.sel) {
-      const c = cardById(S.sel), i = +rpAt, b = S.rp.blocks[i], l = el.getAttribute("data-l");
+    /* the block of the card typed in, whichever window drew last (repliesOf keeps each card's) */
+    const rpCard = rpAt != null && rpAt !== "" && S.sel ? cardById(S.sel) : null, rpOf = rpCard ? repliesOf(rpCard) : null; /* plant:zk-rp */
+    if (rpOf && rpOf.id === S.sel) {
+      const c = rpCard, i = +rpAt, b = rpOf.blocks[i], l = el.getAttribute("data-l");
       if (!c || !b) return;
       if (el.getAttribute("data-rp") != null) { boxTyped(c, l, i, el); vrBrace(e, l, i); return; }
       b.label = Object.assign({}, b.label, { [l]: el.value });
