@@ -272,7 +272,7 @@ async function main(argv) {
     /* THE WINDOW IN HAND (board 1018, entry-keyed): the window of the card picked in the table, found by its card (data-card),
        since every card has a window of its own and a page-wide selector finds the first open one. Was: #edw-card, the one window. */
     const HAND = `(function () { const r = document.querySelector("#main tr.sel"), id = r ? r.getAttribute("data-id") : "";
-      return id ? document.querySelector('.edw[data-card="' + id + '"]') : null; })()`;
+      return id ? document.querySelector('.edw[data-card="' + id + '"]:not([hidden])') : null; })()`;   /* a standing window: a closed one stays in the page, hidden */
     const NEWWIN = '.edw[data-kind="card"]:not([data-card])';
     const win = (id) => '.edw[data-card="' + id + '"]';
     const ACTS = `(function () { const w = ${HAND}; return w ? Array.from(w.querySelectorAll('.row2.acts [data-act^="card-"]')).map(e => e.textContent) : []; })()`;
@@ -509,6 +509,9 @@ async function main(argv) {
       view: ${VIEW},
       note: (document.querySelector("#main .dashed") || {}).textContent || "",
       corner: ${CORNER},
+      sel: (window.STUDIO_READY || {}).sel || "",
+      rowSel: (document.querySelector("#main tr.sel") || { getAttribute: () => "" }).getAttribute("data-id") || "",
+      disc: (function () { const d = document.querySelector("#discNew"); return d ? d.className : "none"; })(),
     }`);
     const left = JSON.parse(fs.readFileSync(draftAt, "utf8"));
     check(gone.rows.join("|") === "c-one|c-two|c-three|" + newId
@@ -526,7 +529,8 @@ async function main(argv) {
       + (goneActs.missing.length ? ", missing " + goneActs.missing.join(", ") : "")
       + ": " + JSON.stringify(gone.acts) + " and " + JSON.stringify(gone.view)
       + " (each: acts gone " + goneActs.ok + ", view " + viewIs(gone.view, 4, 0, 4) + ", refusal gone " + !gone.note
-      + (gone.note ? " [" + gone.note.slice(0, 80) + "]" : "") + ", edge open " + !newDisc(gone).live + ")");
+      + (gone.note ? " [" + gone.note.slice(0, 80) + "]" : "") + ", edge open " + !newDisc(gone).live
+      + "; picked " + JSON.stringify({ sel: gone.sel, row: gone.rowSel, disc: gone.disc }) + ")");
 
     /* ---- a tab closes on the middle button (sense pass item 27) ----------------------------- */
     const tabs = () => state(`{
