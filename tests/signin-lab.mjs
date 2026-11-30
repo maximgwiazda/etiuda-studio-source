@@ -35,13 +35,17 @@
  *   sl5  the staging file (the lead engineer's extension: a service at https://etiuda.dev/<name>/v1/, Microsoft's and Google's client
  *        ids, no provider, no root): in the tree, both providers offered with those ids and their own addresses, the licence door and
  *        the note at staging, the shipped root kept, nothing on 127.0.0.1 admitted; installed, every byte as without it, unread
+ *   sl5s the staging file's serviceIds (the licence service registration's id, Microsoft's alone, lower-case): in the table beside Microsoft's client id
+ *        and in the managed path's sign-in address and refresh form as api://<id>/Licence.Use; none named, none asked; malformed, refused whole; installed, unread
+ *        (red with the table's fill taken out: plant lab-service-id)
  *   sl6  Google's client secret from ETIUDA_GOOGLE_CLIENT_SECRET in a development Studio only, of the packaged file's shape; the shell
  *        reads it only where it reads no packaged file, under signin-lab's own packaged test
  *   sl7  tools/signin-staging.cmd is outside electron-builder's files and starts this development tree, never the installed app, with
  *        ETIUDA_SIGNIN_LAB set to the file it is handed and no secret written in it
  *
- * PROVED BY MAKING IT FAIL: two plants in a scratch copy (tests/plant-copy.mjs): src/signin-lab.cjs's packaged test replaced by
- * `false` reddens sl1, and src/licence-client.mjs filling an id where the lab names none reddens sl2.
+ * PROVED BY MAKING IT FAIL: four plants in a scratch copy (tests/plant-copy.mjs): src/signin-lab.cjs's packaged test replaced by
+ * `false` reddens sl1, src/licence-client.mjs filling an id where the lab names none reddens sl2, and the same file dropping the
+ * lab's service id, or src/signin-lab.cjs taking a malformed one, reddens sl5s.
  * ETIUDA_PLANTS=off (a merge's area run) skips them and counts them.
  *
  * Node only, no window, no Electron.
@@ -60,7 +64,7 @@ const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "signin-lab-legs");
 const ONLY = process.env.SIGNIN_LAB_ONLY || "";
-const EXPECTED = 31;
+const EXPECTED = 36;
 
 /* The addresses every probe asks the door about, the same in every case, so two cases' answers compare as text. */
 const LAB_PORT = 47811, SERVICE_PORT = 47812;
@@ -133,6 +137,14 @@ async function probe(spec) {
     await wire.identityRequest(lab.token, C.codeForm(lab, ask, "the-code"));
     await wire.identityRequest(MS_TOKEN, C.codeForm(lab, ask, "the-code"));
     out.flow.asks = seen.slice(before);
+  }
+  /* sl5s: Microsoft's requests on the managed path, the service's scope asked beside today's where the table names a service. */
+  const ms = C.providerOf("microsoft");
+  if (ms) {
+    const extra = C.serviceScopeOf(ms);
+    const ask = await C.authorizeRequest(ms, 49152, "cd".repeat(32), undefined, extra);
+    out.ms = { extra, service: ms.service, page: new URL(ask.url).searchParams.get("scope"),
+      refresh: new URLSearchParams(C.refreshForm(ms, "the-refresh", extra).toString()).get("scope") };
   }
   out.reads = reads;
   process.stdout.write("PROBE " + JSON.stringify(out) + "\n");
@@ -316,6 +328,30 @@ if (leg("sl5")) {
     "sl5 a staging file naming Microsoft's client id alone offers Microsoft alone, Google holding none: " + JSON.stringify(hNow.map((p) => [p.id, p.clientId])));
 } else for (let i = 0; i < 4; i++) skip("sl5 (SIGNIN_LAB_ONLY=" + ONLY + ")");
 
+/* The licence service registration's id beside the client ids (serviceIds, Microsoft's alone, lower-case): the managed path's requests
+   ask api://<id>/Licence.Use beside today's scopes, in the sign-in's address and in the refresh's form; a file naming none asks none. */
+const SERVICE_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+if (leg("sl5s")) {
+  const named = run(ROOT, labAt("staging-service", Object.assign({}, STAGING, { serviceIds: { microsoft: SERVICE_ID } }))), n = named.got || {};
+  const none = run(ROOT, labAt("staging-no-service", STAGING)), o = none.got || {};
+  const now = n.now ? JSON.parse(n.now) : [], scope = "api://" + SERVICE_ID + "/Licence.Use", today = "openid profile email offline_access";
+  check(now.length === 2 && now[0].service === SERVICE_ID && now[1].service === undefined && n.shipped === (treeBare.got || {}).shipped
+    && !!n.ms && n.ms.extra === scope && n.ms.page === today + " " + scope && n.ms.refresh === today + " " + scope,
+    "sl5s a staging file's serviceIds.microsoft is Microsoft's service id in the table beside its client id, Google's entry and the shipped table unchanged, and the managed path's sign-in address and refresh ask "
+    + scope + ": " + JSON.stringify(n.ms));
+  check(!!o.ms && o.ms.extra === "" && o.ms.service === "" && o.ms.page === today && o.ms.refresh === today && !/Licence\.Use/.test(JSON.stringify(o.ms)),
+    "sl5s a staging file naming no service id asks no such scope, in the address or in the refresh: " + JSON.stringify(o.ms));
+  const require = createRequire(import.meta.url);
+  const { labOf } = require(path.join(ROOT, "src", "signin-lab.cjs"));
+  const withIds = (ids) => JSON.stringify(Object.assign({}, STAGING, { serviceIds: ids }));
+  const inst = run(INSTALLED, labAt("staging-service-installed", Object.assign({}, STAGING, { serviceIds: { microsoft: SERVICE_ID } })));
+  const taken = [{ microsoft: SERVICE_ID.toUpperCase() }, { microsoft: "short" }, { microsoft: 7 }, { google: SERVICE_ID }, [SERVICE_ID], "text"]
+    .filter((ids) => !labOf(withIds(ids)).refused).length;
+  check(taken === 0 && labOf(withIds({ microsoft: SERVICE_ID })).serviceIds.microsoft === SERVICE_ID && !labOf(JSON.stringify(STAGING)).refused
+    && asText(inst.got) === asText(treeBare.got) && !!inst.got && inst.got.reads === 0,
+    "sl5s a malformed serviceIds (upper case, another shape, Google's, an array, text) refuses the file whole, a good one is read, and installed the file changes nothing and is never read");
+} else for (let i = 0; i < 3; i++) skip("sl5s (SIGNIN_LAB_ONLY=" + ONLY + ")");
+
 if (leg("sl6")) {
   const require = createRequire(import.meta.url);
   const { devGoogleSecret } = require(path.join(ROOT, "src", "signin-lab.cjs"));
@@ -352,9 +388,11 @@ if (!ONLY) {
     root: ROOT, self: SELF, label: "signin-lab", onlyVar: "SIGNIN_LAB_ONLY", check, skip,
     plants: [{ mark: "lab-packaged", leg: "sl1", rel: "src/signin-lab.cjs", line: "const PACKAGED = false;" },
       { mark: "lab-fill", leg: "sl2", rel: "src/licence-client.mjs",
-        line: "  return Object.freeze(SIGN_IN_PROVIDERS.map((p) => Object.freeze(Object.assign({}, p, { clientId: typeof ids[p.id] === \"string\" ? ids[p.id] : \"planted-id\" })))" }],
+        line: "  return Object.freeze(SIGN_IN_PROVIDERS.map((p) => Object.freeze(Object.assign({}, withService(p), { clientId: typeof ids[p.id] === \"string\" ? ids[p.id] : \"planted-id\" })))" },
+      { mark: "lab-service-id", leg: "sl5s", rel: "src/licence-client.mjs", line: "  const withService = (p) => p;" },
+      { mark: "lab-service-ids", leg: "sl5s", rel: "src/signin-lab.cjs", line: "    if (false)" }],
   });
-} else { skip("plant lab-packaged (SIGNIN_LAB_ONLY=" + ONLY + ")"); skip("plant lab-fill (SIGNIN_LAB_ONLY=" + ONLY + ")"); skip("the checkout after the plants (SIGNIN_LAB_ONLY=" + ONLY + ")"); }
+} else { skip("plant lab-packaged (SIGNIN_LAB_ONLY=" + ONLY + ")"); skip("plant lab-fill (SIGNIN_LAB_ONLY=" + ONLY + ")"); skip("plant lab-service-id (SIGNIN_LAB_ONLY=" + ONLY + ")"); skip("plant lab-service-ids (SIGNIN_LAB_ONLY=" + ONLY + ")"); skip("the checkout after the plants (SIGNIN_LAB_ONLY=" + ONLY + ")"); }
 
 dropScratch(SCRATCH, "signin-lab");
 check(asserted + skipped + 1 === EXPECTED, "sl every leg ran: " + (asserted + skipped + 1) + " of " + EXPECTED + (skipped ? ", " + skipped + " skipped" : ""));
