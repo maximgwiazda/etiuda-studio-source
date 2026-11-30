@@ -830,10 +830,7 @@ async function main(argv) {
   /* A window's text is what it is drawn with, and where it was not drawn again since the typing (its own tab pressed under it,
      where the field itself still holds it), what it holds staged. */
   /** The new card's window of the tab on screen, or null (board 1018, H). */
-  /* MOVED (board 1018, windows keyed by entry). Was: e.win.card in new mode, the one card window. Now the window in new mode
-     under whichever key it took, a saved card's window standing beside it as #edw-card. */
-  const cardKey = (pg) => { const e = pg.P.__get("edsUp")() ? pg.P.__get("edsHere")() : null; return e ? Object.keys(e.win).filter((k) => e.win[k].kind === "card" && !e.win[k].id)[0] || null : null; };
-  const cardWin = (pg) => { const k = cardKey(pg); return k ? pg.P.__get("edsHere")().win[k] : null; };
+  const cardWin = (pg) => { const e = pg.P.__get("edsUp")() ? pg.P.__get("edsHere")() : null; return e && e.win.card && !e.win.card.id ? e.win.card : null; };
   /** What is up on the tab on screen: its cover, else "tag" where the category window stands, "card" where the new card's does. */
   const upOf = (pg) => pg.P.S.cover || (hostWin(pg) ? "tag" : cardWin(pg) ? "card" : null);
   const winHtml = (pg) => pg.home.node("#edw-category").innerHTML;
@@ -842,7 +839,7 @@ async function main(argv) {
     : KINDS[k].host ? valueIn(winHtml(pg), id) || (hostWin(pg) ? hostWin(pg).staged.text.en : "") : pg.home.node("#" + id).value)));
   const typedWas = (k) => JSON.stringify(KINDS[k].ids.map((id) => KINDS[k].typed[id]));
   const solid = (pg) => (/class="btn solid" data-act="([^"]+)"/.exec(pg.P.S.cover ? pg.home.node("#dlg").innerHTML : hostWin(pg) ? winHtml(pg)
-    : cardWin(pg) ? pg.home.node("#edw-" + cardKey(pg)).innerHTML : "") || [])[1] || null;
+    : cardWin(pg) ? pg.home.node("#edw-card").innerHTML : "") || [])[1] || null;
   /** Cancel: the cover's, the category window's X, or the new card's Cancel. */
   const closeUp = (pg) => (pg.P.S.cover ? pg.P.ACTS["cover-close"]() : hostWin(pg) ? pg.P.ACTS["ed-x"]({ getAttribute: (a) => (a === "data-k" ? "category" : null) })
     : cardWin(pg) ? pg.P.ACTS["ce-cancel"]() : null);

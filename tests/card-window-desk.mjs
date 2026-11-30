@@ -198,11 +198,8 @@ async function main(argv) {
     return e;
   };
   const eds = () => (get("edsHere") ? get("edsHere")() : null);
-  /* The window of the card in hand: since the windows are keyed by entry (board 1018), a second card has its own (#edw-card-2);
-     was: always the first, #edw-card. */
-  const keyNow = () => (get("ceKeyOf") && get("ceKeyOf")(P.S.sel)) || "card";
-  const win = () => (eds() && eds().win ? eds().win[keyNow()] || null : null);
-  const card = () => node("#edw-" + keyNow()).innerHTML;
+  const win = () => (eds() && eds().win ? eds().win.card || null : null);
+  const card = () => node("#edw-card").innerHTML;
   const land = async (p, section) => { P.landOn(await opened(p)); P.S.section = section || "cards"; P.paint(); };
   /* A fold's inner markup, by its key, out of the window's. */
   const foldOf = (html, key) => {
@@ -302,18 +299,18 @@ async function main(argv) {
   focusedSel.length = 0;
   await press("ck-jump", { "data-id": Two.nums, "data-fld": row8 ? row8.go.field : "body", "data-l": "pl" });
   check(!!row8 && was8 === "en" && win() && win().lang === "pl" && win().id === Two.nums && !eds().st.rest && !(eds().st.active || {}).min
-        && /data-act="ck-jump"/.test(foldOf(html6, "checks")) && focusedSel[focusedSel.length - 1] === "#edw-" + keyNow() + ' [data-f="body"][data-l="pl"]', /* was: the bare selector, page-wide */
+        && /data-act="ck-jump"/.test(foldOf(html6, "checks")) && focusedSel[focusedSel.length - 1] === '[data-f="body"][data-l="pl"]',
     "cwd8 a Jump in the fold lands on the field it names in this window, the Polish body took the focus, the window still shown: "
     + J({ was: was8, now: win() && win().lang, rest: eds().st.rest, focused: focusedSel }));
   await press("ce-tab", { "data-v": "en" });
 
   /* ---- cwd9: in place ------------------------------------------------------------------------------------------------------------ */
   typeIn('[data-f="body"][data-l="en"]', { "data-f": "body", "data-l": "en" }, "{PAX}, open from 8 to 17.");
-  const deskNow = plain(node("#edw-" + keyNow() + " #cardDesk").outerHTML); /* was: #cardDesk, page-wide */
+  const deskNow = plain(node("#cardDesk").outerHTML);
   await press("ce-tab", { "data-v": "pl" });
   typeIn('[data-f="body"][data-l="pl"]', { "data-f": "body", "data-l": "pl" }, "Otwarte od 8 do 17.");
   await get("flush")(); await sleep(0);
-  const checksNow = node("#edw-" + keyNow() + " #cardChecks").outerHTML; /* was: #cardChecks, page-wide */
+  const checksNow = node("#cardChecks").outerHTML;
   check(/Anna Kowalska, open from 8 to 17\./.test(deskNow) && !/ck-row/.test(checksNow) && /id="cardChecks"/.test(checksNow),
     "cwd9 typing in the Reply field brings the bubble up in place, and a save that mends the finding takes its row out of the fold: "
     + J({ desk: deskNow.slice(0, 90), checks: checksNow.slice(0, 90) }));
@@ -343,7 +340,7 @@ async function main(argv) {
   focusedSel.length = 0;
   await press("jump", { "data-id": Two.altn, "data-sec": "cards", "data-fld": rowAlt ? rowAlt.go.field : "body", "data-l": "pl" });
   const fromList = focusedSel[focusedSel.length - 1];
-  check(!!rowAlt && rowAlt.go.field === "body" && altFold >= 1 && fromFold === "#edw-" + keyNow() + ' textarea[data-rp="0"][data-l="pl"]' && fromList === fromFold, /* was: the bare selector */
+  check(!!rowAlt && rowAlt.go.field === "body" && altFold >= 1 && fromFold === 'textarea[data-rp="0"][data-l="pl"]' && fromList === fromFold,
     "cwdj a body finding on a card of alternatives lands on its first reply box in the finding's language, from the fold and from the Checks list: "
     + J({ field: rowAlt && rowAlt.go.field, fromFold, fromList }));
 
@@ -351,11 +348,10 @@ async function main(argv) {
   await land(Two);
   await press("pick", { "data-id": Two.c1 });
   await press("ce-tab", { "data-v": "en" });
-  const kV = keyNow(), cardV = () => node("#edw-" + kV).innerHTML;   /* the window of Two.c1, read by its key, not by S.sel */
-  const turnedFrom = bubbles(cardV()).join("|");
+  const turnedFrom = bubbles(card()).join("|");
   P.S.sel = Two.clean;   /* the Paths map and a Jump leave S.sel on another card; the window keeps its own */
   await press("vr-test");
-  const turnedTo = bubbles(cardV()).join("|");
+  const turnedTo = bubbles(card()).join("|");
   P.S.sel = Two.c1;
   check(win() && win().id === Two.c1 && turnedFrom === SAY.anna.en && turnedTo !== turnedFrom && /Tomasz/.test(turnedTo),
     "cwdv Another customer turns the window's own card, though S.sel names another: " + J({ from: turnedFrom, to: turnedTo, sel: P.S.sel }));
@@ -445,7 +441,7 @@ async function main(argv) {
       { mark: "cwd-jump", leg: "cwd8", rel: "ui/app.js", line: "    void 0;" },
       { mark: "cwd-once", leg: "cwdr", rel: "ui/app.js", line: "    return vrInlineHtml(body) + vrForHtml(t)" },
       { mark: "cwd-reply-box", leg: "cwdj", rel: "ui/app.js", line: "        const at = 1;" },
-      { mark: "cwd-own-card", leg: "cwdv", rel: "ui/app.js", line: "    const ks = [];" },
+      { mark: "cwd-own-card", leg: "cwdv", rel: "ui/app.js", line: "    const own = c && w && w.id === c.id ? c : null;" },
       { mark: "cwd-clock", leg: "cwd11", rel: "ui/app.js", line: "      clock: { minutes: 12 * 60, weekday: String(t.day), date: two(now.getMonth() + 1) + \"-\" + two(now.getDate()) }," },
       { mark: "cwd-intents", leg: "cwd12", rel: "ui/app.js", line: "      intents: []," },
       { mark: "cwd-model", leg: "cwd13", rel: "ui/app.js", line: "    return set ? set.X.fill(String(body || \"\"), {}, false, l, set.ctx) : String(body || \"\");" },
