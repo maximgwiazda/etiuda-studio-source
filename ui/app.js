@@ -6296,7 +6296,7 @@
       + '<div class="pane"><h3>' + esc(T("To a spreadsheet")) + '</h3><div class="row2" style="padding:12px 14px">'
       + '<button class="btn" data-act="csv-export-all">' + I("export") + esc(T("Export the cards to CSV")) + "</button>"
       + '<span class="n">' + esc(T("The sheet carries an id column; while it stays, the same cards come back, even retitled.")) + "</span></div></div>"
-      + '<div style="height:14px"></div>' + sheetPane()
+      + '<div style="height:var(--group-gap)"></div>' + sheetPane()
       + sentLine(S.sent)
       + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
       + "</div>";

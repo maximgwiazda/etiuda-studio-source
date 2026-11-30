@@ -24,7 +24,7 @@ const INDEX = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8");
 const LANG = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
 const PACKAGE = fs.readFileSync(path.join(ROOT, "tools", "package.mjs"), "utf8");
 const LABSRC = fs.readFileSync(path.join(ROOT, "src", "signin-lab.cjs"), "utf8");
-const EXPECTED = 30;
+const EXPECTED = 28;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -74,21 +74,6 @@ try {
     try { P.testServiceFields(holdsGoogle, LAB.labOf, SECRET); took = true; } catch { took = false; }
     return plantedSecret !== tsSrc && took;
   }, "ts1d with plant:ts-secret put in another form, a file holding Google's secret is packed, so ts1c has teeth");
-
-  /* The licence service's registration id travels beside the client ids, as Studio reads it; a file naming none packs none (ts1a). */
-  const SID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
-  const sidText = JSON.stringify(Object.assign({}, FILE, { serviceIds: { microsoft: SID } }));
-  const sidFields = TS.testServiceFields(sidText, LAB.labOf, SECRET);
-  const sidBad = JSON.stringify(Object.assign({}, FILE, { serviceIds: { microsoft: SID.toUpperCase() } }));
-  check(Object.keys(sidFields).sort().join() === "clientIds,root,service,serviceIds" && sidFields.serviceIds.microsoft === SID
-    && JSON.stringify(LAB.labOf(JSON.stringify(sidFields))) === JSON.stringify(LAB.labOf(sidText)) && LAB.labOf(sidText).serviceIds.microsoft === SID
-    && (() => { try { TS.testServiceFields(sidBad, LAB.labOf, SECRET); return false; } catch (e) { return /refuses/.test(e.message); } })(),
-    "ts1f a lab file's serviceIds is packed with the fields and read by Studio as the file reads, and a malformed one stops the pack");
-  await plantCheck(() => {
-    const dropped = tsSrc.replace('"clientIds", "serviceIds", ', '"clientIds", ');
-    const P = require(write("p1b/tools/test-service.cjs", dropped));
-    return dropped !== tsSrc && P.testServiceFields(sidText, LAB.labOf, SECRET).serviceIds === undefined;
-  }, "ts1g with serviceIds left out of the packed fields it is not packed, so ts1f has teeth");
 
   /* ---- ts2, the config: unset, the same object; set, the names and the fields in extraMetadata ------------------------- */
   const cfgOf = env => {

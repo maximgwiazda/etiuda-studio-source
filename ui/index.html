@@ -45,7 +45,7 @@
   --mark-fill:#5729a6;
   /* The Library's state dots (the designer, 2026-11-11): as published or all clear, and something waiting. */
   --state-ok:#2e9e6a; --state-look:#d98a1f;
-  --radius:12px; --radius-sm:8px; --radius-xs:6px;
+  --radius:12px; --radius-sm:8px; --radius-xs:6px; --group-gap:20px;
   --app-pad:14px; --band-h:40px;
   --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Liberation Sans",sans-serif;
   --sans-display:"Segoe UI Variable Display","Segoe UI Variable Text","Segoe UI",system-ui,"Liberation Sans",sans-serif;
@@ -311,7 +311,7 @@ label.row2:has(>.cbx):active, .pw-tickrow:has(>.cbx):active{
    A colstack is the right-hand column of .cols when it holds two panes rather than one: the
    grid's own gap, and align-content start so a short pane does not stretch to the tall one's
    height. */
-.colstack{display:grid;gap:14px;align-content:start;min-width:0}
+.colstack{display:grid;gap:var(--group-gap);align-content:start;min-width:0}
 /* And the file's own pane does not stretch to the height of the column beside it: a spreadsheet
    of three rows drawn as tall as a mapping table of nine leaves a hand's width of empty panel
    under the last cell, which reads as content that failed to arrive. */
@@ -334,7 +334,7 @@ span.cyc-n{color:#9aa4b2;font-size:12px;padding-top:2px}
 .cyc-k{font:600 10px var(--sans);letter-spacing:.7px;text-transform:uppercase;color:#9aa4b2}
 .cyc-v{font-size:13.5px;overflow-wrap:anywhere;border-left:2px solid var(--line-strong);
   padding:1px 0 5px 9px;margin-bottom:3px}
-.cols{display:grid;gap:14px;grid-template-columns:1fr}
+.cols{display:grid;gap:var(--group-gap);grid-template-columns:1fr}
 @media (min-width:1100px){
   .cols{grid-template-columns:1fr 1fr}
   .cols.three{grid-template-columns:1fr 1fr}
@@ -625,7 +625,6 @@ input.field::placeholder,textarea.ta::placeholder{color:var(--dim);opacity:1}
 /* Quick facts, empty (board 976, item 8): the hint is dimmer than a field's own placeholder,
    and it keeps the field's face. */
 textarea.ta[data-facts]::placeholder{color:color-mix(in srgb,var(--dim) 75%,transparent);font:inherit}
-select.field:focus{border-bottom-color:var(--band)}
 select.field{appearance:none;padding-right:26px;
   background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),
                    linear-gradient(135deg,var(--dim) 50%,transparent 50%);
@@ -645,10 +644,10 @@ input.field,select.field,textarea.ta,.cbx,.vr-write[contenteditable="true"]{bord
    the dark panel. The desk states no hover and no disabled dress, so those keep the rest foot. */
 input.code{height:32px;border:1px solid var(--edge);border-radius:var(--radius-sm);
   background:var(--field);padding:0 10px}
-input.field,textarea.ta,input.code,.vr-write[contenteditable="true"]{
+input.field,select.field,textarea.ta,input.code,.vr-write[contenteditable="true"]{
   box-shadow:inset 0 -1px 0 0 var(--field-edge);outline:none}
-input.field:focus,textarea.ta:focus,input.code:focus,.vr-write[contenteditable="true"]:focus,
-input.field:focus-visible,textarea.ta:focus-visible,input.code:focus-visible,
+input.field:focus,select.field:focus,textarea.ta:focus,input.code:focus,.vr-write[contenteditable="true"]:focus,
+input.field:focus-visible,select.field:focus-visible,textarea.ta:focus-visible,input.code:focus-visible,
 .vr-write[contenteditable="true"]:focus-visible{
   outline:none;box-shadow:inset 0 -2px 0 0 var(--mark)}
 /* A LIST EDITED IN PLACE (board 976, item 10). A name reads as text at rest: no border, no
@@ -1208,7 +1207,7 @@ section.sp{background:var(--panel);border:1px solid var(--line);border-radius:va
 .fg-legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
 .fg-legend i.used{background:var(--mark)}
 .fg-legend i.nobody{box-shadow:inset 0 0 0 1px var(--line-strong)}
-.fg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px;align-items:start}
+.fg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--group-gap);margin-top:var(--group-gap);align-items:start}
 @media (max-width:1279px){ .fg-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
 .fg-h{display:flex;align-items:center;gap:8px}
 .fg-h .spacer{flex:1 1 auto}
@@ -2819,12 +2818,12 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .sxp .ic{width:18px;height:18px;flex:0 0 auto}
 .sx-nav{flex:0 0 232px;background:var(--chrome);border-right:1px solid var(--line);padding:10px 8px;display:flex;
   flex-direction:column;gap:2px;overflow:auto;min-height:0}
-.sx-search{display:flex;align-items:center;gap:8px;margin:0 2px 12px;padding:0 10px;height:34px;border:1px solid var(--field-line);
-  border-bottom-color:var(--field-edge,var(--field-line));border-radius:var(--radius-xs);background:var(--field);color:var(--dim)}
+.sx-search{display:flex;align-items:center;gap:8px;margin:0 2px 12px;padding:0 10px;height:32px;border:1px solid var(--edge);
+  border-radius:var(--radius-sm);background:var(--field);color:var(--dim);box-shadow:inset 0 -1px 0 0 var(--field-edge)}
 .sx-search .ic{width:15px;height:15px}
 .sx-search input.field{height:30px;border:0;background:transparent;padding:0;box-shadow:none;font-size:13.5px}
 .sx-search input.field:focus{box-shadow:none;outline:none}
-.sx-search:focus-within{box-shadow:inset 0 -1px 0 0 var(--mark);border-bottom-color:var(--mark)}
+.sx-search:focus-within{box-shadow:inset 0 -2px 0 0 var(--mark)}
 .sx-nav a{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--radius-sm);color:var(--ink);
   font-size:13.5px;text-decoration:none}
 .sx-nav a .ic{width:16px;height:16px;color:var(--dim)}
@@ -3270,6 +3269,34 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 :root:not([data-theme=dark]) .sx-card,
 :root:not([data-theme=dark]) .mt-card,
 :root:not([data-theme=dark]) .mt-tile{box-shadow:0 1px 2px rgba(15,23,42,.05)}
+/* THE SAME RIM ON THE OTHER GROUP SURFACES (dark): the panes wherever one stands (the cards table's frame, Team, Checks, Changes, Archive,
+   Statistics, Catalog details), the Statistics counting period, the team screen's box, the commitments' groups, the list of people who
+   signed in and the publish cover's panes, by the construction above. Each surface is its own selector line. Not here: the cards
+   view's tiles and shelves, the Overview's cards and the stack's cards, which are items; rows, fields and a table's inner lines. */
+@supports (background-clip:border-area){
+  :root[data-theme=dark] .pane,
+  :root[data-theme=dark] section.sp,
+  :root[data-theme=dark] .teams-screen .sec-box,
+  :root[data-theme=dark] .bk-g,
+  :root[data-theme=dark] .si-people,
+  :root[data-theme=dark] .pwc-pane{
+    border-color:transparent;
+    background-image:var(--rim),linear-gradient(var(--line),var(--line)),linear-gradient(transparent,transparent);
+    background-origin:border-box,border-box,padding-box;
+    background-clip:border-area,border-area,padding-box}
+}
+/* IN LIGHT a pane keeps its drop shadow, which is the reply's (.pane, above), and the counting period its own; the rest gain the reply's. */
+:root:not([data-theme=dark]) .teams-screen .sec-box,
+:root:not([data-theme=dark]) .bk-g,
+:root:not([data-theme=dark]) .si-people,
+:root:not([data-theme=dark]) .pwc-pane{box-shadow:0 1px 2px rgba(15,23,42,.05)}
+/* BORDERED GROUPS THAT STACK keep one space, the Settings groups' own (--group-gap, the 20px of .sx-group): a pane that follows a pane,
+   or the grid of panes that follows one (the Team page's receives pane and its roster sat flush), no longer touches or sits closer.
+   The panes' own margins come from markup (inline), so this overrules them, and only for children of the page itself that follow one
+   another down the page; panes side by side in a row (the Variables list and its editor) and a grid's own panes keep their grid's gap. */
+.pad>.pane+.pane,
+.pad>.pane+.cols,
+.pad>.cols+.pane{margin-top:var(--group-gap)!important}
 </style>
 
 </head>

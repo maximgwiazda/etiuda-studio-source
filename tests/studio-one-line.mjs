@@ -436,6 +436,140 @@ function groupFails(reads, theme, dpr, fails) {
   }
 }
 
+/* THE GROUP BORDERS, SECOND PIECE. The same rim lies over the hairline of the panes (.pane wherever it stands: the cards table's frame,
+   Checks, Changes, Archive, Catalog details, Team) and of the other group surfaces: the Statistics counting period
+   (section.sp), the team screen's box (.teams-screen .sec-box), the commitments' groups (.bk-g), the list of people who signed in
+   (.si-people) and the publish cover's panes (.pwc-pane). The read is computed style, as above. The panes are read on the pages this
+   leg's stub reaches; the other five live on pages it cannot reach, so each is read on a node of its own class laid in the page.
+   Light: a pane keeps its drop shadow (the reply's, 0 1px 2px at .05, as a filter), the counting period keeps its own, the rest gain the
+   reply's box shadow. The controls are three plants (the pane's dark rule, the commitments group's dark rule and its light rule). */
+const PANE_FILTER = /drop-shadow\(rgba\(15, 23, 42, 0\.05\) 0px 1px 2px\)/;
+const PROBES = [["sp", '<section class="sp"></section>'], ["sec-box", '<div class="teams-screen"><div class="sec-box"></div></div>'], ["bk-g", '<section class="bk-g"></section>'],
+  ["si-people", '<div class="si-people"></div>'], ["pwc-pane", '<section class="pwc-pane"></section>']];
+async function paneReads(browser, url, theme) {
+  const page = await openCatalogPage(browser, url, theme, 1);
+  try {
+    const read = (probe) => page.evaluate((probe) => [...document.querySelectorAll(probe ? "[data-probe] *" : ".pane")].filter((e) => {
+      if (probe && !e.matches("section.sp,.sec-box,.bk-g,.si-people,.pwc-pane")) return false;
+      const q = e.getBoundingClientRect();
+      if (q.width < 4 || q.height < 4) return false;
+      for (let p = e; p; p = p.parentElement) { const c = getComputedStyle(p); if (c.display === "none" || c.visibility === "hidden") return false; }
+      return parseFloat(getComputedStyle(e).borderTopWidth) >= 1;
+    }).map((e) => {
+      const cs = getComputedStyle(e);
+      return { kind: e.matches(".pane") ? "pane" : e.matches("section.sp") ? "sp" : [...e.classList].find((c) => /^(sec-box|bk-g|si-people|pwc-pane)$/.test(c)),
+        bg: cs.backgroundImage, shadow: cs.boxShadow, filter: cs.filter, btc: cs.borderTopColor };
+    }), probe);
+    const press = (sel) => page.evaluate((s) => { const e = document.querySelector(s); if (e) e.click(); return !!e; }, sel);
+    const settle = () => page.evaluate(() => new Promise((r) => setTimeout(r, 700)));
+    const seen = [];
+    await press('a[data-act="section"][data-v="cards"]'); await settle(); await press('[data-act="cards-as"][data-v="table"]'); await settle();
+    for (const sec of ["cards", "lint", "changes", "archive", "stats", "settings"]) {
+      await press(`a[data-act="section"][data-v="${sec}"]`); await settle();
+      for (const r of await read(false)) seen.push({ ...r, sec });
+    }
+    await page.evaluate((probes) => { const h = document.createElement("div"); h.setAttribute("data-probe", ""); h.style.cssText = "position:fixed;left:8px;top:8px;width:240px;z-index:99";
+      h.innerHTML = probes.map(([, html]) => html).join(""); document.body.appendChild(h);
+      for (const e of h.querySelectorAll("section.sp,.sec-box,.bk-g,.si-people,.pwc-pane")) e.style.cssText += ";width:200px;height:30px;display:block"; }, PROBES);
+    const probed = await read(true);
+    return { seen, probed };
+  } finally {
+    await page.close();
+  }
+}
+function paneFails(reads, theme, dpr, fails) {
+  const tag = `${theme} panes (${dpr}x)`;
+  const panes = reads.seen.filter((x) => x.kind === "pane");
+  if (panes.length < 3) fails.push(`${tag}: too few panes seen (${panes.length})`);
+  const rows = [["pane", panes], ...PROBES.map(([k]) => [k, reads.probed.filter((x) => x.kind === k)])];
+  for (const [kind, list] of rows) {
+    if (kind !== "pane" && list.length !== 1) { fails.push(`${tag}: ${kind} probe not read`); continue; }
+    if (theme === "dark") {
+      const missing = list.filter((x) => !x.bg.includes(RIM_GROUP));
+      if (missing.length) fails.push(`${tag}: ${missing.length} of ${list.length} ${kind} do not carry the rim`);
+    } else if (kind === "pane") {
+      const bare = list.filter((x) => !PANE_FILTER.test(x.filter));
+      if (bare.length) fails.push(`${tag}: ${bare.length} of ${list.length} pane lack the reply's drop shadow`);
+    } else if (kind === "sp") {
+      const bare = list.filter((x) => x.shadow === "none");
+      if (bare.length) fails.push(`${tag}: ${bare.length} of ${list.length} sp lost its shadow`);
+    } else {
+      const bare = list.filter((x) => !SOFT_GROUP.test(x.shadow));
+      if (bare.length) fails.push(`${tag}: ${bare.length} of ${list.length} ${kind} lack the reply's soft shadow`);
+    }
+  }
+}
+
+/* THE FIELD STYLE HAS NO EXCEPTION AMONG THE ORDINARY FIELDS. At rest a field is one 1px edge all round with the firmer foot inside; focused,
+   the foot is 2px in the mark's colour, with no ring, no outline, and the edge keeps its colour. The reference is an input.field; a select
+   and the Settings search (.sx-search, a wrapper that holds its input) are read against it, in height, corners, edge, foot and focus.
+   Each is a node laid in the page, since the pages that draw them are out of this leg's stub's reach. Two plants (the select's focus
+   rule and the search's focus rule, each given a selector that matches nothing). */
+const FIELD_NODES = '<input class="field" id="zfRef"><select class="field" id="zfSel"><option>One</option></select>'
+  + '<label class="sx-search" id="zfSearch"><svg class="ic" viewBox="0 0 24 24"></svg><input class="field" type="search" id="zfSearchIn"></label>';
+async function fieldReads(browser, url, theme) {
+  const page = await openCatalogPage(browser, url, theme, 1);
+  try {
+    await page.evaluate((html) => { const h = document.createElement("div"); h.style.cssText = "position:fixed;left:20px;top:200px;width:420px;z-index:99;display:grid;gap:8px"; h.innerHTML = html; document.body.appendChild(h); }, FIELD_NODES);
+    const read = async (id, wrapId) => {
+      const sig = "(e, w) => { const c = getComputedStyle(e), t = w ? getComputedStyle(w) : c, r = (w || e).getBoundingClientRect();"
+        + " return { h: Math.round(r.height * 10) / 10, radius: t.borderTopLeftRadius, bc: t.borderTopColor, bbc: t.borderBottomColor, shadow: t.boxShadow, outline: c.outlineStyle }; }";
+      const rest = await page.evaluate((src, id, wid) => eval(src)(document.getElementById(id), wid ? document.getElementById(wid) : null), sig, id, wrapId);
+      await page.keyboard.press("Shift");
+      const focus = await page.evaluate((src, id, wid) => { const e = document.getElementById(id); e.focus(); const o = eval(src)(e, wid ? document.getElementById(wid) : null); e.blur(); return o; }, sig, id, wrapId);
+      return { rest, focus };
+    };
+    return { ref: await read("zfRef"), select: await read("zfSel"), search: await read("zfSearchIn", "zfSearch") };
+  } finally {
+    await page.close();
+  }
+}
+function fieldFails(r, theme, dpr, fails) {
+  const tag = `${theme} fields (${dpr}x)`;
+  const mark = /rgb\(\d+, \d+, \d+\) 0px -2px 0px 0px inset/;
+  if (!mark.test(r.ref.focus.shadow) || r.ref.focus.outline !== "none") fails.push(`${tag}: the reference field's focus is not the 2px foot with no outline (${r.ref.focus.shadow}, ${r.ref.focus.outline})`);
+  for (const [kind, x] of [["select", r.select], ["search", r.search]]) {
+    if (x.rest.h !== r.ref.rest.h) fails.push(`${tag}: ${kind} is ${x.rest.h}px high at rest, a field ${r.ref.rest.h}px`);
+    if (x.rest.radius !== r.ref.rest.radius) fails.push(`${tag}: ${kind} has corners ${x.rest.radius}, a field ${r.ref.rest.radius}`);
+    if (x.rest.bc !== r.ref.rest.bc || x.rest.bbc !== r.ref.rest.bbc) fails.push(`${tag}: ${kind} edge ${x.rest.bc}/${x.rest.bbc} at rest, a field ${r.ref.rest.bc}/${r.ref.rest.bbc}`);
+    if (x.rest.shadow !== r.ref.rest.shadow) fails.push(`${tag}: ${kind} rest foot ${x.rest.shadow}, a field ${r.ref.rest.shadow}`);
+    if (x.focus.shadow !== r.ref.focus.shadow) fails.push(`${tag}: ${kind} focus foot ${x.focus.shadow}, a field ${r.ref.focus.shadow}`);
+    if (x.focus.outline !== "none") fails.push(`${tag}: ${kind} wears an outline (${x.focus.outline}) when focused`);
+    if (x.focus.bc !== x.rest.bc || x.focus.bbc !== x.rest.bbc) fails.push(`${tag}: ${kind} edge changes colour when focused (${x.rest.bbc} to ${x.focus.bbc})`);
+  }
+}
+
+/* BORDERED GROUPS THAT STACK KEEP THE SETTINGS GROUPS' OWN SPACE. A pane that follows a pane (the markup gives some an inline margin of 14), the
+   Team page's receives pane and the grid of panes after it (flush), and the panes inside a grid are laid in the page in the shapes the screens
+   use, and each gap between neighbours is read against the bottom margin of a Settings group (.sx-group). One plant: the rule that spaces a
+   pane after a pane, given a selector that matches nothing. */
+const GAP_SHAPES = '<div class="pane" style="height:24px"></div><div class="pane" style="height:24px;margin-top:14px"></div>'
+  + '<div class="pane team-receives" style="height:24px"></div><div class="cols team-cols"><div class="pane" style="height:24px"></div><div class="pane" style="height:24px"></div></div>'
+  + '<div class="pane fg-top" style="height:24px"></div><div class="fg-grid"><div class="pane" style="height:24px"></div></div>'
+  + '<div class="vr-work"><div class="pane vr-list" style="height:24px"></div><div class="pane vr-open" style="height:24px"></div></div>';
+async function gapReads(browser, url) {
+  const page = await openCatalogPage(browser, url, "dark", 1);
+  try {
+    return await page.evaluate((html) => {
+      const g = document.createElement("div"); g.className = "sx-group"; g.style.cssText = "position:fixed;left:0;top:0;width:10px;height:10px"; document.body.appendChild(g);
+      const want = parseFloat(getComputedStyle(g).marginBottom); g.remove();
+      const h = document.createElement("div"); h.className = "pad"; h.style.cssText = "position:fixed;left:20px;top:60px;width:520px;z-index:99"; h.innerHTML = html; document.body.appendChild(h);
+      const panes = [...h.querySelectorAll(".pane:not(.vr-list):not(.vr-open)")].map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, cls: e.className }; });
+      const gaps = []; for (let i = 1; i < panes.length; i++) { const a = panes[i - 1], b = panes[i]; if (Math.abs(a.left - b.left) < 4) gaps.push({ gap: Math.round((b.top - a.bottom) * 10) / 10, a: a.cls, b: b.cls }); }
+      const side = [...h.querySelectorAll(".vr-work>.pane")].map((e) => Math.round(e.getBoundingClientRect().top * 10) / 10);
+      return { want, gaps, side };
+    }, GAP_SHAPES);
+  } finally {
+    await page.close();
+  }
+}
+function gapFails(r, dpr, fails) {
+  if (!(r.want > 0)) { fails.push(`stacked groups (${dpr}x): the Settings group's space was not read`); return; }
+  if (r.gaps.length < 6) fails.push(`stacked groups (${dpr}x): too few neighbours read (${r.gaps.length})`);
+  for (const x of r.gaps) if (x.gap !== r.want) fails.push(`stacked groups (${dpr}x): ${x.gap}px between ${x.a} and ${x.b}, a Settings group keeps ${r.want}px`);
+  if (r.side.length !== 2 || r.side[0] !== r.side[1]) fails.push(`stacked groups (${dpr}x): panes side by side no longer share a top (${r.side.join(", ")})`);
+}
+
 async function runSuiteOnPage(browser, url, dpr) {
   const fails = [];
   // ---- DARK THEME ----
@@ -476,7 +610,9 @@ async function runSuiteOnPage(browser, url, dpr) {
         acctBub,
       };
     });
-    if (exCheck.paneImg && exCheck.paneImg !== "none") fails.push(`.pane carried backgroundImage=${exCheck.paneImg}`);
+    /* Old sentence: ".pane carried backgroundImage" (a pane in dark must carry no gradient). Moved: a pane now carries the group rim,
+       and paneFails below reads every pane the catalog's pages draw. */
+    if (exCheck.paneImg && exCheck.paneImg !== "none" && !exCheck.paneImg.includes(RIM_GROUP)) fails.push(`.pane carried backgroundImage=${exCheck.paneImg}`);
     if (exCheck.spBg === "rgb(29, 31, 36)") fails.push(`.sp got #1d1f24 instead of --panel-raised`);
     if (exCheck.bubImg && exCheck.bubImg !== "none") fails.push(`.bub carried backgroundImage=${exCheck.bubImg}`);
     if (exCheck.pressImg !== "none" || exCheck.pressBg === "rgb(29, 31, 36)") fails.push(`.dlg.press leaked rim or #1d1f24`);
@@ -557,6 +693,9 @@ async function runSuiteOnPage(browser, url, dpr) {
 
   // ---- THE GROUP BORDERS, dark ----
   if (dpr === 1) groupFails(await groupReads(browser, url, "dark"), "dark", dpr, fails);
+  if (dpr === 1) paneFails(await paneReads(browser, url, "dark"), "dark", dpr, fails);
+  if (dpr === 1) fieldFails(await fieldReads(browser, url, "dark"), "dark", dpr, fails);
+  if (dpr === 1) gapFails(await gapReads(browser, url), dpr, fails);
 
   // ---- LIGHT THEME (parity + color-scheme) ----
   if (dpr === 1) {
@@ -600,6 +739,8 @@ async function runSuiteOnPage(browser, url, dpr) {
       await lpage.waitForSelector("#pmPanel:not([hidden])");
       await checkLight("pmpanel", "#pmPanel");
       groupFails(await groupReads(browser, url, "light"), "light", dpr, fails);   // the group borders, light
+      paneFails(await paneReads(browser, url, "light"), "light", dpr, fails);   // the panes and the other group surfaces, light
+      fieldFails(await fieldReads(browser, url, "light"), "light", dpr, fails);   // the field style, light
     } finally {
       await lpage.close();
     }
@@ -657,6 +798,23 @@ try {
       html.replace(":root[data-theme=dark] .mt-tile{", ":root[data-theme=dark] .never-mt-tile{"));
     await runPlant(browser, url, "group-shadow-removed", /light groups [(]1x[)]: \d+ of \d+ mt-tile lack the reply's soft shadow/, (h) => overrideHtml = h, (html) =>
       html.replace(":root:not([data-theme=dark]) .mt-tile{box-shadow", ":root:not([data-theme=dark]) .never-mt-tile{box-shadow"));
+    /* The panes and the other group surfaces: the pane's dark rule, the commitments group's dark rule and its light rule. */
+    await runPlant(browser, url, "pane-rim-removed", /dark panes [(]1x[)]: \d+ of \d+ pane do not carry the rim/, (h) => overrideHtml = h, (html) =>
+      html.replace(":root[data-theme=dark] .pane,\n", ":root[data-theme=dark] .never-pane,\n"));
+    await runPlant(browser, url, "bk-g-rim-removed", /dark panes [(]1x[)]: 1 of 1 bk-g do not carry the rim/, (h) => overrideHtml = h, (html) =>
+      html.replace(":root[data-theme=dark] .bk-g,\n", ":root[data-theme=dark] .never-bk-g,\n"));
+    await runPlant(browser, url, "bk-g-shadow-removed", /light panes [(]1x[)]: 1 of 1 bk-g lack the reply's soft shadow/, (h) => overrideHtml = h, (html) =>
+      html.replace(":root:not([data-theme=dark]) .bk-g,\n", ":root:not([data-theme=dark]) .never-bk-g,\n"));
+    /* The field style: the select's focus rule and the search's focus rule. */
+    await runPlant(browser, url, "select-focus-foot-removed", /dark fields [(]1x[)]: select focus foot/, (h) => overrideHtml = h, (html) =>
+      html.replace("input.field:focus,select.field:focus,textarea.ta:focus,", "input.field:focus,select.never:focus,textarea.ta:focus,").replace("input.field:focus-visible,select.field:focus-visible,", "input.field:focus-visible,select.never:focus-visible,"));
+    await runPlant(browser, url, "search-focus-foot-thin", /dark fields [(]1x[)]: search focus foot/, (h) => overrideHtml = h, (html) =>
+      html.replace(".sx-search:focus-within{box-shadow:inset 0 -2px 0 0 var(--mark)}", ".sx-search:focus-within{box-shadow:inset 0 -1px 0 0 var(--mark)}"));
+    /* The space between stacked groups: the rule for a pane after a pane. */
+    await runPlant(browser, url, "pane-gap-removed", /stacked groups [(]1x[)]: 14px between pane and pane/, (h) => overrideHtml = h, (html) =>
+      html.replace(".pad>.pane+.pane,\n", ".pad>.never-pane+.pane,\n"));
+    await runPlant(browser, url, "pane-gap-too-broad", /stacked groups [(]1x[)]: panes side by side no longer share a top/, (h) => overrideHtml = h, (html) =>
+      html.replace(".pad>.pane+.pane,\n", ".pane+.pane,\n"));
     await runPlant(browser, url, "drop-light-color-scheme", /light: root color-scheme normal != light/, (h) => overrideHtml = h, (html) =>
       html.replace("color-scheme:light", "color-scheme:normal"));
   }
