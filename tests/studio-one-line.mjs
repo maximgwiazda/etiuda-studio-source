@@ -1,6 +1,7 @@
-/* ONE-LINE GLASS RIM ON THE FIVE DARK SURFACES + NATIVE COLOR-SCHEME
+/* ONE-LINE GLASS RIM ON THE FOUR DARK SURFACES + NATIVE COLOR-SCHEME
  * Refuses:
- *   1. Missing or double-line top edge / 45-deg corner on .dlg (non-.bub, non-.press), .menu-list, .si-pop, .vr-menu, .pm-panel at 1x and 2x in dark theme.
+ *   1. Missing or double-line top edge / 45-deg corner on .dlg (non-.bub, non-.press), .menu-list, .vr-menu, .pm-panel at 1x and 2x in dark theme
+ *      (was: .si-pop too; the account button's panel is the blue bubble now, and carries no rim, like every .bub).
  *   2. Missing 1/5 bottom fade (footRatio > 0.25) or wrong ground colour (must be rgb(29, 31, 36)).
  *   3. Any change to bounding box size, overflow-x/y, resize, scrolling, or light-theme borders/grounds/shadows compared with main.
  *   4. Missing corners/shadow parity for .menu-list and .vr-menu (10px radius, dlg shadow) or accidental rim on excluded surfaces (.bub, .dlg.press, .sp, .pane).
@@ -51,7 +52,6 @@ const MIME = {
 const MAIN_DARK = {
   menu: { width: 230, height: 101.75, overflowX: "visible", overflowY: "visible", resize: "none", shadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", radius: "10px" },
   dlg: { width: 620, height: 470.25, overflowX: "hidden", overflowY: "hidden", resize: "none", shadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", radius: "12px" },
-  sipop: { width: 372, height: 156.890625, overflowX: "visible", overflowY: "visible", resize: "none", shadow: "rgba(0, 0, 0, 0.24) 0px 12px 34px 0px", radius: "12px" },
   vrmenu: { width: 280, height: 420, overflowX: "auto", overflowY: "auto", resize: "none", shadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", radius: "10px" },
   pmpanel: { width: 360, height: 283.75, overflowX: "auto", overflowY: "auto", resize: "none", shadow: "rgba(15, 23, 42, 0.14) 0px 8px 28px 0px", radius: "12px" },
 };
@@ -59,7 +59,6 @@ const MAIN_DARK = {
 const MAIN_LIGHT = {
   menu: { borderTopWidth: "1px", borderTopStyle: "solid", borderTopColor: "rgb(207, 214, 224)", borderRadius: "8px", backgroundColor: "rgb(255, 255, 255)", backgroundImage: "none", boxShadow: "rgba(0, 0, 0, 0.24) 0px 12px 32px 0px", overflowX: "visible", overflowY: "visible", resize: "none" },
   dlg: { borderTopWidth: "0px", borderTopStyle: "none", borderTopColor: "rgb(15, 23, 42)", borderRadius: "12px", backgroundColor: "rgb(255, 255, 255)", backgroundImage: "none", boxShadow: "rgba(0, 0, 0, 0.28) 0px 18px 48px 0px", overflowX: "hidden", overflowY: "hidden", resize: "none" },
-  sipop: { borderTopWidth: "1px", borderTopStyle: "solid", borderTopColor: "rgb(207, 214, 224)", borderRadius: "12px", backgroundColor: "rgb(255, 255, 255)", backgroundImage: "none", boxShadow: "rgba(0, 0, 0, 0.24) 0px 12px 34px 0px", overflowX: "visible", overflowY: "visible", resize: "none" },
   vrmenu: { borderTopWidth: "1px", borderTopStyle: "solid", borderTopColor: "rgb(207, 214, 224)", borderRadius: "8px", backgroundColor: "rgb(255, 255, 255)", backgroundImage: "none", boxShadow: "rgba(0, 0, 0, 0.16) 0px 8px 24px 0px", overflowX: "auto", overflowY: "auto", resize: "none" },
   pmpanel: { borderTopWidth: "1px", borderTopStyle: "solid", borderTopColor: "rgb(228, 232, 238)", borderRadius: "12px", backgroundColor: "rgb(255, 255, 255)", backgroundImage: "none", boxShadow: "rgba(15, 23, 42, 0.14) 0px 8px 28px 0px", overflowX: "auto", overflowY: "auto", resize: "none" },
 };
@@ -463,6 +462,9 @@ async function runSuiteOnPage(browser, url, dpr) {
       document.body.appendChild(probeBub);
       const dlgBubImg = getComputedStyle(probeBub).backgroundImage;
       probeBub.remove();
+      const acct = document.getElementById("acctPop");
+      const acctImg = acct ? getComputedStyle(acct).backgroundImage : null;
+      const acctBub = !!acct && acct.classList.contains("bub");
       return {
         paneImg: pane ? getComputedStyle(pane).backgroundImage : null,
         spBg: sp ? getComputedStyle(sp).backgroundColor : null,
@@ -470,6 +472,8 @@ async function runSuiteOnPage(browser, url, dpr) {
         pressBg,
         pressImg,
         dlgBubImg,
+        acctImg,
+        acctBub,
       };
     });
     if (exCheck.paneImg && exCheck.paneImg !== "none") fails.push(`.pane carried backgroundImage=${exCheck.paneImg}`);
@@ -477,6 +481,7 @@ async function runSuiteOnPage(browser, url, dpr) {
     if (exCheck.bubImg && exCheck.bubImg !== "none") fails.push(`.bub carried backgroundImage=${exCheck.bubImg}`);
     if (exCheck.pressImg !== "none" || exCheck.pressBg === "rgb(29, 31, 36)") fails.push(`.dlg.press leaked rim or #1d1f24`);
     if (exCheck.dlgBubImg !== "none") fails.push(`.dlg.bub carried backgroundImage=${exCheck.dlgBubImg}`);
+    if (!exCheck.acctBub || exCheck.acctImg !== "none") fails.push(`the account panel is not the plain .bub (bub=${exCheck.acctBub}, backgroundImage=${exCheck.acctImg})`);
 
     // 1. .menu-list
     await page.click("#btnMenu");
@@ -494,18 +499,7 @@ async function runSuiteOnPage(browser, url, dpr) {
     await page.keyboard.press("Escape");
     await page.waitForSelector("#scrim[hidden]");
 
-    // 3. .si-pop (#acctPop)
-    await page.click("#btnAcct");
-    await page.waitForSelector("#acctPop:not([hidden])");
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    /* The account panel hangs under its button in the toolbar row, over the page's own work (the row moved from the title band on
-       26 November). The rim's corner is a one-pixel line whose antialiased pixels blend with what lies behind it, so the scan reads
-       the panel over the page's plain ground, as it hung over the band's flat colour before. */
-    await page.evaluate(() => { document.getElementById("screen").style.visibility = "hidden"; });
-    const sipopCap = await captureSurface(page, "sipop", "#acctPop", "dark", dpr);
-    await page.evaluate(() => { document.getElementById("screen").style.visibility = ""; });
-    checkDarkEdge("sipop", sipopCap, dpr, {}, fails);
-    await page.keyboard.press("Escape");
+    // 3. (was .si-pop, #acctPop: now the blue bubble, checked above as carrying no rim, and hung from its button by studio-bubbles-origin sb12)
 
     // 4. .vr-menu (+ scroll check)
     await page.click('a[data-act="section"][data-v="variables"]');
@@ -589,11 +583,6 @@ async function runSuiteOnPage(browser, url, dpr) {
       await lpage.keyboard.press("Escape");
       await lpage.waitForSelector("#scrim[hidden]");
 
-      await lpage.click("#btnAcct");
-      await lpage.waitForSelector("#acctPop:not([hidden])");
-      await checkLight("sipop", "#acctPop");
-      await lpage.keyboard.press("Escape");
-
       await lpage.click('a[data-act="section"][data-v="variables"]');
       await lpage.waitForSelector('[data-act="vr-open"][data-v="TIER"]');
       await lpage.click('[data-act="vr-open"][data-v="TIER"]');
@@ -644,7 +633,7 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: "new"
 try {
   for (const dpr of [1, 2]) {
     await runSuiteOnPage(browser, url, dpr);
-    console.log(`studio-one-line: ${dpr}x dark (5 surfaces) + light checks passed`);
+    console.log(`studio-one-line: ${dpr}x dark (4 surfaces) + light checks passed`);
   }
   if (PLANTS_OFF) {
     console.log("plants: NOT RUN (ETIUDA_PLANTS=off)");

@@ -10715,12 +10715,23 @@
   function acctPopHtml() {
     onScreen("chrome");
     const me = acctWho(signedWith()), who = acctAvHtml("", false) + "<div><b>" + esc(me[0]) + "</b>" + (me[1] ? '<small data-signed-with>' + esc(me[1]) + "</small>" : "") + "</div>";
-    if (adminIn()) return '<div class="si-id">' + who + "</div>"
-      + '<div class="ln">' + I("accept") + "<span>" + esc(T("No seat")) + "</span></div>"
-      + '<div class="si-acts"><button class="btn sm" data-act="acct-open">' + esc(T("Account settings")) + "</button></div>";
+    const line = adminIn() ? T("No seat") : T("Etiuda Studio, lead seat");
     return '<div class="si-id">' + who + "</div>"
-      + '<div class="ln">' + I("accept") + "<span>" + esc(T("Etiuda Studio, lead seat")) + "</span></div>"
-      + '<div class="si-acts"><button class="btn sm" data-act="acct-open">' + esc(T("Account settings")) + "</button></div>";
+      + '<div class="body"><p>' + esc(line) + "</p></div>"
+      + '<div class="foot"><button class="btn solid" data-act="acct-open">' + esc(T("Account settings")) + "</button></div>";
+  }
+  /* The panel hangs from the account button as the engine's bubble, placed again at every paint since new content takes the pointer with it. */
+  let acctUnhang = null;
+  function acctHang(box) {
+    const hang = (m) => {
+      if (!S.acctPop || box.hidden) return;
+      if (acctUnhang) acctUnhang();
+      acctUnhang = m.hangBubble(box, () => $("#btnAcct"), { width: 320 });
+      box.style.visibility = "";
+    };
+    if (bubMod) { hang(bubMod); return; }
+    box.style.visibility = "hidden";   /* until it stands at the button, not a frame at its resting place */
+    import("../engine/pinned/src/modules/bubble.js").then((m) => { bubMod = m; hang(m); }, () => { box.style.visibility = ""; });
   }
   function paintAcctPop() {
     const box = $("#acctPop"), btn = $("#btnAcct"), shown = signedIn() || adminIn();
@@ -10731,13 +10742,18 @@
       btn.setAttribute("aria-expanded", S.acctPop && shown ? "true" : "false");
     }
     if (!box) return;
-    if (!S.acctPop || !shown) { S.acctPop = false; box.hidden = true; box.innerHTML = ""; return; }
+    if (!S.acctPop || !shown) {
+      S.acctPop = false;
+      if (acctUnhang) { acctUnhang(); acctUnhang = null; }
+      box.hidden = true; box.innerHTML = "";
+      box.removeAttribute("data-side");
+      ["top", "left", "right", "bottom"].forEach((p) => { box.style[p] = ""; });
+      return;
+    }
     box.innerHTML = acctPopHtml();
     box.setAttribute("aria-label", T("Account"));
     box.hidden = false;
-    const r = btn ? btn.getBoundingClientRect() : { right: 0, bottom: 0 };
-    box.style.top = Math.round(r.bottom + 8) + "px";
-    box.style.right = Math.max(14, Math.round(innerWidth - r.right)) + "px";
+    acctHang(box);
   }
   function acctPopShow(on, keyed) {
     S.acctPop = !!on;

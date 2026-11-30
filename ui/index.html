@@ -3126,13 +3126,19 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .si-rf{margin-top:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}
 .si-rf .ic{width:16px;height:16px;flex:none}
 .si-rf span{flex:1 1 auto}
-.si-pop{position:fixed;z-index:9;width:min(372px,calc(100vw - 28px));padding:14px;border:1px solid var(--line-strong);border-radius:12px;
-  background:var(--panel-raised,var(--panel));box-shadow:0 12px 34px rgba(0,0,0,.24);font-size:13.5px}
-.si-pop .si-id{margin-bottom:10px}
-.si-pop .ln{display:flex;gap:8px;align-items:center;color:var(--dim);line-height:1.4;margin-top:6px}
-.si-pop .ln .ic{width:16px;height:16px}
-.si-pop .si-acts{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-.si-pop .si-id code{display:block;font:12.5px var(--mono);color:var(--dim)}
+/* THE ACCOUNT BUTTON'S PANEL IS THE PINNED .bub (app.js paintAcctPop hangs it from the button), its type and buttons those of .dlg.bub above. */
+.si-pop{z-index:9;width:min(320px,calc(100vw - 24px));font-size:13.5px}
+.si-pop .si-id{margin:0 0 6px}
+.si-pop .si-id small,.si-pop .si-id code{color:var(--bub-dim)}
+.si-pop .si-id code{display:block;font:12.5px var(--mono)}
+.si-pop .si-av:not(.pic){background:rgba(255,255,255,.2);color:#fff}
+.si-pop .si-av.off::after{border-color:var(--bub-dim);background:var(--bub)}
+.si-pop .body{padding:0}
+.si-pop p{padding:0;margin:0 0 8px;font-size:13.5px;line-height:1.5;color:var(--bub-dim);text-wrap:pretty}
+.si-pop .foot{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center;background:none;margin-top:4px;padding:0;border-top:0}
+.si-pop .btn{background:rgba(0,0,0,.14);color:#fff;border-color:transparent;font-weight:600}
+.si-pop .btn:not([disabled]):hover,.si-pop .btn:not([disabled]):focus-visible{background:rgba(0,0,0,.26);color:#fff;border-color:transparent}
+.si-pop .btn.solid,.si-pop .btn.solid:not([disabled]):hover,.si-pop .btn.solid:not([disabled]):focus-visible{background:#fff;border-color:#fff;color:var(--bub)}
 /* A paid act on a Studio nobody signed in to: one sentence in the screen's own type, its first half in ink at 600 and the second
    dimmed, then Sign in. No colour, icon or box. */
 #main .si-paid{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;margin:0 0 14px;font-size:13.5px;color:var(--dim)}
@@ -3233,13 +3239,11 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 :root[data-theme=dark] .vr-menu{border-radius:10px;box-shadow:0 18px 48px rgba(0,0,0,.28)}
 :root[data-theme=dark] .dlg:not(.bub):not(.press),
 :root[data-theme=dark] .menu-list,
-:root[data-theme=dark] .si-pop,
 :root[data-theme=dark] .vr-menu,
 :root[data-theme=dark] .pm-panel{border-color:var(--line);background-color:var(--win-raised)}
 @supports (background-clip:border-area){
   :root[data-theme=dark] .dlg:not(.bub):not(.press),
   :root[data-theme=dark] .menu-list,
-  :root[data-theme=dark] .si-pop,
   :root[data-theme=dark] .vr-menu,
   :root[data-theme=dark] .pm-panel{
     border-color:transparent;
@@ -3401,7 +3405,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 <div class="menu-list" id="menuList" role="menu" aria-label="Menu" tabindex="-1" hidden></div>
 <!-- THE ACCOUNT PANEL (board 980), outside .screen for the same reason; ui/app.js paintAcctPop() fills it under #btnAcct while
      a Studio is signed in. It is not modal, and any press elsewhere shuts it. -->
-<div class="si-pop" id="acctPop" role="group" hidden></div>
+<div class="si-pop bub" id="acctPop" role="group" hidden></div>
 <!-- T3's LIST OF OPEN PROJECTS (2026-10-06), outside .screen for the same reason; paintTabList()
      fills it and hangs it under #btnTabs. -->
 <div class="menu-list tab-list" id="tabList" role="menu" aria-labelledby="tabListHead" tabindex="-1" hidden></div>

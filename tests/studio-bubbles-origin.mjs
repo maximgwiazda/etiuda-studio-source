@@ -23,6 +23,9 @@
  *   sb11 a bubble that states something opens with its statement in bold, as the desk's notices: the reset left
  *        unfinished (its first paragraph, as the desk's) and saved data from a newer Studio (its first sentence), English
  *        and Polish; what follows is not bold
+ *   sb12 the account button's panel is the blue bubble hung from the button, its pointer within the button's span; Escape shuts it
+ *        and the hand is back on the button (was: a box under the button with no pointer)
+ *   sbp12 the account's check has teeth: the bubble hung from the Menu in a copy of the page served for this one case turns sb12 red
  * Node only, puppeteer-core, no Electron window.
  */
 import fs from "node:fs";
@@ -33,7 +36,8 @@ import puppeteer from "puppeteer-core";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
-const EXPECTED = 11;
+const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
+const EXPECTED = 12 + (PLANTS_OFF ? 0 : 1);
 const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium"]
   .filter(Boolean).find((p) => fs.existsSync(p));
@@ -53,12 +57,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /* The tree served read-only from its root: ui/ and engine/pinned/ as the asar lays them out. */
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css",
   ".svg": "image/svg+xml", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2" };
+/* One case's plant: a text swapped in one served file, for as long as it is set. */
+let plant = null;
 const server = http.createServer((req, res) => {
   const rel = decodeURIComponent(String(req.url || "/").split("?")[0]).replace(/^\/+/, "");
   const file = path.resolve(ROOT, rel);
   if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.statusCode = 404; res.end(); return; }
   res.setHeader("content-type", TYPES[path.extname(file)] || "application/octet-stream");
-  res.end(fs.readFileSync(file));
+  let body = fs.readFileSync(file);
+  if (plant && file.split(path.sep).join("/").endsWith(plant.file)) body = Buffer.from(body.toString("utf8").replace(plant.from, () => plant.to), "utf8");
+  res.end(body);
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const URL_PAGE = "http://127.0.0.1:" + server.address().port + "/ui/index.html";
@@ -96,6 +104,7 @@ async function open(browser, host, theme) {
       clearLocalMemory: async () => ({ cleared: true }),
       proxyAsks: async () => (host && host.proxyAsk ? [{ id: 1, host: "proxy.example", port: 8080 }] : []),
       proxyAnswer: async () => null,
+      licence: async () => (host && host.lic) || null,
     };
     window.STUDIO = new Proxy(known, {
       get: (t, k) => (k in t ? t[k] : (typeof k === "string" && /^on[A-Z]/.test(k) ? () => {} : async () => null)),
@@ -228,6 +237,29 @@ try {
   });
   check(!!sb8.ok && !sb8.paper, "sb8 a company proxy's question is the blue bubble, from the account button, else the Menu", sb8);
   await p.close();
+
+  const SIGNED = { host: { signIn: ["microsoft", "google"] }, lic: { error: null, licence: { status: "active" }, by: "signin", provider: "microsoft", signIn: ["microsoft", "google"] } };
+  const acct = async (extra) => {
+    const q = await open(browser, Object.assign({}, SIGNED.host, { lic: SIGNED.lic }, extra || {}));
+    await sleep(500);
+    const pressed = await press(q, '[data-act="acct-pop"]');
+    const r = pressed ? await at(q, '[data-act="acct-pop"]', "acctPop") : { why: "no account button on screen" };
+    return { q, r };
+  };
+  const a = await acct();
+  const shut = { esc: false, back: false };
+  await a.q.keyboard.press("Escape");
+  await sleep(300);
+  Object.assign(shut, await a.q.evaluate(() => ({ esc: document.getElementById("acctPop").hidden, back: document.activeElement && document.activeElement.id === "btnAcct" })));
+  check(!!a.r.ok && shut.esc && shut.back, "sb12 the account button's panel is the blue bubble, hung from the button; Escape shuts it and the hand is back on the button", Object.assign({}, a.r, shut));
+  await a.q.close();
+  if (!PLANTS_OFF) {
+    plant = { file: "ui/app.js", from: 'm.hangBubble(box, () => $("#btnAcct"), { width: 320 })', to: 'm.hangBubble(box, () => $("#btnMenu"), { width: 320 })' };
+    const b = await acct();
+    plant = null;
+    check(!b.r.ok, "sbp12 the panel hung from the Menu in a copy of the page reads red for sb12", b.r);
+    await b.q.close();
+  }
 
   const sb9 = [], sb10 = [];
   for (const theme of ["light", "dark"]) {
