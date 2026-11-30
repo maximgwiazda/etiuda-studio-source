@@ -235,7 +235,9 @@ async function main(argv) {
     await press('[data-act="jump"]', 600);
     await settleOn(page, '(window.STUDIO_READY || {}).screen === "cards"', { bound: 30000 });
     jumped = await state(`{ screen: window.STUDIO_READY.screen,
-      title: (document.querySelector("#main .pane h3.t") || {}).textContent || "" }`);
+      title: (document.querySelector("#eds .ce-name") || {}).textContent || "" }`);
+    /* MOVED (board 1018, G): the card editor is a window in the editors' host, its card named in the head's .ce-name.
+       Was: the pane's heading, #main .pane h3.t. */
     await press('[data-act="section"][data-v="intents"]', 500);
 
     /* ---- add, rename in both languages, move ------------------------------------------------- */
@@ -261,25 +263,32 @@ async function main(argv) {
       fields: Array.from(document.querySelectorAll("#main input[data-tag]")).map(e => e.value),
       ids: Array.from(document.querySelectorAll("#main input[data-tag]")).map(e => e.getAttribute("data-tag")),
       rail: (document.querySelector('#rail a[data-v="intents"] .num') || {}).textContent || "",
-      cover: !document.querySelector("#scrim").hidden || !document.querySelector("#eds").hidden,
+      /* MOVED (board 1018): the editors' host stands open while any window does (the card Jump opened stays), so "nothing
+         left up" is the old cover hidden and no window still in new mode. Was: #scrim and #eds both hidden. */
+      cover: !document.querySelector("#scrim").hidden || !!document.querySelector('#eds [data-act="tw-create"]'),
     }`);
     idAfterRename = added.ids[added.ids.length - 1];
     check(!added.cover && added.fields.length === 4 && added.rail === "4",
       "3a the new intent lands at the foot of the list and the rail's count follows it (rail "
-      + added.rail + ")");
+      + added.rail + ", " + added.fields.length + " fields, cover " + added.cover + ")");
     check(added.ids[3] === F.tagId(NEW_INTENT),
       "3b with the id the pinned format's own tagId gives its name: " + added.ids[3]);
 
+    /* MOVED (the language segment lost Both and All): one language shows at a time, so each field is typed and read while
+       its own language shows, and the leg returns to English for the arrows and the delete below. Was: both read at once. */
     await type('input[data-tag="' + added.ids[3] + '"][data-l="en"]', RENAMED_EN);
     await sleep(700);
     await press('[data-act="lang"][data-v="pl"]', 450);
     await type('input[data-tag="' + added.ids[3] + '"][data-l="pl"]', RENAMED_PL);
     await sleep(900);
+    const plSide = await state(`(document.querySelector('input[data-tag="${added.ids[3]}"][data-l="pl"]') || {}).value || ""`);
+    await press('[data-act="lang"][data-v="en"]', 450);
+    await settleOn(page, "!!document.querySelector('#main input[data-tag][data-l=\"en\"]')", { bound: 30000 });
     const renamed = await state(`{
       ids: Array.from(document.querySelectorAll('#main input[data-tag][data-l="en"]')).map(e => e.getAttribute("data-tag")),
       en: (document.querySelector('input[data-tag="${added.ids[3]}"][data-l="en"]') || {}).value || "",
-      pl: (document.querySelector('input[data-tag="${added.ids[3]}"][data-l="pl"]') || {}).value || "",
     }`);
+    renamed.pl = plSide;
     check(renamed.en === RENAMED_EN && renamed.pl === RENAMED_PL
       && renamed.ids[3] === F.tagId(NEW_INTENT),
       "3c renamed in both languages and the id is still the one minted from the name it was"
@@ -399,7 +408,7 @@ async function main(argv) {
   check(/Asked twice is on 2 cards\./.test(refusal),
     "7a the intent refusal names the tag and the number of cards: " + JSON.stringify(refusal));
   check(refusedCards.length === 2 && jumped && jumped.screen === "cards"
-    && jumped.title === "Card 1",
+    && jumped.title.trim() === "Card 1",
     "7b and Jump goes from the refusal to the first of those cards, opened in the editor (screen "
     + (jumped && jumped.screen) + ", " + JSON.stringify(jumped && jumped.title) + ")");
   check(catRefusal.indexOf("Greeting is on 2 cards.") === 0,

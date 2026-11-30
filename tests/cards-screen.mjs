@@ -157,10 +157,13 @@ function cardsAtRestHeld(s) {
   return { ok: missing.length === 0 && filt.ok, missing: missing.concat(filt.missing) };
 }
 const CORNER_ACTS = ["key-backup", "disc-review", "card-new"];
+/* The discs that stand on a fresh project: Import and Publish joined New card in the corner (was: New card alone, so every
+   other disc had to be hidden). The quiet ones, which show only when something waits or a window is shelved, are these three. */
+const CORNER_QUIET = ["key-backup", "disc-review", "eds-fab"];
 function cornerDiscsHeld(corner) {
   const acts = (corner || []).map(d => d.act);
   const missing = missingMembers(acts, CORNER_ACTS, true);
-  (corner || []).filter(d => d.act !== "card-new").forEach(d => {
+  (corner || []).filter(d => CORNER_QUIET.indexOf(d.act) >= 0).forEach(d => {   /* was: every disc but card-new */
     if (d.vis !== "hidden") missing.push(d.act + " visible");
     if (d.tab !== -1) missing.push(d.act + " tab " + d.tab);
   });
@@ -264,7 +267,13 @@ async function main(argv) {
       on: Array.from(document.querySelectorAll('#main .viewbar [data-act="card-view"].on')).map(e => e.textContent),
       inHead: !!document.querySelector("#main table tr:first-child th .viewbar") }`;
     /* the card's acts are the card window's foot since board 1018, H (was: #main .row2.acts) */
-    const ACTS = `Array.from(document.querySelectorAll('#edw-card .row2.acts [data-act^="card-"]')).map(e => e.textContent)`;
+    /* THE WINDOW IN HAND (board 1018, entry-keyed): the window of the card picked in the table, found by its card (data-card),
+       since every card has a window of its own and a page-wide selector finds the first open one. Was: #edw-card, the one window. */
+    const HAND = `(function () { const r = document.querySelector("#main tr.sel"), id = r ? r.getAttribute("data-id") : "";
+      return id ? document.querySelector('.edw[data-card="' + id + '"]') : null; })()`;
+    const NEWWIN = '.edw[data-kind="card"]:not([data-card])';
+    const win = (id) => '.edw[data-card="' + id + '"]';
+    const ACTS = `(function () { const w = ${HAND}; return w ? Array.from(w.querySelectorAll('.row2.acts [data-act^="card-"]')).map(e => e.textContent) : []; })()`;
     /* The count follows its word after a no-break space, so that the two cannot be parted at a line end. */
     const viewIs = (v, a, r, n) => r === 0 ? filterHeld(v).ok
       : v.labels.join("|") === ["Active\u00a0" + a, "Retired\u00a0" + r, "All\u00a0" + n].join("|")
@@ -303,11 +312,11 @@ async function main(argv) {
     /* ---- one made ---------------------------------------------------------------------------- */
     await press('[data-act="card-new"]', 450);
     /* MOVED (board 1018, H): New card is the card's window in new mode, in the editors' host. Was: the cover, #scrim and #dlg. */
-    await settleOn(page, '!document.querySelector("#eds").hidden && !!(document.querySelector("#edw-card h2") || {}).textContent', { bound: 30000 });
+    await settleOn(page, '!document.querySelector("#eds").hidden && !!(document.querySelector(\'' + NEWWIN + ' h2\') || {}).textContent', { bound: 30000 });
     const cover = await state(`{
       cats: Array.from(document.querySelectorAll("#newCardCat option")).map(e => e.textContent),
-      heads: Array.from(document.querySelectorAll("#edw-card .kv .k")).map(e => e.textContent),
-      h2: (document.querySelector("#edw-card h2") || {}).textContent || "",
+      heads: Array.from(document.querySelectorAll('${NEWWIN} .kv .k')).map(e => e.textContent),
+      h2: (document.querySelector('${NEWWIN} h2') || {}).textContent || "",
     }`);
     const heads1 = newCardHeadsHeld(cover.heads);
     check(cover.h2 === "New card" && heads1.ok
@@ -328,8 +337,8 @@ async function main(argv) {
       head: !!document.querySelector("#main table thead, #main table tr:first-child th"),
       rail: (document.querySelector('#rail a[data-v="cards"] .num') || {}).textContent || "",
       lint: (document.querySelector('#rail a[data-v="lint"] .num') || {}).textContent || "",
-      editor: ((document.querySelector("#edw-card .ce-name") || {}).firstChild || {}).textContent || "",
-      shelf: (document.querySelector('[data-f="shelf"]') || {}).value || "",
+      editor: (function () { const w = ${HAND}, n = w && w.querySelector(".ce-name"); return n && n.firstChild ? n.firstChild.textContent || "" : ""; })(),
+      shelf: ((${HAND} || document).querySelector('[data-f="shelf"]') || {}).value || "",
       id: (document.querySelector("#main tr.sel") || { getAttribute: () => "" }).getAttribute("data-id") || "",
       cover: !document.querySelector("#scrim").hidden,
       acts: ${ACTS},
@@ -382,7 +391,7 @@ async function main(argv) {
     await press('[data-act="section"][data-v="cards"]', 600);
     await settleOn(page, '(window.STUDIO_READY || {}).screen === "cards"', { bound: 30000 });
     const back = await state(`{ corner: ${CORNER},
-      editor: ((document.querySelector("#edw-card .ce-name") || {}).firstChild || {}).textContent || "" }`);
+      editor: (function () { const w = ${HAND}, n = w && w.querySelector(".ce-name"); return n && n.firstChild ? n.firstChild.textContent || "" : ""; })() }`);
     check(back.editor === NEW_TITLE && newDisc(back).live,
       "1h and back on the cards section with the editor still on the card, the edge closes"
       + " again: " + JSON.stringify(back.editor));
@@ -406,9 +415,10 @@ async function main(argv) {
           + " " + (e.textContent || "").replace(/\s+/g, " ").trim().slice(0, 20));
       });
       return { taken: taken, discs: discs.length,
-               actNames: Array.from(document.querySelectorAll("#main .row2.acts button"))
+               /* the card's acts are the foot of its own window (board 1018; was #main .row2.acts) */
+               actNames: Array.from((${HAND} || { querySelectorAll: () => [] }).querySelectorAll(".row2.acts button"))
                  .map(e => (e.textContent || "").trim()),
-               acts: Array.from(document.querySelectorAll("#main .row2.acts button"))
+               acts: Array.from((${HAND} || { querySelectorAll: () => [] }).querySelectorAll(".row2.acts button"))
                  .map(e => Math.round(e.getBoundingClientRect().right)),
                edge: Math.round((document.querySelector("#discs")
                  || { getBoundingClientRect: () => ({ left: 0 }) }).getBoundingClientRect().left),
@@ -439,21 +449,22 @@ async function main(argv) {
 
     /* The two languages filled through the editor, so that what is compared at the end is a
        catalog a desk could load rather than a stub. */
-    await type('[data-f="body"][data-l="en"]', NEW_BODY_EN);
-    await press('#edw-card [data-act="ce-tab"][data-v="pl"]', 450);   /* the window's own tab (board 1018, H; was the toolbar's) */
-    await type('[data-f="title"][data-l="pl"]', NEW_PL);
-    await type('[data-f="body"][data-l="pl"]', NEW_BODY_PL);
+    /* in the new card's own window (was: page-wide, and #edw-card for the tab) */
+    await type(win(newId) + ' [data-f="body"][data-l="en"]', NEW_BODY_EN);
+    await press(win(newId) + ' [data-act="ce-tab"][data-v="pl"]', 450);   /* the window's own tab (board 1018, H; was the toolbar's) */
+    await type(win(newId) + ' [data-f="title"][data-l="pl"]', NEW_PL);
+    await type(win(newId) + ' [data-f="body"][data-l="pl"]', NEW_BODY_PL);
     await sleep(900);
 
     /* ---- one copied -------------------------------------------------------------------------- */
     await press('[data-act="pick"][data-id="c-two"]', 500);
-    await press('[data-act="card-dup"]', 900);
+    await press(win("c-two") + ' [data-act="card-dup"]', 900);   /* c-two's own window (was: the page's first Duplicate, the new card's) */
     await settleOn(page, 'document.querySelectorAll("#main tr[data-id]").length > 4', { bound: 30000 });
     dup = await state(`{
       rows: Array.from(document.querySelectorAll("#main tr[data-id]")).map(e => e.getAttribute("data-id")),
       rail: (document.querySelector('#rail a[data-v="cards"] .num') || {}).textContent || "",
       lint: (document.querySelector('#rail a[data-v="lint"] .num') || {}).textContent || "",
-      intents: Array.from(document.querySelectorAll('#intentChips .chip')).map(e => e.getAttribute("data-id")),
+      intents: Array.from(((${HAND}) || document).querySelectorAll('#intentChips .chip')).map(e => e.getAttribute("data-id")),   /* the copy's own window, in hand */
     }`);
     lintAfterDup = +dup.lint;
     dupId = dup.rows[2] || "";
@@ -468,7 +479,7 @@ async function main(argv) {
       + " linter's own duplicate (" + lintAfterDup + " finding(s))");
 
     /* ---- the linked copy, taken away in one press ------------------------------------------- */
-    await press('[data-act="card-del"]', 900);
+    await press(win(dupId) + ' [data-act="card-del"]', 900);   /* the copy's own window (was: the page's first Delete card) */
     await settleOn(page, 'document.querySelectorAll("#main tr[data-id]").length === 4', { bound: 30000 });
     gone = await state(`{
       rows: Array.from(document.querySelectorAll("#main tr[data-id]")).map(e => e.getAttribute("data-id")),
