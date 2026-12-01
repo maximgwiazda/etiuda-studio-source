@@ -43,6 +43,7 @@
  * LINK_ONLY=<leg> runs one V3 leg alone, as the plants phase does in a scratch copy (tests/plant-copy.mjs); ETIUDA_PLANTS=off
  * skips that phase.
  */
+import "./scrypt-once.mjs";
 import "./licensed-env.mjs";
 import fs from "node:fs";
 import path from "node:path";

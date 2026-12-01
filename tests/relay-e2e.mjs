@@ -71,6 +71,7 @@
 process.removeAllListeners("warning");
 process.on("warning", () => {});
 
+import "./scrypt-once.mjs";
 import { regStand } from "./reg-stand-on.mjs";
 import { licensedOpts } from "./licensed.mjs";
 import fs from "node:fs";

@@ -6,9 +6,8 @@
  * What the eye sees:
  *   L1 the Remove cover (decisions 27 and 29): every sentence in its body starts under the heading's first letter, in each of its
  *      four forms (all three lines, a kept admission, a desk not signed in, a lead who stays)
- *   L2 the door after "not allowed by the organisation": its sentence says another account can be used, and both providers' buttons stand
- *      under it, enabled, either of which asks which account (EN and PL). Moved for the sign-in screens' redesign; was: its one solid
- *      button is the desk's "Use another account", and pressing it brings back the providers' buttons
+ *   L2 the door after "not allowed by the organisation": its one solid button is the desk's "Use another account" (EN and PL, the
+ *      engine's own words), and pressing it brings back the providers' buttons, so another account can be chosen
  *   L3 the Team screen of a signed-in lead: the people list's Admit buttons and the Members table's Remove buttons share one
  *      right edge (within a pixel)
  *   L4 the same pane: no label's ground patch touches what stands above it (the pane's hairline, the dashed box, the list)
@@ -113,20 +112,20 @@ try {
   }
 
   /* L2: the door's answer to the organisation's refusal, in both languages, and what its button does. */
-  for (const [lang, word] of [["en", "another account can be used meanwhile"], ["pl", "można użyć innego konta"]]) {
+  for (const [lang, word] of [["en", "Use another account"], ["pl", "Użyj innego konta"]]) {
     const pg = await pageOf(browser, { signin: "signin-org" });
     await toLang(pg, lang);
     const pressed = await press(pg, '[data-signin-door] [data-act="lic-signin"][data-v="microsoft"]'); await W(700);
     const b = await pg.evaluate(() => {
-      const f = document.querySelector("[data-signin-door] [data-signin-fact]");
-      const p = [...document.querySelectorAll('[data-signin-door] .r .si-provs [data-act="lic-signin"]')];
-      return { fact: f ? f.textContent.trim() : "", solid: document.querySelectorAll("[data-signin-door] .r .btn.solid").length,
-        provs: p.filter((e) => !e.disabled && e.getClientRects().length).map((e) => e.getAttribute("data-v")),
-        under: !!f && p.length > 0 && p.every((e) => e.getBoundingClientRect().top > f.getBoundingClientRect().bottom) };
+      const s = [...document.querySelectorAll("[data-signin-door] .si-acts .btn.solid")];
+      return { fact: !!document.querySelector("[data-signin-door] [data-signin-fact]"), solid: s.map((e) => ({ t: e.textContent.trim(), act: e.getAttribute("data-act") })) };
     });
-    check(pressed && b.fact.indexOf(word) >= 0 && b.solid === 0, "L2 door, not allowed (" + lang + "): its sentence says \"" + word + "\", no Try again or other button", b);
-    check(b.under && b.provs.includes("microsoft") && b.provs.includes("google"),
-      "L2 door, not allowed (" + lang + "): both providers' buttons stand under it, enabled", b);
+    check(pressed && b.fact && b.solid.length === 1 && b.solid[0].t === word, "L2 door, not allowed (" + lang + "): the solid button reads \"" + word + "\"", b);
+    if (b.solid.length === 1) await press(pg, "[data-signin-door] .si-acts .btn.solid"); await W(600);
+    const a = await pg.evaluate(() => ({ door: !!document.querySelector("[data-signin-door]"), fact: !!document.querySelector("[data-signin-door] [data-signin-fact]"),
+      provs: [...document.querySelectorAll('[data-signin-door] .si-provs [data-act="lic-signin"]')].map((e) => e.getAttribute("data-v")) }));
+    check(a.door && !a.fact && a.provs.includes("microsoft") && a.provs.includes("google"),
+      "L2 door, not allowed (" + lang + "): its press brings back both providers' buttons, the fact gone", a);
     await pg.close();
   }
 

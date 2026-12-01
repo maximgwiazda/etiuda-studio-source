@@ -70,6 +70,7 @@ const HELPERS = {
   "tests/plants-tree.mjs": "the scratch copy the plants phases plant in and the checkout sha256 they compare, not a gate",
   "tests/press.mjs": "key and settle helpers for a page the caller already has, not a gate",
   "tests/relay-lab.mjs": "the relay in memory the relay legs share, not a gate",
+  "tests/scrypt-once.mjs": "the import that keeps a scrypt, a key read and its export per input for the legs that open the same test keys again and again, not a gate",
   "tests/desk-listed-stand.mjs": "the pinned desk reading a catalog Studio published from an import, which tests/catalog-use.mjs 890sq loads, not a gate",
   "tests/reg-stand.cjs": "the stand-in for reg.exe every shell-loading leg installs, not a gate",
   "tests/reg-stand-on.mjs": "the import that installs tests/reg-stand.cjs first, not a gate",

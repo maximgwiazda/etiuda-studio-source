@@ -256,7 +256,7 @@ const KEPT = {
     "saving the draft…": "the key", "zapisywanie szkicu…": "its Polish",
     "Press keys…": "the key", "Naciśnij klawisze…": "its Polish",
     "Export a plain copy…": "the key", "Eksportuj jawną kopię…": "its Polish",
-    "Save the drafts as files…": "the key", "Zapisz szkice jako pliki…": "its Polish (the sign-in screens' words; was \"Zapisz wersje robocze jako pliki…\", S-3)",
+    "Save the drafts as files…": "the key", "Zapisz wersje robocze jako pliki…": "its Polish (S-3)",
     "Export to Excel…": "the key", "Eksportuj do Excela…": "its Polish",
     "Restore it from a backup copy…": "the key", "Przywróć go z kopii zapasowej…": "its Polish",
     "This computer cannot open the team's newest file until Studio's signing key is restored here from its backup copy: in the Menu, under Settings, then Signing key, “Restore it from a backup copy…”. Until then it cannot publish or change the team's members; nothing is lost.": "the restore line's key, naming the press", "Ten komputer nie może otworzyć najnowszego pliku zespołu, dopóki klucz podpisu Studia nie zostanie tu przywrócony z kopii zapasowej: w menu, w Ustawieniach, w części Klucz podpisu, polecenie „Przywróć go z kopii zapasowej…”. Do tego czasu nie może publikować ani zmieniać członków zespołu; nic nie przepada.": "its Polish",

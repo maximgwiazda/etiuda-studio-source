@@ -2987,41 +2987,28 @@ a.sx-crumb:hover,a.sx-crumb:focus-visible{color:var(--ink);text-decoration-color
 .va .work:has(> #main > .si-door) .rail{display:none}
 #screen:has(#main > .si-door) #tabs,#screen:has(#main > .si-door) .band .sep{visibility:hidden}
 #main:has(> .si-door){background-image:none}
-/* THE DOOR'S TWO COLUMNS ARE ANCHORED FROM THE TOP, not centred, so nothing moves when the left opens or the right changes (the sign-in
-   screens' handoff, section 1): the left block starts at 50vh - 250px, the right 72 px lower, which puts the first button level with the
-   heading. Each column scrolls on its own, so on a window too short for the open list the left scrolls and the buttons stay. */
-.si-door{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(360px,1fr);height:100%;min-height:0}
-.si-door .l{padding:max(24px,calc(50vh - 250px)) 6vw 48px;display:flex;flex-direction:column;overflow-y:auto;
-  background-image:radial-gradient(circle at center,var(--dots-ink) 0 .7px,transparent 1.2px);background-size:16px 16px;background-attachment:local}
+.si-door{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(360px,1fr);min-height:100%}
+.si-door .l{padding:8vh 6vw 48px;display:flex;flex-direction:column;
+  background-image:radial-gradient(circle at center,var(--dots-ink) 0 .7px,transparent 1.2px);background-size:16px 16px}
 /* THE DOOR'S MARK CARRIES NO LINE. It is the band's drawing in a span of the class .mk, which is also the import marker's class, so the
    marker's wavy swash under its words came with it (the product owner, 2026-11-15: the line under the Studio mark "looks bad"). Door only:
    the band's mark and the About's head have no .mk. */
 .si-door .mk,.si-door .mk:hover{width:52px;height:52px;color:var(--mark);margin-bottom:26px;background:none;padding-bottom:0} /* plant:door-mark-line */
 .si-door .mk svg{width:52px;height:52px}
 #main .si-door h1{font:300 40px/1.15 var(--sans-display);letter-spacing:-.015em;margin:0 0 14px;max-width:14em}
-/* The one line in ink, not the lede's dim: the one sentence the screen exists to say. */
-#main .si-door .l .lede{font-size:16.5px;line-height:1.5;margin:0 0 30px;max-width:30em;color:var(--ink)}
-.si-door .r{border-left:1px solid var(--line);background:var(--panel);padding:max(96px,calc(50vh - 178px)) 44px 48px;display:flex;flex-direction:column;overflow-y:auto}
-/* The three new things on the left (ui/app.js doorLeft): the rule with its computers glyph, the press "What signing in does", which opens
-   the points in place and reads "Show less", and the list it opens. */
-.dz-rule{display:flex;align-items:flex-start;max-width:46ch;gap:8px;margin:10px 0 22px;font:13px/1.4 var(--sans);color:var(--dim)}
-.dz-rule svg{width:16px;height:16px;flex:none;margin-top:1px}
-.dz-more{display:inline-flex;align-items:center;gap:5px;align-self:flex-start;padding:0;border:0;background:none;color:var(--dim);font:600 12.5px var(--sans);
-  text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--dim) 45%,transparent);cursor:default}
-.dz-more svg{width:14px;height:14px}
-.dz-full{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:7px;width:450px;max-width:100%}
-.dz-full li{position:relative;padding-left:14px;font:13px/1.5 var(--sans);color:var(--dim)}
-.dz-full li::before{content:"";position:absolute;left:2px;top:.62em;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.7}
+#main .si-door .l .lede{font-size:16.5px;line-height:1.5;margin:0 0 30px;max-width:30em}
+.si-door .l .ft{margin-top:auto;padding-top:24px;font-size:12.5px;color:var(--dim)}
+.si-door .r{border-left:1px solid var(--line);background:var(--panel);padding:calc(8vh + 78px) 44px 48px;display:flex;flex-direction:column}
 #main .si-door .r h2{font:600 19px/1.3 var(--sans-display);margin:0 0 8px;background:var(--panel);box-shadow:none}
 #main .si-door .r .lede{font-size:14px;line-height:1.5;margin:0 0 20px;background:var(--panel);box-shadow:none}
 /* The panel's text on one measure, 460px; the providers' caption sits 14px under the line above it and 10px over the buttons. */
 #main .si-door .r :is(h2,.lede,.si-cap){max-width:460px}
 #main .si-door .r .lede:has(+ .si-cap){margin-bottom:0}
 #main .si-door .r .lede + .si-cap{margin:14px 0 10px}
-@media (max-width:1000px){.si-door{grid-template-columns:minmax(0,1fr) minmax(340px,1fr)}.si-door .l{padding:max(24px,calc(50vh - 250px)) 32px 32px}
-  #main .si-door h1{font-size:32px}.si-door .r{padding:max(96px,calc(50vh - 178px)) 28px 32px}}
-@media (max-width:760px){.si-door{grid-template-columns:minmax(0,1fr);height:auto;min-height:100%}.si-door .l{overflow:visible}
-  .si-door .r{border-left:0;border-top:1px solid var(--line);padding:28px;overflow:visible}}
+@media (max-width:1000px){.si-door{grid-template-columns:minmax(0,1fr) minmax(340px,1fr)}.si-door .l{padding:6vh 32px 32px}
+  #main .si-door h1{font-size:32px}.si-door .r{padding:calc(6vh + 78px) 28px 32px}}
+@media (max-width:760px){.si-door{grid-template-columns:minmax(0,1fr)}.si-door .r{border-left:0;border-top:1px solid var(--line);padding:28px}}
+.si-h{font:600 11px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:0 0 12px}
 .si-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;counter-reset:si}
 .si-steps li{display:flex;gap:10px;align-items:center;font-size:14.5px;color:var(--dim);counter-increment:si}
 .si-steps li::before{content:counter(si);display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;
@@ -3050,7 +3037,7 @@ a.sx-crumb:hover,a.sx-crumb:focus-visible{color:var(--ink);text-decoration-color
 .si-rf .si-preview{flex:1 0 100%;margin:0}
 #main .si-door .r .lede + .si-cap.si-preview{margin:12px 0 10px}
 #main .si-door .r h2 + .si-cap.si-preview{margin:4px 0 10px}
-#main .si-door .r > .si-preview:first-child{margin:0 0 10px}
+#main .si-door .r .si-preview + .si-cap{margin:0 0 10px}
 .sx-row.si-top .si-preview{max-width:none;margin:10px 0 10px}
 /* The sign-in link while the browser is awaited (ui/app.js signInLinkHtml, the handoff's section 8): the line in the preview line's
    form, 6 px, then the field, which takes the width left, never wraps and cuts the link's end. On the door 16 px under the acts at

@@ -10027,115 +10027,68 @@
     return first + " " + next;
   }
   /* THE DOOR: stands in place of Overview whenever Studio does not work (first opening, trial ended, administrator with no seat,
-     or stopped for another reason); its tabs, chrome row and rail hidden (index.html). Drawn as the product designer's sign-in screens
-     (the handoff's sections 1 and 1a) in the copywriter's words. THE LEFT stays the same through every first-run moment: the mark, the
-     heading, the one line in ink, the rule of three computers and the press that opens what signing in does in place. THE RIGHT changes
-     by moment: the providers' buttons; the browser's steps while it is out; a refusal, the service not reached or this computer's clock
-     as one sentence over the same buttons, which are the retry (no Try again); offline, the sentence alone. A LATER RUN keeps the heading,
-     says its moment in the line, and names the account with its acts on the right; the rule and the press are not drawn. Every control
-     is the built one; the four new things are .dz-rule, .dz-more, .dz-full and the line in ink (index.html). */
-  const DOOR_COMPUTERS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"'
-    + ' aria-hidden="true" focusable="false"><rect x="2.5" y="5" width="12" height="8.5" rx="1.2"/><path d="M6 17h5M8.5 13.5V17"/><rect x="16.5" y="8" width="5" height="10" rx="1"/></svg>';
-  const doorChevron = (up) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"'
-    + ' aria-hidden="true" focusable="false"><path d="' + (up ? "M7 14l5-5 5 5" : "M7 10l5 5 5-5") + '"/></svg>';
-  /** What signing in does, the points the press opens: four, or on a managed computer the first three of the managed list (the desk's
-   *  fourth, on its computers, is the rule line here). The Polish ties "z działu IT" and "okresu próbnego" with no-break spaces (lang.js). */
-  function doorPoints(managed) {
-    if (managed) return [T("The sign-in is checked at etiuda.dev, and there is no licence key to keep."), /* plant:door-managed-points */
-      T("Leads and IT's Etiuda administrator see your name and work address; with no role or team, they go 30 days after your last sign-in."),
-      T("Your organisation holds the licence, and its IT decides who uses Etiuda by assigning an Etiuda role; there is nothing to buy and no trial.")];
-    return [T("The sign-in is checked at etiuda.dev, and there is no licence key to keep."),
-      T("The licence's owner sees the account's name and email address; its other leads do not."),
-      T("Where no licence holds the account, signing in starts a fourteen-day trial, and catalogs open at once."),
-      T("The licence goes with the account to any computer it signs in on, up to three. Signing out on one frees its place.")];
-  }
-  /** The left column: the heading, `line` in ink, and in a first-run moment the rule and the press (`S.doorMore` holds it open). */
-  function doorLeft(line, first) {
-    const managed = managedOn(), open = first && S.doorMore === true;
-    const rule = managed ? T("One person, on up to three computers; all their shared computers together count as one.") /* plant:door-managed-rule */
-      : T("One person, on up to three computers.");
-    return '<div class="l"><span class="mk">' + markHtml() + "</span><h1>" + esc(T("Sign in to Etiuda Studio")) + '</h1><p class="lede">' + esc(line) + "</p>"
-      + (first ? '<p class="dz-rule" data-door-rule>' + DOOR_COMPUTERS + "<span>" + esc(rule) + "</span></p>" /* plant:door-press */
-        + '<button type="button" class="dz-more" data-act="door-more" aria-expanded="' + open + '"' + (open ? ' aria-controls="doorFull"' : "") + "><span>"
-        + esc(open ? T("Show less") : T("What signing in does")) + "</span>" + doorChevron(open) + "</button>"
-        + (open ? '<ul class="dz-full" id="doorFull" data-door-full>' + doorPoints(managed).map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : "") : "")
-      + "</div>";
-  }
-  /** The line under the buttons: none on a managed computer (only the pinned provider stands), the policy's own where it takes work accounts
-   *  only, else the one line naming the accounts both providers take. */
-  function doorCaption() {
-    if (managedOn() || !signInOffered().some((id) => id !== "lab")) return ""; /* plant:door-managed-cap */
-    if (workOnly()) return signInCaption();
-    return '<p class="si-cap">' + esc(T("A work, school or personal account.")) + "</p>";
-  }
-  /** The providers' buttons as the door draws them, the preview's line above them and the caption under them. */
-  function doorProvs() {
-    return previewLine() + signInButtons(false) + doorCaption();
-  }
-  /** The one sentence a sign-in that did not finish leaves on the door: the copywriter's for the service not reached, this computer's clock
-   *  and, on a managed computer, an account with no Etiuda role (the policy's contact after it where it names one); a refusal's own filed
-   *  line where it has one; and the general one only where no reason came. */
-  function doorSaid(f) {
-    const managed = managedOn() ? managedFact(f) : null, contact = policyOf(S.lic) ? String(policyOf(S.lic).contact || "") : "";
-    if (managedOn() && (MANAGED_NO_ROLE.indexOf(f.why) >= 0 || f.why === "signin-no-role")) /* plant:door-no-role */
-      return T("Your organisation has not assigned this account an Etiuda role, so it cannot sign in here. Your IT department can assign one.")
-        + (contact ? " " + T("To ask for access: {CONTACT}.", { CONTACT: contact }) : "");
-    if (managed) return managed.filter(Boolean).join(" ");
-    if (f.why === "unreached") return T("The licence service could not be reached, so nothing changed."); /* plant:door-unreached */
-    if (f.why === "stale") return T("This computer's clock is more than five minutes out. Set it right, then try again."); /* plant:door-clock */
-    if (["signin-org", "signin-no-licence", "signin-full", "signin-no-role"].indexOf(f.why) >= 0) return signInFact(f).filter(Boolean).join(" ");
-    return (f.why ? saidText(f.said) : "") || T("{PROVIDER} did not sign this account in, so nothing changed.", { PROVIDER: SIGN_IN_NAMES[f.provider] || "" });
-  }
-  /** Whether this computer says it is offline: the door's first run then says so in place of the buttons, which come back by themselves. */
-  const doorOffline = () => typeof navigator === "object" && !!navigator && navigator.onLine === false;
-  if (typeof window.addEventListener === "function") ["online", "offline"].forEach((ev) => window.addEventListener(ev, () => { if (doorShown()) paint(); }));
-  /** A later run's account on the right: its full name over "Signed in with ...", or that line alone (Studio keeps no address of its own). */
-  function doorWho() {
-    const who = acctWho(signedWith());
-    return "<h2>" + esc(who[0]) + "</h2>" + (who[1] ? '<p class="lede" data-signed-with>' + esc(who[1]) + "</p>" : "");
-  }
+     or stopped for another reason); its tabs, chrome row and rail hidden (index.html). */
   function doorHtml() {
     onScreen("door");
     const ds = studioDoorState(S);
     const w = S.signing, f = !w && S.signFail && S.signFail.where === "door" ? S.signFail : null;
-    const first = ds.state === "first";
-    let line;
+    /* The preview's press stopped nothing, so the steps stay "What happens" with plain numbers. */
+    const halt = f && f.why !== "signin-preview" ? f : null;
+    const stop = halt ? (SIGN_IN_STOPS[halt.why] != null ? SIGN_IN_STOPS[halt.why] : 2) : -1, now = w ? 1 : -1;
+    const steps = [T("The browser opens the sign-in page"), T("You choose your account there"), T("Studio carries on here by itself")];
+    let left;
     if (ds.state === "trial-over") {
       const endStr = ds.studioEnd ? signDay(ds.studioEnd) : "";
-      line = endStr ? T("Etiuda Studio's trial ended on {STUDIO_END}. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a file.", { STUDIO_END: endStr })
-        : T("The trial has ended; catalogs open again once a licence is bought.");
+      const line = endStr ? T("It ended on {STUDIO_END}, and no project opens until a licence is bought.", { STUDIO_END: endStr })
+        : T("The trial ended, and no project opens until a licence is bought."); /* placeholder: Claudette */
+      left = '<div class="l"><span class="mk">' + markHtml() + "</span>"
+        + "<h1>" + esc(T("Etiuda Studio's trial has ended.")) + '</h1><p class="lede">' + esc(line) + "</p></div>";
     } else if (ds.state === "admin") {
-      line = T("This account manages the licence but has no seat on it.") + " "
-        + T("Catalogs open only for an account with a seat. The licence is managed from the Menu, under Settings, then Account.");
+      left = '<div class="l"><span class="mk">' + markHtml() + "</span>"
+        + "<h1>" + esc(T("This account manages the licence but has no seat on it.")) + '</h1><p class="lede">'
+        + esc(T("Projects open only for an account with a seat. The licence is managed from the card below.")) + "</p></div>";
     } else if (ds.state === "stopped-other") {
       /* placeholder: Claudette */
-      line = ds.unusable ? licenceRefusedWords(ds.unusable)
-        : ds.status === "none" ? T("This account holds no licence on this computer, so no catalog opens yet.")
+      const line = ds.unusable ? licenceRefusedWords(ds.unusable)
+        : ds.status === "none" ? T("This account holds no licence on this computer. No project opens until a licence is held.")
         /* Reached only by a paid licence that ended ("paid-ended": a sign-in's or a check's answer, or a licence the root signed, past its
            paid date): the copywriter's line, which names no status. */
         : T("The licence for this account has ended, so catalogs do not open now. Check now asks the licence service again."); /* plant:door-paid-ended */
+      left = '<div class="l"><span class="mk">' + markHtml() + "</span>"
+        + "<h1>" + esc(T("No licence is active for this Studio.")) + '</h1><p class="lede">' + esc(line) + "</p></div>";
     } else {
-      line = managedOn() ? T("Sign in with your work Microsoft account; your organisation's IT decides who uses Etiuda here.") /* plant:door-managed-line */
-        : T("Sign in with a work or personal account: it brings the licence the account holds, or else starts a fourteen-day trial.");
+      left = '<div class="l"><span class="mk">' + markHtml() + "</span>"
+        + "<h1>" + esc(T("Etiuda Studio starts with a sign-in.")) + '</h1><p class="lede">'
+        + esc(T("Signing in with Microsoft or Google brings the licence this account holds, or else starts Etiuda Studio's fourteen days. Projects open once that is done.")) + "</p>"
+        + '<p class="si-h">' + esc(halt ? T("Where it stopped") : T("What happens")) + '</p><ol class="si-steps">'
+        + steps.map((s, i) => '<li class="' + (i === stop ? "stop" : i < (halt ? stop : now) ? "done" : i === now ? "now" : "") + '">' + esc(s) + "</li>").join("")
+        + '</ol><p class="ft">' + esc(T("No licence key to keep")) + "</p></div>";
     }
     let right;
     if (w) {
-      right = "<h2>" + esc(T("Finish signing in in the browser")) + '</h2><p class="lede">' + esc(T("Studio carries on here by itself once the account is chosen."))
-        + '</p><ol class="si-steps">' + [T("The browser opens the sign-in page."), T("The account is chosen there."), T("Studio carries on here.")].map((s) => "<li>" + esc(s) + "</li>").join("")
-        + '</ol><div class="si-acts"><button class="btn sm" data-act="signin-again">' + I("external-link") + esc(T("Open the browser again")) + "</button>"
+      const who = SIGN_IN_NAMES[w.provider] || "";
+      right = "<h2>" + esc(T("Finish signing in in the browser")) + '</h2><p class="lede">'
+        + esc(T("Waiting for {PROVIDER}; Studio carries on by itself when you come back.", { PROVIDER: who }))
+        + '</p><div class="si-run"></div>'
+        + '<div class="si-acts"><button class="btn sm" data-act="signin-again">' + I("external-link") + esc(T("Open the browser again")) + "</button>"
         + '<button class="btn sm q" data-act="signin-stop">' + esc(T("Cancel")) + "</button></div>" + signInLinkHtml(w);
     } else if (f && f.why === "signin-preview") {
       /* Its heading is the preview's line, so none under it; its way on is Back to the providers, never Try again. */
       right = '<h2 data-signin-fact>' + esc(signInFact(f)[0]) + "</h2>"
         + '<div class="si-acts" style="margin-top:0"><button class="btn sm" data-act="door-open">' + esc(T("Back")) + "</button></div>";
     } else if (f) {
-      /* A refusal, the service not reached or the clock: the sentence, then the same buttons, either of which is the retry. */
-      right = '<p class="lede" data-signin-fact>' + esc(doorSaid(f)) + "</p>" + buyRefusedHtml(f) + doorProvs(); /* plant:door-fail-provs */
+      const fact = signInFact(f);
+      /* The organisation's refusal says another account can be used, so its way on is the desk's (engine src/modules/signin.js,
+         signin-notallowed): Use another account, back to the providers' choice, where either provider asks which account. */
+      const again = f.why === "signin-org" && !managedOn() ? '<button class="btn sm solid" data-act="door-open">' + esc(T("Use another account"))
+        : '<button class="btn sm solid" data-act="lic-signin" data-v="' + esc(f.provider) + '">' + esc(T("Try again"));
+      right = '<h2 data-signin-fact>' + esc(fact[0]) + "</h2>" + (fact[1] ? '<p class="lede">' + esc(fact[1]) + "</p>" : "")
+        + buyRefusedHtml(f) + '<div class="si-acts" style="margin-top:0">' + again + "</button></div>";
     } else if (ds.state === "admin") {
       const prov = (S.lic && S.lic.provider) || "";
-      const acts = managedOn() && !sharedOn() ? "" : '<button class="btn sm" data-act="lic-signin" data-v="' + esc(prov) + '" data-other>'
+      const acts = managedOn() && !sharedOn() ? "" : '<button class="btn sm q" data-act="lic-signin" data-v="' + esc(prov) + '" data-other>'
         + esc(T("Use another account")) + '</button><button class="btn sm q" data-act="acct-signout">' + esc(T("Sign out")) + "</button>";
-      right = doorWho()
+      right = "<h2>" + esc(signedWith()) + "</h2>"
         + '<div class="si-acts" style="margin-top:0"><button class="btn sm solid" data-act="acct-open">' + esc(T("Account settings")) + "</button>"
         + '<button class="btn sm" data-act="acct-check">' + esc(T("Check now")) + "</button>" + acts + "</div>"
         + (S.acctCheckSaid ? '<p class="si-cap">' + esc(saidText(S.acctCheckSaid)) + "</p>" : "");
@@ -10143,37 +10096,25 @@
       const prov = (S.lic && S.lic.provider) || "";
       const acts = managedOn() && !sharedOn() ? "" : '<button class="btn sm" data-act="lic-signin" data-v="' + esc(prov) + '" data-other>'
         + esc(T("Use another account")) + '</button><button class="btn sm q" data-act="acct-signout">' + esc(T("Sign out")) + "</button>";
-      /* Board 1020: where the trial has ended, Buy (or, for an owner who already pays, the way seats are added) stands first in the row, its
-         line under the row. And where a paid licence has ended, the same Buy or portal, so an owner whose paid time is over renews from here. */
-      const buyAt = ds.state === "trial-over" || ds.status === "paid-ended" ? buyFor() : ""; /* plant:buy-door */
-      const buyBtn = buyAt && typeof buyAt === "object" && buyAt.btn ? buyBtnHtml(buyAt) : "";
-      right = doorWho() + '<div class="si-acts" style="margin-top:0">' + buyBtn + '<button class="btn sm' + (buyBtn ? "" : " solid")
-        + '" data-act="acct-check">' + esc(T("Check now")) + "</button>" + acts + "</div>"
-        + (!buyAt ? "" : typeof buyAt === "string" ? buyAt : buyBlock(buyAt, true))
+      /* Board 1020: where the trial has ended, Buy (or, for an owner who already pays, the way seats are added) stands first. */
+      /* And where a paid licence has ended, the same Buy or portal, so an owner whose paid time is over renews from here. */
+      const buyAt = ds.state === "trial-over" || ds.status === "paid-ended" ? buyHtml() : ""; /* plant:buy-door */
+      right = "<h2>" + esc(signedWith()) + "</h2>" + buyAt
+        + '<div class="si-acts" style="margin-top:' + (buyAt ? "12px" : "0") + '"><button class="btn sm' + (/data-act="buy-open"/.test(buyAt) ? "" : " solid")
+        + '" data-act="acct-check">' + esc(T("Check now")) + "</button>"
+        + acts + "</div>"
         + (S.acctCheckSaid ? '<p class="si-cap">' + esc(saidText(S.acctCheckSaid)) + "</p>" : "")
         + '<div class="si-door-out" style="margin-top:18px;padding-top:18px;border-top:1px solid var(--line)">'
         + '<button type="button" class="btn" data-act="door-save" data-door-save>' + esc(T("Save the drafts as files…")) + "</button>"
-        + '<p class="si-cap">' + esc(T("Each catalog's draft can still be saved in a folder of your choice, as a catalog file, with its cards as a CSV file. Published editions are already files in each catalog's archive on this computer.")) + "</p>"
+        + '<p class="si-cap">' + esc(T("Each project's current draft can still be saved in a folder of your choice, as a catalog file and its cards as a CSV file. Published editions are already files in each project's archive on this computer.")) + "</p>"
         + (S.sent ? '<p class="si-cap">' + esc(S.sent) + "</p>" : "")
         + (S.err ? '<p class="si-cap">' + esc(errText()) + "</p>" : "")
         + "</div>";
-    } else if (doorOffline()) { /* plant:door-offline */
-      right = '<p class="lede" data-door-offline>' + esc(T("Signing in needs an internet connection. The buttons appear here by themselves once this computer is online.")) + "</p>";
     } else {
-      right = doorProvs();
+      right = "<h2>" + esc(T("Signing in")) + '</h2><p class="lede">'
+        + esc(T("Signing in gives this account its Studio seat, on any computer it signs in on, up to three.")) + "</p>" + previewLine() + signInCaption() + signInButtons(false);
     }
-    return '<div class="si-door" data-signin-door>' + doorLeft(line, first) + '<div class="r">' + right + "</div></div>";
-  }
-  /* The first button holds the focus when the door's buttons come (its first opening, or back after a wait), as the desk's door does;
-     a focus already somewhere is left where it is. */
-  let doorButtonsWere = false;
-  function doorFocus() {
-    let b = null;
-    try { b = document.querySelector("#main .si-door .r .si-provs .si-p:not(:disabled)"); } catch { b = null; }
-    const came = !!b && !doorButtonsWere;
-    doorButtonsWere = !!b;
-    const a = document.activeElement;
-    if (came && (!a || a === document.body || !a.isConnected) && typeof b.focus === "function") b.focus({ preventScroll: true }); /* plant:door-focus */
+    return '<div class="si-door" data-signin-door>' + left + '<div class="r">' + right + "</div></div>";
   }
   /* THE WAY BACK TO THE DOOR at the rail's foot, after Not now or a sign-out: "Not signed in" and Sign in. */
   function signInFootHtml() {
@@ -10286,20 +10227,18 @@
   }
   /** At the door: Buy or Add seats where there is one, and the line under it; where Buy goes nowhere (a build with no order page), one
    *  plain sentence in its place, as the desk's door says it (Claude alpha's condition 3 on the open, 2026-11-22); "" otherwise. */
-  /** Buy's words for the door and Account (buyWords' object), or the one plain line that stands in Buy's place ("" for none). The door puts
-   *  the button in its own row of acts and draws only the lines under it (buyBlock's `row`). */
-  function buyFor() {
+  function buyHtml() {
     /* Managed, by this computer's policy or the service's mark, the organisation holds the licence: the copywriter's line says so in place
        of the build's (words-studio-buy-2026-11-22.md, addendum). */
     const v = S.lic && S.lic.buy && typeof S.lic.buy === "object" && signedIn() ? S.lic.buy : null;
     if (v && (managedOn() || v.barred === true)) return '<p class="si-cap" data-buy-managed>' + esc(T("Your organisation holds the Etiuda licence for this account, so there is nothing to buy here. Its IT department gives the seat, and Check now looks for it again.")) + "</p>"; /* plant:buy-managed-line */
     const b = buyNow(), w = buyWords(b, true);
     if (!w) return b ? '<p class="si-cap" data-buy-none>' + esc(T("Buying is not available in this build of Etiuda Studio. A lead seat comes from a licence's owner: a naming sent to this account's email address appears under Account with one Accept, and Check now looks for it again.")) + "</p>" : ""; /* plant:buy-none */ /* words: the copywriter's, words-studio-buy-2026-11-22.md addendum */
-    return w;
+    return buyBlock(w);
   }
-  const buyBtnHtml = (w) => '<button class="btn sm solid" data-act="buy-open" data-buy-open>' + I("external-link") + esc(w.btn) + "</button>";
-  function buyBlock(w, row) {
-    return '<div class="si-buy" data-buy>' + (w.btn && !row ? '<div class="si-acts" style="margin-top:0">' + buyBtnHtml(w) + "</div>" : "") + '<p class="si-cap">' + esc(w.line) + "</p>"
+  function buyBlock(w) {
+    return '<div class="si-buy" data-buy>' + (w.btn ? '<div class="si-acts" style="margin-top:0"><button class="btn sm solid" data-act="buy-open" data-buy-open>'
+      + I("external-link") + esc(w.btn) + "</button></div>" : "") + '<p class="si-cap">' + esc(w.line) + "</p>"
       + (w.note ? '<p class="si-cap" data-buy-pending>' + esc(w.note) + "</p>" : "") + "</div>"; /* plant:buy-pending-line */
   }
   /** Under a sign-in refused "no-licence", with nobody signed in here: Buy to the team's order page with the code that refusal carried
@@ -10351,15 +10290,15 @@
     } else if (ds.state === "trial-over") {
       seatVal = T("Trial ended");
       seatLine = dkEnd && stEnd
-        ? T("Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda's on {DESK_END}. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a catalog file.", { STUDIO_END: stEnd, DESK_END: dkEnd })
+        ? T("Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda's on {DESK_END}. No project opens now; each project's draft can still be saved as a catalog file.", { STUDIO_END: stEnd, DESK_END: dkEnd })
         : stEnd
-          ? T("Etiuda Studio's trial ended on {STUDIO_END}. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a catalog file.", { STUDIO_END: stEnd })
-          : T("Etiuda Studio's trial has ended. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a catalog file.");
+          ? T("Etiuda Studio's trial ended on {STUDIO_END}. No project opens now; each project's draft can still be saved as a catalog file.", { STUDIO_END: stEnd })
+          : T("Etiuda Studio's trial ended. No project opens now; each project's draft can still be saved as a catalog file."); /* placeholder: Claudette */
     } else if (ds.state === "stopped-other") {
       /* placeholder: Claudette */
       seatVal = T("No seat");
       seatLine = ds.unusable ? licenceRefusedWords(ds.unusable)
-        : ds.status === "none" ? T("This account holds no licence on this computer, so no catalog opens yet.")
+        : ds.status === "none" ? T("This account holds no licence on this computer. No project opens until a licence is held.")
         : T("The licence for this account has ended, so catalogs do not open now. Check now asks the licence service again.");
     } else {
       seatLine = n.signinCause === "own-licence"
@@ -11391,12 +11330,11 @@
        this screen that lives outside #main, so nothing else here would take it down with the
        mark it belongs to and it would float over the next screen pointing at nothing. */
     if (S.mkOn) mkHide();
-    if (!doorShown()) doorButtonsWere = false;
     if (onScreenTab()) return paintScreenTab();
     if (S.screen === "unopened") return paintUnopened();
     if (S.wiz) { $("#main").innerHTML = wizMain(); return; }
     /* The sign-in's door stands in place of Overview while it shows (board 980). */
-    if (doorShown()) { $("#main").innerHTML = newerOut(doorHtml()); doorFocus(); return; }
+    if (doorShown()) { $("#main").innerHTML = newerOut(doorHtml()); return; }
     if (S.screen === "projects") return paintProjects();
     if (S.section === "cards") return paintCards();
     if (S.section === "categories") return paintTags("shelf", T("Categories"));
@@ -22782,8 +22720,6 @@
       else if (saved) { S.err = null; S.sent = saved; tell(saved); }
       paint();
     },
-    /* The door's press: what signing in does, opened and closed in place; the press keeps the focus (refocus). */
-    "door-more": () => { S.doorMore = S.doorMore !== true; paintMain(); },
     /* The rail's Sign in, or the one beside a paused act: the door, in place of Overview. */
     "door-open": async () => {
       S.signDoor = "open"; S.signFail = null; S.cover = null; S.err = null;

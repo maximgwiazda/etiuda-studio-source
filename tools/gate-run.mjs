@@ -1894,6 +1894,17 @@ async function main() {
     } else if (!plan.base) console.log("gate-run area: the whole plan: " + plan.reason);
   }
 
+  /* THE MEASURED LENGTHS the area's shards are cut by: tools/area-weights.json, {"tests/x.mjs": seconds}. A file that is absent or
+     unreadable weighs every gate the same, which is the old even cut by count, said once. */
+  const AREA_WEIGHT_DEFAULT = 20;
+  function areaWeights() {
+    try {
+      const j = JSON.parse(fs.readFileSync(path.join(ROOT, "tools", "area-weights.json"), "utf8"));
+      return j && typeof j.seconds === "object" ? j.seconds : {};
+    } catch (e) { console.log("gate-run area: tools/area-weights.json not read (" + String(e && e.message || e).split("\n")[0] + "); every gate weighs " + AREA_WEIGHT_DEFAULT + " s"); return {}; }
+  }
+  function stepFileOfCmd(cmd) { const m = /\bnode\s+((?:tests|tools)\/[^\s]+\.(?:mjs|js|cjs))/.exec(String(cmd || "")); return m ? m[1] : ""; }
+
   /* ONE SHARD OF AN AREA (the hosted machines, the engine's of 2026-11-17, brought here 2026-11-22): ETIUDA_AREA_SHARD=i/n, on an
      area run only, keeps every nth gate of the plan from the ith, the plan taken in the order of its commands so that n machines
      given 1/n to n/n run each gate exactly once between them. A shard is not an area: nothing inherits a green from it. A value
@@ -1917,8 +1928,23 @@ async function main() {
        is a tree of its own, and a compare whose record was written on another machine finds none, red on every run. Every other
        gate is cut round-robin. tests/area-shard.mjs as10. */
     const bracket = st => /^node tests\/(plant-hold\.mjs( --compare)?|plant-compare\.mjs)$/.test(String(st.cmd || "").trim());
+    /* CUT BY MEASURED LENGTH, longest first, each gate to the shard with the least time so far (ties to the lower shard), so the
+       slowest shard, which sets the area's wall-clock, is as short as the gates allow. The lengths are tools/area-weights.json,
+       seconds per gate file as the hosted machines measured them; a gate it does not name counts as AREA_WEIGHT_DEFAULT. The
+       order is a pure function of the plan and the file, so the n machines agree on it, and each gate is still in exactly one
+       shard. Was: every nth gate of the sorted plan, from the ith, blind to length. tests/area-shard.mjs as1, as2, as11. */
+    const weights = areaWeights();
     const order = steps.filter(st => !bracket(st)).map(st => st.cmd).sort();
-    const mine = new Set(order.filter((_, k) => k % n === i - 1));
+    const weightOf = cmd => { const f = String(stepFileOfCmd(cmd) || "").replace(/\\/g, "/"); return Number.isFinite(weights[f]) ? weights[f] : AREA_WEIGHT_DEFAULT; };
+    const loads = Array.from({ length: n }, () => 0), placed = new Map();
+    order.slice().sort((a, b) => weightOf(b) - weightOf(a) || (a < b ? -1 : a > b ? 1 : 0)).forEach(cmd => {
+      let at = 0;
+      for (let k = 1; k < n; k++) if (loads[k] < loads[at]) at = k;
+      loads[at] += weightOf(cmd);
+      placed.set(cmd, at);
+    });
+    const mine = new Set(order.filter(cmd => placed.get(cmd) === i - 1));
+    console.log("gate-run area: shard " + i + "/" + n + " weighs " + Math.round(loads[i - 1]) + " s of the measured lengths (slowest shard " + Math.round(Math.max(...loads)) + " s)");
     const whole = steps.length;
     steps = steps.filter(st => bracket(st) || mine.has(st.cmd));
     shard = i + "/" + n;

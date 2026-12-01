@@ -16,6 +16,7 @@
  *    byte for byte through a start, a watch look and the Desks screen, which reads the team at its folder and not the mirror
  * 9. tlP: plants proved in scratch copy (team-act, team-act-nested, team-watch-exit, team-lend, team-act-inline, relay-once-lent)
  */
+import "./scrypt-once.mjs";
 import "./reg-stand-on.mjs";
 import fs from "node:fs";
 import path from "node:path";

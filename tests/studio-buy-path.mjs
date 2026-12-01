@@ -597,12 +597,11 @@ const PLANTS = [
     to: "pays: pays ? { provider: pays.provider, portal: pays.portal || false } : null, held }, /* plant:buy-view-portal */", reds: ["sbuy3"] },
   { mark: "buy-keep", file: "client", from: "if (buy) next.signinBuy = buy; else delete next.signinBuy; /* plant:buy-keep */",
     to: "if (buy) next.signinBuy = buy; /* plant:buy-keep */", reds: ["sbuy1"] },
-  /* The anchors moved for the sign-in screens' redesign, where the door reads Buy's words by buyFor (was: buyHtml()). */
-  { mark: "buy-door", file: "app", from: "    const buyAt = ds.state === \"trial-over\" || ds.status === \"paid-ended\" ? buyFor() : \"\"; /* plant:buy-door */",
+  { mark: "buy-door", file: "app", from: "    const buyAt = ds.state === \"trial-over\" || ds.status === \"paid-ended\" ? buyHtml() : \"\"; /* plant:buy-door */",
     to: "    const buyAt = \"\"; /* plant:buy-door */", reds: ["sbuy4", "sbuy15"] },
   /* Finding 3: the ended door's Buy, its line, and the end kept from the answer. */
-  { mark: "buy-door-ended", file: "app", from: "    const buyAt = ds.state === \"trial-over\" || ds.status === \"paid-ended\" ? buyFor() : \"\"; /* plant:buy-door */",
-    to: "    const buyAt = ds.state === \"trial-over\" ? buyFor() : \"\"; /* plant:buy-door */", reds: ["sbuy15"] },
+  { mark: "buy-door-ended", file: "app", from: "    const buyAt = ds.state === \"trial-over\" || ds.status === \"paid-ended\" ? buyHtml() : \"\"; /* plant:buy-door */",
+    to: "    const buyAt = ds.state === \"trial-over\" ? buyHtml() : \"\"; /* plant:buy-door */", reds: ["sbuy15"] },
   { mark: "door-paid-ended", file: "app", from: "        : T(\"The licence for this account has ended, so catalogs do not open now. Check now asks the licence service again.\"); /* plant:door-paid-ended */",
     to: "        : T(\"Studio cannot open projects in this state ({STATUS}).\", { STATUS: ds.status }); /* plant:door-paid-ended */", reds: ["sbuy15"] },
   { mark: "keep-ended", file: "client", from: "  if (a.ended === PAID_ENDED) next.signinEnded = true; else delete next.signinEnded; /* plant:keep-ended */",

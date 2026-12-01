@@ -30,6 +30,7 @@
  *     --porcelain, git ls-files -v) and stops. The first hosted run teed shard.log and engine-fetch.log into the checkout,
  *     untracked files this repository does not ignore: every shard read "the tree is not a clean commit" and stopped at its first gate, NO
  *     VERDICT, the tree moved (shard.log, growing while the gate ran).
+ * as11 Each shard of 1/3 says its weight from tools/area-weights.json, the three agree on the slowest, within the longest-first bound.
  * as10 Every shard of 1/3 opens with the plant record (tests/plant-hold.mjs) and closes with its compare, as the whole plan does
  *     (what follows the compare in a shard follows it in the whole plan).
  *     Each shard is a tree of its own, so a compare whose record ran on another machine finds none: cut round-robin, the two
@@ -108,6 +109,23 @@ const [halves, thirds, bad, desk, unset] = await Promise.all([
   });
   check(bracketed && each.every(Boolean), "as10 every shard opens with the plant record and closes with its compare, as the whole plan does ("
     + opener + " ... " + closer + "): " + each.map((v, k) => (k + 1) + "/3 " + (v ? "bracketed" : "NOT bracketed")).join(", "));
+}
+{
+  /* CUT BY MEASURED LENGTH (tools/area-weights.json): each shard of 1/3 says what it weighs and the slowest shard's weight, and the
+     three agree on the slowest, which is the largest of the three; and the slowest is within the longest-first bound, 4/3 of the
+     larger of an even share and the heaviest gate, so no cut by count, blind to length, is passed off as a weighted one. */
+  const weighs = thirds.map(p => { const m = /shard (\d+)\/3 weighs (\d+) s of the measured lengths \(slowest shard (\d+) s\)/.exec(p.out); return m ? { own: +m[2], slowest: +m[3] } : null; });
+  const said = weighs.every(Boolean);
+  const top = said ? Math.max(...weighs.map(w => w.own)) : -1, total = said ? weighs.reduce((a, w) => a + w.own, 0) : 0;
+  let heaviest = 0;
+  try {
+    const sec = JSON.parse(fs.readFileSync(path.join(ROOT, "tools", "area-weights.json"), "utf8")).seconds || {};
+    for (const c of whole.cmds) { const m = /^node ((?:tests|tools)\/\S+)/.exec(c); if (m && Number.isFinite(sec[m[1]])) heaviest = Math.max(heaviest, sec[m[1]]); }
+  } catch (e) { heaviest = -1; }
+  const bound = Math.ceil((4 / 3) * Math.max(total / 3, heaviest)) + 1;
+  check(said && weighs.every(w => w.slowest === top) && heaviest >= 0 && top <= bound,
+    "as11 each shard of 1/3 says its measured weight, the three agree the slowest is " + top + " s, and it is within the longest-first bound "
+    + bound + " s (shards " + (said ? weighs.map(w => w.own).join("+") : "unsaid") + " s, heaviest gate " + heaviest + " s)");
 }
 {
   const refused = bad.filter(b => b.r.code === 78 && /want i\/n/.test(b.r.out) && b.r.cmds.length === 0 && !/gate-run area: base /.test(b.r.out)).map(b => b.v);

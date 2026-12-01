@@ -79,6 +79,7 @@
 process.removeAllListeners("warning");
 process.on("warning", () => {});
 
+import "./scrypt-once.mjs";
 import { licensedOpts } from "./licensed.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -1566,7 +1567,9 @@ const PLANTS = [
   { mark: "skr-store", leg: "skr4", rel: "src/team-store.mjs", line: "  known = true;" },
   { mark: "skr-keep", leg: "skr5", rel: "src/team-store.mjs", line: "    known = true;" },
   { mark: "skr-join", leg: "skr6", rel: "src/member.mjs", line: "  known = true;" },
-  { mark: "as4-no-folder-join", leg: "as4-6b", rel: "src/member.mjs", line: "  hasRelay = true;" },
+  /* RETIRED: as4-no-folder-join on src/member.mjs's hasRelay line. The pinned engine's reader refuses an old folder invitation before
+     that line is reached (as4-6b says so), so lifting it left as4-6b green: a plant that cannot redden guards nothing. as4-6b itself
+     stays, and holds the refusal where it is now made. */
   { mark: "as4-8a-start", leg: "as4-8a", rel: "src/member.mjs", line: "  onRelay = true;" },
   { mark: "as4-8a-heed", leg: "as4-8a", rel: "src/member.mjs", line: "  onRelay = true;" },
   { mark: "as4-8a-inuse", leg: "as4-8a", rel: "src/member.mjs", line: "  onRelay = true;" },
