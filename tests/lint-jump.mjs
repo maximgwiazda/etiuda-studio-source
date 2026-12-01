@@ -499,8 +499,7 @@ async function main(argv) {
      her draft, so a change to them is a change here too, made on purpose. The table is still
      read, only to say in a red line what it holds. */
   const SAME_PL = "ten sam tytuł ma karta {N} z tej kategorii, więc na stanowisku trudno je od"
-    // MOVED (wording): + " siebie odróżnić; wystarczy zmienić tytuł jednej z nich albo połączyć obie w jedną kartę";
-    + " siebie odróżnić; można zmienić tytuł jednej z nich albo połączyć obie w jedną kartę";
+    + " siebie odróżnić; wystarczy zmienić tytuł jednej z nich albo połączyć obie w jedną kartę";
   const HEAD_PL = "karta {N} (\"{TITLE}\"): {WHAT}";
   const langWin = {};
   vm.runInNewContext(langText.replace("window.STUDIO_T = {",

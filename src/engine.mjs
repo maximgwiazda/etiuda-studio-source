@@ -609,6 +609,13 @@ function relayStatusNames() {
   try { src = fs.readFileSync(file, "utf8"); } catch { src = ""; }
   return relayStatusNamesFrom(src);
 }
+/** The desk's store and its sync (shell/sync/store.cjs and sync.cjs) as the PINNED engine states them, which a team leader's Studio runs to
+ *  join the person's own store (src/lead-store.cjs). */
+let STORE = null;
+function storeRules() {
+  if (!STORE) STORE = { store: require(at("shell", "sync", "store.cjs")), sync: require(at("shell", "sync", "sync.cjs")) };
+  return STORE;
+}
 /** The relay's channel layer, blob rules and message bytes as the PINNED engine states them. */
 function relayRules() {
   if (!RELAY) {
@@ -1007,5 +1014,5 @@ export { format, lint, converter, readCatalogV1, cardTokens, builtInLangs, langS
   langSupportFrom, langEndonyms,
          editionRules, sigRules, sigRulesFrom, ringRules, ringRulesFrom, wordRules, fileStem,
          deskRules, deskRulesFrom, countRules, shellSlicesFrom, SHELL_SLICES, installerHooksFrom, INSTALLER_HOOKS, teamRules, teamNameRules, hpkeRules, hpkeRulesFrom, sealRules, sealRulesFrom, joinRules, joinRulesFrom, inviteRules, inviteRulesFrom, statsRules, statsRulesFrom, answerLeadRules, answerLeadRulesFrom, branchLeadRules, branchLeadRulesFrom, namedFields, engineVersion,
-         teamFileRules, teamFileRulesFrom, relayRules, relayStatusNames, relayStatusNamesFrom, placeRules, placeRulesFrom, driveLook, driveLookFor, folderRules, folderRulesFrom,
+         teamFileRules, teamFileRulesFrom, relayRules, storeRules, relayStatusNames, relayStatusNamesFrom, placeRules, placeRulesFrom, driveLook, driveLookFor, folderRules, folderRulesFrom,
          pin, policyTemplate, sampleCatalog, PINNED, ROOT, v2BodyTools, catLooks, addressForms };

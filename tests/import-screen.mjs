@@ -967,8 +967,7 @@ async function main(argv) {
       && said.indexOf(noShelf) >= 0 && !/stays out of the import|no column names a category/.test(said),
       "9a on a Polish cover the importer's notes are Polish, as the table writes them: "
       + JSON.stringify(said.slice(0, 90)));
-    // MOVED (wording): const wantUnclaimedPl = 'Kolumna "Leftover" zostaje pominięta, bo Studio nie rozpoznało, do którego pola należy. Jeśli jest w niej treść katalogu, na ekranie "Co jest w tym pliku", w wierszu tej kolumny, można wybrać dla niej pole. Jeśli nie, nic nie trzeba robić.';
-    const wantUnclaimedPl = 'Kolumna "Leftover" zostaje pominięta, bo Studio nie rozpoznało, do którego pola należy. Jeśli jest w niej treść katalogu, na ekranie "Co jest w tym pliku", w wierszu tej kolumny, można wybrać dla niej pole.';
+    const wantUnclaimedPl = 'Kolumna "Leftover" zostaje pominięta, bo Studio nie rozpoznało, do którego pola należy. Jeśli jest w niej treść katalogu, na ekranie "Co jest w tym pliku", w wierszu tej kolumny, można wybrać dla niej pole. Jeśli nie, nic nie trzeba robić.';
     check(said.indexOf(wantUnclaimedPl) >= 0,
       "9o on a Polish cover the unclaimed-column note is Claudette's exact Polish literal: "
       + JSON.stringify(said.slice(0, 90)));
@@ -1070,8 +1069,7 @@ async function main(argv) {
     && polishTwinOf(highNote.said.frame) === "W jedynej kolumnie pliku powtarza się ten sam wzór, więc każde powtórzenie stało się osobnym wierszem tabeli. W sumie: {ROWS}. Wzór jest bardzo wyraźny.";
   const midOk = rMid.periodic && rMid.periodic.score >= 0.75 && rMid.periodic.score < 0.90 && midNote
     && /The pattern is clear, if looser in places, so it is worth a glance to see that each row holds what belongs together\.$/.test(midNote.what)
-    // MOVED (wording): && polishTwinOf(midNote.said.frame) === "W jedynej kolumnie pliku powtarza się ten sam wzór, więc każde powtórzenie stało się osobnym wierszem tabeli. W sumie: {ROWS}. Wzór jest wyraźny, choć miejscami luźniejszy, więc warto rzucić okiem, czy w każdym wierszu jest to, co do siebie należy.";
-    && polishTwinOf(midNote.said.frame) === "W jedynej kolumnie pliku powtarza się ten sam wzór, więc każde powtórzenie stało się osobnym wierszem tabeli. W sumie: {ROWS}. Wzór jest wyraźny, choć miejscami luźniejszy, więc warto sprawdzić, czy w każdym wierszu jest to, co do siebie należy.";
+    && polishTwinOf(midNote.said.frame) === "W jedynej kolumnie pliku powtarza się ten sam wzór, więc każde powtórzenie stało się osobnym wierszem tabeli. W sumie: {ROWS}. Wzór jest wyraźny, choć miejscami luźniejszy, więc warto rzucić okiem, czy w każdym wierszu jest to, co do siebie należy.";
   const lowOk = rLow.periodic && rLow.periodic.score >= 0.55 && rLow.periodic.score < 0.75 && lowNote
     && /The pattern is a subtle one, so it is worth checking carefully that each row holds what belongs together\. A sheet with a heading over each column is read as it stands\.$/.test(lowNote.what)
     && polishTwinOf(lowNote.said.frame) === "W jedynej kolumnie pliku powtarza się ten sam wzór, więc każde powtórzenie stało się osobnym wierszem tabeli. W sumie: {ROWS}. Wzór jest dość subtelny, więc warto uważnie sprawdzić, czy w każdym wierszu jest to, co do siebie należy. Arkusz, w którym każda kolumna ma nagłówek, Studio odczyta wprost.";
@@ -1111,8 +1109,7 @@ async function main(argv) {
     })`));
     const said2 = pl2.dashed.join(" ");
     const wantTwoClaim2 = 'Kolumny "Text" i "Body" trafiły do tego samego pola, "Treść (polski)", a jedno pole mieści tylko jedną kolumnę; na razie wczytywana jest kolumna "Text". Na ekranie "Co jest w tym pliku", w wierszu każdej z nich, można wybrać osobne pole albo "Nie importuj".';
-    // MOVED (wording): const wantGuessed2 = 'Kolumna "Text" trafiła do pola "Treść (polski)" na podstawie sąsiednich nagłówków, choć po samym tekście nie da się tego potwierdzić. Jeśli język się zgadza, nic nie trzeba robić. Jeśli nie, na ekranie "Co jest w tym pliku", w wierszu tej kolumny, można wybrać właściwy język albo "Nie importuj".';
-    const wantGuessed2 = 'Kolumna "Text" trafiła do pola "Treść (polski)" na podstawie sąsiednich nagłówków, choć po samym tekście nie da się tego potwierdzić. Jeśli język się nie zgadza, na ekranie "Co jest w tym pliku", w wierszu tej kolumny, można wybrać właściwy język albo "Nie importuj".';
+    const wantGuessed2 = 'Kolumna "Text" trafiła do pola "Treść (polski)" na podstawie sąsiednich nagłówków, choć po samym tekście nie da się tego potwierdzić. Jeśli język się zgadza, nic nie trzeba robić. Jeśli nie, na ekranie "Co jest w tym pliku", w wierszu tej kolumny, można wybrać właściwy język albo "Nie importuj".';
     check(pl2.screen === "import2" && said2.indexOf(wantTwoClaim2) >= 0 && said2.indexOf(wantGuessed2) >= 0
           && said2.indexOf("powyżej") < 0 && said2.indexOf("above") < 0,
       "9f on the second cover guessed and two-claim notes appear and contain neither above nor powyżej: "
@@ -1137,8 +1134,7 @@ async function main(argv) {
   try {
     await intoWizard(w, home, false);
     const text = (await w.page.evaluate(() => Array.from(document.querySelectorAll("#main .dashed")).map(e => e.textContent).join(" "))).replace(/\u00a0/g, " ");
-    // MOVED (wording): const wantCommas = "W pliku są przecinki, ale nie w każdej linijce jest ich tyle samo, więc Studio odczytało go jako jedną kolumnę, a nie jako tabelę. Nic, co stało po przecinku, nie przepadło.";
-    const wantCommas = "W pliku są przecinki, ale nie w każdej linii jest ich tyle samo, więc Studio odczytało go jako jedną kolumnę, a nie jako tabelę. Nic, co stało po przecinku, nie zostało utracone.";
+    const wantCommas = "W pliku są przecinki, ale nie w każdej linijce jest ich tyle samo, więc Studio odczytało go jako jedną kolumnę, a nie jako tabelę. Nic, co stało po przecinku, nie przepadło.";
     check(text.indexOf(wantCommas) >= 0 && !/file has commas/i.test(text),
       "9g on a Polish cover the commas note is Polish with no leaked English: " + JSON.stringify(text.slice(0, 95)));
   } finally { await w.shut(); }
@@ -1160,8 +1156,7 @@ async function main(argv) {
   try {
     await intoWizard(w, home, false);
     const text = (await w.page.evaluate(() => Array.from(document.querySelectorAll("#main .dashed")).map(e => e.textContent).join(" "))).replace(/\u00a0/g, " ");
-    // MOVED (wording): const wantNoHeader = "Wiersze pliku mają po tyle samo pól, ale w pierwszym z nich brakuje nazwy nad kolumną, w której jest treść, więc Studio odczytało plik jako jedną kolumnę, a nie jako tabelę. Nic z pliku nie przepadło. Gdy każda kolumna z treścią będzie miała nazwę w pierwszym wierszu, Studio odczyta plik jako tabelę.";
-    const wantNoHeader = "Wiersze pliku mają po tyle samo pól, ale w pierwszym z nich brakuje nazwy nad kolumną, w której jest treść, więc Studio odczytało plik jako jedną kolumnę, a nie jako tabelę. Nic z pliku nie zostało utracone. Gdy każda kolumna z treścią będzie miała nazwę w pierwszym wierszu, Studio odczyta plik jako tabelę.";
+    const wantNoHeader = "Wiersze pliku mają po tyle samo pól, ale w pierwszym z nich brakuje nazwy nad kolumną, w której jest treść, więc Studio odczytało plik jako jedną kolumnę, a nie jako tabelę. Nic z pliku nie przepadło. Gdy każda kolumna z treścią będzie miała nazwę w pierwszym wierszu, Studio odczyta plik jako tabelę.";
     check(text.indexOf(wantNoHeader) >= 0 && !/first row is not a header/i.test(text),
       "9h on a Polish cover the no-header note is Polish with no leaked English: " + JSON.stringify(text.slice(0, 95)));
   } finally { await w.shut(); }
@@ -1336,8 +1331,7 @@ async function main(argv) {
   try {
     await intoWizard(w, home, false);
     const text = (await w.page.evaluate(() => Array.from(document.querySelectorAll("#main .dashed")).map(e => e.textContent).join(" "))).replace(/\u00a0/g, " ");
-    // MOVED (wording): const wantSibZero = "obok importowanego pliku leży pusty plik categories.csv. Wystarczy go uzupełnić albo przenieść do innego folderu i zaimportować jeszcze raz; bez niego Studio przeczyta sam importowany plik.";
-    const wantSibZero = "obok importowanego pliku leży pusty plik categories.csv. Można go uzupełnić albo przenieść do innego folderu i zaimportować jeszcze raz; bez niego Studio przeczyta sam importowany plik.";
+    const wantSibZero = "obok importowanego pliku leży pusty plik categories.csv. Wystarczy go uzupełnić albo przenieść do innego folderu i zaimportować jeszcze raz; bez niego Studio przeczyta sam importowany plik.";
     check(text.indexOf(wantSibZero) >= 0 && text.indexOf("nie ma żadnych wierszy") < 0 && text.indexOf("no rows at all") < 0,
       "9p on a Polish cover zero-byte categories.csv refuses naming the file and does not blame the main file: " + JSON.stringify(text.slice(0, 95)));
   } finally { await w.shut(); }
@@ -1363,8 +1357,7 @@ async function main(argv) {
   try {
     await intoWizard(w, home, false);
     const text = (await w.page.evaluate(() => Array.from(document.querySelectorAll("#main .dashed")).map(e => e.textContent).join(" "))).replace(/\u00a0/g, " ");
-    // MOVED (wording): const wantSibBlank = "obok importowanego pliku leży pusty plik intents.csv. Wystarczy go uzupełnić albo przenieść do innego folderu i zaimportować jeszcze raz; bez niego Studio przeczyta sam importowany plik.";
-    const wantSibBlank = "obok importowanego pliku leży pusty plik intents.csv. Można go uzupełnić albo przenieść do innego folderu i zaimportować jeszcze raz; bez niego Studio przeczyta sam importowany plik.";
+    const wantSibBlank = "obok importowanego pliku leży pusty plik intents.csv. Wystarczy go uzupełnić albo przenieść do innego folderu i zaimportować jeszcze raz; bez niego Studio przeczyta sam importowany plik.";
     check(text.indexOf(wantSibBlank) >= 0 && text.indexOf("nie ma żadnych wierszy") < 0 && text.indexOf("no rows at all") < 0,
       "9q on a Polish cover blank-lines intents.csv refuses naming the file and does not pass silently: " + JSON.stringify(text.slice(0, 95)));
   } finally { await w.shut(); }

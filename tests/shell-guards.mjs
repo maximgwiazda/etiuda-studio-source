@@ -1564,8 +1564,7 @@ async function main() {
 
     /* W10: picking a file that is not a backup copy says what a backup copy is and what to pick instead. */
     const NOT_BACKUP = "To restore the signing key, pick the file Studio wrote with Make a backup copy…, whose name begins etiuda-studio-key- unless it was renamed; {FILE} is not such a copy.";
-    // MOVED (wording): const NOT_BACKUP_PL = "Aby przywrócić klucz podpisu, wystarczy wybrać plik zapisany przez Studio przyciskiem Utwórz kopię zapasową…; jeśli nie zmieniono mu nazwy, zaczyna się od etiuda-studio-key-. Plik {FILE} nie jest taką kopią.";
-    const NOT_BACKUP_PL = "Aby przywrócić klucz podpisu, należy wybrać plik zapisany przez Studio przyciskiem Utwórz kopię zapasową…; jeśli nie zmieniono mu nazwy, zaczyna się od etiuda-studio-key-. Plik {FILE} nie jest taką kopią.";
+    const NOT_BACKUP_PL = "Aby przywrócić klucz podpisu, wystarczy wybrać plik zapisany przez Studio przyciskiem Utwórz kopię zapasową…; jeśli nie zmieniono mu nazwy, zaczyna się od etiuda-studio-key-. Plik {FILE} nie jest taką kopią.";
     const w = await loadShell("key-not-backup", { env: { STUDIO_TEST_RESTORE: keyAt }, thread: (verb, ...a) => real(verb, ...a)
       || Promise.resolve({ verb }) });
     const wrongPick = await w.ask("studio:key-restore-pick", "t", "k");

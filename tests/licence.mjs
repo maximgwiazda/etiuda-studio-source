@@ -66,10 +66,9 @@ async function main() {
      without the last paragraph, and 1f holds that paragraph to its one pair in ui/lang.js. */
   const paras = (t) => t.trim().split(/\n\s*\n/);
   const ruled = (t) => paras(t).slice(0, -1).join("\n\n");
-  // MOVED (wording): check(words(ruled(en)) === 575 && words(ruled(pl)) === 521,
-  check(words(ruled(en)) === 576 && words(ruled(pl)) === 522,
+  check(words(ruled(en)) === 575 && words(ruled(pl)) === 521,
     "1a the two licence files are the ruled text whole, by the copywriter's own count - "
-    + words(ruled(en)) + " English words and " + words(ruled(pl)) + " Polish, against her 575 and 520 (the relay's Privacy paragraph of 2026-10-19 added 97 and 90, and its sentence on the relay's pass of 2026-10-25 50 and 37), and the seller named as the business, \"Stardust Maxim Gwiazda\", one word more in each than \"Maxim Gwiazda\" was, and the team leader's public key one word more in each than the lead's");
+    + words(ruled(en)) + " English words and " + words(ruled(pl)) + " Polish, against her 575 and 520 (the relay's Privacy paragraph of 2026-10-19 added 97 and 90, and its sentence on the relay's pass of 2026-10-25 50 and 37), and the seller named as the business, \"Stardust Maxim Gwiazda\", one word more in each than \"Maxim Gwiazda\" was");
 
   /* THE THREE NUMBERS MAXIM RULED, each asked for in both languages: a draft that lost one of
      them would still pass the word count if something else had grown. */

@@ -256,7 +256,7 @@ const TEAM_COUNT_SAID = "This team was not made: this Studio's signing key alrea
 /* The relay refused a grant, or a hello or a session standing on one, because its service key is on the root's revoked list.
    Two sentences (ui/lang.js): REVOKED_SAID while a new licence is being fetched, REVOKED_NONE once that fetch has finished
    without a grant the relay accepts. The cover follows the row. */
-const REVOKED_SAID = "The relay no longer accepts the key that signed this team's relay licence, so Studio is fetching a new licence from the licence service. This normally takes minutes, at most an hour. Until then the team keeps working with the catalog it has, but nothing new reaches it through the relay, and Studio cannot publish through it.";
+const REVOKED_SAID = "The relay no longer accepts the key that signed this team's relay licence, so Studio is fetching a new licence from the licence service. This normally takes minutes, at most an hour, and nothing needs doing here. Until then the team keeps working with the catalog it has, but nothing new reaches it through the relay, and Studio cannot publish through it.";
 const REVOKED_NONE = "The relay no longer accepts the key that signed this team's relay licence, and Studio could not get a new licence for it yet. Check now, under Menu, then Settings, then Licence, tries again; if it still finds none, write to us through etiuda.dev. Until then the team keeps working with the catalog it has, but nothing new reaches it through the relay, and Studio cannot publish through it.";
 const REVOKED_HOUR_MS = 60 * 60 * 1000;
 const REVOKED_RETRY_MS = 5 * 60 * 1000;
@@ -1699,9 +1699,9 @@ function relayRunner(d) {
      sync, and the door closed at sign-out makes the empty set. A key whose id is not its canonical one (a chosen id) sets nothing,
      since the service takes no id but that. A refusal or no answer is quiet and asked again at the next sync.
      NO TEAM'S DOOR IS DROPPED FOR ANOTHER'S (Grok's review 9 of the relay member, finding 2, 2026-11-15). The service takes at most
-     SERVICE_DOORS doors for one key and deletes the ones a set leaves out. A Studio may lead more teams than that (no fixed number
-     caps them here; the relay holds 25 for one key, TEAM_COUNT_SAID), and a restore adds the teams of a key backup (shell/main.js
-     relaysBack), so past it the doors kept are the ones the service already took in this run, then the teams in the order this Studio came to hold them (the
+     SERVICE_DOORS doors for one key and deletes the ones a set leaves out. A Studio leads at most MAX_TEAMS (src/team-store.mjs, 3),
+     far inside that, but a restore adds the teams of a key backup without that cap (shell/main.js relaysBack), so past it the
+     doors kept are the ones the service already took in this run, then the teams in the order this Studio came to hold them (the
      teams file's own order), never the order of their ids, where a new team sorting early took an old team's place. A door left
      out is said, once for each set left out, and it is set the moment a place frees. */
   let serviceDoorsTaken = null, serviceDoorsHeld = new Set(), serviceDoorsLeft = "";

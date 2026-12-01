@@ -298,7 +298,7 @@ function ensureLeadBox(read, open) {
   const packed = boxPack(read && read.doc);
   if (packed) {
     const got = openBox(open, packed);
-    if (!got) throw new Error("the team leader's box did not open, so nothing was written");
+    if (!got) throw new Error("the lead's box did not open, so nothing was written");
     return got;
   }
   const box = freshBox();
@@ -316,7 +316,7 @@ function keepLeadBox(read, open, box) {
   const packed = boxPack(read && read.doc);
   if (packed) {
     const got = openBox(open, packed);
-    if (!got) throw new Error("the team leader's box did not open, so nothing was written");
+    if (!got) throw new Error("the lead's box did not open, so nothing was written");
     if (got.public !== box.public) throw new Error("the new key already carries a box of its own, so the team's box cannot be kept; nothing was written");
     return got;
   }
@@ -330,7 +330,7 @@ function openLeadBox(read, open) {
   const packed = boxPack(read && read.doc);
   if (!packed) return null;
   const got = openBox(open, packed);
-  if (!got) throw new Error("the team leader's box did not open");
+  if (!got) throw new Error("the lead's box did not open");
   return got;
 }
 

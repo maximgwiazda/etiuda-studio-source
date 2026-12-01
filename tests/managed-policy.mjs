@@ -454,8 +454,7 @@ async function pageHolds(source) {
     signinRow: /data-signin-set/.test(ma) && mt.indexOf("Sign-in Microsoft · work accounts Set by your organisation") >= 0 && /data-locked/.test(ma),
     /* Moved for board 1017: old "no code in the band's panel managed, the code there unmanaged"; new: no code in it either way. */
     noCode: !/data-signin-code|data-act="lic-code-copy"/.test(ma + m.pop) && m.pop.replace(/\s+/g, "").indexOf(CODE_A) < 0 && u.pop.replace(/\s+/g, "").indexOf(CODE_A) < 0,
-    // MOVED (wording): seat: mt.indexOf("Seat Given to this account by your organisation. Etiuda Studio, lead seat") >= 0,
-    seat: mt.indexOf("Seat Given to this account by your organisation. Etiuda Studio, team leader seat") >= 0,
+    seat: mt.indexOf("Seat Given to this account by your organisation. Etiuda Studio, lead seat") >= 0,
     lastChecked: /data-act="acct-check"/.test(ma),
     noOwner: !/data-lead-seats|data-act="lic-seat-free"|data-seat-name/.test(ma) && /data-lead-seats/.test(u.account),
     cover: !/data-act="lic-way"|id="licKey"|data-act="lic-key"|data-act="lic-code"|data-act="lic-confirm"/.test(m.cover)

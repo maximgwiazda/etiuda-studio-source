@@ -203,10 +203,8 @@ async function main(argv) {
     const bodyWithout = said(home.node("#pressedBody").textContent);
     P.__get("prLanded")({ rev: 2, edition: "2026-10-22", ec: "press.ec", folder: share, syncPending: true }, {}, P.__get("prDeskLine")());
     const bodyWith = said(home.node("#pressedBody").textContent);
-    // MOVED (wording): check(!bodyWithout.includes("The edition is published. The team will have it shortly, and nothing more needs doing.")
-    check(!bodyWithout.includes("The edition is published. The team will have it shortly.")
-          // MOVED (wording): && bodyWith.includes("The edition is published. The team will have it shortly, and nothing more needs doing."),
-          && bodyWith.includes("The edition is published. The team will have it shortly."),
+    check(!bodyWithout.includes("The edition is published. The team will have it shortly, and nothing more needs doing.")
+          && bodyWith.includes("The edition is published. The team will have it shortly, and nothing more needs doing."),
       "pr3e a publish reply with syncPending shows the pending sentence beside the landed notice, and one without does not: "
       + JSON.stringify([bodyWithout.includes("shortly"), bodyWith.includes("shortly")]));
 
@@ -231,16 +229,13 @@ async function main(argv) {
     const bodyFailedEn = said(home.node("#pressedBody").textContent);
     pl.page.__get("prLanded")({ rev: 2, edition: "2026-10-22", ec: "press.ec", folder: relayFolder, syncFailed: true }, {}, pl.page.__get("prDeskLine")());
     const bodyFailedPl = said(pl.node("#pressedBody").textContent);
-    // MOVED (wording): const failLineEn = "The relay could not be reached just now. The edition is written, and Studio sends it at its next look, within a few minutes; nothing more needs doing.";
-    const failLineEn = "The relay could not be reached just now. The edition is written, and Studio sends it at its next look, within a few minutes.";
-    // MOVED (wording): const failLinePl = "Nie udało się teraz połączyć z przekaźnikiem. Wydanie jest zapisane, a Studio wyśle je przy następnym sprawdzeniu, w ciągu kilku minut; nic więcej nie trzeba robić.";
-    const failLinePl = "Nie udało się teraz połączyć z przekaźnikiem. Wydanie jest zapisane, a Studio wyśle je przy następnym sprawdzeniu, w ciągu kilku minut.";
+    const failLineEn = "The relay could not be reached just now. The edition is written, and Studio sends it at its next look, within a few minutes; nothing more needs doing.";
+    const failLinePl = "Nie udało się teraz połączyć z przekaźnikiem. Wydanie jest zapisane, a Studio wyśle je przy następnym sprawdzeniu, w ciągu kilku minut; nic więcej nie trzeba robić.";
     check(bodyFailedEn.includes(failLineEn) && !bodyFailedEn.includes("shortly")
           && !bodyFailedEn.includes(w2FolderEn)
           && bodyFailedPl.includes(failLinePl) && !bodyFailedPl.includes("za chwilę")
           && !bodyFailedPl.includes(w2FolderPl)
-          // MOVED (wording): && bodyWith.includes("The edition is published. The team will have it shortly, and nothing more needs doing.")
-          && bodyWith.includes("The edition is published. The team will have it shortly.")
+          && bodyWith.includes("The edition is published. The team will have it shortly, and nothing more needs doing.")
           && !bodyWith.includes(failLineEn),
       "pr3g a publish reply with syncFailed shows the W2 failure sentence in English and Polish, and a sync that outlasts the wait still says today's sentence: "
       + JSON.stringify([bodyFailedEn.includes("could not be reached"), bodyFailedPl.includes("Nie udało się teraz połączyć")]));

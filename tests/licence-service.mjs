@@ -794,6 +794,12 @@ const doorFor = (lead, label, o) => Object.assign({ team: "t-" + sha("door-team\
 /** A lead setting its doors (door/set), signed by the lead's key over doorSetBytes. A tree before the door-finding has no such
  *  bytes, and is answered as for any route it does not have. */
 let doorTick = 0;
+/** A Studio's store grant (store/studio): its signing key `lead` asking for a fresh store and a key of its own at it, signed over
+ *  requests.mjs storeStudioBytes. */
+function studioStore(w, lead, o) {
+  const desk = newKey(), S = newKey(), rt = crypto.randomBytes(16).toString("hex"), t = (o && o.t) || w.clock.now + 1000;
+  return w.call("store/studio", { lead: lead.pub, desk: desk.pub, rt, store: S.pub, t, sig: lead.sign(RQ.storeStudioBytes({ lead: lead.pub, desk: desk.pub, rt, store: S.pub, t })) });
+}
 function setDoors(w, lead, doors, o) {
   /* Each set later than the last by default, since a set no later than a lead's newest is refused (s95). */
   const t = (o && o.t) || w.clock.now + 1000 + (++doorTick);
@@ -1496,7 +1502,8 @@ async function legs(K, ck) {
       const okAt = body.indexOf("if (no) return no;"), keyAt = body.indexOf("if (await keyOver(c, ");
       if (!body || ipAt < 0 || okAt < ipAt || keyAt < okAt || /overLimit\([^)]*\["lead"/.test(body)) wrong.push(r);
     }
-    ck(routes.length === 30 && wrong.length === 0, "KB1b each of the " + routes.length + " routes with a key's bucket counts the address alone first and the key after signedOk: "
+    /* Moved for store/studio (tests/lead-store.mjs ls1): was 30 routes with a key's bucket, now 31. */
+    ck(routes.length === 31 && wrong.length === 0, "KB1b each of the " + routes.length + " routes with a key's bucket counts the address alone first and the key after signedOk: "
       + (wrong.length ? "not so: " + wrong.join(", ") : "all"));
   });
 
@@ -3378,7 +3385,7 @@ async function legs(K, ck) {
      s86a, so a new route is classed before it lands. The owner is the subject, since the owner, live, may call all six. */
   await leg("s86", async () => {
     const SEATED = ["check", "grant", "person/admit", "person/withdraw", "person/list", "door/set", "seat/list", "lead/name", "ask/pass", "licence/set",
-      "ask/refuse", "invite", "invite/withdraw", "seat/free", "seat/stay", "lead/invite", "lead/pick", "lead/withdraw", "lead/confirm"];
+      "ask/refuse", "invite", "invite/withdraw", "seat/free", "seat/stay", "lead/invite", "lead/pick", "lead/withdraw", "lead/confirm", "store/studio"];
     const NOT_SEATED = {
       "signin": "proves a seat", "signin/renew": "proves a seat", "signin/desk": "proves a desk's seat",
       "signout/desk": "answered alike whatever the caller held",
@@ -3436,6 +3443,8 @@ async function legs(K, ck) {
       "lead/pick": () => namePerson(w, k, personOn(w, lic86.id, personHash(w, msIss(TENANT_A), "s86-p1"))),
       "lead/withdraw": () => withdrawNaming(w, k, "5c".repeat(16)),
       "lead/confirm": () => confirmNaming(w, k, handleFor(w, "lead", lic86.id, cand86), personOn(w, lic86.id, personHash(w, msIss(TENANT_B), "s86-cand"))),
+      /* A team leader's Studio asking its person's store grant (tests/lead-store.mjs), for a store of its own each time. */
+      "store/studio": () => studioStore(w, k, { t: tt() }),
     });
     const SIGNING = ["stale", "signature", "replayed", "malformed", "slow-down"];
     const bySeat = x => !(x.body && SIGNING.indexOf(x.body.reason) >= 0);

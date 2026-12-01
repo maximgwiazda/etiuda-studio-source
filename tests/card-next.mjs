@@ -313,8 +313,7 @@ async function main(argv) {
     const WORDS = ["Commitment", "This card commits the firm", "Desks then show it with a stamp.",
       "For a card that tells the customer what the firm will do, or has done: a refund, a parcel sent, a date kept.",
       "Checks: “{PHRASE}” reads like a commitment.", "Dismiss", "Terminus: nothing comes next on the path.",
-      // MOVED (wording): "Commitment: the customer can hold the firm to this.", "Next cards",
-      "Commitment: the firm is bound by this.", "Next cards",
+      "Commitment: the customer can hold the firm to this.", "Next cards",
       "After this card, every desk offers these in this order. Drag to reorder.", "Show on the Paths map",
       "Take it off this list", "Add a card", "Find a card by its title",
       "No card's title holds that."];

@@ -425,7 +425,7 @@ function buildAsk(o) {
   const id = String(opts.id || crypto.randomBytes(8).toString("hex"));
   if (!ASK_ID_RE.test(id)) throw new Error("an ask id is refused by the desk");
   const sha = String(opts.sha256 || "");
-  if (!PIN_RE.test(sha)) throw new Error("an ask names the pin the team leader saw, sha256: and 64 hex");
+  if (!PIN_RE.test(sha)) throw new Error("an ask names the pin the lead saw, sha256: and 64 hex");
   const desk = String(opts.desk || "");
   if (!DESK_ID.test(desk)) throw new Error("an ask names one desk");
   const expires = String(opts.expires || new Date(Date.now() + 7 * 86400000).toISOString());
@@ -437,7 +437,7 @@ function buildAsk(o) {
     if (!TEAM_ID.test(String(opts.team || ""))) throw new Error("an ask for a catalog the team does not list names its team"); /* plant:b1014-st-named */
     doc.team = String(opts.team); /* plant:b1014-st-team */
   }
-  if (!lead.privateKey) throw new Error("an ask is signed with the team leader's key");
+  if (!lead.privateKey) throw new Error("an ask is signed with the lead's key");
   doc.sig.value = crypto.sign(null, askSignedBytes(doc), lead.privateKey).toString("hex");
   return doc;
 }

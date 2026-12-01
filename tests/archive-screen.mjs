@@ -309,11 +309,9 @@ async function main(argv) {
   const wayDlg = String(wayHome.node("#dlg").innerHTML).replace(/<[^>]*>/g, " ")
     .replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
   checkS5(wayDlg.indexOf("exactly") < 0
-        // MOVED (wording): && wayDlg.indexOf("The catalog's id, rev, date and the lead's note stay as they are, and so does a category rename not yet published.") >= 0
-        && wayDlg.indexOf("The catalog's id, rev, date and the team leader's note stay as they are, and so does a category rename not yet published.") >= 0
+        && wayDlg.indexOf("The catalog's id, rev, date and the lead's note stay as they are, and so does a category rename not yet published.") >= 0
         && wayDlg.indexOf("even after a later edit") >= 0,
-    // MOVED (wording): "s5a the cover promises only what stays true: id, rev, date and the lead's note stay as they are, and"
-    "s5a the cover promises only what stays true: id, rev, date and the team leader's note stay as they are, and"
+    "s5a the cover promises only what stays true: id, rev, date and the lead's note stay as they are, and"
     + " Changes reaches the pre-restore draft after a later edit: " + wayDlg.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim());
   wayP.queueTagSave(wayShelf, "en", "Renamed shelf");
   await (wayP.ACTS["arch-restore-go"] || (() => null))();

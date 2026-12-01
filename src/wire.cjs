@@ -253,6 +253,26 @@ async function identityPicture(provider, given, plain) {
   return bounded("the picture's service", "GET", google ? String(given) : plain === true ? PICTURE_GRAPH_PLAIN : PICTURE_GRAPH, google ? {} : { authorization: "Bearer " + String(given) }, null, 0, PICTURE_MAX); /* plant:st-picture-cap */ /* plant:st-picture-plain */
 }
 
+/* THE PERSON'S FOLDER (src/lead-store.cjs): the account's own app-only folder, at OneDrive's App Folder and Drive's appDataFolder alone,
+ * the addresses the pinned engine's shell/sync/store.cjs asks (tests/lead-store.mjs holds them equal), with the folder's access token and
+ * the content's type and nothing else; no redirect followed, nothing cached, no cookie, the answer read to FOLDER_MAX. It holds the
+ * store's keys, never a catalog. */
+const FOLDER_AT = ["https://graph.microsoft.com/v1.0/me/drive/special/approot", "https://www.googleapis.com/drive/v3/files", "https://www.googleapis.com/upload/drive/v3/files"];
+const FOLDER_MAX = 262144, FOLDER_SEND_MAX = 131072;
+function folderAdmitted(url) {
+  const u = String(url);
+  if (/[\s#\\]/.test(u) || u.indexOf("/..") >= 0 || /%2e/i.test(u)) return false;
+  return FOLDER_AT.some((at) => u === at || [":/", "/", "?"].some((next) => u.indexOf(at + next) === 0));
+}
+/** One request of the person's folder, answered {status, header(name), bytes}; it refuses any other address, method or header before
+ *  anything is sent, and throws where the provider does not answer. */
+async function folderRequest(method, url, headers, body) {
+  if (!folderAdmitted(url) || ["GET", "PUT", "POST", "PATCH"].indexOf(String(method)) < 0 || (body && body.length > FOLDER_SEND_MAX)) throw new Error("Studio asks the person's folder only at its provider's own address");
+  const h = {};
+  for (const k of ["authorization", "content-type"]) if (headers && typeof headers[k] === "string") h[k] = headers[k];
+  return bounded("the person's folder", String(method), String(url), h, body || null, 0, FOLDER_MAX);
+}
+
 /** The loopback for one sign-in: answers {port, caught, close, land} once it listens. A GET of "/" for which `ends(query)` is
  *  not true (no state, or another) is answered `pageFor("earlier")` and ignored; the first for which it is true is answered 303 to
  *  `clean`, a path of the caller's making ("/" and 16 to 64 hex), and `caught` settles with its query; it fails when the wait ends
@@ -436,4 +456,4 @@ function relaySocket(url, headers, on) {
   return { opens: true, send: (text) => { if (ws.readyState === 1) ws.send(text); }, close: () => { try { ws.close(); } catch { /* gone */ } } }; /* plant:wire-opens */
 }
 
-module.exports = { relayRequest, relayConnect, licenceRequest, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };
+module.exports = { relayRequest, relayConnect, licenceRequest, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, folderRequest, FOLDER_AT, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };

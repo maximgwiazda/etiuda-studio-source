@@ -180,7 +180,6 @@ function pageFor(lic, o = {}) {
     exportEdition: async (dir, ed, file) => ({ file, bytes: 12 }),
     csvPick: async () => ({ folder: "C:/out/csv" }),
     exportCards: async (_d, _i, folder) => ({ folder, cards: 1, files: [] }),
-    draftsSave: async (folder) => ({ folder, saved: 2, failed: 0, said: null, folders: ["alpha", "beta"] }),
   }, o.api || {});
   for (const k of Object.keys(api)) {
     const fn = api[k];
@@ -285,27 +284,31 @@ async function runSuite(source, langSource, ck) {
     ck(parts.en && parts.pl, "dw3 S3 trial-over matches EN/PL words, presses and way-out below rule: " + JSON.stringify(parts));
   });
 
-  /* MOVED 2026-12-01 (Save the drafts as files… keeps its promise, Claude alpha's test: one press, one folder chosen once, every catalog's
-     draft in it): was "dw4 way-out button reaches open export channels on stopped Studio", the newest edition by exportPick and
-     exportEdition for a catalog with one, and the cards by csvPick and exportCards for one without, a dialog each. */
   await leg("dw4", async () => {
-    const p = pageFor(LIC_TRIAL_ENDED_6A, {
+    const p1 = pageFor(LIC_TRIAL_ENDED_6A, {
       source,
       api: {
-        projects: async () => ({ root: "C:/studio", projects: [{ dir: "C:/studio/alpha", name: "Alpha", fileName: "alpha.ec", lastEdition: "2026-11-01-01" },
-          { dir: "C:/studio/beta", name: "Beta", fileName: "beta.ec", lastEdition: "" }] }),
+        projects: async () => ({ root: "C:/studio", projects: [{ dir: "C:/studio/alpha", name: "Alpha", fileName: "alpha.ec", lastEdition: "2026-11-01-01" }] }),
       },
     });
-    const html = p.main();
+    const html = p1.main();
     const actMatch = /<button[^>]*data-act="([^"]+)"[^>]*data-door-save/.exec(html) || /<button[^>]*data-door-save[^>]*data-act="([^"]+)"/.exec(html);
-    if (actMatch && p.P.ACTS[actMatch[1]]) await p.P.ACTS[actMatch[1]]();
-    const picks = p.calls.filter((c) => c[0] === "csvPick" || c[0] === "exportPick");
-    const saves = p.calls.filter((c) => c[0] === "draftsSave");
-    const one = picks.length === 1 && picks[0][0] === "csvPick" && saves.length === 1 && saves[0][1] === "C:/out/csv";
-    const noOld = !p.calls.some((c) => c[0] === "exportEdition" || c[0] === "exportCards");
-    const said = p.P.S.sent === "C:/out/csv" && !p.P.S.err;
-    ck(!!actMatch && one && noOld && said,
-      "dw4 the way out asks for one folder, once, and saves every catalog's draft into it in one call, on a stopped Studio: " + JSON.stringify({ act: actMatch && actMatch[1], one, noOld, said }));
+    if (actMatch && p1.P.ACTS[actMatch[1]]) await p1.P.ACTS[actMatch[1]]();
+    const calledEdition = p1.calls.some((c) => c[0] === "projects")
+      && p1.calls.some((c) => c[0] === "exportPick")
+      && p1.calls.some((c) => c[0] === "exportEdition" && c[1] === "C:/studio/alpha" && c[2] === "2026-11-01-01");
+
+    const p2 = pageFor(LIC_TRIAL_ENDED_6A, {
+      source,
+      api: {
+        projects: async () => ({ root: "C:/studio", projects: [{ dir: "C:/studio/beta", name: "Beta", fileName: "beta.ec", lastEdition: "" }] }),
+      },
+    });
+    if (actMatch && p2.P.ACTS[actMatch[1]]) await p2.P.ACTS[actMatch[1]]();
+    const calledDraftCsv = p2.calls.some((c) => c[0] === "csvPick")
+      && p2.calls.some((c) => c[0] === "exportCards" && c[1] === "C:/studio/beta");
+    ck(!!actMatch && calledEdition && calledDraftCsv,
+      "dw4 way-out button reaches open export channels on stopped Studio: " + JSON.stringify({ act: actMatch && actMatch[1], calledEdition, calledDraftCsv }));
   });
 
   await leg("dw5", async () => {
@@ -372,8 +375,7 @@ async function runSuite(source, langSource, ck) {
         r5: s5.txt.indexOf(want4Val) >= 0 && s5.txt.indexOf(want5Line) >= 0,
         r6: s6.txt.indexOf(WORDS.seat6.val[lang]) >= 0 && s6.txt.indexOf(want6Line) >= 0,
         r6a: s6a.txt.indexOf(WORDS.seat6a.val[lang]) >= 0 && s6a.txt.indexOf(want6aLine) >= 0,
-        // MOVED (wording): paid: lang === "en" ? (paid.txt.indexOf("Held by this account, on up to three computers.") >= 0 && paid.txt.indexOf("Etiuda Studio, lead seat") >= 0)
-        paid: lang === "en" ? (paid.txt.indexOf("Held by this account, on up to three computers.") >= 0 && paid.txt.indexOf("Etiuda Studio, team leader seat") >= 0)
+        paid: lang === "en" ? (paid.txt.indexOf("Held by this account, on up to three computers.") >= 0 && paid.txt.indexOf("Etiuda Studio, lead seat") >= 0)
           : (paid.txt.indexOf("Przypisane do tego konta, na najwyżej trzech komputerach.") >= 0 && paid.txt.indexOf("Etiuda Studio, miejsce lidera") >= 0),
         admin: lang === "en" ? (adm.txt.indexOf("No seat") >= 0 && adm.txt.indexOf("This account administers the licence") >= 0)
           : (adm.txt.indexOf("Bez miejsca w licencji") >= 0 && adm.txt.indexOf("To konto administruje licencją") >= 0),
@@ -418,9 +420,35 @@ async function runSuite(source, langSource, ck) {
   });
 
   /* A project edited after its last edition: the way out writes that edition AND the current cards, so the edits go out too. */
-  /* RETIRED 2026-12-01 with the one-folder way out: "dw10 way out writes the current cards of a project with an edition (edited since) as
-     well as of one without" (the page asked exportCards per catalog; src/studio.mjs saveDrafts writes the draft and its cards for every
-     catalog, tests/object-menus.mjs dsv1). */
+  await leg("dw10", async () => {
+    const CURRENT = { "C:/studio/alpha": ["card-1", "card-2-edited-after-edition"], "C:/studio/beta": ["card-b"] };
+    const written = {};
+    const p = pageFor(LIC_TRIAL_ENDED_6A, {
+      source,
+      api: {
+        projects: async () => ({ root: "C:/studio", projects: [
+          { dir: "C:/studio/alpha", name: "Alpha", fileName: "alpha.ec", lastEdition: "2026-11-01-01" },
+          { dir: "C:/studio/beta", name: "Beta", fileName: "beta.ec", lastEdition: "" } ] }),
+        exportCards: async (dir, ids, folder) => {
+          if (ids === null) written[dir] = { folder, cards: CURRENT[dir].slice() };
+          return { folder, cards: (CURRENT[dir] || []).length, files: [] };
+        },
+      },
+    });
+    const html = p.main();
+    const actMatch = /<button[^>]*data-act="([^"]+)"[^>]*data-door-save/.exec(html) || /<button[^>]*data-door-save[^>]*data-act="([^"]+)"/.exec(html);
+    if (actMatch && p.P.ACTS[actMatch[1]]) await p.P.ACTS[actMatch[1]]();
+    const edition = p.calls.some((c) => c[0] === "exportEdition" && c[1] === "C:/studio/alpha" && c[2] === "2026-11-01-01");
+    const alpha = written["C:/studio/alpha"], beta = written["C:/studio/beta"];
+    const alphaCurrent = !!alpha && alpha.folder === "C:/out/csv" && alpha.cards.indexOf("card-2-edited-after-edition") >= 0;
+    const betaCurrent = !!beta && beta.cards.indexOf("card-b") >= 0;
+    ck(!!actMatch && edition && alphaCurrent && betaCurrent,
+      "dw10 way out writes the current cards of a project with an edition (edited since) as well as of one without: " + JSON.stringify({ edition, alphaCurrent, betaCurrent }));
+  });
+
+  /* CATALOG, NEVER PROJECT (the first-hour finding 17; the copywriter's lines at the foot of her sign-in screens' file): the door in every
+     state and Account's seat row say catalog, in English and Polish, with her words where a line had said project; and "Signed in with" is
+     "Zalogowano kontem" in Polish, the word the door's buttons use. */
   await leg("dw13", async () => {
     const LIC_TRIAL_ENDED_BARE = { licence: { status: "trial-ended", trial: null, unusable: null }, works: false, grant: null, by: "signin", provider: "microsoft", signIn: OFFERED };
     const LIC_PAID_ENDED = { licence: { status: "paid-ended", trial: null, unusable: null }, works: false, grant: null, by: "signin", provider: "microsoft", signIn: OFFERED };
@@ -462,8 +490,21 @@ async function runSuite(source, langSource, ck) {
 
   /* THE NEWEST EDITION, WHERE THE LIST NAMES NONE (N14 follow-up): a project whose row carries no lastEdition (the open project stands in for the
      list) is exported at the newest edition of its archive, and the archive's timeline runs oldest first. */
-  /* RETIRED 2026-12-01 with the one-folder way out: "dw12 way out exports the newest edition of the archive where the list names none, not
-     the oldest" (the edition is no longer what the way out saves; the draft is). */
+  await leg("dw12", async () => {
+    const p = pageFor(LIC_TRIAL_ENDED_6A, {
+      source,
+      api: {
+        projects: async () => ({ root: "C:/studio", projects: [ { dir: "C:/studio/gamma", name: "Gamma", fileName: "gamma.ec", lastEdition: "" } ] }),
+        archive: async () => ({ editions: [ { edition: "2026-11-01-01" }, { edition: "2026-11-02-01" }, { edition: "2026-11-03-01" } ] }),
+      },
+    });
+    const html = p.main();
+    const actMatch = /<button[^>]*data-act="([^"]+)"[^>]*data-door-save/.exec(html) || /<button[^>]*data-door-save[^>]*data-act="([^"]+)"/.exec(html);
+    if (actMatch && p.P.ACTS[actMatch[1]]) await p.P.ACTS[actMatch[1]]();
+    const wrote = p.calls.filter((c) => c[0] === "exportEdition" && c[1] === "C:/studio/gamma").map((c) => c[2]);
+    ck(!!actMatch && wrote.length === 1 && wrote[0] === "2026-11-03-01",
+      "dw12 way out exports the newest edition of the archive where the list names none, not the oldest: " + JSON.stringify(wrote));
+  });
 
   /* THE REFUSED LICENCE FILE (class B, 2026-11-22; since S-1b a stopped Studio stood at the door without the file, the reason or the way on).
      One check id per reason the licence file's verification gives (src/licence.mjs verifyLicence): the door and Account's seat row name the
@@ -480,14 +521,11 @@ async function runSuite(source, langSource, ck) {
   };
   const NEXT = {
     A: { en: "Check now asks for a fresh licence, and so does signing in again. If the new one is refused too, write to contact@etiuda.dev with this message.",
-         // MOVED (wording): pl: "Sprawdź teraz prosi o nową licencję, podobnie jak ponowne zalogowanie. Jeśli i nowa zostanie odrzucona, wystarczy napisać na kontakt@etiuda.dev, podając ten komunikat." },
-         pl: "Sprawdź teraz prosi o nową licencję, podobnie jak ponowne zalogowanie. Jeśli i nowa zostanie odrzucona, można napisać na kontakt@etiuda.dev, podając ten komunikat." },
+         pl: "Sprawdź teraz prosi o nową licencję, podobnie jak ponowne zalogowanie. Jeśli i nowa zostanie odrzucona, wystarczy napisać na kontakt@etiuda.dev, podając ten komunikat." },
     B: { en: "Check now asks for a licence this version reads. If none comes, write to contact@etiuda.dev.",
-         // MOVED (wording): pl: "Sprawdź teraz prosi o licencję, którą ta wersja czyta. Jeśli żadna nie przyjdzie, wystarczy napisać na kontakt@etiuda.dev." },
-         pl: "Sprawdź teraz prosi o licencję, którą ta wersja czyta. Jeśli żadna nie przyjdzie, można napisać na kontakt@etiuda.dev." },
+         pl: "Sprawdź teraz prosi o licencję, którą ta wersja czyta. Jeśli żadna nie przyjdzie, wystarczy napisać na kontakt@etiuda.dev." },
     C: { en: "Nothing on this computer can mend this: it needs a newer version of Studio. If none is to hand, write to contact@etiuda.dev.",
-         // MOVED (wording): pl: "Na tym komputerze nie da się tego naprawić: potrzebna jest nowsza wersja Studia. Jeśli jej nie ma, wystarczy napisać na kontakt@etiuda.dev." },
-         pl: "Na tym komputerze nie da się tego naprawić: potrzebna jest nowsza wersja Studia. Jeśli jej nie ma, można napisać na kontakt@etiuda.dev." },
+         pl: "Na tym komputerze nie da się tego naprawić: potrzebna jest nowsza wersja Studia. Jeśli jej nie ma, wystarczy napisać na kontakt@etiuda.dev." },
   };
   const FIRST = { en: "The licence file {FILE} was refused: {WHY}.", pl: "Plik licencji {FILE} został odrzucony: {WHY}." };
   const refusedLic = (reason, file) => ({ licence: { status: "none", trial: null, unusable: file === null ? { reason } : { reason, file: LIC_FILE } },
@@ -543,15 +581,15 @@ const PLANTS = [
   { mark: "s3-no-later", reds: ["dw1", "dw2"],
     from: "    return studioDoorState(S).state !== \"none\"; /* plant:s3-no-later */",
     to: "    return studioDoorState(S).state !== \"none\" && !(S.host && S.host.signinDoor); /* plant:s3-no-later */" },
-  { mark: "s3-door-one", reds: ["dw4"],
-    from: "      const r = await API.draftsSave(to.folder); /* plant:s3-door-one */",
-    to: "      const r = { folder: to.folder, saved: 0 }; /* plant:s3-door-one */" },
   { mark: "s3-door-save", reds: ["dw4"],
     from: "      /* plant:s3-door-save */",
     to: "      return; /* plant:s3-door-save */" },
-  /* RETIRED 2026-12-01 with the lines they stood on (the one-folder way out): plant:s3-door-newest (dw12) put the archive's oldest edition
-     for the newest, on the edition's lookup (its mark read plant:s3-door-newest there); plant:s3-door-cards (dw4, dw10) took the sheets'
-     dialog away, on its line (its mark read plant:s3-door-cards there). */
+  { mark: "s3-door-newest", reds: ["dw12"],
+    from: "          if (arc && !arc.error && Array.isArray(arc.editions) && arc.editions.length) ed = arc.editions[arc.editions.length - 1].edition || \"\"; /* plant:s3-door-newest */",
+    to: "          if (arc && !arc.error && Array.isArray(arc.editions) && arc.editions[0]) ed = arc.editions[0].edition || \"\"; /* plant:s3-door-newest */" },
+  { mark: "s3-door-cards", reds: ["dw4", "dw10"],
+    from: "        if (API.csvPick && API.exportCards) { /* plant:s3-door-cards */",
+    to: "        if (false) { /* plant:s3-door-cards */" },
   { mark: "lr-why", reds: ["dw11-nokey"],
     from: 'const why = r === "nokey" ? T("this copy of Studio cannot check a licence yet") /* plant:lr-why */',
     to: 'const why = r === "nokey" ? T("it cannot be read as a licence") /* plant:lr-why */' },

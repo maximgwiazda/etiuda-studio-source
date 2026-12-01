@@ -569,11 +569,9 @@ async function main(argv) {
     const en = await run("en");
     const pl = await run("pl");
     const has = (html, words) => text(html).indexOf(words) >= 0;
-    // MOVED (wording): const L1 = "The old key is safe and the team simply moves on. Every teammate follows on its own, those switched off at the time included.";
-    const L1 = "The old key is safe and the team moves to the new one. Every teammate follows on its own, those switched off at the time included.";
+    const L1 = "The old key is safe and the team simply moves on. Every teammate follows on its own, those switched off at the time included.";
     const L2 = "Studio guards the team's keys anew, so once they next change, the old key opens nothing published after that. A teammate switched off across the handover and that change will need a new invitation, and Studio names each one. The old key can still sign, so if it is surely in other hands, a new team is the safe way.";
-    // MOVED (wording): const L1P = "Stary klucz jest bezpieczny, a zespół po prostu przechodzi dalej. Każdy członek zespołu sam za nim podąży, również ci, których komputery są w tym czasie wyłączone.";
-    const L1P = "Stary klucz jest bezpieczny, a zespół przechodzi pod nowy klucz. Każdy członek zespołu sam za nim podąży, również ci, których komputery są w tym czasie wyłączone.";
+    const L1P = "Stary klucz jest bezpieczny, a zespół po prostu przechodzi dalej. Każdy członek zespołu sam za nim podąży, również ci, których komputery są w tym czasie wyłączone.";
     const L2P = "Studio zabezpieczy klucze zespołu od nowa, więc gdy następnym razem się zmienią, stary klucz nie otworzy niczego, co zostanie opublikowane potem. Członek zespołu wyłączony w czasie przekazania i tej zmiany będzie potrzebował nowego zaproszenia, a Studio wskaże każde z nazwy. Stary klucz nadal może jednak podpisywać, więc jeśli na pewno jest w cudzych rękach, bezpieczną drogą jest nowy zespół.";
     const ok = {
       enAsk: has(en.first, "Why is the team moving to the new key?") && has(en.first, "A new computer") && has(en.first, "The old key may be in other hands"),

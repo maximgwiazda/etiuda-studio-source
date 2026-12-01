@@ -80,9 +80,9 @@ shell/desk-reset.cjs
 # Studio's own code does not read it, and the package leaves it out, as it leaves out shell/main.js.
 shell/desk-ai.cjs
 
-# The same, for the desk's sync store, which that shell requires when it builds its sign-in view (StoreLib,
-# storePolicyNow); tests/relay-e2e.mjs signs its desks in. Pure Node, no Electron. Studio's own code does not read
-# it, and the package leaves it out, as it leaves out shell/main.js.
+# The desk's sync store, which that shell requires when it builds its sign-in view (StoreLib, storePolicyNow), and which
+# Studio's own src/lead-store.cjs runs to join the person's store as one of their computers; tests/relay-e2e.mjs signs its
+# desks in. Pure Node, no Electron; the package ships it.
 shell/sync/
 
 # The built artefact. Nothing in the lint path reads it, and tests/engine.js refuses loudly

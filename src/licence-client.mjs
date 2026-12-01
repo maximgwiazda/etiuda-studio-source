@@ -39,6 +39,7 @@ import { orgOf } from "./desk-seat.mjs";
 import { writeWhole } from "./whole-write.cjs";
 import signinLab from "./signin-lab.cjs";
 import managedPolicy from "./managed-policy.cjs";
+import leadStoreLib from "./lead-store.cjs";
 import buyPath from "./buy-path.cjs";
 
 const HOUR = 3600000;
@@ -846,11 +847,83 @@ async function signInFlow(io, provider, open, clock, same, remembered) {
       if (given) out.picture = () => pictureFetch(io, provider.id, given);
     }
     if (answer.ok === true && !card && (answered || (remembered === true && !!got.accessToken))) out.access = true;
+    /* THE PERSON'S FOLDER, asked apart once the sign-in is seated (folderAsk), while the browser is still this sign-in's. */
+    if (answer.ok === true && !card && io.folder === true) out.folder = await folderAsk(io, provider, loop, got.idToken, refreshToken, open.public, clock);
     return out;
   } finally {
     loop.close();
   }
 }
+
+/* ---- THE PERSON'S FOLDER (src/lead-store.cjs) ---------------------------------------------------------------------------------
+ * The account's own app-only folder, which holds the person's store's keys, asked as the desk asks it: never beside the sign-in, since an
+ * organisation that allowed the sign-in's scopes alone refuses a whole sign-in for one more. Microsoft's is asked quietly first, by the
+ * refresh token, which answers where the account already allows it; else, as Google's always is, once in the same browser window, sent on
+ * from the loopback, naming the account just signed in. A refusal leaves the sign-in standing: Studio then works on this computer alone. */
+const FOLDER_TOKEN_MAX = 16 * 1024;
+/** The folder's access token in a provider's answer `res`: {token, until}, token "" where the answer holds none or names its scopes
+ *  without the folder's (Google's folder line unticked). */
+function folderTokenOf(res, provider, now) {
+  let j = null;
+  try { j = JSON.parse(Buffer.from(res && res.bytes ? res.bytes : []).toString("utf8")); } catch { j = null; }
+  const want = folderScope(provider.id, "");
+  const lacks = !!j && typeof j.scope === "string" && !!want && !j.scope.split(" ").some((s) => s === want || s.endsWith("/" + want)); /* plant:ls-folder-lacks */
+  const token = !lacks && !!res && res.status === 200 && !!j && typeof j.access_token === "string" && j.access_token.length <= FOLDER_TOKEN_MAX ? j.access_token : "";
+  const secs = j && Number(j.expires_in) > 0 ? Number(j.expires_in) : 3600;
+  return { token, until: now + secs * 1000 };
+}
+/** One quiet refresh for the folder's token: {token, until}, or {token: "", why} "offline" where the provider did not answer, "ungiven"
+ *  where it gave none. Microsoft is asked the folder's scope beside the refresh scope; Google, whose refresh asks no scope, answers
+ *  every scope the account has allowed. */
+async function folderQuiet(io, provider, refreshToken, clock) {
+  const scope = folderScope(provider.id, "");
+  if (!scope || !refreshToken) return { token: "", why: "ungiven" };
+  let res = null;
+  try { res = await io.tokenAsk(provider.token, refreshForm(provider, refreshToken, provider.id === "google" ? "" : scope)); } catch { return { token: "", why: "offline" }; }
+  if (!res || res.status === 429 || res.status >= 500) return { token: "", why: "offline" };
+  const t = folderTokenOf(res, provider, clock());
+  return t.token ? t : { token: "", why: "ungiven" };
+}
+/** The folder asked after a seated sign-in: quietly first (Microsoft), else once in the browser `loop` holds. {token, until} where it was
+ *  given, else {token: "", why}: "org" where the organisation refused it (its landing "folderorg"), "ungiven" for anything else. The
+ *  answer's account must be the one that signed in. */
+async function folderAsk(io, provider, loop, idToken, refreshToken, lead, clock) {
+  const scope = folderScope(provider.id, "");
+  if (!scope) return { token: "", why: "ungiven" };
+  if (provider.id !== "google" && refreshToken) {
+    const q = await folderQuiet(io, provider, refreshToken, clock);
+    if (q.token) return q;
+  }
+  if (!loop || typeof loop.onward !== "function") return { token: "", why: "ungiven" };
+  const c = claimsOf(idToken) || {}, named = typeof c.preferred_username === "string" ? c.preferred_username : typeof c.email === "string" ? c.email : "";
+  const rand = typeof io.rand === "function" ? io.rand : crypto.randomBytes;
+  const verifier = b64url(rand(32)), state = b64url(rand(32)), seed = Buffer.from(rand(32)).toString("hex");
+  const nonce = await Q.signinNonce(String(lead), seed), redirect = "http://127.0.0.1:" + Math.floor(Number(loop.port));
+  const extra = Object.assign({}, provider.extra || {});
+  delete extra.prompt;
+  const q = new URLSearchParams(Object.assign({ client_id: provider.clientId, response_type: "code", redirect_uri: redirect, scope: "openid " + scope, state, nonce,
+    code_challenge: b64url(crypto.createHash("sha256").update(verifier).digest()), code_challenge_method: "S256" }, extra, named && named.length <= 256 ? { login_hint: named } : {}));
+  const pending = { url: provider.authorize + "?" + q.toString(), state, nonce, seed, verifier, redirect };
+  const next = loop.onward(pending.url);
+  /* The page this step waits on is the one Open the browser again opens, and the link a browser that did not open is handed; Cancel closes
+     the loopback, which ends the wait below (`next` rejects), the sign-in standing without the folder. */
+  if (next && typeof io.opened === "function") io.opened(pending.url); /* plant:ls-folder-opened */
+  if (!next) return { token: "", why: "ungiven" };
+  let query = "";
+  try { query = await next; } catch { trace(io, provider.id, "folder", "signin-cancelled"); return { token: "", why: "ungiven" }; }
+  const back = loopbackAnswer(query, pending);
+  if (!back.ok) {
+    trace(io, provider.id, "folder", back.reason);
+    return back.reason === "signin-org" ? { token: "", why: "org", landing: "folderorg" } : { token: "", why: "ungiven" }; /* plant:ls-folder-org */
+  }
+  let res = null;
+  try { res = await io.tokenAsk(provider.token, codeForm(provider, pending, back.code)); } catch { return { token: "", why: "ungiven" }; }
+  const got = tokensOf(res, provider, pending, clock());
+  if (!got.ok || whoOf(got.idToken) !== whoOf(idToken)) return { token: "", why: "ungiven" };
+  const t = folderTokenOf(res, provider, clock());
+  return t.token ? t : { token: "", why: "ungiven" };
+}
+const folderScope = (id, access) => leadStoreLib.folderScope(id, access);
 
 /** The `signin/renew` route (decision 15 item 1): a refreshed ID token, which carries no nonce, signed by the lead's key over
  *  requests.mjs signinRenewBytes; the service binds it by that key, the token's person, a fresh iat and its first use. */
@@ -1381,10 +1454,25 @@ async function setDoors(ask, open, doors, now) {
   return call(ask, "door/set", { lead, t, doors: list, sig: signHex(open, Q.doorSetBytes({ lead, t, doors: list })) });
 }
 
+/** A seated team leader's Studio asking its person's store grant (store/studio), signed by the signing key over requests.mjs storeStudioBytes:
+ *  {grant, store} as the engine's storeLook takes them, the store certificate naming `desk`; {why} "signin" (no lead seat held now), "store"
+ *  (a store kept for another person or S) or "stale" as the service says it, else "unreached". */
+async function storeStudio(ask, open, o, now) {
+  const lead = open.public, t = Math.floor(now), desk = String(o.desk), rt = String(o.rt), store = String(o.store);
+  const company = o.company === true, replace = o.replace === true;
+  const a = await call(ask, "store/studio", Object.assign({ lead, desk, rt, store, t, sig: signHex(open, Q.storeStudioBytes({ lead, desk, rt, store, t, company, replace })) },
+    company ? { company: true } : {}, replace ? { replace: true } : {}));
+  const plainObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  if (a.ok === true && plainObj(a.grant) && a.grant.kind === "etiuda-store-grant" && plainObj(a.store) && a.store.kind === "etiuda-store-certificate" && a.store.desk === desk)
+    return { grant: a.grant, store: a.store };
+  if (a.ok !== true && (a.reason === "signin" || a.reason === "store" || a.reason === "stale")) return { why: a.reason };
+  return { why: "unreached" };
+}
+
 export { quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS, ENDED, PAID_ENDED, BEFORE_SIGNIN,
   SIGN_IN_PROVIDERS, PROVIDERS_NOW, signInProviders, signInPreview, providerOf, authorizeRequest, loopbackAnswer, loopbackEnds, codeForm, refreshForm,
   tokensOf, signIn, signInRenew, sealRefresh, signInFlow, renewSignIn, keepWho, afterCheck, renewsUnseated, seatList, nameLeadAddress, nameLeadPerson, withdrawNaming,
   confirmLead, invitePerson, withdrawInvite, admitAsk, refuseAsk, addressForm, acceptNaming, setOrgDesks, freeSeat, SEAT_REFUSED, STAY_REFUSED, seatStay, SEAT_CODE,
-  listPeople, admitPerson, withdrawPerson, setDoors, licenceAdmin, adminCard, adminCheck, SIGNIN_SECRET_FILE, SIGNIN_SECRET_SHAPE, signinSecretRead, setSigninPacked, signinSecretPart, traceLine,
+  listPeople, admitPerson, withdrawPerson, setDoors, storeStudio, folderAsk, folderQuiet, folderTokenOf, licenceAdmin, adminCard, adminCheck, SIGNIN_SECRET_FILE, SIGNIN_SECRET_SHAPE, signinSecretRead, setSigninPacked, signinSecretPart, traceLine,
   setSigninPolicy, pinnedProviders, pinRefuses, whoOf, serviceScopeOf, ACCESS_MAX,
   PICTURE_SCOPE, PICTURE_OFF_MS, PICTURE_MAX, accountOf, accountKept, pictureRefused, pictureTokenOf, pictureType, pictureFetch };

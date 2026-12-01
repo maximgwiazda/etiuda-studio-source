@@ -19,8 +19,7 @@ const SCRATCH = path.join(ROOT, "scratch", "publish-refusal-words");
 const EXPECTED = 4;
 const NEW = "Nothing was published: this catalog is on no team yet. Put it on a team, or make a team first.";
 const OLD = "This catalog is on no team, so it publishes nowhere yet. Put it on a team, or make one first.";
-// MOVED (wording): const NEW_PL = "Nic nie opublikowano: ten katalog nie należy jeszcze do żadnego zespołu. Wystarczy dodać go do zespołu albo najpierw utworzyć zespół.";
-const NEW_PL = "Nic nie opublikowano: ten katalog nie należy jeszcze do żadnego zespołu. Można dodać go do zespołu albo najpierw utworzyć zespół.";
+const NEW_PL = "Nic nie opublikowano: ten katalog nie należy jeszcze do żadnego zespołu. Wystarczy dodać go do zespołu albo najpierw utworzyć zespół.";
 
 let asserted = 0, failed = 0;
 function check(cond, line) {

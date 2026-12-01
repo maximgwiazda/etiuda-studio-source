@@ -740,8 +740,7 @@ async function main(argv) {
     const held = res.teams.find((x) => x.id === heldTeamId);
     const sentence = (lang, name) => lang === "pl"
       ? name + " korzysta ze wspólnego folderu, którego Etiuda Studio już nie obsługuje: to, co to Studio ma z tego zespołu, zostaje bez zmian, a nowe zaproszenie od lidera zespołu przywróci zespół."
-      // MOVED (wording): : name + " works through a shared folder, which Etiuda Studio no longer follows: what this Studio has of it stays as it is, and a new invitation from the team's lead brings the team back.";
-      : name + " works through a shared folder, which Etiuda Studio no longer follows: what this Studio has of it stays as it is, and a new invitation from the team leader brings the team back.";
+      : name + " works through a shared folder, which Etiuda Studio no longer follows: what this Studio has of it stays as it is, and a new invitation from the team's lead brings the team back.";
     const lib = [{ dir: "C:\\Harbour", id: "c-harbour", name: "Harbourlight Insurance", counts: { cards: 1 }, rev: 14, folder: heldShare }];
     const seen = {};
     for (const lang of ["en", "pl"]) {
@@ -1369,9 +1368,7 @@ async function main(argv) {
     const rowPlain = P.node("#main").innerHTML;
     P.page.S.teamTab = 0;
     P.page.paintTeams();
-    /* MOVED 2026-12-01 (one page shape: the summary panel and its heading are gone): was the panel's heading, /<h3>[^<]*Harbourlight
-       Insurance[^<]*Second Light/; now the team's tab on the Team page names it by both. */
-    const named = /data-act="team-tab" data-i="0">.*?Harbourlight Insurance, Second Light/.test(rowTwo);
+    const named = /<h3>[^<]*Harbourlight Insurance[^<]*Second Light/.test(rowTwo);
     const ways = (rowTwo.match(/data-act="open"/g) || []).length === 2;
     const offered = new RegExp('data-act="team-add-catalog" data-team="' + TID + '"').test(rowTwo) && !/team-add-catalog/.test(rowPlain);
     P.page.ACTS["team-add-catalog"]({ getAttribute: (k) => (k === "data-team" ? TID : null) });
@@ -1439,8 +1436,7 @@ async function main(argv) {
     P.page.S.cover = "follow-join";
     P.page.paintCoverOnly();
     const covEn = unesc(P.node("#dlg").innerHTML);
-    // MOVED (wording): const covEnOk = covEn.includes("Join a team as a teammate") && covEn.includes("The invitation from the team's lead")
-    const covEnOk = covEn.includes("Join a team as a teammate") && covEn.includes("The invitation from the team leader")
+    const covEnOk = covEn.includes("Join a team as a teammate") && covEn.includes("The invitation from the team's lead")
       && !covEn.includes("Check code") && covEn.includes("Ask to join");
 
     Pl.page.S.cover = "follow-join";
@@ -1458,8 +1454,7 @@ async function main(argv) {
     P.node("#main").innerHTML = P.page.settingsPageHtml();
     const joinEn = unesc(P.node("#main").innerHTML);
     const joinEnOk = joinEn.includes("Led by Ada") && joinEn.includes("the Etiuda relay")
-      // MOVED (wording): && joinEn.includes("Waiting for the team's lead to let this Studio in")
-      && joinEn.includes("Waiting for the team leader to let this Studio in")
+      && joinEn.includes("Waiting for the team's lead to let this Studio in")
       && (joinEn.includes("Harbour lamps, rev 2") || joinEn.includes("Harbour lamps, rev\u00a02"))
       && joinEn.includes("Make a linked copy")
       && joinEn.includes("Leave the team");

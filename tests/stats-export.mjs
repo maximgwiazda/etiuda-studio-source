@@ -697,8 +697,7 @@ async function legPage() {
     const writing = fs.readdirSync(base).filter((name) => name.indexOf(".writing") >= 0);
     const frame = S.err && typeof S.err === "object" ? String(S.err.frame || "") : String(S.err || "");
     keep("sxe3", frame.indexOf("{F}") >= 0
-      // MOVED (wording): && heldPage.indexOf("wystarczy wyeksportować ponownie") >= 0
-      && heldPage.indexOf("można wyeksportować ponownie") >= 0
+      && heldPage.indexOf("wystarczy wyeksportować ponownie") >= 0
       && heldPage.indexOf(out) >= 0
       && heldPage.indexOf("EPERM") < 0
       && heldPage.indexOf(".writing") < 0
@@ -724,8 +723,7 @@ async function legPage() {
       const accesWriting = fs.readdirSync(base).filter((name) => name.indexOf(".writing") >= 0);
       const accesFrame = S.err && typeof S.err === "object" ? String(S.err.frame || "") : String(S.err || "");
       keep("sxe3", accesFrame.indexOf("{F}") >= 0
-        // MOVED (wording): && accesPage.indexOf("wystarczy wyeksportować ponownie") >= 0
-        && accesPage.indexOf("można wyeksportować ponownie") >= 0
+        && accesPage.indexOf("wystarczy wyeksportować ponownie") >= 0
         && accesPage.indexOf(out) >= 0
         && accesPage.indexOf("EACCES") < 0
         && accesPage.indexOf(".writing") < 0
@@ -786,13 +784,11 @@ async function legPage() {
       console.log("sxe4 icacls after restore:\n" + acl.trimEnd());
     }
     const folderLine = "Ten komputer nie może zapisywać w tym folderze, więc nic nie zapisano."
-      // MOVED (wording): + " Wystarczy wybrać inny, na przykład Dokumenty, i wyeksportować ponownie.";
-      + " Można wybrać inny folder, na przykład Dokumenty, i wyeksportować ponownie.";
+      + " Wystarczy wybrać inny, na przykład Dokumenty, i wyeksportować ponownie.";
     keep("sxe4", denyStatus === 0 && !folderThrew && !sealedRead
       && folderFrame.indexOf("This computer may not write in that folder") >= 0
       && folderPage.indexOf(folderLine) >= 0
-      // MOVED (wording): && folderPage.indexOf("wystarczy wyeksportować ponownie") < 0
-      && folderPage.indexOf("można wyeksportować ponownie") < 0
+      && folderPage.indexOf("wystarczy wyeksportować ponownie") < 0
       && folderPage.indexOf("otwarty w innym programie") < 0
       && folderPage.indexOf("EPERM") < 0
       && folderPage.indexOf(".writing") < 0
@@ -806,8 +802,7 @@ async function legPage() {
       + " deny " + denyStatus
       + " threw " + folderThrew
       + " EPERM " + (folderPage.indexOf("EPERM") >= 0)
-      // MOVED (wording): + " held " + (folderPage.indexOf("wystarczy wyeksportować ponownie") >= 0)
-      + " held " + (folderPage.indexOf("można wyeksportować ponownie") >= 0)
+      + " held " + (folderPage.indexOf("wystarczy wyeksportować ponownie") >= 0)
       + " open " + (folderPage.indexOf("otwarty w innym programie") >= 0));
     }
   } finally {
@@ -952,11 +947,9 @@ const FINAL_PAIRS = [
   ["All cards", "Wszystkie karty"],
 ];
 const HELD_OPEN = "Another program holds {F} open, so nothing was written and the file stays as it was. Once it is closed there, export again.";
-// MOVED (wording): const HELD_PL = "Plik {F} jest otwarty w innym programie, więc nic nie zapisano, a plik pozostał bez zmian. Po zamknięciu go tam wystarczy wyeksportować ponownie.";
-const HELD_PL = "Plik {F} jest otwarty w innym programie, więc nic nie zapisano, a plik pozostał bez zmian. Po zamknięciu go tam można wyeksportować ponownie.";
+const HELD_PL = "Plik {F} jest otwarty w innym programie, więc nic nie zapisano, a plik pozostał bez zmian. Po zamknięciu go tam wystarczy wyeksportować ponownie.";
 const FOLDER_EN = "This computer may not write in that folder, so nothing was written. Pick another, such as Documents, and export again.";
-// MOVED (wording): const FOLDER_PL = "Ten komputer nie może zapisywać w tym folderze, więc nic nie zapisano. Wystarczy wybrać inny, na przykład Dokumenty, i wyeksportować ponownie.";
-const FOLDER_PL = "Ten komputer nie może zapisywać w tym folderze, więc nic nie zapisano. Można wybrać inny folder, na przykład Dokumenty, i wyeksportować ponownie.";
+const FOLDER_PL = "Ten komputer nie może zapisywać w tym folderze, więc nic nie zapisano. Wystarczy wybrać inny, na przykład Dokumenty, i wyeksportować ponownie.";
 
 function legWords() {
   const lang = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");

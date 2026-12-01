@@ -465,8 +465,7 @@ async function main() {
 
     pageLabEn.S.host = { signing: { keyId: "key-123", leads: true, backup: null } };
     const coverNoBackup = pageLabEn.keyRemoveCoverHtml ? pageLabEn.keyRemoveCoverHtml() : "";
-    // MOVED (wording): check(coverNoBackup.indexOf("Studio knows of no backup copy, so once the Recycle Bin is emptied the key is gone for good. Making one first, from the Menu, under Settings, then Signing key, keeps the way back open.") >= 0,
-    check(coverNoBackup.indexOf("Studio knows of no backup copy, so once the Recycle Bin is emptied the key cannot be recovered. Making one first, from the Menu, under Settings, then Signing key, keeps the way back open.") >= 0,
+    check(coverNoBackup.indexOf("Studio knows of no backup copy, so once the Recycle Bin is emptied the key is gone for good. Making one first, from the Menu, under Settings, then Signing key, keeps the way back open.") >= 0,
       "7c no backup known shows the keep the way back open instruction in EN");
     check(coverNoBackup.indexOf("A new key works too, and every desk is let in again") < 0,
       "7d no backup known omits the false sentence 'A new key works too, and every desk is let in again'");
@@ -485,14 +484,12 @@ async function main() {
     pageLabPl.S.host = { signing: { keyId: "key-123", leads: true, backup: { where: "D:\\backup", made: "2026-11-01" } } };
     pageLabPl.S.cover = "key-remove";
     const coverWithBackupPl = pageLabPl.keyRemoveCoverHtml ? pageLabPl.keyRemoveCoverHtml() : "";
-    // MOVED (wording): check(coverWithBackupPl.indexOf("Kopia zapasowa klucza została już utworzona: wystarczy ją przywrócić z menu, w Ustawieniach, w części Klucz podpisu, aby wszystko wróciło.") >= 0,
-    check(coverWithBackupPl.indexOf("Kopia zapasowa klucza została już utworzona: można ją przywrócić z menu, w Ustawieniach, w części Klucz podpisu, aby wszystko wróciło.") >= 0,
+    check(coverWithBackupPl.indexOf("Kopia zapasowa klucza została już utworzona: wystarczy ją przywrócić z menu, w Ustawieniach, w części Klucz podpisu, aby wszystko wróciło.") >= 0,
       "7e backup known shows the restoring instruction in PL");
 
     pageLabPl.S.host = { signing: { keyId: "key-123", leads: true, backup: null } };
     const coverNoBackupPl = pageLabPl.keyRemoveCoverHtml ? pageLabPl.keyRemoveCoverHtml() : "";
-    // MOVED (wording): check(coverNoBackupPl.indexOf("Studio nie zna żadnej kopii zapasowej, więc po opróżnieniu Kosza klucz przepadnie bezpowrotnie. Utworzenie kopii z menu, w Ustawieniach, w części Klucz podpisu, zostawia drogę powrotu.") >= 0,
-    check(coverNoBackupPl.indexOf("Studio nie zna żadnej kopii zapasowej, więc po opróżnieniu Kosza klucza nie będzie można odzyskać. Utworzenie kopii z menu, w Ustawieniach, w części Klucz podpisu, zostawia drogę powrotu.") >= 0,
+    check(coverNoBackupPl.indexOf("Studio nie zna żadnej kopii zapasowej, więc po opróżnieniu Kosza klucz przepadnie bezpowrotnie. Utworzenie kopii z menu, w Ustawieniach, w części Klucz podpisu, zostawia drogę powrotu.") >= 0,
       "7f no backup known shows the keep the way back open instruction in PL");
     check(coverNoBackupPl.indexOf("Nowy klucz też zadziała, a każde stanowisko zostanie wpuszczone na nowo") < 0,
       "7g no backup known omits the false sentence in Polish");

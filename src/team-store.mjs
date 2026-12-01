@@ -21,12 +21,11 @@ const DESK_ID = /^k-[0-9a-f]{16}$/;
    carries every epoch. The seals are the ones the team entry held. */
 const KEY_BACKUP = "keyBackup";
 
-/* NO FIXED NUMBER OF TEAMS OR TEAMMATES. A Studio leads as many teams as it makes, and a team is as large as the seats its licence
-   holds: the licence service's "full" (no seat left on the licence) is the one limit on people, and the relay's own ceiling of teams
-   for one signing key the one limit on teams (src/relay.mjs TEAM_COUNT_SAID). The thirty teammates and the three teams that stood here
-   are gone, their refusals with them; tests/team-limits.mjs tl-nc1 to tl-nc3 hold it. The two marks that stood on them, plant:cap-teams and
-   plant:cap-teammates, stay in this comment until the plant guard has a way to retire one. */
-/* plant:nc-words */
+export const MAX_TEAMS = 3; /* plant:cap-teams */
+export const MAX_TEAMMATES = 30; /* plant:cap-teammates */
+
+export const REFUSAL_TEAMMATES_LIMIT = "This Studio already has 30 teammates, open invitations included, so a new one can join only once a place frees.";
+export const REFUSAL_TEAMS_LIMIT = "This Studio already leads three teams, the most it can, so a new one cannot be made.";
 export const REFUSAL_TEAMS_UNREADABLE = "The teams file cannot be read, so no invitation was made.";
 
 /** Where a Studio whose user data is `userData` keeps its teams. */
