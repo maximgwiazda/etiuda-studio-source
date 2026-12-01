@@ -127,8 +127,10 @@ const WORDS_LIST1 = {
     pl: "ten szkic czeka na tekst w języku {LANG}: katalog deklaruje {LANGS}, a silnik podaje: \u201E{SAYS}\u201D. Język inny niż pierwszy jest opcjonalny, więc import zostaje taki, jaki jest, a brak widać tu raz, a nie przy każdej karcie. Katalog publikuje się w tej postaci, a to, czego jeszcze brakuje, jest podane na ekranie publikacji i w informacjach o wydaniu.",
   },
   "14": {
-    en: "category keys declared in categories.csv that no row uses, so no category was made for them: {N} ({LIST}). An empty category is the first thing a customer sees go wrong",
-    pl: "klucze kategorii zadeklarowane w categories.csv, których nie używa żaden wiersz, więc nie powstała dla nich kategoria: {N} ({LIST}). Pusta kategoria to pierwszy błąd, który widzi klient",
+    // MOVED (wording): en: "category keys declared in categories.csv that no row uses, so no category was made for them: {N} ({LIST}). An empty category is the first thing a customer sees go wrong",
+    en: "category keys declared in categories.csv that no row uses, so no category was made for them: {N} ({LIST}). A customer sees an empty category at once",
+    // MOVED (wording): pl: "klucze kategorii zadeklarowane w categories.csv, których nie używa żaden wiersz, więc nie powstała dla nich kategoria: {N} ({LIST}). Pusta kategoria to pierwszy błąd, który widzi klient",
+    pl: "klucze kategorii zadeklarowane w categories.csv, których nie używa żaden wiersz, więc nie powstała dla nich kategoria: {N} ({LIST}). Pustą kategorię klient widzi od razu",
   },
   "15": {
     en: "intent clauses declared in intents.csv that no row names: {N} ({LIST}{MORE})",

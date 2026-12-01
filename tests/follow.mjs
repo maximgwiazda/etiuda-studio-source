@@ -647,8 +647,10 @@ LEGS["974c17"] = async () => {
     const state = K.followingOf(joining.o.tf, joining.o.vault);
     const html = view ? followPaint(view, "") : "";
     const htmlPl = view ? followPaint(view, "pl") : "";
-    const waited = html.indexOf("This Studio waits for the team's lead to renew the relay licence.") >= 0
-      && html.indexOf("Waiting for the team's lead to let this Studio in") < 0;
+    // MOVED (wording): const waited = html.indexOf("This Studio waits for the team's lead to renew the relay licence.") >= 0
+    const waited = html.indexOf("This Studio waits for the team leader to renew the relay licence.") >= 0
+      // MOVED (wording): && html.indexOf("Waiting for the team's lead to let this Studio in") < 0;
+      && html.indexOf("Waiting for the team leader to let this Studio in") < 0;
     const waitedPl = htmlPl.indexOf("To Studio czeka, aż lider zespołu odnowi licencję przekaźnika.") >= 0
       && htmlPl.indexOf("Oczekiwanie na przyjęcie przez lidera zespołu") < 0;
     process.stdout.write("       joining lapse " + JSON.stringify(view && view.lapse) + " state " + (state && state.state)
@@ -677,11 +679,13 @@ LEGS["974c17"] = async () => {
     const htmlPl = view2 ? followPaint(view2, "pl") : "";
     const dates = !!view2 && !!view2.lapse && view2.lapse.until === toldRelay.until && view2.lapse.readOnly === toldRelay.readOnly
       && view2.lapse.swept === toldRelay.swept && view2.lapse.step === "lapsed";
-    const said = html.indexOf("The relay accepts nothing from the team until its lead renews the licence, so no new edition reaches this Studio.") >= 0
+    // MOVED (wording): const said = html.indexOf("The relay accepts nothing from the team until its lead renews the licence, so no new edition reaches this Studio.") >= 0
+    const said = html.indexOf("The relay accepts nothing from the team until its team leader renews the licence, so no new edition reaches this Studio.") >= 0
       && html.indexOf("The licence ended on " + day(toldRelay.until) + ".") >= 0
       && html.indexOf("The team works as before until " + day(toldRelay.readOnly) + ".") >= 0
       && html.indexOf("The relay keeps the team's copy until " + day(toldRelay.swept) + ".") >= 0
-      && html.indexOf("Waiting for the team's lead to let this Studio in") < 0
+      // MOVED (wording): && html.indexOf("Waiting for the team's lead to let this Studio in") < 0
+      && html.indexOf("Waiting for the team leader to let this Studio in") < 0
       && html.indexOf("This Studio is no longer on the team.") < 0;
     const saidPl = htmlPl.indexOf("Dopóki lider zespołu nie odnowi licencji, przekaźnik nie przyjmuje niczego od zespołu, więc do tego Studia nie dociera żadne nowe wydanie.") >= 0
       && htmlPl.indexOf("Licencja wygasła dnia " + day(toldRelay.until) + ".") >= 0
@@ -746,7 +750,8 @@ LEGS["974c1a"] = async () => {
     const shown = after && after.state === "moved" ? after : { team: c.teamId, channel: "relay", leadName: "Central lead", state: "moved", catalogs: [] };
     const en = paintFollow(shown);
     const pl = paintFollow(shown, "pl");
-    const words = en.includes("Central lead's team now works through a shared folder, which Etiuda Studio does not follow: this Studio keeps what it has, and nothing new arrives until a new invitation from the team's lead.")
+    // MOVED (wording): const words = en.includes("Central lead's team now works through a shared folder, which Etiuda Studio does not follow: this Studio keeps what it has, and nothing new arrives until a new invitation from the team's lead.")
+    const words = en.includes("Central lead's team now works through a shared folder, which Etiuda Studio does not follow: this Studio keeps what it has, and nothing new arrives until a new invitation from the team leader.")
       && pl.includes("Zespół osoby Central lead korzysta teraz ze wspólnego folderu, którego Etiuda Studio nie obsługuje: to Studio zachowuje to, co ma, i nic nowego nie dotrze do czasu nowego zaproszenia od lidera zespołu.");
     check(movedState === "moved" && after && after.state === "moved" && words,
       "974c1a a higher rev whose channel is the folder leaves following and the page names the move: heed " + movedState
@@ -782,7 +787,8 @@ LEGS["974c1b"] = async () => {
     const view = M.followView(o.tf, o.vault);
     const en = paintFollow(view);
     const pl = paintFollow(view, "pl");
-    const said = en.includes("The team's lead turned down this Studio's request to join.")
+    // MOVED (wording): const said = en.includes("The team's lead turned down this Studio's request to join.")
+    const said = en.includes("The team leader turned down this Studio's request to join.")
       && pl.includes("Prośba tego Studia o dołączenie została odrzucona przez lidera zespołu.");
     const leave = en.includes("Leave the team") && pl.includes("Opuść zespół");
     check(f.answer() === "refused" && view && view.state === "refused" && view.state !== "joining" && said && leave && refused && refused.ok === true,
@@ -854,7 +860,8 @@ LEGS["974c1d"] = async () => {
     P.page.S.sx = { sec: "teams", q: "" };
     P.page.S.follow = M.followView(o.tf, o.vault);
     P.node("#main").innerHTML = P.page.settingsPageHtml();
-    const WAITING = "Waiting for the team's lead to let this Studio in";
+    // MOVED (wording): const WAITING = "Waiting for the team's lead to let this Studio in";
+    const WAITING = "Waiting for the team leader to let this Studio in";
     const waitedBefore = String(P.node("#main").innerHTML).replace(/&#39;/g, "'").indexOf(WAITING) >= 0;
     const S = await import("../src/studio.mjs");
     const r = await S.watchAdmit(c.mirror, c.keyAt, PASS, { auto: false, teamKeys: K.teamKeysOf(c.tf, c.vault), invites: K.inviteBookOf(c.tf, c.vault), teamsFile: c.tf });
@@ -929,8 +936,10 @@ LEGS["989a"] = async () => {
   const view = () => { const v = M.followView(o.tf, o.vault); if (v && run.notLive()) v.notLive = true; return v; };
   const LINE = "On this network the team's updates arrive about once a minute, not live.";
   const LINE_PL = "W tej sieci aktualizacje zespołu docierają mniej więcej co minutę, a nie na bieżąco.";
-  const HOVER = "This network does not let the live connection to the relay through, so Studio asks the relay about once a minute instead. Nothing is lost, and nothing needs doing.";
-  const HOVER_PL = "Ta sieć nie przepuszcza połączenia na żywo z przekaźnikiem, więc Studio pyta przekaźnik mniej więcej co minutę. Nic nie ginie i nic nie trzeba robić.";
+  // MOVED (wording): const HOVER = "This network does not let the live connection to the relay through, so Studio asks the relay about once a minute instead. Nothing is lost, and nothing needs doing.";
+  const HOVER = "This network does not let the live connection to the relay through, so Studio asks the relay about once a minute instead.";
+  // MOVED (wording): const HOVER_PL = "Ta sieć nie przepuszcza połączenia na żywo z przekaźnikiem, więc Studio pyta przekaźnik mniej więcej co minutę. Nic nie ginie i nic nie trzeba robić.";
+  const HOVER_PL = "Ta sieć nie przepuszcza połączenia na żywo z przekaźnikiem, więc Studio pyta przekaźnik mniej więcej co minutę.";
   try {
     await kicks(run, 1); await wait(30);
     const afterOne = run.notLive(), oneHtml = followPaint(view(), "");
@@ -1016,8 +1025,10 @@ LEGS["989b"] = async () => {
    leg records every address the office's run is handed before the lab sees it. */
 const ELSEWHERE_HOST = "relay.example.invalid";
 const ELSEWHERE = "https://" + ELSEWHERE_HOST + "/relay/v1";
-const SKR_EN = "The team file of {TEAM} names a relay this Etiuda Studio does not use, so this Studio does not follow it: it keeps the team, its catalogs and its connection as they were, and sends nothing there. If the team moves back, nothing is needed; otherwise a new invitation from the team's lead is.";
-const SKR_PL = "{TEAM} wskazuje w swoim pliku przekaźnik, z którego to Etiuda Studio nie korzysta, więc to Studio za nim nie podąża: zachowuje zespół, katalogi i połączenie bez zmian i niczego tam nie wysyła. Jeśli zespół wróci na poprzedni przekaźnik, nic nie trzeba robić; w przeciwnym razie potrzebne jest nowe zaproszenie od lidera zespołu.";
+// MOVED (wording): const SKR_EN = "The team file of {TEAM} names a relay this Etiuda Studio does not use, so this Studio does not follow it: it keeps the team, its catalogs and its connection as they were, and sends nothing there. If the team moves back, nothing is needed; otherwise a new invitation from the team's lead is.";
+const SKR_EN = "The team file of {TEAM} names a relay this Etiuda Studio does not use, so this Studio does not follow it: it keeps the team, its catalogs and its connection as they were, and sends nothing there. Unless the team moves back, a new invitation from the team leader is needed.";
+// MOVED (wording): const SKR_PL = "{TEAM} wskazuje w swoim pliku przekaźnik, z którego to Etiuda Studio nie korzysta, więc to Studio za nim nie podąża: zachowuje zespół, katalogi i połączenie bez zmian i niczego tam nie wysyła. Jeśli zespół wróci na poprzedni przekaźnik, nic nie trzeba robić; w przeciwnym razie potrzebne jest nowe zaproszenie od lidera zespołu.";
+const SKR_PL = "{TEAM} wskazuje w swoim pliku przekaźnik, z którego to Etiuda Studio nie korzysta, więc to Studio za nim nie podąża: zachowuje zespół, katalogi i połączenie bez zmian i niczego tam nie wysyła. Jeśli zespół nie wróci na poprzedni przekaźnik, potrzebne jest nowe zaproszenie od lidera zespołu.";
 const timesIn = (html, s) => html.split(s).length - 1;
 /* The row says it once in each language, {TEAM} filled as the desk fills it, and never names the address. */
 function skrRow(view, lead) {
@@ -1289,7 +1300,8 @@ LEGS.c6f17 = async () => {
       renew: ["This account's sign-in needs renewing.", "Logowanie tego konta wymaga odnowienia."],
       removed: ["Your organisation no longer gives this account access to Etiuda.", "Organizacja nie przyznaje już temu kontu dostępu do Etiudy."],
     };
-    const wait = ["Waiting for the team's lead to let this Studio in", "Oczekiwanie na przyjęcie przez lidera zespołu"];
+    // MOVED (wording): const wait = ["Waiting for the team's lead to let this Studio in", "Oczekiwanie na przyjęcie przez lidera zespołu"];
+    const wait = ["Waiting for the team leader to let this Studio in", "Oczekiwanie na przyjęcie przez lidera zespołu"];
     for (const ask of Object.keys(words)) {
       const v = Object.assign({}, view, { seatAsk: ask });
       const en = paintFollow(v), pl = paintFollow(v, "pl");

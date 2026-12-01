@@ -57,11 +57,11 @@ function joinsHeld(joins, team) {
 /* Signs and writes the whole file of openings for `team`, its entries `open`. A key that is not the team's lead writes nothing. */
 function writeJoins(folder, team, open, signer) {
   const J = Engine.joinRules();
-  if (!signer || !signer.privateKey) throw new Error("the file of openings is signed by the team's lead, and no key was opened to sign it; nothing was written");
+  if (!signer || !signer.privateKey) throw new Error("the file of openings is signed by the team leader, and no key was opened to sign it; nothing was written");
   const doc = { format: 1, kind: J.JOINS_KIND, team: team.id, lead: { keyId: team.lead.keyId, public: team.lead.public }, open: open,
                 sig: { alg: "Ed25519", keyId: String(signer.keyId || "") } };
   doc.sig.value = crypto.sign(null, J.joinsSignedBytes(doc), signer.privateKey).toString("hex");
-  if (!joinsHeld(doc, team)) throw new Error("the key opened is not the lead of team " + team.id + "; the file of openings was not written");
+  if (!joinsHeld(doc, team)) throw new Error("the key opened is not the team leader of team " + team.id + "; the file of openings was not written");
   writeWhole(joinsPath(folder), JSON.stringify(doc, null, 1) + "\n");
 }
 /* Writes this desk's entry in the file of openings, every other desk's for the same team kept where the lead signed the file. */
@@ -200,8 +200,8 @@ function admitWaiting(folder, team, teamKey, invites, now, asked, canAdmit, know
   for (const { id, doc } of asking(root, team).sort((a, b) => orderWaiting(a, b, invites))) {
     const invId = doc.invite && typeof doc.invite === "object" && typeof doc.invite.id === "string" ? String(doc.invite.id) : "";
     if (invId && tied.has(invId)) { skipped.push({ id: id, why: "tie" }); continue; }
-    /* A request with no invitation is asked of `known` before the teammates' limit, so one that will not be let in never takes a
-       place, and a refused door request is handed back to be dropped at once rather than waiting as "limit" at every pass. */
+    /* A request with no invitation is asked of `known` before any `canAdmit` a caller gives (the watch gives none since Studio counts no
+       places), so a refused door request is handed back to be dropped at once rather than waiting at every pass. */
     const knownHere = doc.invite === undefined && typeof known === "function" && known(id, doc) === true;
     const doorId = typeof doc.door === "string" && /^[0-9a-f]{32}$/.test(doc.door) ? doc.door : "";
     /* THE STANDING DOOR (board 980, A4): on the relay a request with no invitation is let in only where its certificate names a

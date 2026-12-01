@@ -325,7 +325,8 @@ async function main() {
     "19 writePaste of that block returns one card and the notice, in its own file");
   check(hasPair(
       "Studio found one reply only, as the text has no blank line or heading to split on. If it holds several, a blank line between them splits it.",
-      "Studio znalazło tylko jedną odpowiedź, bo w tekście nie ma pustej linii ani nagłówka. Jeśli to kilka odpowiedzi, wystarczy oddzielić je pustą linią.")
+      // MOVED (wording): "Studio znalazło tylko jedną odpowiedź, bo w tekście nie ma pustej linii ani nagłówka. Jeśli to kilka odpowiedzi, wystarczy oddzielić je pustą linią.")
+      "Studio znalazło tylko jedną odpowiedź, bo w tekście nie ma pustej linii ani nagłówka. Jeśli to kilka odpowiedzi, można oddzielić je pustą linią.")
     && appJs.indexOf('T("Studio found one reply only, as the text has no blank line or heading to split on. If it holds several, a blank line between them splits it.")') >= 0,
     "19 the page says her one-block notice");
 

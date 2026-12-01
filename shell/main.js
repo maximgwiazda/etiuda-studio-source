@@ -1068,7 +1068,7 @@ const OPEN_STOPPED = new Set([
      picker, the archive's list the editions are named from, and the library's list the projects are named from (a way out that
      cannot name what it saves is none; the list is the library's, row by row, and the page of a Studio that does not work draws
      none of it). They read a project and write elsewhere; none changes one. */
-  "studio:projects", "studio:csv-pick", "studio:csv-export", "studio:archive", "studio:export-pick", "studio:export-edition", "studio:export-catalog-file",
+  "studio:projects", "studio:csv-pick", "studio:csv-export", "studio:drafts-save", "studio:archive", "studio:export-pick", "studio:export-edition", "studio:export-catalog-file",
   "studio:audit-pack-pick", "studio:audit-pack", "studio:stats-export-pick", "studio:stats-export",
   "studio:login-item-set", "studio:login-item-state", "studio:close-policy-set", "studio:close-policy-state",
   "studio:notifications-set", "studio:tray-badge-set", "studio:tray-bubble-set", "studio:notify-proposals-set", "studio:notify-requests-set",
@@ -3087,12 +3087,6 @@ async function relayLicenceNow() {
 async function withLapse(facts) {
   const withLicence = Object.assign({}, facts || {}, { relayLicence: await relayLicenceNow() }); /* plant:h2-grant */
   const shownTeam = withLicence.team && typeof withLicence.team.id === "string" ? withLicence.team.id : "";
-  if (shownTeam && limitSkipped.has(shownTeam)) {
-    const line = limitSkipped.get(shownTeam);
-    limitSkipped.delete(shownTeam);
-    limitSkippedSaid.add(shownTeam);
-    withLicence.limitSkipped = line;
-  }
   if (!withLicence.team || typeof withLicence.team.id !== "string") {
     const cur = readStore();
     const withEnd = Object.assign(withLicence, { handoverEnded: cur.handoverEnded || "", handoverDone: cur.handoverDone || "" });
@@ -3216,7 +3210,7 @@ answer("studio:desk-refuse", async (e, dir, id) => guard(async () => {
    the share may already be using it, and a retry uses the same one. */
 /* Decision 29 (b), said where a lead who is not the owner presses Remove on another lead's desk; the page's removalSaid draws the
    same frame in place of the confirmation; the copywriter's words of 2026-11-12. */
-const LEAD_STAYS = "This teammate holds a lead seat on the licence, so they stay on the team. Only the licence's owner can remove a lead from a team.";
+const LEAD_STAYS = "This teammate holds a team leader seat on the licence, so they stay on the team. Only the licence's owner can remove a team leader from a team.";
 answer("studio:member-remove", async (e, dir, team, member, confirm) => guard(async () => {
   const teamKey = String(team || "") || (await teamKeyFor(dir));
   return teamAct(teamKey, async () => {
@@ -3583,9 +3577,6 @@ answer("studio:invite-make", async (e, dir, name, person) => guard(async () => {
   if (!tm.ok && tm.unreadable) {
     throw (await refusal()).refuse(K.REFUSAL_TEAMS_UNREADABLE);
   }
-  if (tm.count >= K.MAX_TEAMMATES) {
-    throw (await refusal()).refuse(K.REFUSAL_TEAMMATES_LIMIT);
-  }
   const P = await placeFor(projectDir(dir)); /* after the refusals above, as projectDir was reached after them (tests/team-limits.mjs tl-moved-key-floor) */ /* plant:tib-confine-make */
   const target = Object.assign(await thread.call("inviteTarget", P.thread, await keyFileNow(), P.here()), { signin: await signinHintNow() }); /* plant:tib-make-at */
   const I = await inviteLib();
@@ -3760,10 +3751,6 @@ answer("studio:policy-copy", async (e, dir) => guard(async () => {
   return { copied: true };
 }));
 
-/* A WAITING REQUEST PAST THE LIMIT OF 30 is said once on the Desks screen (withLapse), then not again while it waits. */
-const limitSkipped = new Map();     // team id -> sentence, until the Desks screen has said it
-const limitSkippedSaid = new Set(); // team ids already told, so a later look says nothing
-const LIMIT_SKIPPED_SENTENCE = "A teammate is waiting to join, but this Studio already has 30, open invitations included. Its request waits until a place frees.";
 /* THE WATCH (board 885, S2): every team this Studio leads with a folder, on the window's focus and every five minutes
    (src/team-watch.mjs WATCH_MS), and at once when the live desks watch reports a join.json, so a request is seen, and let
    in where it may be, while no screen is open. A folder whose
@@ -3885,13 +3872,6 @@ async function watchOnce(force) { /* plant:txjl-8jlc-5 */
               const r = await thread.call("watchAdmit", t.folder, await keyFileNow(), secret,
                 withHere({ revoked: await revokedKeysNow(), teamKeys: (await teamsNow()).teamKeys, invites: seen, teamsFile: atNow, people }));
               if (r && r.needKey) watchHeld.add(key); else watchHeld.delete(key);
-              if (r && r.skipped && r.skipped.some((s) => s && (s.why === "limit" || (typeof s.why === "string" && s.why.includes("30"))))) {
-                const teamId = (r.team && r.team.id) || t.team;
-                if (teamId && !limitSkippedSaid.has(teamId)) {
-                  limitSkipped.set(teamId, LIMIT_SKIPPED_SENTENCE);
-                  told = true;
-                }
-              }
               if (r && r.admitted && r.admitted.length) {
                 const spent = (r.spent || []).slice(), doors = (r.doors || []).slice();
                 await tookAdmission(r);
@@ -4679,7 +4659,7 @@ const CHOOSE_UNDER_WAY = "A move or a handover of this team is under way, so no 
 const CHOOSE_PAST_GRANT = "The relay licence for this team has ended, so no catalog can join it until the licence is renewed. Nothing was changed.";
 /* A licence the relay no longer accepts (Claudette, words-t3 item 10): while the fetch of a new one runs it says so; once the fetch
    has come back with none (revokedNone) that clause is dropped, as her words allow. */
-const CHOOSE_REVOKED = "The relay no longer accepts this team's relay licence, so no catalog can join it until Studio has a new one. Studio is fetching it, and nothing needs doing. Nothing was changed.";
+const CHOOSE_REVOKED = "The relay no longer accepts this team's relay licence, so no catalog can join it until Studio has a new one. Studio is fetching it. Nothing was changed.";
 const CHOOSE_REVOKED_NONE = "The relay no longer accepts this team's relay licence, so no catalog can join it until Studio has a new one. Nothing was changed.";
 const CHOOSE_NO_TEAM = "This Studio does not lead that team as a sealed one, so the catalog did not join it. Nothing was changed.";
 answer("studio:team-choose", async (e, dir, teamId) => guard(async () => {
@@ -4705,7 +4685,7 @@ answer("studio:team-choose", async (e, dir, teamId) => guard(async () => {
 const LEAVE_SAID = {
   underWay: "A move or a handover of this team is under way, so no catalog can be taken off it until that ends. Nothing was changed.",
   pastGrant: "The relay licence for this team has ended, so no catalog can be taken off it until the licence is renewed. Nothing was changed.",
-  revoked: "The relay no longer accepts this team's relay licence, so no catalog can be taken off it until Studio has a new one. Studio is fetching it, and nothing needs doing. Nothing was changed.",
+  revoked: "The relay no longer accepts this team's relay licence, so no catalog can be taken off it until Studio has a new one. Studio is fetching it. Nothing was changed.",
   revokedNone: "The relay no longer accepts this team's relay licence, so no catalog can be taken off it until Studio has a new one. Nothing was changed.",
   noTeam: "This Studio does not lead that team as a sealed one, so no catalog was taken off it. Nothing was changed.",
 };
@@ -4876,11 +4856,9 @@ answer("studio:team-new", async (e, name) => guard(async () => startTeamOnRelay(
 async function startTeamOnRelay(name) {
   const keyToLock = await teamKeyFor(null);
   return teamAct(keyToLock, async () => {
-    const R = await refusal(), K = await teamStore(), Rl = await relayLib(), S = await signLib(), at = await teamsAt(), key = await keyFileNow();
-    const tm = K.studioTeammates(at, { key: await keyFileNow() });
-    if (tm.teamsCount >= K.MAX_TEAMS) {
-      throw R.refuse(K.REFUSAL_TEAMS_LIMIT);
-    }
+    /* No count of teams is asked here: a Studio leads as many as it makes, up to the relay's own ceiling for one key, which the relay
+       answers and the press says (src/relay.mjs TEAM_COUNT_SAID). */
+    const R = await refusal(), K = await teamStore(), Rl = await relayLib(), S = await signLib(), at = await teamsAt(), key = await keyFileNow(); /* plant:nc-shell-teams */
     if (!vault.available()) {
       throw R.refuse(noKeyring()
         ? "This computer cannot keep a team key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio."
@@ -5474,8 +5452,8 @@ const LICENCE_SAID = {
   /* The two "not allowed" states (night decision 20 (b)), each its own sentence: the copywriter's, the page drawing each half in
      its place. Her "All {N} are in use." is left out of the lead seat's: the service's answer names no count. */
   "signin-org": "This account's organisation has not allowed Etiuda at its sign-in provider. Its IT department can allow it; another account can be used meanwhile.",
-  "signin-no-licence": "No Etiuda licence has a seat for this account. The sign-in worked. A seat comes from a trial, a purchase, or the licence's owner naming this account a lead; another account can be used meanwhile.",
-  "signin-full": "This licence has no free lead seat. The licence's owner can free one in Studio, from the Menu, under Settings, then Account.",
+  "signin-no-licence": "No Etiuda licence has a seat for this account. The sign-in worked. A seat comes from a trial, a purchase, or the licence's owner naming this account a team leader; another account can be used meanwhile.",
+  "signin-full": "This licence has no free team leader seat. The licence's owner can free one in Studio, from the Menu, under Settings, then Account.",
   /* A licence whose seats follow Microsoft Entra (decision 49, held for Max's ruling): the copywriter's words
     (2026-11-13). */
   "signin-no-role": "This account has no Etiuda role in its organisation, so it holds no seat. Its IT department assigns the roles.",
@@ -5491,23 +5469,23 @@ const LICENCE_SAID = {
      as refused, with the owner named as the one to ask"): the copywriter's words. */
   "seat-owner": "This Studio may not free this seat, so nothing was changed. The licence's owner can free it.",
   /* A co-lead's desk seat, which only the licence's owner frees (the owner's decision 29 (b); the service's 403 lead-seat). Words: a placeholder for the copywriter. */
-  "seat-lead": "This teammate holds a lead seat on the licence, which only the licence's owner can free, so nothing was changed.",
+  "seat-lead": "This teammate holds a team leader seat on the licence, which only the licence's owner can free, so nothing was changed.",
   /* Free seat, of either kind, pressed where this Studio's own lead seat is not current (lapsed, freed, a licence refunded): the
      service's 403 not-lead. The copywriter's words. */
-  "not-lead": "This Studio no longer holds a lead seat on the licence, so nothing was changed. Signing in again, under Account, takes one again where the licence still has one for this account.", /* plant:s46-not-lead */
+  "not-lead": "This Studio no longer holds a team leader seat on the licence, so nothing was changed. Signing in again, under Account, takes one again where the licence still has one for this account.", /* plant:s46-not-lead */
   /* A lead seat the owner frees by the person's pseudonym (decision 15 (b); Studio sends no person's code). */
   "lead-seat-none": "That seat is no longer on this licence, or this Studio does not own the licence, so nothing was changed.",
   /* Naming a lead and the owner's switch (a team is its lead's own; decision 47, held for Max's ruling): the copywriter's. */
-  "lead-name-full": "Every lead seat on the licence is taken, so nobody was named. Removing a lead, or buying another lead seat, frees one.",
+  "lead-name-full": "Every team leader seat on the licence is taken, so nobody was named. Removing a team leader, or buying another team leader seat, frees one.",
   /* The named person's own press (board 1011). Words: a placeholder for the copywriter. */
   "naming-none": "There is no naming to accept now, so nothing was changed.",
   /* Board 1017: no code in any sentence; the copywriter's words of 2026-11-22, last section. */
   "lead-name-none": "That person can no longer be named on this licence, so nobody was named.",
   /* Board 1017: a refused Withdraw or Decline on a naming, and a refused Confirm as lead; the copywriter's words of 2026-11-22. */
   "naming-withdraw-none": "The naming could not be withdrawn, so nothing has changed.",
-  "lead-confirm-none": "This person could not be confirmed as lead, so nothing has changed.",
+  "lead-confirm-none": "This person could not be confirmed as team leader, so nothing has changed.",
   "lead-name-address": "That is not an email address, so nobody was named.",
-  "already-invited": "Another lead on this licence has already invited this address, so this invitation was not made.",
+  "already-invited": "Another team leader on this licence has already invited this address, so this invitation was not made.",
   "switch-owner": "Only the licence's owner can change who may take a desk seat, so nothing was changed.",
   /* From the list, a lead the service will not let admit anyone. */
   "person-lead": "Admitting people needs this Studio signed in and this catalog shared with a team, so nobody was admitted.",
@@ -5520,9 +5498,19 @@ const LICENCE_SAID = {
   "person-invite-folder": "This team works from a shared folder, so a teammate is invited with a link; nobody was invited by address.",
   /* Who stays under a coming seat reduction (seat/stay, piece c): the copywriter's, section 7. */
   "stay-full": "More people are chosen than the licence will have seats for, so nothing was changed.",
+  /* A team leader's admission (person/admit, by the list or by a Join's confirmation) on a licence with no seat free: the service's "full",
+     the one limit on a team's size. The copywriter's ordinary line (2026-12-01); a managed licence refuses invite and admit outright
+     ("managed") and never reaches this. {NAME} is left for the page, which knows whom the row shows (fullSaid). */
+  "seat-full": "Every seat on the licence is taken, so {NAME} was not invited. The licence's owner can add seats or free one, from the Menu, under Settings, then Account.",
   "stay-none": "One of the people chosen no longer holds a seat on this licence, so nothing was changed.",
 };
 const licenceSaid = (reason) => LICENCE_SAID[reason] || LICENCE_SAID.unreached;
+/** The full licence at an admission, said with the name left empty and marked, so the page puts the row's own name in. */
+function fullSaid(R) {
+  const no = R.refuse(licenceSaid("seat-full"), { NAME: "" });
+  no.said.why = "seat-full";
+  return no;
+}
 /** The lead's key opened for one signature, or null where there is none or it does not open. */
 async function leadOpen() {
   const S = await signLib();
@@ -5860,7 +5848,7 @@ answer("studio:licence", async () => guard(async () => licenceNow()));
 /* THE PAGE THE BROWSER LANDS ON after the sign-in, by the landing's kind: [headline, line, tab title], the copywriter's words. */
 const SIGNIN_PAGE_WORDS = {
   en: {
-    seat: ["Signed in", "This Studio holds its lead seat. Etiuda Studio carries on by itself; this tab can be closed.", "Signed in"],
+    seat: ["Signed in", "This Studio holds its team leader's seat. Etiuda Studio carries on by itself; this tab can be closed.", "Signed in"],
     noseat: ["Signed in, no seat yet", "Etiuda Studio shows why, and what comes next. This tab can be closed.", "No seat yet"],
     back: ["The sign-in is back with Etiuda Studio", "Etiuda Studio finishes it and shows the result. This tab can be closed.", "Sign-in received"],
     appfail: ["The sign-in could not be finished", "Etiuda Studio shows why. This tab can be closed.", "Not finished"],
@@ -5870,7 +5858,7 @@ const SIGNIN_PAGE_WORDS = {
     foot: "Shown by Etiuda Studio on this computer; this page itself sends nothing anywhere.",
   },
   pl: {
-    seat: ["Zalogowano", "To Studio ma już miejsce lidera. Etiuda Studio sama przechodzi dalej; tę kartę można zamknąć.", "Zalogowano"],
+    seat: ["Zalogowano", "To Studio ma już miejsce lidera zespołu. Etiuda Studio sama przechodzi dalej; tę kartę można zamknąć.", "Zalogowano"],
     noseat: ["Zalogowano, jeszcze bez miejsca", "Etiuda Studio pokazuje, dlaczego i co dalej. Tę kartę można zamknąć.", "Jeszcze bez miejsca"],
     back: ["Logowanie wróciło do Etiudy Studio", "Etiuda Studio je dokończy i pokaże wynik. Tę kartę można zamknąć.", "Logowanie odebrane"],
     appfail: ["Nie udało się dokończyć logowania", "Etiuda Studio pokazuje, dlaczego. Tę kartę można zamknąć.", "Nie dokończono"],
@@ -6710,6 +6698,7 @@ answer("studio:person-admit", async (e, dir, person, from) => guard(async () => 
     writeWhole(teamPeopleAt(), JSON.stringify(Object.assign(all, { [teamId]: mine }), null, 1) + "\n");
     return got;
   });
+  if (a && a.ok !== true && a.reason === "full") throw fullSaid(R); /* plant:full-admit */
   if (!a || a.ok !== true) throw refuseFor(a && a.reason === "no-seat" ? none : (a && a.reason) || "unreached");
   /* A desk of that person already asking is let in now, not at the next look; not awaited, the watch says its own failures. */
   const watched = (await teamStore()).watchedTeams(await teamsAt()).find((t) => t.team === teamId);
@@ -6754,6 +6743,7 @@ answer("studio:person-confirm", async (e, dir, ask) => guard(async () => {
   if (!/^[0-9a-f]{32}$/.test(id)) throw R.refuse(licenceSaid("person-lead-confirm"));
   const { open, relayId } = await teamActReady(R, project, "confirm");
   const a = await C.admitAsk(wire.licenceRequest, open, id, relayId, Date.now());
+  if (a && a.ok !== true && a.reason === "full") throw fullSaid(R); /* plant:full-confirm */
   if (!a || a.ok !== true) throw R.refuse(licenceSaid(a && a.reason === "no-seat" ? "person-lead-confirm" : a && a.reason));
   /* The confirm seats the person on this team: the list read before it no longer says so, so the watch's next look reads it afresh (joinedFresh). */
   joinList = Object.assign({}, joinList, { at: 0 }); /* plant:jd-shell-confirm */
@@ -7676,6 +7666,13 @@ answer("studio:export-edition", async (e, dir, edition, file) => !chosen.took("s
 answer("studio:export-catalog-file", async (e, dir, file) => !chosen.took("save", file, true)
   ? unchosen("studio:export-catalog-file", file) : guard(async () => {
   return thread.call("exportCatalogFile", projectDir(dir), String(file || ""), withHere());
+}));
+
+/* EVERY CATALOG'S DRAFT, IN THE ONE FOLDER csv-pick ANSWERED (the door's way out, src/studio.mjs saveDrafts): a catalog file and its
+   sheets for each catalog of the Library, each in a folder of its own. The folder is spent with the act, as an export's is. */
+answer("studio:drafts-save", async (e, folder) => !chosen.took("csv", folder, true)
+  ? unchosen("studio:drafts-save", folder) : guard(async () => {
+  return thread.call("saveDrafts", projectsRoot(), String(folder || ""), withHere(listOpts()));
 }));
 
 /* THE AUDIT PACK. One read and one write, and the write is the folder that leaves the building:

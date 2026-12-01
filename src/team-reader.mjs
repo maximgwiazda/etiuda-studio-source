@@ -4,7 +4,7 @@
  * and the Studio-level teams screen need, with no project open.
  *
  * Each team: connection (relay, or folder for a team held and no longer synced), lead print, catalogs listed, the project it
- * belongs to, teammates count against 30, and whether the folder is away (last known).
+ * belongs to, how many teammates it has (no fixed number caps it), and whether the folder is away (last known).
  * Each teammate: name, kind (desk or studio), admitted, version, catalog in use (title,
  * rev, whether this Studio's or foreign, current or behind), last heard from (newest
  * stamp of its files), statistics present.
@@ -193,7 +193,7 @@ export async function readAllTeams(opts) {
       if (kept && kept.lead && kept.lead.public) { try { heldPrint = leadPrintOf(kept.lead.public); } catch {} }
       resultTeams.push({
         id: tid, connection: "folder", held: true, folder: heldFolder, relay: null, leadPrint: heldPrint, catalogs: heldCatalogs,
-        sealed: false, led: false, project: heldProjects[0] || null, projects: heldProjects, teammates: [], count: 0, limit: 30,
+        sealed: false, led: false, project: heldProjects[0] || null, projects: heldProjects, teammates: [], count: 0,
         away: false, liveInvites: 0
       });
       continue;
@@ -270,7 +270,6 @@ export async function readAllTeams(opts) {
           projects: [],
           teammates: [],
           count: 0,
-          limit: 30,
           away: false,
           unreadable,
           reason: unreadable
@@ -506,7 +505,6 @@ export async function readAllTeams(opts) {
       projects: teamProjects,
       teammates,
       count: teammates.length,
-      limit: 30,
       away,
       liveInvites: liveInvitesOf(tf, tid, o.now, Array.isArray(teamObj.roster) ? teamObj.roster : [])
     });

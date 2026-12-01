@@ -11,7 +11,14 @@
  * ton1  startRelayTeam with no catalog writes a sealed relay team that lists none, into the mirror, and touches no project
  * ton2  undoRelayTeam with no catalog takes that team file and its mirror folder back
  * ton3  through the shell's studio:team-new: a signed-in lead with a relay grant makes a team with no catalog open, the team lists
- *       none, teams.json keeps it, no project is touched; a second press makes a second; past three the limit's sentence refuses
+ *       none, teams.json keeps it, no project is touched; a second and a third press make a second and a third
+ * tib8  a team with no catalog draws the established page (Roster, Members, Asking to join, the invitation, Who can read what you publish), with
+ *       no summary panel, no relay team id and no signing key's print (the owner's ruling of 2026-12-01 14:00, "the team page has one shape")
+ * tib9  a team with a catalog shows no signing key's print
+ * tib10 Settings, Teams and keys ends in Technical details: each led team's relay address and team id, and Copy for support copies them as text
+ * tib11 the Members and Asking to join tables draw no Key column (the owner's ruling of 2026-11-30 15:33)
+ * ton16 past three, a fourth and a fifth press make a fourth and a fifth team: no count of teams refuses (the owner's ruling of
+ *       2026-12-01 14:00, "three teams per Studio go"). MOVED from ton3, whose last clause was "past three the limit's sentence refuses".
  * ton4  through the shell: a Studio with no signing key refuses in the key's sentence and writes nothing
  * ton5  Team with no team and no catalog in the Library offers Make a team (team-new), and says nothing of a catalog
  * ton6  Team with no team and one catalog offers the same press, and not that catalog's own page (no Publishing row, no folder)
@@ -201,11 +208,27 @@ await leg("ton3", async () => {
     out.project = fs.readFileSync(path.join(w.dir, "project.json"), "utf8") === project;
     const r2 = await sh.ask("studio:team-new"), r3 = await sh.ask("studio:team-new");
     out.three = !!r2 && !r2.error && !!r3 && !r3.error && rows().length === 3;
-    const r4 = await sh.ask("studio:team-new");
-    out.limit = !!r4 && !!r4.error && said(r4).indexOf(Store.REFUSAL_TEAMS_LIMIT.slice(0, 40)) >= 0 && rows().length === 3;
     const ok = Object.values(out).every((v) => v === true);
     if (!ok) process.stderr.write("ton3 " + said(out) + " first=" + said(r1) + NL);
-    check(ok, "ton3 through the shell, a lead makes a team with no catalog: it lists none, teams.json keeps it, no project moves, a second and third are made, the fourth is refused by the limit's sentence");
+    check(ok, "ton3 through the shell, a lead makes a team with no catalog: it lists none, teams.json keeps it, no project moves, a second and third are made");
+  } finally { await sh.done(); }
+});
+
+/* ton16, moved from ton3, whose last clause was "the fourth is refused by the limit's sentence" (out.limit, REFUSAL_TEAMS_LIMIT and three rows). */
+await leg("ton16", async () => {
+  const w = await world("ton16");
+  const kit = nodeRequire(path.join(ROOT, "engine", "pinned", "relay", "test", "grant-kit.cjs"));
+  fs.writeFileSync(path.join(w.ud, "relay-grant.json"), JSON.stringify(kit.grantFor(w.keyDoc.public, Date.now()), null, 1) + NL);
+  const sh = await loadShell(w.ud, studioThread, { STUDIO_RELAY_ROOT: kit.ROOT.pub });
+  try {
+    const rows = () => Store.relayTeams(w.tf);
+    const got = [];
+    for (let i = 0; i < 5; i++) got.push(await sh.ask("studio:team-new"));
+    const past = { made: got.every((r) => !!r && !r.error && r.created === true), rows: rows().length === 5,
+      distinct: new Set(rows().map((x) => x.team)).size === 5 };
+    const ok = Object.values(past).every((v) => v === true);
+    if (!ok) process.stderr.write("ton16 " + said(past) + " fourth=" + said(got[3]).slice(0, 200) + NL);
+    check(ok, "ton16 past three, a fourth and a fifth team are made through the shell, five rows in teams.json, each its own team");
   } finally { await sh.done(); }
 });
 
@@ -476,8 +499,10 @@ await leg("tib3", async () => {
   out.offered = acts.indexOf("invite-new") >= 0 && !/offered here once the team holds a catalog/.test(text);
   out.catalogStillOffered = acts.indexOf("team-add-catalog") >= 0;
   out.noCatalogBound = acts.indexOf("publish") < 0 && acts.indexOf("arch-export") < 0 && acts.indexOf("policy-save") < 0 && acts.indexOf("team-sharing") < 0;
+  /* MOVED 2026-12-01 (one page shape): was "Invite a teammate before Add a catalog" (out.firstAsked, the invitation's press drawn first). The
+     team's page now has the established order, What the team receives above the roster, so both are offered and the order is the page's. */
   const first = html.indexOf('data-act="invite-new"'), second = html.indexOf('data-act="team-add-catalog"');
-  out.firstAsked = first >= 0 && second >= 0 && first < second;
+  out.bothAsked = first >= 0 && second >= 0;
   await h.P.ACTS["invite-new"](); await wait();
   out.cover = h.P.S.cover === "team" && h.P.S.teamWant === "invite";
   await h.P.ACTS["do-invite"](); await wait(); await wait();
@@ -485,7 +510,7 @@ await leg("tib3", async () => {
   out.made = !!made && made[1] === TIB_TEAM && h.P.S.cover === null && /data-invite="a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"/.test(h.main());
   const ok = Object.values(out).every((v) => v === true);
   if (!ok) process.stderr.write("tib3 " + said(out) + " acts=" + said(acts) + " text=" + text.replace(/\s+/g, " ").slice(0, 300) + NL);
-  check(ok, "tib3 a team with no catalog offers Invite a teammate itself, before Add a catalog and with no sentence of a catalog first; the press makes the invitation for the team's id and its row is listed");
+  check(ok, "tib3 a team with no catalog offers Invite a teammate itself, beside Add a catalog and with no sentence of a catalog first; the press makes the invitation for the team's id and its row is listed");
 });
 
 await leg("tib4", async () => {
@@ -552,6 +577,79 @@ await leg("tib7", async () => {
   } finally { await b.sh.done(); }
 });
 
+/* ONE PAGE SHAPE (the owner's ruling of 2026-12-01 14:00, first-hour finding 26): a team with no catalog shows the page a team with one shows,
+   its roster empty and the invitation field in it, not a separate summary panel; the signing key's print is on neither page; the relay's
+   address and the team's id are in Settings, Teams and keys, Technical details, for support. */
+await leg("tib8", async () => {
+  const h = await bareHome();
+  const html = h.main(), text = textOf(html), out = {};
+  out.roster = /<h3 class="t">Roster<\/h3>/.test(html) && /Members/.test(text) && /Asking to join/.test(text) && /No teammate is on the roster yet\./.test(text);
+  out.invite = actsIn(html).indexOf("invite-new") >= 0;
+  out.who = /Who can read what you publish/.test(text);
+  out.noSummary = !/sec-box/.test(html) && !/teams-screen/.test(html) && !/\/ 30\)/.test(text) && !/No teammates connected yet/.test(text);
+  out.noInternals = text.indexOf("0123456789abcdef0123456789abcdef") < 0 && !/Relay: /.test(text) && !/print/i.test(text)
+    && text.indexOf("aaaa111122223333") < 0 && text.indexOf("aaaa 1111 2222 3333") < 0;
+  const ok = Object.values(out).every((v) => v === true);
+  if (!ok) process.stderr.write("tib8 " + said(out) + " text=" + text.replace(/\s+/g, " ").slice(0, 400) + NL);
+  check(ok, "tib8 a team with no catalog draws the established page: the Roster pane with Asking to join, Members (none yet) and the invitation, and Who can read what you publish; no summary panel, no relay team id and no signing key's print");
+});
+
+await leg("tib9", async () => {
+  const facts = Object.assign(tibFacts([]), { team: Object.assign(tibFacts([]).team, { catalogs: ["cat1"],
+    roster: [{ id: "k-1111222233334444", key: "ab".repeat(32), name: "Ada Harbour", admitted: true, kind: "desk", door: "invitation" }] }) });
+  const team = Object.assign(teamNamed(TIB_TEAM, ["cat1"]), { projects: [{ id: "cat1", dir: "C:\\Projects\\Lantern", name: "Lantern" }] });
+  const h = await homeTeam([lib("Lantern")], [team], { api: { desks: async () => JSON.parse(JSON.stringify(facts)) } });
+  h.P.S.teamDir = "C:\\Projects\\Lantern";
+  await h.P.desksLoad("C:\\Projects\\Lantern"); await wait();
+  const html = h.main(), text = textOf(html), out = {};
+  out.page = /Who can read what you publish/.test(text) && /Ada Harbour/.test(text);
+  out.noPrint = text.indexOf("aaaa 1111 2222 3333") < 0 && text.indexOf("aaaa111122223333") < 0;
+  /* The control: the facts did carry the print. */
+  out.control = facts.team.leadPrint === "aaaa111122223333";
+  const ok = Object.values(out).every((v) => v === true);
+  if (!ok) process.stderr.write("tib9 " + said(out) + " text=" + text.replace(/\s+/g, " ").slice(0, 400) + NL);
+  check(ok, "tib9 a team with a catalog shows no signing key's print on its page (the facts carry it)");
+});
+
+await leg("tib10", async () => {
+  const two = [teamNamed(TIB_TEAM), Object.assign(teamNamed("t-fedcba9876543210"), { name: "Refunds", relay: { url: "https://relay.etiuda.test/relay/v1", rt: "fe".repeat(16) } })];
+  const copied = [];
+  const home = loadPage({ uiLang: "en", api: { teams: async () => ({ teams: two }), projects: async () => ({ root: "C:\\Projects", projects: [] }),
+    followState: async () => ({ follow: null }), copy: async (s) => { copied.push(s); return { copied: true }; } } });
+  const P = home.page;
+  Object.assign(P.S, { screen: "settings", sx: { sec: "teams", q: "" }, teams: two, host: { tour: { offered: true } } });
+  const html = P.settingsPageHtml(), text = textOf(html), out = {};
+  const at = html.indexOf("data-tech"), groups = html.split('class="sx-group"').length - 1;
+  out.group = at >= 0 && /Technical details/.test(text) && html.lastIndexOf('class="sx-group"') < at && groups >= 2;
+  out.rows = text.indexOf("0123456789abcdef0123456789abcdef") >= 0 && text.indexOf("fe".repeat(16)) >= 0 && text.split("https://relay.etiuda.test/relay/v1").length - 1 === 2
+    && /Relay address/.test(text) && /Team id/.test(text) && /Refunds/.test(text);
+  await P.ACTS["tech-copy"]({ classList: { add() {}, remove() {} }, getAttribute: () => null });
+  const c = copied[0] || "";
+  out.copy = copied.length === 1 && c.indexOf("0123456789abcdef0123456789abcdef") >= 0 && c.indexOf("fe".repeat(16)) >= 0 && /Relay address: https:\/\/relay\.etiuda\.test/.test(c) && /Refunds/.test(c);
+  const ok = Object.values(out).every((v) => v === true);
+  if (!ok) process.stderr.write("tib10 " + said(out) + " copied=" + said(copied).slice(0, 300) + " text=" + text.replace(/\s+/g, " ").slice(-500) + NL);
+  check(ok, "tib10 Settings, Teams and keys ends in Technical details: each team this Studio leads with its relay address and team id, and Copy for support puts every team's block on the clipboard as text");
+});
+
+/* NO KEY COLUMN (the owner's ruling of 2026-11-30 15:33): neither Members nor Asking to join draws a desk's key, for a team with a catalog. */
+await leg("tib11", async () => {
+  const KEY = "cd".repeat(32), ASK = "9b12e0040c71b2e4";
+  const base = tibFacts([]);
+  const facts = Object.assign(base, { requests: [{ id: "k-" + ASK, name: "Ola", asked: "2026-10-04T09:20:00.000Z", state: "ready", kind: "desk", door: "invitation" }],
+    team: Object.assign(base.team, { catalogs: ["cat1"], roster: [{ id: "k-1111222233334444", key: KEY, name: "Ada Harbour", admitted: true, kind: "desk", door: "invitation" }] }) });
+  const team = Object.assign(teamNamed(TIB_TEAM, ["cat1"]), { projects: [{ id: "cat1", dir: "C:\\catalogs\\Lantern", name: "Lantern" }] });
+  const h = await homeTeam([lib("Lantern")], [team], { api: { desks: async () => JSON.parse(JSON.stringify(facts)) } });
+  h.P.S.teamDir = "C:\\catalogs\\Lantern";
+  await h.P.desksLoad("C:\\catalogs\\Lantern"); await wait();
+  const html = h.main(), out = {};
+  const tables = html.match(/<table class="desks">[\s\S]*?<\/table>/g) || [];
+  out.both = tables.length === 2 && /Ada Harbour/.test(tables[1]) && /Ola/.test(tables[0]);
+  out.noKey = tables.every((x) => !/class="ksig"|kcell|<th>Key<\/th>/.test(x) && x.indexOf("cdcd cdcd") < 0 && x.indexOf("9b12 e004") < 0);
+  const ok = Object.values(out).every((v) => v === true);
+  if (!ok) process.stderr.write("tib11 " + said(out) + " tables=" + said(tables).slice(0, 400) + NL);
+  check(ok, "tib11 the Members and Asking to join tables draw no Key column and no desk's key");
+});
+
 /* Each plant is the line carrying its mark, replaced in a scratch copy; the copy's own run of the one leg must go red (tests/plant-copy.mjs). */
 const PLANTS = [
   /* RE-AIMED 2026-11-26: ton-own lifted the reading of "no catalog" (own = false) in startRelayTeam, a line the retirement of its project branch took away. Was: ton1 red on
@@ -567,6 +665,8 @@ const PLANTS = [
      Was: ton10 red on the card's closing line, "      + \"</div>\");". */
   { mark: "ton-overview", leg: "ton10", rel: "ui/app.js", line: "      const make = \"\";" },
   /* An invitation belongs to the team: the deciding line of each side, changed alone. */
+  /* No three: a count of teams put back in studio:team-new is red. */
+  { mark: "nc-shell-teams", leg: "ton16", rel: "shell/main.js", line: "    const R = await refusal(), K = await teamStore(), Rl = await relayLib(), S = await signLib(), at = await teamsAt(), key = await keyFileNow(); if (K.relayTeams(at).length >= 3) throw R.refuse(\"three\");" },
   { mark: "tib-place-shape", leg: "tib1", rel: "shell/main.js", line: "  if (true) return null;" },
   { mark: "tib-desks-folder", leg: "tib1", rel: "shell/main.js", line: "  const facts = await withKept(await thread.call(\"teamFacts\", tp.folder, withHere({ key: await keyFileNow(), invites: await inviteBook()," },
   { mark: "tib-confine-make", leg: "tib7", rel: "shell/main.js", line: "  const P = await placeFor(dir);" },
@@ -576,8 +676,16 @@ const PLANTS = [
   { mark: "tib-desks-at", leg: "tib6", rel: "src/studio.mjs", line: "    passphrase: opts.passphrase });" },
   { mark: "tib-place-dir", leg: "tib3", rel: "ui/app.js", line: "      return ps[0] ? ps[0].dir : \"\";" },
   { mark: "tib-bare", leg: "tib3", rel: "ui/app.js", line: "  const teamBare = () => false;" },
-  { mark: "tib-bare-page", leg: "tib3", rel: "ui/app.js", line: "        ? '<div class=\"teams-screen\">' + teamSummaryHtml(curTeam) + teamReceivesHtml(curTeam) + \"</div>\"" },
-  { mark: "tib-bare-body", leg: "tib3", rel: "ui/app.js", line: "    if (false) {" },
+  /* RE-AIMED 2026-12-01 (one page shape): tib-bare-page lifted the bare page's invitations (tib3, "teamSummaryHtml(curTeam) + teamReceivesHtml(curTeam)");
+     it now takes the roster off the bare team's page (tib8). tib-bare-body turned the bare body's early return off ("if (false) {"); it now draws the
+     bare team as a team with a catalog, its catalog-bound presses with it (tib3's noCatalogBound). */
+  { mark: "tib-bare-page", leg: "tib8", rel: "ui/app.js", line: "        ? teamReceivesHtml(curTeam)" },
+  { mark: "tib-bare-body", leg: "tib3", rel: "ui/app.js", line: "    const asBare = false;" },
+  { mark: "tib-no-print", leg: "tib9", rel: "ui/app.js", line: "      + (t && t.leadPrint ? kv(T(\"Signing key\"), keyHtml(\"studio\", t.leadPrint)) : \"\")" },
+  { mark: "tech-row", leg: "tib10", rel: "ui/app.js", line: "      return sxRow(\"tech-\" + i, \"sync\", teamName(t), \"\", \"\", \"\");" },
+  { mark: "key-col-asks", leg: "tib11", rel: "ui/app.js", line: "      + \"</td><td>\" + keyHtml(\"desk\", String(r.id || \"\").replace(/^k-/, \"\")) + \"</td><td>\"" },
+  { mark: "key-col-members", leg: "tib11", rel: "ui/app.js", line: "            + \"</td><td class=\\\"kcell\\\">\" + keyHtml(\"desk\", r.key) + \"</td><td>\"" },
+  { mark: "tech-copy", leg: "tib10", rel: "ui/app.js", line: "      const r = API && API.copy ? await API.copy(\"\") : null;" },
 ];
 if (!ONLY) {
   const { copyPlants } = await import("./plant-copy.mjs");

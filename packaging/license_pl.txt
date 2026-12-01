@@ -37,11 +37,11 @@ identyfikatory, klucze publiczne urządzeń zespołu, to, który plik zastępuje
 który, rozmiar każdego pliku zaokrąglony w górę i czas jego wysłania oraz
 adres IP i czas każdego połączenia, a z tego także, jak często które
 urządzenie zapisuje. Z podpisanej przepustki, która wraz z licencją otwiera
-zespołowi przekaźnik, poznaje tylko klucz publiczny lidera, datę wystawienia
-przepustki i jej koniec oraz to, czy licencja jest opłacona; nie ma w niej
-nazwy, adresu e-mail ani danych płatności. Pliki są przechowywane w Unii
-Europejskiej, a po drodze mogą, nadal zapieczętowane, przejść przez sieć
-Cloudflare poza nią. Kiedy i po co programy łączą się z nami, opisuje
+zespołowi przekaźnik, poznaje tylko klucz publiczny lidera zespołu, datę
+wystawienia przepustki i jej koniec oraz to, czy licencja jest opłacona; nie
+ma w niej nazwy, adresu e-mail ani danych płatności. Pliki są przechowywane
+w Unii Europejskiej, a po drodze mogą, nadal zapieczętowane, przejść przez
+sieć Cloudflare poza nią. Kiedy i po co programy łączą się z nami, opisuje
 polityka prywatności na etiuda.dev.
 
 Przeniesienie. Licencja zostaje przy osobie, na którą została wystawiona, i

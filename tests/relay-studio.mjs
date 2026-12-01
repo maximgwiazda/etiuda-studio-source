@@ -5271,8 +5271,10 @@ LEGS.r2pub = async () => {
 
     /* condition E1: the landing line shows whenever this publish's sync ended without the relay holding the edition */
     const { loadPage } = await import("./page-stand-in.mjs");
-    const failLineEn = "The relay could not be reached just now. The edition is written, and Studio sends it at its next look, within a few minutes; nothing more needs doing.";
-    const failLinePl = "Nie udało się teraz połączyć z przekaźnikiem. Wydanie jest zapisane, a Studio wyśle je przy następnym sprawdzeniu, w ciągu kilku minut; nic więcej nie trzeba robić.";
+    // MOVED (wording): const failLineEn = "The relay could not be reached just now. The edition is written, and Studio sends it at its next look, within a few minutes; nothing more needs doing.";
+    const failLineEn = "The relay could not be reached just now. The edition is written, and Studio sends it at its next look, within a few minutes.";
+    // MOVED (wording): const failLinePl = "Nie udało się teraz połączyć z przekaźnikiem. Wydanie jest zapisane, a Studio wyśle je przy następnym sprawdzeniu, w ciągu kilku minut; nic więcej nie trzeba robić.";
+    const failLinePl = "Nie udało się teraz połączyć z przekaźnikiem. Wydanie jest zapisane, a Studio wyśle je przy następnym sprawdzeniu, w ciągu kilku minut.";
     const pageLineOf = (r, lang) => {
       try {
         const home = loadPage({ api: {}, uiLang: lang });
@@ -7117,10 +7119,14 @@ LEGS.g2s24 = async () => {
 };
 
 /* The next deploy's two refusals, as relay/team.cjs answers them (status 403, JSON {error, said}). The pin's lab relay has neither. */
-const REVOKED_EN = "The relay no longer accepts the key that signed this team's relay licence, so Studio is fetching a new licence from the licence service. This normally takes minutes, at most an hour, and nothing needs doing here. Until then the team keeps working with the catalog it has, but nothing new reaches it through the relay, and Studio cannot publish through it.";
-const REVOKED_PL = "Przekaźnik nie przyjmuje już klucza, którym podpisano licencję przekaźnika dla tego zespołu, więc Studio pobiera nową licencję z usługi licencji. Zwykle trwa to kilka minut, najwyżej godzinę, i nic nie trzeba robić. Do tego czasu zespół działa na katalogu, który ma, ale nic nowego nie dociera do niego przez przekaźnik, a Studio nie może przez niego publikować.";
-const REVOKED_FETCH_EN = "The relay no longer accepts the key that signed this team's relay licence, so Studio is fetching a new licence from the licence service. This normally takes minutes, at most an hour, and nothing needs doing here. Until then the team keeps working with the catalog it has, but nothing new reaches it through the relay, and Studio cannot publish through it.";
-const REVOKED_FETCH_PL = "Przekaźnik nie przyjmuje już klucza, którym podpisano licencję przekaźnika dla tego zespołu, więc Studio pobiera nową licencję z usługi licencji. Zwykle trwa to kilka minut, najwyżej godzinę, i nic nie trzeba robić. Do tego czasu zespół działa na katalogu, który ma, ale nic nowego nie dociera do niego przez przekaźnik, a Studio nie może przez niego publikować.";
+// MOVED (wording): const REVOKED_EN = "The relay no longer accepts the key that signed this team's relay licence, so Studio is fetching a new licence from the licence service. This normally takes minutes, at most an hour, and nothing needs doing here. Until then the team keeps working with the catalog it has, but nothing new reaches it through the relay, and Studio cannot publish through it.";
+const REVOKED_EN = "The relay no longer accepts the key that signed this team's relay licence, so Studio is fetching a new licence from the licence service. This normally takes minutes, at most an hour. Until then the team keeps working with the catalog it has, but nothing new reaches it through the relay, and Studio cannot publish through it.";
+// MOVED (wording): const REVOKED_PL = "Przekaźnik nie przyjmuje już klucza, którym podpisano licencję przekaźnika dla tego zespołu, więc Studio pobiera nową licencję z usługi licencji. Zwykle trwa to kilka minut, najwyżej godzinę, i nic nie trzeba robić. Do tego czasu zespół działa na katalogu, który ma, ale nic nowego nie dociera do niego przez przekaźnik, a Studio nie może przez niego publikować.";
+const REVOKED_PL = "Przekaźnik nie przyjmuje już klucza, którym podpisano licencję przekaźnika dla tego zespołu, więc Studio pobiera nową licencję z usługi licencji. Zwykle trwa to kilka minut, najwyżej godzinę. Do tego czasu zespół działa na katalogu, który ma, ale nic nowego nie dociera do niego przez przekaźnik, a Studio nie może przez niego publikować.";
+// MOVED (wording): const REVOKED_FETCH_EN = "The relay no longer accepts the key that signed this team's relay licence, so Studio is fetching a new licence from the licence service. This normally takes minutes, at most an hour, and nothing needs doing here. Until then the team keeps working with the catalog it has, but nothing new reaches it through the relay, and Studio cannot publish through it.";
+const REVOKED_FETCH_EN = "The relay no longer accepts the key that signed this team's relay licence, so Studio is fetching a new licence from the licence service. This normally takes minutes, at most an hour. Until then the team keeps working with the catalog it has, but nothing new reaches it through the relay, and Studio cannot publish through it.";
+// MOVED (wording): const REVOKED_FETCH_PL = "Przekaźnik nie przyjmuje już klucza, którym podpisano licencję przekaźnika dla tego zespołu, więc Studio pobiera nową licencję z usługi licencji. Zwykle trwa to kilka minut, najwyżej godzinę, i nic nie trzeba robić. Do tego czasu zespół działa na katalogu, który ma, ale nic nowego nie dociera do niego przez przekaźnik, a Studio nie może przez niego publikować.";
+const REVOKED_FETCH_PL = "Przekaźnik nie przyjmuje już klucza, którym podpisano licencję przekaźnika dla tego zespołu, więc Studio pobiera nową licencję z usługi licencji. Zwykle trwa to kilka minut, najwyżej godzinę. Do tego czasu zespół działa na katalogu, który ma, ale nic nowego nie dociera do niego przez przekaźnik, a Studio nie może przez niego publikować.";
 const REVOKED_NONE_EN = "The relay no longer accepts the key that signed this team's relay licence, and Studio could not get a new licence for it yet. Check now, under Menu, then Settings, then Licence, tries again; if it still finds none, write to us through etiuda.dev. Until then the team keeps working with the catalog it has, but nothing new reaches it through the relay, and Studio cannot publish through it.";
 const REVOKED_NONE_PL = "Przekaźnik nie przyjmuje już klucza, którym podpisano licencję przekaźnika dla tego zespołu, a Studio nie zdołało jeszcze pobrać dla niego nowej licencji. Przycisk Sprawdź teraz (menu, Ustawienia, Licencja) próbuje ponownie; jeśli i wtedy jej nie znajdzie, prosimy o wiadomość przez etiuda.dev. Do tego czasu zespół działa na katalogu, który ma, ale nic nowego nie dociera do niego przez przekaźnik, a Studio nie może przez niego publikować.";
 const revokedEnc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -9893,19 +9899,25 @@ LEGS.s932key = async () => {
 const RS932 = {
   "team-size": {
     en: "The relay did not take the latest sync: this team's space there is full, at most 4096 files. Nothing on this computer is lost, and the team keeps the catalog it has. Write to us through etiuda.dev.",
-    pl: "Przekaźnik nie przyjął ostatniej synchronizacji: miejsce tego zespołu jest pełne, mieści najwyżej 4096 plików. Na tym komputerze nic nie przepadło, a zespół pracuje dalej z katalogiem, który ma. Prosimy o wiadomość przez etiuda.dev.",
+    // MOVED (wording): pl: "Przekaźnik nie przyjął ostatniej synchronizacji: miejsce tego zespołu jest pełne, mieści najwyżej 4096 plików. Na tym komputerze nic nie przepadło, a zespół pracuje dalej z katalogiem, który ma. Prosimy o wiadomość przez etiuda.dev.",
+    pl: "Przekaźnik nie przyjął ostatniej synchronizacji: miejsce tego zespołu jest pełne, mieści najwyżej 4096 plików. Na tym komputerze nic nie zostało utracone, a zespół pracuje dalej z katalogiem, który ma. Prosimy o wiadomość przez etiuda.dev.",
   },
   "out-of-step": {
-    en: "The relay did not take this computer's latest upload, because it arrived out of step with the team. Nothing on this computer is lost, and Studio sends it again at its next look; nothing needs doing.",
-    pl: "Przekaźnik nie przyjął ostatniej wysyłki z tego komputera, bo nie zgadzała się z bieżącym stanem zespołu. Na tym komputerze nic nie przepadło, a Studio wyśle ją ponownie przy następnym sprawdzeniu; nic nie trzeba robić.",
+    // MOVED (wording): en: "The relay did not take this computer's latest upload, because it arrived out of step with the team. Nothing on this computer is lost, and Studio sends it again at its next look; nothing needs doing.",
+    en: "The relay did not take this computer's latest upload, because it arrived out of step with the team. Nothing on this computer is lost, and Studio sends it again at its next look.",
+    // MOVED (wording): pl: "Przekaźnik nie przyjął ostatniej wysyłki z tego komputera, bo nie zgadzała się z bieżącym stanem zespołu. Na tym komputerze nic nie przepadło, a Studio wyśle ją ponownie przy następnym sprawdzeniu; nic nie trzeba robić.",
+    pl: "Przekaźnik nie przyjął ostatniej wysyłki z tego komputera, bo nie zgadzała się z bieżącym stanem zespołu. Na tym komputerze nic nie zostało utracone, a Studio wyśle ją ponownie przy następnym sprawdzeniu.",
   },
   "out-of-step-3": {
     en: "The relay has refused this computer's uploads three times in a row as out of step with the team. Nothing on this computer is lost, but the relay's copy does not yet have this computer's latest. A newer version of Studio may set this right: look on etiuda.dev, and if it continues after that, write to us there.",
-    pl: "Przekaźnik już trzy razy z rzędu odrzucił wysyłki z tego komputera, bo nie zgadzały się z bieżącym stanem zespołu. Na tym komputerze nic nie przepadło, ale kopia na przekaźniku nie ma jeszcze najnowszych zmian z tego komputera. Pomóc może nowsza wersja Studia: warto zajrzeć na etiuda.dev, a jeśli i z nią to się powtarza, prosimy o wiadomość przez tę stronę.",
+    // MOVED (wording): pl: "Przekaźnik już trzy razy z rzędu odrzucił wysyłki z tego komputera, bo nie zgadzały się z bieżącym stanem zespołu. Na tym komputerze nic nie przepadło, ale kopia na przekaźniku nie ma jeszcze najnowszych zmian z tego komputera. Pomóc może nowsza wersja Studia: warto zajrzeć na etiuda.dev, a jeśli i z nią to się powtarza, prosimy o wiadomość przez tę stronę.",
+    pl: "Przekaźnik już trzy razy z rzędu odrzucił wysyłki z tego komputera, bo nie zgadzały się z bieżącym stanem zespołu. Na tym komputerze nic nie zostało utracone, ale kopia na przekaźniku nie ma jeszcze najnowszych zmian z tego komputera. Pomóc może nowsza wersja Studia: warto zajrzeć na etiuda.dev, a jeśli i z nią to się powtarza, prosimy o wiadomość przez tę stronę.",
   },
   rate: {
-    en: "The relay is taking fewer uploads for a moment, as there were many in a short time. Nothing is lost, and Studio sends again shortly by itself; nothing needs doing.",
-    pl: "Przekaźnik chwilowo przyjmuje mniej wysyłek, bo w krótkim czasie było ich wiele. Nic nie przepadło, a Studio wkrótce samo wyśle je ponownie; nic nie trzeba robić.",
+    // MOVED (wording): en: "The relay is taking fewer uploads for a moment, as there were many in a short time. Nothing is lost, and Studio sends again shortly by itself; nothing needs doing.",
+    en: "The relay is taking fewer uploads for a moment, as there were many in a short time. Nothing is lost, and Studio sends again shortly by itself.",
+    // MOVED (wording): pl: "Przekaźnik chwilowo przyjmuje mniej wysyłek, bo w krótkim czasie było ich wiele. Nic nie przepadło, a Studio wkrótce samo wyśle je ponownie; nic nie trzeba robić.",
+    pl: "Przekaźnik chwilowo przyjmuje mniej wysyłek, bo w krótkim czasie było ich wiele. Nic nie zostało utracone, a Studio wkrótce samo wyśle je ponownie.",
   },
 };
 
@@ -10010,12 +10022,16 @@ LEGS.rs932 = async () => {
 /* Board 932 (6): an unknown refusal or a refusal with no error string, EN and PL. */
 const RS932_UNKNOWN = {
   withoutError: {
-    en: "The relay did not take the latest sync and gave no reason. Nothing on this computer is lost, and Studio tries again at its next look; nothing needs doing now. If it lasts, write to us through etiuda.dev with the relay's answer: {STATUS}.",
-    pl: "Przekaźnik nie przyjął ostatniej synchronizacji i nie podał powodu. Na tym komputerze nic nie przepadło, a Studio spróbuje ponownie przy następnym sprawdzeniu; teraz nic nie trzeba robić. Jeśli to się utrzymuje, prosimy o wiadomość przez etiuda.dev z odpowiedzią przekaźnika: {STATUS}.",
+    // MOVED (wording): en: "The relay did not take the latest sync and gave no reason. Nothing on this computer is lost, and Studio tries again at its next look; nothing needs doing now. If it lasts, write to us through etiuda.dev with the relay's answer: {STATUS}.",
+    en: "The relay did not take the latest sync and gave no reason. Nothing on this computer is lost, and Studio tries again at its next look. If it lasts, write to us through etiuda.dev with the relay's answer: {STATUS}.",
+    // MOVED (wording): pl: "Przekaźnik nie przyjął ostatniej synchronizacji i nie podał powodu. Na tym komputerze nic nie przepadło, a Studio spróbuje ponownie przy następnym sprawdzeniu; teraz nic nie trzeba robić. Jeśli to się utrzymuje, prosimy o wiadomość przez etiuda.dev z odpowiedzią przekaźnika: {STATUS}.",
+    pl: "Przekaźnik nie przyjął ostatniej synchronizacji i nie podał powodu. Na tym komputerze nic nie zostało utracone, a Studio spróbuje ponownie przy następnym sprawdzeniu. Jeśli to się utrzymuje, prosimy o wiadomość przez etiuda.dev z odpowiedzią przekaźnika: {STATUS}.",
   },
   withError: {
-    en: "The relay did not take the latest sync and gave no reason Studio recognises. Nothing on this computer is lost, and Studio tries again at its next look; nothing needs doing now. If it lasts, write to us through etiuda.dev with the relay's answer: {STATUS} {ERROR}.",
-    pl: "Przekaźnik nie przyjął ostatniej synchronizacji i nie podał powodu, który Studio rozpoznaje. Na tym komputerze nic nie przepadło, a Studio spróbuje ponownie przy następnym sprawdzeniu; teraz nic nie trzeba robić. Jeśli to się utrzymuje, prosimy o wiadomość przez etiuda.dev z odpowiedzią przekaźnika: {STATUS} {ERROR}.",
+    // MOVED (wording): en: "The relay did not take the latest sync and gave no reason Studio recognises. Nothing on this computer is lost, and Studio tries again at its next look; nothing needs doing now. If it lasts, write to us through etiuda.dev with the relay's answer: {STATUS} {ERROR}.",
+    en: "The relay did not take the latest sync and gave no reason Studio recognises. Nothing on this computer is lost, and Studio tries again at its next look. If it lasts, write to us through etiuda.dev with the relay's answer: {STATUS} {ERROR}.",
+    // MOVED (wording): pl: "Przekaźnik nie przyjął ostatniej synchronizacji i nie podał powodu, który Studio rozpoznaje. Na tym komputerze nic nie przepadło, a Studio spróbuje ponownie przy następnym sprawdzeniu; teraz nic nie trzeba robić. Jeśli to się utrzymuje, prosimy o wiadomość przez etiuda.dev z odpowiedzią przekaźnika: {STATUS} {ERROR}.",
+    pl: "Przekaźnik nie przyjął ostatniej synchronizacji i nie podał powodu, który Studio rozpoznaje. Na tym komputerze nic nie zostało utracone, a Studio spróbuje ponownie przy następnym sprawdzeniu. Jeśli to się utrzymuje, prosimy o wiadomość przez etiuda.dev z odpowiedzią przekaźnika: {STATUS} {ERROR}.",
   },
 };
 
@@ -10433,7 +10449,8 @@ LEGS.b984a = async () => {
      says the handover's own ending, as it does after the press of Hand over. */
   const { loadPage } = await import("./page-stand-in.mjs");
   const enc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const ENDED = { en: "The team is handed to the new signing key. The team follows it on its own, with nothing to do; the old key stays set aside on this computer." };
+  // MOVED (wording): const ENDED = { en: "The team is handed to the new signing key. The team follows it on its own, with nothing to do; the old key stays set aside on this computer." };
+  const ENDED = { en: "The team is handed to the new signing key, and follows it on its own; the old key stays set aside on this computer." };
   const said = {};
   for (const lang of ["en", "pl"]) {
     try {
@@ -10517,7 +10534,8 @@ LEGS.b984d = async () => {
   const teamDoc = (await heldTeam(recA.folder, { key: R.keyAt })).team;
   const { loadPage } = await import("./page-stand-in.mjs");
   const enc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const ENDED = "The team is handed to the new signing key. The team follows it on its own, with nothing to do; the old key stays set aside on this computer.";
+  // MOVED (wording): const ENDED = "The team is handed to the new signing key. The team follows it on its own, with nothing to do; the old key stays set aside on this computer.";
+  const ENDED = "The team is handed to the new signing key, and follows it on its own; the old key stays set aside on this computer.";
   let pageSays = false;
   try {
     const home = loadPage({ api: { desks: async () => JSON.parse(JSON.stringify(desksAfter || {})) }, uiLang: "en" }), P = home.page;

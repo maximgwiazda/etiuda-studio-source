@@ -609,11 +609,11 @@ function acceptanceRecord(o) {
 function leadNotesOf(given, langs) {
   if (given == null) return null;
   if (typeof given !== "object" || Array.isArray(given))
-    throw new Error("the lead's notes are a table of text by language code");
+    throw new Error("the team leader's notes are a table of text by language code");
   const declared = (langs || []).map(l => l.code);
   Object.keys(given).forEach(code => {
     if (typeof given[code] === "string" && given[code].trim() && declared.indexOf(code) < 0)
-      throw new Error("the lead's note names " + JSON.stringify(code)
+      throw new Error("the team leader's note names " + JSON.stringify(code)
         + ", a language this catalog does not declare");
   });
   const out = {};

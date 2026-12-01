@@ -44,7 +44,7 @@ import { HEAD_NAME, headOf, headGone, editionsLed } from "./relay.mjs";
 import { RING_KIND, RING_FORMAT, readRingFile, ringPath, addToRing, entryFor } from "./ring.mjs";
 import { listJoins, refuseJoin, admitWaiting, inviteSightings, closeRequest, seatAsked } from "./join.mjs";
 import { endInvite, invitesOf, liveInvitesOf, relayInvitesOf, markRelayInvite, markRemoved, clearKeyPending, teamsFile, folderHere, placeFor, askedOf, noteFirstSeen, noticesOf, noteTried, clearTried,
-  MAX_TEAMS, MAX_TEAMMATES, REFUSAL_TEAMMATES_LIMIT, REFUSAL_TEAMS_LIMIT, REFUSAL_TEAMS_UNREADABLE, studioTeammates, keptTeam, teamHeldBy, endTeam } from "./team-store.mjs";
+  REFUSAL_TEAMS_UNREADABLE, studioTeammates, keptTeam, teamHeldBy, endTeam } from "./team-store.mjs";
 import { hintOf, readSeat, checkSeat } from "./desk-seat.mjs";
 import { removedHeld, deskSnapshot } from "./removed.mjs";
 import { FLAGS_FILE, validateDeskFlags, deskAllowedForFlags, readFlagStore, settledSetOf, unsettledDeskFlags, aggregateWaitingFlags,
@@ -2530,6 +2530,41 @@ async function exportCatalogFile(dir, to, o) {
   return { file: at, bytes: Buffer.byteLength(made.text), base: made.base };
 }
 
+/** THE WAY OUT IN ONE CHOICE (the door's "Save the drafts as files…"): every catalog of the Library at `root`, each in a folder of its own
+ *  inside `into`, the one folder the person chose, holding the catalog as it stands (exportCatalogFile: the draft, published or not,
+ *  unsigned, which Open a catalog file takes back in as that same catalog, its id kept) and its cards as the importer's sheets
+ *  (exportCards). A name already standing in `into` is never written over: the catalog's folder takes the next free " 2", " 3". One
+ *  catalog that cannot be written does not stop the rest; the answer counts both and carries the first refusal. Nothing in a project
+ *  is touched. Was (the door's press in the page): the newest published edition of each catalog and its cards, two save dialogs for
+ *  each catalog, and nothing at all of a catalog never published but its cards. */
+async function saveDrafts(root, into, o) {
+  const at = path.resolve(String(into || ""));
+  if (!String(into || "")) throw new Error("no folder was chosen for the drafts; nothing was written");
+  const listed = listProjects(root, o);
+  const used = new Set();
+  let saved = 0, failed = 0, said = null;
+  const folders = [];
+  for (const p of (listed && listed.projects) || []) {
+    if (!p || !p.dir || p.unreadable) continue;
+    const stem = Engine.fileStem()(String(p.fileName || "").replace(/\.ec$/i, "") || String(p.name || "")) || "catalog";
+    let name = stem;
+    for (let n = 2; used.has(name.toLowerCase()) || fs.existsSync(path.join(at, name)); n++) name = stem + " " + n; /* plant:sd-unique */
+    used.add(name.toLowerCase());
+    const out = path.join(at, name);
+    try {
+      fs.mkdirSync(out, { recursive: true });
+      await exportCatalogFile(p.dir, path.join(out, name + ".ec"), o); /* plant:sd-draft */
+      await exportCards(p.dir, null, out);
+      saved++;
+      folders.push(name);
+    } catch (e) {
+      failed++;
+      if (!said) said = (e && e.said) || { frame: String((e && e.message) || e), vars: {} };
+    }
+  }
+  return { folder: at, saved, failed, said, folders };
+}
+
 /* ---- a whole edition taken back into the draft (the outside review of 2026-10-21, its item 1) ----
  *
  * THE ROLLBACK GOES FORWARD. An export hands a desk an earlier file, which a desk that already holds a later rev
@@ -4465,13 +4500,6 @@ async function setTeamSealed(dir, sealed, o) {
   if (!on && base && Array.isArray(base.catalogs) && base.catalogs.length > 1) { /* plant:td-plain-two */
     throw refuse("Publishing cannot be set to Plain for a team with more than one catalog. Nothing was changed.");
   }
-  if (!base && on) {
-    const tf = opts.teamsFile || (opts.userData ? teamsFile(opts.userData) : "");
-    if (tf) {
-      const tm = studioTeammates(tf, opts);
-      if (tm.ok && tm.teamsCount >= MAX_TEAMS) throw refuse(REFUSAL_TEAMS_LIMIT);
-    }
-  }
   if (!base && on && !/^t-[0-9a-f]{16}$/.test(String(opts.teamId || "")))
     throw new Error("a new team is named by the id its key was kept under, and none was given; nothing was written");
   const team = base ? withSealed(base, on, id) : on
@@ -4522,11 +4550,6 @@ async function startRelayTeam(dir, o) {
   const opts = o || {};
   const key = readKeyFile(opts.key);
   if (!key) throw refuse("A team file is signed with this Studio's signing key, and Settings shows there is none yet.");
-  const tf = opts.teamsFile || (opts.userData ? teamsFile(opts.userData) : "");
-  if (tf) {
-    const tm = studioTeammates(tf, opts);
-    if (tm.ok && tm.teamsCount >= MAX_TEAMS) throw refuse(REFUSAL_TEAMS_LIMIT);
-  }
   if (!/^t-[0-9a-f]{16}$/.test(String(opts.teamId || "")))
     throw new Error("a new team is named by the id its key was kept under, and none was given; nothing was written");
   const mirror = path.resolve(String(opts.mirror || ""));
@@ -4824,7 +4847,7 @@ async function handoverTeam(dir, o) {
   const newOpen = unlockKey(newRead, opts.passphrase);
 
   const heldOld = await heldTeam(folder, { key: opts.oldKey });
-  if (!heldOld.team) throw new Error("old lead does not hold team at " + folder + (heldOld.reason ? ": " + heldOld.reason : ""));
+  if (!heldOld.team) throw new Error("old team leader does not hold team at " + folder + (heldOld.reason ? ": " + heldOld.reason : ""));
 
   const newLead = { keyId: newOpen.keyId, public: newOpen.public };
   const oldBox = openLeadBox(oldRead, oldOpen);
@@ -6052,12 +6075,7 @@ async function inviteTarget(dir, keyFile, o) {
   const tf = o && (o.teamsFile || (o.userData ? teamsFile(o.userData) : ""));
   if (tf) {
     const tm = studioTeammates(tf, o);
-    if (!tm.ok && tm.unreadable) {
-      throw refuse(REFUSAL_TEAMS_UNREADABLE);
-    }
-    if (tm.count >= MAX_TEAMMATES) {
-      throw refuse(REFUSAL_TEAMMATES_LIMIT);
-    }
+    if (!tm.ok && tm.unreadable) throw refuse(REFUSAL_TEAMS_UNREADABLE); /* plant:nc-invite-target */
   }
   const h = await heldAtProject(dir, keyFile, o);
   if (!h.team) throw refuse("There is no team here led from this Studio, so nobody can be invited.");
@@ -6085,7 +6103,7 @@ const noTeamToGive = () => refuse("There is no team here led from this Studio, s
  *  and the registry lines the value goes under. A template the pin carries in any other shape refuses whole. */
 function policyFilled(lead) {
   const t = Engine.policyTemplate(), value = { LeadKey: String(lead || "") };
-  if (!/^[0-9a-f]{64}$/.test(value.LeadKey)) throw new Error("the team's lead key is not 64 lowercase hex");
+  if (!/^[0-9a-f]{64}$/.test(value.LeadKey)) throw new Error("the team leader's key is not 64 lowercase hex");
   const policies = t.admx.match(/<policy\b[\s\S]*?<\/policy>/g) || [], box = {}, lines = [];
   for (const name of POLICY_VALUES) {
     const hits = policies.map((p) => ({ p: attrsOf(p.match(/<policy\b[^>]*>/)[0]),
@@ -6234,32 +6252,9 @@ async function watchAdmit(folder, keyFile, secret, o) {
   const teamKey = teamKeyFor(h.team, keyFile, secret, "", opts.teamKeys);
   if (!teamKey) return Object.assign(none, { team, needRecovery: true });
   const askedFn = (desk) => (typeof opts.asked === "function" ? opts.asked(desk) : (opts.asked && typeof opts.asked === "object" && opts.asked[desk] ? opts.asked[desk] : (typeof opts.teamsFile === "string" && opts.teamsFile ? askedOf(opts.teamsFile, h.team.id, desk) : null)));
-  let canAdmit = null;
-  if (tf) {
-    const tm = studioTeammates(tf, opts);
-    let runningCount = tm.count;
-    const runningRoster = new Set(tm.rosterDesks);
-    const runningInvites = new Set(tm.openInvites);
-    canAdmit = (deskId, doc) => {
-      if (runningRoster.has(deskId)) return true;
-      const invId = doc && doc.invite && typeof doc.invite.id === "string" ? doc.invite.id : null;
-      const hasOpenInvite = invId && runningInvites.has(invId);
-      if (hasOpenInvite) {
-        if (runningCount <= MAX_TEAMMATES) {
-          runningInvites.delete(invId);
-          runningRoster.add(deskId);
-          return true;
-        }
-        return REFUSAL_TEAMMATES_LIMIT;
-      }
-      if (runningCount < MAX_TEAMMATES) {
-        runningCount++;
-        runningRoster.add(deskId);
-        return true;
-      }
-      return REFUSAL_TEAMMATES_LIMIT;
-    };
-  }
+  /* NO PLACE IS COUNTED HERE: a team is as large as the seats its licence holds, and a desk whose person finds no seat free is told so by
+     its own sign-in (the licence service's "full"), never held back by a count of this Studio's (src/team-store.mjs). */
+  const canAdmit = null; /* plant:nc-watch */
   /* A KNOWN PERSON'S DESK, NOBODY ACTING (board 980, the person's own sign-in; A4 at a relay team's standing door, as A3 was on a folder team
      before its removal): a desk asking to join with no invitation whose seat certificate stands for this Studio's licence and names a person a
      roster desk's certificate names now, or one the lead admitted by code, is let in as automatic joining would let it in. A person
@@ -6948,7 +6943,7 @@ export { listProjects, openProject, newProject, discardUntouched, saveCard, setP
          sheetPlan, sheetLand,
          cardHistory, restoreText, diffCardEditions,
          upgradePlan, upgradeLand, saveFacts, saveVariables,
-         archiveTimeline, diffEditions, exportEdition, exportCatalogFile, restoreEdition, renameProject, changeFileName,
+         archiveTimeline, diffEditions, exportEdition, exportCatalogFile, saveDrafts, restoreEdition, renameProject, changeFileName,
          addLang, moveLang, removeLang, setCommentLang, langState, langUses,
          builtLangs, agreementText, MIN_ENGINE,
          auditEdition, exportAuditPack,

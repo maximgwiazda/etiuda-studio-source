@@ -3207,8 +3207,10 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 @media (min-width:1900px) and (max-width:2169.98px){ body[data-discs="6"] .cols.team-cols{grid-template-columns:minmax(0,1fr)} }
 #main .team-cols table.desks .ksig,#main .team-cols table.desks .ksig .mono,#main .team-cols table.desks th{white-space:normal}
 #main .team-cols table.desks td .btn{margin:2px 0}
-/* The key cell of Members never breaks, whatever the width; the headings and the other words still wrap between words. */
-#main .team-cols table.desks td.kcell,#main .team-cols table.desks td.kcell .ksig,#main .team-cols table.desks td.kcell .ksig .mono{white-space:nowrap}
+/* A list of members or of desks asking scrolls inside its own box past about two thirds of the window, its head kept in sight, so the
+   rest of the Team page never sits a long list below it (no fixed number caps a team). */
+#main .desks-list{max-height:max(320px,66vh);overflow:auto}
+#main .desks-list table.desks th{position:sticky;top:0;z-index:1;background:var(--panel)}
 /* THE SMALL QUESTIONS ARE THE DESK'S BUBBLE (app.js coverBubble): the scrim dims nothing and takes no press, #dlg wears the
    pinned .bub, and inside it the desk's ask type (its .bub-ask) and its buttons on the fill (its .tour-actions). */
 .scrim.bubbled{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none;padding:0}

@@ -20,7 +20,7 @@
 import crypto from "node:crypto";
 import * as Engine from "./engine.mjs";
 import { refuse } from "./refusal.mjs";
-import { teamsFile, studioTeammates, MAX_TEAMMATES, REFUSAL_TEAMMATES_LIMIT, REFUSAL_TEAMS_UNREADABLE } from "./team-store.mjs";
+import { teamsFile, studioTeammates, REFUSAL_TEAMS_UNREADABLE } from "./team-store.mjs";
 import { hintOf } from "./desk-seat.mjs";
 
 const INVITE_PREFIX = "etiuda-join:";
@@ -66,8 +66,7 @@ function makeInvite(target, name, secret, now, posix, relay) {
   const tf = t.teamsFile || (t.userData ? teamsFile(t.userData) : "");
   if (tf) {
     const tm = studioTeammates(tf, { now });
-    if (!tm.ok && tm.unreadable) throw refuse(REFUSAL_TEAMS_UNREADABLE);
-    if (tm.count >= MAX_TEAMMATES) throw refuse(REFUSAL_TEAMMATES_LIMIT);
+    if (!tm.ok && tm.unreadable) throw refuse(REFUSAL_TEAMS_UNREADABLE); /* plant:nc-invite-make */
   }
   const I = Engine.inviteRules();
   const lead = t.lead || {};

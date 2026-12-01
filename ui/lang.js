@@ -148,7 +148,7 @@
     "Replies found: {N}": "Znalezione odpowiedzi: {N}",
     "Replies found: {N} ({LANGS})": "Znalezione odpowiedzi: {N} ({LANGS})",
     "Next: where it lands": "Dalej: gdzie trafia",
-    "Studio found one reply only, as the text has no blank line or heading to split on. If it holds several, a blank line between them splits it.": "Studio znalazło tylko jedną odpowiedź, bo w tekście nie ma pustej linii ani nagłówka. Jeśli to kilka odpowiedzi, wystarczy oddzielić je pustą linią.",
+    "Studio found one reply only, as the text has no blank line or heading to split on. If it holds several, a blank line between them splits it.": "Studio znalazło tylko jedną odpowiedź, bo w tekście nie ma pustej linii ani nagłówka. Jeśli to kilka odpowiedzi, można oddzielić je pustą linią.",
     "Which language are these replies in?": "W jakim języku są te odpowiedzi?",
     "Publish": "Publikuj",
     "Theme": "Motyw",
@@ -350,10 +350,10 @@
     "The folder already held rev {N} of this catalog, newer than this project's, so this edition went out above it.":
       "W folderze była już wersja {N} tego katalogu, nowsza niż w tym projekcie, więc to wydanie wyszło z wyższym numerem.",
     "Edition {EDITION}.": "Wydanie {EDITION}.",
-    "The edition is published. The team will have it shortly, and nothing more needs doing.": "Wydanie jest opublikowane. Zespół dostanie je wkrótce i nic więcej nie trzeba robić.",
+    "The edition is published. The team will have it shortly.": "Wydanie jest opublikowane. Zespół dostanie je wkrótce.",
     /* Claudette's words, 2026-10-27 */
-    "The relay could not be reached just now. The edition is written, and Studio sends it at its next look, within a few minutes; nothing more needs doing.":
-      "Nie udało się teraz połączyć z przekaźnikiem. Wydanie jest zapisane, a Studio wyśle je przy następnym sprawdzeniu, w ciągu kilku minut; nic więcej nie trzeba robić.",
+    "The relay could not be reached just now. The edition is written, and Studio sends it at its next look, within a few minutes.":
+      "Nie udało się teraz połączyć z przekaźnikiem. Wydanie jest zapisane, a Studio wyśle je przy następnym sprawdzeniu, w ciągu kilku minut.",
     "Open the archive": "Otwórz archiwum",
 
     /* ---- CLAUDETTE'S SECOND PASS, 2026-09-18 -------------------------------------------------
@@ -425,8 +425,8 @@
        customer's content. */
     "Where it was read": "Gdzie to odczytano",
     "Here, on this computer.": "Tutaj, na tym komputerze.",
-    "Nothing was sent anywhere, and nothing needed to be.":
-      "Nic nigdzie nie zostało wysłane i nie było takiej potrzeby.",
+    "Nothing was sent anywhere.":
+      "Nic nigdzie nie zostało wysłane.",
     "The headings, and what each becomes": "Nagłówki i pola, do których trafiają",
     "Each position, and what it becomes": "Pozycje w cyklu i pola, do których trafiają",
     "A spreadsheet with a heading row. Studio read the headings and matched each one to a field of its own.":
@@ -616,8 +616,8 @@
     "Note": "Notatka",
     "More than one column is headed {NAME}, and only the last of them was read. Once each has a name of its own in the file, a second import reads them all.":
       "Więcej niż jedna kolumna ma nagłówek {NAME}, a wczytano tylko ostatnią z nich. Gdy każda dostanie w pliku własną nazwę, ponowny import wczyta je wszystkie.",
-    "The column {NAME} stays out of the import, as Studio could not tell which field it belongs to. If it holds catalog content, the screen \"What is in this file\" offers a field for it on its row. If not, nothing needs doing.":
-      "Kolumna {NAME} zostaje pominięta, bo Studio nie rozpoznało, do którego pola należy. Jeśli jest w niej treść katalogu, na ekranie \"Co jest w tym pliku\", w wierszu tej kolumny, można wybrać dla niej pole. Jeśli nie, nic nie trzeba robić.",
+    "The column {NAME} stays out of the import, as Studio could not tell which field it belongs to. If it holds catalog content, the screen \"What is in this file\" offers a field for it on its row.":
+      "Kolumna {NAME} zostaje pominięta, bo Studio nie rozpoznało, do którego pola należy. Jeśli jest w niej treść katalogu, na ekranie \"Co jest w tym pliku\", w wierszu tej kolumny, można wybrać dla niej pole.",
     "the column {NAME} is headed {CODE} and reads as {READS}; the header was kept, so either the heading or the content is wrong and only a person can say which":
       "nagłówek kolumny {NAME} wskazuje język {CODE}, ale tekst w niej odczytano jako {READS};"
       + " nagłówek zostaje, więc błędny jest albo on, albo treść, i rozstrzygnąć może tylko"
@@ -625,26 +625,26 @@
     "rows with no {CODE} text in {NAME}: {MISSING} of {TOTAL}; the engine refuses a card with no text in a language the catalog declares, so those cards will fail the checks until they are filled or {CODE} is dropped":
       "wiersze bez tekstu w języku {CODE} w kolumnie {NAME}: {MISSING} z {TOTAL}; Etiuda nie przyjmuje karty bez tekstu w języku, który katalog deklaruje, więc te karty nie przejdą kontroli, dopóki nie zostaną uzupełnione albo język {CODE} nie zostanie usunięty z katalogu",
     /* Boards 779 and 780: import wizard notes (Claudette, section W-import). Reworded for boards 784 and 785. */
-    "The column {COLUMN} went under \"{FIELD}\" because of the headings beside it; its text alone could not confirm that. If the language is right, nothing needs doing. If not, the screen \"What is in this file\" offers the right one on this column's row, or \"Do not import\".":
-      "Kolumna {COLUMN} trafiła do pola \"{FIELD}\" na podstawie sąsiednich nagłówków, choć po samym tekście nie da się tego potwierdzić. Jeśli język się zgadza, nic nie trzeba robić. Jeśli nie, na ekranie \"Co jest w tym pliku\", w wierszu tej kolumny, można wybrać właściwy język albo \"Nie importuj\".",
+    "The column {COLUMN} went under \"{FIELD}\" because of the headings beside it; its text alone could not confirm that. If the language is wrong, the screen \"What is in this file\" offers the right one on this column's row, or \"Do not import\".":
+      "Kolumna {COLUMN} trafiła do pola \"{FIELD}\" na podstawie sąsiednich nagłówków, choć po samym tekście nie da się tego potwierdzić. Jeśli język się nie zgadza, na ekranie \"Co jest w tym pliku\", w wierszu tej kolumny, można wybrać właściwy język albo \"Nie importuj\".",
     "The columns {COLUMNS} went under the same field, \"{FIELD}\", which holds only one; for now, {FIRST} is the one read. On the screen \"What is in this file\", each can be given a field of its own on its row, or left out with \"Do not import\".":
       "Kolumny {COLUMNS} trafiły do tego samego pola, \"{FIELD}\", a jedno pole mieści tylko jedną kolumnę; na razie wczytywana jest kolumna {FIRST}. Na ekranie \"Co jest w tym pliku\", w wierszu każdej z nich, można wybrać osobne pole albo \"Nie importuj\".",
     /* Board 783: cycling file notes (Claudette, section W-import). Rewritten for board 784. */
     "The file's one column repeats the same pattern, so each repeat became one row of a table, {ROWS} in all. The pattern is very clear.":
       "W jedynej kolumnie pliku powtarza się ten sam wzór, więc każde powtórzenie stało się osobnym wierszem tabeli. W sumie: {ROWS}. Wzór jest bardzo wyraźny.",
     "The file's one column repeats the same pattern, so each repeat became one row of a table, {ROWS} in all. The pattern is clear, if looser in places, so it is worth a glance to see that each row holds what belongs together.":
-      "W jedynej kolumnie pliku powtarza się ten sam wzór, więc każde powtórzenie stało się osobnym wierszem tabeli. W sumie: {ROWS}. Wzór jest wyraźny, choć miejscami luźniejszy, więc warto rzucić okiem, czy w każdym wierszu jest to, co do siebie należy.",
+      "W jedynej kolumnie pliku powtarza się ten sam wzór, więc każde powtórzenie stało się osobnym wierszem tabeli. W sumie: {ROWS}. Wzór jest wyraźny, choć miejscami luźniejszy, więc warto sprawdzić, czy w każdym wierszu jest to, co do siebie należy.",
     "The file's one column repeats the same pattern, so each repeat became one row of a table, {ROWS} in all. The pattern is a subtle one, so it is worth checking carefully that each row holds what belongs together. A sheet with a heading over each column is read as it stands.":
       "W jedynej kolumnie pliku powtarza się ten sam wzór, więc każde powtórzenie stało się osobnym wierszem tabeli. W sumie: {ROWS}. Wzór jest dość subtelny, więc warto uważnie sprawdzić, czy w każdym wierszu jest to, co do siebie należy. Arkusz, w którym każda kolumna ma nagłówek, Studio odczyta wprost.",
     /* Boards 784 and 785: seven older import wizard notes (Claudette, section W-import). */
     "The file has commas in it, but not the same number on every line, so Studio read it as one column rather than as a table. Nothing after a comma was lost.":
-      "W pliku są przecinki, ale nie w każdej linijce jest ich tyle samo, więc Studio odczytało go jako jedną kolumnę, a nie jako tabelę. Nic, co stało po przecinku, nie przepadło.",
+      "W pliku są przecinki, ale nie w każdej linii jest ich tyle samo, więc Studio odczytało go jako jedną kolumnę, a nie jako tabelę. Nic, co stało po przecinku, nie zostało utracone.",
     "The file's rows all have the same number of fields, but the first row gives no name to a column that holds content, so Studio read the file as one column rather than as a table. Nothing in it was lost. Once every column that holds content has a name in the first row, Studio reads the file as a table.":
-      "Wiersze pliku mają po tyle samo pól, ale w pierwszym z nich brakuje nazwy nad kolumną, w której jest treść, więc Studio odczytało plik jako jedną kolumnę, a nie jako tabelę. Nic z pliku nie przepadło. Gdy każda kolumna z treścią będzie miała nazwę w pierwszym wierszu, Studio odczyta plik jako tabelę.",
+      "Wiersze pliku mają po tyle samo pól, ale w pierwszym z nich brakuje nazwy nad kolumną, w której jest treść, więc Studio odczytało plik jako jedną kolumnę, a nie jako tabelę. Nic z pliku nie zostało utracone. Gdy każda kolumna z treścią będzie miała nazwę w pierwszym wierszu, Studio odczyta plik jako tabelę.",
     "Some rows have more fields than the heading row, and fields with no heading were not imported: {FIELDS} left out, from {ROWS}.":
       "Część wierszy ma więcej pól niż wiersz nagłówków, a pól bez nagłówka nie zaimportowano. Dotyczy to: {ROWS}. Pominięto: {FIELDS}.",
     "Some fields sit under a heading with no name, so they were not imported: {FIELDS}. A name added in the file, and a second import, brings them in.":
-      "Nad częścią pól w wierszu nagłówków nie ma nazwy, więc tych pól nie zaimportowano. Pominięto: {FIELDS}. Wystarczy dopisać nazwę w pliku i zaimportować go ponownie.",
+      "Nad częścią pól w wierszu nagłówków nie ma nazwy, więc tych pól nie zaimportowano. Pominięto: {FIELDS}. Należy dopisać nazwę w pliku i zaimportować go ponownie.",
     "Some names appear more than once in the heading row, and of the columns sharing a name only the last was read: {NAMES} repeated, {FIELDS} left out.":
       "Niektóre nazwy powtarzają się w wierszu nagłówków, a spośród kolumn o tej samej nazwie wczytano tylko ostatnią. Dotyczy to: {NAMES}. Pominięto: {FIELDS}.",
     "The last repeat is shorter than the others, as in an export that ends where its content ends, so the last row's missing fields were left empty.":
@@ -757,8 +757,8 @@
       "kolumny przypisane do pola {F}{LANGPART}: {N}. Należy wskazać jedną w tabeli przypisań",
     "labels renamed by categories.csv beside the file: {N}. {LIST}{MORE}":
       "etykiety zmienione przez plik categories.csv obok pliku: {N}. {LIST}{MORE}",
-    "category keys declared in categories.csv that no row uses, so no category was made for them: {N} ({LIST}). An empty category is the first thing a customer sees go wrong":
-      "klucze kategorii zadeklarowane w categories.csv, których nie używa żaden wiersz, więc nie powstała dla nich kategoria: {N} ({LIST}). Pusta kategoria to pierwszy błąd, który widzi klient",
+    "category keys declared in categories.csv that no row uses, so no category was made for them: {N} ({LIST}). A customer sees an empty category at once":
+      "klucze kategorii zadeklarowane w categories.csv, których nie używa żaden wiersz, więc nie powstała dla nich kategoria: {N} ({LIST}). Pustą kategorię klient widzi od razu",
     "intent clauses declared in intents.csv that no row names: {N} ({LIST}{MORE})":
       "frazy intencji zadeklarowane w intents.csv, których nie wskazuje żaden wiersz: {N} ({LIST}{MORE})",
     "cards with search keywords: {K} of {C}. Keywords in all: {W}; found nowhere in the card's own title, body, note or category label: {O}. Only those add anything: every other keyword repeats a word the card already says, and the card is found without it. The keywords found only there are content, and content belongs in the card's text.":
@@ -801,7 +801,7 @@
       "proponowane treści złożone z fragmentów, z których każdy jest w pliku, ale nie w jednym kawałku, więc łączą tekst z różnych miejsc: {N}. Wynik liczy taką treść jako wymyśloną i należy się im przyjrzeć",
     "two category keys slug to one id; {KEY} was given {ID} so that {TAKEN} stays with the first":
       "dwa klucze kategorii dają ten sam identyfikator; {KEY} dostał {ID}, żeby {TAKEN} został przy pierwszym",
-    "cards are filed under the category key {KEY}, which categories.csv does not declare; the shelf was minted and labelled with the key itself, so it will read as {KEY} on the pill until somebody names it":
+    "cards are filed under the category key {KEY}, which categories.csv does not declare; the category was created and named after the key itself, so it will read as {KEY} on the pill until somebody names it":
       "karty są przypisane do klucza kategorii {KEY}, którego categories.csv nie deklaruje; kategorię utworzono z samym kluczem jako nazwą, więc na przycisku będzie widać {KEY}, dopóki ktoś jej nie nazwie",
     "row {ROW} claims the id {TAKEN}, which is taken; it was given {ID} so the file still loads, but two rows asking for one identity is a merge somebody has to make":
       "wiersz {ROW} ma identyfikator {TAKEN}, który jest już zajęty; dostał {ID}, żeby plik dało się wczytać, ale dwa wiersze o jednej tożsamości ktoś musi połączyć",
@@ -913,7 +913,7 @@
     "facts: {N} line(s) over 100 chars - the panel is white-space:pre and will scroll sideways":
       "szybkie fakty: wiersze dłuższe niż 100 znaków: {N}; panel przewinie się w bok",
     "same title as card {N} in this category, so at the desk the two are hard to tell apart; one needs a title of its own, or the two can become one card":
-      "ten sam tytuł ma karta {N} z tej kategorii, więc na stanowisku trudno je od siebie odróżnić; wystarczy zmienić tytuł jednej z nich albo połączyć obie w jedną kartę",
+      "ten sam tytuł ma karta {N} z tej kategorii, więc na stanowisku trudno je od siebie odróżnić; można zmienić tytuł jednej z nich albo połączyć obie w jedną kartę",
     "Polish body puts a bare \"{WORDS}\" in front of {INTENT}. The clause is in the instrumental, so the preposition is the {Z} token, which alternates z and ze by what follows it":
       "treść polska ma samo \"{WORDS}\" przed {INTENT}. Intencja stoi w narzędniku, więc przyimkiem jest token {Z}, który sam wybiera z albo ze według tego, co następuje",
     /* Waiting for the pin move past the desk's Words half (row 817); Claude alpha's ruling of 2026-11-08. */
@@ -983,7 +983,7 @@
       "żadna kolumna nie wskazuje kategorii, więc wszystkie karty trafią do jednej kategorii",
     "this file is blocks of text with blank lines between them, of different lengths, so each block was read as one cell and no pattern was looked for; nothing in a block was dropped":
       "ten plik to bloki tekstu różnej długości rozdzielone pustymi wierszami, więc każdy blok"
-      + " wczytano jako jedną komórkę i nie szukano wzoru; z żadnego bloku nic nie przepadło",
+      + " wczytano jako jedną komórkę i nie szukano wzoru; z żadnego bloku nic nie zostało utracone",
     "this file is one column with no repeating pattern in it, so it was read as one column: {CELLS}":
       "ten plik to jedna kolumna bez powtarzającego się wzoru, więc wczytano go jako jedną"
       + " kolumnę: {CELLS}",
@@ -1030,10 +1030,10 @@
     "All cards": "Wszystkie karty",
     "Another program holds {F} open, so nothing was written and the file stays as it was. Once it is closed there, export again.":
       "Plik {F} jest otwarty w innym programie, więc nic nie zapisano, a plik pozostał bez zmian."
-      + " Po zamknięciu go tam wystarczy wyeksportować ponownie.",
+      + " Po zamknięciu go tam można wyeksportować ponownie.",
     "This computer may not write in that folder, so nothing was written. Pick another, such as Documents, and export again.":
       "Ten komputer nie może zapisywać w tym folderze, więc nic nie zapisano."
-      + " Wystarczy wybrać inny, na przykład Dokumenty, i wyeksportować ponownie.",
+      + " Można wybrać inny folder, na przykład Dokumenty, i wyeksportować ponownie.",
     /* A label beside a column, capitalised because the English beside it is. */
     "From": "Od",
     "Counting period": "Okres liczenia",
@@ -1362,7 +1362,7 @@
     "How one person keeps the wording the whole team sends, in about two minutes.":
       "Jak jedna osoba dba o treść, którą wysyła cały zespół. Około dwóch minut.",
     "A catalog is a folder": "Katalog to folder",
-    "Etiuda Studio runs on this computer. A catalog is one folder on disk holding its draft, every edition you have published, and the details that travel with it. Copy the folder and you have copied the catalog. <b>What travels, and how</b>: on the Etiuda relay, everything travels sealed under the team's key, so the relay carries it without being able to read it and only the team opens it; in a shared folder, editions travel however that folder is shared, over the organisation's own network or a sync service it chose. Beyond that, Studio connects to etiuda.dev for its licence and, about once an hour, to see whether a newer version is out, which an administrator can switch off; it never downloads or installs anything by itself. Where an AI service is set, a job the lead starts sends to that service alone, and only once the lead has seen what goes. What the lead sends to it may include customers' own words, where the lead chose them; etiuda.dev never receives them in a form it can read.":
+    "Etiuda Studio runs on this computer. A catalog is one folder on disk holding its draft, every edition you have published, and the details that travel with it. Copy the folder and you have copied the catalog. <b>What travels, and how</b>: on the Etiuda relay, everything travels sealed under the team's key, so the relay carries it without being able to read it and only the team opens it; in a shared folder, editions travel however that folder is shared, over the organisation's own network or a sync service it chose. Beyond that, Studio connects to etiuda.dev for its licence and, about once an hour, to see whether a newer version is out, which an administrator can switch off; it never downloads or installs anything by itself. Where an AI service is set, a job the team leader starts sends to that service alone, and only once the team leader has seen what goes. What the team leader sends to it may include customers' own words, where the team leader chose them; etiuda.dev never receives them in a form it can read.":
       "Etiuda Studio działa na tym komputerze. Katalog to jeden folder na dysku: jest w nim szkic, każde opublikowane wydanie i szczegóły, które wędrują razem z nim. Skopiowanie folderu to skopiowanie katalogu. <b>Co wędruje i jak</b>: przez przekaźnik Etiudy wszystko jedzie zapieczętowane kluczem zespołu, więc przekaźnik to przenosi, ale nie może tego przeczytać, a otwiera to tylko zespół; we wspólnym folderze wydania wędrują tak, jak ten folder jest udostępniany: przez własną sieć organizacji albo wybraną przez nią usługę synchronizacji. Poza tym Studio łączy się z etiuda.dev w sprawie licencji oraz mniej więcej co godzinę, by sprawdzić, czy jest nowsza wersja, co administrator może wyłączyć; niczego samo nie pobiera ani nie instaluje. Jeśli ustawiono usługę AI, zadanie rozpoczęte przez lidera zespołu wysyła tekst tylko do niej i dopiero wtedy, gdy lider zespołu zobaczy, co zostanie wysłane. Wysyłany tam tekst może zawierać słowa klientów, jeśli wybrał je lider zespołu; do etiuda.dev nigdy nie trafiają one w postaci możliwej do odczytania.",
     "Every computer on the team is a teammate. Here you invite teammates and remove one that should no longer be on the team. An invitation, a link on the relay or a code to paste for a shared folder, works once: the teammate that takes it comes in by itself, and a request that arrives without one waits here for your answer.":
       "Każdy komputer w zespole to członek zespołu. Tutaj zaprasza się członków i wyłącza z zespołu tych, którzy nie powinni już w nim być. Zaproszenie, czyli odnośnik w przypadku przekaźnika albo kod do wklejenia w przypadku wspólnego folderu, działa jeden raz: członek zespołu, który z niego skorzysta, dołącza sam, a prośba bez zaproszenia czeka tutaj na odpowiedź.",
@@ -1371,7 +1371,7 @@
     "Point this at a spreadsheet or an export and Studio reads it here, on this computer. It shows you what it made of every column and lets you correct the guesses before anything is kept. Into an empty catalog the rows go straight in; once it has cards, they land in <b>Proposals</b>, not in the catalog, so an import you dislike is discarded rather than undone.<br><br>In the Library, <b>Bring in your replies</b> turns any file into a new catalog, a whole catalog file included.":
       "Wystarczy wskazać arkusz albo eksport, a Studio odczyta go tutaj, na tym komputerze. Pokaże, co rozpoznało w każdej kolumnie, i pozwoli poprawić to przed zapisaniem czegokolwiek. Do pustego katalogu wiersze trafiają od razu; gdy katalog ma już karty, trafiają do <b>Propozycji</b>, a nie do katalogu, więc nieudany import wystarczy odrzucić, bez cofania.<br><br>W Bibliotece przycisk <b>Importuj odpowiedzi</b> tworzy z każdego pliku nowy katalog, również z całego pliku katalogu.",
     "Every card, in every language": "Każda karta w każdym języku",
-    "One row a card. A language gets a column, and the column says whether that card has text in it yet, not what the text is. <b>empty</b> is a card waiting for its translation, which is a state and not a fault: the catalog publishes as it stands and a desk set to that language shows the first language instead of a hole.<br><br>Add or remove a language under <b>Catalog details</b> in the list at the left, and a column appears here.":
+    "One row a card. A language gets a column, and the column says whether that card has text in it yet, not what the text is. <b>empty</b> is a card waiting for its translation, which is a state and not a fault: the catalog publishes as it stands and a desk set to that language shows the first language instead of a gap.<br><br>Add or remove a language under <b>Catalog details</b> in the list at the left, and a column appears here.":
       "Jeden wiersz to jedna karta, a każdy język ma swoją kolumnę. Kolumna mówi, czy karta ma już tekst w tym języku, a nie, jak ten tekst brzmi. <b>brak</b> oznacza kartę, która czeka na tekst w tym języku: to stan, a nie błąd. Katalog można opublikować w obecnej postaci, a stanowisko ustawione na ten język pokaże w tym miejscu język główny zamiast pustego miejsca.<br><br>Języki dodaje się i usuwa w <b>Szczegółach katalogu</b> na liście po lewej, a każdy nowy język dostaje tu własną kolumnę.",
     "Writing a card": "Pisanie karty",
     "Click a row and it opens here. What you type is kept as you type it, in the catalog's draft, so there is nothing to save; the desks see it once you publish.<br><br>A word in braces like <span class='mono'>{AGENT}</span> is filled in at the desk that uses the card, so one card serves everybody. The chip under the text says which ones this card uses.":
@@ -1708,7 +1708,7 @@
     "Code": "Kod",
     "A code, as en and pl are, and what the language is called in itself.":
       "Kod, na przykład en albo pl, i nazwa języka w tym języku.",
-    "Every card must carry this one. A card with no text in another language shows this one on the desk instead of a hole.":
+    "Every card must carry this one. A card with no text in another language shows this one on the desk instead of a gap.":
       "Każda karta musi mieć tekst w tym języku. Kartę bez tekstu w innym języku stanowisko"
       + " pokazuje w tym języku, zamiast zostawiać puste miejsce.",
     /* THE ENGINE'S OWN REFUSAL, SAID IN OUR WORDS RATHER THAN QUOTED. The pinned reader pushes
@@ -1852,7 +1852,7 @@
     "The team file in {FOLDER} is not the team this Studio leads, so the catalog was not taken off it. Nothing was changed.": "Plik zespołu w folderze {FOLDER} nie należy do zespołu, który prowadzi to Studio, więc nie odłączono od niego katalogu. Nic nie zmieniono.",
     "A move or a handover of this team is under way, so no catalog can be taken off it until that ends. Nothing was changed.": "Trwa przeniesienie lub przekazanie tego zespołu, więc dopóki się nie zakończy, nie można odłączyć od niego żadnego katalogu. Nic nie zmieniono.",
     "The relay licence for this team has ended, so no catalog can be taken off it until the licence is renewed. Nothing was changed.": "Licencja na przekaźnik dla tego zespołu wygasła, więc dopóki nie zostanie odnowiona, nie można odłączyć od niego żadnego katalogu. Nic nie zmieniono.",
-    "The relay no longer accepts this team's relay licence, so no catalog can be taken off it until Studio has a new one. Studio is fetching it, and nothing needs doing. Nothing was changed.": "Przekaźnik nie przyjmuje już licencji na przekaźnik dla tego zespołu, więc dopóki Studio nie otrzyma nowej, nie można odłączyć od niego żadnego katalogu. Studio już ją pobiera i nic nie trzeba robić. Nic nie zmieniono.",
+    "The relay no longer accepts this team's relay licence, so no catalog can be taken off it until Studio has a new one. Studio is fetching it. Nothing was changed.": "Przekaźnik nie przyjmuje już licencji na przekaźnik dla tego zespołu, więc dopóki Studio nie otrzyma nowej, nie można odłączyć od niego żadnego katalogu. Studio już ją pobiera. Nic nie zmieniono.",
     "The relay no longer accepts this team's relay licence, so no catalog can be taken off it until Studio has a new one. Nothing was changed.": "Przekaźnik nie przyjmuje już licencji na przekaźnik dla tego zespołu, więc dopóki Studio nie otrzyma nowej, nie można odłączyć od niego żadnego katalogu. Nic nie zmieniono.",
     "This Studio does not lead that team as a sealed one, so no catalog was taken off it. Nothing was changed.": "To Studio nie prowadzi tego zespołu jako zapieczętowanego, więc nie odłączono od niego żadnego katalogu. Nic nie zmieniono.",
     "This catalog is on no team, so there is no team to take it off. Nothing was changed.": "Ten katalog nie należy do żadnego zespołu, więc nie ma go od czego odłączyć. Nic nie zmieniono.",
@@ -1862,7 +1862,7 @@
     "The catalog is off its old team, and that team's place has not yet taken the change, so for now it is on no team. Finish the move completes it.": "Katalog jest już odłączony od dawnego zespołu, ale miejsce tego zespołu nie przyjęło jeszcze zmiany, więc na razie nie należy do żadnego zespołu. Przenoszenie można dokończyć przyciskiem Dokończ przenoszenie.",
     "Publishing cannot be set to Plain for a team with more than one catalog. Nothing was changed.": "W zespole z więcej niż jednym katalogiem Publikowania nie można ustawić na Jawne. Nic nie zmieniono.",
     "The name could not be written, and the folder could not be put back either: the catalog now lies in {NOW}, and was in {WAS}. Nothing is lost. Open it where it lies, or move the folder back by hand.":
-      "Nie udało się zapisać nazwy, a folderu nie udało się też przywrócić: katalog leży teraz w folderze {NOW}, a był w {WAS}. Nic nie zginęło; można otworzyć go tam, gdzie leży, albo przenieść folder z powrotem ręcznie.",
+      "Nie udało się zapisać nazwy, a folderu nie udało się też przywrócić: katalog leży teraz w folderze {NOW}, a był w {WAS}. Nic nie zostało utracone; można otworzyć go w obecnym miejscu albo przenieść folder z powrotem ręcznie.",
     "The name could not be recorded, and the file could not be put back either: the catalog file now lies in {FOLDER} as {NOW}, and its record still says {WAS}. Choosing {NOW} under Change file name repairs the record, and until then a publish is refused.":
       "Nie udało się zapisać nazwy, a pliku nie udało się też przywrócić: plik katalogu leży teraz w folderze {FOLDER} jako {NOW}, a jego zapis nadal podaje {WAS}. Wybranie nazwy {NOW} w ustawieniu Zmień nazwę pliku naprawia zapis, a do tego czasu publikowanie jest odrzucane.",
     "{FOLDER} already holds a file named {FILE}, so the catalog keeps {NAME}. Any name not yet in that folder will do.":
@@ -1949,26 +1949,26 @@
        languages; placeholders for the copywriter. */
     "Could not reach {P}, perhaps because the drive or share it is on is not connected. Once it is, try again.":
       "Nie udało się dotrzeć do {P}: być może dysk lub udział, na którym się znajduje, nie jest"
-      + " podłączony. Po podłączeniu wystarczy spróbować ponownie.",
+      + " podłączony. Po podłączeniu można spróbować ponownie.",
     "Could not write to {P}, perhaps because it is read-only or another program has it open. Once it is free, try again.":
       "Nie udało się zapisać {P}: być może jest tylko do odczytu albo otwarty w innym programie."
-      + " Gdy będzie wolny, wystarczy spróbować ponownie.",
+      + " Gdy będzie wolny, można spróbować ponownie.",
     "Could not write to {P}, because the drive it is on is full. Once there is room on it, try again.":
       "Nie udało się zapisać {P}, bo dysk, na którym się znajduje, jest pełny. Po zwolnieniu"
-      + " miejsca wystarczy spróbować ponownie.",
+      + " miejsca można spróbować ponownie.",
     /* The copywriter's words. Another copy of Studio saving the same catalog (src/studio.mjs unlessStale). */
     "Another copy of Studio is saving this catalog at the same moment, in {DIR}, so this change is not written yet. Nothing is lost: it stays here and is written with the next change, or on leaving this catalog.":
-      "Inna kopia Studia zapisuje w tej chwili ten katalog w {DIR}, więc ta zmiana nie jest jeszcze zapisana. Nic nie przepada: zostaje tutaj i zostanie zapisana przy następnej zmianie albo po opuszczeniu tego katalogu.",
+      "Inna kopia Studia zapisuje w tej chwili ten katalog w {DIR}, więc ta zmiana nie jest jeszcze zapisana. Nic nie zostanie utracone: zostaje tutaj i zostanie zapisana przy następnej zmianie albo po opuszczeniu tego katalogu.",
     /* The copywriter's words. A lock folder left by a copy of Studio that stopped, which cannot be removed (src/studio.mjs unlessStale). */
     "Studio could not remove the folder {LOCK}, left behind by a copy of Studio that stopped while saving, so this change is not written yet. Nothing is lost: it stays here, and once that folder is deleted, it is written with the next change or on leaving this catalog.":
-      "Studio nie zdołało usunąć folderu {LOCK}, pozostawionego przez kopię Studia zatrzymaną w trakcie zapisywania, więc ta zmiana nie jest jeszcze zapisana. Nic nie przepada: zostaje tutaj, a po usunięciu tego folderu zostanie zapisana przy następnej zmianie albo po opuszczeniu tego katalogu.",
+      "Studio nie zdołało usunąć folderu {LOCK}, pozostawionego przez kopię Studia zatrzymaną w trakcie zapisywania, więc ta zmiana nie jest jeszcze zapisana. Nic nie zostanie utracone: zostaje tutaj, a po usunięciu tego folderu zostanie zapisana przy następnej zmianie albo po opuszczeniu tego katalogu.",
     /* The copywriter's words. One Studio holds a projects folder at a time (shell/main.js holdCheck, src/root-hold.cjs). */
     "Etiuda Studio on {COMPUTER} already has {ROOT} open, and one Studio works in a projects folder at a time, so nothing was opened from it here. Quit Studio on {COMPUTER}, or choose another projects folder, then try again.":
-      "Etiuda Studio na komputerze {COMPUTER} ma już otwarty folder {ROOT}, a w jednym folderze projektów pracuje naraz tylko jedno Studio, więc niczego z niego tu nie otwarto. Wystarczy zakończyć Studio na komputerze {COMPUTER} albo wybrać inny folder projektów i spróbować ponownie.",
+      "Etiuda Studio na komputerze {COMPUTER} ma już otwarty folder {ROOT}, a w jednym folderze projektów pracuje naraz tylko jedno Studio, więc niczego z niego tu nie otwarto. Można zakończyć Studio na komputerze {COMPUTER} albo wybrać inny folder projektów i spróbować ponownie.",
     "Another copy of Etiuda Studio on this computer already has {ROOT} open, and one Studio works in a projects folder at a time, so nothing was opened from it here. Quit that copy, or choose another projects folder, then try again.":
-      "Inna kopia Etiudy Studio na tym komputerze ma już otwarty folder {ROOT}, a w jednym folderze projektów pracuje naraz tylko jedno Studio, więc niczego z niego tu nie otwarto. Wystarczy zakończyć tamtą kopię albo wybrać inny folder projektów i spróbować ponownie.",
+      "Inna kopia Etiudy Studio na tym komputerze ma już otwarty folder {ROOT}, a w jednym folderze projektów pracuje naraz tylko jedno Studio, więc niczego z niego tu nie otwarto. Można zakończyć tamtą kopię albo wybrać inny folder projektów i spróbować ponownie.",
     "Studio cannot tell whether another copy has {ROOT} open, because it cannot read or replace {FILE}, so nothing was opened from it. Once that file is deleted, try again.":
-      "Studio nie może ustalić, czy inna kopia ma otwarty folder {ROOT}, bo nie może odczytać ani zastąpić pliku {FILE}, więc niczego z niego nie otwarto. Po usunięciu tego pliku wystarczy spróbować ponownie.",
+      "Studio nie może ustalić, czy inna kopia ma otwarty folder {ROOT}, bo nie może odczytać ani zastąpić pliku {FILE}, więc niczego z niego nie otwarto. Po usunięciu tego pliku można spróbować ponownie.",
     "{FILE} is damaged and cannot be read, so this catalog cannot open. Studio has left the file as it is; every published rev is kept whole in {ARCHIVE}.":
       "Plik {FILE} jest uszkodzony i nie da się go odczytać, więc tego katalogu nie można otworzyć. Studio zostawiło plik bez zmian; każda opublikowana wersja jest zachowana w całości w {ARCHIVE}.",
     "{FILE} is damaged and cannot be read, so this catalog cannot open. Studio has left the file as it is.":
@@ -2031,7 +2031,7 @@
     /* The import. */
     "the CSV has a header and no rows": "plik CSV ma nagłówek i ani jednego wiersza",
     "{FILE}, beside the file being imported, is empty. Once it is filled in or moved to another folder, a second import goes ahead; without it, the file being imported is read on its own.":
-      "obok importowanego pliku leży pusty plik {FILE}. Wystarczy go uzupełnić albo przenieść do innego folderu i zaimportować jeszcze raz; bez niego Studio przeczyta sam importowany plik.",
+      "obok importowanego pliku leży pusty plik {FILE}. Można go uzupełnić albo przenieść do innego folderu i zaimportować jeszcze raz; bez niego Studio przeczyta sam importowany plik.",
 
     /* THE WORKBOOK READER'S REFUSALS (board 641). A skoroszyt is a workbook and an arkusz is
        one sheet of one, which is the distinction the English makes with "workbook" and
@@ -2039,7 +2039,7 @@
        about the file, so each ends with what to do rather than with what went wrong. */
     "this file is an old .xls workbook or a password-protected one, which are both a different format from .xlsx; open it, save a copy as .xlsx without a password, and import that":
       "ten plik to stary skoroszyt .xls albo skoroszyt chroniony hasłem, a oba mają inny format"
-      + " niż .xlsx; wystarczy otworzyć go, zapisać kopię jako .xlsx bez hasła i zaimportować tę"
+      + " niż .xlsx; należy otworzyć go, zapisać kopię jako .xlsx bez hasła i zaimportować tę"
       + " kopię",
     "this file is not a workbook: a .xlsx is a zip and this does not begin like one":
       "ten plik nie jest skoroszytem: .xlsx to archiwum zip, a ten plik nie zaczyna się jak"
@@ -2058,19 +2058,19 @@
       "wpis {NAME} w tym skoroszycie jest spakowany metodą, której ten czytnik nie odczytuje"
       + " (metoda {METHOD})",
     "this workbook is password-protected; open it, save a copy without the password and import that":
-      "ten skoroszyt jest chroniony hasłem; wystarczy otworzyć go, zapisać kopię bez hasła i"
+      "ten skoroszyt jest chroniony hasłem; należy otworzyć go, zapisać kopię bez hasła i"
       + " zaimportować tę kopię",
     "this workbook declares no sheet at all": "ten skoroszyt nie deklaruje żadnego arkusza",
     "this sheet's used rectangle is {ROWS} rows by {COLUMNS} columns, {CELLS} cells, and this reader builds at most {BUDGET}; a cell far from the others makes the whole rectangle, so move that cell nearer and import again":
       "użyty prostokąt tego arkusza to {ROWS} wierszy na {COLUMNS} kolumn, {CELLS} komórek, a ten"
       + " czytnik buduje najwyżej {BUDGET}; komórka daleko od pozostałych rozciąga cały prostokąt,"
-      + " więc wystarczy przysunąć ją bliżej i zaimportować jeszcze raz",
+      + " więc należy przysunąć ją bliżej i zaimportować jeszcze raz",
     "this workbook has an unclosed {TAG}, so it was not read; save the workbook again from the spreadsheet and import that copy":
-      "ten skoroszyt ma niedomknięty znacznik {TAG}, więc nie został odczytany; wystarczy zapisać"
+      "ten skoroszyt ma niedomknięty znacznik {TAG}, więc nie został odczytany; należy zapisać"
       + " go ponownie w arkuszu kalkulacyjnym i zaimportować tę kopię",
     "this workbook has more than {BUDGET} cells in one part, which this reader does not read; split it and import the parts":
       "ten skoroszyt ma w jednej części ponad {BUDGET} komórek, czego ten czytnik nie odczytuje;"
-      + " wystarczy podzielić go i zaimportować części",
+      + " należy podzielić go i zaimportować części",
     "this JSON file is none of the exports Studio reads: a list of macros, of folders of responses, or of templates":
       "ten plik JSON nie jest żadnym z eksportów, które Studio czyta: listą makr, folderów"
       + " odpowiedzi ani szablonów",
@@ -2081,8 +2081,8 @@
     "No column holds text in the primary language, {CODE}. Choose the column that holds it, or give a column that language, in the table of headings":
       "Żadna kolumna nie zawiera tekstu w języku głównym ({CODE}). W tabeli nagłówków można"
       + " wskazać kolumnę z tym tekstem albo nadać kolumnie ten język",
-    "{ROWS} is {PAIRS}, past this rule's stated ceiling of {N}; a pile this size needs a blocking index rather than a longer wait":
-      "{ROWS} to {PAIRS}, powyżej ustalonego w tej regule limitu {N}; taka sterta potrzebuje"
+    "{ROWS} is {PAIRS}, past this rule's stated ceiling of {N}; a set this large needs a blocking index rather than a longer wait":
+      "{ROWS} to {PAIRS}, powyżej ustalonego w tej regule limitu {N}; zbiór tej wielkości wymaga"
       + " indeksu blokującego, a nie dłuższego czekania",
 
     /* The proposals. The engine becomes Etiuda: silnik is our word for it, and the person at the
@@ -2110,7 +2110,7 @@
        lines of English under a Polish heading until these pairs existed. Every number in them
        is a bare numeral rather than a counted noun, so each stands after a preposition that
        governs one form and nothing has to agree with anything. */
-    "this file is from a different catalog: it says id {THEIRS} and this catalog is {OURS}, so every row below is a card, an intent or a category coming IN. Nothing it leaves out is offered for removal and nothing about the catalog's own name or languages is offered at all":
+    "this file is from a different catalog: it says id {THEIRS} and this catalog is {OURS}, so every row below is a card, an intent or a category coming in. Nothing it leaves out is offered for removal and nothing about the catalog's own name or languages is offered at all":
       "ten plik pochodzi z innego katalogu: ma id {THEIRS}, a ten katalog to {OURS}, więc każdy wiersz poniżej to karta, intencja albo kategoria przychodząca z tego pliku. Niczego, czego w pliku nie ma, nie proponuje się do usunięcia, a nazwa i języki katalogu zostają bez zmian",
     "imported here from {FILE}, so every row below is a card or a tag coming in from that file. Nothing it leaves out is offered for removal and nothing about the catalog's own name or languages is offered at all":
       "import z pliku {FILE}, więc każdy wiersz poniżej to karta, intencja albo kategoria"
@@ -2208,7 +2208,7 @@
     /* Settings, AI service (board 992, stage 3): the copywriter's words of 2026-11-11, words-992-own-ai-2026-11-11.md in the
        office. The vendors' names are their own and stand outside the table. */
     "AI service": "Usługa AI",
-    "Studio can use an AI service of the organisation's choosing to bring in old replies, draft a card's other language, or draft a new card from a short description. Nothing is sent until the lead starts a job and presses Send, and then only to the address below.":
+    "Studio can use an AI service of the organisation's choosing to bring in old replies, draft a card's other language, or draft a new card from a short description. Nothing is sent until the team leader starts a job and presses Send, and then only to the address below.":
       "Studio może korzystać z usługi AI wybranej przez organizację, by wczytywać dawne odpowiedzi, szkicować drugi język karty albo nową kartę z krótkiego opisu. Nic nie jest wysyłane, dopóki lider zespołu nie rozpocznie zadania i nie naciśnie Wyślij, a wtedy tylko pod adres podany niżej.",
     "No service is set, so Studio sends nothing anywhere.": "Nie ustawiono żadnej usługi, więc Studio niczego nigdzie nie wysyła.",
     "Service": "Usługa",
@@ -2342,19 +2342,19 @@
     /* On a plain team, drafted by the lead engineer's seat for the copywriter (sense pass finding 4). */
     /* What Remove will do (decision 27), in the copywriter's words (words-27-remove-confirmation-2026-11-12.md). */
     "That desk is not signed in, so only it leaves the team.": "To stanowisko nie jest zalogowane, więc zespół opuści tylko ono.",
-    "This teammate holds a lead seat on the licence, so they stay on the team. Only the licence's owner can remove a lead from a team.":
-      "Ta osoba ma w licencji miejsce lidera, więc zostaje w zespole. Lidera może usunąć z zespołu tylko osoba, do której należy licencja.",
+    "This teammate holds a team leader seat on the licence, so they stay on the team. Only the licence's owner can remove a team leader from a team.":
+      "Ta osoba ma w licencji miejsce lidera zespołu, więc zostaje w zespole. Lidera zespołu może usunąć z zespołu tylko osoba, do której należy licencja.",
     "{NAME} leaves the team on all their computers in it at once. Computers leaving: {N}.": "{NAME} opuści zespół naraz na wszystkich swoich komputerach, które do niego należą. Komputery, które go opuszczą: {N}.",
     "{NAME} leaves the team on their one computer in it.": "{NAME} opuści zespół na jedynym swoim komputerze, który do niego należy.",
     "{NAME} is in none of this Studio's other teams, so your admission of them to the licence is withdrawn too, until you admit them again.": "{NAME} nie należy do żadnego innego zespołu tego Studia, więc przyjęcie tej osoby do licencji też zostanie wycofane, do czasu ponownego przyjęcia.",
     "{NAME} is still in another of this Studio's teams, so your admission of them to the licence stays.": "{NAME} należy jeszcze do innego zespołu tego Studia, więc przyjęcie tej osoby do licencji zostaje.",
-    "{NAME}'s lead seat on the licence is freed too.": "Zwolnione zostanie też miejsce lidera, które {NAME} ma w licencji.",
+    "{NAME}'s team leader seat on the licence is freed too.": "Zwolnione zostanie też miejsce lidera zespołu, które {NAME} ma w licencji.",
     /* Board 1017's B, Claude alpha's condition 2 (2026-11-22): the copywriter's words. */
     "{NAME} is taken off this team only, wherever you lead it from; their place in their other team stays. They come back to this team only by joining it again or by your admitting them.":
       "Usunięcie dotyczy tylko tego zespołu, niezależnie od komputera, z którego jest prowadzony; miejsce tej osoby w innym zespole zostaje. {NAME} wraca do tego zespołu tylko po ponownym dołączeniu albo po ponownym przyjęciu.",
     /* Hydrogen's review of 2026-11-12, finding 4 (a) and (c): the engineer's words, placeholder: Claudette. */
-    "{NAME} holds a seat through their organisation or another lead, not your admission, so the seat stays and they can still sign in. They leave this team, and return to it only if you admit them again.":
-      "{NAME} ma miejsce w licencji dzięki swojej organizacji albo innemu liderowi, a nie przyjęciu przez to Studio, więc miejsce zostaje, a logowanie nadal działa. {NAME} opuści ten zespół i wróci do niego tylko po ponownym przyjęciu.",
+    "{NAME} holds a seat through their organisation or another team leader, not your admission, so the seat stays and they can still sign in. They leave this team, and return to it only if you admit them again.":
+      "{NAME} ma miejsce w licencji dzięki swojej organizacji albo innemu liderowi zespołu, a nie przyjęciu przez to Studio, więc miejsce zostaje, a logowanie nadal działa. {NAME} opuści ten zespół i wróci do niego tylko po ponownym przyjęciu.",
     "Signed out here. The licence service could not be told yet, so new computers on this licence may still find this Studio's relay teams until Studio next reaches it.":
       "Wylogowano na tym komputerze. Usługi licencji nie udało się jeszcze powiadomić, więc nowe komputery w tej licencji mogą nadal znajdować zespoły tego Studia na przekaźniku, dopóki Studio znów się z nią nie połączy.",
     "{NAME} is no longer on the team.": "{NAME} nie jest już w zespole.",
@@ -2398,7 +2398,7 @@
       "Przez przekaźnik do zespołu dołącza się tylko z zaproszeniem. Wpuszczenie następuje samo, gdy to Studio zobaczy prośbę; prośba bez zaproszenia nigdy nie zostanie przyjęta.",
     "Invite a teammate": "Zaproś członka zespołu",
     "Studio puts the invitation on the clipboard for you to send through your organisation's own mail or chat. Studio itself sends nothing.": "Studio skopiuje zaproszenie do schowka, żeby można je było wysłać pocztą lub czatem organizacji. Samo Studio niczego nie wysyła.",
-    "Your name, as the desk will show it": "Imię i nazwisko lidera, tak jak pokaże je stanowisko",
+    "Your name, as the desk will show it": "Imię i nazwisko lidera zespołu, tak jak pokaże je stanowisko",
     "Make the invitation": "Utwórz zaproszenie",
     /* The invitation's two copies, on a relay team's row and after each. In the copywriter's final wording of 2026-10-20. */
     "Copy link": "Kopiuj odnośnik",
@@ -2474,12 +2474,12 @@
     "This computer cannot keep an invitation sealed for the signed-in account, so none was made.": "Na tym komputerze nie da się przechować zapieczętowanego zaproszenia dla zalogowanego konta, więc go nie utworzono.",
     "This invitation has ended, so it was not copied.": "To zaproszenie jest już nieważne, więc go nie skopiowano.",
     "For your IT department": "Dla działu IT",
-    "A Group Policy template carrying this team's lead key, so every desk it reaches trusts this lead and no other.": "Szablon zasad grupy z kluczem lidera tego zespołu: każde stanowisko, do którego trafi, ufa temu liderowi i żadnemu innemu.",
+    "A Group Policy template carrying this team leader's key, so every desk it reaches trusts this team leader and no other.": "Szablon zasad grupy z kluczem lidera zespołu tego zespołu: każde stanowisko, do którego trafi, ufa temu liderowi zespołu i żadnemu innemu.",
     "Save the template…": "Zapisz szablon…",
     "Copy the values": "Kopiuj wartości",
     "Where to save the Group Policy template": "Gdzie zapisać szablon zasad grupy",
     "The template is in {FOLDER}, laid out as a PolicyDefinitions folder holds it.": "Szablon jest w folderze {FOLDER}, ułożony tak jak w folderze PolicyDefinitions.",
-    "This team's lead key is on the clipboard.": "Klucz lidera tego zespołu jest w schowku.",
+    "This team leader's key is on the clipboard.": "Klucz lidera zespołu tego zespołu jest w schowku.",
     "There is no team here led from this Studio, so there is nothing to give the IT department.": "Tu nie ma zespołu prowadzonego z tego Studia, więc nie ma czego przekazać działowi IT.",
     "What this edition contains, how every card in it came to be there, and who decided.": "Co zawiera to wydanie, jak trafiła do niego każda karta i kto o tym zdecydował.",
     "Export this pack": "Eksportuj ten pakiet",
@@ -2574,8 +2574,8 @@
     "Restore to the draft…": "Przywróć do szkicu…",
     "Restore rev {R} ({EDITION}) to the draft?": "Przywrócić do szkicu wersję {R} ({EDITION})?",
     "Restore edition {EDITION} to the draft?": "Przywrócić do szkicu wydanie {EDITION}?",
-    "The draft's cards, languages and other content become this edition's. The catalog's id, rev, date and the lead's note stay as they are, and so does a category rename not yet published.":
-      "Karty, języki i pozostała treść szkicu przyjmą postać z tego wydania. Identyfikator katalogu, numer wersji, data i notatka lidera zostają bez zmian, podobnie jak nieopublikowana zmiana nazwy kategorii.",
+    "The draft's cards, languages and other content become this edition's. The catalog's id, rev, date and the team leader's note stay as they are, and so does a category rename not yet published.":
+      "Karty, języki i pozostała treść szkicu przyjmą postać z tego wydania. Identyfikator katalogu, numer wersji, data i notatka lidera zespołu zostają bez zmian, podobnie jak nieopublikowana zmiana nazwy kategorii.",
     "The next Publish sends it out as a new edition, rev {N}.":
       "Następna publikacja wyśle go jako nowe wydanie, wersję {N}.",
     "Nothing in the archive changes, and every edition already published stays as it is.":
@@ -2734,11 +2734,11 @@
     "This Studio now holds that team's keys, or the project names no team any more, so nothing was let go.": "To Studio ma już klucze tego zespołu albo projekt nie wskazuje już żadnego zespołu, więc niczego nie odłączono.",
     "This Studio does not hold the team's current key, so a sealed publish waits for it.": "To Studio nie ma bieżącego klucza zespołu, więc zapieczętowana publikacja na niego czeka.",
     /* Board 949 W5 and W6, the copywriter's words of 2026-10-30 04:05. */
-    "To open {NAME}, Studio needs its folder, which is no longer at {FOLDER}. If it is on a drive not connected now, nothing needs doing: the catalog opens here again once the drive is back. If this one catalog's folder was moved, Point to this catalog's folder shows Studio where it is now, and the catalog opens as itself, with its team and links. If the whole catalogs folder was moved, or its drive letter changed, Change catalogs folder tells Studio where to look for all its catalogs. A catalog that is gone for good can be closed with Close catalog.":
-      "Aby otworzyć katalog {NAME}, Studio potrzebuje jego folderu, a nie ma go już w miejscu {FOLDER}. Jeśli leży on na dysku, który nie jest teraz podłączony, nic nie trzeba robić: katalog znów się tu otworzy, gdy dysk wróci. Jeśli przeniesiono folder tylko tego katalogu, przycisk Wskaż folder tego katalogu pozwala pokazać Studiu, gdzie teraz jest, a katalog otworzy się jako ten sam, z zespołem i połączeniami. Jeśli przeniesiono cały folder katalogów albo zmieniła się litera dysku, przycisk Zmień folder katalogów pozwala wskazać, gdzie Studio ma szukać wszystkich swoich katalogów. Katalog, którego już nie ma, można zamknąć przyciskiem Zamknij katalog.",
+    "To open {NAME}, Studio needs its folder, which is no longer at {FOLDER}. If it is on a drive not connected now, the catalog opens here again once the drive is back. If this one catalog's folder was moved, Point to this catalog's folder shows Studio where it is now, and the catalog opens as itself, with its team and links. If the whole catalogs folder was moved, or its drive letter changed, Change catalogs folder tells Studio where to look for all its catalogs. A catalog that no longer exists can be closed with Close catalog.":
+      "Aby otworzyć katalog {NAME}, Studio potrzebuje jego folderu, a nie ma go już w miejscu {FOLDER}. Jeśli leży on na dysku, który nie jest teraz podłączony, katalog znów się tu otworzy, gdy dysk wróci. Jeśli przeniesiono folder tylko tego katalogu, przycisk Wskaż folder tego katalogu pozwala pokazać Studiu, gdzie teraz jest, a katalog otworzy się jako ten sam, z zespołem i połączeniami. Jeśli przeniesiono cały folder katalogów albo zmieniła się litera dysku, przycisk Zmień folder katalogów pozwala wskazać, gdzie Studio ma szukać wszystkich swoich katalogów. Katalog, którego już nie ma, można zamknąć przyciskiem Zamknij katalog.",
     /* The same screen for a tab that remembers no catalog id (one kept before tabs did): its own paragraph, the two-act one without the point act. */
-    "To open {NAME}, Studio needs its folder, which is no longer at {FOLDER}. If it is on a drive not connected now, nothing needs doing: the catalog opens here again once the drive is back. If the whole catalogs folder was moved, or its drive letter changed, Change catalogs folder tells Studio where to look for all its catalogs. A catalog that is gone for good can be closed with Close catalog.":
-      "Aby otworzyć katalog {NAME}, Studio potrzebuje jego folderu, a nie ma go już w miejscu {FOLDER}. Jeśli leży on na dysku, który nie jest teraz podłączony, nic nie trzeba robić: katalog znów się tu otworzy, gdy dysk wróci. Jeśli przeniesiono cały folder katalogów albo zmieniła się litera dysku, przycisk Zmień folder katalogów pozwala wskazać, gdzie Studio ma szukać wszystkich swoich katalogów. Katalog, którego już nie ma, można zamknąć przyciskiem Zamknij katalog.",
+    "To open {NAME}, Studio needs its folder, which is no longer at {FOLDER}. If it is on a drive not connected now, the catalog opens here again once the drive is back. If the whole catalogs folder was moved, or its drive letter changed, Change catalogs folder tells Studio where to look for all its catalogs. A catalog that no longer exists can be closed with Close catalog.":
+      "Aby otworzyć katalog {NAME}, Studio potrzebuje jego folderu, a nie ma go już w miejscu {FOLDER}. Jeśli leży on na dysku, który nie jest teraz podłączony, katalog znów się tu otworzy, gdy dysk wróci. Jeśli przeniesiono cały folder katalogów albo zmieniła się litera dysku, przycisk Zmień folder katalogów pozwala wskazać, gdzie Studio ma szukać wszystkich swoich katalogów. Katalog, którego już nie ma, można zamknąć przyciskiem Zamknij katalog.",
     "Point to this catalog's folder…": "Wskaż folder tego katalogu…",
     "Point to this catalog's folder": "Wskaż folder tego katalogu",
     "{DIR} holds another catalog, {OTHER}, not {NAME}, so nothing was changed.": "W folderze {DIR} jest inny katalog: {OTHER}, a nie {NAME}, więc niczego nie zmieniono.",
@@ -2781,7 +2781,7 @@
     "This catalog is on another team this Studio leads, so it did not join this one.": "Ten katalog należy do innego zespołu, który prowadzi to Studio, więc nie dołączono go do tego zespołu.",
     "A move or a handover of this team is under way, so no catalog can join it until that ends. Nothing was changed.": "Trwa przeniesienie lub przekazanie tego zespołu, więc dopóki się nie zakończy, żaden katalog nie może do niego dołączyć. Nic nie zmieniono.",
     "The relay licence for this team has ended, so no catalog can join it until the licence is renewed. Nothing was changed.": "Licencja na przekaźnik dla tego zespołu wygasła, więc dopóki nie zostanie odnowiona, żaden katalog nie może do niego dołączyć. Nic nie zmieniono.",
-    "The relay no longer accepts this team's relay licence, so no catalog can join it until Studio has a new one. Studio is fetching it, and nothing needs doing. Nothing was changed.": "Przekaźnik nie przyjmuje już licencji na przekaźnik dla tego zespołu, więc dopóki Studio nie otrzyma nowej, żaden katalog nie może do niego dołączyć. Studio już ją pobiera i nic nie trzeba robić. Nic nie zmieniono.",
+    "The relay no longer accepts this team's relay licence, so no catalog can join it until Studio has a new one. Studio is fetching it. Nothing was changed.": "Przekaźnik nie przyjmuje już licencji na przekaźnik dla tego zespołu, więc dopóki Studio nie otrzyma nowej, żaden katalog nie może do niego dołączyć. Studio już ją pobiera. Nic nie zmieniono.",
     "The relay no longer accepts this team's relay licence, so no catalog can join it until Studio has a new one. Nothing was changed.": "Przekaźnik nie przyjmuje już licencji na przekaźnik dla tego zespołu, więc dopóki Studio nie otrzyma nowej, żaden katalog nie może do niego dołączyć. Nic nie zmieniono.",
     "This Studio does not lead that team as a sealed one, so the catalog did not join it. Nothing was changed.": "To Studio nie prowadzi tego zespołu jako zapieczętowanego, więc nie dołączono do niego katalogu. Nic nie zmieniono.",
     /* A catalog chooses its team, on the page (board 962 stage 5, T5): the cover's third choice, the Teams screen's Add a catalog to
@@ -2818,7 +2818,7 @@
     "The catalog is off the team, and it publishes nowhere until it is given a team.": "Katalog jest już odłączony od zespołu i nie będzie nigdzie publikowany, dopóki nie otrzyma zespołu.",
     "This catalog is on no team, so it publishes nowhere yet. Put it on a team, or make one first.": "Ten katalog nie należy do żadnego zespołu, więc nigdzie jeszcze nie jest publikowany. Dodaj go do zespołu albo najpierw utwórz zespół.",
     /* The publishing refusal opens with its outcome, as Studio's refusals do (the copywriter, 2026-11-29); the page's own line above keeps the state's wording. */
-    "Nothing was published: this catalog is on no team yet. Put it on a team, or make a team first.": "Nic nie opublikowano: ten katalog nie należy jeszcze do żadnego zespołu. Wystarczy dodać go do zespołu albo najpierw utworzyć zespół.",
+    "Nothing was published: this catalog is on no team yet. Put it on a team, or make a team first.": "Nic nie opublikowano: ten katalog nie należy jeszcze do żadnego zespołu. Można dodać go do zespołu albo najpierw utworzyć zespół.",
     "Move {CATALOG} to another team": "Przeniesienie katalogu {CATALOG} do innego zespołu",
     "Teammates on {FROM} working in this catalog now, each keeping the edition it has: {N}.": "Członkowie zespołu {FROM}, którzy teraz pracują w tym katalogu i zachowają swoje wydanie: {N}.",
     "Teammates on {FROM} with changes to it waiting in review, which are withdrawn once it leaves: {N}.": "Członkowie zespołu {FROM} ze zmianami czekającymi w części Do przejrzenia, które zostaną wycofane, gdy katalog odejdzie: {N}.",
@@ -2831,7 +2831,7 @@
     "Put it back on {TEAM}": "Przywróć do zespołu {TEAM}",
     "Part way off {TEAM}": "W trakcie odłączania od zespołu {TEAM}",
     "Teammates receive this catalog once it is first published.": "Członkowie zespołu otrzymają ten katalog po jego pierwszej publikacji.",
-    "This Studio waits for the team's lead to publish a first edition.": "To Studio czeka na pierwsze wydanie od lidera zespołu.",
+    "This Studio waits for the team leader to publish a first edition.": "To Studio czeka na pierwsze wydanie od lidera zespołu.",
     "Finish taking off": "Dokończ odłączanie",
     "{CATALOG}, on {TEAM}": "{CATALOG}, w zespole {TEAM}",
     "{CATALOG}, on no team": "{CATALOG}, poza zespołami",
@@ -2857,7 +2857,7 @@
     "Make a signing key": "Utwórz klucz podpisu",
     "Restore it from a backup copy…": "Przywróć go z kopii zapasowej…",
     "Restore a backup…": "Przywróć z kopii…",
-    "It opens with a passphrase. Restore it once and this computer keeps it.": "Ten klucz wymaga hasła. Wystarczy przywrócić go raz, a dalej przechowa go ten komputer.",
+    "It opens with a passphrase. Restore it once and this computer keeps it.": "Ten klucz wymaga hasła. Po jednorazowym przywróceniu przechowa go ten komputer.",
     "Restored. This computer keeps it under your sign-in.": "Przywrócony. Przechowuje go ten komputer, pod ochroną logowania do konta.",
     /* Said once, on the restore cover, where a copy kept no statistics seal. Earlier statistics stay shut. They come back once this Studio next changes the team, at each desk's next write. For the copywriter. */
     "Statistics sealed earlier stay shut on this computer, since this copy carries no seal for them. Once this Studio next changes the team, each teammate's statistics start again from that teammate's next write.": "Statystyki zapieczętowane wcześniej pozostaną na tym komputerze zamknięte, bo ta kopia nie zawiera ich pieczęci. Gdy to Studio następnym razem zmieni zespół, statystyki każdego członka zespołu ruszą znowu od jego najbliższego zapisu.",
@@ -2889,7 +2889,7 @@
     "Restore the key": "Przywróć klucz",
     "The team trusts the signing key {KEY}, and it is not on this computer.": "Zespół ufa kluczowi podpisu {KEY}, a tego klucza nie ma na tym komputerze.",
     "No backup copy? A new key works too, and every teammate is let in again.": "Brak kopii zapasowej? Nowy klucz też zadziała, a każdy członek zespołu zostanie wpuszczony na nowo.",
-    "If this computer is lost": "Gdyby ten komputer przepadł",
+    "If this computer is lost": "W razie utraty tego komputera",
     /* Claudette's words, 2026-10-20 (board 932: a relay team whose grant holds). */
     "The key's backup copy brings back the signing key and the team's place on the relay, but not the team's files kept there.":
       "Kopia zapasowa klucza przywraca klucz podpisu i miejsce zespołu w przekaźniku, ale nie pliki zespołu, które tam są.",
@@ -2926,7 +2926,7 @@
     "A backup copy needs a passphrase; nothing was written.": "Kopia zapasowa wymaga hasła; nic nie zapisano.",
     /* W10, the copywriter's words (2026-11-02, 71692af3). */
     "To restore the signing key, pick the file Studio wrote with Make a backup copy…, whose name begins etiuda-studio-key- unless it was renamed; {FILE} is not such a copy.":
-      "Aby przywrócić klucz podpisu, wystarczy wybrać plik zapisany przez Studio przyciskiem Utwórz kopię zapasową…; jeśli nie zmieniono mu nazwy, zaczyna się od etiuda-studio-key-. Plik {FILE} nie jest taką kopią.",
+      "Aby przywrócić klucz podpisu, należy wybrać plik zapisany przez Studio przyciskiem Utwórz kopię zapasową…; jeśli nie zmieniono mu nazwy, zaczyna się od etiuda-studio-key-. Plik {FILE} nie jest taką kopią.",
     "The passphrase does not open this copy. Nothing was changed.": "To hasło nie otwiera tej kopii. Nic nie zmieniono.",
     "This computer cannot keep a signing key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio.": "Na tym komputerze nie da się przechować klucza podpisu dla tego konta: żaden magazyn kluczy nie jest otwarty, by go zapieczętować. Aby go mieć, zainstaluj GNOME Keyring (pakiet gnome-keyring) albo Portfel KDE, zaloguj się ponownie i otwórz Studio jeszcze raz.",
     "This computer cannot keep a signing key for this Windows account.": "Na tym komputerze nie da się przechować klucza podpisu dla tego konta Windows.",
@@ -2946,7 +2946,7 @@
     "Checks: “{PHRASE}” reads like a commitment.": "Kontrola: „{PHRASE}” brzmi jak zobowiązanie.",
     "Dismiss": "Pomiń",
     "Terminus: nothing comes next on the path.": "Stacja końcowa: po tej karcie nie ma następnej.",
-    "Commitment: the customer can hold the firm to this.": "Zobowiązanie: klient może trzymać firmę za słowo.",
+    "Commitment: the firm is bound by this.": "Zobowiązanie: firma jest do tego zobowiązana wobec klienta.",
     "Next cards": "Następne karty",
     "After this card, every desk offers these in this order. Drag to reorder.": "Po tej karcie każde stanowisko proponuje te karty w tej kolejności. Kolejność zmienia się przeciągnięciem.",
     "Show on the Paths map": "Pokaż na mapie ścieżek",
@@ -3007,7 +3007,7 @@
     "One reply, written above in each language's box.": "Jedna odpowiedź, wpisana powyżej, w polu każdego języka.",
     "Label, {LANG} (optional)": "Etykieta, {LANG} (opcjonalnie)",
     "Reply {N}": "Odpowiedź {N}",
-    "A blank line would split this reply in two on the desks, so it is saved as a single line break.": "Pusta linijka podzieliłaby tę odpowiedź na stanowiskach na dwie, więc zostanie zapisana jako zwykłe przejście do nowej linijki.",
+    "A blank line would split this reply in two on the desks, so it is saved as a single line break.": "Pusta linia podzieliłaby tę odpowiedź na stanowiskach na dwie, więc zostanie zapisana jako zwykłe przejście do nowej linii.",
     "Add an alternative": "Dodaj wariant",
     "Add a step": "Dodaj krok",
     "Empty here, so the desks skip it in {LANG} and every later reply moves up a place.": "Pole „{LANG}” jest puste, więc stanowiska pominą tę odpowiedź, a każda następna przesunie się o miejsce wyżej.",
@@ -3475,15 +3475,15 @@
       "Nie udało się założyć tego zespołu na przekaźniku: jego miejsce zajmuje już tam inny klucz. Trzeba utworzyć zespół od nowa, co da mu nowe miejsce, i zaprosić członków zespołu. Z komputerów zespołu i ze Studia nic nie zostało usunięte.",
     /* Claudette's words, 2026-10-27. */
     "This team's place on the relay belongs to the signing key of the computer that made it, and this computer has a key of its own. To work with the team here, restore that key's backup copy from the Menu, under Settings, then Signing key, and then press Check now, under Settings, then Licence. If this computer is to lead with its own key instead, press Start a new team here on the Team screen and invite its teammates anew. Nothing on the team's computers or in Studio has been deleted.":
-      "Miejsce tego zespołu na przekaźniku należy do klucza podpisu komputera, na którym zespół powstał, a ten komputer ma własny klucz. Aby pracować tu z zespołem, należy przywrócić kopię zapasową tamtego klucza z menu, w Ustawieniach, w części Klucz podpisu, a potem nacisnąć Sprawdź teraz w części Licencja. Jeśli ten komputer ma prowadzić zespół własnym kluczem, wystarczy nacisnąć Załóż tu nowy zespół na ekranie Zespół i zaprosić członków zespołu od nowa. Nic na komputerach zespołu ani w Studiu nie zostało usunięte.",
+      "Miejsce tego zespołu na przekaźniku należy do klucza podpisu komputera, na którym zespół powstał, a ten komputer ma własny klucz. Aby pracować tu z zespołem, należy przywrócić kopię zapasową tamtego klucza z menu, w Ustawieniach, w części Klucz podpisu, a potem nacisnąć Sprawdź teraz w części Licencja. Jeśli ten komputer ma prowadzić zespół własnym kluczem, można nacisnąć Załóż tu nowy zespół na ekranie Zespół i zaprosić członków zespołu od nowa. Nic na komputerach zespołu ani w Studiu nie zostało usunięte.",
     /* A team whose place on the relay another key took after its sweep: Claudette's words, with the renewal and without it. */
     "The licence is renewed, but this team could not be brought back to the relay: since its copy was deleted, its place there has been taken by another key. To carry on through the relay, make the team again and invite its teammates anew. Nothing on the team's computers or in Studio has been deleted.":
       "Licencja jest odnowiona, ale tego zespołu nie udało się przywrócić na przekaźnik: od czasu usunięcia jego kopii jego miejsce zajął tam inny klucz. Aby dalej korzystać z przekaźnika, trzeba utworzyć zespół od nowa i ponownie zaprosić członków zespołu. Z komputerów zespołu i ze Studia nic nie zostało usunięte.",
     "This team could not be brought back to the relay: since its copy was deleted, its place there has been taken by another key. To carry on through the relay, make the team again and invite its teammates anew. Nothing on the team's computers or in Studio has been deleted.":
       "Tego zespołu nie udało się przywrócić na przekaźnik: od czasu usunięcia jego kopii jego miejsce zajął tam inny klucz. Aby dalej korzystać z przekaźnika, trzeba utworzyć zespół od nowa i ponownie zaprosić członków zespołu. Z komputerów zespołu i ze Studia nic nie zostało usunięte.",
     /* The relay refused the key that signed this team's grant. Claudette's words, by state: fetching, then nothing found yet. */
-    "The relay no longer accepts the key that signed this team's relay licence, so Studio is fetching a new licence from the licence service. This normally takes minutes, at most an hour, and nothing needs doing here. Until then the team keeps working with the catalog it has, but nothing new reaches it through the relay, and Studio cannot publish through it.":
-      "Przekaźnik nie przyjmuje już klucza, którym podpisano licencję przekaźnika dla tego zespołu, więc Studio pobiera nową licencję z usługi licencji. Zwykle trwa to kilka minut, najwyżej godzinę, i nic nie trzeba robić. Do tego czasu zespół działa na katalogu, który ma, ale nic nowego nie dociera do niego przez przekaźnik, a Studio nie może przez niego publikować.",
+    "The relay no longer accepts the key that signed this team's relay licence, so Studio is fetching a new licence from the licence service. This normally takes minutes, at most an hour. Until then the team keeps working with the catalog it has, but nothing new reaches it through the relay, and Studio cannot publish through it.":
+      "Przekaźnik nie przyjmuje już klucza, którym podpisano licencję przekaźnika dla tego zespołu, więc Studio pobiera nową licencję z usługi licencji. Zwykle trwa to kilka minut, najwyżej godzinę. Do tego czasu zespół działa na katalogu, który ma, ale nic nowego nie dociera do niego przez przekaźnik, a Studio nie może przez niego publikować.",
     "The relay no longer accepts the key that signed this team's relay licence, and Studio could not get a new licence for it yet. Check now, under Menu, then Settings, then Licence, tries again; if it still finds none, write to us through etiuda.dev. Until then the team keeps working with the catalog it has, but nothing new reaches it through the relay, and Studio cannot publish through it.":
       "Przekaźnik nie przyjmuje już klucza, którym podpisano licencję przekaźnika dla tego zespołu, a Studio nie zdołało jeszcze pobrać dla niego nowej licencji. Przycisk Sprawdź teraz (menu, Ustawienia, Licencja) próbuje ponownie; jeśli i wtedy jej nie znajdzie, prosimy o wiadomość przez etiuda.dev. Do tego czasu zespół działa na katalogu, który ma, ale nic nowego nie dociera do niego przez przekaźnik, a Studio nie może przez niego publikować.",
     /* After the deletion, what a renewal does (Claude alpha's ruling of 2026-10-25, option (b)): Claudette's words. */
@@ -3496,16 +3496,16 @@
     /* Handing a team to the new signing key (board 931 (7)); Claudette's words, 2026-10-29. */
     "Hand the team to the new signing key": "Przekaż zespół nowemu kluczowi podpisu",
     "Hand the team to the new signing key?": "Przekazać zespół nowemu kluczowi podpisu?",
-    "The team moves to this Studio's new signing key and keeps its paid time. Studio signs the handover with the old key, which stays set aside on this computer, and the team follows it on its own: nothing needs doing on any computer, and nobody joins again. If the old key may be in someone else's hands, a handover does not shut it out; that calls for a new team, as for a leaked key.":
-      "Zespół przejdzie pod nowy klucz podpisu tego Studia i zachowa opłacony czas. Studio podpisze przekazanie starym kluczem, który zostaje odłożony na tym komputerze, a zespół sam za nim podąży: na żadnym komputerze nie trzeba nic robić ani dołączać ponownie. Jeśli stary klucz mógł trafić w cudze ręce, przekazanie go nie odetnie; wtedy potrzebny jest nowy zespół, jak przy wycieku klucza.",
-    "The team moves to this Studio's new signing key. Studio signs the handover with the old key, which stays set aside on this computer, and the team follows it on its own: nothing needs doing on any computer, and nobody joins again. If the old key may be in someone else's hands, a handover does not shut it out; that calls for a new team, as for a leaked key.":
-      "Zespół przejdzie pod nowy klucz podpisu tego Studia. Studio podpisze przekazanie starym kluczem, który zostaje odłożony na tym komputerze, a zespół sam za nim podąży: na żadnym komputerze nie trzeba nic robić ani dołączać ponownie. Jeśli stary klucz mógł trafić w cudze ręce, przekazanie go nie odetnie; wtedy potrzebny jest nowy zespół, jak przy wycieku klucza.",
+    "The team moves to this Studio's new signing key and keeps its paid time. Studio signs the handover with the old key, which stays set aside on this computer, and the team follows it on its own; nobody joins again. If the old key may be in someone else's hands, a handover does not shut it out; that calls for a new team, as for a leaked key.":
+      "Zespół przejdzie pod nowy klucz podpisu tego Studia i zachowa opłacony czas. Studio podpisze przekazanie starym kluczem, który zostaje odłożony na tym komputerze, a zespół sam za nim podąży; nikt nie musi dołączać ponownie. Jeśli stary klucz mógł trafić w cudze ręce, przekazanie go nie odetnie; wtedy potrzebny jest nowy zespół, jak przy wycieku klucza.",
+    "The team moves to this Studio's new signing key. Studio signs the handover with the old key, which stays set aside on this computer, and the team follows it on its own; nobody joins again. If the old key may be in someone else's hands, a handover does not shut it out; that calls for a new team, as for a leaked key.":
+      "Zespół przejdzie pod nowy klucz podpisu tego Studia. Studio podpisze przekazanie starym kluczem, który zostaje odłożony na tym komputerze, a zespół sam za nim podąży; nikt nie musi dołączać ponownie. Jeśli stary klucz mógł trafić w cudze ręce, przekazanie go nie odetnie; wtedy potrzebny jest nowy zespół, jak przy wycieku klucza.",
     "Hand over": "Przekaż",
     /* The handover asks why (Max's ruling of 2026-11-01 06:13); Claudette's words, 2026-11-01. */
     "Why is the team moving to the new key?": "Dlaczego zespół przechodzi pod nowy klucz?",
     "A new computer": "Nowy komputer",
-    "The old key is safe and the team simply moves on. Every teammate follows on its own, those switched off at the time included.":
-      "Stary klucz jest bezpieczny, a zespół po prostu przechodzi dalej. Każdy członek zespołu sam za nim podąży, również ci, których komputery są w tym czasie wyłączone.",
+    "The old key is safe and the team moves to the new one. Every teammate follows on its own, those switched off at the time included.":
+      "Stary klucz jest bezpieczny, a zespół przechodzi pod nowy klucz. Każdy członek zespołu sam za nim podąży, również ci, których komputery są w tym czasie wyłączone.",
     "The old key may be in other hands": "Stary klucz mógł trafić w cudze ręce",
     "Studio guards the team's keys anew, so once they next change, the old key opens nothing published after that. A teammate switched off across the handover and that change will need a new invitation, and Studio names each one. The old key can still sign, so if it is surely in other hands, a new team is the safe way.":
       "Studio zabezpieczy klucze zespołu od nowa, więc gdy następnym razem się zmienią, stary klucz nie otworzy niczego, co zostanie opublikowane potem. Członek zespołu wyłączony w czasie przekazania i tej zmiany będzie potrzebował nowego zaproszenia, a Studio wskaże każde z nazwy. Stary klucz nadal może jednak podpisywać, więc jeśli na pewno jest w cudzych rękach, bezpieczną drogą jest nowy zespół.",
@@ -3515,8 +3515,8 @@
       "Cały zespół przyjął zmianę, więc nikt nie potrzebuje nowego zaproszenia.",
     "Handing the team to the new signing key. If Studio closes before this ends, it carries on from where it stopped when it next starts.":
       "Trwa przekazywanie zespołu nowemu kluczowi podpisu. Jeśli Studio zamknie się wcześniej, po ponownym uruchomieniu dokończy od miejsca, w którym przerwało.",
-    "The team is handed to the new signing key. The team follows it on its own, with nothing to do; the old key stays set aside on this computer.":
-      "Zespół przekazano nowemu kluczowi podpisu. Zespół sam za nim podąży i nic nie trzeba robić; stary klucz zostaje odłożony na tym komputerze.",
+    "The team is handed to the new signing key, and follows it on its own; the old key stays set aside on this computer.":
+      "Zespół przekazano nowemu kluczowi podpisu i sam za nim podąży; stary klucz zostaje odłożony na tym komputerze.",
     "The relay no longer keeps this team, as its licence has ended, so it was not handed over and nothing changed. To go on with the new key, sign in with an account that holds a licence, from the Menu, under Settings, then Account, and start a new team here on the Team screen.":
       "Przekaźnik nie prowadzi już tego zespołu, bo jego licencja dobiegła końca, więc zespołu nie przekazano i nic się nie zmieniło. Aby pracować dalej z nowym kluczem, trzeba zalogować się kontem z licencją, z menu, w Ustawieniach, w części Konto, i założyć tu nowy zespół na ekranie Zespół.",
     "The licence service gave no licence for the new key, so the team was not handed over and stays as it was, under the old key. Signing in again moves the licence to the new key: Use another account, under the Menu, Settings, then Account, signs in afresh, with the same account or another. Then hand the team over again, and if that is refused too, write to us through etiuda.dev.":
@@ -3524,12 +3524,12 @@
     "The new signing key already leads 25 teams on the relay, the most it may, so this team was not handed over and stays as it was, under the old key. A place frees when the relay deletes a team's copy after its licence ends, or write to us through etiuda.dev.":
       "Nowy klucz podpisu prowadzi już na przekaźniku 25 zespołów, czyli najwięcej, ile może, więc tego zespołu nie przekazano; zostaje bez zmian, przy starym kluczu. Miejsce zwalnia się, gdy przekaźnik usunie kopię zespołu po wygaśnięciu jego licencji; można też napisać do nas przez etiuda.dev.",
     "The relay did not take the handover just now, so the team stays as it was, under the old key. Nothing is lost; hand the team over again shortly.":
-      "Przekaźnik nie przyjął teraz przekazania, więc zespół zostaje bez zmian, przy starym kluczu. Nic nie przepadło; można spróbować ponownie za chwilę.",
+      "Przekaźnik nie przyjął teraz przekazania, więc zespół zostaje bez zmian, przy starym kluczu. Nic nie zostało utracone; można spróbować ponownie za chwilę.",
     "On the relay the new signing key already leads the team, but the team file is not yet signed under it: that last step needs the old signing key, which is no longer on this computer. Once the old key's backup copy is restored, from the Menu, under Settings, then Signing key, Studio signs the team file and the handover ends.":
       "Na przekaźniku zespół prowadzi już nowy klucz podpisu, ale plik zespołu nie jest jeszcze pod nim podpisany: ten ostatni krok wymaga starego klucza podpisu, którego nie ma już na tym komputerze. Po przywróceniu kopii zapasowej starego klucza, z menu, w Ustawieniach, w części Klucz podpisu, Studio podpisze plik zespołu i przekazanie się zakończy.",
     /* draft words: copywriter */
     "This new signing key has already been used elsewhere, so this team's keys cannot move under it, and nothing was changed. Make a fresh key for the handover from the Menu, under Settings, then Signing key, with Set this key aside and make a new one; or, if the old key may be in other hands, choose that answer instead.":
-      "Ten nowy klucz podpisu był już używany gdzie indziej, więc klucze tego zespołu nie mogą pod nim przejść i nic nie zmieniono. Świeży klucz do przekazania można utworzyć z menu, w Ustawieniach, w części Klucz podpisu, przyciskiem Odłóż ten klucz i utwórz nowy; a jeśli stary klucz mógł trafić w cudze ręce, wystarczy wybrać tę odpowiedź.",
+      "Ten nowy klucz podpisu był już używany gdzie indziej, więc klucze tego zespołu nie mogą pod nim przejść i nic nie zmieniono. Świeży klucz do przekazania można utworzyć z menu, w Ustawieniach, w części Klucz podpisu, przyciskiem Odłóż ten klucz i utwórz nowy; a jeśli stary klucz mógł trafić w cudze ręce, należy wybrać tę odpowiedź.",
     "This team has already been led by that signing key. A handover cannot return to a key already in the chain; nothing was changed.":
       "Ten zespół był już prowadzony przez ten klucz podpisu. Przekazanie nie może wrócić do klucza będącego już w łańcuchu; nic nie zmieniono.",
     "This team has been handed to a new key 8 times, the most a team can be. A further key leads a new team: on the Team screen, Start a new team here. Nothing was changed.":
@@ -3551,7 +3551,7 @@
       "Nie udało się połączyć z usługą licencji, więc nic nie zmieniono. Można spróbować ponownie później.",
     /* Sign-in (board 980, stage 2): the copywriter's words in both languages. */
     "This Studio could not renew its sign-in by itself. Sign in again below.":
-      "To Studio nie zdołało samo odnowić logowania. Wystarczy zalogować się ponownie poniżej.",
+      "To Studio nie zdołało samo odnowić logowania. Należy zalogować się ponownie poniżej.",
     "That sign-in provider is not offered by this Studio, so nothing was changed.": "To Studio nie oferuje tego dostawcy logowania, więc nic nie zmieniono.",
     "The sign-in was cancelled, so nothing was changed.": "Logowanie anulowano, więc nic nie zmieniono.",
     "No browser could be opened for the sign-in, so nothing was changed. Try again once this computer has a browser set to open links.":
@@ -3578,8 +3578,8 @@
     /* Decision 46, the copywriter's words: the seat stays, and the licence's owner can free it; and this Studio's own lead seat gone. */
     "This Studio may not free this seat, so nothing was changed. The licence's owner can free it.": "To Studio nie może zwolnić tego miejsca, więc nic nie zmieniono. Może je zwolnić osoba, do której należy licencja.",
     /* A co-lead's desk seat, the owner's alone to free (decision 29 (b)): the copywriter's words. */
-    "This teammate holds a lead seat on the licence, which only the licence's owner can free, so nothing was changed.": "Ta osoba ma miejsce lidera w licencji, które może zwolnić tylko osoba, do której należy licencja, więc nic nie zmieniono.",
-    "This Studio no longer holds a lead seat on the licence, so nothing was changed. Signing in again, under Account, takes one again where the licence still has one for this account.": "To Studio nie ma już miejsca lidera w licencji, więc nic nie zmieniono. Ponowne zalogowanie się w części Konto znów je daje, jeśli licencja wciąż ma je dla tego konta.",
+    "This teammate holds a team leader seat on the licence, which only the licence's owner can free, so nothing was changed.": "Ta osoba ma miejsce lidera zespołu w licencji, które może zwolnić tylko osoba, do której należy licencja, więc nic nie zmieniono.",
+    "This Studio no longer holds a team leader seat on the licence, so nothing was changed. Signing in again, under Account, takes one again where the licence still has one for this account.": "To Studio nie ma już miejsca lidera zespołu w licencji, więc nic nie zmieniono. Ponowne zalogowanie się w części Konto znów je daje, jeśli licencja wciąż ma je dla tego konta.",
     /* Sign-in as the person's own (board 980): Studio's door, Settings' Account, the paid acts and the Team screen's list, the
        copywriter's final words (words-signin-screens-2026-11-12). Her rule for Studio is applied where her line names Etiuda doing
        what Studio does ("Studio carries on"); her lead seat line leaves out "All {N} are in use.", which no answer can fill. */
@@ -3593,7 +3593,7 @@
     "What signing in does": "Co daje logowanie",
     "Show less": "Zwiń",
     "The sign-in is checked at etiuda.dev, and there is no licence key to keep.": "Logowanie jest sprawdzane na etiuda.dev i nie trzeba przechowywać żadnego klucza licencji.",
-    "The licence's owner sees the account's name and email address; its other leads do not.": "Imię i nazwisko oraz adres e-mail z tego konta widzi właściciel licencji; pozostali liderzy ich nie widzą.",
+    "The licence's owner sees the account's name and email address; its other team leaders do not.": "Imię i nazwisko oraz adres e-mail z tego konta widzi właściciel licencji; pozostali liderzy zespołów ich nie widzą.",
     "Where no licence holds the account, signing in starts a fourteen-day trial, and catalogs open at once.":
       "Jeśli żadna licencja nie obejmuje tego konta, logowanie rozpoczyna czternastodniowy okres próbny, a katalogi otwierają się od razu.",
     "The licence goes with the account to any computer it signs in on, up to three. Signing out on one frees its place.":
@@ -3605,7 +3605,7 @@
     "Studio carries on here.": "Studio przechodzi dalej.",
     "{PROVIDER} did not sign this account in, so nothing changed.": "{PROVIDER} nie zalogował tego konta, więc nic się nie zmieniło.",
     "The licence service could not be reached, so nothing changed.": "Nie udało się połączyć z usługą licencji, więc nic się nie zmieniło.",
-    "This computer's clock is more than five minutes out. Set it right, then try again.": "Zegar tego komputera różni się o ponad pięć minut. Wystarczy go ustawić i spróbować ponownie.",
+    "This computer's clock is more than five minutes out. Set it right, then try again.": "Zegar tego komputera różni się o ponad pięć minut. Należy go ustawić i spróbować ponownie.",
     "Signing in needs an internet connection. The buttons appear here by themselves once this computer is online.":
       "Logowanie wymaga połączenia z internetem. Przyciski pojawią się tu same, gdy komputer będzie online.",
     "Etiuda Studio's trial ended on {STUDIO_END}. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a file.":
@@ -3613,11 +3613,11 @@
     "Catalogs open only for an account with a seat. The licence is managed from the Menu, under Settings, then Account.":
       "Katalogi otwierają się tylko na koncie z miejscem w licencji. Licencją zarządza się z menu, w Ustawieniach, w części Konto.",
     "Sign in with your work Microsoft account; your organisation's IT decides who uses Etiuda here.":
-      "Wystarczy zalogować się służbowym kontem Microsoft; o tym, kto korzysta tu z Etiudy, decyduje dział IT organizacji.",
+      "Logowanie służbowym kontem Microsoft; o tym, kto korzysta tu z Etiudy, decyduje dział IT organizacji.",
     "One person, on up to three computers; all their shared computers together count as one.":
       "Jedna osoba, najwyżej na trzech komputerach; wszystkie jej komputery współdzielone liczą się razem jako jeden.",
-    "Leads and IT's Etiuda administrator see your name and work address; with no role or team, they go 30 days after your last sign-in.":
-      "Imię, nazwisko i adres służbowy widzą liderzy i administrator Etiudy z\u00a0działu\u00a0IT; bez roli i zespołu znikają 30 dni po ostatnim logowaniu.",
+    "Team leaders and IT's Etiuda administrator see your name and work address; with no role or team, they go 30 days after your last sign-in.":
+      "Imię, nazwisko i adres służbowy widzą liderzy zespołów i administrator Etiudy z\u00a0działu\u00a0IT; bez roli i zespołu znikają 30 dni po ostatnim logowaniu.",
     "Your organisation holds the licence, and its IT decides who uses Etiuda by assigning an Etiuda role; there is nothing to buy and no trial.":
       "Licencja należy do organizacji, a jej dział IT decyduje, kto korzysta z Etiudy, przypisując kontu rolę Etiudy; nie trzeba niczego kupować i nie ma okresu\u00a0próbnego.",
     "Your organisation has not assigned this account an Etiuda role, so it cannot sign in here. Your IT department can assign one.":
@@ -3636,9 +3636,9 @@
     "the key that signed it has since been withdrawn by Etiuda": "klucz, którym go podpisano, został od tego czasu wycofany przez Etiudę",
     "the key that signed it was not allowed to sign on the day it was issued": "klucz, którym go podpisano, nie mógł podpisywać w dniu jego wystawienia",
     "Etiuda never vouched for the key that signed it": "Etiuda nigdy nie poświadczyła klucza, którym go podpisano",
-    "Nothing on this computer can mend this: it needs a newer version of Studio. If none is to hand, write to contact@etiuda.dev.": "Na tym komputerze nie da się tego naprawić: potrzebna jest nowsza wersja Studia. Jeśli jej nie ma, wystarczy napisać na kontakt@etiuda.dev.",
-    "Check now asks for a licence this version reads. If none comes, write to contact@etiuda.dev.": "Sprawdź teraz prosi o licencję, którą ta wersja czyta. Jeśli żadna nie przyjdzie, wystarczy napisać na kontakt@etiuda.dev.",
-    "Check now asks for a fresh licence, and so does signing in again. If the new one is refused too, write to contact@etiuda.dev with this message.": "Sprawdź teraz prosi o nową licencję, podobnie jak ponowne zalogowanie. Jeśli i nowa zostanie odrzucona, wystarczy napisać na kontakt@etiuda.dev, podając ten komunikat.",
+    "Nothing on this computer can mend this: it needs a newer version of Studio. If none is to hand, write to contact@etiuda.dev.": "Na tym komputerze nie da się tego naprawić: potrzebna jest nowsza wersja Studia. Jeśli jej nie ma, można napisać na kontakt@etiuda.dev.",
+    "Check now asks for a licence this version reads. If none comes, write to contact@etiuda.dev.": "Sprawdź teraz prosi o licencję, którą ta wersja czyta. Jeśli żadna nie przyjdzie, można napisać na kontakt@etiuda.dev.",
+    "Check now asks for a fresh licence, and so does signing in again. If the new one is refused too, write to contact@etiuda.dev with this message.": "Sprawdź teraz prosi o nową licencję, podobnie jak ponowne zalogowanie. Jeśli i nowa zostanie odrzucona, można napisać na kontakt@etiuda.dev, podając ten komunikat.",
     "This account holds no licence on this computer, so no catalog opens yet.":
       "To konto nie ma licencji na tym komputerze, więc żaden katalog się jeszcze nie otworzy.",
     "The licence for this account has ended, so catalogs do not open now. Check now asks the licence service again.": "Licencja tego konta wygasła, więc katalogi się teraz nie otwierają. Przycisk Sprawdź teraz ponownie pyta usługę licencji.",
@@ -3658,16 +3658,16 @@
     "This account's organisation has not allowed Etiuda at its sign-in provider.": "Organizacja tego konta nie dopuściła Etiudy u swojego dostawcy logowania.",
     "Its IT department can allow it; another account can be used meanwhile.": "Może to zmienić jej dział IT; do tego czasu można użyć innego konta.",
     "No Etiuda licence has a seat for this account.": "Żadna licencja Etiudy nie ma miejsca dla tego konta.",
-    "This licence has no free lead seat.": "Ta licencja nie ma wolnego miejsca lidera.",
+    "This licence has no free team leader seat.": "Ta licencja nie ma wolnego miejsca lidera zespołu.",
     "The licence's owner can free one in Studio, from the Menu, under Settings, then Account.":
       "Osoba, do której należy licencja, może zwolnić jedno w Studiu, z menu, w Ustawieniach, w części Konto.",
     /* The shell's sentences for the same moments, each the two halves above as one. */
     "This account's organisation has not allowed Etiuda at its sign-in provider. Its IT department can allow it; another account can be used meanwhile.":
       "Organizacja tego konta nie dopuściła Etiudy u swojego dostawcy logowania. Może to zmienić jej dział IT; do tego czasu można użyć innego konta.",
-    "No Etiuda licence has a seat for this account. The sign-in worked. A seat comes from a trial, a purchase, or the licence's owner naming this account a lead; another account can be used meanwhile.":
-      "Żadna licencja Etiudy nie ma miejsca dla tego konta. Logowanie się udało. Miejsce daje okres próbny, zakup albo wskazanie tego konta jako lidera przez osobę, do której należy licencja; tymczasem można użyć innego konta.",
-    "This licence has no free lead seat. The licence's owner can free one in Studio, from the Menu, under Settings, then Account.":
-      "Ta licencja nie ma wolnego miejsca lidera. Osoba, do której należy licencja, może zwolnić jedno w Studiu, z menu, w Ustawieniach, w części Konto.",
+    "No Etiuda licence has a seat for this account. The sign-in worked. A seat comes from a trial, a purchase, or the licence's owner naming this account a team leader; another account can be used meanwhile.":
+      "Żadna licencja Etiudy nie ma miejsca dla tego konta. Logowanie się udało. Miejsce daje okres próbny, zakup albo wskazanie tego konta jako lidera zespołu przez osobę, do której należy licencja; tymczasem można użyć innego konta.",
+    "This licence has no free team leader seat. The licence's owner can free one in Studio, from the Menu, under Settings, then Account.":
+      "Ta licencja nie ma wolnego miejsca lidera zespołu. Osoba, do której należy licencja, może zwolnić jedno w Studiu, z menu, w Ustawieniach, w części Konto.",
     "Not signed in": "Bez logowania",
     /* A managed installation (decision 49, held for Max's ruling): the copywriter's words of words-49 and the product designer's
        labels, each sentence without the organisation's name where the licence gives none, and her words for the policy half. */
@@ -3704,7 +3704,7 @@
     "Sign-in is not set up yet, so nothing was sent. This is a preview.": "Logowanie nie jest jeszcze uruchomione, więc nic nie wysłano. To tylko podgląd.",
     /* The sign-in link while the browser is awaited (ui/app.js signInLinkHtml), the copywriter's line in its two sentences. */
     "Browser did not open?": "Przeglądarka się nie otworzyła?",
-    "Paste this link into a browser on this computer.": "Link można wkleić w przeglądarkę na tym komputerze.",
+    "Paste this link into a browser on this computer.": "Odnośnik można wkleić w przeglądarkę na tym komputerze.",
     // The copywriter's words of 2026-11-12 (words-signin-screens-2026-11-12.md).
     "No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.": "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane: każde odnowienie wymaga ponownego logowania.",
     "Sign in": "Zaloguj się",
@@ -3715,7 +3715,7 @@
     "Use another account": "Użyj innego konta",
     "Sign out": "Wyloguj się",
     "Seat": "Miejsce w licencji",
-    "Etiuda Studio, lead seat": "Etiuda Studio, miejsce lidera",
+    "Etiuda Studio, team leader seat": "Etiuda Studio, miejsce lidera zespołu",
     /* A managed tenant's person with a licence of their own (decision 49): placeholders for the copywriter. */
     "Your organisation's licence follows the roles its IT department assigns, and this account has none, so it keeps its seat on the licence bought before.": "Licencja organizacji wynika z ról przydzielanych przez jej dział IT, a to konto nie ma żadnej, więc zachowuje miejsce w licencji kupionej wcześniej.",
     "Your organisation has given this account a role, so it uses the organisation's licence; its seat on the licence bought before is not used meanwhile.": "Organizacja przydzieliła temu kontu rolę, więc korzysta ono z licencji organizacji; jego miejsce w licencji kupionej wcześniej nie jest do tego czasu używane.",
@@ -3751,7 +3751,7 @@
     "The sign-in did not finish.": "Logowanie nie dobiegło końca.",
     "today, {TIME}": "dziś, {TIME}",
     "The naming could not be withdrawn, so nothing has changed.": "Nie udało się wycofać wskazania, więc nic się nie zmieniło.",
-    "This person could not be confirmed as lead, so nothing has changed.": "Nie udało się potwierdzić tej osoby jako lidera, więc nic się nie zmieniło.",
+    "This person could not be confirmed as team leader, so nothing has changed.": "Nie udało się potwierdzić tej osoby jako lidera zespołu, więc nic się nie zmieniło.",
     "Inviting people needs this Studio signed in and this catalog shared with a team, so nobody was invited.":
       "Do zapraszania osób potrzeba, by to Studio było zalogowane, a ten katalog udostępniony zespołowi, więc nikogo nie zaproszono.",
     "Withdrawing an invitation needs this Studio signed in and this catalog shared with a team, so the invitation still stands.":
@@ -3761,12 +3761,12 @@
     "Declining a request needs this Studio signed in and this catalog shared with a team, so the request still waits.":
       "Do odrzucenia prośby potrzeba, by to Studio było zalogowane, a ten katalog udostępniony zespołowi, więc prośba nadal czeka.",
     "This team works from a shared folder, so a teammate is invited with a link; nobody was invited by address.":
-      "Ten zespół pracuje na wspólnym folderze, więc członka zespołu zaprasza się linkiem; nikogo nie zaproszono przez adres e-mail.",
+      "Ten zespół pracuje na wspólnym folderze, więc członka zespołu zaprasza się odnośnikiem; nikogo nie zaproszono przez adres e-mail.",
     "Admitting people needs this Studio signed in and this catalog shared with a team, so nobody was admitted.":
       "Do przyjmowania osób potrzeba, by to Studio było zalogowane, a ten katalog udostępniony zespołowi, więc nikogo nie przyjęto.",
     /* The sign-in's code and the owner's lead seats (decision 15 (b) and (c)): the copywriter's words. A seat is "miejsce w licencji"
        throughout, since "stanowisko" is the desk. */
-    "Lead seats on this licence": "Miejsca liderów w tej licencji",
+    "Team leader seats on this licence": "Miejsca liderów zespołów w tej licencji",
     "signed in {DATE}": "logowanie {DATE}",
     "freed": "zwolnione",
     /* A team is its lead's own (decision 47, held for Max's ruling): the copywriter's,
@@ -3774,14 +3774,14 @@
     "Your organisation has an Etiuda licence": "Organizacja ma licencję Etiudy",
     /* The named person's own press (board 1011; the copywriter's third piece of 2026-11-20): the bubble from the account button, what it says
        when no lead seat is free, and the row under Seat in Account. */
-    "{OWNER} has named this account a lead": "{OWNER} wskazuje to konto jako lidera",
+    "{OWNER} has named this account a team leader": "{OWNER} wskazuje to konto jako lidera zespołu",
     "On {ORG}'s Etiuda licence; a team is made afterwards, with Make a team.": "Licencja Etiudy organizacji {ORG}; zespół tworzy się potem przyciskiem Utwórz zespół.",
-    "Accept, and this Studio moves now onto the licence's paid lead seat; its own trial, until {DATE}, is set aside. Projects stay exactly as they are.": "Po przyjęciu to Studio od razu przechodzi na płatne miejsce lidera w tej licencji, a własny okres próbny, do {DATE}, zostaje odłożony. Projekty zostają dokładnie takie, jakie są.",
-    "No lead seat is free on that licence now": "W tej licencji nie ma teraz wolnego miejsca lidera",
-    "Every lead seat on {ORG}'s licence is taken, so nothing changed: this Studio stays on its own trial, until {DATE}.": "Wszystkie miejsca liderów w licencji organizacji {ORG} są zajęte, więc nic się nie zmieniło: to Studio zostaje w swoim okresie próbnym, do {DATE}.",
+    "Accept, and this Studio moves now onto the licence's paid team leader seat; its own trial, until {DATE}, is set aside. Projects stay exactly as they are.": "Po przyjęciu to Studio od razu przechodzi na płatne miejsce lidera zespołu w tej licencji, a własny okres próbny, do {DATE}, zostaje odłożony. Projekty zostają dokładnie takie, jakie są.",
+    "No team leader seat is free on that licence now": "W tej licencji nie ma teraz wolnego miejsca lidera zespołu",
+    "Every team leader seat on {ORG}'s licence is taken, so nothing changed: this Studio stays on its own trial, until {DATE}.": "Wszystkie miejsca liderów zespołów w licencji organizacji {ORG} są zajęte, więc nic się nie zmieniło: to Studio zostaje w swoim okresie próbnym, do {DATE}.",
     "{OWNER} is told the seat could not be taken. When one is free, this asks again.": "{OWNER} dostaje informację, że nie udało się zająć miejsca. Gdy jakieś się zwolni, to pytanie pojawi się ponownie.",
-    "Named a lead by {OWNER}": "Wskazanie na lidera: {OWNER}",
-    "On {ORG}'s licence. Accepting moves this Studio onto its paid lead seat and sets the trial aside; projects stay as they are.": "Licencja organizacji {ORG}. Przyjęcie przenosi to Studio na płatne miejsce lidera i odkłada okres próbny; projekty zostają bez zmian.",
+    "Named a team leader by {OWNER}": "Wskazanie na lidera zespołu: {OWNER}",
+    "On {ORG}'s licence. Accepting moves this Studio onto its paid team leader seat and sets the trial aside; projects stay as they are.": "Licencja organizacji {ORG}. Przyjęcie przenosi to Studio na płatne miejsce lidera zespołu i odkłada okres próbny; projekty zostają bez zmian.",
     "Accept…": "Przyjmij…",
     "The licence's owner": "Właściciel licencji",
     /* Account's Seat row for Studio trials (words-separate-trials-2026-11-17.md, states 4, 5, 6 and 6a). */
@@ -3798,7 +3798,7 @@
     /* Trial-ended without an end date: the copywriter's line (finding 17). */
     "Etiuda Studio's trial has ended. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a catalog file.":
       "Okres próbny Etiudy Studio się skończył. Katalogi otworzą się znowu po zakupie licencji; do tego czasu szkic każdego katalogu można zapisać jako plik katalogu.",
-    "Etiuda Studio, lead seat · owner": "Etiuda Studio, miejsce lidera · licencja należy do tego konta",
+    "Etiuda Studio, team leader seat · owner": "Etiuda Studio, miejsce lidera zespołu · licencja należy do tego konta",
     /* Buy (board 1020): the copywriter's lines, 2026-11-22, in the
        office. */
     "The order page opens in the browser, and the licence bought there is this account's.":
@@ -3812,7 +3812,7 @@
       "Druga płatność z tego konta, z {DATE}, jest wstrzymana: licencja, za którą to konto już płaci, przyjmuje dodatkowe miejsca w serwisie {PROVIDER}, a druga płatność zostanie zwrócona.",
     "A payment from this account, of {DATE}, is held, because this account's organisation holds its Etiuda licence. It is refunded or attached by hand, and this line then goes by itself.":
       "Płatność z tego konta, z {DATE}, jest wstrzymana, bo licencję Etiudy dla tego konta ma jego organizacja. Zostanie zwrócona albo przypisana ręcznie, a wtedy ten wiersz sam zniknie.",
-    "A payment from this account, of {DATE}, is held for a look by hand. It is refunded or attached to a licence, and this line then goes by itself.":
+    "A payment from this account, of {DATE}, is held for manual review. It is refunded or attached to a licence, and this line then goes by itself.":
       "Płatność z tego konta, z {DATE}, jest wstrzymana do ręcznego sprawdzenia. Zostanie zwrócona albo przypisana do licencji, a wtedy ten wiersz sam zniknie.",
     "{PROVIDER} has not yet confirmed this account's payment of {DATE}. The licence comes by itself once it does.":
       "{PROVIDER} nie potwierdził jeszcze płatności tego konta z {DATE}. Licencja przyjdzie sama, gdy to nastąpi.",
@@ -3820,8 +3820,8 @@
     "Your organisation holds the Etiuda licence for this account, so there is nothing to buy here. Its IT department gives the seat, and Check now looks for it again.":
       "Licencję Etiudy dla tego konta ma organizacja, więc nie ma tu czego kupować. Miejsce daje jej dział IT, a przycisk Sprawdź teraz szuka go ponownie.",
     /* The door where Buy goes nowhere: the copywriter's line (words-studio-buy-2026-11-22.md, addendum). */
-    "Buying is not available in this build of Etiuda Studio. A lead seat comes from a licence's owner: a naming sent to this account's email address appears under Account with one Accept, and Check now looks for it again.":
-      "W tej wersji Etiudy Studio nie ma zakupu. Miejsce lidera daje właściciel licencji: wskazanie wysłane na adres e-mail tego konta pojawia się w części Konto z jednym przyciskiem Przyjmij, a przycisk Sprawdź teraz szuka go ponownie.",
+    "Buying is not available in this build of Etiuda Studio. A team leader seat comes from a licence's owner: a naming sent to this account's email address appears under Account with one Accept, and Check now looks for it again.":
+      "W tej wersji Etiudy Studio nie ma zakupu. Miejsce lidera zespołu daje właściciel licencji: wskazanie wysłane na adres e-mail tego konta pojawia się w części Konto z jednym przyciskiem Przyjmij, a przycisk Sprawdź teraz szuka go ponownie.",
     "Buy": "Kup",
     "Payment": "Płatność",
     /* A licence whose seats follow Microsoft Entra, and its administrator's view (decision 49, held for Max's ruling): the
@@ -3832,7 +3832,7 @@
     "No seat": "Bez miejsca w licencji",
     "This account administers the licence and writes no catalogs, so it holds no seat.":
       "To konto administruje licencją i nie pisze katalogów, więc nie zajmuje miejsca.",
-    "Lead seats": "Miejsca liderów",
+    "Team leader seats": "Miejsca liderów zespołów",
     "For the people who keep the wording, in Etiuda Studio.": "Dla osób, które dbają o treść odpowiedzi, w Etiudzie Studio.",
     "Desk seats": "Miejsca dla stanowisk",
     "For the agents, on their desks.": "Dla konsultantów, na ich stanowiskach.",
@@ -3842,18 +3842,18 @@
     "Newer versions until": "Nowsze wersje do",
     "Who holds a seat": "Kto zajmuje miejsce",
     "Roles in Microsoft Entra": "Role w Microsoft Entra",
-    "Agent, Lead and Administrator are assigned in your organisation's Entra, not here. A person taken off there loses the seat within a week at most.":
+    "Agent, Team leader and Administrator are assigned in your organisation's Entra, not here. A person taken off there loses the seat within a week at most.":
       "Role Agent, Lead i Administrator przydziela się w Entra organizacji, nie tutaj. Osoba usunięta tam traci miejsce najpóźniej po tygodniu.",
     "This account has no Etiuda role in its organisation, so it holds no seat. Its IT department assigns the roles.":
       "To konto nie ma w swojej organizacji żadnej roli w Etiudzie, więc nie zajmuje miejsca w licencji. Role przydziela dział IT organizacji.",
     "Seats on this licence follow the roles the organisation's IT department assigns, so nothing was changed here.":
       "Miejsca w tej licencji wynikają z ról przydzielonych przez dział IT organizacji, więc nic tu nie zmieniono.",
-    "Removed as lead. Their team is now this Studio's, and its desks keep their seats.": "Usunięto z liderów. Zespół przeszedł do tego Studia, a jego stanowiska zachowują miejsca w licencji.",
+    "Removed as team leader. Their team is now this Studio's, and its desks keep their seats.": "Usunięto z liderów zespołów. Zespół przeszedł do tego Studia, a jego stanowiska zachowują miejsca w licencji.",
     "desks on their team: {N}": "stanowiska w zespole: {N}",
     "named {DATE}": "wskazano {DATE}",
     "named, not signed in yet": "wskazano, jeszcze bez logowania",
-    "Remove as lead": "Usuń z liderów",
-    "Name as lead": "Wskaż jako lidera",
+    "Remove as team leader": "Usuń z liderów zespołów",
+    "Name as team leader": "Wskaż jako lidera zespołu",
     /* Board 1017, a lead named and a member invited by email address: the copywriter's words
       (2026-11-22), and the lead engineer's placeholders where marked, for her. */
     "named: {N} of {TOTAL} · waiting: {W}": "wskazani: {N} z {TOTAL} · czekają: {W}",
@@ -3870,12 +3870,12 @@
     "waiting for their Join": "czeka, aż ta osoba dołączy",
     "waiting for their Accept": "czeka na przyjęcie przez tę osobę",
     "Withdraw": "Wycofaj",
-    "No mail is sent. The person meets the naming the next time they sign in to Studio with this address, and accepts it there; tell them yourself if you like.":
-      "Żaden e-mail nie jest wysyłany. Osoba zobaczy wskazanie przy najbliższym logowaniu do Studia tym adresem i tam je przyjmie; można też ją o tym uprzedzić.",
-    "No mail is sent. Their desk shows the invitation the next time it signs in with this address, with one Join; tell them yourself if you like.":
-      "Żaden e-mail nie jest wysyłany. Stanowisko tej osoby pokaże zaproszenie przy najbliższym logowaniu tym adresem, z jednym przyciskiem Dołącz; można też ją o tym uprzedzić.",
-    "Every lead seat on this licence is taken, so a person's Accept waits until one is free or a seat is added.":
-      "Wszystkie miejsca liderów w tej licencji są zajęte, więc przyjęcie wskazania czeka, aż któreś się zwolni albo dojdzie nowe miejsce.",
+    "No mail is sent, so the person learns of it only at their next sign-in to Studio with this address, and accepts it there.":
+      "Żaden e-mail nie jest wysyłany, więc osoba dowie się o wskazaniu dopiero przy najbliższym logowaniu do Studia tym adresem i tam je przyjmie.",
+    "No mail is sent, so the desk shows the invitation only at its next sign-in with this address, with one Join.":
+      "Żaden e-mail nie jest wysyłany, więc stanowisko tej osoby pokaże zaproszenie dopiero przy najbliższym logowaniu tym adresem, z jednym przyciskiem Dołącz.",
+    "Every team leader seat on this licence is taken, so a person's Accept waits until one is free or a seat is added.":
+      "Wszystkie miejsca liderów zespołów w tej licencji są zajęte, więc przyjęcie wskazania czeka, aż któreś się zwolni albo dojdzie nowe miejsce.",
     "accepted {WHEN}": "przyjęcie: {WHEN}",
     "waits for you to confirm": "czeka na potwierdzenie",
     "{PROVIDER} does not vouch for this address, so the seat is taken only once you confirm this is the colleague you named. What {PROVIDER} says of the account:":
@@ -3886,12 +3886,12 @@
     "Account personal, not an organisation's": "Konto: osobiste, nie organizacji",
     "Account an organisation's": "Konto: organizacji",
     "Decline": "Odrzuć",
-    "Confirm as lead": "Potwierdź jako lidera",
+    "Confirm as team leader": "Potwierdź jako lidera zespołu",
     "Confirm and admit": "Potwierdź i przyjmij",
     "The licence's owner names it by this account's email address, and this Studio then asks before moving to the organisation's licence. Until then it sees no team but its own.":
       "Osoba, do której należy licencja, wskazuje je po adresie e-mail tego konta, a to Studio pyta wtedy, zanim przejdzie na licencję organizacji. Do tego czasu nie widzi żadnego zespołu poza własnym.",
-    "The sign-in worked. A licence bought by this account, or a lead naming or inviting it by its email address, gives it a seat; another account can be used meanwhile.":
-      "Logowanie się powiodło. Miejsce daje licencja kupiona na to konto albo wskazanie lub zaproszenie od lidera na adres e-mail tego konta; tymczasem można użyć innego konta.",
+    "The sign-in worked. A licence bought by this account, or a team leader naming or inviting it by its email address, gives it a seat; another account can be used meanwhile.":
+      "Logowanie się powiodło. Miejsce daje licencja kupiona na to konto albo wskazanie lub zaproszenie od lidera zespołu na adres e-mail tego konta; tymczasem można użyć innego konta.",
     /* The copywriter's last section of the same file (2026-11-22): the builder's placeholders worded, and the named person waiting. */
     "More than one person accepted this naming, so confirm only the colleague you named.":
       "Wskazanie zostało przyjęte przez więcej niż jedną osobę, więc należy potwierdzić tylko tę, którą wskazano.",
@@ -3901,68 +3901,68 @@
       "Wszystkie miejsca dla stanowisk w tej licencji są zajęte, więc dołączenie czeka, aż któreś się zwolni albo dojdzie nowe miejsce.",
     "That person can no longer be named on this licence, so nobody was named.": "Tej osoby nie można już wskazać w tej licencji, więc nikt nie został wskazany.",
     "That is not an email address, so nobody was named.": "To nie jest adres e-mail, więc nikt nie został wskazany.",
-    "Another lead on this licence has already invited this address, so this invitation was not made.":
-      "Inny lider tej licencji już zaprosił ten adres, więc to zaproszenie nie zostało utworzone.",
+    "Another team leader on this licence has already invited this address, so this invitation was not made.":
+      "Inny lider zespołu tej licencji już zaprosił ten adres, więc to zaproszenie nie zostało utworzone.",
     "waiting for the owner to confirm": "czeka na potwierdzenie przez osobę, do której należy licencja",
-    "Accepted. {PROVIDER} does not vouch for this account's address, so {OWNER} confirms it next; this Studio then moves onto the paid lead seat by itself. Nothing is needed here meanwhile.":
-      "Przyjęto. {PROVIDER} nie poświadcza adresu tego konta, więc teraz potwierdza to {OWNER}; potem to Studio samo przejdzie na płatne miejsce lidera. Tutaj nic nie trzeba robić.",
+    "Accepted. {PROVIDER} does not vouch for this account's address, so {OWNER} confirms it next; this Studio then moves onto the paid team leader seat by itself.":
+      "Przyjęto. {PROVIDER} nie poświadcza adresu tego konta, więc teraz potwierdza to {OWNER}; potem to Studio samo przejdzie na płatne miejsce lidera zespołu.",
     "Accepted; {OWNER} confirms it next.": "Przyjęto; teraz potwierdza to {OWNER}.",
     "named: {N} of {OF}": "wskazani: {N} z {OF}",
-    "Leads on this licence": "Liderzy w tej licencji",
-    "A lead sees and manages their own team, and nobody else's. Removing a lead hands their team to the owner, and its desks keep their seats.": "Lider widzi i prowadzi tylko własny zespół. Po usunięciu z liderów zespół przechodzi do osoby, do której należy licencja, a jego stanowiska zachowują miejsca w licencji.",
+    "Team leaders on this licence": "Liderzy zespołów w tej licencji",
+    "A team leader sees and manages their own team, and nobody else's. Removing a team leader hands their team to the owner, and its desks keep their seats.": "Lider zespołu widzi i prowadzi tylko własny zespół. Po usunięciu z liderów zespołów zespół przechodzi do osoby, do której należy licencja, a jego stanowiska zachowują miejsca w licencji.",
     "signed in {DATE} · on their own trial": "logowanie {DATE} · własny okres próbny",
     "Signed in to Studio at the organisation, not yet named": "Osoby zalogowane w Studiu w tej organizacji, jeszcze niewskazane",
-    "Naming takes a free lead seat. Until then each works on a trial of their own and sees nothing of this licence's teams.": "Wskazanie zajmuje wolne miejsce lidera. Do tego czasu każda z tych osób pracuje we własnym okresie próbnym i nie widzi zespołów tej licencji.",
-    "Every lead seat is taken, so naming can wait until one is free.": "Wszystkie miejsca liderów są zajęte, więc wskazać można dopiero po zwolnieniu któregoś.",
+    "Naming takes a free team leader seat. Until then each works on a trial of their own and sees nothing of this licence's teams.": "Wskazanie zajmuje wolne miejsce lidera zespołu. Do tego czasu każda z tych osób pracuje we własnym okresie próbnym i nie widzi zespołów tej licencji.",
+    "Every team leader seat is taken, so naming can wait until one is free.": "Wszystkie miejsca liderów zespołów są zajęte, więc wskazać można dopiero po zwolnieniu któregoś.",
     "Desk seats on this licence": "Miejsca dla stanowisk w tej licencji",
     "in use: {HELD} of {OF}": "zajęte: {HELD} z {OF}",
     "By team": "Według zespołów",
     "yours: {N}": "własny: {N}",
     "{NAME}: {N}": "{NAME}: {N}",
-    "Named a lead by the licence's owner": "Miejsce lidera nadała osoba, do której należy licencja",
-    "Only the owner names leads, and only the owner can take this seat back.": "Liderów wskazuje tylko osoba, do której należy licencja, i tylko ona może to miejsce odebrać.",
+    "Named a team leader by the licence's owner": "Miejsce lidera zespołu nadała osoba, do której należy licencja",
+    "Only the owner names team leaders, and only the owner can take this seat back.": "Liderów zespołów wskazuje tylko osoba, do której należy licencja, i tylko ona może to miejsce odebrać.",
     "Your team": "Zespół",
     "The people added on the Team screen. This Studio sees and manages them, and no other team.": "Osoby dodane na ekranie Zespół. To Studio je widzi i nimi zarządza; innych zespołów nie widać.",
     "desks seated: {N}": "stanowiska z miejscem: {N}",
     "The licence": "Licencja",
-    "One pool, shared by every lead on this licence.": "Jedna pula, wspólna dla wszystkich liderów tej licencji.",
+    "One pool, shared by every team leader on this licence.": "Jedna pula, wspólna dla wszystkich liderów zespołów tej licencji.",
     "desk seats in use: {HELD} of {OF}": "zajęte miejsca dla stanowisk: {HELD} z {OF}",
     "Your team on this licence": "Własny zespół w tej licencji",
-    "Its owner can name this account a lead": "Osoba, do której należy licencja, może wskazać to konto jako lidera",
+    "Its owner can name this account a team leader": "Osoba, do której należy licencja, może wskazać to konto jako lidera zespołu",
     "Your organisation no longer gives this account access to Etiuda.": "Organizacja nie przyznaje już temu kontu dostępu do Etiudy.",
     "This desk keeps its catalog and works with it as before, but new editions from the team no longer reach it. The organisation's IT department can give access again.": "To stanowisko zachowuje swój katalog i działa z nim jak dotąd, ale nowe wydania od zespołu już do niego nie trafiają. Dostęp może przywrócić dział IT organizacji.",
     "This account's sign-in needs renewing.": "Logowanie tego konta wymaga odnowienia.",
     "This desk keeps its catalog and works with it as before. Signing in again, under Account, brings the team's new editions back.": "To stanowisko zachowuje swój katalog i działa z nim jak dotąd. Po ponownym zalogowaniu się w części Konto nowe wydania od zespołu znów zaczną docierać.",
-    "Only people a lead adds": "Tylko osoby dodane przez lidera",
-    "A colleague who signs in on a desk waits for a lead to add them, by email address or from the Team screen's list.": "Osoba, która zaloguje się na stanowisku, czeka, aż lider doda ją po adresie e-mail lub z listy na ekranie Zespół.",
+    "Only people a team leader adds": "Tylko osoby dodane przez lidera zespołu",
+    "A colleague who signs in on a desk waits for a team leader to add them, by email address or from the Team screen's list.": "Osoba, która zaloguje się na stanowisku, czeka, aż lider zespołu doda ją po adresie e-mail lub z listy na ekranie Zespół.",
     "Anyone at the organisation who signs in": "Każda osoba z organizacji, która się zaloguje",
     "Each colleague's desk takes a seat by itself as they sign in, until the seats run out.": "Stanowisko każdej osoby z organizacji samo zajmuje miejsce przy logowaniu, dopóki miejsc wystarczy.",
     "Who may take a desk seat": "Kto może zająć miejsce dla stanowiska",
     "Changing this keeps everyone already seated.": "Zmiana tego ustawienia nie odbiera miejsca nikomu, kto już je ma.",
-    "The licence has arrived. Lead seats: {LEAD}. Desk seats: {DESK}.": "Licencja dotarła. Miejsca liderów: {LEAD}. Miejsca dla stanowisk: {DESK}.",
+    "The licence has arrived. Team leader seats: {LEAD}. Desk seats: {DESK}.": "Licencja dotarła. Miejsca liderów zespołów: {LEAD}. Miejsca dla stanowisk: {DESK}.",
     "The licence has arrived.": "Licencja dotarła.",
     "One thing to settle, once: desk seats are taken as people sign in, so it matters who may take them. It can be changed here at any time.": "Jedna rzecz do ustalenia, jeden raz: miejsca dla stanowisk zajmuje się przy logowaniu, więc ważne jest, kto może je zająć. Można to zmienić tutaj w każdej chwili.",
     "Keep this choice": "Zachowaj ten wybór",
     "not added yet": "jeszcze nie dodano",
-    "Every lead seat on the licence is taken, so nobody was named. Removing a lead, or buying another lead seat, frees one.": "Wszystkie miejsca liderów w licencji są zajęte, więc nikogo nie wskazano. Miejsce zwolni usunięcie któregoś lidera albo dokupienie miejsca lidera.",
+    "Every team leader seat on the licence is taken, so nobody was named. Removing a team leader, or buying another team leader seat, frees one.": "Wszystkie miejsca liderów zespołów w licencji są zajęte, więc nikogo nie wskazano. Miejsce zwolni usunięcie któregoś lidera zespołu albo dokupienie miejsca lidera zespołu.",
     "Only the licence's owner can change who may take a desk seat, so nothing was changed.": "Tylko osoba, do której należy licencja, może zmienić, kto zajmuje miejsca dla stanowisk, więc nic nie zmieniono.",
     /* Account's Carry on from another computer (board 980, A6): the copywriter's words of 2026-11-12, after the words Studio already
        uses for the key ("Klucz podpisu", "kopia zapasowa", "hasło kopii"). The count stands after a colon, so no plural forms. */
     "Carry on from another computer": "Praca z innego komputera",
     "The signing key": "Klucz podpisu",
     "Bring its backup copy from the other computer; its passphrase opens it here.":
-      "Wystarczy przenieść jego kopię zapasową z tamtego komputera; tutaj otworzy ją hasło kopii.",
+      "Należy przenieść jego kopię zapasową z tamtego komputera; tutaj otworzy ją hasło kopii.",
     "Choose the backup copy…": "Wybierz kopię zapasową…",
     "Restored here, with the relay teams its copy carried: {N}.": "Przywrócony tutaj, razem z zespołami na przekaźniku zapisanymi w kopii: {N}.",
     "Restored here. Its copy carried no relay team.": "Przywrócony tutaj. Kopia nie zawierała żadnego zespołu na przekaźniku.",
     "Projects on a share": "Projekty w udziale sieciowym",
     "Open the folder on the share that holds them. Each team kept there comes back as its project opens.":
-      "Wystarczy otworzyć folder w udziale, w którym leżą. Każdy zapisany tam zespół wraca wraz z otwarciem swojego projektu.",
+      "Należy otworzyć folder w udziale, w którym się znajdują. Każdy zapisany tam zespół wraca wraz z otwarciem swojego projektu.",
     "Open the folder…": "Otwórz folder…",
     "That seat is no longer on this licence, or this Studio does not own the licence, so nothing was changed.":
       "To miejsce nie należy już do tej licencji albo to Studio nie jest właścicielem licencji, więc nic nie zmieniono.",
-    "The licence's owner always keeps a lead seat, even when every seat bought is taken, so this list can show one more than were bought.":
-      "Osoba, do której należy licencja, zawsze zachowuje miejsce lidera, nawet gdy wszystkie kupione miejsca są zajęte, więc ta lista może pokazywać o jedno więcej, niż kupiono.",
+    "The licence's owner always keeps a team leader seat, even when every seat bought is taken, so this list can show one more than were bought.":
+      "Osoba, do której należy licencja, zawsze zachowuje miejsce lidera zespołu, nawet gdy wszystkie kupione miejsca są zajęte, więc ta lista może pokazywać o jedno więcej, niż kupiono.",
     "The licence service could not confirm this request against this Studio's key, so nothing was changed. Try again; if it happens again, write to us through etiuda.dev.":
       "Usługa licencji nie potwierdziła tej prośby kluczem tego Studia, więc nic nie zmieniono. Można spróbować ponownie, a jeśli to się powtórzy, prosimy o wiadomość przez etiuda.dev.",
     "The licence service had already received this same request, most likely from this computer's own retry, so it did not take it twice. Try again.":
@@ -3970,13 +3970,13 @@
     "The licence service could not read this request, so nothing was changed. A newer version of Studio may be needed: look on etiuda.dev, or write to us there.":
       "Usługa licencji nie mogła odczytać tej prośby, więc nic nie zmieniono. Być może potrzebna jest nowsza wersja Studia: warto zajrzeć na etiuda.dev albo napisać do nas przez tę stronę.",
     "The relay did not take the latest sync: this team's space there is full, at most 4096 files. Nothing on this computer is lost, and the team keeps the catalog it has. Write to us through etiuda.dev.":
-      "Przekaźnik nie przyjął ostatniej synchronizacji: miejsce tego zespołu jest pełne, mieści najwyżej 4096 plików. Na tym komputerze nic nie przepadło, a zespół pracuje dalej z katalogiem, który ma. Prosimy o wiadomość przez etiuda.dev.",
-    "The relay did not take this computer's latest upload, because it arrived out of step with the team. Nothing on this computer is lost, and Studio sends it again at its next look; nothing needs doing.":
-      "Przekaźnik nie przyjął ostatniej wysyłki z tego komputera, bo nie zgadzała się z bieżącym stanem zespołu. Na tym komputerze nic nie przepadło, a Studio wyśle ją ponownie przy następnym sprawdzeniu; nic nie trzeba robić.",
+      "Przekaźnik nie przyjął ostatniej synchronizacji: miejsce tego zespołu jest pełne, mieści najwyżej 4096 plików. Na tym komputerze nic nie zostało utracone, a zespół pracuje dalej z katalogiem, który ma. Prosimy o wiadomość przez etiuda.dev.",
+    "The relay did not take this computer's latest upload, because it arrived out of step with the team. Nothing on this computer is lost, and Studio sends it again at its next look.":
+      "Przekaźnik nie przyjął ostatniej wysyłki z tego komputera, bo nie zgadzała się z bieżącym stanem zespołu. Na tym komputerze nic nie zostało utracone, a Studio wyśle ją ponownie przy następnym sprawdzeniu.",
     "The relay has refused this computer's uploads three times in a row as out of step with the team. Nothing on this computer is lost, but the relay's copy does not yet have this computer's latest. A newer version of Studio may set this right: look on etiuda.dev, and if it continues after that, write to us there.":
-      "Przekaźnik już trzy razy z rzędu odrzucił wysyłki z tego komputera, bo nie zgadzały się z bieżącym stanem zespołu. Na tym komputerze nic nie przepadło, ale kopia na przekaźniku nie ma jeszcze najnowszych zmian z tego komputera. Pomóc może nowsza wersja Studia: warto zajrzeć na etiuda.dev, a jeśli i z nią to się powtarza, prosimy o wiadomość przez tę stronę.",
+      "Przekaźnik już trzy razy z rzędu odrzucił wysyłki z tego komputera, bo nie zgadzały się z bieżącym stanem zespołu. Na tym komputerze nic nie zostało utracone, ale kopia na przekaźniku nie ma jeszcze najnowszych zmian z tego komputera. Pomóc może nowsza wersja Studia: warto zajrzeć na etiuda.dev, a jeśli i z nią to się powtarza, prosimy o wiadomość przez tę stronę.",
     "This computer cannot open the team's newest file yet, and is fetching what it needs. Until then it cannot publish or change the team's members; nothing is lost.":
-      "Ten komputer nie może jeszcze otworzyć najnowszego pliku zespołu i pobiera to, czego potrzebuje. Do tego czasu nie może publikować ani zmieniać członków zespołu; nic nie przepada.",
+      "Ten komputer nie może jeszcze otworzyć najnowszego pliku zespołu i pobiera to, czego potrzebuje. Do tego czasu nie może publikować ani zmieniać członków zespołu; nic nie zostanie utracone.",
     "Removal waiting":
       "Usunięcie czeka",
     "Removal waiting: {NAME}. It happens as soon as this computer is in step with the team: connected, and holding the latest member list. Until then, they can still read the team's catalog.":
@@ -3986,17 +3986,17 @@
     "The member list that stands lacks people added on one of the computers this team is led from; they wait to be admitted again: {NAMES}.":
       "Na obowiązującej liście członków brakuje osób dodanych na jednym z komputerów, z których prowadzony jest ten zespół; czekają na ponowne przyjęcie: {NAMES}.",
     "This computer cannot open the team's newest file until Studio's signing key is restored here from its backup copy: in the Menu, under Settings, then Signing key, “Restore it from a backup copy…”. Until then it cannot publish or change the team's members; nothing is lost.":
-      "Ten komputer nie może otworzyć najnowszego pliku zespołu, dopóki klucz podpisu Studia nie zostanie tu przywrócony z kopii zapasowej: w menu, w Ustawieniach, w części Klucz podpisu, polecenie „Przywróć go z kopii zapasowej…”. Do tego czasu nie może publikować ani zmieniać członków zespołu; nic nie przepada.",
-    "The relay is taking fewer uploads for a moment, as there were many in a short time. Nothing is lost, and Studio sends again shortly by itself; nothing needs doing.":
-      "Przekaźnik chwilowo przyjmuje mniej wysyłek, bo w krótkim czasie było ich wiele. Nic nie przepadło, a Studio wkrótce samo wyśle je ponownie; nic nie trzeba robić.",
+      "Ten komputer nie może otworzyć najnowszego pliku zespołu, dopóki klucz podpisu Studia nie zostanie tu przywrócony z kopii zapasowej: w menu, w Ustawieniach, w części Klucz podpisu, polecenie „Przywróć go z kopii zapasowej…”. Do tego czasu nie może publikować ani zmieniać członków zespołu; nic nie zostanie utracone.",
+    "The relay is taking fewer uploads for a moment, as there were many in a short time. Nothing is lost, and Studio sends again shortly by itself.":
+      "Przekaźnik chwilowo przyjmuje mniej wysyłek, bo w krótkim czasie było ich wiele. Nic nie zostało utracone, a Studio wkrótce samo wyśle je ponownie.",
     "This team is on Etiuda's test service, made there by the Test Service build; this build does not reach it, so it will not answer here.":
       "Ten zespół działa w testowej usłudze Etiudy, gdzie utworzyła go wersja Test Service; obecna wersja do niej nie sięga, więc zespół tu nie odpowie.",
     "Its data is kept, and nothing is sent.":
       "Jego dane zostają, a nic nie jest wysyłane.",
-    "The relay did not take the latest sync and gave no reason Studio recognises. Nothing on this computer is lost, and Studio tries again at its next look; nothing needs doing now. If it lasts, write to us through etiuda.dev with the relay's answer: {STATUS} {ERROR}.":
-      "Przekaźnik nie przyjął ostatniej synchronizacji i nie podał powodu, który Studio rozpoznaje. Na tym komputerze nic nie przepadło, a Studio spróbuje ponownie przy następnym sprawdzeniu; teraz nic nie trzeba robić. Jeśli to się utrzymuje, prosimy o wiadomość przez etiuda.dev z odpowiedzią przekaźnika: {STATUS} {ERROR}.",
-    "The relay did not take the latest sync and gave no reason. Nothing on this computer is lost, and Studio tries again at its next look; nothing needs doing now. If it lasts, write to us through etiuda.dev with the relay's answer: {STATUS}.":
-      "Przekaźnik nie przyjął ostatniej synchronizacji i nie podał powodu. Na tym komputerze nic nie przepadło, a Studio spróbuje ponownie przy następnym sprawdzeniu; teraz nic nie trzeba robić. Jeśli to się utrzymuje, prosimy o wiadomość przez etiuda.dev z odpowiedzią przekaźnika: {STATUS}.",
+    "The relay did not take the latest sync and gave no reason Studio recognises. Nothing on this computer is lost, and Studio tries again at its next look. If it lasts, write to us through etiuda.dev with the relay's answer: {STATUS} {ERROR}.":
+      "Przekaźnik nie przyjął ostatniej synchronizacji i nie podał powodu, który Studio rozpoznaje. Na tym komputerze nic nie zostało utracone, a Studio spróbuje ponownie przy następnym sprawdzeniu. Jeśli to się utrzymuje, prosimy o wiadomość przez etiuda.dev z odpowiedzią przekaźnika: {STATUS} {ERROR}.",
+    "The relay did not take the latest sync and gave no reason. Nothing on this computer is lost, and Studio tries again at its next look. If it lasts, write to us through etiuda.dev with the relay's answer: {STATUS}.":
+      "Przekaźnik nie przyjął ostatniej synchronizacji i nie podał powodu. Na tym komputerze nic nie zostało utracone, a Studio spróbuje ponownie przy następnym sprawdzeniu. Jeśli to się utrzymuje, prosimy o wiadomość przez etiuda.dev z odpowiedzią przekaźnika: {STATUS}.",
     "This team was not made: this Studio's signing key already holds 25 teams on the relay, the most it may. A place frees when the relay deletes a team's copy after its licence ends, or write to us through etiuda.dev. Nothing on the team's computers or in Studio was changed.":
       "Nie utworzono zespołu: klucz podpisu tego Studia ma już na przekaźniku 25 zespołów, czyli najwięcej, ile może. Miejsce zwalnia się, gdy przekaźnik usunie kopię zespołu po wygaśnięciu jego licencji; można też napisać do nas przez etiuda.dev. Nic na komputerach zespołu ani w Studiu się nie zmieniło.",
     "This Studio's signing key does not open on this computer, so nothing was sent. Restore it first from the Menu, under Settings, then Signing key.":
@@ -4012,14 +4012,14 @@
     "Local memory cleared": "Wyczyszczono pamięć lokalną",
     "Remove the signing key…": "Usuń klucz podpisu…",
     "Remove the signing key?": "Usunąć klucz podpisu?",
-    "The key goes to the Recycle Bin, and Undo does not bring it back. Without it, this Studio can no longer publish for its team or sign as its lead. A licence held here is tied to this key; with a new key, signing in again moves it there. A backup copy of the key has been made: restoring it from the Menu, under Settings, then Signing key, brings all of that back.":
-      "Klucz trafi do Kosza, a Cofnij go nie przywróci. Bez niego to Studio nie opublikuje już niczego dla swojego zespołu i przestanie go prowadzić. Licencja w tym Studiu jest związana z tym kluczem; przy nowym kluczu ponowne zalogowanie się przeniesie ją na niego. Kopia zapasowa klucza została już utworzona: wystarczy ją przywrócić z menu, w Ustawieniach, w części Klucz podpisu, aby wszystko wróciło.",
-    "The key goes to the Recycle Bin, and Undo does not bring it back. Without it, this Studio can no longer publish for its team or sign as its lead, and a team on the relay cannot be handed to a new key. A licence held here is tied to this key; with a new key, signing in again moves it there. Studio knows of no backup copy, so once the Recycle Bin is emptied the key is gone for good. Making one first, from the Menu, under Settings, then Signing key, keeps the way back open.":
-      "Klucz trafi do Kosza, a Cofnij go nie przywróci. Bez niego to Studio nie opublikuje już niczego dla swojego zespołu i przestanie go prowadzić, a zespołu na przekaźniku nie da się przekazać nowemu kluczowi. Licencja w tym Studiu jest związana z tym kluczem; przy nowym kluczu ponowne zalogowanie się przeniesie ją na niego. Studio nie zna żadnej kopii zapasowej, więc po opróżnieniu Kosza klucz przepadnie bezpowrotnie. Utworzenie kopii z menu, w Ustawieniach, w części Klucz podpisu, zostawia drogę powrotu.",
+    "The key goes to the Recycle Bin, and Undo does not bring it back. Without it, this Studio can no longer publish for its team or sign as its team leader. A licence held here is tied to this key; with a new key, signing in again moves it there. A backup copy of the key has been made: restoring it from the Menu, under Settings, then Signing key, brings all of that back.":
+      "Klucz trafi do Kosza, a Cofnij go nie przywróci. Bez niego to Studio nie opublikuje już niczego dla swojego zespołu i przestanie go prowadzić. Licencja w tym Studiu jest związana z tym kluczem; przy nowym kluczu ponowne zalogowanie się przeniesie ją na niego. Kopia zapasowa klucza została już utworzona: można ją przywrócić z menu, w Ustawieniach, w części Klucz podpisu, aby wszystko wróciło.",
+    "The key goes to the Recycle Bin, and Undo does not bring it back. Without it, this Studio can no longer publish for its team or sign as its team leader, and a team on the relay cannot be handed to a new key. A licence held here is tied to this key; with a new key, signing in again moves it there. Studio knows of no backup copy, so once the Recycle Bin is emptied the key cannot be recovered. Making one first, from the Menu, under Settings, then Signing key, keeps the way back open.":
+      "Klucz trafi do Kosza, a Cofnij go nie przywróci. Bez niego to Studio nie opublikuje już niczego dla swojego zespołu i przestanie go prowadzić, a zespołu na przekaźniku nie da się przekazać nowemu kluczowi. Licencja w tym Studiu jest związana z tym kluczem; przy nowym kluczu ponowne zalogowanie się przeniesie ją na niego. Studio nie zna żadnej kopii zapasowej, więc po opróżnieniu Kosza klucza nie będzie można odzyskać. Utworzenie kopii z menu, w Ustawieniach, w części Klucz podpisu, zostawia drogę powrotu.",
     "The key goes to the Recycle Bin, and Undo does not bring it back. A licence held here is tied to this key; with a new key, signing in again moves it there. A backup copy of the key has been made: restoring it from the Menu, under Settings, then Signing key, brings it back.":
-      "Klucz trafi do Kosza, a Cofnij go nie przywróci. Licencja w tym Studiu jest związana z tym kluczem; przy nowym kluczu ponowne zalogowanie się przeniesie ją na niego. Kopia zapasowa klucza została już utworzona: wystarczy ją przywrócić z menu, w Ustawieniach, w części Klucz podpisu.",
-    "The key goes to the Recycle Bin, and Undo does not bring it back. A licence held here is tied to this key; with a new key, signing in again moves it there. Studio knows of no backup copy, so once the Recycle Bin is emptied the key is gone for good. Making one first, from the Menu, under Settings, then Signing key, keeps the way back open.":
-      "Klucz trafi do Kosza, a Cofnij go nie przywróci. Licencja w tym Studiu jest związana z tym kluczem; przy nowym kluczu ponowne zalogowanie się przeniesie ją na niego. Studio nie zna żadnej kopii zapasowej, więc po opróżnieniu Kosza klucz przepadnie bezpowrotnie. Utworzenie kopii z menu, w Ustawieniach, w części Klucz podpisu, zostawia drogę powrotu.",
+      "Klucz trafi do Kosza, a Cofnij go nie przywróci. Licencja w tym Studiu jest związana z tym kluczem; przy nowym kluczu ponowne zalogowanie się przeniesie ją na niego. Kopia zapasowa klucza została już utworzona: można ją przywrócić z menu, w Ustawieniach, w części Klucz podpisu.",
+    "The key goes to the Recycle Bin, and Undo does not bring it back. A licence held here is tied to this key; with a new key, signing in again moves it there. Studio knows of no backup copy, so once the Recycle Bin is emptied the key cannot be recovered. Making one first, from the Menu, under Settings, then Signing key, keeps the way back open.":
+      "Klucz trafi do Kosza, a Cofnij go nie przywróci. Licencja w tym Studiu jest związana z tym kluczem; przy nowym kluczu ponowne zalogowanie się przeniesie ją na niego. Studio nie zna żadnej kopii zapasowej, więc po opróżnieniu Kosza klucza nie będzie można odzyskać. Utworzenie kopii z menu, w Ustawieniach, w części Klucz podpisu, zostawia drogę powrotu.",
     "Remove the signing key": "Usuń klucz podpisu",
     "The signing key can be removed once the move or handover already under way ends. Nothing was changed.":
       "Klucz podpisu będzie można usunąć, gdy zakończy się trwające już przenoszenie lub przekazanie. Nic nie zmieniono.",
@@ -4035,9 +4035,19 @@
       "Pliku ustawień Studia nie udało się zapisać, więc ta zmiana nie została zachowana.",
     "The signing key could not be moved to the Recycle Bin, so it stays where it is.":
       "Nie udało się przenieść klucza podpisu do Kosza, więc został na miejscu.",
-    "This Studio already has 30 teammates, open invitations included, so a new one can join only once a place frees.": "To Studio ma już 30 członków zespołu, wliczając otwarte zaproszenia, więc nowy może dołączyć dopiero, gdy zwolni się miejsce.",
-    "A teammate is waiting to join, but this Studio already has 30, open invitations included. Its request waits until a place frees.": "Ktoś czeka na dołączenie do zespołu, ale to Studio ma już 30 członków, wliczając otwarte zaproszenia. Prośba poczeka, aż zwolni się miejsce.",
-    "This Studio already leads three teams, the most it can, so a new one cannot be made.": "To Studio prowadzi już trzy zespoły, czyli najwięcej, ile może, więc nowego nie można utworzyć.",
+    "Technical details": "Szczegóły techniczne",
+    "What support may ask for about a team.": "Dane zespołu, o które może poprosić pomoc techniczna.",
+    "Relay address": "Adres przekaźnika",
+    "Team id": "Identyfikator zespołu",
+    "Copy for support": "Kopiuj dla pomocy technicznej",
+    "Copies these details as plain text, to paste into a message to support.": "Kopiuje te dane jako zwykły tekst do wklejenia w wiadomości do pomocy technicznej.",
+    "Every seat on the licence is taken, so {NAME} was not invited. The licence's owner can add seats or free one, from the Menu, under Settings, then Account.":
+      "Wszystkie miejsca w licencji są zajęte, więc nie zaproszono tej osoby ({NAME}). Właściciel licencji może dodać miejsca albo zwolnić jedno z menu, w Ustawieniach, w części Konto.",
+    "{CATALOG} is on no team yet": "Katalog {CATALOG} nie należy jeszcze do żadnego zespołu",
+    "Publishing sends a catalog to a team. Once a team is made, publishing comes back to this step.": "Publikacja wysyła katalog do zespołu. Po utworzeniu zespołu publikacja wróci do tego kroku.",
+    "Publishing sends a catalog to a team. Add it to one of this Studio's teams, or make a new one; publishing then comes back to this step.": "Publikacja wysyła katalog do zespołu. Wystarczy dodać go do jednego z zespołów tego Studia albo utworzyć nowy; publikacja wróci wtedy do tego kroku.",
+    "Add to a team…": "Dodaj do zespołu…",
+    "{CATALOG} is on {TEAM} now, ready to publish.": "Katalog {CATALOG} należy już do zespołu {TEAM} i można go opublikować.",
     "The teams file cannot be read, so no invitation was made.": "Nie udało się odczytać pliku zespołów, więc zaproszenia nie utworzono.",
     "A name and a role. It is kept in the team file and shown to every teammate.": "Imię i nazwisko oraz stanowisko służbowe. Zostaje zapisane w pliku zespołu i jest widoczne dla każdego członka zespołu.",
     "no team yet": "jeszcze bez zespołu",
@@ -4087,15 +4097,15 @@
        "{LEAD}'s team ##zone" is her heading for the zone, whose Polish puts the name after a colon; the same English stands
        inside Settings' sentences with its own Polish. */
     "original now at rev {N}": "oryginał ma już wersję {N}",
-    "your own catalog, a copy of {ORIGINAL} from {LEAD}'s team": "własny katalog, kopia katalogu {ORIGINAL} z zespołu lidera: {LEAD}",
+    "your own catalog, a copy of {ORIGINAL} from {LEAD}'s team": "własny katalog, kopia katalogu {ORIGINAL} z zespołu lidera zespołu: {LEAD}",
     "your own copy": "własna kopia",
     "Yours: what you publish, and to which teams": "Własne: co publikuje to Studio i dla jakich zespołów",
     "A team you are a member of": "Zespół, do którego należy to Studio",
-    "{LEAD}'s team ##zone": "Zespół lidera: {LEAD}",
-    "waiting for its lead to let this Studio in": "czeka na przyjęcie przez lidera",
+    "{LEAD}'s team ##zone": "Zespół lidera zespołu: {LEAD}",
+    "waiting for its team leader to let this Studio in": "czeka na przyjęcie przez lidera zespołu",
     "editions arrive": "wydania docierają",
-    "not verified: not signed by the lead known here. What arrived stays.": "bez potwierdzenia: brak podpisu znanego tu lidera. To, co dotarło, zostaje.",
-    "membership not readable here: leave, and join again with a new invitation": "członkostwa nie da się tu odczytać: wystarczy odejść i dołączyć ponownie z nowym zaproszeniem",
+    "not verified: not signed by the team leader known here. What arrived stays.": "bez potwierdzenia: brak podpisu znanego tu lidera zespołu. To, co dotarło, zostaje.",
+    "membership not readable here: leave, and join again with a new invitation": "członkostwa nie da się tu odczytać: należy odejść i dołączyć ponownie z nowym zaproszeniem",
     "taken off the team; a new invitation brings this Studio back": "usunięte z zespołu; nowe zaproszenie przywraca to Studio",
     "not admitted; a new invitation can be asked for": "nieprzyjęte do zespołu; można poprosić o nowe zaproszenie",
     "moved to a shared folder, which Studio cannot follow; nothing more arrives": "zespół przeniesiono do wspólnego folderu, którego Studio nie może śledzić; nic więcej nie dotrze",
@@ -4110,7 +4120,7 @@
     "More in Settings, Teams and keys: {N}": "Więcej w Ustawieniach, w części Zespoły i klucze: {N}",
     "Nothing has been sent yet.": "Nic jeszcze nie przysłano.",
     "What this team sends reaches this Studio only, never your desks.": "To, co wysyła ten zespół, trafia tylko do tego Studia, nigdy na stanowiska.",
-    "{LEAD}'s team, {STATE}. Opens Settings, Teams and keys.": "Zespół lidera: {LEAD}, {STATE}. Otwiera Ustawienia, część Zespoły i klucze.",
+    "{LEAD}'s team, {STATE}. Opens Settings, Teams and keys.": "Zespół lidera zespołu: {LEAD}, {STATE}. Otwiera Ustawienia, część Zespoły i klucze.",
     "{TITLE}, rev {N}, published {DATE}. {COPY_LINE}": "{TITLE}, wersja {N}, opublikowano {DATE}. {COPY_LINE}",
     "Every catalog this Studio holds.": "Wszystkie katalogi tego Studia.",
     "With changes to publish": "Ze zmianami do publikacji",
@@ -4125,8 +4135,6 @@
     "Teams": "Zespoły",
     "Every team this Studio leads, and every teammate connected.": "Wszystkie zespoły prowadzone z tego Studia i wszyscy połączeni członkowie.",
     "This Studio leads no team yet.": "To Studio nie prowadzi jeszcze żadnego zespołu.",
-    "Relay: {DOMAIN} (team {ID})": "Przekaźnik: {DOMAIN} (zespół {ID})",
-    "Signing key's print: {PRINT}": "Odcisk klucza podpisu: {PRINT}",
     "Goes to {TEAM}": "Trafia do zespołu {TEAM}",
     "Make another team…": "Utwórz kolejny zespół…",
     "Rename this team…": "Zmień nazwę zespołu…",
@@ -4141,15 +4149,8 @@
     "A team's name has at most two accents on one letter, and none standing alone. Nothing was changed.": "Nazwa zespołu ma najwyżej dwa znaki diakrytyczne na jednej literze i żadnego osobno. Nic nie zostało zmienione.",
     "A team's name needs at least one letter or digit. Nothing was changed.": "Nazwa zespołu musi mieć co najmniej jedną literę lub cyfrę. Nic nie zostało zmienione.",
     "What the team receives": "Co otrzymuje zespół",
-    "Not from this Studio": "Spoza tego Studia",
-    "older edition": "starsze wydanie",
     "Teammates": "Członkowie zespołu",
     "Teammate": "Członek zespołu",
-    "Kind": "Rodzaj",
-    "Catalog in use": "Używany katalog",
-    "Last heard": "Ostatni kontakt",
-    "No teammates connected yet.": "Nie ma jeszcze połączonych członków zespołu.",
-    "Admitted": "W zespole",
     "This is not an invitation Studio can read, so it did not ask to join.":
       "To nie jest zaproszenie, które Studio potrafi odczytać, więc nie wysłano prośby o dołączenie.",
     "This computer cannot keep a key sealed for this account, so Studio did not ask to join.":
@@ -4169,37 +4170,37 @@
     "the team this Studio is on holds no edition of that catalog this Studio can open, so no copy was made":
       "w zespole, którego członkiem jest to Studio, nie ma wydania tego katalogu, które to Studio może otworzyć, więc nie utworzono kopii",
     "Join a team as a teammate": "Dołącz do zespołu jako członek",
-    "The invitation from the team's lead": "Zaproszenie od lidera zespołu",
+    "The invitation from the team leader": "Zaproszenie od lidera zespołu",
     "Ask to join": "Poproś o dołączenie",
     "The team this Studio is on": "Zespół, którego członkiem jest to Studio",
     "Led by {NAME}": "Prowadzi: {NAME}",
-    "Waiting for the team's lead to let this Studio in": "Oczekiwanie na przyjęcie przez lidera zespołu",
-    "This Studio waits for the team's lead to renew the relay licence.":
+    "Waiting for the team leader to let this Studio in": "Oczekiwanie na przyjęcie przez lidera zespołu",
+    "This Studio waits for the team leader to renew the relay licence.":
       "To Studio czeka, aż lider zespołu odnowi licencję przekaźnika.",
-    "The team's relay licence has ended. Only the team's lead can renew it.":
+    "The team's relay licence has ended. Only the team leader can renew it.":
       "Licencja przekaźnika dla tego zespołu wygasła. Odnowić ją może tylko lider zespołu.",
-    "The team's relay licence has ended, and the relay stays read-only until the team's lead renews it.":
+    "The team's relay licence has ended, and the relay stays read-only until the team leader renews it.":
       "Licencja przekaźnika dla tego zespołu wygasła, a przekaźnik działa tylko do odczytu, dopóki lider zespołu jej nie odnowi.",
-    "The relay no longer holds the team's copy. Only the team's lead can renew the licence.":
+    "The relay no longer holds the team's copy. Only the team leader can renew the licence.":
       "Przekaźnik nie przechowuje już kopii zespołu. Licencję może odnowić tylko lider zespołu.",
-    "The relay accepts nothing from the team until its lead renews the licence, so no new edition reaches this Studio.":
+    "The relay accepts nothing from the team until its team leader renews the licence, so no new edition reaches this Studio.":
       "Dopóki lider zespołu nie odnowi licencji, przekaźnik nie przyjmuje niczego od zespołu, więc do tego Studia nie dociera żadne nowe wydanie.",
     "On this network the team's updates arrive about once a minute, not live.":
       "W tej sieci aktualizacje zespołu docierają mniej więcej co minutę, a nie na bieżąco.",
-    "This network does not let the live connection to the relay through, so Studio asks the relay about once a minute instead. Nothing is lost, and nothing needs doing.":
-      "Ta sieć nie przepuszcza połączenia na żywo z przekaźnikiem, więc Studio pyta przekaźnik mniej więcej co minutę. Nic nie ginie i nic nie trzeba robić.",
+    "This network does not let the live connection to the relay through, so Studio asks the relay about once a minute instead.":
+      "Ta sieć nie przepuszcza połączenia na żywo z przekaźnikiem, więc Studio pyta przekaźnik mniej więcej co minutę.",
     "The licence ended on {DATE}.": "Licencja wygasła dnia {DATE}.",
     "The team works as before until {DATE}.": "Do dnia {DATE} zespół działa jak dotąd.",
     "The relay keeps the team's copy until {DATE}.": "Przekaźnik przechowuje kopię zespołu do dnia {DATE}.",
     "Out of reach from here": "Poza zasięgiem",
     "This Studio is no longer on the team.": "To Studio nie jest już członkiem zespołu.",
-    "The team's lead turned down this Studio's request to join.": "Prośba tego Studia o dołączenie została odrzucona przez lidera zespołu.",
-    "{TEAM} works through a shared folder, which Etiuda Studio no longer follows: what this Studio has of it stays as it is, and a new invitation from the team's lead brings the team back.":
+    "The team leader turned down this Studio's request to join.": "Prośba tego Studia o dołączenie została odrzucona przez lidera zespołu.",
+    "{TEAM} works through a shared folder, which Etiuda Studio no longer follows: what this Studio has of it stays as it is, and a new invitation from the team leader brings the team back.":
       "{TEAM} korzysta ze wspólnego folderu, którego Etiuda Studio już nie obsługuje: to, co to Studio ma z tego zespołu, zostaje bez zmian, a nowe zaproszenie od lidera zespołu przywróci zespół.",
-    "{TEAM} now works through a shared folder, which Etiuda Studio does not follow: this Studio keeps what it has, and nothing new arrives until a new invitation from the team's lead.":
+    "{TEAM} now works through a shared folder, which Etiuda Studio does not follow: this Studio keeps what it has, and nothing new arrives until a new invitation from the team leader.":
       "{TEAM} korzysta teraz ze wspólnego folderu, którego Etiuda Studio nie obsługuje: to Studio zachowuje to, co ma, i nic nowego nie dotrze do czasu nowego zaproszenia od lidera zespołu.",
-    "The team file of {TEAM} names a relay this Etiuda Studio does not use, so this Studio does not follow it: it keeps the team, its catalogs and its connection as they were, and sends nothing there. If the team moves back, nothing is needed; otherwise a new invitation from the team's lead is.":
-      "{TEAM} wskazuje w swoim pliku przekaźnik, z którego to Etiuda Studio nie korzysta, więc to Studio za nim nie podąża: zachowuje zespół, katalogi i połączenie bez zmian i niczego tam nie wysyła. Jeśli zespół wróci na poprzedni przekaźnik, nic nie trzeba robić; w przeciwnym razie potrzebne jest nowe zaproszenie od lidera zespołu.",
+    "The team file of {TEAM} names a relay this Etiuda Studio does not use, so this Studio does not follow it: it keeps the team, its catalogs and its connection as they were, and sends nothing there. Unless the team moves back, a new invitation from the team leader is needed.":
+      "{TEAM} wskazuje w swoim pliku przekaźnik, z którego to Etiuda Studio nie korzysta, więc to Studio za nim nie podąża: zachowuje zespół, katalogi i połączenie bez zmian i niczego tam nie wysyła. Jeśli zespół nie wróci na poprzedni przekaźnik, potrzebne jest nowe zaproszenie od lidera zespołu.",
     "{LEAD}'s team": "Zespół osoby {LEAD}",
     "Catalogs made from the team's editions stay as they are.": "Katalogi utworzone z wydań zespołu zostają bez zmian.",
     "{TITLE}, rev {R}": "{TITLE}, wer.\u00a0{R}",

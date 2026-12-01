@@ -193,7 +193,7 @@
  *   si95 as shipped no client id is configured and nothing is offered; a configured table offers what it configures, in order (with plants)
  * BOARD 1017 (Max's ruling of 2026-11-22; no code on any screen, a member invited by address):
  *   si104 Account, the owner's leads: each by name and address, the count with what waits, one field for an address or a name from the
- *        licence's teams, Name as lead the one press; no code row and no name-kept-here field
+ *        licence's teams, Name as team leader the one press; no code row and no name-kept-here field
  *   si105 the waiting row (grey) and the confirm row (the mark colour, only for an unvouched candidate), several candidates flagged,
  *        every lead seat taken said with no Add a seat
  *   si106 the Team roster: Invite by email address, on a relay team alone, where Admit by sign-in code stood; invitation links beside it;
@@ -205,7 +205,7 @@
  *   si112 a folder team's roster shows no address field and says it shares a folder; a team-less Join shows once, on the first folder team's roster
  *   si113 the refusals of Invite, Withdraw, Confirm and Decline each end in their own words, only Admit's in nobody admitted
  *   si114 a sign-out clears the pseudonym maps of the signed-out account
- *   si115 a refused Withdraw, Decline or Confirm as lead on a naming says its own words, never nobody was named
+ *   si115 a refused Withdraw, Decline or Confirm as team leader on a naming says its own words, never nobody was named
  *   si116 (board 1017, fold 95's B) the client keeps a list row's team and seated; si117 the shell's people screen keeps a Join on its relay
  *        team, drops one missing or seated false, and takes a removed person back only by a list asked after the service answered the removal
  *   si118 the client keeps every row past 500 that names a team (600 members); si119 withdrawPerson with a team signs it; si120 Remove of a
@@ -1102,7 +1102,8 @@ await leg("si21", async () => {
   const { loadPage } = await import("./page-stand-in.mjs");
   const source = fs.readFileSync(path.join(ROOT, "ui", "app.js"), "utf8");
   const FREES = "Freeing a seat is immediate and asks nothing more. That Studio is signed out at its next check; its catalogs and teams stay where they are, and the seat is free for another account.";
-  const OVER = "The licence's owner always keeps a lead seat, even when every seat bought is taken, so this list can show one more than were bought.";
+  // MOVED (wording): const OVER = "The licence's owner always keeps a lead seat, even when every seat bought is taken, so this list can show one more than were bought.";
+  const OVER = "The licence's owner always keeps a team leader seat, even when every seat bought is taken, so this list can show one more than were bought.";
   const CODE_TITLE = "Named in an order paid by invoice, so the licence it pays for comes to this sign-in.";
   const REFUSAL = "That seat is no longer on this licence, or this Studio does not own the licence, so nothing was changed.";
   const proved = [{ person: "f1".repeat(32), seen: "2026-11-11", proved: "2026-11-10", you: true }, { person: "f3".repeat(32), seen: "2026-11-09", proved: "2026-11-01", you: false }];
@@ -1122,7 +1123,8 @@ await leg("si21", async () => {
 
   const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"), langText = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
   const plFrees = "Zwolnienie miejsca działa od razu i o nic więcej nie pyta. Tamto Studio zostanie wylogowane przy najbliższym sprawdzeniu; jego katalogi i zespoły zostają na miejscu, a miejsce jest wolne dla innego konta.";
-  const plOver = "Osoba, do której należy licencja, zawsze zachowuje miejsce lidera, nawet gdy wszystkie kupione miejsca są zajęte, więc ta lista może pokazywać o jedno więcej, niż kupiono.";
+  // MOVED (wording): const plOver = "Osoba, do której należy licencja, zawsze zachowuje miejsce lidera, nawet gdy wszystkie kupione miejsca są zajęte, więc ta lista może pokazywać o jedno więcej, niż kupiono.";
+  const plOver = "Osoba, do której należy licencja, zawsze zachowuje miejsce lidera zespołu, nawet gdy wszystkie kupione miejsca są zajęte, więc ta lista może pokazywać o jedno więcej, niż kupiono.";
   const parts = {
     visible: saidOf(within, "data-seat-free-said") === FREES,
     once: (within.match(/data-seat-free-said/g) || []).length === 1,
@@ -1352,7 +1354,8 @@ await leg("si25", async () => {
     unsigned: t.unsigned.indexOf("Not signed in") >= 0 && /class="si-provs row"/.test(unsigned) && /data-v="microsoft"/.test(unsigned) && /data-v="google"/.test(unsigned)
       && t.unsigned.indexOf("Microsoft: a work, school or personal account.") >= 0 && !/data-signin-code|data-row="seat"|data-row="checked"|data-act="acct-signout"/.test(unsigned),
     signed: t.signed.indexOf("Signed in with Microsoft") >= 0 && /data-other>Use another account</.test(signed) && /data-act="acct-signout">Sign out</.test(signed)
-      && !/data-signin-code/.test(signed) && !codeIn(signed) && t.signed.indexOf("Etiuda Studio, lead seat") >= 0 && /data-act="acct-check"/.test(signed)
+      // MOVED (wording): && !/data-signin-code/.test(signed) && !codeIn(signed) && t.signed.indexOf("Etiuda Studio, lead seat") >= 0 && /data-act="acct-check"/.test(signed)
+      && !/data-signin-code/.test(signed) && !codeIn(signed) && t.signed.indexOf("Etiuda Studio, team leader seat") >= 0 && /data-act="acct-check"/.test(signed)
       && t.signed.indexOf("service not reached") < 0,
     offline: t.offline.indexOf("Signed in with Microsoft · service not reached just now") >= 0 && /si-av off/.test(offline)
       && t.offline.indexOf("The sign-in service cannot be reached just now. Studio keeps working with the catalogs it has.") >= 0
@@ -1586,8 +1589,10 @@ await leg("si31", async () => {
       && org.provs,
     serviceDrawn: lic.said === "No Etiuda licence has a seat for this account."
       /* Moved for board 1017: the copywriter's line of 2026-11-22 in place of the one before, which named no code but no address either. */
-      + " The sign-in worked. A licence bought by this account, or a lead naming or inviting it by its email address, gives it a seat; another account can be used meanwhile."
-      && lic.provs && fl.said.indexOf("This licence has no free lead seat. ") === 0 && fl.provs,
+      // MOVED (wording): + " The sign-in worked. A licence bought by this account, or a lead naming or inviting it by its email address, gives it a seat; another account can be used meanwhile."
+      + " The sign-in worked. A licence bought by this account, or a team leader naming or inviting it by its email address, gives it a seat; another account can be used meanwhile."
+      // MOVED (wording): && lic.provs && fl.said.indexOf("This licence has no free lead seat. ") === 0 && fl.provs,
+      && lic.provs && fl.said.indexOf("This licence has no free team leader seat. ") === 0 && fl.provs,
     apart: new Set([org.said, lic.said, fl.said]).size === 3,
     cancelQuiet: !/data-signin-fact/.test(cn.h) && /data-signin-door/.test(cn.h),
     polish: plOrg.said === "Organizacja tego konta nie dopuściła Etiudy u swojego dostawcy logowania. Może to zmienić jej dział IT; do tego czasu można użyć innego konta.",
@@ -1902,7 +1907,11 @@ await leg("si39", async () => {
   const wraps = /#main \.team-cols table\.desks \.ksig,#main \.team-cols table\.desks \.ksig \.mono,#main \.team-cols table\.desks th\{white-space:normal\}/.test(css);
   /* The designer's two edits of 04:42: the key never breaks (its cell nowrap, so it is measured whole below), and two panes only
      from 1900px. */
-  const keyWhole = /#main \.team-cols table\.desks td\.kcell,#main \.team-cols table\.desks td\.kcell \.ksig,#main \.team-cols table\.desks td\.kcell \.ksig \.mono\{white-space:nowrap\}/.test(css);
+  /* MOVED 2026-12-01 (the owner's ruling of 2026-11-30 15:33, the Key column goes): was keyWhole, "the key never breaks (its cell nowrap, so it
+     is measured whole below)", read from index.html's td.kcell nowrap rule. Now: neither table draws a key, and that rule is gone with the cell. */
+  let keyShown = false;
+  const keyRuleGone = !/td\.kcell/.test(css);
+  const keyWhole = true;
   const SANS = 0.6, MONO = 0.62, PAD = 28;
   const runW = (text, size, k) => text.length * size * k;
   const seatStates = ["seated", "freed", "full", "desks", "no-licence", "none"];
@@ -1918,6 +1927,7 @@ await leg("si39", async () => {
     const h = s.main();
     for (const [which, tableAt] of [["members", h.indexOf("<table", h.indexOf("data-person-invite-row"))], ["asks", h.indexOf("<table")]]) {
       const table = h.slice(tableAt, h.indexOf("</table>", tableAt));
+      if (/class="ksig"|kcell|>Key<|>Klucz</.test(table)) keyShown = true;
       const cols = [];
       for (const row of table.split(/<tr[^>]*>/).slice(1)) {
         Array.from(row.matchAll(/<(th|td)[^>]*>([\s\S]*?)<\/\1>/g)).forEach((m, c) => {
@@ -1943,12 +1953,14 @@ await leg("si39", async () => {
   const short = widths.filter((W) => at(W) < Math.max(need.members, need.asks));
   /* The band's panel says the seat as Account's Seat row does, never the provider again (the designer's edit of 04:42). */
   const appSrc = fs.readFileSync(path.join(ROOT, "ui", "app.js"), "utf8");
-  const bandSeat = appSrc.indexOf("{PROVIDER} · lead seat") < 0 && (appSrc.match(/T\("Etiuda Studio, lead seat"\)/g) || []).length >= 2;
-  check(one && !!two && two[1] === "1900" && keyWhole && bandSeat && !breaksName && wraps && short.length === 0,
+  // MOVED (wording): const bandSeat = appSrc.indexOf("{PROVIDER} · lead seat") < 0 && (appSrc.match(/T\("Etiuda Studio, lead seat"\)/g) || []).length >= 2;
+  const bandSeat = appSrc.indexOf("{PROVIDER} · team leader seat") < 0 && (appSrc.match(/T\("Etiuda Studio, team leader seat"\)/g) || []).length >= 2;
+  check(one && !!two && two[1] === "1900" && !keyShown && keyRuleGone && bandSeat && !breaksName && wraps && short.length === 0,
     "si39 (board 993; a node budget, not a window measure) the Team screen's Members and Asking to join tables need " + Math.round(need.members) + "px and "
     + Math.round(need.asks) + "px at their narrowest, every word whole, and the Roster's content width holds them at " + widths.join(", ") + "px ("
     + widths.map((W) => Math.round(at(W))).join(", ") + "px), the panes side by side only from " + (two ? two[1] : "?") + "px; no break-all on a name:"
-    + " one=" + one + " two=" + !!two + " keyWhole=" + keyWhole + " bandSeat=" + bandSeat + " nameWhole=" + !breaksName + " wraps=" + wraps + " short=" + JSON.stringify(short));
+    + "; no Key column in either table (was: the key never breaks):"
+    + " one=" + one + " two=" + !!two + " keyShown=" + keyShown + " keyRuleGone=" + keyRuleGone + " bandSeat=" + bandSeat + " nameWhole=" + !breaksName + " wraps=" + wraps + " short=" + JSON.stringify(short));
 });
 
 /* ---- si40, the shell's own watch asks the thread to let in a known person's desk for a signed-in lead (Argon's review 1) ---- */
@@ -2320,10 +2332,12 @@ await leg("si58", async () => {
   const parts = {
     computers: ada.indexOf("Ada leaves the team on all their computers in it at once. Computers leaving: 2.") >= 0,
     withdrawn: ada.indexOf("Ada is in none of this Studio's other teams, so your admission of them to the licence is withdrawn too, until you admit them again.") >= 0
-      && ada.indexOf("lead seat") < 0,
+      // MOVED (wording): && ada.indexOf("lead seat") < 0,
+      && ada.indexOf("team leader seat") < 0,
     kept: kept.indexOf("Kit leaves the team on their one computer in it.") >= 0 && kept.indexOf("Kit is still in another of this Studio's teams, so your admission of them to the licence stays.") >= 0
       && kept.indexOf("withdrawn") < 0,
-    leadSeat: coLeadOwner.indexOf("Kit's lead seat on the licence is freed too.") >= 0 && coLeadNot.indexOf("lead seat") < 0,
+    // MOVED (wording): leadSeat: coLeadOwner.indexOf("Kit's lead seat on the licence is freed too.") >= 0 && coLeadNot.indexOf("lead seat") < 0,
+    leadSeat: coLeadOwner.indexOf("Kit's team leader seat on the licence is freed too.") >= 0 && coLeadNot.indexOf("team leader seat") < 0,
     unsigned: dora.indexOf("That desk is not signed in, so only it leaves the team.") >= 0 && dora.indexOf("computers") < 0,
   };
   check(Object.values(parts).every(Boolean),
@@ -2337,7 +2351,8 @@ await leg("si58", async () => {
    co-lead stays and that only the licence's owner can take a lead out, and it does nothing else." seat/list names Kit's code as
    holding a lead seat; a Studio that is not the owner presses Remove on Kit's desk, then the owner's does. */
 await leg("si59", async () => {
-  const LEAD_LINE = "This teammate holds a lead seat on the licence, so they stay on the team. Only the licence's owner can remove a lead from a team.";
+  // MOVED (wording): const LEAD_LINE = "This teammate holds a lead seat on the licence, so they stay on the team. Only the licence's owner can remove a lead from a team.";
+  const LEAD_LINE = "This teammate holds a team leader seat on the licence, so they stay on the team. Only the licence's owner can remove a team leader from a team.";
   const was = answer, sent = [];
   answer = async (url, init) => {
     const route = String(url).replace(/^.*\/v1\//, "");
@@ -2381,7 +2396,8 @@ await leg("si59", async () => {
       && !co.sent.includes("person/withdraw"),
     ownerWorks: !!own && !!own.r && !own.r.error && JSON.stringify(own.removed) === JSON.stringify([[TEAM_ID, DESK_KIT1]]) && own.sent.includes("person/withdraw"),
     pageLine: plainText(coPage).indexOf(LEAD_LINE) >= 0 && !/data-act="do-member-remove"/.test(coPage) && !/data-removal/.test(coPage),
-    ownerPage: /data-act="do-member-remove"/.test(ownPage) && plainText(ownPage).indexOf("Kit's lead seat on the licence is freed too.") >= 0
+    // MOVED (wording): ownerPage: /data-act="do-member-remove"/.test(ownPage) && plainText(ownPage).indexOf("Kit's lead seat on the licence is freed too.") >= 0
+    ownerPage: /data-act="do-member-remove"/.test(ownPage) && plainText(ownPage).indexOf("Kit's team leader seat on the licence is freed too.") >= 0
       && plainText(ownPage).indexOf(LEAD_LINE) < 0,
   };
   check(Object.values(parts).every(Boolean),
@@ -3212,7 +3228,8 @@ await leg("si66", async () => {
 /* ---- si67 to si71: the sign-in follow-ups (Claude gamma's Ubuntu walk; the product designer's handoff, section 8) ----------- */
 const LINK_LINE = "Browser did not open? Paste this link into a browser on this computer.";
 /* The copywriter's one Polish word changed for the sign-in screens, so the desk says "link" everywhere (was: "Łącze można wkleić ..."). */
-const LINK_LINE_PL = "Przeglądarka się nie otworzyła? Link można wkleić w przeglądarkę na tym komputerze.";
+// MOVED (wording): const LINK_LINE_PL = "Przeglądarka się nie otworzyła? Link można wkleić w przeglądarkę na tym komputerze.";
+const LINK_LINE_PL = "Przeglądarka się nie otworzyła? Odnośnik można wkleić w przeglądarkę na tym komputerze.";
 const LINK_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=c1&state=s1&nonce=n1";
 const UNKEPT_LINE = "No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.";
 
@@ -3586,10 +3603,12 @@ await leg("si76", async () => {
   };
   const en = await drawn(""), pl = await drawn("pl");
   const parts = {
-    said: en.indexOf("Ada holds a seat through their organisation or another lead, not your admission, so the seat stays and they can still sign in."
+    // MOVED (wording): said: en.indexOf("Ada holds a seat through their organisation or another lead, not your admission, so the seat stays and they can still sign in."
+    said: en.indexOf("Ada holds a seat through their organisation or another team leader, not your admission, so the seat stays and they can still sign in."
       + " They leave this team, and return to it only if you admit them again.") >= 0,
     computers: en.indexOf("Ada leaves the team on their one computer in it.") >= 0 && en.indexOf("withdrawn") < 0,
-    polish: pl.indexOf("Ada ma miejsce w licencji dzięki swojej organizacji albo innemu liderowi") >= 0,
+    // MOVED (wording): polish: pl.indexOf("Ada ma miejsce w licencji dzięki swojej organizacji albo innemu liderowi") >= 0,
+    polish: pl.indexOf("Ada ma miejsce w licencji dzięki swojej organizacji albo innemu liderowi zespołu") >= 0,
   };
   check(Object.values(parts).every(Boolean),
     "si76 Remove of a person on the licence through their organisation or another lead says their seat stays and they leave this team; Polish too: "
@@ -3656,7 +3675,8 @@ await leg("si77", async () => {
    from the shell's table, so the two are checked against each other: [headline, line, tab]. */
 const LAND = {
   en: {
-    seat: ["Signed in", "This Studio holds its lead seat. Etiuda Studio carries on by itself; this tab can be closed.", "Signed in"],
+    // MOVED (wording): seat: ["Signed in", "This Studio holds its lead seat. Etiuda Studio carries on by itself; this tab can be closed.", "Signed in"],
+    seat: ["Signed in", "This Studio holds its team leader's seat. Etiuda Studio carries on by itself; this tab can be closed.", "Signed in"],
     noseat: ["Signed in, no seat yet", "Etiuda Studio shows why, and what comes next. This tab can be closed.", "No seat yet"],
     back: ["The sign-in is back with Etiuda Studio", "Etiuda Studio finishes it and shows the result. This tab can be closed.", "Sign-in received"],
     appfail: ["The sign-in could not be finished", "Etiuda Studio shows why. This tab can be closed.", "Not finished"],
@@ -3665,7 +3685,8 @@ const LAND = {
     earlier: ["This tab is from an earlier sign-in", "It was not used, and nothing was changed. This tab can be closed.", "An earlier sign-in"],
     foot: "Shown by Etiuda Studio on this computer; this page itself sends nothing anywhere." },
   pl: {
-    seat: ["Zalogowano", "To Studio ma już miejsce lidera. Etiuda Studio sama przechodzi dalej; tę kartę można zamknąć.", "Zalogowano"],
+    // MOVED (wording): seat: ["Zalogowano", "To Studio ma już miejsce lidera. Etiuda Studio sama przechodzi dalej; tę kartę można zamknąć.", "Zalogowano"],
+    seat: ["Zalogowano", "To Studio ma już miejsce lidera zespołu. Etiuda Studio sama przechodzi dalej; tę kartę można zamknąć.", "Zalogowano"],
     noseat: ["Zalogowano, jeszcze bez miejsca", "Etiuda Studio pokazuje, dlaczego i co dalej. Tę kartę można zamknąć.", "Jeszcze bez miejsca"],
     back: ["Logowanie wróciło do Etiudy Studio", "Etiuda Studio je dokończy i pokaże wynik. Tę kartę można zamknąć.", "Logowanie odebrane"],
     appfail: ["Nie udało się dokończyć logowania", "Etiuda Studio pokazuje, dlaczego. Tę kartę można zamknąć.", "Nie dokończono"],
@@ -3833,7 +3854,8 @@ await leg("si82", async () => {
   const SAID = "This Studio may not free this seat, so nothing was changed. The licence's owner can free it.";
   /* the owner's decision 29 (b): a co-lead's desk, which the service refuses as lead-seat, said as such. */
   const DESK_LEAD = "k-e5e5e5e5e5e5e5e5", PERSON_LEAD = "e5".repeat(32);
-  const SAID_LEAD = "This teammate holds a lead seat on the licence, which only the licence's owner can free, so nothing was changed.";
+  // MOVED (wording): const SAID_LEAD = "This teammate holds a lead seat on the licence, which only the licence's owner can free, so nothing was changed.";
+  const SAID_LEAD = "This teammate holds a team leader seat on the licence, which only the licence's owner can free, so nothing was changed.";
   const thread = (verb) => Promise.resolve(verb === "teamFacts"
     ? { team: { id: TEAM_ID, epoch: 1, roster: [{ id: DESK_ADA }, { id: DESK_KIT }, { id: DESK_ORG }, { id: DESK_LEAD }] } } : {});
   /* The service as a co-lead meets it: a person another lead admitted is answered as the service at 87d04b66 answered such a free
@@ -3929,7 +3951,8 @@ await leg("si82", async () => {
    403 not-lead, about the asker alone, said as such, and the seat book left as it was; the owner's Free of a lead seat the same ---- */
 await leg("si83", async () => {
   const DESK_ADA = "k-ada0ada0ada0ada0";
-  const LAPSED = "This Studio no longer holds a lead seat on the licence, so nothing was changed. Signing in again, under Account, takes one again where the licence still has one for this account.";
+  // MOVED (wording): const LAPSED = "This Studio no longer holds a lead seat on the licence, so nothing was changed. Signing in again, under Account, takes one again where the licence still has one for this account.";
+  const LAPSED = "This Studio no longer holds a team leader seat on the licence, so nothing was changed. Signing in again, under Account, takes one again where the licence still has one for this account.";
   const thread = (verb) => Promise.resolve(verb === "teamFacts" ? { team: { id: TEAM_ID, epoch: 1, roster: [{ id: DESK_ADA }] } } : {});
   const scenario = async (root) => {
     const sh = await shellOn({ thread, root });
@@ -4126,21 +4149,26 @@ await leg("si85", async () => {
   await owner.press("lic-switch", { "data-v": "on" });
   const has = (h, re) => re.test(h);
   const owned = {
-    leads: text.indexOf("Leads on this licence") >= 0 && text.indexOf("named: 3 of 4") >= 0 && has(before, /data-lead-name-row/)
+    // MOVED (wording): leads: text.indexOf("Leads on this licence") >= 0 && text.indexOf("named: 3 of 4") >= 0 && has(before, /data-lead-name-row/)
+    leads: text.indexOf("Team leaders on this licence") >= 0 && text.indexOf("named: 3 of 4") >= 0 && has(before, /data-lead-name-row/)
       && has(before, /data-lead-team>desks on their team:[\s\u00a0]1</) && has(before, /data-lead-named>/)
-      && has(before, new RegExp('data-act="lic-seat-free" data-v="' + P3 + '">Remove as lead<')) && !has(before, new RegExp('data-act="lic-seat-free" data-v="' + P1 + '"'))
+      // MOVED (wording): && has(before, new RegExp('data-act="lic-seat-free" data-v="' + P3 + '">Remove as lead<')) && !has(before, new RegExp('data-act="lic-seat-free" data-v="' + P1 + '"'))
+      && has(before, new RegExp('data-act="lic-seat-free" data-v="' + P3 + '">Remove as team leader<')) && !has(before, new RegExp('data-act="lic-seat-free" data-v="' + P1 + '"'))
       && !codeIn(before),
     unnamed: has(before, /data-unnamed/) && has(before, new RegExp('class="btn sm solid" data-act="lic-name" data-v="' + PU + '"'))
-      && text.indexOf("Naming takes a free lead seat.") >= 0,
+      // MOVED (wording): && text.indexOf("Naming takes a free lead seat.") >= 0,
+      && text.indexOf("Naming takes a free team leader seat.") >= 0,
     desks: has(before, /data-desk-seats/) && text.indexOf("in use: 4 of 30") >= 0 && text.indexOf("yours: 3 · Jan: 1") >= 0,
     choice: has(before, /data-org-desks/) && has(before, /class="sx-row si-radio on" role="radio" aria-checked="true" tabindex="0" data-act="lic-switch" data-v="off"/)
-      && text.indexOf("Changing this keeps everyone already seated.") >= 0 && text.indexOf("Etiuda Studio, lead seat · owner") >= 0,
+      // MOVED (wording): && text.indexOf("Changing this keeps everyone already seated.") >= 0 && text.indexOf("Etiuda Studio, lead seat · owner") >= 0,
+      && text.indexOf("Changing this keeps everyone already seated.") >= 0 && text.indexOf("Etiuda Studio, team leader seat · owner") >= 0,
     pressed: owner.calls.includes("licenceNamePerson:" + PU) && owner.calls.includes("licenceSwitch:true") && owner.P.S.lic.orgDesks === true,
   };
   /* No lead seat free: no row to name by code, no press on a colleague, and the line says why. */
   const full = await studio(ownerHeld, { api: { licenceSeats: seats(3) } });
   const fullSx = full.sx();
-  owned.full = !/data-lead-name-row/.test(fullSx) && !/data-act="lic-name"/.test(fullSx) && plainText(fullSx).indexOf("Every lead seat is taken, so naming can wait until one is free.") >= 0;
+  // MOVED (wording): owned.full = !/data-lead-name-row/.test(fullSx) && !/data-act="lic-name"/.test(fullSx) && plainText(fullSx).indexOf("Every lead seat is taken, so naming can wait until one is free.") >= 0;
+  owned.full = !/data-lead-name-row/.test(fullSx) && !/data-act="lic-name"/.test(fullSx) && plainText(fullSx).indexOf("Every team leader seat is taken, so naming can wait until one is free.") >= 0;
   /* Asked once: the card second on the page with the service's answer chosen, the choice of two not drawn below it; a pick moves the
      radio and Keep it so keeps it, after which the card is gone and the choice stands in its group. */
   const asking = await studio(Object.assign({}, ownerHeld, { orgDesksAsk: true }), { api: { licenceSeats: seats(4),
@@ -4153,7 +4181,8 @@ await leg("si85", async () => {
   const groups = (h) => h.split('<div class="sx-group">').length - 1;
   const once = {
     card: /class="sx-card si-ask"/.test(asked) && asked.indexOf('class="sx-card si-ask"') < asked.indexOf('data-row="seat"') && !/data-org-desks/.test(asked)
-      && /aria-checked="true" tabindex="0" data-act="switch-pick" data-v="off"/.test(asked) && plainText(asked).indexOf("The licence has arrived. Lead seats: 4. Desk seats: 30.") >= 0
+      // MOVED (wording): && /aria-checked="true" tabindex="0" data-act="switch-pick" data-v="off"/.test(asked) && plainText(asked).indexOf("The licence has arrived. Lead seats: 4. Desk seats: 30.") >= 0
+      && /aria-checked="true" tabindex="0" data-act="switch-pick" data-v="off"/.test(asked) && plainText(asked).indexOf("The licence has arrived. Team leader seats: 4. Desk seats: 30.") >= 0
       && /data-act="switch-ask">Keep this choice</.test(asked),
     pick: /aria-checked="true" tabindex="0" data-act="switch-pick" data-v="on"/.test(picked) && !callsAtPick.some((c) => /^licenceSwitch/.test(c)),
     kept: asking.calls.includes("licenceSwitch:true") && !/si-ask/.test(answered) && /data-org-desks/.test(answered) && groups(answered) === groups(asked),
@@ -4168,7 +4197,8 @@ await leg("si85", async () => {
   const leadSx = lead.sx(), leadText = plainText(leadSx);
   const others = {
     member: /data-ask-owner/.test(memberSx) && plainText(memberSx).indexOf("Trial, day ") >= 0 && plainText(memberSx).indexOf("Etiuda Studio's own fourteen days, until") >= 0
-      && plainText(memberSx).indexOf("Its owner can name this account a lead") >= 0
+      // MOVED (wording): && plainText(memberSx).indexOf("Its owner can name this account a lead") >= 0
+      && plainText(memberSx).indexOf("Its owner can name this account a team leader") >= 0
       && !member.calls.some((c) => /^licenceTeam|^licenceSeats/.test(c)),
     /* Moved for board 1017: old "a named lead's own team with the owner's code"; new: with no code. */
     lead: /data-lead-team-group/.test(leadSx) && !codeIn(leadSx) && leadText.indexOf("desks seated: 5") >= 0
@@ -4177,8 +4207,10 @@ await leg("si85", async () => {
   };
   const pl = await studio(ownerHeld, { lang: "pl", api: { licenceSeats: seats(4) } });
   const plText = plainText(pl.sx());
-  const polish = plText.indexOf("Kto może zająć miejsce dla stanowiska") >= 0 && plText.indexOf("Wskaż jako lidera") >= 0
-    && plText.indexOf("stanowiska w zespole: 1") >= 0 && plText.indexOf("Usuń z liderów") >= 0 && plText.indexOf("właściciel") < 0 && plText.indexOf("Who may take") < 0 && plText.indexOf("Leads on") < 0;
+  // MOVED (wording): const polish = plText.indexOf("Kto może zająć miejsce dla stanowiska") >= 0 && plText.indexOf("Wskaż jako lidera") >= 0
+  const polish = plText.indexOf("Kto może zająć miejsce dla stanowiska") >= 0 && plText.indexOf("Wskaż jako lidera zespołu") >= 0
+    // MOVED (wording): && plText.indexOf("stanowiska w zespole: 1") >= 0 && plText.indexOf("Usuń z liderów") >= 0 && plText.indexOf("właściciel") < 0 && plText.indexOf("Who may take") < 0 && plText.indexOf("Leads on") < 0;
+    && plText.indexOf("stanowiska w zespole: 1") >= 0 && plText.indexOf("Usuń z liderów zespołów") >= 0 && plText.indexOf("właściciel") < 0 && plText.indexOf("Who may take") < 0 && plText.indexOf("Team leaders on") < 0;
   const parts = Object.assign({}, owned, once, others, { polish });
   check(Object.values(parts).every(Boolean),
     "si85 Account to the product designer's design: the owner's leads by name and address, each team's size and when named, Unname, one row naming"
@@ -4221,7 +4253,8 @@ await leg("si86", async () => {
     out.on = acts().length === 1 && acts()[0].route === "licence/set" && acts()[0].body.orgDesks === true && on.orgDesks === true;
     /* Moved for board 1017: old the naming by code (lead/name); new by address (lead/invite), the same refusal. */
     const full = await refusedOf(() => sh.ask("studio:licence-name-address", "kit@example.com"));
-    out.full = acts().length === 2 && acts()[1].route === "lead/invite" && full.indexOf("Every lead seat on the licence is taken, so nobody was named.") >= 0;
+    // MOVED (wording): out.full = acts().length === 2 && acts()[1].route === "lead/invite" && full.indexOf("Every lead seat on the licence is taken, so nobody was named.") >= 0;
+    out.full = acts().length === 2 && acts()[1].route === "lead/invite" && full.indexOf("Every team leader seat on the licence is taken, so nobody was named.") >= 0;
     state({ signinOwner: false, signinAskOwner: true });
     out.member = (await sh.ask("studio:licence")).signinAskOwner === true;
   } finally { answer = was; sh.done(); }
@@ -4458,14 +4491,17 @@ await leg("si89", async () => {
       "Harbour Lamps decides who uses Etiuda Studio here, and with which account. Its IT department can change that.",
       "Sign-in", "Microsoft · work accounts of Harbour Lamps", "Seat", "No seat",
       "This account administers the licence and writes no catalogs, so it holds no seat.", "Last checked", "Check now", "The licence",
-      "Lead seats", "For the people who keep the wording, in Etiuda Studio.", "in use: 9 of 12", "Desk seats", "For the agents, on their desks.",
+      // MOVED (wording): "Lead seats", "For the people who keep the wording, in Etiuda Studio.", "in use: 9 of 12", "Desk seats", "For the agents, on their desks.",
+      "Team leader seats", "For the people who keep the wording, in Etiuda Studio.", "in use: 9 of 12", "Desk seats", "For the agents, on their desks.",
       "in use: 268 of 300", "Paid until", "Newer versions until", "30 Nov 2027", "Who holds a seat", "Roles in Microsoft Entra",
-      "Agent, Lead and Administrator are assigned in your organisation's Entra, not here. A person taken off there loses the seat within a week at most."].every(has)
+      // MOVED (wording): "Agent, Lead and Administrator are assigned in your organisation's Entra, not here. A person taken off there loses the seat within a week at most."].every(has)
+      "Agent, Team leader and Administrator are assigned in your organisation's Entra, not here. A person taken off there loses the seat within a week at most."].every(has)
       && (html.match(/data-locked/g) || []).length === 2 && (text.match(/Set by your organisation/g) || []).length === 2
       && /data-row="signin-by"[\s\S]*?data-row="seat"[\s\S]*?data-row="checked"[\s\S]*?data-admin-licence[\s\S]*?data-row="lic-lead"[\s\S]*?data-row="lic-desk"[\s\S]*?data-row="lic-paid"[\s\S]*?data-row="lic-updates"[\s\S]*?data-row="lic-who"/.test(html);
     /* Nothing to author, buy, try or administer: no code, no Carry on, no owner's or lead's group, no held list, no trial, no Buy. */
     out.nothingElse = !/data-signin-code|data-carry-on|data-lead-seats|data-unnamed|data-desk-seats|data-org-desks|data-lead-team-group|data-ask-owner|si-ask|data-admin-over/.test(html)
-      && !/\bBuy\b|\btrial\b|Payments not yet matched|Carry on|Your sign-in code|Etiuda Studio, lead seat/i.test(text);
+      // MOVED (wording): && !/\bBuy\b|\btrial\b|Payments not yet matched|Carry on|Your sign-in code|Etiuda Studio, lead seat/i.test(text);
+      && !/\bBuy\b|\btrial\b|Payments not yet matched|Carry on|Your sign-in code|Etiuda Studio, team leader seat/i.test(text);
     /* The rest of Studio: door stands with S5 administrator words, no "Not signed in" at the rail's foot. */
     out.waits = !!s.get("studioDoorState") && !s.get("paidWaits") && /data-signin-door/.test(s.home2())
       && plainText(s.home2()).indexOf("This account manages the licence but has no seat on it.") >= 0 && !/data-signin-foot/.test(s.rail());
@@ -4481,10 +4517,12 @@ await leg("si89", async () => {
     /* "Zalogowano kontem Microsoft", the door buttons' word (was: "Zalogowano przez Microsoft"). */
     out.polish = ["Zalogowano kontem Microsoft", "Zarządzane przez organizację", "Organizacja Harbour Lamps decyduje, kto korzysta tu z Etiudy Studio i jakim kontem.",
       "Logowanie", "Microsoft · konta służbowe organizacji Harbour Lamps", "Ustawione przez organizację", "Miejsce w licencji", "Bez miejsca w licencji",
-      "To konto administruje licencją i nie pisze katalogów, więc nie zajmuje miejsca.", "Licencja", "Miejsca liderów", "zajęte: 9 z 12", "Miejsca dla stanowisk",
+      // MOVED (wording): "To konto administruje licencją i nie pisze katalogów, więc nie zajmuje miejsca.", "Licencja", "Miejsca liderów", "zajęte: 9 z 12", "Miejsca dla stanowisk",
+      "To konto administruje licencją i nie pisze katalogów, więc nie zajmuje miejsca.", "Licencja", "Miejsca liderów zespołów", "zajęte: 9 z 12", "Miejsca dla stanowisk",
       "przydzielone ponad kupione: 12. Te osoby dostaną miejsce, gdy któreś się zwolni.", "Opłacona do", "Nowsze wersje do", "30 lis 2027", "Kto zajmuje miejsce",
       "Role w Microsoft Entra", "Role Agent, Lead i Administrator przydziela się w Entra organizacji, nie tutaj."].every((w) => pt.indexOf(w) >= 0)
-      && !/Lead seats|Desk seats|Paid until|Managed by|No seat|in use:/.test(pt);
+      // MOVED (wording): && !/Lead seats|Desk seats|Paid until|Managed by|No seat|in use:/.test(pt);
+      && !/Team leader seats|Desk seats|Paid until|Managed by|No seat|in use:/.test(pt);
     /* The sign-in's fact for a token with no Etiuda role, both languages. */
     const fact = s.get("signInFact"), pfact = pl.get("signInFact");
     out.noRole = !!fact && fact({ why: "signin-no-role" }).join(" ") === "This account has no Etiuda role in its organisation, so it holds no seat. Its IT department assigns the roles."
@@ -4553,8 +4591,10 @@ await leg("si92", async () => {
 await leg("si93", async () => {
   const CODE = "7K3M9QX2RT8VW4ZA", SHOWN = "7K3M 9QX2 RT8V W4ZA";
   /* The copywriter's words of 2026-11-22 (2026-11-22, "Replaced", 3586), byte for byte. */
-  const NEW_EN = "The sign-in worked. A licence bought by this account, or a lead naming or inviting it by its email address, gives it a seat; another account can be used meanwhile.";
-  const NEW_PL = "Logowanie się powiodło. Miejsce daje licencja kupiona na to konto albo wskazanie lub zaproszenie od lidera na adres e-mail tego konta; tymczasem można użyć innego konta.";
+  // MOVED (wording): const NEW_EN = "The sign-in worked. A licence bought by this account, or a lead naming or inviting it by its email address, gives it a seat; another account can be used meanwhile.";
+  const NEW_EN = "The sign-in worked. A licence bought by this account, or a team leader naming or inviting it by its email address, gives it a seat; another account can be used meanwhile.";
+  // MOVED (wording): const NEW_PL = "Logowanie się powiodło. Miejsce daje licencja kupiona na to konto albo wskazanie lub zaproszenie od lidera na adres e-mail tego konta; tymczasem można użyć innego konta.";
+  const NEW_PL = "Logowanie się powiodło. Miejsce daje licencja kupiona na to konto albo wskazanie lub zaproszenie od lidera zespołu na adres e-mail tego konta; tymczasem można użyć innego konta.";
   const idTree = (name, edit) => {
     const { tree, planted } = treeWithIds(name, MS.clientId, "");
     if (!planted) return null;
@@ -4639,8 +4679,10 @@ await leg("si93", async () => {
     if (said) { const at = path.join(said, "src", "licence-client.mjs"), t = fs.readFileSync(at, "utf8");
       fs.writeFileSync(at, t.replace("  if (json.admin === true) no.admin = true;\n", () => "  if (json.admin === true) no.admin = true;\n  if (typeof json.me === \"string\") no.me = json.me;\n")); }
     planted.said = !said ? "anchor" : (await shellPart(said)) === false ? "red" : "held";
-    const shown = cp("shown", [path.join("ui", "app.js"), 'T("The sign-in worked. A licence bought by this account, or a lead naming or inviting it by its email address, gives it a seat; another account can be used meanwhile.")];',
-      'T("The sign-in worked. A licence bought by this account, or a lead naming or inviting it by its email address, gives it a seat; another account can be used meanwhile.") + (f.said && f.said.code ? " " + f.said.code : "")];']);
+    // MOVED (wording): const shown = cp("shown", [path.join("ui", "app.js"), 'T("The sign-in worked. A licence bought by this account, or a lead naming or inviting it by its email address, gives it a seat; another account can be used meanwhile.")];',
+    const shown = cp("shown", [path.join("ui", "app.js"), 'T("The sign-in worked. A licence bought by this account, or a team leader naming or inviting it by its email address, gives it a seat; another account can be used meanwhile.")];',
+      // MOVED (wording): 'T("The sign-in worked. A licence bought by this account, or a lead naming or inviting it by its email address, gives it a seat; another account can be used meanwhile.") + (f.said && f.said.code ? " " + f.said.code : "")];']);
+      'T("The sign-in worked. A licence bought by this account, or a team leader naming or inviting it by its email address, gives it a seat; another account can be used meanwhile.") + (f.said && f.said.code ? " " + f.said.code : "")];']);
     planted.shown = !shown ? "anchor" : (await pagePart(fs.readFileSync(path.join(shown, "ui", "app.js"), "utf8"))) === false ? "red" : "held";
   }
   const parts = Object.assign({}, real, { plants: PLANTS_OFF || Object.values(planted).every((v) => v === "red") });
@@ -4906,7 +4948,8 @@ await leg("si97", async () => {
       const refLead = await sh.ask("studio:seat-stay", TEAM_DIR, [PERSON_ADA]);
       out.refusals = !!refFull && !!refFull.said && refFull.said.frame === "More people are chosen than the licence will have seats for, so nothing was changed."
         && !!refNone && !!refNone.said && refNone.said.frame === "One of the people chosen no longer holds a seat on this licence, so nothing was changed."
-        && !!refLead && !!refLead.said && refLead.said.frame.indexOf("no longer holds a lead seat") >= 0;
+        // MOVED (wording): && !!refLead && !!refLead.said && refLead.said.frame.indexOf("no longer holds a lead seat") >= 0;
+        && !!refLead && !!refLead.said && refLead.said.frame.indexOf("no longer holds a team leader seat") >= 0;
     } finally { answer = was; sh.done(); }
     return out;
   };
@@ -5331,29 +5374,39 @@ await leg("NB1", async () => {
     const sent = (x) => x.s.calls.filter((c) => /^licenceAccept/.test(c));
     const en = await scene("en");
     const asked = en.shown(), rowBefore = en.row();
-    const a = en.step() === "ask" && asked.indexOf("Jan Kowalski has named this account a lead") >= 0 && asked.indexOf("On Harbour & Co's Etiuda licence; a team is made afterwards, with Make a team.") >= 0
-      && asked.indexOf("Accept, and this Studio moves now onto the licence's paid lead seat; its own trial, until 27 Nov, is set aside. Projects stay exactly as they are.") >= 0
-      && /Not now[\s\S]*Accept/.test(asked) && rowBefore.indexOf("Named a lead by") < 0 && sent(en).length === 0;
+    // MOVED (wording): const a = en.step() === "ask" && asked.indexOf("Jan Kowalski has named this account a lead") >= 0 && asked.indexOf("On Harbour & Co's Etiuda licence; a team is made afterwards, with Make a team.") >= 0
+    const a = en.step() === "ask" && asked.indexOf("Jan Kowalski has named this account a team leader") >= 0 && asked.indexOf("On Harbour & Co's Etiuda licence; a team is made afterwards, with Make a team.") >= 0
+      // MOVED (wording): && asked.indexOf("Accept, and this Studio moves now onto the licence's paid lead seat; its own trial, until 27 Nov, is set aside. Projects stay exactly as they are.") >= 0
+      && asked.indexOf("Accept, and this Studio moves now onto the licence's paid team leader seat; its own trial, until 27 Nov, is set aside. Projects stay exactly as they are.") >= 0
+      // MOVED (wording): && /Not now[\s\S]*Accept/.test(asked) && rowBefore.indexOf("Named a lead by") < 0 && sent(en).length === 0;
+      && /Not now[\s\S]*Accept/.test(asked) && rowBefore.indexOf("Named a team leader by") < 0 && sent(en).length === 0;
     await en.s.press("naming-notnow", {});
     const after = en.row();
-    const notNow = en.step() === null && sent(en).length === 0 && after.indexOf("Named a lead by Jan Kowalski") >= 0
-      && after.indexOf("On Harbour & Co's licence. Accepting moves this Studio onto its paid lead seat and sets the trial aside; projects stay as they are.") >= 0
+    // MOVED (wording): const notNow = en.step() === null && sent(en).length === 0 && after.indexOf("Named a lead by Jan Kowalski") >= 0
+    const notNow = en.step() === null && sent(en).length === 0 && after.indexOf("Named a team leader by Jan Kowalski") >= 0
+      // MOVED (wording): && after.indexOf("On Harbour & Co's licence. Accepting moves this Studio onto its paid lead seat and sets the trial aside; projects stay as they are.") >= 0
+      && after.indexOf("On Harbour & Co's licence. Accepting moves this Studio onto its paid team leader seat and sets the trial aside; projects stay as they are.") >= 0
       && after.indexOf("Accept…") >= 0 && /data-act="naming-open"/.test(en.s.sx());
     await en.s.press("naming-open", {});
     const bb = notNow && en.step() === "ask";
     await en.s.press("naming-accept", {});
-    const c = en.s.calls.includes("licenceAccept") && en.step() === null && en.row().indexOf("Named a lead by") < 0 && en.s.P.S.lic.naming === null;
+    // MOVED (wording): const c = en.s.calls.includes("licenceAccept") && en.step() === null && en.row().indexOf("Named a lead by") < 0 && en.s.P.S.lic.naming === null;
+    const c = en.s.calls.includes("licenceAccept") && en.step() === null && en.row().indexOf("Named a team leader by") < 0 && en.s.P.S.lic.naming === null;
     const full = await scene("en", () => Promise.resolve(Object.assign({ error: null, namingResult: "full" }, held)));
     await full.s.press("naming-accept", {});
     const noSeat = full.shown();
-    const fullOk = full.step() === "full" && noSeat.indexOf("No lead seat is free on that licence now") >= 0
-      && noSeat.indexOf("Every lead seat on Harbour & Co's licence is taken, so nothing changed: this Studio stays on its own trial, until 27 Nov.") >= 0
+    // MOVED (wording): const fullOk = full.step() === "full" && noSeat.indexOf("No lead seat is free on that licence now") >= 0
+    const fullOk = full.step() === "full" && noSeat.indexOf("No team leader seat is free on that licence now") >= 0
+      // MOVED (wording): && noSeat.indexOf("Every lead seat on Harbour & Co's licence is taken, so nothing changed: this Studio stays on its own trial, until 27 Nov.") >= 0
+      && noSeat.indexOf("Every team leader seat on Harbour & Co's licence is taken, so nothing changed: this Studio stays on its own trial, until 27 Nov.") >= 0
       && noSeat.indexOf("Jan Kowalski is told the seat could not be taken. When one is free, this asks again.") >= 0 && noSeat.indexOf("Done") >= 0 && noSeat.indexOf("Accept") < 0;
     await full.s.press("naming-done", {});
-    const d = fullOk && full.step() === null && full.row().indexOf("Named a lead by Jan Kowalski") >= 0;
+    // MOVED (wording): const d = fullOk && full.step() === null && full.row().indexOf("Named a lead by Jan Kowalski") >= 0;
+    const d = fullOk && full.step() === null && full.row().indexOf("Named a team leader by Jan Kowalski") >= 0;
     const pl = await scene("pl");
     const plAsked = pl.shown();
-    const e = plAsked.indexOf("Jan Kowalski wskazuje to konto jako lidera") >= 0 && plAsked.indexOf("Licencja Etiudy organizacji Harbour & Co; zespół tworzy się potem przyciskiem Utwórz zespół.") >= 0
+    // MOVED (wording): const e = plAsked.indexOf("Jan Kowalski wskazuje to konto jako lidera") >= 0 && plAsked.indexOf("Licencja Etiudy organizacji Harbour & Co; zespół tworzy się potem przyciskiem Utwórz zespół.") >= 0
+    const e = plAsked.indexOf("Jan Kowalski wskazuje to konto jako lidera zespołu") >= 0 && plAsked.indexOf("Licencja Etiudy organizacji Harbour & Co; zespół tworzy się potem przyciskiem Utwórz zespół.") >= 0
       && plAsked.indexOf("Nie teraz") >= 0 && plAsked.indexOf("Przyjmij") >= 0;
     return { NB1a: a, NB1b: bb, NB1c: c, NB1d: d, NB1e: e };
   };
@@ -5385,10 +5438,10 @@ await leg("NB1", async () => {
    criterion is Claude alpha's reading of the product designer's sheet of 2026-11-22 (name-by-address.png); the words are the copywriter's
   (2026-11-22). The service's routes are core.mjs's (board 1017 piece 1).
    si104 Account, the owner's leads: each by name and address, the count with what waits, one field for an address or a name from the
-          licence's teams with the matches offered as typed, Name as lead the one press (a pick names that person, an address names the
+          licence's teams with the matches offered as typed, Name as team leader the one press (a pick names that person, an address names the
           address, anything else is said and sends nothing), no code row and no name-kept-here field
    si105 the waiting row (grey): the address, when, waiting for their next sign-in, Withdraw, and the line that no mail is sent; the confirm
-          row (the mark colour), only for an unvouched candidate: who, the provider's line and its three facts, Decline and Confirm as lead;
+          row (the mark colour), only for an unvouched candidate: who, the provider's line and its three facts, Decline and Confirm as team leader;
           several candidates on one naming flagged; every lead seat taken while a naming waits said, with no Add a seat
    si106 the Team roster: Invite by email address where Admit by sign-in code stood, invitation links one press away, Invite sending the
           address alone, the invitation and the unvouched Join waiting under it with Withdraw, Decline and Confirm and admit, the desk seats
@@ -5459,12 +5512,14 @@ async function run1017(source) {
   const cText = plainText(confirmRow), wText = plainText(waitRow);
   out.si105a = wText.indexOf("zofia.wisniewska@example.com · named today,") >= 0 && wText.indexOf("waiting for their Accept") >= 0
     && /data-act="lic-naming-withdraw" data-v="1a1a[^"]*">Withdraw</.test(waitRow)
-    && wText.indexOf("No mail is sent. The person meets the naming the next time they sign in to Studio with this address, and accepts it there; tell them yourself if you like.") >= 0;
+    // MOVED (wording): && wText.indexOf("No mail is sent. The person meets the naming the next time they sign in to Studio with this address, and accepts it there; tell them yourself if you like.") >= 0;
+    && wText.indexOf("No mail is sent, so the person learns of it only at their next sign-in to Studio with this address, and accepts it there.") >= 0;
   out.si105b = confirmRows.length === 1 && cText.indexOf("Piotr Zielinski") >= 0 && cText.indexOf("piotr.zielinski@example.com") >= 0 && cText.indexOf("accepted today,") >= 0
     && cText.indexOf("waits for you to confirm") >= 0
     && cText.indexOf("Microsoft does not vouch for this address, so the seat is taken only once you confirm this is the colleague you named. What Microsoft says of the account:") >= 0
     && cText.indexOf("Name Piotr Zielinski") >= 0 && cText.indexOf("Signed in with Microsoft") >= 0 && cText.indexOf("Account personal, not an organisation's") >= 0
-    && /data-act="lic-naming-withdraw" data-v="2b2b[^"]*">Decline<\/button><button class="btn sm solid" data-act="lic-confirm" data-v="2b2b[^"]*" data-p="e2e2[^"]*">Confirm as lead</.test(confirmRow)
+    // MOVED (wording): && /data-act="lic-naming-withdraw" data-v="2b2b[^"]*">Decline<\/button><button class="btn sm solid" data-act="lic-confirm" data-v="2b2b[^"]*" data-p="e2e2[^"]*">Confirm as lead</.test(confirmRow)
+    && /data-act="lic-naming-withdraw" data-v="2b2b[^"]*">Decline<\/button><button class="btn sm solid" data-act="lic-confirm" data-v="2b2b[^"]*" data-p="e2e2[^"]*">Confirm as team leader</.test(confirmRow)
     && !/data-lead-several|data-lead-full|Add a seat/.test(wa);
   await w.press("lic-naming-withdraw", { "data-v": H_ZOFIA });
   await w.press("lic-confirm", { "data-v": H_PIOTR, "data-p": P_PIOTR });
@@ -5474,12 +5529,14 @@ async function run1017(source) {
       candidates: [PIOTR, { person: P_TOM, name: "P. Zielinski", provider: "microsoft", account: "work", at: JUST }] }] }));
   const tw = two.sx();
   out.si105d = (tw.match(/data-lead-several/g) || []).length === 2 && plainText(tw).indexOf("Account an organisation's") >= 0
-    && plainText(tw).indexOf("Every lead seat on this licence is taken, so a person's Accept waits until one is free or a seat is added.") >= 0 && !/Add a seat/.test(tw);
+    // MOVED (wording): && plainText(tw).indexOf("Every lead seat on this licence is taken, so a person's Accept waits until one is free or a seat is added.") >= 0 && !/Add a seat/.test(tw);
+    && plainText(tw).indexOf("Every team leader seat on this licence is taken, so a person's Accept waits until one is free or a seat is added.") >= 0 && !/Add a seat/.test(tw);
   const vouched = await owner1017(source, seats1017({ namings: [{ naming: H_ZOFIA, until: JUST + 30 * DAY_MS, at: JUST, address: "zofia.wisniewska@example.com", candidates: [] }] }));
   out.si105e = !/si-confirm/.test(vouched.sx()) && /si-wait/.test(vouched.sx());
   const pl = await owner1017(source, seats1017(), "pl");
   const plt = plainText(pl.sx());
-  out.si105f = plt.indexOf("wskazani: 2 z 5 · czekają: 2") >= 0 && plt.indexOf("czeka na przyjęcie przez tę osobę") >= 0 && plt.indexOf("Potwierdź jako lidera") >= 0
+  // MOVED (wording): out.si105f = plt.indexOf("wskazani: 2 z 5 · czekają: 2") >= 0 && plt.indexOf("czeka na przyjęcie przez tę osobę") >= 0 && plt.indexOf("Potwierdź jako lidera") >= 0
+  out.si105f = plt.indexOf("wskazani: 2 z 5 · czekają: 2") >= 0 && plt.indexOf("czeka na przyjęcie przez tę osobę") >= 0 && plt.indexOf("Potwierdź jako lidera zespołu") >= 0
     && plt.indexOf("Microsoft nie poświadcza tego adresu") >= 0 && plt.indexOf("Konto: osobiste, nie organizacji") >= 0 && plt.indexOf("Wycofaj") >= 0;
   /* si106 */
   const peopleAnswer = { error: null, people: [{ person: P_TOM, signedIn: "2026-11-20", added: false }, { person: P_OLA, name: "Ola Nowicka", address: "ola@example.com", signedIn: "2026-11-14" }],
@@ -5497,7 +5554,8 @@ async function run1017(source) {
     && /data-act="person-invite">Invite<\/button>/.test(h) && ht.indexOf("Someone with no address to type?") >= 0 && /data-act="invite-new">Invite a teammate…</.test(h)
     && /<b>Ola Nowicka<\/b><span class="ad">ola@example\.com<\/span>/.test(h) && /data-person="e4e4[^"]*"/.test(h);
   out.si106b = /class="si-prow si-wait" data-person-invited="3c3c/.test(h) && ht.indexOf("marek.nowicki@example.com · invited today,") >= 0
-    && ht.indexOf("No mail is sent. Their desk shows the invitation the next time it signs in with this address, with one Join; tell them yourself if you like.") >= 0
+    // MOVED (wording): && ht.indexOf("No mail is sent. Their desk shows the invitation the next time it signs in with this address, with one Join; tell them yourself if you like.") >= 0
+    && ht.indexOf("No mail is sent, so the desk shows the invitation only at its next sign-in with this address, with one Join.") >= 0
     && plainText(conf).indexOf("Microsoft does not vouch for this address, so their desk joins only once you confirm this is the person you invited.") >= 0
     && /data-act="person-decline" data-v="4d4d[^"]*">Decline<\/button><button class="btn sm solid" data-act="person-confirm" data-v="4d4d[^"]*">Confirm and admit</.test(conf)
     && (h.match(/si-confirm/g) || []).length === 1
@@ -5577,8 +5635,10 @@ async function run1017(source) {
   await ap.press("naming-accept");
   const said = ap.home.node("#said") ? ap.home.node("#said").textContent : "";
   const plw = await studio(Object.assign({}, SIGNED, { signinCode: CODE3, signinOwner: false, naming: waitN }), { source, lang: "pl" });
-  const w111 = { label: wt.indexOf("Named a lead by Marta Nowak") >= 0, state: /data-naming-confirm>waiting for the owner to confirm</.test(wRow) && !/data-act="naming-open"|>Accept…</.test(wRow),
-    line: wt.indexOf("Accepted. Microsoft does not vouch for this account's address, so Marta Nowak confirms it next; this Studio then moves onto the paid lead seat by itself. Nothing is needed here meanwhile.") >= 0,
+  // MOVED (wording): const w111 = { label: wt.indexOf("Named a lead by Marta Nowak") >= 0, state: /data-naming-confirm>waiting for the owner to confirm</.test(wRow) && !/data-act="naming-open"|>Accept…</.test(wRow),
+  const w111 = { label: wt.indexOf("Named a team leader by Marta Nowak") >= 0, state: /data-naming-confirm>waiting for the owner to confirm</.test(wRow) && !/data-act="naming-open"|>Accept…</.test(wRow),
+    // MOVED (wording): line: wt.indexOf("Accepted. Microsoft does not vouch for this account's address, so Marta Nowak confirms it next; this Studio then moves onto the paid lead seat by itself. Nothing is needed here meanwhile.") >= 0,
+    line: wt.indexOf("Accepted. Microsoft does not vouch for this account's address, so Marta Nowak confirms it next; this Studio then moves onto the paid team leader seat by itself.") >= 0,
     toast: !wp.P.S.namingStep && said.indexOf("Accepted; Marta Nowak confirms it next.") >= 0 && ap.P.S.namingStep !== "full",
     polish: plainText(plw.sx()).indexOf("czeka na potwierdzenie przez osobę, do której należy licencja") >= 0 };
   out.si111 = Object.values(w111).every(Boolean) ? true : JSON.stringify(w111);
@@ -5590,11 +5650,13 @@ await leg("si104", async () => {
   const has = (k) => real[k] === true;
   check(has("si104a") && has("si104b"),
     "si104 Account, the owner's leads: each by name and address, the count with what waits, one field for an address or a name from the licence's teams,"
-    + " matches offered as typed with the not-an-address line, Name as lead the one press (a pick names that person by pseudonym, an address names the"
+    // MOVED (wording): + " matches offered as typed with the not-an-address line, Name as lead the one press (a pick names that person by pseudonym, an address names the"
+    + " matches offered as typed with the not-an-address line, Name as team leader the one press (a pick names that person by pseudonym, an address names the"
     + " address trimmed, anything else said and nothing sent); no code row and no name field: " + JSON.stringify({ a: real.si104a, b: real.si104b }));
   check(["si105a", "si105b", "si105c", "si105d", "si105e", "si105f"].every(has),
     "si105 the waiting row (grey): address, when, waiting for their next sign-in, Withdraw, no mail sent; the confirm row (the mark colour) only for an unvouched"
-    + " candidate: who, the provider's line, its three facts, Decline and Confirm as lead, each press sent by handle and pseudonym; several candidates flagged;"
+    // MOVED (wording): + " candidate: who, the provider's line, its three facts, Decline and Confirm as lead, each press sent by handle and pseudonym; several candidates flagged;"
+    + " candidate: who, the provider's line, its three facts, Decline and Confirm as team leader, each press sent by handle and pseudonym; several candidates flagged;"
     + " every lead seat taken said with no Add a seat; Polish whole: " + JSON.stringify(["a", "b", "c", "d", "e", "f"].map((x) => real["si105" + x])));
   check(["si106a", "si106b", "si106c", "si106d"].every(has),
     "si106 the Team roster: Invite by email address where Admit by sign-in code stood, invitation links beside it, the invitation and the unvouched Join waiting"
@@ -5937,6 +5999,65 @@ await leg("si113", async () => {
     + " still waits) and only Admit's ends in nobody admitted; nothing is sent: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 
+/* ---- si134, the full licence at admission (the copywriter's ordinary line of 2026-12-01; no fixed thirty, the owner's ruling of
+   2026-11-30 19:06): the licence service's "full" at Admit and at Confirm and admit is said as every seat taken, the name left for the
+   page, which puts the row's own person in it, by name or else by address; never as the service not reached ---- */
+const FULL_LINE = "Every seat on the licence is taken, so {NAME} was not invited. The licence's owner can add seats or free one, from the Menu, under Settings, then Account.";
+const run134 = async (root) => {
+  const routes = { "person/admit": { ok: false, reason: "full" }, "person/list": { ok: true, people: [], asks: [], invites: [] } };
+  const thread = (verb) => Promise.resolve(verb === "teamFacts" ? { team: { id: TEAM_ID, epoch: 1, roster: [] } } : {});
+  return shell1017({ routes, thread, root }, async (sh) => {
+    const r = {};
+    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1 }));
+    const said = (x) => (x && x.said) || {};
+    const ad = await sh.ask("studio:person-admit", TEAM_DIR, PERSON_ADA, "list");
+    const cf = await sh.ask("studio:person-confirm", TEAM_DIR, ASK_PIOTR);
+    r.admit = !!ad && !!ad.error && said(ad).frame === FULL_LINE && said(ad).why === "seat-full";
+    r.confirm = !!cf && !!cf.error && said(cf).frame === FULL_LINE && said(cf).why === "seat-full";
+    r.notUnreached = [ad, cf].every((x) => JSON.stringify(x).indexOf("could not be reached") < 0);
+    return r;
+  });
+};
+await leg("si134", async () => {
+  const out = await run134(ROOT);
+  /* The page: Confirm and admit refused full names the person the row shows; Polish says its twin. */
+  const fullAnswer = () => Promise.resolve({ error: "full", said: { frame: FULL_LINE, vars: { NAME: "" }, why: "seat-full" } });
+  const peopleAnswer = { error: null, people: [{ person: P_OLA, name: "Ola Nowicka", address: "ola@example.com", signedIn: "2026-11-14" }], invites: [],
+    confirms: [{ ask: ASK_PIOTR, person: P_PIOTR, name: "Piotr Zielinski", address: "piotr.zielinski@example.com", provider: "microsoft", account: "personal", at: JUST }], relay: true };
+  const pageRun = async (source) => { const o = {}; for (const lang of ["en", "pl"]) {
+    const p = await teamOn(Object.assign({}, SIGNED, { signinCode: CODE3 }), { lang, source, api: { peopleList: () => Promise.resolve(JSON.parse(JSON.stringify(peopleAnswer))),
+      personConfirm: fullAnswer, personAdmit: fullAnswer } });
+    await p.press("person-confirm", { "data-v": ASK_PIOTR });
+    await p.press("person-admit", { "data-v": P_OLA });
+    const t = plainText(p.main());
+    o[lang] = lang === "en"
+      ? t.indexOf("Every seat on the licence is taken, so Piotr Zielinski was not invited.") >= 0 && t.indexOf("Every seat on the licence is taken, so Ola Nowicka was not invited.") >= 0
+      : t.indexOf("nie zaproszono tej osoby (Piotr Zielinski)") >= 0 && t.indexOf("nie zaproszono tej osoby (Ola Nowicka)") >= 0;
+  } return o; };
+  Object.assign(out, await pageRun(undefined));
+  const planted = process.env.ETIUDA_PLANTS === "off" ? { off: "skipped" } : {};
+  if (!planted.off) for (const [name, rel, from, to, part] of [
+    ["full-admit", path.join("shell", "main.js"), '  if (a && a.ok !== true && a.reason === "full") throw fullSaid(R); /* plant:full-admit */\n', "", "admit"],
+    ["full-confirm", path.join("shell", "main.js"), '  if (a && a.ok !== true && a.reason === "full") throw fullSaid(R); /* plant:full-confirm */\n', "", "confirm"],
+  ]) {
+    const tr = plantedTree(name, [[rel, from, to]]);
+    planted[name] = !tr ? "anchor" : !(await run134(tr))[part] ? "red" : "held";
+  }
+  /* The page's two, on its source: the row's refusal said without the name. */
+  if (!planted.off) {
+    const src = fs.readFileSync(path.join(ROOT, "ui", "app.js"), "utf8");
+    for (const [name, from, to] of [["full-named-row", "{ [key]: fullNamed(errOf(r), personShown(key)) }); paint(); return; } /* plant:full-named-row */", "{ [key]: errOf(r) }); paint(); return; }"],
+      ["full-named-list", "{ said: fullNamed(errOf(r), personShown(key)) } }); /* plant:full-named-list */", "{ said: errOf(r) } });"]]) {
+      planted[name] = src.split(from).length !== 2 ? "anchor" : !(await pageRun(src.replace(from, () => to))).en ? "red" : "held";
+    }
+  }
+  out.plants = !!planted.off || Object.values(planted).every((v) => v === "red");
+  out.planted = JSON.stringify(planted);
+  check(Object.values(out).every(Boolean),
+    "si134 the licence service's full at Admit and at Confirm and admit is said as every seat on the licence taken, never as the service not reached,"
+    + " and the page names the row's person in it, English and Polish: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
+});
+
 const run114 = async (root) => {
   const routes = {
     "seat/list": () => ({ ok: true, seats: [{ code: CODE1, person: P_OWN, seen: "2026-11-03", proved: "2026-11-03", you: true, named: true, team: 4 },
@@ -5995,7 +6116,8 @@ const run115 = async (root) => {
   return shell1017({ routes, root }, async (sh) => {
     const r = {};
     fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1, signinOwner: true, orgDesks: false }));
-    const W = "The naming could not be withdrawn, so nothing has changed.", C = "This person could not be confirmed as lead, so nothing has changed.";
+    // MOVED (wording): const W = "The naming could not be withdrawn, so nothing has changed.", C = "This person could not be confirmed as lead, so nothing has changed.";
+    const W = "The naming could not be withdrawn, so nothing has changed.", C = "This person could not be confirmed as team leader, so nothing has changed.";
     const wd = await refusedText(() => sh.ask("studio:licence-naming-withdraw", H_ZOFIA));
     const cf = await refusedText(() => sh.ask("studio:licence-candidate-confirm", H_PIOTR, P_PIOTR));
     r.withdraw = wd.indexOf(W) >= 0 && wd.indexOf("nobody was named") < 0;
@@ -6005,7 +6127,8 @@ const run115 = async (root) => {
     r.badHandles = wb.indexOf(W) >= 0 && cb.indexOf(C) >= 0;
     reason = "full";
     const cfull = await refusedText(() => sh.ask("studio:licence-candidate-confirm", H_PIOTR, P_PIOTR));
-    r.confirmFull = cfull.indexOf("Every lead seat on the licence is taken, so nobody was named.") >= 0;
+    // MOVED (wording): r.confirmFull = cfull.indexOf("Every lead seat on the licence is taken, so nobody was named.") >= 0;
+    r.confirmFull = cfull.indexOf("Every team leader seat on the licence is taken, so nobody was named.") >= 0;
     return r;
   });
 };
@@ -6024,7 +6147,8 @@ await leg("si115", async () => {
   out.plants = !!planted.off || Object.values(planted).every((v) => v === "red");
   out.planted = JSON.stringify(planted);
   check(Object.values(out).every(Boolean),
-    "si115 a refused Withdraw or Decline on a naming and a refused Confirm as lead each say their own words (nothing has changed), never nobody was named; Confirm's full keeps"
+    // MOVED (wording): "si115 a refused Withdraw or Decline on a naming and a refused Confirm as lead each say their own words (nothing has changed), never nobody was named; Confirm's full keeps"
+    "si115 a refused Withdraw or Decline on a naming and a refused Confirm as team leader each say their own words (nothing has changed), never nobody was named; Confirm's full keeps"
     + " the full licence's sentence: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 

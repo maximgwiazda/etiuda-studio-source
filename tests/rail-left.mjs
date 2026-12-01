@@ -100,7 +100,9 @@ const SCREENS = [
   { key: "overview", go: `document.querySelector('#rail [data-act="home"][data-v="overview"]').click()`,
     ready: `/Overview/.test((document.querySelector("#main h1") || {}).textContent || "")`, panel: "#rail", content: "#main" },
   { key: "teams", go: `document.querySelector('#rail [data-act="home"][data-v="team"]').click()`,
-    ready: `!!document.querySelector('#rail a[data-act="home"][data-v="team"][aria-current="page"]') && /Team/.test((document.querySelector("#main h1") || {}).textContent || "") && !!document.querySelector("#main .teams-screen table")`,
+    ready: `!!document.querySelector('#rail a[data-act="home"][data-v="team"][aria-current="page"]') && /Team/.test((document.querySelector("#main h1") || {}).textContent || "") && !!document.querySelector("#main .team-receives")`,
+    /* MOVED 2026-12-01 (one page shape): ready read the summary panel's table, "#main .teams-screen table", which is gone; the team's page now
+       stands once What the team receives is drawn. */
     panel: "#rail", content: "#main" },
   { key: "library", go: `document.querySelector('#rail [data-act="home"][data-v="library"]').click()`,
     ready: `/Library/.test((document.querySelector("#main h1") || {}).textContent || "")`, panel: "#rail", content: "#main" },

@@ -133,7 +133,7 @@ function candidates(pr, group, t, n, out) {
 function findDuplicates(items, slug) {
   const n = items.length;
   if ((n * (n - 1)) / 2 > PAIR_CEILING)
-    throw refuse("{ROWS} is {PAIRS}, past this rule's stated ceiling of {N}; a pile this size"
+    throw refuse("{ROWS} is {PAIRS}, past this rule's stated ceiling of {N}; a set this large"
       + " needs a blocking index rather than a longer wait", {
         ROWS: counted(n, "{N} row", "{N} rows"),
         PAIRS: counted(Math.round((n * (n - 1)) / 2), "{N} pair", "{N} pairs"),

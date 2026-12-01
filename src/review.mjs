@@ -461,7 +461,7 @@ function checkOrigin(head, proposal, imported, desk) {
     /* Said at the head of the queue and written into the review log, so that an acceptance
        record read a year later says which catalog each accepted card came out of. */
     notes.push(noteOf("this file is from a different catalog: it says id {THEIRS} and this"
-      + " catalog is {OURS}, so every row below is a card, an intent or a category coming IN."
+      + " catalog is {OURS}, so every row below is a card, an intent or a category coming in."
       + " Nothing it leaves out is offered for removal and nothing about the"
       + " catalog's own name or languages is offered at all", { THEIRS: JSON.stringify(b), OURS: JSON.stringify(a) }));
     if (proposal.modified !== true) notes.push(noteOf("it does not carry modified: true, so it"

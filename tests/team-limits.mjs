@@ -1,25 +1,36 @@
-/* THE THIRTY TEAMMATES LIMIT AND THE THREE TEAMS LIMIT (board 962 stage 2).
+/* NO FIXED NUMBER OF TEAMS OR TEAMMATES (the owner's rulings of 2026-11-30 19:06, "no fixed thirty: a team is as large as the seats the
+ * licence holds", and 2026-12-01 14:00, "three teams per Studio go"). Was: the thirty teammates limit and the three teams limit (board
+ * 962 stage 2).
  *
  *     node tests/team-limits.mjs [--keep]
  *
  * gate-kind: node
  *
  * Claims:
- *   1  at 29, 30 and past 30 by invitation: 29 can invite, 30 and past 30 refused
- *   2  at 29, 30 and past 30 by admitDesks: 29 can admit new, 30 and past 30 refused
- *   3  at 29, 30 and past 30 by watchAdmit: 29 can admit new, 30 and past 30 not admitted
- *   4  a roster member is always let in, even at 30 or past 30 (admitDesks and watchAdmit)
- *   5  an expired invitation frees its place so that an invitation and admission succeed
- *   6  a desk in two teams of this Studio is counted once towards the 30
- *   7  a teammate of kind studio is counted as one towards the 30
- *   8  making a fourth team is refused with Claudette's sentence
- *   9  a Studio already past three teams keeps them all and cannot add one
- *  10  a teams file that cannot be read refuses a new invitation and says so
- *  11  a forged share roster neither fills the count nor lets it overshoot
- *  12  a skip at the limit is said once and not again
- *  13  a signed team file below the floor is not counted: 30 at rev 3 stays 30 when rev 1
- *      with 29 is put back, a 31st is refused, and a genuine newer rev is counted as it is
- *  14  a signing key kept away from teams.json still makes the count read that key's floor
+ *   tl-nc1  past thirty teammates, open invitations included (31 on the roster and one invitation open), inviteTarget names the team
+ *           and makeInvite makes an invitation: nothing refuses for a count
+ *   tl-nc2  past thirty, a desk asking with a live invitation is let in by watchAdmit and is not skipped
+ *   tl-nc3  no sentence, constant or line of the thirty or the three stands in ui/, shell/main.js or src/, and the team store exports
+ *           neither cap (the control: the reading finds the sentence that stays)
+ *   (making a fourth and a fifth team through the shell is tests/team-on-its-own.mjs ton16)
+ *   4  a roster member is always let in (tl-roster-always-let-in)
+ *  10  a teams file that cannot be read refuses a new invitation and says so (tl-unreadable-teams)
+ *  11  a forged share roster neither fills the count nor lets it overshoot (tl-forged-share-roster)
+ *  13  a signed team file below the floor is not counted: 30 at rev 3 stays 30 when rev 1 with 29 is put back, and a genuine newer
+ *      rev is counted as it is (962s5-teammates-floor; its "a 31st is refused" went with the thirty)
+ *  14  a signing key kept away from teams.json still makes the count read that key's floor (tl-moved-key-floor)
+ *
+ * RETIRED 2026-12-01 with the thirty and the three, each claim as it stood:
+ *   1  "at 29, 30 and past 30 by invitation: 29 can invite, 30 and past 30 refused" (tl-inv-29, tl-inv-30, tl-inv-past30): tl-nc1
+ *   3  "at 29, 30 and past 30 by watchAdmit: 29 can admit new, 30 and past 30 not admitted" (tl-watch-admit-29, -30, -past30): tl-nc2
+ *   5  "an expired invitation frees its place so that an invitation and admission succeed" (tl-expired-invite-frees-place): no place
+ *   6  "a desk in two teams of this Studio is counted once towards the 30" (tl-desk-two-teams-counted-once): no 30
+ *   7  "a teammate of kind studio is counted as one towards the 30" (tl-kind-studio-counted-once): no 30
+ *   8  "making a fourth team is refused with Claudette's sentence" (tl-fourth-team-refused): ton16 makes a fourth and a fifth
+ *   9  "a Studio already past three teams keeps them all and cannot add one" (tl-past-three-kept): ton16
+ *  12  "a skip at the limit is said once and not again" (tl-skip-limit-said-once): no skip at a limit; tl-nc3 holds the sentence gone
+ *   The plants that held them, plant:cap-teammates on MAX_TEAMMATES (tl-inv-30) and plant:cap-teams on MAX_TEAMS
+ *   (tl-fourth-team-refused), went with those constants; their marks stay in src/team-store.mjs's comment.
  */
 import "./reg-stand-on.mjs";
 import fs from "node:fs";
@@ -130,9 +141,10 @@ function askJoin(share, teamId, inv, deskObj) {
 
 const LEGS = {};
 
-// tl1: at 29, 30 and past 30 by invitation
-LEGS["tl-inv-29"] = async () => {
-  const dir = path.join(SCRATCH, "inv29");
+/* NO THIRTY (the owner's ruling of 2026-11-30, "no fixed thirty: a team is as large as the seats the licence holds"): an invitation is
+   made, and a desk asking with a live invitation is let in, however many teammates this Studio already has, open invitations included. */
+async function pastThirty(label) {
+  const dir = path.join(SCRATCH, label);
   const ud = path.join(dir, "ud"), share = path.join(dir, "share"), proj = path.join(dir, "proj");
   fs.mkdirSync(ud, { recursive: true }); fs.mkdirSync(share, { recursive: true });
   const keyFile = path.join(dir, "lead.key");
@@ -140,207 +152,84 @@ LEGS["tl-inv-29"] = async () => {
   const teamId = "t-" + crypto.randomBytes(8).toString("hex");
   const teamKey = crypto.randomBytes(32);
   const tf = TeamStore.teamsFile(ud);
-
-  // 29 roster desks
-  const roster = [];
-  for (let i = 0; i < 29; i++) {
-    const d = newDesk("desk-" + i);
-    roster.push({ desk: d.block, name: d.name });
-  }
-  let team = newTeam({ id: teamId, catalogs: ["cat-1"], lead: { keyId: leadKey.keyId, public: leadKey.public }, sealed: true });
-  team.roster = roster;
-  await writeTeam(share, withRecovery(team, teamKey, recoveryOf(keyFile, PASS)), { key: keyFile, passphrase: PASS });
-
-  TeamStore.keepTeamKey(tf, VAULT, teamId, 1, teamKey);
-  TeamStore.chooseSealed(tf, teamId, true, share, team);
-  writeProjectJson(proj, "Proj", "cat-1", share);
-
-  // At 29, inviteTarget should succeed
-  const target = await Studio.inviteTarget(proj, keyFile, { userData: ud, teamsFile: tf });
-  const inv = makeInvite(target, "Alice", crypto.randomBytes(16).toString("hex"), Date.now(), undefined,
-    { rt: "00".repeat(16), url: "https://relay.test/relay/v1", token: "11".repeat(32), inv: "22".repeat(16) });
-  return !!inv && !!inv.id;
-};
-
-LEGS["tl-inv-30"] = async () => {
-  const dir = path.join(SCRATCH, "inv30");
-  const ud = path.join(dir, "ud"), share = path.join(dir, "share"), proj = path.join(dir, "proj");
-  fs.mkdirSync(ud, { recursive: true }); fs.mkdirSync(share, { recursive: true });
-  const keyFile = path.join(dir, "lead.key");
-  const leadKey = await writeLeadKey(keyFile);
-  const teamId = "t-" + crypto.randomBytes(8).toString("hex");
-  const teamKey = crypto.randomBytes(32);
-  const tf = TeamStore.teamsFile(ud);
-
-  // 30 roster desks
-  const roster = [];
-  for (let i = 0; i < 30; i++) {
-    const d = newDesk("desk-" + i);
-    roster.push({ desk: d.block, name: d.name });
-  }
-  let team = newTeam({ id: teamId, catalogs: ["cat-1"], lead: { keyId: leadKey.keyId, public: leadKey.public }, sealed: true });
-  team.roster = roster;
-  await writeTeam(share, withRecovery(team, teamKey, recoveryOf(keyFile, PASS)), { key: keyFile, passphrase: PASS });
-
-  TeamStore.keepTeamKey(tf, VAULT, teamId, 1, teamKey);
-  TeamStore.chooseSealed(tf, teamId, true, share, team);
-  writeProjectJson(proj, "Proj", "cat-1", share);
-
-  // At 30, inviteTarget must refuse
-  let err = null;
-  try {
-    await Studio.inviteTarget(proj, keyFile, { userData: ud, teamsFile: tf });
-  } catch (e) {
-    err = e;
-  }
-  return err && err.message === "This Studio already has 30 teammates, open invitations included, so a new one can join only once a place frees.";
-};
-
-LEGS["tl-inv-past30"] = async () => {
-  const dir = path.join(SCRATCH, "invPast30");
-  const ud = path.join(dir, "ud"), share = path.join(dir, "share"), proj = path.join(dir, "proj");
-  fs.mkdirSync(ud, { recursive: true }); fs.mkdirSync(share, { recursive: true });
-  const keyFile = path.join(dir, "lead.key");
-  const leadKey = await writeLeadKey(keyFile);
-  const teamId = "t-" + crypto.randomBytes(8).toString("hex");
-  const teamKey = crypto.randomBytes(32);
-  const tf = TeamStore.teamsFile(ud);
-
-  // 31 roster desks
   const roster = [];
   for (let i = 0; i < 31; i++) {
     const d = newDesk("desk-" + i);
     roster.push({ desk: d.block, name: d.name });
   }
-  let team = newTeam({ id: teamId, catalogs: ["cat-1"], lead: { keyId: leadKey.keyId, public: leadKey.public }, sealed: true });
+  const team = newTeam({ id: teamId, catalogs: ["cat-1"], lead: { keyId: leadKey.keyId, public: leadKey.public }, sealed: true });
   team.roster = roster;
   await writeTeam(share, withRecovery(team, teamKey, recoveryOf(keyFile, PASS)), { key: keyFile, passphrase: PASS });
-
   TeamStore.keepTeamKey(tf, VAULT, teamId, 1, teamKey);
   TeamStore.chooseSealed(tf, teamId, true, share, team);
   writeProjectJson(proj, "Proj", "cat-1", share);
+  const invSecret = crypto.randomBytes(16).toString("hex");
+  const invId = Engine.inviteRules().inviteIdOf(invSecret);
+  TeamStore.keepInvite(tf, VAULT, teamId, {
+    id: invId, secret: invSecret, made: new Date().toISOString(),
+    expires: new Date(Date.now() + 86400000).toISOString(), name: "Lead",
+  });
+  return { ud, share, proj, keyFile, teamId, teamKey, tf, invId, invSecret };
+}
 
-  let err = null;
+LEGS["tl-nc1"] = async () => {
+  const w = await pastThirty("nc1");
+  const count = TeamStore.studioTeammates(w.tf).count;
+  let target = null, made = null, err = null;
   try {
-    await Studio.inviteTarget(proj, keyFile, { userData: ud, teamsFile: tf });
-  } catch (e) {
-    err = e;
+    target = await Studio.inviteTarget(w.proj, w.keyFile, { userData: w.ud, teamsFile: w.tf });
+    made = makeInvite(Object.assign({}, target, { teamsFile: w.tf }), "Alice", crypto.randomBytes(16).toString("hex"), Date.now(), undefined,
+      { rt: "00".repeat(16), url: "https://relay.test/relay/v1", token: "11".repeat(32), inv: "22".repeat(16) });
+  } catch (e) { err = e; }
+  process.stdout.write("       count " + count + " target " + !!(target && target.team === w.teamId) + " made " + !!(made && made.id)
+    + " refused " + JSON.stringify(err && err.message) + "\n");
+  return count === 32 && !err && !!target && target.team === w.teamId && !!made && !!made.id;
+};
+
+LEGS["tl-nc2"] = async () => {
+  const w = await pastThirty("nc2");
+  const candidate = newDesk("candidate-nc2");
+  const asked = askJoin(w.share, w.teamId, { id: w.invId, secret: w.invSecret }, candidate);
+  const r = await Studio.watchAdmit(w.share, w.keyFile, PASS, {
+    userData: w.ud, teamsFile: w.tf, teamKeys: { [w.teamId]: { 1: w.teamKey } }, invites: TeamStore.inviteBookOf(w.tf, VAULT), now: Date.now()
+  });
+  const skipped = (r && r.skipped) || [];
+  process.stdout.write("       admitted " + JSON.stringify(r && r.admitted) + " skipped " + JSON.stringify(skipped) + "\n");
+  return !!r && Array.isArray(r.admitted) && r.admitted.includes(asked.id) && !skipped.some((s) => s && s.id === asked.id);
+};
+
+/* No sentence, constant or line of the thirty or the three stands in Studio's code or words (the owner's rulings of 2026-11-30 19:06
+   and 2026-12-01 14:00): the team store exports neither cap, and nothing the page, the shell or the library says states one. */
+LEGS["tl-nc3"] = async () => {
+  const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf8");
+  const files = ["ui/app.js", "ui/lang.js", "shell/main.js"].concat(fs.readdirSync(path.join(ROOT, "src")).filter((n) => /\.(mjs|cjs|js)$/.test(n)).map((n) => "src/" + n));
+  const gone = [
+    "This Studio already has 30 teammates",
+    "already has 30, open invitations included",
+    "This Studio already leads three teams",
+    "To Studio ma już 30 członków",
+    "To Studio prowadzi już trzy zespoły",
+    "\" / 30)",
+    "MAX_TEAMS",
+    "MAX_TEAMMATES",
+    "REFUSAL_TEAMMATES_LIMIT",
+    "REFUSAL_TEAMS_LIMIT",
+    "limitSkipped",
+    "data-limit-skipped",
+  ];
+  const found = [];
+  for (const rel of files) {
+    const text = read(rel);
+    for (const g of gone) if (text.indexOf(g) >= 0) found.push(rel + ": " + g);
   }
-  return err && err.message === "This Studio already has 30 teammates, open invitations included, so a new one can join only once a place frees.";
+  const exports = ["MAX_TEAMS", "MAX_TEAMMATES", "REFUSAL_TEAMMATES_LIMIT", "REFUSAL_TEAMS_LIMIT"].filter((k) => k in TeamStore);
+  /* The control: the same reading finds the team store's sentence that stays. */
+  const control = read("src/team-store.mjs").indexOf(TeamStore.REFUSAL_TEAMS_UNREADABLE) >= 0;
+  if (found.length || exports.length) process.stdout.write("       found " + JSON.stringify(found) + " exports " + JSON.stringify(exports) + "\n");
+  return found.length === 0 && exports.length === 0 && control;
 };
 
 // RETIRED, P2 (an admission is no longer made by a code typed in a row, so admitDesks is gone): tl2, tl-admit-desks-29, -30 and -past30, "at 29, 30 and past 30 by admitDesks: 29 can admit new, 30 and past 30 refused". The limit is held at the invitation (tl1) and at the watch's admission (tl3).
-
-// tl3: at 29, 30 and past 30 by watchAdmit
-LEGS["tl-watch-admit-29"] = async () => {
-  const dir = path.join(SCRATCH, "watch29");
-  const ud = path.join(dir, "ud"), share = path.join(dir, "share");
-  fs.mkdirSync(ud, { recursive: true }); fs.mkdirSync(share, { recursive: true });
-  const keyFile = path.join(dir, "lead.key");
-  const leadKey = await writeLeadKey(keyFile);
-  const teamId = "t-" + crypto.randomBytes(8).toString("hex");
-  const teamKey = crypto.randomBytes(32);
-  const tf = TeamStore.teamsFile(ud);
-
-  const roster = [];
-  for (let i = 0; i < 29; i++) {
-    const d = newDesk("desk-" + i);
-    roster.push({ desk: d.block, name: d.name });
-  }
-  let team = newTeam({ id: teamId, catalogs: ["cat-1"], lead: { keyId: leadKey.keyId, public: leadKey.public }, sealed: true });
-  team.roster = roster;
-  await writeTeam(share, withRecovery(team, teamKey, recoveryOf(keyFile, PASS)), { key: keyFile, passphrase: PASS });
-
-  TeamStore.keepTeamKey(tf, VAULT, teamId, 1, teamKey);
-  TeamStore.chooseSealed(tf, teamId, true, share, team);
-
-  const invSecret = crypto.randomBytes(16).toString("hex");
-  const invId = Engine.inviteRules().inviteIdOf(invSecret);
-  TeamStore.keepInvite(tf, VAULT, teamId, {
-    id: invId, secret: invSecret, made: new Date().toISOString(),
-    expires: new Date(Date.now() + 86400000).toISOString(), name: "Lead",
-  });
-
-  const candidate = newDesk("candidate-w29");
-  const asked = askJoin(share, teamId, { id: invId, secret: invSecret }, candidate);
-
-  const r = await Studio.watchAdmit(share, keyFile, PASS, {
-    userData: ud, teamsFile: tf, teamKeys: { [teamId]: { 1: teamKey } }, invites: TeamStore.inviteBookOf(tf, VAULT), now: Date.now()
-  });
-  return r && r.admitted && r.admitted.includes(asked.id);
-};
-
-LEGS["tl-watch-admit-30"] = async () => {
-  const dir = path.join(SCRATCH, "watch30");
-  const ud = path.join(dir, "ud"), share = path.join(dir, "share");
-  fs.mkdirSync(ud, { recursive: true }); fs.mkdirSync(share, { recursive: true });
-  const keyFile = path.join(dir, "lead.key");
-  const leadKey = await writeLeadKey(keyFile);
-  const teamId = "t-" + crypto.randomBytes(8).toString("hex");
-  const teamKey = crypto.randomBytes(32);
-  const tf = TeamStore.teamsFile(ud);
-
-  const roster = [];
-  for (let i = 0; i < 30; i++) {
-    const d = newDesk("desk-" + i);
-    roster.push({ desk: d.block, name: d.name });
-  }
-  let team = newTeam({ id: teamId, catalogs: ["cat-1"], lead: { keyId: leadKey.keyId, public: leadKey.public }, sealed: true });
-  team.roster = roster;
-  await writeTeam(share, withRecovery(team, teamKey, recoveryOf(keyFile, PASS)), { key: keyFile, passphrase: PASS });
-
-  TeamStore.keepTeamKey(tf, VAULT, teamId, 1, teamKey);
-  TeamStore.chooseSealed(tf, teamId, true, share, team);
-
-  const invSecret = crypto.randomBytes(16).toString("hex");
-  const invId = Engine.inviteRules().inviteIdOf(invSecret);
-  TeamStore.keepInvite(tf, VAULT, teamId, {
-    id: invId, secret: invSecret, made: new Date().toISOString(),
-    expires: new Date(Date.now() + 86400000).toISOString(), name: "Lead",
-  });
-
-  const candidate = newDesk("candidate-w30");
-  const asked = askJoin(share, teamId, { id: invId, secret: invSecret }, candidate);
-
-  const r = await Studio.watchAdmit(share, keyFile, PASS, {
-    userData: ud, teamsFile: tf, teamKeys: { [teamId]: { 1: teamKey } }, invites: TeamStore.inviteBookOf(tf, VAULT), now: Date.now()
-  });
-  // Must NOT be admitted
-  const admitted = r && r.admitted && r.admitted.includes(asked.id);
-  const skipped = r && r.skipped && r.skipped.some(s => s.id === asked.id);
-  return !admitted && skipped;
-};
-
-LEGS["tl-watch-admit-past30"] = async () => {
-  const dir = path.join(SCRATCH, "watchPast30");
-  const ud = path.join(dir, "ud"), share = path.join(dir, "share");
-  fs.mkdirSync(ud, { recursive: true }); fs.mkdirSync(share, { recursive: true });
-  const keyFile = path.join(dir, "lead.key");
-  const leadKey = await writeLeadKey(keyFile);
-  const teamId = "t-" + crypto.randomBytes(8).toString("hex");
-  const teamKey = crypto.randomBytes(32);
-  const tf = TeamStore.teamsFile(ud);
-
-  const roster = [];
-  for (let i = 0; i < 32; i++) {
-    const d = newDesk("desk-" + i);
-    roster.push({ desk: d.block, name: d.name });
-  }
-  let team = newTeam({ id: teamId, catalogs: ["cat-1"], lead: { keyId: leadKey.keyId, public: leadKey.public }, sealed: true });
-  team.roster = roster;
-  await writeTeam(share, withRecovery(team, teamKey, recoveryOf(keyFile, PASS)), { key: keyFile, passphrase: PASS });
-
-  TeamStore.keepTeamKey(tf, VAULT, teamId, 1, teamKey);
-  TeamStore.chooseSealed(tf, teamId, true, share, team);
-
-  const candidate = newDesk("candidate-wpast30");
-  const asked = askJoin(share, teamId, null, candidate);
-
-  const r = await Studio.watchAdmit(share, keyFile, PASS, {
-    userData: ud, teamsFile: tf, teamKeys: { [teamId]: { 1: teamKey } }, auto: true, now: Date.now()
-  });
-  return r && (!r.admitted || !r.admitted.includes(asked.id));
-};
 
 // tl4: a roster member is always let in (tested at 30 and past 30 on watchAdmit)
 LEGS["tl-roster-always-let-in"] = async () => {
@@ -386,230 +275,6 @@ LEGS["tl-roster-always-let-in"] = async () => {
   // RETIRED, P2: "existing desk 1 rejoins via admitDesks" (no code door); the roster member let in by the watch is the leg's whole.
 
   return watchOk;
-};
-
-// tl5: an expired invitation frees its place
-LEGS["tl-expired-invite-frees-place"] = async () => {
-  const dir = path.join(SCRATCH, "expiredInvite");
-  const ud = path.join(dir, "ud"), share = path.join(dir, "share"), proj = path.join(dir, "proj");
-  fs.mkdirSync(ud, { recursive: true }); fs.mkdirSync(share, { recursive: true });
-  const keyFile = path.join(dir, "lead.key");
-  const leadKey = await writeLeadKey(keyFile);
-  const teamId = "t-" + crypto.randomBytes(8).toString("hex");
-  const teamKey = crypto.randomBytes(32);
-  const tf = TeamStore.teamsFile(ud);
-
-  // 29 roster desks
-  const roster = [];
-  for (let i = 0; i < 29; i++) {
-    const d = newDesk("desk-" + i);
-    roster.push({ desk: d.block, name: d.name });
-  }
-  let team = newTeam({ id: teamId, catalogs: ["cat-1"], lead: { keyId: leadKey.keyId, public: leadKey.public }, sealed: true });
-  team.roster = roster;
-  await writeTeam(share, withRecovery(team, teamKey, recoveryOf(keyFile, PASS)), { key: keyFile, passphrase: PASS });
-
-  TeamStore.keepTeamKey(tf, VAULT, teamId, 1, teamKey);
-  TeamStore.chooseSealed(tf, teamId, true, share, team);
-  writeProjectJson(proj, "Proj", "cat-1", share);
-
-  // Add an expired invitation (expires in the past)
-  const expiredId = crypto.randomBytes(8).toString("hex");
-  const past = new Date(Date.now() - 3600000).toISOString();
-  TeamStore.keepInvite(tf, VAULT, teamId, {
-    id: expiredId,
-    secret: crypto.randomBytes(16).toString("hex"),
-    made: new Date(Date.now() - 7200000).toISOString(),
-    expires: past,
-    name: "Old Expired",
-    state: "live"
-  });
-
-  // Because it expired, teammate count is 29 (not 30).
-  // A new invitation must be allowed:
-  const target = await Studio.inviteTarget(proj, keyFile, { userData: ud, teamsFile: tf, now: Date.now() });
-  return !!target;
-};
-
-// tl6: a desk in two teams counted once
-LEGS["tl-desk-two-teams-counted-once"] = async () => {
-  const dir = path.join(SCRATCH, "twoTeamsOneDesk");
-  const ud = path.join(dir, "ud");
-  const share1 = path.join(dir, "share1"), share2 = path.join(dir, "share2");
-  const proj1 = path.join(dir, "proj1");
-  fs.mkdirSync(ud, { recursive: true }); fs.mkdirSync(share1, { recursive: true }); fs.mkdirSync(share2, { recursive: true });
-  const keyFile = path.join(dir, "lead.key");
-  const leadKey = await writeLeadKey(keyFile);
-  const tf = TeamStore.teamsFile(ud);
-
-  const sharedDesk = newDesk("shared-desk");
-  const roster1 = [{ desk: sharedDesk.block, name: sharedDesk.name }];
-  const roster2 = [{ desk: sharedDesk.block, name: sharedDesk.name }];
-
-  // 14 unique in team 1 -> total 15
-  for (let i = 0; i < 14; i++) {
-    const d = newDesk("t1-desk-" + i);
-    roster1.push({ desk: d.block, name: d.name });
-  }
-  // 14 unique in team 2 -> total 15
-  for (let i = 0; i < 14; i++) {
-    const d = newDesk("t2-desk-" + i);
-    roster2.push({ desk: d.block, name: d.name });
-  }
-
-  const team1Id = "t-" + crypto.randomBytes(8).toString("hex");
-  const team2Id = "t-" + crypto.randomBytes(8).toString("hex");
-  const key1 = crypto.randomBytes(32), key2 = crypto.randomBytes(32);
-
-  let t1 = newTeam({ id: team1Id, catalogs: ["cat-1"], lead: { keyId: leadKey.keyId, public: leadKey.public }, sealed: true });
-  t1.roster = roster1;
-  await writeTeam(share1, withRecovery(t1, key1, recoveryOf(keyFile, PASS)), { key: keyFile, passphrase: PASS });
-
-  let t2 = newTeam({ id: team2Id, catalogs: ["cat-2"], lead: { keyId: leadKey.keyId, public: leadKey.public }, sealed: true });
-  t2.roster = roster2;
-  await writeTeam(share2, withRecovery(t2, key2, recoveryOf(keyFile, PASS)), { key: keyFile, passphrase: PASS });
-
-  TeamStore.keepTeamKey(tf, VAULT, team1Id, 1, key1);
-  TeamStore.chooseSealed(tf, team1Id, true, share1, t1);
-  TeamStore.keepTeamKey(tf, VAULT, team2Id, 1, key2);
-  TeamStore.chooseSealed(tf, team2Id, true, share2, t2);
-  writeProjectJson(proj1, "P1", "cat-1", share1);
-
-  // Distinct desks across team 1 and team 2 is 1 + 14 + 14 = 29 (not 30!)
-  // So inviting on team 1 should succeed
-  const target = await Studio.inviteTarget(proj1, keyFile, { userData: ud, teamsFile: tf });
-  return !!target;
-};
-
-// tl7: a kind studio counted once
-LEGS["tl-kind-studio-counted-once"] = async () => {
-  const dir = path.join(SCRATCH, "kindStudio");
-  const ud = path.join(dir, "ud"), share = path.join(dir, "share"), proj = path.join(dir, "proj");
-  fs.mkdirSync(ud, { recursive: true }); fs.mkdirSync(share, { recursive: true });
-  const keyFile = path.join(dir, "lead.key");
-  const leadKey = await writeLeadKey(keyFile);
-  const teamId = "t-" + crypto.randomBytes(8).toString("hex");
-  const teamKey = crypto.randomBytes(32);
-  const tf = TeamStore.teamsFile(ud);
-
-  const roster = [];
-  // 1 teammate of kind studio
-  const studioTeammate = newDesk("office-studio", "studio");
-  roster.push({ desk: studioTeammate.block, name: studioTeammate.name });
-
-  // 29 other desks => total 30
-  for (let i = 0; i < 29; i++) {
-    const d = newDesk("desk-" + i);
-    roster.push({ desk: d.block, name: d.name });
-  }
-  let team = newTeam({ id: teamId, catalogs: ["cat-1"], lead: { keyId: leadKey.keyId, public: leadKey.public }, sealed: true });
-  team.roster = roster;
-  await writeTeam(share, withRecovery(team, teamKey, recoveryOf(keyFile, PASS)), { key: keyFile, passphrase: PASS });
-
-  TeamStore.keepTeamKey(tf, VAULT, teamId, 1, teamKey);
-  TeamStore.chooseSealed(tf, teamId, true, share, team);
-  writeProjectJson(proj, "Proj", "cat-1", share);
-
-  // Exactly 30 teammates (1 studio + 29 desks) -> inviteTarget must refuse
-  let err = null;
-  try {
-    await Studio.inviteTarget(proj, keyFile, { userData: ud, teamsFile: tf });
-  } catch (e) {
-    err = e;
-  }
-  return err && err.message === "This Studio already has 30 teammates, open invitations included, so a new one can join only once a place frees.";
-};
-
-// tl8: the fourth team refused
-LEGS["tl-fourth-team-refused"] = async () => {
-  const dir = path.join(SCRATCH, "fourthTeam");
-  const ud = path.join(dir, "ud");
-  fs.mkdirSync(ud, { recursive: true });
-  const tf = TeamStore.teamsFile(ud);
-  const keyFile = path.join(dir, "lead.key");
-  const leadKey = await writeLeadKey(keyFile);
-
-  // Set up 3 existing teams in teams.json
-  for (let i = 1; i <= 3; i++) {
-    const tid = "t-" + String(i).padStart(16, "0");
-    const s = path.join(dir, "share" + i);
-    fs.mkdirSync(s, { recursive: true });
-    const k = crypto.randomBytes(32);
-    const tm = newTeam({ id: tid, catalogs: ["cat-" + i], lead: { keyId: leadKey.keyId, public: leadKey.public }, sealed: true });
-    await writeTeam(s, withRecovery(tm, k, recoveryOf(keyFile, PASS)), { key: keyFile, passphrase: PASS });
-    TeamStore.keepTeamKey(tf, VAULT, tid, 1, k);
-    TeamStore.chooseSealed(tf, tid, true, s, tm);
-  }
-
-  // Attempting to make a 4th team via setTeamSealed
-  const proj4 = path.join(dir, "proj4"), share4 = path.join(dir, "share4");
-  fs.mkdirSync(share4, { recursive: true });
-  writeProjectJson(proj4, "P4", "cat-4", share4);
-
-  let err = null;
-  try {
-    await Studio.setTeamSealed(proj4, true, {
-      userData: ud,
-      teamsFile: tf,
-      key: keyFile,
-      passphrase: PASS,
-      teamId: "t-" + "4".padStart(16, "0"),
-    });
-  } catch (e) {
-    err = e;
-  }
-  return err && err.message === "This Studio already leads three teams, the most it can, so a new one cannot be made.";
-};
-
-// tl9: a Studio already past three keeping them all
-LEGS["tl-past-three-kept"] = async () => {
-  const dir = path.join(SCRATCH, "pastThree");
-  const ud = path.join(dir, "ud");
-  fs.mkdirSync(ud, { recursive: true });
-  const tf = TeamStore.teamsFile(ud);
-  const keyFile = path.join(dir, "lead.key");
-  const leadKey = await writeLeadKey(keyFile);
-
-  // Set up 4 existing teams in teams.json
-  for (let i = 1; i <= 4; i++) {
-    const tid = "t-" + String(i).padStart(16, "0");
-    const s = path.join(dir, "share" + i);
-    fs.mkdirSync(s, { recursive: true });
-    const k = crypto.randomBytes(32);
-    const tm = newTeam({ id: tid, catalogs: ["cat-" + i], lead: { keyId: leadKey.keyId, public: leadKey.public }, sealed: true });
-    await writeTeam(s, withRecovery(tm, k, recoveryOf(keyFile, PASS)), { key: keyFile, passphrase: PASS });
-    TeamStore.keepTeamKey(tf, VAULT, tid, 1, k);
-    TeamStore.chooseSealed(tf, tid, true, s, tm);
-  }
-
-  // All 4 teams remain in teams.json
-  const raw = JSON.parse(fs.readFileSync(tf, "utf8"));
-  const count4 = Object.keys(raw.teams).length === 4;
-
-  // Making a 5th team is refused
-  const proj5 = path.join(dir, "proj5"), share5 = path.join(dir, "share5");
-  fs.mkdirSync(share5, { recursive: true });
-  writeProjectJson(proj5, "P5", "cat-5", share5);
-
-  let err = null;
-  try {
-    await Studio.setTeamSealed(proj5, true, {
-      userData: ud,
-      teamsFile: tf,
-      key: keyFile,
-      passphrase: PASS,
-      teamId: "t-" + "5".padStart(16, "0"),
-    });
-  } catch (e) {
-    err = e;
-  }
-  const refused5 = err && err.message === "This Studio already leads three teams, the most it can, so a new one cannot be made.";
-
-  // Still 4 teams kept
-  const rawAfter = JSON.parse(fs.readFileSync(tf, "utf8"));
-  const countStill4 = Object.keys(rawAfter.teams).length === 4;
-
-  return count4 && refused5 && countStill4;
 };
 
 // tl10: a teams file that cannot be read refuses a new invitation and says so
@@ -769,73 +434,6 @@ async function loadTestShell(ud) {
   }
 }
 
-// tl12: a skip at the limit is said once and not again
-LEGS["tl-skip-limit-said-once"] = async () => {
-  const dir = path.join(SCRATCH, "skipLimitSaidOnce");
-  const ud = path.join(dir, "ud"), share = path.join(dir, "share"), proj = path.join(ud, "Etiuda Studio", "proj");
-  fs.mkdirSync(ud, { recursive: true }); fs.mkdirSync(share, { recursive: true });
-  const keyFile = path.join(ud, "signing-key.json");
-  const leadKey = await writeLeadKey(keyFile);
-  const teamId = "t-" + crypto.randomBytes(8).toString("hex");
-  const teamKey = crypto.randomBytes(32);
-  const tf = TeamStore.teamsFile(ud);
-
-  const roster = [];
-  for (let i = 0; i < 30; i++) {
-    const d = newDesk("desk-" + i);
-    roster.push({ desk: d.block, name: d.name });
-  }
-  let team = newTeam({ id: teamId, catalogs: ["cat-1"], lead: { keyId: leadKey.keyId, public: leadKey.public }, sealed: true });
-  team.roster = roster;
-  await writeTeam(share, withRecovery(team, teamKey, recoveryOf(keyFile, PASS)), { key: keyFile, passphrase: PASS });
-
-  const SHELL_VAULT = {
-    available: () => true,
-    seal: (s) => Buffer.from(String(s)),
-    open: (b) => Buffer.from(b).toString("utf8"),
-  };
-  TeamStore.keepTeamKey(tf, SHELL_VAULT, teamId, 1, teamKey);
-  TeamStore.chooseSealed(tf, teamId, true, share, team);
-  /* The team is on the relay, its folder standing for the mirror the watch reads (was: a team kept for a shared folder, which the watch
-     passes by now; the folder team's removal). */
-  { const doc = JSON.parse(fs.readFileSync(tf, "utf8")); doc.teams[teamId].relay = { rt: "5a".repeat(16), url: "https://etiuda.dev" }; fs.writeFileSync(tf, JSON.stringify(doc, null, 1) + "\n"); }
-  const invSecret = crypto.randomBytes(16).toString("hex");
-  const invId = Engine.inviteRules().inviteIdOf(invSecret);
-  TeamStore.keepInvite(tf, SHELL_VAULT, teamId, {
-    id: invId, secret: invSecret, made: new Date().toISOString(),
-    expires: new Date(Date.now() + 86400000).toISOString(), name: "Lead",
-  });
-  writeProjectJson(proj, "Proj", "cat-1", share);
-
-  process.env.STUDIO_KEY_PASSPHRASE = PASS;
-
-  // 31st desk asks to join with that invitation
-  const candidate = newDesk("candidate-31");
-  const asked = askJoin(share, teamId, { id: invId, secret: invSecret }, candidate);
-
-  const sh = await loadTestShell(ud);
-  try {
-    if (sh.mod && sh.mod.watchOnce) {
-      await sh.mod.watchOnce(share);
-    }
-
-    const d1 = await sh.ask("studio:desks", proj);
-    const d2 = await sh.ask("studio:desks", proj);
-
-    const once = !!(d1 && d1.limitSkipped === "A teammate is waiting to join, but this Studio already has 30, open invitations included. Its request waits until a place frees.")
-      && !!(d2 && !d2.limitSkipped);
-
-    const lang = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
-    const app = fs.readFileSync(path.join(ROOT, "ui", "app.js"), "utf8");
-    const langHasWords = lang.indexOf('"A teammate is waiting to join, but this Studio already has 30, open invitations included. Its request waits until a place frees.":') >= 0;
-    const appHasDataAttr = app.indexOf("data-limit-skipped") >= 0;
-
-    return once && langHasWords && appHasDataAttr;
-  } finally {
-    sh.done();
-  }
-};
-
 // 962s5-teammates-floor: a signed file below the floor does not shrink the count.
 LEGS["962s5-teammates-floor"] = async () => {
   const dir = path.join(SCRATCH, "revFloor");
@@ -869,17 +467,12 @@ LEGS["962s5-teammates-floor"] = async () => {
   fs.writeFileSync(path.join(share, "etiuda-team.json"), rev1Bytes);
   const rolled = JSON.parse(fs.readFileSync(path.join(share, "etiuda-team.json"), "utf8"));
   const tm = TeamStore.studioTeammates(tf);
-  let inviteErr = null;
-  try {
-    await Studio.inviteTarget(proj, keyFile, { userData: ud, teamsFile: tf });
-  } catch (e) {
-    inviteErr = e;
-  }
   const held30 = !!(w1.team && w1.team.rev === 1 && w3.team && w3.team.rev === 3 && w3.team.roster.length === 30
     && floor && floor.epoch === 1 && floor.rev === 3
     && rolled.rev === 1 && rolled.roster.length === 29
     && tm.ok === true && tm.count === 30 && tm.rosterDesks.has(extra.id));
-  const refused = !!(inviteErr && inviteErr.message === TeamStore.REFUSAL_TEAMMATES_LIMIT);
+  /* RETIRED 2026-12-01: "a 31st is refused" (an invitation asked here answered REFUSAL_TEAMMATES_LIMIT) went with the thirty; the floor's
+     reading of the count is the claim that stays. */
 
   let slim = w3.team;
   const drop = w3.team.roster.slice(0, 3).map((e) => e.desk.id);
@@ -891,9 +484,8 @@ LEGS["962s5-teammates-floor"] = async () => {
   process.stdout.write("       rev1 " + (w1.team && w1.team.rev) + " rev3 " + (w3.team && w3.team.rev)
     + " floor " + JSON.stringify(floor) + " rolledRev " + rolled.rev + " rolledRoster " + rolled.roster.length
     + " count " + tm.count + " has30th " + tm.rosterDesks.has(extra.id)
-    + " invite " + JSON.stringify(inviteErr && inviteErr.message)
     + " newerRev " + (w4.team && w4.team.rev) + " newerCount " + tmNew.count + "\n");
-  return held30 && refused && newer;
+  return held30 && newer;
 };
 
 /* A key kept away from teams.json. The floor file sits beside the key, so a count that guesses
@@ -924,7 +516,7 @@ LEGS["tl-moved-key-floor"] = async () => {
   /* MOVED 2026-11-26: three sites passed the key's own path (P2 took the desk-admit one), and now two: studio:team-sealed, the third, went with the Sealed switch (the pass over
      the retired folder mechanics). The floor itself did not move: invite-make below still answers the unreadable-teams refusal from the key's floor file. The control reads the
      same text with one site made bare and must fail the count. */
-  const SITES = 2, siteCount = (t) => ({ passed: t.split("studioTeammates(at, { key: await keyFileNow() })").length - 1, bare: (t.match(/studioTeammates\(at\)/g) || []).length });
+  const SITES = 1, siteCount = (t) => ({ passed: t.split("studioTeammates(at, { key: await keyFileNow() })").length - 1, bare: (t.match(/studioTeammates\(at\)/g) || []).length });
   const { passed, bare } = siteCount(shellText);
   const planted = siteCount(shellText.replace("studioTeammates(at, { key: await keyFileNow() })", "studioTeammates(at)"));
   const controlRed = !(planted.passed === SITES && planted.bare === 0);
@@ -946,13 +538,18 @@ LEGS["tl-moved-key-floor"] = async () => {
   }
   process.stdout.write("       moved floorRev " + floorRev + " passed " + passed + " bare " + bare
     + " guessedRevs " + fs.existsSync(guessedRevs) + " invite " + JSON.stringify(said) + "\n");
-  /* P2: four sites asked the count with the key's own path; the desk-admit verb was one of them, and went with the code door, so three did; two do since 2026-11-26. */
+  /* P2: four sites asked the count with the key's own path; the desk-admit verb was one of them, and went with the code door, so three did; two did from
+     2026-11-26; one since 2026-12-01, when studio:team-new stopped counting teams (no three). */
   return passed === SITES && bare === 0 && controlRed && !fs.existsSync(guessedRevs) && said === TeamStore.REFUSAL_TEAMS_UNREADABLE;
 };
 
 const PLANTS = [
-  { mark: "cap-teammates", leg: "tl-inv-30", rel: "src/team-store.mjs", line: "export const MAX_TEAMMATES = Infinity; /* plant:cap-teammates */" },
-  { mark: "cap-teams", leg: "tl-fourth-team-refused", rel: "src/team-store.mjs", line: "export const MAX_TEAMS = Infinity; /* plant:cap-teams */" },
+  /* RETIRED 2026-12-01 with the constants they stood on: { mark: "cap-teammates", leg: "tl-inv-30", line: "export const MAX_TEAMMATES = Infinity; /* plant:cap-teammates *\/" }
+     and { mark: "cap-teams", leg: "tl-fourth-team-refused", line: "export const MAX_TEAMS = Infinity; /* plant:cap-teams *\/" }. A cap put back is red: */
+  { mark: "nc-invite-target", leg: "tl-nc1", rel: "src/studio.mjs", line: "    if ((!tm.ok && tm.unreadable) || tm.count >= 30) throw refuse(REFUSAL_TEAMS_UNREADABLE);" },
+  { mark: "nc-invite-make", leg: "tl-nc1", rel: "src/invite.mjs", line: "    if ((!tm.ok && tm.unreadable) || tm.count >= 30) throw refuse(REFUSAL_TEAMS_UNREADABLE);" },
+  { mark: "nc-watch", leg: "tl-nc2", rel: "src/studio.mjs", line: "  const canAdmit = (id, doc) => (doc && doc.invite ? \"limit\" : true);" },
+  { mark: "nc-words", leg: "tl-nc3", rel: "src/team-store.mjs", line: "export const MAX_TEAMS = 3;" },
   { mark: "962s5-floor", leg: "962s5-teammates-floor", rel: "src/team-store.mjs", line: "  return false; /* plant:962s5-floor */" },
 ];
 
