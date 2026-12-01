@@ -371,12 +371,13 @@ async function pictureFetch(io, provider, given) {
 
 /* THE PROVIDERS THIS STUDIO OFFERS: the two above, with no client id as shipped; in a development Studio started with
    ETIUDA_SIGNIN_LAB (src/signin-lab.cjs), or a test service build, with the client ids its file names and none where it names
-   none, their addresses unchanged, and the lab's provider as a third where it names one. An ordinary installed Studio, or one
+   none, Microsoft's service id where it names one (serviceIds), their addresses unchanged, and the lab's provider as a third where it names one. An ordinary installed Studio, or one
    without a lab file, has SIGN_IN_PROVIDERS itself and offers nothing. */
 function providersNow(lab) {
   if (!lab) return SIGN_IN_PROVIDERS;
-  const ids = lab.clientIds || {};
-  return Object.freeze(SIGN_IN_PROVIDERS.map((p) => Object.freeze(Object.assign({}, p, { clientId: typeof ids[p.id] === "string" ? ids[p.id] : "" }))) /* plant:lab-fill */
+  const ids = lab.clientIds || {}, sid = (lab.serviceIds || {}).microsoft;
+  const withService = (p) => (p.id === "microsoft" && typeof sid === "string" ? Object.assign({}, p, { service: sid }) : p); /* plant:lab-service-id */
+  return Object.freeze(SIGN_IN_PROVIDERS.map((p) => Object.freeze(Object.assign({}, withService(p), { clientId: typeof ids[p.id] === "string" ? ids[p.id] : "" }))) /* plant:lab-fill */
     .concat(lab.provider ? [lab.provider] : []));
 }
 const PROVIDERS_NOW = providersNow(signinLab.lab);

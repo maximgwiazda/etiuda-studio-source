@@ -28,30 +28,35 @@ const plain = (h) => String(h || "").replace(/<svg[\s\S]*?<\/svg>/g, " ").replac
   .replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">")
   .replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 
-/* Extracted verbatim from words-desk-and-studio-door-2026-11-17.md and words-separate-trials-2026-11-17.md. */
+/* Extracted verbatim from words-desk-and-studio-door-2026-11-17.md and words-separate-trials-2026-11-17.md; the door's own words since the
+   sign-in screens' redesign from the copywriter's second pass of the sign-in screens. MOVED: s1 was "Etiuda Studio starts with
+   a sign-in." / "Etiuda Studio zaczyna się od zalogowania." over "Signing in with Microsoft or Google brings the licence this account holds,
+   or else starts Etiuda Studio's fourteen days. Projects open once that is done." / "Zalogowanie kontem Microsoft lub Google daje dostęp do
+   licencji tego konta, a jeśli jej nie ma, rozpoczyna czternaście dni Etiudy Studio. Projekty otwierają się po zalogowaniu."; s3 had the
+   heading "Etiuda Studio's trial has ended." / "Okres próbny Etiudy Studio się skończył." over "It ended on {STUDIO_END}, and no project opens
+   until a licence is bought." / "Skończył się {STUDIO_END} i żaden projekt się nie otworzy do czasu zakupu licencji.", and its button's Polish
+   was "Zapisz wersje robocze jako pliki…"; s5's line was "Projects open only for an account with a seat. The licence is managed from the card
+   below." / "Projekty otwierają się tylko na koncie z miejscem w licencji. Licencją zarządza się na karcie poniżej.", under s5's sentence as
+   the heading. A later run keeps the first run's heading and says its moment in the line. */
 const WORDS = {
   "s1": {
     "head": {
-      "en": "Etiuda Studio starts with a sign-in.",
-      "pl": "Etiuda Studio zaczyna się od zalogowania."
+      "en": "Sign in to Etiuda Studio",
+      "pl": "Logowanie do Etiudy Studio"
     },
     "line": {
-      "en": "Signing in with Microsoft or Google brings the licence this account holds, or else starts Etiuda Studio's fourteen days. Projects open once that is done.",
-      "pl": "Zalogowanie kontem Microsoft lub Google daje dostęp do licencji tego konta, a jeśli jej nie ma, rozpoczyna czternaście dni Etiudy Studio. Projekty otwierają się po zalogowaniu."
+      "en": "Sign in with a work or personal account: it brings the licence the account holds, or else starts a fourteen-day trial.",
+      "pl": "Logowanie kontem służbowym lub osobistym daje dostęp do licencji tego konta, a jeśli jej nie ma, rozpoczyna czternastodniowy okres próbny."
     }
   },
   "s3": {
-    "head": {
-      "en": "Etiuda Studio's trial has ended.",
-      "pl": "Okres próbny Etiudy Studio się skończył."
-    },
     "line": {
-      "en": "It ended on {STUDIO_END}, and no project opens until a licence is bought.",
-      "pl": "Skończył się {STUDIO_END} i żaden projekt się nie otworzy do czasu zakupu licencji."
+      "en": "Etiuda Studio's trial ended on {STUDIO_END}. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a file.",
+      "pl": "Okres próbny Etiudy Studio skończył się {STUDIO_END}. Katalogi otworzą się znowu po zakupie licencji; do tego czasu szkic każdego katalogu można zapisać jako plik."
     },
     "btn": {
       "en": "Save the drafts as files…",
-      "pl": "Zapisz wersje robocze jako pliki…"
+      "pl": "Zapisz szkice jako pliki…"
     },
     "beside": {
       "en": "Each project's current draft can still be saved in a folder of your choice, as a catalog file and its cards as a CSV file. Published editions are already files in each project's archive on this computer.",
@@ -64,8 +69,8 @@ const WORDS = {
       "pl": "To konto zarządza licencją, ale nie ma w niej miejsca."
     },
     "line": {
-      "en": "Projects open only for an account with a seat. The licence is managed from the card below.",
-      "pl": "Projekty otwierają się tylko na koncie z miejscem w licencji. Licencją zarządza się na karcie poniżej."
+      "en": "Catalogs open only for an account with a seat. The licence is managed from the Menu, under Settings, then Account.",
+      "pl": "Katalogi otwierają się tylko na koncie z miejscem w licencji. Licencją zarządza się z menu, w Ustawieniach, w części Konto."
     }
   },
   "seat4": {
@@ -110,11 +115,15 @@ const WORDS = {
   }
 };
 
+/* "Sign in to Etiuda Studio" and "Logowanie do Etiudy Studio" left this list with the sign-in screens' redesign, whose heading they are; the
+   old door's heading, its steps' title and its foot joined it. */
 const GONE_FROM_DOOR = [
   "Not now",
   "Nie teraz",
-  "Sign in to Etiuda Studio",
-  "Logowanie do Etiudy Studio",
+  "Etiuda Studio starts with a sign-in.",
+  "Etiuda Studio zaczyna się od zalogowania.",
+  "What happens",
+  "No licence key to keep",
   "Your Studio seat belongs to your account",
   "Without signing in you can look round, edit, check and export.",
   "A team on the relay needs a licence. Signing in brings one: a first sign-in starts the fourteen-day trial.",
@@ -124,8 +133,16 @@ const GONE_FROM_DOOR = [
   "Everything else in this catalog works without it.",
 ];
 
+/* "Sign in to Etiuda Studio" is a key again since the sign-in screens' redesign; the old door's words are gone from the table. */
 const REMOVED_KEYS = [
-  "Sign in to Etiuda Studio",
+  "Etiuda Studio starts with a sign-in.",
+  "Signing in with Microsoft or Google brings the licence this account holds, or else starts Etiuda Studio's fourteen days. Projects open once that is done.",
+  "Etiuda Studio's trial has ended.",
+  "It ended on {STUDIO_END}, and no project opens until a licence is bought.",
+  "Projects open only for an account with a seat. The licence is managed from the card below.",
+  "No licence is active for this Studio.",
+  "What happens", "Where it stopped", "The browser opens the sign-in page", "You choose your account there", "Studio carries on here by itself",
+  "No licence key to keep", "Signing in",
   "Your Studio seat belongs to your account, so it comes with you to any computer you sign in on, up to three.",
   "Without signing in you can look round, edit, check and export. Publishing to a team, statistics and taking proposals wait for it.",
   "A team on the relay needs a licence. Signing in brings one: a first sign-in starts the fourteen-day trial.",
@@ -226,11 +243,12 @@ async function runSuite(source, langSource, ck) {
       parts[lang] = h1 === WORDS.s1.head[lang]
         && lede === WORDS.s1.line[lang]
         && /data-signin-door/.test(html)
-        && /class="si-steps"/.test(html)
+        /* Moved for the sign-in screens' redesign: the left column's rule and press (was: its steps, class="si-steps"). */
+        && /data-door-rule/.test(html) && /data-act="door-more"/.test(html) && !/class="si-steps"/.test(html)
         && !/data-act="door-later"|data-door-save/.test(html + failHtml)
         && GONE_FROM_DOOR.every((g) => txt.indexOf(g) < 0 && plain(failHtml).indexOf(g) < 0);
     }
-    ck(parts.en && parts.pl, "dw2 S1 first opening matches copywriter EN/PL words, has steps, and has no Not now or gone lines: " + JSON.stringify(parts));
+    ck(parts.en && parts.pl, "dw2 S1 first opening matches copywriter EN/PL words, has the rule and the press (was: has steps), and has no Not now or gone lines: " + JSON.stringify(parts));
   });
 
   await leg("dw3", async () => {
@@ -245,7 +263,7 @@ async function runSuite(source, langSource, ck) {
       const lede = plain((/<p class="lede">([\s\S]*?)<\/p>/.exec(html) || [])[1] || "");
       const outIdx = html.indexOf("data-door-save"), actsIdx = html.indexOf("si-acts");
       const saveBtn = plain((/<button[^>]*data-door-save[^>]*>([\s\S]*?)<\/button>/.exec(html) || [])[1] || "");
-      parts[lang] = h1 === WORDS.s3.head[lang]
+      parts[lang] = h1 === WORDS.s1.head[lang] /* the heading stays (was: WORDS.s3.head, the trial's own heading) */
         && lede === wantLine
         && /data-act="acct-check"/.test(html)
         && /data-act="lic-signin"[^>]*data-other/.test(html)
@@ -297,7 +315,8 @@ async function runSuite(source, langSource, ck) {
       const hasOpen = /data-act="acct-open"/.test(html) && /data-act="acct-open"/.test(acctPop);
       if (p.P.ACTS["acct-open"]) p.P.ACTS["acct-open"]();
       const sxHtml = p.main();
-      parts[lang] = h1 === WORDS.s5.head[lang] && lede === WORDS.s5.line[lang] && hasOpen
+      /* Moved: the heading stays and the line is s5's sentence then its line (was: s5's sentence as the heading over its line). */
+      parts[lang] = h1 === WORDS.s1.head[lang] && lede === WORDS.s5.head[lang] + " " + WORDS.s5.line[lang] && hasOpen
         && !/data-door-save/.test(html) && /data-admin-licence/.test(sxHtml);
     }
     ck(parts.en && parts.pl, "dw5 S5 admin door matches EN/PL words and Licence card stays reachable: " + JSON.stringify(parts));
@@ -310,7 +329,9 @@ async function runSuite(source, langSource, ck) {
       const html = p.main(), txt = plain(html);
       const h1 = plain((/<h1>([\s\S]*?)<\/h1>/.exec(html) || [])[1] || "");
       parts[lang] = /data-signin-door/.test(html)
-        && h1.length > 0 && h1 !== WORDS.s3.head[lang]
+        /* Moved: the heading stays and the line is not the trial's (was: a heading of its own, not s3's). */
+        && h1 === WORDS.s1.head[lang] && plain((/<p class="lede">([\s\S]*?)<\/p>/.exec(html) || [])[1] || "").length > 0
+        && txt.indexOf(WORDS.s3.line[lang].split("{STUDIO_END}")[0]) < 0
         && /data-door-save/.test(html)
         && /data-act="lic-signin"/.test(html)
         && GONE_FROM_DOOR.every((g) => txt.indexOf(g) < 0);
@@ -486,7 +507,8 @@ async function runSuite(source, langSource, ck) {
       const p = pageFor(refusedLic("signature"), { lang, source,
         api: { projects: async () => ({ root: "C:/studio", projects: [{ dir: "C:/studio/alpha", name: "Alpha", fileName: "alpha.ec", lastEdition: "" }] }) } });
       const mainHtml = p.main(), at = mainHtml.indexOf("data-signin-door"), door = at < 0 ? "" : plain(mainHtml.slice(at));
-      const heading = lang === "en" ? "No licence is active for this Studio." : "Żadna licencja nie jest aktywna dla tego Studia.";
+      /* Moved: the heading stays (was: "No licence is active for this Studio." / "Żadna licencja nie jest aktywna dla tego Studia."). */
+      const heading = WORDS.s1.head[lang];
       const twin = lang === "en" ? "signature does not match" : "podpis nie zgadza się";
       const writes = p.calls.filter((c) => !/^(licence|licenceSeats|signing|seatNames|projects|archive)$/.test(c[0]));
       parts[lang] = { heading: door.indexOf(heading) >= 0, file: door.indexOf(LIC_FILE) >= 0, twin: door.indexOf(twin) >= 0,

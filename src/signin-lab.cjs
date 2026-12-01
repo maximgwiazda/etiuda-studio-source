@@ -70,6 +70,7 @@ function localhostAt(v) {
 const SERVICE = /^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}\/[a-z][a-z0-9-]{0,40}\/v1\/$/;
 const STAGING = /^https:\/\/etiuda\.dev\/[a-z][a-z0-9-]{0,40}\/v1\/$/;
 const CLIENT = /^[\x21-\x7e]{1,200}$/;
+const SERVICE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SCOPE = /^[\x21-\x7e]+(?: [\x21-\x7e]+){0,15}$/;
 const plain = (o) => !!o && typeof o === "object" && !Array.isArray(o);
 
@@ -104,7 +105,7 @@ function labOf(text) {
   const given = (k) => d[k] !== undefined && d[k] !== null;
   /* The service is the one field both apps need (the desk refuses a file without it), so a file without one is refused here too. */
   if (!given("service")) return { refused: "it names no service" };
-  let provider = null, clientIds = null;
+  let provider = null, clientIds = null, serviceIds = null;
   if (given("provider")) { provider = labProviderOf(d.provider); if (provider.refused) return provider; }
   if (given("clientIds")) {
     const ids = d.clientIds;
@@ -112,11 +113,17 @@ function labOf(text) {
       || Object.values(ids).some((v) => typeof v !== "string" || !CLIENT.test(v))) return { refused: "clientIds names microsoft or google, each with a client id" };
     clientIds = Object.freeze(Object.assign({}, ids));
   }
+  if (given("serviceIds")) {
+    const sids = d.serviceIds;
+    if (!plain(sids) || Object.keys(sids).some((k) => k !== "microsoft") || Object.values(sids).some((v) => typeof v !== "string" || !SERVICE_ID.test(v))) /* plant:lab-service-ids */
+      return { refused: "serviceIds names microsoft alone, with the licence service registration's id in lower case" };
+    serviceIds = Object.freeze(Object.assign({}, sids));
+  }
   if ((typeof d.service !== "string" || !(STAGING.test(d.service) || (SERVICE.test(d.service) && loopbackAt(d.service)))))
     return { refused: "the service is not http://127.0.0.1:<port>/<name>/v1/ or https://etiuda.dev/<name>/v1/" };
   if (given("root") && (typeof d.root !== "string" || !/^[0-9a-f]{64}$/.test(d.root))) return { refused: "the root is not 64 lowercase hex" };
   if (given("order") && (typeof d.order !== "string" || !BUY_ORDER_ORIGIN.test(d.order))) return { refused: "the order origin is not https on etiuda.dev with no path" }; /* plant:lab-order */
-  return Object.freeze({ provider, clientIds, service: given("service") ? d.service : null, root: given("root") ? d.root : null, order: given("order") ? d.order : null });
+  return Object.freeze({ provider, clientIds, serviceIds, service: given("service") ? d.service : null, root: given("root") ? d.root : null, order: given("order") ? d.order : null });
 }
 
 /** The lab this process runs against, read once from the file ETIUDA_SIGNIN_LAB names: null when packaged, unset or refused. */
@@ -145,7 +152,7 @@ function testServiceNow(packaged, dir, read) {
 }
 const testService = testServiceNow(PACKAGED, __dirname, (f) => fs.readFileSync(f, "utf8"));
 const lab = testService || labNow(process.env, PACKAGED, (f) => fs.readFileSync(f, "utf8"));
-if (lab) process.stderr.write("studio  ETIUDA_SIGNIN_LAB taken:" + (lab.provider ? " the provider \"lab\";" : "") + (lab.clientIds ? " client ids for " + Object.keys(lab.clientIds).join(" and ") + ";" : "")
+if (lab) process.stderr.write("studio  ETIUDA_SIGNIN_LAB taken:" + (lab.provider ? " the provider \"lab\";" : "") + (lab.clientIds ? " client ids for " + Object.keys(lab.clientIds).join(" and ") + ";" : "") + (lab.serviceIds ? " the licence service's id for " + Object.keys(lab.serviceIds).join(" and ") + ";" : "")
   + (lab.service ? " the licence service at " + lab.service + ";" : "") + (lab.root ? " its own root" : " the shipped root") + "\n");
 
 /** Google's client secret for a development Studio: ETIUDA_GOOGLE_CLIENT_SECRET at start, of the packaged file's shape, else none.

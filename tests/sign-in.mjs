@@ -805,10 +805,13 @@ await leg("si11", async () => {
     door: /data-signin-door/.test(before) && /data-act="lic-signin" data-v="microsoft"[^>]*>[\s\S]*?<span>Sign in with Microsoft<\/span>/.test(before)
       && /data-act="lic-signin" data-v="google"[^>]*>[\s\S]*?<span>Sign in with Google<\/span>/.test(before) && !/data-act="door-later"/.test(before),
     nameAlone: JSON.stringify(s.calls.filter((c) => /^licenceSignIn/.test(c))) === '["licenceSignIn:microsoft"]',
-    waits: plainText(waiting).indexOf("Finish signing in in the browser") >= 0 && plainText(waiting).indexOf("Waiting for Microsoft; Studio carries on by itself") >= 0
-      && /<li class="done">[^<]*<\/li><li class="now">/.test(waiting),
+    /* Moved for the sign-in screens' redesign: the waiting moment is the right column's heading, its line and the browser's three steps
+       (was: "Waiting for Microsoft; Studio carries on by itself" and the left column's steps marked done and now). */
+    waits: plainText(waiting).indexOf("Finish signing in in the browser") >= 0 && plainText(waiting).indexOf("Studio carries on here by itself once the account is chosen.") >= 0
+      && /<div class="r">[\s\S]*<ol class="si-steps"><li>The browser opens the sign-in page\.<\/li><li>The account is chosen there\.<\/li><li>Studio carries on here\.<\/li><\/ol>/.test(waiting),
     after: !/data-signin-door/.test(after) && plainText(acct).indexOf("Signed in with Microsoft") >= 0,
-    polish: plText.indexOf("Etiuda Studio zaczyna się od zalogowania.") >= 0 && plText.indexOf("Zaloguj się za pomocą konta Microsoft") >= 0
+    /* Moved with it (was: "Etiuda Studio zaczyna się od zalogowania." and "Zaloguj się za pomocą konta Microsoft"). */
+    polish: plText.indexOf("Logowanie do Etiudy Studio") >= 0 && plText.indexOf("Zaloguj się kontem Microsoft") >= 0
       && !/Sign in|Not now|Nie teraz|What happens/.test(plText),
   };
   check(Object.values(parts).every(Boolean),
@@ -1313,7 +1316,8 @@ await leg("si24", async () => {
     besideThePause: /data-err>[^<]*paused[^<]*<button class="btn sm" data-act="door-open">Sign in<\/button>/.test(beside),
     onlyThePause: !/data-act="door-open"/.test(otherErr) && !/data-act="door-open"/.test(signedSx),
     opensTheDoor: /data-signin-door/.test(later.main()) && !later.P.S.err && !later.P.S.cover,
-    noEvalLine: doorText.indexOf("Without signing in you can look round") < 0 && doorText.indexOf("Etiuda Studio starts with a sign-in.") >= 0,
+    /* The door's heading since the sign-in screens' redesign (was: "Etiuda Studio starts with a sign-in."). */
+    noEvalLine: doorText.indexOf("Without signing in you can look round") < 0 && doorText.indexOf("Sign in to Etiuda Studio") >= 0,
   };
   check(Object.values(parts).every(Boolean),
     "si24 the door carries S1 wording with no evaluation look-around sentence, and signInBeside stays beside a paused error: "
@@ -1566,8 +1570,10 @@ await leg("si31", async () => {
   const door = async (why, lang) => {
     const d = await studio(HELD0, { lang, api: { licenceSignIn: () => Promise.resolve(said(why, frameOf(why) || "x")) } });
     await d.press("lic-signin", { "data-v": "microsoft" });
-    const h = d.main(), m = /<h2 data-signin-fact>([^<]*)<\/h2><p class="lede">([^<]*)<\/p>/.exec(h);
-    return { h, head: m ? plainText(m[1]).trim() : "", line: m ? plainText(m[2]).trim() : "", stop: (/<li class="stop">/.exec(h) ? h.slice(0, h.indexOf('<li class="stop">')).split("<li").length - 1 : -1) };
+    /* Moved for the sign-in screens' redesign: the door says a refusal as one sentence, its heading and line joined, over both providers'
+       buttons, which are the retry (was: the heading and line as h2 and lede, and the left column's step where it stopped, 1 or 2). */
+    const h = d.main(), m = /<p class="lede" data-signin-fact>([^<]*)<\/p>/.exec(h);
+    return { h, said: m ? plainText(m[1]).trim() : "", provs: /data-act="lic-signin" data-v="microsoft"(?![^>]*disabled)[\s\S]*data-act="lic-signin" data-v="google"(?![^>]*disabled)/.test(h) };
   };
   const org = await door("signin-org"), lic = await door("signin-no-licence"), fl = await door("signin-full"), cn = await door("signin-cancelled");
   const plOrg = await door("signin-org", "pl");
@@ -1576,15 +1582,15 @@ await leg("si31", async () => {
       && loop.d65004 === "signin-cancelled" && loop.d90095 === "signin-org" && loop.cancel === "signin-cancelled" && loop.refused === "signin-refused"
       && loop.stranger === "signin-state",
     service: noLicence === "signin-no-licence" && full === "signin-full",
-    orgDrawn: org.head === "This account's organisation has not allowed Etiuda at its sign-in provider."
-      && org.line === "Its IT department can allow it; another account can be used meanwhile." && org.stop === 1,
-    serviceDrawn: lic.head === "No Etiuda licence has a seat for this account."
+    orgDrawn: org.said === "This account's organisation has not allowed Etiuda at its sign-in provider. Its IT department can allow it; another account can be used meanwhile."
+      && org.provs,
+    serviceDrawn: lic.said === "No Etiuda licence has a seat for this account."
       /* Moved for board 1017: the copywriter's line of 2026-11-22 in place of the one before, which named no code but no address either. */
-      && lic.line === "The sign-in worked. A licence bought by this account, or a lead naming or inviting it by its email address, gives it a seat; another account can be used meanwhile."
-      && lic.stop === 2 && fl.head === "This licence has no free lead seat." && fl.stop === 2,
-    apart: new Set([org.head, lic.head, fl.head]).size === 3,
+      + " The sign-in worked. A licence bought by this account, or a lead naming or inviting it by its email address, gives it a seat; another account can be used meanwhile."
+      && lic.provs && fl.said.indexOf("This licence has no free lead seat. ") === 0 && fl.provs,
+    apart: new Set([org.said, lic.said, fl.said]).size === 3,
     cancelQuiet: !/data-signin-fact/.test(cn.h) && /data-signin-door/.test(cn.h),
-    polish: plOrg.head === "Organizacja tego konta nie dopuściła Etiudy u swojego dostawcy logowania." && plOrg.line === "Może to zmienić jej dział IT; do tego czasu można użyć innego konta.",
+    polish: plOrg.said === "Organizacja tego konta nie dopuściła Etiudy u swojego dostawcy logowania. Może to zmienić jej dział IT; do tego czasu można użyć innego konta.",
     shellSays: ["signin-org", "signin-no-licence", "signin-full"].every((k) => frameOf(k) && langText.indexOf('"' + frameOf(k) + '":') >= 0)
       && frameOf("signin-org") !== frameOf("signin-no-licence") && frameOf("signin-org") !== frameOf("signin-cancelled"),
   };
@@ -1593,7 +1599,7 @@ await leg("si31", async () => {
     + " or a description naming AADSTS65001, 90094 or 90095) is signin-org, apart from a plain cancel, AADSTS65004 (the person declining consent) among the cancels, and the service's no-licence and full are"
     + " the other; each drawn as the door's own heading and line, the org's stopped at the choosing step, a cancel drawing none; Polish too: "
     + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ")
-    + (Object.values(parts).every(Boolean) ? "" : " " + JSON.stringify({ loop, org: [org.head, org.line, org.stop], lic: [lic.head, lic.line, lic.stop], full: [fl.head, fl.stop] })));
+    + (Object.values(parts).every(Boolean) ? "" : " " + JSON.stringify({ loop, org: [org.said, org.provs], lic: [lic.said, lic.provs], full: [fl.said, fl.provs] })));
 });
 
 /* ---- si32, paidWaits evaluation lines removed from Team, Statistics and Proposals (S-3) ------------------------------------ */
@@ -2805,12 +2811,15 @@ await leg("si53", async () => {
     form: LINE.test(door) && LINE.test(acct)
       && /<b>Tylko podgląd\.<\/b> <span>Logowanie nie jest jeszcze uruchomione, więc nic stąd nie zostanie wysłane\.<\/span>/.test(pl.main()),
     leftEmpty: left(door) !== null && !/data-signin-preview/.test(left(door)) && left(pressed) !== null && !/data-signin-preview/.test(left(pressed)),
-    rightOrder: /<p class="lede">[^<]*<\/p><p class="si-cap si-preview" data-signin-preview>[\s\S]*?<\/p><p class="si-cap">Microsoft: /.test(r)
+    /* Moved for the sign-in screens' redesign: the right column's first run is the buttons and the line under them, so the preview's line
+       stands first, over the buttons (was: after the panel's line and before the caption "Microsoft: ...", which stood over the buttons). */
+    rightOrder: /^<div class="r"><p class="si-cap si-preview" data-signin-preview>[\s\S]*?<\/p><div class="si-provs">[\s\S]*?<\/div><p class="si-cap">A work, school or personal account\.<\/p>/.test(r)
       && r.indexOf("data-signin-preview") < r.indexOf('class="si-provs'),
     pressedAlone: /<h2 data-signin-fact>[^<]*<\/h2><div class="si-acts"/.test(pr) && !/data-signin-preview/.test(pr),
     acctBeforeButtons: /<div><p class="si-cap si-preview" data-signin-preview>[\s\S]*?<\/p><div class="si-provs row">/.test(acct),
     look: has(".si-cap.si-preview b{color:var(--ink);font-weight:600}") && !/\.si-cap\.si-preview\{[^}]*font-weight:600/.test(css),
-    doorSpace: has("#main .si-door .r .lede + .si-cap.si-preview{margin:12px 0 10px}") && has("#main .si-door .r .si-preview + .si-cap{margin:0 0 10px}"),
+    /* Moved with it: first in the column it keeps 10 px below (was: "#main .si-door .r .si-preview + .si-cap{margin:0 0 10px}"). */
+    doorSpace: has("#main .si-door .r .lede + .si-cap.si-preview{margin:12px 0 10px}") && has("#main .si-door .r > .si-preview:first-child{margin:0 0 10px}"),
     acctMeasure: has(".sx-row.si-top .si-preview{max-width:none;margin:10px 0 10px}"),
   };
   check(Object.values(parts).every(Boolean),
@@ -2858,7 +2867,9 @@ await leg("si55", async () => {
     once: !/data-signin-preview/.test(door) && plainText(door).split("This is a preview.").length === 2,
     back: /<div class="si-acts" style="margin-top:0"><button class="btn sm" data-act="door-open">Back<\/button><\/div>/.test(right) && !/Try again|class="btn sm solid"/.test(right),
     backToChoice: /data-act="lic-signin" data-v="google"/.test(back) && !/data-signin-fact/.test(back) && /data-signin-preview/.test(back),
-    nothingStopped: /<p class="si-h">What happens<\/p>/.test(left) && !/class="(stop|done|now)"/.test(left) && !/Where it stopped/.test(left),
+    /* Moved for the sign-in screens' redesign: the left column holds no steps, only the rule and the press (was: "What happens" with plain
+       numbers). */
+    nothingStopped: /data-door-rule/.test(left) && /data-act="door-more"/.test(left) && !/si-steps|class="(stop|done|now)"/.test(left) && !/Where it stopped|What happens/.test(left),
     acctOnce: !/data-signin-preview/.test(acct) && !/si-dot/.test(acct) && /<b data-signin-fact>Sign-in is not set up yet, so nothing was sent\. This is a preview\.<\/b>/.test(acct),
     polish: /data-act="door-open">Wstecz<\/button>/.test(plRight),
   };
@@ -3200,7 +3211,8 @@ await leg("si66", async () => {
 
 /* ---- si67 to si71: the sign-in follow-ups (Claude gamma's Ubuntu walk; the product designer's handoff, section 8) ----------- */
 const LINK_LINE = "Browser did not open? Paste this link into a browser on this computer.";
-const LINK_LINE_PL = "Przeglądarka się nie otworzyła? Łącze można wkleić w przeglądarkę na tym komputerze.";
+/* The copywriter's one Polish word changed for the sign-in screens, so the desk says "link" everywhere (was: "Łącze można wkleić ..."). */
+const LINK_LINE_PL = "Przeglądarka się nie otworzyła? Link można wkleić w przeglądarkę na tym komputerze.";
 const LINK_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=c1&state=s1&nonce=n1";
 const UNKEPT_LINE = "No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.";
 
@@ -4601,8 +4613,10 @@ await leg("si93", async () => {
     const door = async (lang, said) => {
       const d = await studio(HELD0, { lang, source, api: { licenceSignIn: () => Promise.resolve({ error: "x", said: Object.assign({ frame, vars: {}, why: "signin-no-licence" }, said) }) } });
       await d.press("lic-signin", { "data-v": "microsoft" });
-      const m = /<h2 data-signin-fact>([^<]*)<\/h2><p class="lede">([^<]*)<\/p>/.exec(d.main());
-      return { head: m ? plainText(m[1]).trim() : "", line: m ? plainText(m[2]).trim() : "" };
+      /* Moved for the sign-in screens' redesign: the door says the heading and the line as one sentence (was: h2 and lede). */
+      const m = /<p class="lede" data-signin-fact>([^<]*)<\/p>/.exec(d.main()), all = m ? plainText(m[1]).trim() : "";
+      const head = ["No Etiuda licence has a seat for this account.", "Żadna licencja Etiudy nie ma miejsca dla tego konta."].find((h) => all.indexOf(h + " ") === 0) || "";
+      return { head, line: head ? all.slice(head.length + 1) : all };
     };
     const [en, pl, enNone, plNone, enBad] = [await door("en", { code: CODE }), await door("pl", { code: CODE }), await door("en", {}), await door("pl", {}), await door("en", { code: undefined })];
     return en.head === "No Etiuda licence has a seat for this account." && en.line === NEW_EN && en.line.indexOf(SHOWN) < 0

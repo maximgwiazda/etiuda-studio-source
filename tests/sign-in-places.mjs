@@ -25,10 +25,13 @@ function check(cond, line) {
 /** The name of the 2-space-indented function a line sits in. */
 const fnAt = (i) => { for (let k = i; k >= 0; k--) { const m = /^  (?:async )?function ([A-Za-z0-9_]+)/.exec(src[k]); if (m) return m[1]; } return ""; };
 const callers = (re) => [...new Set(src.map((l, i) => (re.test(l) && !/^\s*(?:\/\*|\*|\/\/)/.test(l) && !/^  function /.test(l) ? fnAt(i) : null)).filter(Boolean))].sort();
-const OK = ["acctReaskHtml", "acctTopHtml", "doorHtml"];
+/* Moved for the sign-in screens' redesign: the door draws its buttons through doorProvs, the buttons with the line under them, which only
+   doorHtml calls (was: doorHtml itself, and sp1 asked for doorHtml among the callers). */
+const OK = ["acctReaskHtml", "acctTopHtml", "doorHtml", "doorProvs"];
 
 const btnCallers = callers(/signInButtons\(/);
-check(btnCallers.every((f) => OK.indexOf(f) >= 0) && btnCallers.indexOf("doorHtml") >= 0 && btnCallers.indexOf("acctTopHtml") >= 0,
+check(btnCallers.every((f) => OK.indexOf(f) >= 0) && btnCallers.indexOf("doorProvs") >= 0 && btnCallers.indexOf("acctTopHtml") >= 0
+  && callers(/doorProvs\(/).join(",") === "doorHtml",
   "sp1 the provider buttons are drawn only by the door and Account's functions: " + btnCallers.join(","));
 const press = callers(/data-act="lic-signin"/);
 check(press.every((f) => ["signInButtons", "acctTopHtml", "doorHtml"].indexOf(f) >= 0),
