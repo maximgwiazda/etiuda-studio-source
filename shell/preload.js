@@ -238,6 +238,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   undoChange: (dir, n, spot) => ipcRenderer.invoke("studio:change-undo", dir, n, spot),
   csvPick: (title) => ipcRenderer.invoke("studio:csv-pick", title),
   exportCards: (dir, ids, folder) => ipcRenderer.invoke("studio:csv-export", dir, ids, folder),
+  draftsSave: (folder) => ipcRenderer.invoke("studio:drafts-save", folder),
   sheetPlan: (dir, file) => ipcRenderer.invoke("studio:sheet-plan", dir, file),
   sheetLand: (dir, file, fingerprint) => ipcRenderer.invoke("studio:sheet-land", dir, file, fingerprint),
 

@@ -510,7 +510,7 @@ async function importCsv(opts) {
   mapped.columns.filter(c => !c.field && c.rule !== "override, dropped").forEach(c =>
     note("warning", noteOf("The column {NAME} stays out of the import, as Studio could not"
       + " tell which field it belongs to. If it holds catalog content, the screen \"What is in"
-      + " this file\" offers a field for it on its row. If not, nothing needs doing.",
+      + " this file\" offers a field for it on its row.",
       { NAME: JSON.stringify(c.header) })));
 
   /* When a column took its language from neighbouring headings and text does not confirm it,
@@ -523,8 +523,8 @@ async function importCsv(opts) {
     const isOtherPlEn = (c.lang === "pl" && said.verdict === "en") || (c.lang === "en" && said.verdict === "pl");
     if (!confirmed && !isOtherPlEn) {
       note("warning", noteOf("The column {COLUMN} went under \"{FIELD}\" because of the headings"
-        + " beside it; its text alone could not confirm that. If the language is right, nothing"
-        + " needs doing. If not, the screen \"What is in this file\" offers the right one on this"
+        + " beside it; its text alone could not confirm that. If the language is wrong, the screen"
+        + " \"What is in this file\" offers the right one on this"
         + " column's row, or \"Do not import\".", {
           COLUMN: JSON.stringify(c.header),
           FIELD: fieldFrame(c.field, c.lang),
@@ -653,13 +653,13 @@ async function importCsv(opts) {
        absent. */
     const orphan = shelfOrder.filter(k => !catLabels.has(k));
     orphan.forEach(k => note("warning", noteOf("cards are filed under the category key {KEY},"
-      + " which categories.csv does not declare; the shelf was minted and labelled with the key"
+      + " which categories.csv does not declare; the category was created and named after the key"
       + " itself, so it will read as {KEY} on the pill until somebody names it",
       { KEY: JSON.stringify(k) })));
     const unused = Array.from(catLabels.keys()).filter(k => !shelfOrder.includes(k));
     if (unused.length) note("note", noteOf("category keys declared in categories.csv that no row"
-      + " uses, so no category was made for them: {N} ({LIST}). An empty category is the first"
-      + " thing a customer sees go wrong", { N: unused.length, LIST: unused.join(", ") }));
+      + " uses, so no category was made for them: {N} ({LIST}). A customer sees an empty category"
+      + " at once", { N: unused.length, LIST: unused.join(", ") }));
   }
 
   /* Requests from the clauses the rows actually name, in first-seen order. */

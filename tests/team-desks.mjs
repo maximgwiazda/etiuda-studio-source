@@ -1221,15 +1221,18 @@ async function main(argv) {
     return i > 0 && j >= 0 && j < i && /data-v="team"[^>]*><span class="rl">.*?Team<\/span><span class="num">1</.test(rail)
       && asked.some(a => a[0] === "desks" && a[1] === open.dir);
   });
+  /* MOVED 2026-12-01 (the Key column goes, the owner's ruling of 2026-11-30 15:33): was "td4b the screen names the folder, lists the roster
+     by the names the lead gave with each desk's own beneath and its key in fours after a desk's disc, and no Publishing switch (a team is
+     sealed), a plain copy of the newest edition and the team key's epoch". */
   await leg("td4b the screen names the folder, lists the roster by the names the lead gave with each desk's own beneath and"
-    + " its key in fours after a desk's disc, and no Publishing switch (a team is sealed), a plain copy of the newest edition and the"
+    + " no key (no Key column), and no Publishing switch (a team is sealed), a plain copy of the newest edition and the"
     + " team key's epoch", async () => {
     answer = facts();
     await P.desksLoad();
     const h = mainHtml(), t = text(h);
     return /<h1>Team<\/h1>/.test(h) && h.indexOf("C:\\share") >= 0
-      && /Ewa.*?e5c8 0a17 b2e4 d856 admitted/.test(t) && /Anna \(evenings\) its own name: Anna K\. 7d03 55e1 c95b 7f13 named/.test(t)
-      && (h.match(/class="kdisc desk" role="img" aria-label="A teammate&#39;s key"/g) || []).length === 2
+      && /Ewa.*?admitted/.test(t) && /Anna \(evenings\) its own name: Anna K\. named/.test(t) && !/e5c8 0a17|7d03 55e1/.test(t)
+      && !/class="kdisc desk"/.test(h)
       && !/data-act="team-seal"/.test(h)
       && h.indexOf('data-act="arch-export" data-e="' + lastEd + '"') >= 0
       && /Team key held by this Studio; made new when a member was removed/.test(t) && !/epoch/i.test(t);
@@ -1277,22 +1280,25 @@ async function main(argv) {
      with Admit, or Open again where its answer is to an opening no longer held; Refuse on each, its key the desk's own print, and Admit all only
      where two rows are ready"; and td4i, td4j and td4jp held the code door's presses and their Polish. The code door is gone, so td4h is
      rebased: every request, whatever it once said of itself, is a row with the desk's name, when it asked, its own print, and Refuse alone. */
-  await leg("td4h a desk asking to join is a row at the head of the roster with its name, when it asked, the desk's own print and Refuse, and nothing to type: no"
+  /* MOVED 2026-12-01 (no Key column): was "... with its name, when it asked, the desk's own print and Refuse ..."; the print goes. */
+  await leg("td4h a desk asking to join is a row at the head of the roster with its name, when it asked, no print of its key, and Refuse, and nothing to type: no"
     + " Open the request, no code field, no Admit and no Admit all, whatever state the request once had", async () => {
     answer = facts({ requests: [ASKS, READY, SPENT] });
     await P.desksLoad();
     const h = mainHtml(), t = text(h);
     const a = h.indexOf('data-id="' + ASKS.id + '"'), r = h.indexOf('data-id="' + READY.id + '"'), s = h.indexOf('data-id="' + SPENT.id + '"');
-    const one = a > 0 && r > a && s > r && h.indexOf("e5c8 0a17") > s
+    const one = a > 0 && r > a && s > r && h.indexOf(">Members<") > s
       && (h.match(/data-act="desk-refuse"/g) || []).length === 3 && /Ola asked 2026-10-04 09:20/.test(t)
-      && /9b12 e004 0c71 b2e4/.test(t)
+      && !/9b12 e004 0c71 b2e4/.test(t)
       && !/desk-open|desk-admit|data-code|Open the request|Admit all|code the agent reads out/.test(h);
     answer = facts({ requests: [READY, Object.assign({}, READY, { id: "k-c2475be09a1f6d38", name: "Iga" })] });
     await P.desksLoad();
     return one && !/desk-admit-all/.test(mainHtml());
   });
-  await leg("td4k the lead's key shows beside the team key in fours and lower case after Studio's disc, as the desk prints it"
-    + " for its agent to compare, and only where there is a team this Studio leads", async () => {
+  /* MOVED 2026-12-01 (the Team page loses its internals, the owner's ruling of 2026-12-01 14:00): was "td4k the lead's key shows beside the
+     team key in fours and lower case after Studio's disc, as the desk prints it for its agent to compare, and only where there is a team
+     this Studio leads". The signing key's one home is Settings, Teams and keys. */
+  await leg("td4k the signing key's print is not on the Team screen, beside the team key or anywhere, with a team this Studio leads or none", async () => {
     answer = facts({ team: Object.assign({}, facts().team, { leadPrint: "8a3f91c02b7ed104" }) });
     await P.desksLoad();
     const shownHtml = mainHtml(), shown = text(shownHtml);
@@ -1301,8 +1307,8 @@ async function main(argv) {
     const none = text(mainHtml());
     answer = facts();
     await P.desksLoad();
-    return /Team key held by this Studio; made new when a member was removed Signing key 8a3f 91c0 2b7e d104/.test(shown)
-      && /class="kdisc" role="img" aria-label="Studio&#39;s signing key"/.test(shownHtml) && !/Signing key/.test(none);
+    return /Team key held by this Studio; made new when a member was removed/.test(shown) && !/8a3f 91c0|8a3f91c0/.test(shown)
+      && !/Signing key 8a3f/.test(shown) && !/class="kdisc" role="img" aria-label="Studio&#39;s signing key"/.test(shownHtml) && !/Signing key/.test(none);
   });
 
   /* td4l, td4m: P2 and K8. The team key's recovery copy opens with the signing key, so the sealed team's row says only

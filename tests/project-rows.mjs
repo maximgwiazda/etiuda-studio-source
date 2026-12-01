@@ -817,7 +817,8 @@ const PLANTS = [
   ["pr21", "ui/app.js", "const searchFold = (s) => String(s || \"\").replace(/[\\u0141\\u0142]/g, \"l\").toLocaleLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\").trim();",
     "const searchFold = (s) => String(s || \"\").toLocaleLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\").trim();"],
   /* moved 2026-11-29 with the map: the Settings row's sentence for grace, not the channel's phrase */
-  ["pr20", "ui/app.js", "if (step === \"grace\") return T(\"The team's relay licence has ended. Only the team's lead can renew it.\");", "if (step === \"grace\") return \"\";"],
+  // MOVED (wording): ["pr20", "ui/app.js", "if (step === \"grace\") return T(\"The team's relay licence has ended. Only the team's lead can renew it.\");", "if (step === \"grace\") return \"\";"],
+  ["pr20", "ui/app.js", "if (step === \"grace\") return T(\"The team's relay licence has ended. Only the team leader can renew it.\");", "if (step === \"grace\") return \"\";"],
   ["pr16", "ui/app.js", "      + pill(\"published\", T(\"Published\"), kept.filter(isPublished).length, S.pfilter === \"published\")", ""],
   ["pr9", "shell/main.js", "  try { await shell.trashItem(gone); }", "  try { await shell.trashItem(path.dirname(gone)); }"],
   ["pr10", "shell/main.js", "  if (team) return pathsSame(team.dir, gone) ? projectStays(PROJECT_HOLDS_TEAM, gone)\n    : projectStays(PROJECT_HOLDS_OTHERS, gone, { OTHER: team.name });\n", ""],

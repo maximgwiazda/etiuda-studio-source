@@ -147,8 +147,7 @@ module.exports = sellerAddress.sellerConfig(testService.testServiceConfig({
     // names child_process; the product runs the shell's declarations it needs from
     // engine/pinned/.shell-slices.js, cut at the fetch (src/engine.mjs, board 865). The shell's
     // win-proxy.cjs, page-watch.cjs and tray.cjs ship, since Studio's shell runs them as they stand, and proxy-net.cjs, which src/wire.cjs runs.
-    // clip-suggest.cjs, desk-reset.cjs and desk-ai.cjs are required by the desk's shell and are not read here; sync/ ships, since
-    // src/lead-store.cjs runs the person's store through it. The installer hooks
+    // clip-suggest.cjs, desk-reset.cjs, desk-ai.cjs and sync/ are required by the desk's shell and are not read here. The installer hooks
     // cut is for the NSIS build, not for the running program. tests/no-model.mjs 7 holds what the
     // package still carries that names child_process, and 9 that it carries every pinned path the
     // product reads.
@@ -159,6 +158,7 @@ module.exports = sellerAddress.sellerConfig(testService.testServiceConfig({
     "!engine/pinned/shell/clip-suggest.cjs",
     "!engine/pinned/shell/desk-reset.cjs",
     "!engine/pinned/shell/desk-ai.cjs",
+    "!engine/pinned/shell/sync/**",
     "!engine/pinned/.installer-hooks.nsh",
     // The install's list writer is the build's (installList above), never the program's.
     "!engine/pinned/shell/install-files.cjs",

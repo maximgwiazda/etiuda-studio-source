@@ -31,7 +31,8 @@ const ONLY = process.env.TEAM_STRAND_ONLY || "";
 const RELAY_FOLDER = "C:\\Users\\lead\\AppData\\Etiuda\\relay\\0123456789abcdef0123456789abcdef";
 const FOLDER_SENTENCE = "This catalog is on no team, so it publishes nowhere yet. Put it on a team, or make one first."; /* was "this catalog has no folder yet: choose the folder the team reads from first" until 2026-11-26 (no folder is chosen now) */
 const FIRST_PUBLISH = "Teammates receive this catalog once it is first published.";
-const WAITING = "This Studio waits for the team's lead to publish a first edition.";
+// MOVED (wording): const WAITING = "This Studio waits for the team's lead to publish a first edition.";
+const WAITING = "This Studio waits for the team leader to publish a first edition.";
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -211,7 +212,9 @@ async function main() {
       id + " after taking off, Catalog details has no Writes to row (was: it read no folder chosen yet)");
     if (second) check(!/also carries/.test(after), id + " the other catalog is not still named as carried from a stale row");
     await P.ACTS.publish();
-    check(P.S.screen === "projects" && P.S.home === "team" && P.S.cover === null, id + " Publish on a catalog with no team opens its Team page (was: the place cover) (screen: " + String(P.S.screen) + ", open reads: " + openedCalls + ")");
+    /* MOVED 2026-12-01 (Publish explains itself in place, first-hour finding 10): was "Publish on a catalog with no team opens its Team page (was: the
+       place cover)", screen projects, home team, no cover. */
+    check(P.S.cover === "pr-noteam" && !!P.S.prNoTeam && P.S.plan == null, id + " Publish on a catalog with no team stays its publish step, saying it is on no team (was: its Team page; before that the place cover) (cover: " + String(P.S.cover) + ", open reads: " + openedCalls + ")");
   }
 
   await leg("974c13", async () => { await takenOff("974c13", false); });

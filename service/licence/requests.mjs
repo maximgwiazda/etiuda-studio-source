@@ -43,7 +43,6 @@ const DOMAINS = Object.freeze({
   signinDeskManagedPooled: "etiuda-licence-signin-desk-managed-pooled",
   storeGrant: "etiuda-licence-store-grant",
   storeEnd: "etiuda-licence-store-end",
-  storeStudio: "etiuda-licence-store-studio",
   ask: "etiuda-licence-ask",
   askStatus: "etiuda-licence-ask-status",
   askBack: "etiuda-licence-ask-back",
@@ -204,11 +203,6 @@ const storeGrantBytes = ({ desk, rt, lead, t, company, replace }) => lines(DOMAI
   .concat(company === true ? ["company"] : [], replace === true ? ["replace"] : []));
 /** A signed-in desk ending its person's store everywhere: the desk's public half, the store's relay team id, t. Signed by the desk. */
 const storeEndBytes = ({ desk, rt, t }) => lines(DOMAINS.storeEnd, [desk, rt, t]);
-/** A seated team leader's Studio asking its person's store grant: the Studio's signing key bound to them (lead), the Studio's own key at the
- *  store (desk), the store's relay team id, the store's lead key S's public half (store), t; then "company" and "replace" as storeGrantBytes
- *  has them. Signed by the signing key. */
-const storeStudioBytes = ({ lead, desk, rt, store, t, company, replace }) => lines(DOMAINS.storeStudio, [lead, desk, rt, store, t]
-  .concat(company === true ? ["company"] : [], replace === true ? ["replace"] : []));
 /* THE ONE ACT (part S2). A team absent is the line "-", which no team id (t- and 16 hex) is. */
 /** A signed-in person asking a lead: the asking key's kind ("desk" or "studio"), the key, the licence's public reference, the lead as the
  *  sign-in answer named them (the per-licence pseudonym), the team or "-", t. Signed by the asking key. */
@@ -255,5 +249,5 @@ const adminAddressBytes = ({ address, t }) => lines(DOMAINS.adminAddress, [addre
 const signinNonce = (lead, seed) => hashLine(HASH_LINES.nonce, String(lead) + "\n" + String(seed));
 
 export { DOMAINS, HASH_LINES, CROCKFORD, checkBytes,
-  grantFetchBytes, signinBytes, seatDeskBytes, signinDeskBytes, signoutDeskBytes, personListBytes, personAdmitBytes, personWithdrawBytes, doorSetBytes, leadNameBytes, leadAcceptBytes, licenceSetBytes, licenceAdminBytes, signinManagedBytes, signinDeskManagedBytes, signinRenewManagedBytes, licenceAdminManagedBytes, signinDeskPooledBytes, signinDeskManagedPooledBytes, personEraseBytes, storeGrantBytes, storeEndBytes, storeStudioBytes, askBytes, askStatusBytes, askBackBytes, askRefuseBytes, askPassBytes, inviteBytes, inviteWithdrawBytes, inviteWithdrawHandleBytes, leadNameAddressBytes, leadNamePersonBytes, leadNameWithdrawBytes, leadConfirmBytes, personAdmitAskBytes, personAdmitPersonBytes, leadKeyId, seatCertBytes, seatDoorsBytes, seatFreeBytes, seatStayBytes, signinRenewBytes, seatListBytes, adminOrgBytes, adminAddressBytes, signinNonce, tokenHash, orgHash,
+  grantFetchBytes, signinBytes, seatDeskBytes, signinDeskBytes, signoutDeskBytes, personListBytes, personAdmitBytes, personWithdrawBytes, doorSetBytes, leadNameBytes, leadAcceptBytes, licenceSetBytes, licenceAdminBytes, signinManagedBytes, signinDeskManagedBytes, signinRenewManagedBytes, licenceAdminManagedBytes, signinDeskPooledBytes, signinDeskManagedPooledBytes, personEraseBytes, storeGrantBytes, storeEndBytes, askBytes, askStatusBytes, askBackBytes, askRefuseBytes, askPassBytes, inviteBytes, inviteWithdrawBytes, inviteWithdrawHandleBytes, leadNameAddressBytes, leadNamePersonBytes, leadNameWithdrawBytes, leadConfirmBytes, personAdmitAskBytes, personAdmitPersonBytes, leadKeyId, seatCertBytes, seatDoorsBytes, seatFreeBytes, seatStayBytes, signinRenewBytes, seatListBytes, adminOrgBytes, adminAddressBytes, signinNonce, tokenHash, orgHash,
   sha256Hex, hashLine, toHex };

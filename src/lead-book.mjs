@@ -140,8 +140,8 @@ function shapeBook(raw, now) {
 /** Seal `payload` onto `team` as `leadBook`, in place, so a held team stays held. The passphrase is the recovery one. */
 function sealLeadBook(team, passphrase, payload) {
   if (!team || typeof team !== "object" || !TEAM_ID.test(String(team.id || "")))
-    throw new Error("the lead's book is sealed for a team; nothing was written");
-  if (!String(passphrase == null ? "" : passphrase)) throw new Error("the lead's book needs the recovery passphrase; nothing was written");
+    throw new Error("the team leader's book is sealed for a team; nothing was written");
+  if (!String(passphrase == null ? "" : passphrase)) throw new Error("the team leader's book needs the recovery passphrase; nothing was written");
   const body = Buffer.from(JSON.stringify(shapeBook(payload, Date.now())), "utf8");
   const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv(CIPHER, wrapKey(passphrase, salt), iv);

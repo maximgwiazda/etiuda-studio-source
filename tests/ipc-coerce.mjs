@@ -1005,6 +1005,7 @@ async function behaviour() {
       "studio:sheet-land": ["file", "studio:import-pick", ["t"]],
       "studio:key-restore": ["file", "studio:key-restore-pick", ["t"]],
       "studio:csv-export": ["folder", "studio:csv-pick", ["t"]],
+      "studio:drafts-save": ["folder", "studio:csv-pick", ["t"]],
       "studio:export-edition": ["file", "studio:export-pick", ["t", "n"]],
       "studio:stats-export": ["file", "studio:stats-export-pick", ["t", "n", "k"]],
       "studio:audit-pack": ["folder", "studio:audit-pack-pick", ["t"]],

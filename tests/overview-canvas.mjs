@@ -334,9 +334,11 @@ async function main() {
       const page = await boot(browser, 1440, 900, zoneCase(following("joining", [])));
       const seen = {};
       const want = {
-        joining: { amber: true, tail: true, cards: 1, none: 1, standing: 1, words: "waiting for its lead to let this Studio in" },
+        // MOVED (wording): joining: { amber: true, tail: true, cards: 1, none: 1, standing: 1, words: "waiting for its lead to let this Studio in" },
+        joining: { amber: true, tail: true, cards: 1, none: 1, standing: 1, words: "waiting for its team leader to let this Studio in" },
         following: { amber: false, tail: true, cards: 2, none: 0, standing: 1, words: "editions arrive" },
-        unverified: { amber: true, tail: true, cards: 2, none: 0, standing: 1, words: "not verified: not signed by the lead known here. What arrived stays." },
+        // MOVED (wording): unverified: { amber: true, tail: true, cards: 2, none: 0, standing: 1, words: "not verified: not signed by the lead known here. What arrived stays." },
+        unverified: { amber: true, tail: true, cards: 2, none: 0, standing: 1, words: "not verified: not signed by the team leader known here. What arrived stays." },
         unread: { amber: true, tail: false, cards: 0, none: 0, standing: 1, words: "membership not readable here: leave, and join again with a new invitation" },
         removed: { amber: true, tail: false, cards: 0, none: 0, standing: 0, words: "taken off the team; a new invitation brings this Studio back" },
         refused: { amber: true, tail: false, cards: 0, none: 0, standing: 0, words: "not admitted; a new invitation can be asked for" },

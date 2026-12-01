@@ -319,7 +319,8 @@ async function main(argv) {
       Object.assign(P.S, { open, screen: "projects", home: "team", teamDir: open.dir, lang: "en" });
       await P.desksLoad();
       const h = home.node("#main").innerHTML, t = text(h);
-      const row = t.indexOf(Tp("For your IT department") + " " + Tp("A Group Policy template carrying this team's lead key, so every desk it reaches trusts this lead and no other.")
+      // MOVED (wording): const row = t.indexOf(Tp("For your IT department") + " " + Tp("A Group Policy template carrying this team's lead key, so every desk it reaches trusts this lead and no other.")
+      const row = t.indexOf(Tp("For your IT department") + " " + Tp("A Group Policy template carrying this team leader's key, so every desk it reaches trusts this team leader and no other.")
         + " " + Tp("Save the template…") + " " + Tp("Copy the values")) >= 0 && /data-act="policy-save"/.test(h) && /data-act="policy-copy"/.test(h);
       await P.ACTS["policy-save"]();
       const saved = text(home.node("#main").innerHTML).indexOf(Tp("The template is in {FOLDER}, laid out as a PolicyDefinitions folder holds it.", { FOLDER: "E:\\For IT" })) >= 0;
@@ -327,7 +328,8 @@ async function main(argv) {
       await P.ACTS["policy-save"]();
       const quiet = !P.S.dkNote && !P.S.err;
       await P.ACTS["policy-copy"]();
-      const copied = text(home.node("#main").innerHTML).indexOf(Tp("This team's lead key is on the clipboard.")) >= 0;
+      // MOVED (wording): const copied = text(home.node("#main").innerHTML).indexOf(Tp("This team's lead key is on the clipboard.")) >= 0;
+      const copied = text(home.node("#main").innerHTML).indexOf(Tp("This team leader's key is on the clipboard.")) >= 0;
       answer = page({ file: "theirs", team: null });
       await P.desksLoad();
       const none = !/data-it|policy-save|policy-copy/.test(home.node("#main").innerHTML);

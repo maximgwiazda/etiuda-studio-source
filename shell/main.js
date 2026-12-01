@@ -1068,7 +1068,7 @@ const OPEN_STOPPED = new Set([
      picker, the archive's list the editions are named from, and the library's list the projects are named from (a way out that
      cannot name what it saves is none; the list is the library's, row by row, and the page of a Studio that does not work draws
      none of it). They read a project and write elsewhere; none changes one. */
-  "studio:projects", "studio:csv-pick", "studio:csv-export", "studio:archive", "studio:export-pick", "studio:export-edition", "studio:export-catalog-file",
+  "studio:projects", "studio:csv-pick", "studio:csv-export", "studio:drafts-save", "studio:archive", "studio:export-pick", "studio:export-edition", "studio:export-catalog-file",
   "studio:audit-pack-pick", "studio:audit-pack", "studio:stats-export-pick", "studio:stats-export",
   "studio:login-item-set", "studio:login-item-state", "studio:close-policy-set", "studio:close-policy-state",
   "studio:notifications-set", "studio:tray-badge-set", "studio:tray-bubble-set", "studio:notify-proposals-set", "studio:notify-requests-set",
@@ -1544,8 +1544,6 @@ async function setKeyAsideAndMakeNew() {
   let relay = [];
   try { relay = keptTeams.relayTeams(await teamsAt()).filter((t) => t.created).map((t) => t.rt); } catch { relay = []; }
   writeStore(Object.assign({}, readStore(), { keyMade: { pub: await leadPub(), relay } }));
-  /* The fresh key goes to the person's store over the old one, so their other Studios take it (src/lead-store.cjs freshKey). */
-  if (leadStoreMade) leadStoreMade.freshKey().catch(() => {});
   return signingNow();
 }
 answer("studio:key-aside", async () => guard(async () => setKeyAsideAndMakeNew()));
@@ -3089,12 +3087,6 @@ async function relayLicenceNow() {
 async function withLapse(facts) {
   const withLicence = Object.assign({}, facts || {}, { relayLicence: await relayLicenceNow() }); /* plant:h2-grant */
   const shownTeam = withLicence.team && typeof withLicence.team.id === "string" ? withLicence.team.id : "";
-  if (shownTeam && limitSkipped.has(shownTeam)) {
-    const line = limitSkipped.get(shownTeam);
-    limitSkipped.delete(shownTeam);
-    limitSkippedSaid.add(shownTeam);
-    withLicence.limitSkipped = line;
-  }
   if (!withLicence.team || typeof withLicence.team.id !== "string") {
     const cur = readStore();
     const withEnd = Object.assign(withLicence, { handoverEnded: cur.handoverEnded || "", handoverDone: cur.handoverDone || "" });
@@ -3218,7 +3210,7 @@ answer("studio:desk-refuse", async (e, dir, id) => guard(async () => {
    the share may already be using it, and a retry uses the same one. */
 /* Decision 29 (b), said where a lead who is not the owner presses Remove on another lead's desk; the page's removalSaid draws the
    same frame in place of the confirmation; the copywriter's words of 2026-11-12. */
-const LEAD_STAYS = "This teammate holds a lead seat on the licence, so they stay on the team. Only the licence's owner can remove a lead from a team.";
+const LEAD_STAYS = "This teammate holds a team leader seat on the licence, so they stay on the team. Only the licence's owner can remove a team leader from a team.";
 answer("studio:member-remove", async (e, dir, team, member, confirm) => guard(async () => {
   const teamKey = String(team || "") || (await teamKeyFor(dir));
   return teamAct(teamKey, async () => {
@@ -3585,9 +3577,6 @@ answer("studio:invite-make", async (e, dir, name, person) => guard(async () => {
   if (!tm.ok && tm.unreadable) {
     throw (await refusal()).refuse(K.REFUSAL_TEAMS_UNREADABLE);
   }
-  if (tm.count >= K.MAX_TEAMMATES) {
-    throw (await refusal()).refuse(K.REFUSAL_TEAMMATES_LIMIT);
-  }
   const P = await placeFor(projectDir(dir)); /* after the refusals above, as projectDir was reached after them (tests/team-limits.mjs tl-moved-key-floor) */ /* plant:tib-confine-make */
   const target = Object.assign(await thread.call("inviteTarget", P.thread, await keyFileNow(), P.here()), { signin: await signinHintNow() }); /* plant:tib-make-at */
   const I = await inviteLib();
@@ -3762,10 +3751,6 @@ answer("studio:policy-copy", async (e, dir) => guard(async () => {
   return { copied: true };
 }));
 
-/* A WAITING REQUEST PAST THE LIMIT OF 30 is said once on the Desks screen (withLapse), then not again while it waits. */
-const limitSkipped = new Map();     // team id -> sentence, until the Desks screen has said it
-const limitSkippedSaid = new Set(); // team ids already told, so a later look says nothing
-const LIMIT_SKIPPED_SENTENCE = "A teammate is waiting to join, but this Studio already has 30, open invitations included. Its request waits until a place frees.";
 /* THE WATCH (board 885, S2): every team this Studio leads with a folder, on the window's focus and every five minutes
    (src/team-watch.mjs WATCH_MS), and at once when the live desks watch reports a join.json, so a request is seen, and let
    in where it may be, while no screen is open. A folder whose
@@ -3887,13 +3872,6 @@ async function watchOnce(force) { /* plant:txjl-8jlc-5 */
               const r = await thread.call("watchAdmit", t.folder, await keyFileNow(), secret,
                 withHere({ revoked: await revokedKeysNow(), teamKeys: (await teamsNow()).teamKeys, invites: seen, teamsFile: atNow, people }));
               if (r && r.needKey) watchHeld.add(key); else watchHeld.delete(key);
-              if (r && r.skipped && r.skipped.some((s) => s && (s.why === "limit" || (typeof s.why === "string" && s.why.includes("30"))))) {
-                const teamId = (r.team && r.team.id) || t.team;
-                if (teamId && !limitSkippedSaid.has(teamId)) {
-                  limitSkipped.set(teamId, LIMIT_SKIPPED_SENTENCE);
-                  told = true;
-                }
-              }
               if (r && r.admitted && r.admitted.length) {
                 const spent = (r.spent || []).slice(), doors = (r.doors || []).slice();
                 await tookAdmission(r);
@@ -4681,7 +4659,7 @@ const CHOOSE_UNDER_WAY = "A move or a handover of this team is under way, so no 
 const CHOOSE_PAST_GRANT = "The relay licence for this team has ended, so no catalog can join it until the licence is renewed. Nothing was changed.";
 /* A licence the relay no longer accepts (Claudette, words-t3 item 10): while the fetch of a new one runs it says so; once the fetch
    has come back with none (revokedNone) that clause is dropped, as her words allow. */
-const CHOOSE_REVOKED = "The relay no longer accepts this team's relay licence, so no catalog can join it until Studio has a new one. Studio is fetching it, and nothing needs doing. Nothing was changed.";
+const CHOOSE_REVOKED = "The relay no longer accepts this team's relay licence, so no catalog can join it until Studio has a new one. Studio is fetching it. Nothing was changed.";
 const CHOOSE_REVOKED_NONE = "The relay no longer accepts this team's relay licence, so no catalog can join it until Studio has a new one. Nothing was changed.";
 const CHOOSE_NO_TEAM = "This Studio does not lead that team as a sealed one, so the catalog did not join it. Nothing was changed.";
 answer("studio:team-choose", async (e, dir, teamId) => guard(async () => {
@@ -4707,7 +4685,7 @@ answer("studio:team-choose", async (e, dir, teamId) => guard(async () => {
 const LEAVE_SAID = {
   underWay: "A move or a handover of this team is under way, so no catalog can be taken off it until that ends. Nothing was changed.",
   pastGrant: "The relay licence for this team has ended, so no catalog can be taken off it until the licence is renewed. Nothing was changed.",
-  revoked: "The relay no longer accepts this team's relay licence, so no catalog can be taken off it until Studio has a new one. Studio is fetching it, and nothing needs doing. Nothing was changed.",
+  revoked: "The relay no longer accepts this team's relay licence, so no catalog can be taken off it until Studio has a new one. Studio is fetching it. Nothing was changed.",
   revokedNone: "The relay no longer accepts this team's relay licence, so no catalog can be taken off it until Studio has a new one. Nothing was changed.",
   noTeam: "This Studio does not lead that team as a sealed one, so no catalog was taken off it. Nothing was changed.",
 };
@@ -4878,11 +4856,9 @@ answer("studio:team-new", async (e, name) => guard(async () => startTeamOnRelay(
 async function startTeamOnRelay(name) {
   const keyToLock = await teamKeyFor(null);
   return teamAct(keyToLock, async () => {
-    const R = await refusal(), K = await teamStore(), Rl = await relayLib(), S = await signLib(), at = await teamsAt(), key = await keyFileNow();
-    const tm = K.studioTeammates(at, { key: await keyFileNow() });
-    if (tm.teamsCount >= K.MAX_TEAMS) {
-      throw R.refuse(K.REFUSAL_TEAMS_LIMIT);
-    }
+    /* No count of teams is asked here: a Studio leads as many as it makes, up to the relay's own ceiling for one key, which the relay
+       answers and the press says (src/relay.mjs TEAM_COUNT_SAID). */
+    const R = await refusal(), K = await teamStore(), Rl = await relayLib(), S = await signLib(), at = await teamsAt(), key = await keyFileNow(); /* plant:nc-shell-teams */
     if (!vault.available()) {
       throw R.refuse(noKeyring()
         ? "This computer cannot keep a team key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio."
@@ -5476,8 +5452,8 @@ const LICENCE_SAID = {
   /* The two "not allowed" states (night decision 20 (b)), each its own sentence: the copywriter's, the page drawing each half in
      its place. Her "All {N} are in use." is left out of the lead seat's: the service's answer names no count. */
   "signin-org": "This account's organisation has not allowed Etiuda at its sign-in provider. Its IT department can allow it; another account can be used meanwhile.",
-  "signin-no-licence": "No Etiuda licence has a seat for this account. The sign-in worked. A seat comes from a trial, a purchase, or the licence's owner naming this account a lead; another account can be used meanwhile.",
-  "signin-full": "This licence has no free lead seat. The licence's owner can free one in Studio, from the Menu, under Settings, then Account.",
+  "signin-no-licence": "No Etiuda licence has a seat for this account. The sign-in worked. A seat comes from a trial, a purchase, or the licence's owner naming this account a team leader; another account can be used meanwhile.",
+  "signin-full": "This licence has no free team leader seat. The licence's owner can free one in Studio, from the Menu, under Settings, then Account.",
   /* A licence whose seats follow Microsoft Entra (decision 49, held for Max's ruling): the copywriter's words
     (2026-11-13). */
   "signin-no-role": "This account has no Etiuda role in its organisation, so it holds no seat. Its IT department assigns the roles.",
@@ -5493,23 +5469,23 @@ const LICENCE_SAID = {
      as refused, with the owner named as the one to ask"): the copywriter's words. */
   "seat-owner": "This Studio may not free this seat, so nothing was changed. The licence's owner can free it.",
   /* A co-lead's desk seat, which only the licence's owner frees (the owner's decision 29 (b); the service's 403 lead-seat). Words: a placeholder for the copywriter. */
-  "seat-lead": "This teammate holds a lead seat on the licence, which only the licence's owner can free, so nothing was changed.",
+  "seat-lead": "This teammate holds a team leader seat on the licence, which only the licence's owner can free, so nothing was changed.",
   /* Free seat, of either kind, pressed where this Studio's own lead seat is not current (lapsed, freed, a licence refunded): the
      service's 403 not-lead. The copywriter's words. */
-  "not-lead": "This Studio no longer holds a lead seat on the licence, so nothing was changed. Signing in again, under Account, takes one again where the licence still has one for this account.", /* plant:s46-not-lead */
+  "not-lead": "This Studio no longer holds a team leader seat on the licence, so nothing was changed. Signing in again, under Account, takes one again where the licence still has one for this account.", /* plant:s46-not-lead */
   /* A lead seat the owner frees by the person's pseudonym (decision 15 (b); Studio sends no person's code). */
   "lead-seat-none": "That seat is no longer on this licence, or this Studio does not own the licence, so nothing was changed.",
   /* Naming a lead and the owner's switch (a team is its lead's own; decision 47, held for Max's ruling): the copywriter's. */
-  "lead-name-full": "Every lead seat on the licence is taken, so nobody was named. Removing a lead, or buying another lead seat, frees one.",
+  "lead-name-full": "Every team leader seat on the licence is taken, so nobody was named. Removing a team leader, or buying another team leader seat, frees one.",
   /* The named person's own press (board 1011). Words: a placeholder for the copywriter. */
   "naming-none": "There is no naming to accept now, so nothing was changed.",
   /* Board 1017: no code in any sentence; the copywriter's words of 2026-11-22, last section. */
   "lead-name-none": "That person can no longer be named on this licence, so nobody was named.",
   /* Board 1017: a refused Withdraw or Decline on a naming, and a refused Confirm as lead; the copywriter's words of 2026-11-22. */
   "naming-withdraw-none": "The naming could not be withdrawn, so nothing has changed.",
-  "lead-confirm-none": "This person could not be confirmed as lead, so nothing has changed.",
+  "lead-confirm-none": "This person could not be confirmed as team leader, so nothing has changed.",
   "lead-name-address": "That is not an email address, so nobody was named.",
-  "already-invited": "Another lead on this licence has already invited this address, so this invitation was not made.",
+  "already-invited": "Another team leader on this licence has already invited this address, so this invitation was not made.",
   "switch-owner": "Only the licence's owner can change who may take a desk seat, so nothing was changed.",
   /* From the list, a lead the service will not let admit anyone. */
   "person-lead": "Admitting people needs this Studio signed in and this catalog shared with a team, so nobody was admitted.",
@@ -5522,9 +5498,19 @@ const LICENCE_SAID = {
   "person-invite-folder": "This team works from a shared folder, so a teammate is invited with a link; nobody was invited by address.",
   /* Who stays under a coming seat reduction (seat/stay, piece c): the copywriter's, section 7. */
   "stay-full": "More people are chosen than the licence will have seats for, so nothing was changed.",
+  /* A team leader's admission (person/admit, by the list or by a Join's confirmation) on a licence with no seat free: the service's "full",
+     the one limit on a team's size. The copywriter's ordinary line (2026-12-01); a managed licence refuses invite and admit outright
+     ("managed") and never reaches this. {NAME} is left for the page, which knows whom the row shows (fullSaid). */
+  "seat-full": "Every seat on the licence is taken, so {NAME} was not invited. The licence's owner can add seats or free one, from the Menu, under Settings, then Account.",
   "stay-none": "One of the people chosen no longer holds a seat on this licence, so nothing was changed.",
 };
 const licenceSaid = (reason) => LICENCE_SAID[reason] || LICENCE_SAID.unreached;
+/** The full licence at an admission, said with the name left empty and marked, so the page puts the row's own name in. */
+function fullSaid(R) {
+  const no = R.refuse(licenceSaid("seat-full"), { NAME: "" });
+  no.said.why = "seat-full";
+  return no;
+}
 /** The lead's key opened for one signature, or null where there is none or it does not open. */
 async function leadOpen() {
   const S = await signLib();
@@ -5700,8 +5686,6 @@ async function licenceNow() {
     accountName: (st.by === "signin" || st.by === "admin") && typeof st.signinName === "string" ? st.signinName : "", /* plant:st-account-name-handed */
     picture: pictureNow(st),
     signinAsk: st.signinAsk === true,
-    /* The person's store as Account says it (leadStoreShown). */
-    store: await leadStoreShown(),
     /* An administrator of a licence whose seats follow Entra, signed in with no seat (decision 49): the provider and the licence's
        card as licence/admin last answered it. */
     admin: adminNow(st),
@@ -5864,8 +5848,7 @@ answer("studio:licence", async () => guard(async () => licenceNow()));
 /* THE PAGE THE BROWSER LANDS ON after the sign-in, by the landing's kind: [headline, line, tab title], the copywriter's words. */
 const SIGNIN_PAGE_WORDS = {
   en: {
-    seat: ["Signed in", "This Studio holds its lead seat. Etiuda Studio carries on by itself; this tab can be closed.", "Signed in"],
-    folderorg: ["Your organisation decides on sync", "Its IT department can allow Etiuda's folder. Until then, Studio stays signed in and keeps your signing key, teams and catalogs on this computer alone. This tab can be closed.", "Organisation's decision"],
+    seat: ["Signed in", "This Studio holds its team leader's seat. Etiuda Studio carries on by itself; this tab can be closed.", "Signed in"],
     noseat: ["Signed in, no seat yet", "Etiuda Studio shows why, and what comes next. This tab can be closed.", "No seat yet"],
     back: ["The sign-in is back with Etiuda Studio", "Etiuda Studio finishes it and shows the result. This tab can be closed.", "Sign-in received"],
     appfail: ["The sign-in could not be finished", "Etiuda Studio shows why. This tab can be closed.", "Not finished"],
@@ -5875,8 +5858,7 @@ const SIGNIN_PAGE_WORDS = {
     foot: "Shown by Etiuda Studio on this computer; this page itself sends nothing anywhere.",
   },
   pl: {
-    seat: ["Zalogowano", "To Studio ma już miejsce lidera. Etiuda Studio sama przechodzi dalej; tę kartę można zamknąć.", "Zalogowano"],
-    folderorg: ["O synchronizacji decyduje organizacja", "Folder Etiudy może dopuścić jej dział IT. Do tego czasu Studio pozostaje zalogowane, a klucz podpisu, zespoły i katalogi trzyma tylko na tym komputerze. Tę kartę można zamknąć.", "Decyzja organizacji"],
+    seat: ["Zalogowano", "To Studio ma już miejsce lidera zespołu. Etiuda Studio sama przechodzi dalej; tę kartę można zamknąć.", "Zalogowano"],
     noseat: ["Zalogowano, jeszcze bez miejsca", "Etiuda Studio pokazuje, dlaczego i co dalej. Tę kartę można zamknąć.", "Jeszcze bez miejsca"],
     back: ["Logowanie wróciło do Etiudy Studio", "Etiuda Studio je dokończy i pokaże wynik. Tę kartę można zamknąć.", "Logowanie odebrane"],
     appfail: ["Nie udało się dokończyć logowania", "Etiuda Studio pokazuje, dlaczego. Tę kartę można zamknąć.", "Nie dokończono"],
@@ -5903,7 +5885,7 @@ const SIGNIN_LANDING_STYLE = ":root{--bg:#f7f8fa;--panel:#fff;--ink:#0f172a;--di
   + "footer{flex:none;padding:14px clamp(20px,7vw,120px);font-size:13px;color:var(--dim);border-top:1px solid var(--line);background:var(--panel)}"
   + "@media (max-width:520px){.hd{align-items:flex-start;gap:12px}.st{margin-top:4px;width:24px;height:24px}.st svg{width:24px;height:24px}}";
 /* Each kind's sign: a tick for a seat, a ring in the app's colour while Studio has not finished, an amber ring for the rest. */
-const SIGNIN_LANDING_SIGN = { seat: "ok", back: "wait", noseat: "warn", folderorg: "warn" };
+const SIGNIN_LANDING_SIGN = { seat: "ok", back: "wait", noseat: "warn" };
 function signInLandingLook(w, sign, foot, app, lang) {
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const mark = (cls) => "<svg class=\"" + cls + "\" viewBox=\"0 0 256 256\" aria-hidden=\"true\"><use href=\"#m\"/></svg>";
@@ -5976,11 +5958,6 @@ async function signInIo(sender) {
     /* The member key's public half, where this Studio has one, named for its seat's certificate on a licence that follows Entra. */
     member: () => memberPubNow(),
     page: signInPage,
-    /* The person's folder is asked once the sign-in is seated, where policy lets the store be on (src/licence-client.mjs folderAsk;
-       THE PERSON'S STORE). */
-    folder: leadStorePolicy().on === true,
-    /* The folder's own page, while the sign-in waits on it: Open the browser again opens it, and the page's link names it. */
-    opened: (url) => { signInOpened = url; signInLinkTo(sender, url); },
     trace: SIGNIN_TRACE_ASKED ? (line) => { process.stderr.write(line + "\n"); } : null, /* plant:st-trace-wired */
   };
 }
@@ -6029,13 +6006,9 @@ answer("studio:licence-signin", async (e, id) => guard(async () => {
     if (r.access === true) kept.access = true;
     if (r.account) kept.account = r.account;
     if (typeof r.picture === "function") kept.picture = r.picture;
-    if (r.folder) kept.folder = r.folder;
     return r.answer;
   }, () => kept, provider.id).then(async (v) => {
-    land(v && v.by === "admin" ? "back" : kept && kept.folder && kept.folder.landing === "folderorg" ? "folderorg" : "seat");
-    /* The folder's answer at this sign-in, and the person's store looked at under it (THE PERSON'S STORE). */
-    if (kept && kept.folder) leadStoreFolderTake(provider.id, kept.folder);
-    if (v && v.by === "signin") leadStoreLook(true);
+    land(v && v.by === "admin" ? "back" : "seat");
     /* Another account seated drops the last one's picture file whether or not the new one has a picture to fetch. */
     if (kept && kept.account) { const k = pictureRead(); if (k && k.person !== kept.account.person && readServiceState().signinPerson === kept.account.person) pictureKeep(null); } /* plant:st-picture-switch */
     /* The account's picture, once the browser has landed: waited for PICTURE_WAIT_MS at most, so the answer usually carries it. */
@@ -6085,9 +6058,6 @@ answer("studio:licence-signout", async () => guard(async () => {
   }
   /* The account's picture goes with who signed in (THE ACCOUNT'S PICTURE). */
   pictureKeep(null); /* plant:st-picture-signout */
-  /* The store's keys leave with the person; the folder keeps them for their return (THE PERSON'S STORE). */
-  leadStoreAccess = null;
-  if (leadStoreMade) leadStoreMade.forget();
   const doors = st.by === "signin" ? await doorsClosedAtSignOut() : true;
   const out = await licenceNow();
   if (!doors) out.doorsLeft = true;
@@ -6105,167 +6075,6 @@ async function doorsClosedAtSignOut() {
   try { r = await serviceDoorsSet([]); } catch { r = null; } /* plant:f4c-send */
   Promise.resolve(relaySync(false, true)).catch(() => {});
   return !!r && r.ok === true;
-}
-/* THE PERSON'S STORE (src/lead-store.cjs): a team leader's Studio joins the store the person's desks keep, as one more of their
-   computers, and carries there the signing key and team rows its backup copy carries, so the same account signed in on another
-   computer has them after sign-in, nothing typed and nothing chosen. A look follows each seated sign-in and each answered check. Where
-   the folder is refused, or a step of it is blocked, Studio stays signed in and keeps everything on this computer alone (the Account
-   line, leadStoreShown). The key backup copy and its screens stay as they are beside it. */
-const leadStoreLib = require(path.join(ROOT, "src", "lead-store.cjs"));
-let leadStoreMade = null, leadStoreAccess = null;
-const LEAD_STORE_NOTICE_MS = 14 * 24 * 60 * 60 * 1000;
-function leadStoreOf() {
-  if (leadStoreMade) return leadStoreMade;
-  const E = require("../src/engine.mjs"), R = E.relayRules(), Y = E.storeRules();
-  leadStoreMade = leadStoreLib.createLeadStore({
-    userData: app.getPath("userData"), vault, now: Date.now,
-    L: Y.store, SY: Y.sync, C: R.channel, core: R.core,
-    request: (m, u, h, b) => wire.relayRequest(m, u, h, b), connect: (u, h, on) => wire.relayConnect(u, h, on),
-    relayOk: (url) => /^https:\/\/[a-z0-9.-]+\//.test(String(url) + "/"), relayUrl: wire.RELAY_ORIGIN.replace(/\/$/, ""),
-    writeFile: (at, text) => writeWhole(at, text, { mode: OWNER_ONLY }), folderAsk: (m, u, h, b) => wire.folderRequest(m, u, h, b),
-    provider: () => { const st = readServiceState(); return st.by === "signin" && (st.provider === "microsoft" || st.provider === "google") ? st.provider : ""; },
-    token: leadStoreToken, grant: leadStoreGrant, here: leadStoreHere, rows: leadStoreRows, adopt: leadStoreAdopt,
-    host: () => os.hostname(), say: (line) => process.stderr.write("studio  the person's store: " + line + "\n"), policy: leadStorePolicy,
-  });
-  return leadStoreMade;
-}
-/* Whether the person's store may be on here, as the desk reads it (store.cjs storePolicy): on a managed computer only where PersonalStore
-   turns it on ("on", or "company" for the company's store), off wherever it says "off", and on everywhere else. Studio has no switch. */
-function leadStorePolicy() {
-  return require("../src/engine.mjs").storeRules().store.storePolicy(managedHere(), leadStoreLib.personalStoreFrom(policyTextRead), false);
-}
-/* A look, where this Studio is signed in and its relay is not closing; `fresh` a seated sign-in's own. Never rejects. */
-function leadStoreLook(fresh) {
-  if (relayClosed || readServiceState().by !== "signin") return Promise.resolve(null);
-  return leadStoreOf().look(fresh === true).catch((err) => { process.stderr.write("studio  the person's store was not looked at: " + String(err && err.message || err) + "\n"); return null; });
-}
-/* The folder's token: the one the sign-in handed, unexpired; else one quiet refresh for it. {token} or {why}: "signin" with no refresh
-   token kept, "offline" where the provider did not answer, else why the sign-in's own ask ended ("org" where the organisation refused
-   the folder, "ungiven" otherwise). */
-async function leadStoreToken() {
-  const C = await licenceClient(), st = readServiceState(), p = st.by === "signin" ? C.providerOf(st.provider) : null;
-  if (!p) return { why: "signin" };
-  const a = leadStoreAccess;
-  if (a && a.provider === p.id && a.token && a.until > Date.now() + 60000) return { token: a.token };
-  let refresh = "";
-  try { refresh = st.refreshSealed ? String(vault.open(Buffer.from(String(st.refreshSealed), "base64"))) : ""; } catch { refresh = ""; }
-  if (!refresh) return { why: "signin" };
-  const q = await C.folderQuiet({ tokenAsk: wire.identityRequest }, p, refresh, Date.now);
-  if (q.token) { leadStoreAccess = { provider: p.id, token: q.token, until: q.until }; return { token: q.token }; }
-  return { why: q.why === "offline" ? "offline" : String(leadStoreOf().state().folderWhy || "ungiven") };
-}
-/* What the sign-in's own ask of the folder brought (src/licence-client.mjs folderAsk): its token, or why there is none. */
-function leadStoreFolderTake(provider, f) {
-  if (!f || typeof f !== "object") return;
-  leadStoreAccess = f.token ? { provider: String(provider), token: String(f.token), until: Number(f.until) || 0 } : null;
-  leadStoreOf().note("folderWhy", f.token ? "" : f.why === "org" ? "org" : "ungiven");
-}
-async function leadStoreGrant(rt, sPub, extra) {
-  const open = await leadOpen();
-  if (!open) return { why: "unreached" };
-  return (await licenceClient()).storeStudio(wire.licenceRequest, open, { desk: extra.desk, rt, store: sPub, replace: extra.replace === true }, Date.now());
-}
-/* This computer's signing key: its public half ("" for none) and whether it is one this Studio made and never signed with (keyUnspent);
-   `unread` where a file stands in the key's place that does not read, which nothing replaces. */
-async function leadStoreHere() {
-  const S = await signLib();
-  let have = null;
-  try { have = S.readKeyFile(await keyFileNow()); } catch { return { pub: "", unspent: false, unread: true }; }
-  if (!have || !have.public) return { pub: "", unspent: false };
-  let unspent = false;
-  try { unspent = keyUnspent(have, await teamStore(), await teamsAt()); } catch { unspent = false; }
-  return { pub: have.public, unspent };
-}
-/* The place's payload: the key's public half, a digest of what the copy would carry, and make(), which makes the copy itself (the thread's
-   storeCopy) only when the place is written. Null where there is no key to carry, or it does not open. */
-async function leadStoreRows() {
-  const S = await signLib();
-  let have = null;
-  try { have = S.readKeyFile(await keyFileNow()); } catch { return null; }
-  if (!have || !have.public) return null;
-  const rows = { relays: await relayRows(), epochs: await epochRows(), member: await memberRows(), people: peopleRows() };
-  const digest = crypto.createHash("sha256").update(JSON.stringify({ pub: have.public, box: !!(have.doc && have.doc.box), rows })).digest("hex");
-  return { pub: have.public, digest, make: async () => {
-    const secret = await keySecret("open");
-    if (!secret) return null;
-    return thread.call("storeCopy", await keyFileNow(), secret, rows);
-  } };
-}
-/* ANOTHER STUDIO'S PLACE TAKEN (src/lead-store.cjs planOf): its copy opened, and for "adopt" its key kept here in place of this
-   computer's, which is copied aside first, never lost, as a restore copies one; then, for either, the teams, their keys, the member key
-   and the books of people the copy carries, each as a restore takes them, adding what this computer lacks and leaving what it holds. A
-   file in the key's place that does not read is never written over. An adopted key then renews the sign-in quietly under itself, as the
-   key the licence and the relay grant name. True where the place was taken. */
-async function leadStoreAdopt(place, plan) {
-  const dir = path.join(app.getPath("userData"), leadStoreLib.MIRROR_DIR);
-  fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, "copy-" + crypto.randomBytes(8).toString("hex") + ".json");
-  let pair = null;
-  try {
-    writeWhole(file, JSON.stringify(place.copy), { mode: OWNER_ONLY });
-    pair = await thread.call("openBackup", file, String(place.pass));
-  } catch { pair = null; } finally { try { fs.unlinkSync(file); } catch { /* not written */ } }
-  if (!pair || pair.public !== place.pub) return false;
-  if (plan === "adopt") {
-    let kept = false;
-    try {
-      await keepHere(pair, (at, R, S) => {
-        let have = null;
-        try { have = S.readKeyFile(at); } catch { throw R.refuse("The signing key in this Studio's folder does not read, so the one this account carries was not put in its place."); }
-        if (!have || !have.public || have.public === pair.public) return;
-        const stem = at.replace(/\.json$/i, "") + ".replaced-" + (String(have.keyId || "").replace(/[^0-9a-z-]/gi, "") || "prev");
-        let aside = stem + ".json";
-        for (let n = 1; fs.existsSync(aside); n++) aside = stem + "-" + n + ".json";
-        writeWhole(aside, fs.readFileSync(at, "utf8"), { mode: OWNER_ONLY });
-        const cur = readStore(), oldSigningKeys = Array.isArray(cur.oldSigningKeys) ? cur.oldSigningKeys.slice() : [];
-        oldSigningKeys.push({ file: aside, keyId: have.keyId, public: have.public, when: todayStamp() });
-        writeStore(Object.assign({}, cur, { oldSigningKeys }));
-      });
-      kept = true;
-    } catch { kept = false; }
-    if (!kept) return false;
-    const after = readStore();
-    if (after.keyMade && after.keyMade.pub !== pair.public) { delete after.keyMade; writeStore(after); }
-  }
-  if (pair.relays && pair.relays.length) await relaysBack(pair.relays);
-  if (pair.epochs && pair.epochs.length) await epochsBack(pair.epochs);
-  if (pair.member) await memberBack(pair.member);
-  if (pair.people) peopleBack(pair.people);
-  if (plan === "adopt") await leadStoreRebind();
-  return true;
-}
-/* The sign-in renewed quietly under the key now in place, which a sign-in on another computer bound to the same person; the licence and
-   the relay grant it answers are taken for it. Where the renewal is refused nothing changes, and the next check asks as for any key
-   made again. */
-async function leadStoreRebind() {
-  try {
-    const C = await licenceClient(), st = readServiceState(), open = await leadOpen();
-    if (st.by !== "signin" || !open || st.lead === open.public) return;
-    const r = await C.renewSignIn(await signInIo(), C.providerOf(st.provider), open, st.refreshSealed, Date.now, st.signinAccess === true);
-    if (!sameSignIn(st, readServiceState()) || !r.answer || r.answer.ok !== true) return;
-    const got = await C.take(r.answer, await licenceCtx(open.public, Date.now()));
-    const now = Date.now();
-    writeServiceState(Object.assign({}, readServiceState(), C.keepWho({}, r.answer), { lead: open.public, checked: now, tried: now },
-      r.refreshSealed ? { refreshSealed: r.refreshSealed } : {}));
-    if (got.grant === "kept") relaySync();
-  } catch (err) { process.stderr.write("studio  the sign-in was not renewed under the key the account carries: " + String(err && err.message || err) + "\n"); }
-}
-/* What Account shows of the store: `line` "org" where the organisation has not allowed the folder, "blocked" where another step was,
-   "" otherwise; `notice` the latest other Studio that opened this key from the store within LEAD_STORE_NOTICE_MS ({host, at}), or
-   null; `held` whether the store holds everything this Studio carries (heldAll). Null before any look in this run. */
-async function leadStoreShown() {
-  if (!leadStoreMade || readServiceState().by !== "signin") return null;
-  const look = leadStoreMade.now(), why = look && look.state === "unavailable" ? look.why : "";
-  const line = !why || why === "offline" || why === "signin" ? "" : why === "org" || why === "consent" ? "org" : "blocked";
-  const n = leadStoreMade.notices().find((x) => Date.now() - x.at < LEAD_STORE_NOTICE_MS) || null;
-  let held = false;
-  try { held = await leadStoreMade.heldAll(); } catch { held = false; }
-  /* Policy keeps the store off: said only on a Studio that holds a team leader's signing key and leads, or has led, a team here. */
-  let stays = false;
-  if (look && look.state === "off") {
-    try { const K = await teamStore(), at = await teamsAt(); stays = !!(await leadPub()) && (K.relayTeams(at).length > 0 || K.watchedTeams(at).length > 0); } catch { stays = false; }
-  }
-  return { line, notice: n ? { host: n.host, at: n.at } : null, held, stays };
 }
 /* NOT NOW on the door: it closes for good on this computer, kept in the store; the rail's Sign in opens it again. */
 answer("studio:signin-door", async () => guard(async () => {
@@ -6889,6 +6698,7 @@ answer("studio:person-admit", async (e, dir, person, from) => guard(async () => 
     writeWhole(teamPeopleAt(), JSON.stringify(Object.assign(all, { [teamId]: mine }), null, 1) + "\n");
     return got;
   });
+  if (a && a.ok !== true && a.reason === "full") throw fullSaid(R); /* plant:full-admit */
   if (!a || a.ok !== true) throw refuseFor(a && a.reason === "no-seat" ? none : (a && a.reason) || "unreached");
   /* A desk of that person already asking is let in now, not at the next look; not awaited, the watch says its own failures. */
   const watched = (await teamStore()).watchedTeams(await teamsAt()).find((t) => t.team === teamId);
@@ -6933,6 +6743,7 @@ answer("studio:person-confirm", async (e, dir, ask) => guard(async () => {
   if (!/^[0-9a-f]{32}$/.test(id)) throw R.refuse(licenceSaid("person-lead-confirm"));
   const { open, relayId } = await teamActReady(R, project, "confirm");
   const a = await C.admitAsk(wire.licenceRequest, open, id, relayId, Date.now());
+  if (a && a.ok !== true && a.reason === "full") throw fullSaid(R); /* plant:full-confirm */
   if (!a || a.ok !== true) throw R.refuse(licenceSaid(a && a.reason === "no-seat" ? "person-lead-confirm" : a && a.reason));
   /* The confirm seats the person on this team: the list read before it no longer says so, so the watch's next look reads it afresh (joinedFresh). */
   joinList = Object.assign({}, joinList, { at: 0 }); /* plant:jd-shell-confirm */
@@ -6997,8 +6808,7 @@ const { aiPolicyText } = require(path.join(ROOT, "src", "ai-policy.cjs"));
    what this computer shows (src/managed-policy.cjs), read once, as the shell loads, as the desk reads it once a run: no act, a
    publish included, starts reg.exe for it (tests/leak-hunt.mjs lh2), and a change pushed is taken at the next start. */
 const managedPolicy = require(path.join(ROOT, "src", "managed-policy.cjs"));
-/* The key's text is read once and kept for PersonalStore too (leadStorePolicy), so no second reg.exe starts for it. */
-const policyTextRead = aiPolicyText(), managedRead = managedPolicy.managedPolicyFrom(policyTextRead);
+const managedRead = managedPolicy.managedPolicyFrom(aiPolicyText());
 function managedNow() { return managedRead; }
 /** Whether this computer is managed (Managed set), and shared (SharedComputer set with it). */
 const managedHere = () => managedNow().managed === true;
@@ -7401,7 +7211,6 @@ async function licenceStep(force) {
      after a paid end, bought during the trial, a yearly renewal, a renewal missed) renews the sign-in at once, so the certificate its gate
      rests on comes back without waiting for the proof's day (review xi; src/licence-client.mjs renewsUnseated). */
   if (C.renewsUnseated(a, readServiceState(), await seatedNow())) await seatRenewNow(); /* plant:seat-renew-missing */
-  leadStoreLook(false);
   process.stderr.write("studio  the licence check: licence " + got.licence + ", grant " + got.grant + ", revoked keys " + got.revoked + "\n");
   /* The renewed grant goes to the relay with the next sync, run now (src/relay.mjs owesGrant). A sync already in
      progress posts the grant itself; asking relaySync from inside it would wait on that same sync. */
@@ -7857,6 +7666,13 @@ answer("studio:export-edition", async (e, dir, edition, file) => !chosen.took("s
 answer("studio:export-catalog-file", async (e, dir, file) => !chosen.took("save", file, true)
   ? unchosen("studio:export-catalog-file", file) : guard(async () => {
   return thread.call("exportCatalogFile", projectDir(dir), String(file || ""), withHere());
+}));
+
+/* EVERY CATALOG'S DRAFT, IN THE ONE FOLDER csv-pick ANSWERED (the door's way out, src/studio.mjs saveDrafts): a catalog file and its
+   sheets for each catalog of the Library, each in a folder of its own. The folder is spent with the act, as an export's is. */
+answer("studio:drafts-save", async (e, folder) => !chosen.took("csv", folder, true)
+  ? unchosen("studio:drafts-save", folder) : guard(async () => {
+  return thread.call("saveDrafts", projectsRoot(), String(folder || ""), withHere(listOpts()));
 }));
 
 /* THE AUDIT PACK. One read and one write, and the write is the folder that leaves the building:
@@ -9251,7 +9067,6 @@ app.on("will-quit", () => {
   try { holdLetGo(); } catch {}
   try { if (studioTray && typeof studioTray.destroy === "function") studioTray.destroy(); } catch {}
   closeUseWatchers();
-  if (leadStoreMade) leadStoreMade.stop();
   return endRelay();
 });
 app.on("window-all-closed", () => { app.quit(); });
@@ -9259,8 +9074,6 @@ app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) creat
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    /* The person's store, for tests/lead-store.mjs. */
-    leadStoreLook, leadStoreShown, leadStoreOf,
     RESET_KEEP_NAMES,
     sweepWork,
     WORK_NAME,

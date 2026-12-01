@@ -34,7 +34,8 @@
  *
  * THE PLANT (tests/plant-copy.mjs): the line marked plant:rail-left in ui/index.html, the work area's two columns at
  * every width, is put back in a scratch copy to the one column it was below 1100, and the copy's run must print FAIL rl2;
- * the line marked plant:teams-wrap, the Teams table's cells at 8px a side, is taken out, and it must print FAIL rl7.
+ * RETIRED 2026-12-01: "the line marked plant:teams-wrap, the Teams table's cells at 8px a side, is taken out, and it must print FAIL rl7".
+ * That table was the Team page's summary panel, gone with the one page shape, so the rule it planted styles nothing drawn.
  * RAIL_LEFT_HTML=<a copy of ui/index.html> runs the checks on another sheet, without the plant.
  * What it cannot see: a screen nobody listed here (the rail's own painter, paintRail, names them), a dialog's own
  * column (the press cover is a dialog, not a side panel), and whether the panel is pleasant at 900: that is the
@@ -65,8 +66,9 @@ const SHOTS = shotsAt > 0 ? path.resolve(process.argv[shotsAt + 1] || "") : "";
 const WIDTHS = [MIN_W, 1000, 1099, 1100, 1280];
 /* Studio's shortest window, where a panel is most likely to run out of room downwards. */
 const HEIGHT = MIN_H;
-/* Six checks at each width, rl8 and rl9, two plants and the copy's put-back, and rl5 itself. */
-const EXPECTED = 6 * 5 + 2 + 3 + 1;
+/* Six checks at each width, rl8 and rl9, one plant and the copy's put-back, and rl5 itself (was two plants, 6 * 5 + 2 + 3 + 1, before
+   teams-wrap retired with the summary panel's table). */
+const EXPECTED = 6 * 5 + 2 + 2 + 1;
 
 const CHROME_PATHS = [
   process.env.ETIUDA_CHROME,
@@ -100,7 +102,9 @@ const SCREENS = [
   { key: "overview", go: `document.querySelector('#rail [data-act="home"][data-v="overview"]').click()`,
     ready: `/Overview/.test((document.querySelector("#main h1") || {}).textContent || "")`, panel: "#rail", content: "#main" },
   { key: "teams", go: `document.querySelector('#rail [data-act="home"][data-v="team"]').click()`,
-    ready: `!!document.querySelector('#rail a[data-act="home"][data-v="team"][aria-current="page"]') && /Team/.test((document.querySelector("#main h1") || {}).textContent || "") && !!document.querySelector("#main .teams-screen table")`,
+    ready: `!!document.querySelector('#rail a[data-act="home"][data-v="team"][aria-current="page"]') && /Team/.test((document.querySelector("#main h1") || {}).textContent || "") && !!document.querySelector("#main .team-receives")`,
+    /* MOVED 2026-12-01 (one page shape): ready read the summary panel's table, "#main .teams-screen table", which is gone; the team's page now
+       stands once What the team receives is drawn. */
     panel: "#rail", content: "#main" },
   { key: "library", go: `document.querySelector('#rail [data-act="home"][data-v="library"]').click()`,
     ready: `/Library/.test((document.querySelector("#main h1") || {}).textContent || "")`, panel: "#rail", content: "#main" },
@@ -251,18 +255,16 @@ async function main() {
   check(!!teamsAt && teamsAt.receives.length === 1 && teamsAt.receives[0] === "Harbour lamps"
     && teamsAt.openBtns.length === 1 && teamsAt.openBtns[0] === "Open",
     "rl9 on Team What the team receives names the team's catalog, from the Library where the team's entry has no name", teamsAt);
-  /* THE PLANTS, in a scratch copy: the work area's one column put back below 1100 turns rl2 red (the rail above the page),
-     and the Teams table's 8px cells taken out turn rl7 red (the table past its pane at 900). */
+  /* THE PLANT, in a scratch copy: the work area's one column put back below 1100 turns rl2 red (the rail above the page). The second,
+     the Teams table's 8px cells taken out turning rl7 red, retired with that table (see the head). */
   const alone = !!(process.env.RAIL_LEFT_ONLY || process.env.RAIL_LEFT_HTML);
   if (!alone) {
     copyPlants({
       root: ROOT, self: SELF, label: "rail-left", onlyVar: "RAIL_LEFT_ONLY", check, skip, timeout: 240000,
-      plants: [{ mark: "rail-left", leg: "rl2", rel: "ui/index.html", line: ".va .work{grid-template-columns:1fr}" },
-        /* the Teams table's cells back at 14px a side: its seven columns run past the pane at 900 */
-        { mark: "teams-wrap", leg: "rl7", rel: "ui/index.html", line: "" }],
+      plants: [{ mark: "rail-left", leg: "rl2", rel: "ui/index.html", line: ".va .work{grid-template-columns:1fr}" }],
     });
   }
-  const want = alone ? EXPECTED - 3 : EXPECTED;
+  const want = alone ? EXPECTED - 2 : EXPECTED;
   check(checks + skipped + 1 === want, "rl5 every leg ran: " + (checks + skipped + 1) + " of " + want);
   process.stdout.write("#counts checks=" + checks + " skipped=" + skipped + " failed=" + fails + " expected=" + want + "\n");
   process.stdout.write(fails ? "rail-left: " + fails + " of " + checks + " FAILED\n" : "rail-left: all " + checks + " checks hold\n");

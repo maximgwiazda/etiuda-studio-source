@@ -42,6 +42,9 @@
  *   cf5  a dialog cancelled writes nothing and says nothing
  *   cf6  editions are ordered as the engine orders them (letters by length, then alphabetically): a day's 27th publish, "...aa", is newer than "...z"
  *   cf7  the line after an export names what was written: the edition it stands on and its rev, whether edits ride on it, or that it was never published
+ *   dsv1 the door's way out, saveDrafts: one folder holds every catalog, each in a folder of its own as a catalog file and its sheets, each file
+ *        opening again through Open a catalog file's road as the same catalog with its draft's cards, published or not; a folder already
+ *        under a catalog's name is never written into
  *   cf8  the dialog's title says, in one line, that the file holds edits the team has not received, and only where it does
  *
  * PROVED BY MAKING IT FAIL. Each check is planted red first: the planted source is written over the file, a child runs
@@ -73,7 +76,7 @@ let tree = null;
 const ONLY = process.env.OBJECT_MENUS_ONLY || "";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const IDS = ["om1", "om2", "om3", "om4", "om5", "om6", "om7", "om8", "om9", "om10", "om11", "om12",
-  "rn1", "rn2", "rn3", "rn4", "rn5", "rn6", "rn7", "rn8", "cf1", "cf2", "cf3", "cf4", "cf5", "cf6", "cf7", "cf8"];
+  "rn1", "rn2", "rn3", "rn4", "rn5", "rn6", "rn7", "rn8", "cf1", "cf2", "cf3", "cf4", "cf5", "cf6", "cf7", "cf8", "dsv1"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function no(id, why) { console.error(id + " " + why); return false; }
 
@@ -662,6 +665,44 @@ const CHECKS = {
     if (w.P.S.sent !== to || w.P.S.err) return no("cf2", "the screen holds sent=" + w.P.S.sent + " err=" + JSON.stringify(w.P.S.err));
     return true;
   },
+  /* THE DOOR'S WAY OUT IN ONE CHOICE (Claude alpha's test of 2026-12-01: after one press and one folder chosen once, the folder holds, for
+     every catalog, something that opens again as that catalog with the draft's content, published or not): saveDrafts writes each catalog
+     of the Library into a folder of its own, a catalog file and its sheets; each file comes back in through Open a catalog file's own
+     road (upgradeLand) as the same catalog, its id kept and its draft's cards whole, the published one with the edit made since; a folder
+     already standing under a catalog's name is never written into. */
+  async dsv1() {
+    const w = await world("dsv1");
+    await published(w);
+    await Studio.addCard(w.lamps.dir, w.shelf, "Dock whistle", "The whistle on the dock sounds at noon.");
+    const listed = (await Studio.listProjects(w.root)).projects;
+    const stemOf = (p) => String(p.fileName || "").replace(/\.ec$/i, "");
+    const lamps = listed.find((p) => p.dir === w.lamps.dir), ropes = listed.find((p) => p.dir === w.ropes.dir);
+    if (!lamps || !ropes || !stemOf(lamps)) return no("dsv1", "the Library lists " + JSON.stringify(listed.map((p) => [p.dir, p.fileName])));
+    const into = path.join(w.base, "drafts out");
+    /* A folder already there under the first catalog's name, holding a file of the person's own. */
+    fs.mkdirSync(path.join(into, stemOf(lamps)), { recursive: true });
+    fs.writeFileSync(path.join(into, stemOf(lamps), "mine.txt"), "kept");
+    const r = await Studio.saveDrafts(w.root, into, {});
+    if (!r || r.saved !== 2 || r.failed !== 0) return no("dsv1", "saved " + JSON.stringify(r));
+    if (JSON.stringify(fs.readdirSync(path.join(into, stemOf(lamps)))) !== JSON.stringify(["mine.txt"])) return no("dsv1", "the folder standing there was written into");
+    const back = path.join(w.base, "opened again");
+    fs.mkdirSync(back, { recursive: true });
+    for (const [p, dir] of [[lamps, w.lamps.dir], [ropes, w.ropes.dir]]) {
+      const draft = JSON.parse(fs.readFileSync(path.join(dir, DRAFT_FILE), "utf8"));
+      /* Its folder is the one whose catalog file carries its id. */
+      const idOf = (n) => { try { return JSON.parse(fs.readFileSync(path.join(into, n, n + ".ec"), "utf8")).id; } catch { return null; } };
+      const folder = r.folders.find((n) => idOf(n) === draft.id);
+      if (!folder) return no("dsv1", "no catalog file for " + p.name + ": " + JSON.stringify(r.folders));
+      if (!fs.readdirSync(path.join(into, folder)).some((n) => /\.csv$/.test(n))) return no("dsv1", "no sheet beside " + folder);
+      const opened = await Studio.upgradeLand(back, path.join(into, folder, folder + ".ec"), folder + " again");
+      const again = JSON.parse(fs.readFileSync(path.join(opened.dir, DRAFT_FILE), "utf8"));
+      const titles = (d) => JSON.stringify((d.cards || []).map((c) => c.title).sort((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+      if (again.id !== draft.id || titles(again) !== titles(draft)) return no("dsv1", p.name + " opened again as " + again.id + " with " + titles(again) + ", the draft " + draft.id + " " + titles(draft));
+    }
+    const lampsAgain = fs.readdirSync(back).map((n) => path.join(back, n, DRAFT_FILE)).filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f, "utf8"));
+    if (!lampsAgain.some((t) => t.indexOf("Dock whistle") >= 0)) return no("dsv1", "the published catalog came back without the edit made since its edition");
+    return true;
+  },
   async cf3() {
     const w = await world("cf3");
     await published(w);
@@ -828,6 +869,8 @@ const PLANTS = [
   ["cf5", "ui/app.js", "if (!to || to.error || !to.file) { if (to && to.error)", "if (!to || to.error) { if (to && to.error)"],
   ["cf6", "src/publish.mjs", ".sort((x, y) => (older(x, y) ? -1 : older(y, x) ? 1 : x < y ? -1 : x > y ? 1 : 0)); /* plant:cf-order */", ".sort(); /* plant:cf-order */"],
   ["cf7", "ui/app.js", "const at = r.base || (last ? { edition: String(last.edition || \"\"), rev: last.rev } : null); /* plant:cf-toast */", "const at = null; /* plant:cf-toast */"],
+  ["dsv1", "src/studio.mjs", "      await exportCatalogFile(p.dir, path.join(out, name + \".ec\"), o); /* plant:sd-draft */", "      /* plant:sd-draft */"],
+  ["dsv1", "src/studio.mjs", "for (let n = 2; used.has(name.toLowerCase()) || fs.existsSync(path.join(at, name)); n++) name = stem + \" \" + n; /* plant:sd-unique */", "/* plant:sd-unique */"],
   ["cf8", "ui/app.js", "const unreceived = !last || edited; /* plant:cf-title */", "const unreceived = false; /* plant:cf-title */"],
 ];
 

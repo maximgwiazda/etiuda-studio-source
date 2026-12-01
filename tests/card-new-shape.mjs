@@ -416,7 +416,8 @@ async function main() {
   const rowLabel = (html) => (/<span class="k">([^<]*)<\/span><div class="row2">/.exec(html) || [])[1] || null;
   check(/aria-label="Odpowiedzi"/.test(p0) && rowLabel(p0) === "Odpowiedzi" && />Jedna odpowiedź</.test(p0) && />Warianty</.test(p0) && />Kroki</.test(p0)
         && label(p1) === "Pierwszy krok" && label(p2) === "Pierwszy wariant"
-        && /Wysyłane po kolei/.test(p1) && /Agent wybiera/.test(p2) && /Pusta linijka podzieliłaby/.test(p2)
+        // MOVED (wording): && /Wysyłane po kolei/.test(p1) && /Agent wybiera/.test(p2) && /Pusta linijka podzieliłaby/.test(p2)
+        && /Wysyłane po kolei/.test(p1) && /Agent wybiera/.test(p2) && /Pusta linia podzieliłaby/.test(p2)
         && ![p0, p1, p2].some((x) => english.test(x)),
     "ns10 a Polish Studio's cover says the row's label, the shape, the first reply's name, the shape's line and the blank-line"
     + " note in Polish: " + JSON.stringify([rowLabel(p0), label(p1), label(p2)]));

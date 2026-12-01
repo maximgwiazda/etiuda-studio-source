@@ -41,7 +41,7 @@ import { refuse } from "./refusal.mjs";
 const HELD = new WeakSet();
 const hold = t => { HELD.add(t); return t; };
 const isHeld = t => !!t && typeof t === "object" && HELD.has(t);
-const NOT_HELD = "this team was not taken through heldTeam or made here, so its roster is not known to be the lead's";
+const NOT_HELD = "this team was not taken through heldTeam or made here, so its roster is not known to be the team leader's";
 
 /** Where a folder's team file sits. */
 function teamPath(folder) {
@@ -217,8 +217,8 @@ async function heldTeam(folder, o) {
   if (!key) throw new Error("no signing key file at " + path.resolve(String(opts.key || "")));
   const read = await readTeam(folder), t = read.team;
   let reason = !t ? "there is no team file here that the engine reads whole"
-    : !t.lead || t.lead.keyId !== key.keyId || t.lead.public !== key.public ? "this team names another lead key than this Studio's"
-    : !read.valid ? "this team's signature does not verify under its lead key, so it changed after it was signed" : "";
+    : !t.lead || t.lead.keyId !== key.keyId || t.lead.public !== key.public ? "this team names another team leader's key than this Studio's"
+    : !read.valid ? "this team's signature does not verify under its team leader's key, so it changed after it was signed" : "";
   const rev = reason ? 0 : revOf(t), floor = reason ? null : revFloor(opts.key, t.id, t.lead.public);
   const older = !!floor && rev !== null && (t.epoch < floor.epoch || (floor.epoch === t.epoch && rev < floor.rev)); /* plant:tr2f */
   if (!reason && rev === null) reason = "this team file's rev is not a whole number from 0, so nothing in it is used";
@@ -307,7 +307,7 @@ function withCatalog(team, catalog, entry, adopted) {
   if (out.catalogs.indexOf(id) < 0) out.catalogs.push(id);
   if (ringDoc(out.ring) && entry) {
     if (String(entry.catalog) !== id || !entry.keyId || !entry.public)
-      throw new Error("the ring entry must be the lead's own for catalog " + id + "; nothing changed");
+      throw new Error("the ring entry must be the team leader's own for catalog " + id + "; nothing changed");
     const same = out.ring.keys.filter((k) => k && String(k.catalog) === id && k.keyId === entry.keyId);
     if (same.some((k) => k.public !== entry.public))
       throw new Error("the team's ring already holds key " + entry.keyId + " for catalog " + id + " under another public key; nothing changed");
@@ -588,7 +588,7 @@ function recoveryAad(team) {
  *  Studio's signing key (sign.mjs wrapKey). The passphrase is not kept. */
 function withRecovery(team, teamKey, passphrase) {
   if (!Buffer.isBuffer(teamKey) || teamKey.length !== 32) throw new Error("a team key is 32 bytes");
-  if (!String(passphrase == null ? "" : passphrase)) throw new Error("the recovery copy needs the lead's passphrase");
+  if (!String(passphrase == null ? "" : passphrase)) throw new Error("the recovery copy needs the team leader's passphrase");
   const out = JSON.parse(JSON.stringify(team)), salt = crypto.randomBytes(16), iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv(CIPHER, wrapKey(passphrase, salt), iv);
   c.setAAD(recoveryAad(out));
@@ -623,7 +623,7 @@ async function writeTeam(folder, team, o) {
   const read = readKeyFile(opts.key);
   if (!read) throw new Error("no signing key file at " + path.resolve(String(opts.key || "")));
   if (!team || !team.lead || read.keyId !== team.lead.keyId || read.public !== team.lead.public)
-    throw new Error("the team file is the lead's, and this key is not the one it names; nothing was written");
+    throw new Error("the team file is the team leader's, and this key is not the one it names; nothing was written");
   if (!isHeld(team)) throw new Error(NOT_HELD + "; nothing was written");
   /* THE FLOOR HOLDS FOR EVERY TEAM HANDED IN, WHEREVER IT CAME FROM (board 929): heldTeam guards the share's file, but a team
      this Studio kept and put back where the share's file has gone never passed it, and was signed again at its older epoch

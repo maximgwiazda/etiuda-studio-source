@@ -96,10 +96,6 @@
  *      account's picture at its provider's one host each: Google's at an address on lh3.googleusercontent.com of
  *      PICTURE_GOOGLE's shape with no header, Microsoft's at Graph's one photo address with the sign-in's token alone, its
  *      answer read to PICTURE_MAX and no further;
- *      and, since the person's store (src/lead-store.cjs; Claude alpha's yes, piece B1a), the account's own app-only folder at
- *      FOLDER_AT's three addresses alone (OneDrive's App Folder, Drive's appDataFolder and its upload address, the pinned
- *      store.cjs's), by GET, PUT, POST or PATCH with the folder's token and a content type alone, a body of at most
- *      FOLDER_SEND_MAX and an answer read to FOLDER_MAX, and the licence service's store/studio by its route's name as above;
  *      and every one of these calls goes through Chromium's request with a company proxy's sign-in listener (claim 15's
  *      module), and the relay's socket through the proxy Chromium names for its address, as a tunnel to that same address;
  *      and nothing else is reached. Held as claims 8 and 10
@@ -367,15 +363,7 @@ const WIRE_STATEMENTS = [
   'async function identityPicture(provider, given, plain) { const google = provider === "google" && PICTURE_GOOGLE.test(String(given)), microsoft = provider === "microsoft" && PICTURE_TOKEN.test(String(given)); if (!google && !microsoft) throw new Error(',
   'return bounded("the picture\'s service", "GET", google ? String(given) : plain === true ? PICTURE_GRAPH_PLAIN : PICTURE_GRAPH, google ? {} : { authorization: "Bearer " + String(given) }, null, 0, PICTURE_MAX);',
   'if (!taken || landed || sent || !identityAdmitted(url, true)) return null;',
-  /* the person's folder (src/lead-store.cjs): the account's own app-only folder at the three addresses the pinned store.cjs asks and
-     nowhere else, four methods, two headers, through the one bounded call with its cap */
-  'const FOLDER_AT = ["https://graph.microsoft.com/v1.0/me/drive/special/approot", "https://www.googleapis.com/drive/v3/files", "https://www.googleapis.com/upload/drive/v3/files"];',
-  'const FOLDER_MAX = 262144, FOLDER_SEND_MAX = 131072;',
-  'function folderAdmitted(url) { const u = String(url); if (/[\\s#\\\\]/.test(u) || u.indexOf("/..") >= 0 || /%2e/i.test(u)) return false; return FOLDER_AT.some((at) => u === at || [":/", "/", "?"].some((next) => u.indexOf(at + next) === 0)); }',
-  'async function folderRequest(method, url, headers, body) { if (!folderAdmitted(url) || ["GET", "PUT", "POST", "PATCH"].indexOf(String(method)) < 0 || (body && body.length > FOLDER_SEND_MAX)) throw new Error(',
-  'for (const k of ["authorization", "content-type"]) if (headers && typeof headers[k] === "string") h[k] = headers[k];',
-  'return bounded("the person\'s folder", String(method), String(url), h, body || null, 0, FOLDER_MAX);',
-  'module.exports = { relayRequest, relayConnect, licenceRequest, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, folderRequest, FOLDER_AT, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };',
+  'module.exports = { relayRequest, relayConnect, licenceRequest, licenceNote, customerAiRequest, identityAuthorize, identityRequest, identityListen, identityPicture, proxyAsking, LICENCE_ORIGIN, RELAY_ORIGIN, RELAY_TEST, NOTE_MAX, IDENTITY_HOSTS, PICTURE_MAX };',
 ];
 /* THE FOURTH EXCEPTION (claim 12), held the same way: the statements below each exactly once, and nothing left beside them
    that starts a program, asks the registry another read, or uses another verb. */
@@ -411,7 +399,7 @@ const WIRE_ELSEWHERE = [/child_process/, /\bnet\b\s*\./, /\bloadedNet\b/, /\bWeb
   /\bcreateRequire\b/, /\beval\s*\(/, /\bnew\s+Function\b/, /\bprocess\s*\.\s*(?:binding|dlopen)\b/, /\bexports\b/, /\bglobalThis\b/,
   /\bredirect\s*:/, /\bAI_(?:ROUTE|HEADERS|WAIT_MS|MAX_SEND|MAX_BYTES)\s*=/, /\baiAdmitted\b/,
   /\bIDENTITY_(?:HOSTS|MAX_SEND|MAX_BYTES)\s*=/, /\bLOOPBACK_WAIT_MS\s*=/, /\bidentityAdmitted\b/, /\bhttp\s*\./, /\bcreateServer\b/, /\.listen\s*\(/, /\bcap\s*&&/, /\bRELAY_(?:ORIGIN|SOCKET|TEST|TEST_SOCKET)\s*=/, /\bTESTING\s*=/, /\bLICENCE_(?:ORIGIN|AT|ROUTE)\s*=/, /\bbounded\s*\(/, /\btls\s*\./, /\bsetDefaultCACertificates\b/, /\bprocess\s*\.\s*env\b/, /(?<![.\w])(?:spawn|spawnSync|exec|execSync|execFile|fork)\s*\(/, /\bshell\s*:/,
-  /\bPICTURE_(?:GOOGLE|GRAPH|TOKEN|MAX)\s*=/, /\bauthorization\s*:/, /\bFOLDER_(?:AT|MAX|SEND_MAX)\b\s*=/, /\bfolderAdmitted\b/,
+  /\bPICTURE_(?:GOOGLE|GRAPH|TOKEN|MAX)\s*=/, /\bauthorization\s*:/,
   /\bproxyNet\b/, /\bloadedSession\b/, /\basker\b/, /\bwireFetch\b/, /\brelaySocket\b/, /\bproxySession\b/, /\bresolveProxy\b/, /\bfetchThrough\b/, /\bproxiedConnect\b/, /\.tunnel\b/];
 /* THE SIXTH EXCEPTION (claim 15), to claim 7: the pinned engine's proxy module, read with its comments taken out (jsWithoutComments),
    since its own sentences name Electron's fetch it rebuilds. Each statement exactly once; the rest reaches nothing. */

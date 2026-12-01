@@ -53,9 +53,6 @@
  *                                                          which relay team is the person's store, and with replace ends the older (A
  *                                                          PERSON'S STORE, below)
  *   store/end         {desk, rt, t, sig}                   a signed-in desk ends its person's store everywhere; answered alike
- *   store/studio      {lead, desk, rt, store, t, sig[, company, replace]}  a seated team leader's Studio asks its person's store grant
- *                                                          for S (store) and a store certificate for its own key there (desk), signed by
- *                                                          its signing key (lead); refused "signin" where its person holds no lead seat
  * THE ONE ACT (part S2; each route's own comment says the rest): ask {kind, key, licence, lead, t, sig[, team]}, a signed-in person's press;
  * ask/status {kind, key, t, sig}; ask/refuse {ask, lead, t, sig} by a lead, or {kind, key, t, sig}, the asker taking it back; ask/pass {ask,
  * to, lead, t, sig}, the owner's; invite and invite/withdraw {address, lead, t, sig[, team]}; and person/admit {ask, lead, t, sig[, team]}
@@ -290,7 +287,6 @@ const LIMITS = Object.freeze({
   "person/erase": { ip: 20, lead: 10 },
   "store/grant": { ip: 600, lead: 20 },
   "store/end": { ip: 60, lead: 20 },
-  "store/studio": { ip: 600, lead: 20 },
   /* The one act (part S2): a desk looks at its ask every two minutes while it waits (the design's 1.1), so its status is wide. */
   "ask": { ip: 60, lead: 20 },
   "ask/status": { ip: 600, lead: 60 },
@@ -3681,52 +3677,6 @@ function makeService(o) {
         + "AND d.seen_at > ?2 - l.grace_days * ?3 ORDER BY d.seen_at DESC LIMIT 1").bind(b.desk, c.now, DAY).first(); /* plant:store-end-placed */
       if (held) await endStores(c.db, c.cfg, c.env, "person = ?1 AND rt = ?2", [held.person, b.rt], c.now); /* plant:store-end-person */
       return answer(200, { ok: true });
-    },
-
-    /* A TEAM LEADER'S STUDIO IN THEIR PERSON'S STORE: the store grant and a store certificate for the Studio's own key at the store
-       (desk), asked by the Studio's signing key (lead), which a sign-in bound to its person. Only while that person holds a lead seat,
-       proved and not lapsed, on a running licence: a leader removed, or a sign-in that seated no leader, is handed no certificate, so
-       its Studio opens no session at the store and reads nothing of what the store carries. The store row is judged as store/grant
-       judges it, so a store kept for another person, another S or the other kind is refused "store". */
-    async "store/studio"(c) {
-      const b = c.body;
-      if (!exactly(b, ["lead", "desk", "rt", "store", "t", "sig"], ["company", "replace"]) || !HEX64.test(String(b.lead)) || !HEX64.test(String(b.desk))
-          || b.desk === b.lead || !DOOR_RT_RE.test(String(b.rt)) || !HEX64.test(String(b.store)) || !isT(b.t) || !HEX128.test(String(b.sig))
-          || (b.company !== undefined && b.company !== true) || (b.replace !== undefined && b.replace !== true)) return malformed();
-      if (await overLimit(c.db, c.route, [["ip", c.ip]], c.now)) return slowDown();
-      if (!storeForms()) return unavailable();
-      const no = await signedOk(c.db, c.cfg, Q.storeStudioBytes({ lead: b.lead, desk: b.desk, rt: b.rt, store: b.store, t: b.t, company: b.company, replace: b.replace }), b.lead, b.sig, b.t, c.now); /* plant:store-studio-signed */
-      if (no) return no;
-      if (await keyOver(c, b.lead)) return slowDown();
-      const bound = await c.db.prepare("SELECT person FROM bindings WHERE lead = ?1").bind(b.lead).first();
-      const seat = bound && bound.person ? await c.db.prepare("SELECT s.proved_at AS proved_at, p.code AS code FROM seats s JOIN persons p ON p.person = s.person "
-        + "WHERE s.kind = 'lead' AND s.person = ?1").bind(bound.person).first() : null;
-      let seated = false;
-      seated = !!seat && !lapsed(seat.proved_at, c.now) && !(await seatLapsed(c.db, b.lead, c.now)); /* plant:store-studio-seat */
-      if (!seated) return signinAgainStore();
-      const row = await leadLicence(c.db, bound.person, c.now);
-      const trial = !!row && row.trial_ends !== null && row.trial_ends !== undefined;
-      if (!row || row.refunded || !(trial ? row.trial_ends > c.now : row.paid_until > c.now)) return signinAgainStore();
-      const held = { person: bound.person, code: seat.code };
-      const licence = b.company === true ? row.id : null;
-      const sameOwner = "EXISTS (SELECT 1 FROM stores s WHERE s.rt = ?1 AND s.person = ?2 AND s.lead = ?3 AND s.ended_at = 0 AND s.licence IS ?4)";
-      const res = await c.db.batch([
-        c.db.prepare("INSERT INTO stores (rt, person, code, lead, licence, made_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (rt) DO NOTHING")
-          .bind(b.rt, held.person, held.code, b.store, licence, c.now),
-        c.db.prepare("SELECT person, lead, ended_at, licence FROM stores WHERE rt = ?1").bind(b.rt),
-      ].concat(b.replace === true ? [c.db.prepare("UPDATE stores SET ended_at = ?5 WHERE ended_at = 0 AND person = ?2 AND rt <> ?1 AND "
-        + sameOwner + " RETURNING rt, code").bind(b.rt, held.person, b.store, licence, c.now)] : []));
-      const kept = res[1].results[0] || null;
-      if (!kept || kept.person !== held.person || kept.lead !== b.store || kept.ended_at > 0 || kept.licence !== licence) return answer(403, { ok: false, reason: "store" }); /* plant:store-studio-owner */
-      if (b.replace === true) await postEnded(c.db, c.cfg, c.env, res[2].results, c.now);
-      const until = Math.min(trial ? row.trial_ends : row.paid_until, c.now + grantMax, c.cfg.delegation.until);
-      const grant = { kind: "etiuda-store-grant", format: 1, lead: b.store, code: held.code, issued: c.now, until, paid: !trial, via: c.cfg.delegation,
-        sig: { alg: GRANT_SIG_ALG, keyId: c.cfg.delegation.key.id, value: "" } };
-      grant.sig.value = await signHex(c.cfg, rules.grantBytes(grant));
-      const why = rules.grantWhy(grant, b.store, c.now, roots);
-      if (why !== null) throw new Error("a store grant the relay would refuse: " + why);
-      const store = await storeCertFor(c.cfg, b.desk, held.code, c.now); /* plant:store-studio-cert */
-      return answer(200, { ok: true, grant, store });
     },
 
     /* A SIGNED-IN PERSON ASKS A LEAD (the one act; Max, 2026-11-16 22:15, to Claude alpha's point he quoted back: "A newcomer presses once to ask,

@@ -694,8 +694,10 @@ async function main(argv) {
     const a = t.indexOf("Asking to join"), m = t.indexOf("Members"), ola = t.indexOf("Ola asked"), ewa = t.indexOf("Ewa's desk");
     return facts("ti20", { order: a >= 0 && ola > a && m > ola && ewa > m,
       labels: /Ola asked 2026-10-04 09:20 Desk, by invitation/.test(t) && /Ada asked 2026-10-04 09:20 Desk, by request in the folder/.test(t)
-        && /e5c8 0a17 b2e4 d856 admitted Desk, by invitation/.test(t) && /7d03 55e1 c95b 7f13 admitted Desk, joined automatically/.test(t)
-        && /1d03 55e1 c95b 7f13 admitted Desk, by request in the folder/.test(t) });
+        /* MOVED 2026-12-01 (no Key column): each member's label was read after its key's print ("e5c8 0a17 b2e4 d856 admitted Desk, by
+           invitation", "7d03 ... joined automatically", "1d03 ... by request in the folder"); now after the name, and no print is drawn. */
+        && /Ewa's desk admitted Desk, by invitation/.test(t) && /admitted Desk, joined automatically/.test(t)
+        && /admitted Desk, by request in the folder/.test(t) && !/e5c8 0a17|7d03 55e1|1d03 55e1/.test(t) });
   });
   await leg("ti21 a request whose invitation checks out offers no press, no Admit, no code field and no Open, only that its"
     + " invitation checks out and, with the signing key shut, that it joins by itself once the key opens; one whose"
@@ -719,7 +721,8 @@ async function main(argv) {
     answer = page();
     await Pg.desksLoad();
     const h = mainHtml(), t = text(h);
-    return facts("ti22", { member: /Ewa's desk e5c8 0a17 b2e4 d856 admitted Desk, by invitation/.test(t)
+    /* MOVED 2026-12-01 (no Key column): was "Ewa's desk e5c8 0a17 b2e4 d856 admitted Desk, by invitation". */
+    return facts("ti22", { member: /Ewa's desk admitted Desk, by invitation/.test(t)
         && h.indexOf('data-act="member-remove" data-id="k-e5c80a17b2e4d856"') > 0,
       noAct: !Object.prototype.hasOwnProperty.call(Pg.ACTS, "invite-admit") });
   });
