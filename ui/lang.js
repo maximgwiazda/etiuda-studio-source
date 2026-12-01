@@ -3624,12 +3624,12 @@
       "Organizacja nie przypisała temu kontu roli Etiudy, więc nie może się ono tu zalogować. Rolę może przypisać dział IT organizacji.",
     /* Studio's door (S-3, words-desk-and-studio-door-2026-11-17.md): the way out and placeholders for unworded states. */
     "Save the drafts as files…": "Zapisz szkice jako pliki…",
-    "Each project's current draft can still be saved in a folder of your choice, as a catalog file and its cards as a CSV file. Published editions are already files in each project's archive on this computer.":
-      "Bieżącą wersję roboczą każdego projektu można jeszcze zapisać w wybranym folderze jako plik katalogu, a jej karty jako plik CSV. Opublikowane wydania są już plikami w archiwum każdego projektu na tym komputerze.",
+    "Each catalog's draft can still be saved in a folder of your choice, as a catalog file, with its cards as a CSV file. Published editions are already files in each catalog's archive on this computer.":
+      "Szkic każdego katalogu można jeszcze zapisać w wybranym folderze jako plik katalogu, a jego karty jako plik CSV. Opublikowane wydania są już plikami w archiwum każdego katalogu na tym komputerze.",
     "This account manages the licence but has no seat on it.": "To konto zarządza licencją, ale nie ma w niej miejsca.",
-    /* Placeholders for Studio door states without copywriter sentences (placeholder: Claudette). */
-    "The trial ended, and no project opens until a licence is bought.":
-      "Okres próbny się skończył i żaden projekt się nie otworzy do czasu zakupu licencji.",
+    /* The copywriter's lines for the first-hour finding 17: the door says catalog, never project. */
+    "The trial has ended; catalogs open again once a licence is bought.":
+      "Okres próbny się skończył; katalogi otworzą się znowu po zakupie licencji.",
     /* the copywriter's words (the refused licence file, 2026-11-22) */
     "The licence file {FILE} was refused: {WHY}.": "Plik licencji {FILE} został odrzucony: {WHY}.",
     "The licence file was refused: {WHY}.": "Plik licencji został odrzucony: {WHY}.",
@@ -3639,8 +3639,8 @@
     "Nothing on this computer can mend this: it needs a newer version of Studio. If none is to hand, write to contact@etiuda.dev.": "Na tym komputerze nie da się tego naprawić: potrzebna jest nowsza wersja Studia. Jeśli jej nie ma, wystarczy napisać na kontakt@etiuda.dev.",
     "Check now asks for a licence this version reads. If none comes, write to contact@etiuda.dev.": "Sprawdź teraz prosi o licencję, którą ta wersja czyta. Jeśli żadna nie przyjdzie, wystarczy napisać na kontakt@etiuda.dev.",
     "Check now asks for a fresh licence, and so does signing in again. If the new one is refused too, write to contact@etiuda.dev with this message.": "Sprawdź teraz prosi o nową licencję, podobnie jak ponowne zalogowanie. Jeśli i nowa zostanie odrzucona, wystarczy napisać na kontakt@etiuda.dev, podając ten komunikat.",
-    "This account holds no licence on this computer. No project opens until a licence is held.":
-      "To konto nie ma licencji na tym komputerze. Żaden projekt się nie otworzy, dopóki nie ma licencji.",
+    "This account holds no licence on this computer, so no catalog opens yet.":
+      "To konto nie ma licencji na tym komputerze, więc żaden katalog się jeszcze nie otworzy.",
     "The licence for this account has ended, so catalogs do not open now. Check now asks the licence service again.": "Licencja tego konta wygasła, więc katalogi się teraz nie otwierają. Przycisk Sprawdź teraz ponownie pyta usługę licencji.",
     "Signing in gives this account its Studio seat, on any computer it signs in on, up to three.":
       "Logowanie daje temu kontu miejsce w Studiu, na każdym komputerze, na którym się zaloguje, najwyżej na trzech.",
@@ -3710,7 +3710,7 @@
     "Sign in": "Zaloguj się",
     "Account": "Konto",
     "Who is signed in to this Studio, and the seat it holds.": "Kto jest zalogowany w tym Studiu i jakie miejsce zajmuje.",
-    "Signed in with {PROVIDER}": "Zalogowano przez {PROVIDER}",
+    "Signed in with {PROVIDER}": "Zalogowano kontem {PROVIDER}",
     "service not reached just now": "usługa chwilowo nieosiągalna",
     "Use another account": "Użyj innego konta",
     "Sign out": "Wyloguj się",
@@ -3791,13 +3791,13 @@
     "Etiuda Studio's own fourteen days, until {STUDIO_END}. Etiuda on this account runs on them too: its own fourteen days ended on {DESK_END}.":
       "Własne czternaście dni Etiudy Studio, do {STUDIO_END}. Etiuda na tym koncie też z nich korzysta: jej własne czternaście dni skończyły się {DESK_END}.",
     "Trial ended": "Okres próbny skończony",
-    "Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda's on {DESK_END}. No project opens now; each project's draft can still be saved as a catalog file.":
-      "Okres próbny Etiudy Studio skończył się {STUDIO_END}, a Etiudy {DESK_END}. Żaden projekt się teraz nie otwiera; wersję roboczą każdego projektu można jeszcze zapisać jako plik katalogu.",
-    "Etiuda Studio's trial ended on {STUDIO_END}. No project opens now; each project's draft can still be saved as a catalog file.":
-      "Okres próbny Etiudy Studio skończył się {STUDIO_END}. Żaden projekt się teraz nie otwiera; wersję roboczą każdego projektu można jeszcze zapisać jako plik katalogu.",
-    /* Placeholder for trial-ended without an end date (placeholder: Claudette). */
-    "Etiuda Studio's trial ended. No project opens now; each project's draft can still be saved as a catalog file.":
-      "Okres próbny Etiudy Studio się skończył. Żaden projekt się teraz nie otwiera; wersję roboczą każdego projektu można jeszcze zapisać jako plik katalogu.",
+    "Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda's on {DESK_END}. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a catalog file.":
+      "Okres próbny Etiudy Studio skończył się {STUDIO_END}, a Etiudy {DESK_END}. Katalogi otworzą się znowu po zakupie licencji; do tego czasu szkic każdego katalogu można zapisać jako plik katalogu.",
+    "Etiuda Studio's trial ended on {STUDIO_END}. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a catalog file.":
+      "Okres próbny Etiudy Studio skończył się {STUDIO_END}. Katalogi otworzą się znowu po zakupie licencji; do tego czasu szkic każdego katalogu można zapisać jako plik katalogu.",
+    /* Trial-ended without an end date: the copywriter's line (finding 17). */
+    "Etiuda Studio's trial has ended. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a catalog file.":
+      "Okres próbny Etiudy Studio się skończył. Katalogi otworzą się znowu po zakupie licencji; do tego czasu szkic każdego katalogu można zapisać jako plik katalogu.",
     "Etiuda Studio, lead seat · owner": "Etiuda Studio, miejsce lidera · licencja należy do tego konta",
     /* Buy (board 1020): the copywriter's lines, 2026-11-22, in the
        office. */

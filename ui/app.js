@@ -10103,14 +10103,14 @@
     if (ds.state === "trial-over") {
       const endStr = ds.studioEnd ? signDay(ds.studioEnd) : "";
       line = endStr ? T("Etiuda Studio's trial ended on {STUDIO_END}. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a file.", { STUDIO_END: endStr })
-        : T("The trial ended, and no project opens until a licence is bought."); /* placeholder: Claudette */
+        : T("The trial has ended; catalogs open again once a licence is bought.");
     } else if (ds.state === "admin") {
       line = T("This account manages the licence but has no seat on it.") + " "
         + T("Catalogs open only for an account with a seat. The licence is managed from the Menu, under Settings, then Account.");
     } else if (ds.state === "stopped-other") {
       /* placeholder: Claudette */
       line = ds.unusable ? licenceRefusedWords(ds.unusable)
-        : ds.status === "none" ? T("This account holds no licence on this computer. No project opens until a licence is held.")
+        : ds.status === "none" ? T("This account holds no licence on this computer, so no catalog opens yet.")
         /* Reached only by a paid licence that ended ("paid-ended": a sign-in's or a check's answer, or a licence the root signed, past its
            paid date): the copywriter's line, which names no status. */
         : T("The licence for this account has ended, so catalogs do not open now. Check now asks the licence service again."); /* plant:door-paid-ended */
@@ -10153,7 +10153,7 @@
         + (S.acctCheckSaid ? '<p class="si-cap">' + esc(saidText(S.acctCheckSaid)) + "</p>" : "")
         + '<div class="si-door-out" style="margin-top:18px;padding-top:18px;border-top:1px solid var(--line)">'
         + '<button type="button" class="btn" data-act="door-save" data-door-save>' + esc(T("Save the drafts as files…")) + "</button>"
-        + '<p class="si-cap">' + esc(T("Each project's current draft can still be saved in a folder of your choice, as a catalog file and its cards as a CSV file. Published editions are already files in each project's archive on this computer.")) + "</p>"
+        + '<p class="si-cap">' + esc(T("Each catalog's draft can still be saved in a folder of your choice, as a catalog file, with its cards as a CSV file. Published editions are already files in each catalog's archive on this computer.")) + "</p>"
         + (S.sent ? '<p class="si-cap">' + esc(S.sent) + "</p>" : "")
         + (S.err ? '<p class="si-cap">' + esc(errText()) + "</p>" : "")
         + "</div>";
@@ -10351,15 +10351,15 @@
     } else if (ds.state === "trial-over") {
       seatVal = T("Trial ended");
       seatLine = dkEnd && stEnd
-        ? T("Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda's on {DESK_END}. No project opens now; each project's draft can still be saved as a catalog file.", { STUDIO_END: stEnd, DESK_END: dkEnd })
+        ? T("Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda's on {DESK_END}. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a catalog file.", { STUDIO_END: stEnd, DESK_END: dkEnd })
         : stEnd
-          ? T("Etiuda Studio's trial ended on {STUDIO_END}. No project opens now; each project's draft can still be saved as a catalog file.", { STUDIO_END: stEnd })
-          : T("Etiuda Studio's trial ended. No project opens now; each project's draft can still be saved as a catalog file."); /* placeholder: Claudette */
+          ? T("Etiuda Studio's trial ended on {STUDIO_END}. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a catalog file.", { STUDIO_END: stEnd })
+          : T("Etiuda Studio's trial has ended. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a catalog file.");
     } else if (ds.state === "stopped-other") {
       /* placeholder: Claudette */
       seatVal = T("No seat");
       seatLine = ds.unusable ? licenceRefusedWords(ds.unusable)
-        : ds.status === "none" ? T("This account holds no licence on this computer. No project opens until a licence is held.")
+        : ds.status === "none" ? T("This account holds no licence on this computer, so no catalog opens yet.")
         : T("The licence for this account has ended, so catalogs do not open now. Check now asks the licence service again.");
     } else {
       seatLine = n.signinCause === "own-licence"

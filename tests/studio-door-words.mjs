@@ -58,9 +58,14 @@ const WORDS = {
       "en": "Save the drafts as files…",
       "pl": "Zapisz szkice jako pliki…"
     },
+    /* Moved for "catalog, never project" on the door (the copywriter's lines for the first-hour finding 17). Was: "Each project's current
+       draft can still be saved in a folder of your choice, as a catalog file and its cards as a CSV file. Published editions are already
+       files in each project's archive on this computer." / "Bieżącą wersję roboczą każdego projektu można jeszcze zapisać w wybranym
+       folderze jako plik katalogu, a jej karty jako plik CSV. Opublikowane wydania są już plikami w archiwum każdego projektu na tym
+       komputerze." */
     "beside": {
-      "en": "Each project's current draft can still be saved in a folder of your choice, as a catalog file and its cards as a CSV file. Published editions are already files in each project's archive on this computer.",
-      "pl": "Bieżącą wersję roboczą każdego projektu można jeszcze zapisać w wybranym folderze jako plik katalogu, a jej karty jako plik CSV. Opublikowane wydania są już plikami w archiwum każdego projektu na tym komputerze."
+      "en": "Each catalog's draft can still be saved in a folder of your choice, as a catalog file, with its cards as a CSV file. Published editions are already files in each catalog's archive on this computer.",
+      "pl": "Szkic każdego katalogu można jeszcze zapisać w wybranym folderze jako plik katalogu, a jego karty jako plik CSV. Opublikowane wydania są już plikami w archiwum każdego katalogu na tym komputerze."
     }
   },
   "s5": {
@@ -99,8 +104,10 @@ const WORDS = {
       "pl": "Okres próbny skończony"
     },
     "line": {
-      "en": "Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda's on {DESK_END}. No project opens now; each project's draft can still be saved as a catalog file.",
-      "pl": "Okres próbny Etiudy Studio skończył się {STUDIO_END}, a Etiudy {DESK_END}. Żaden projekt się teraz nie otwiera; wersję roboczą każdego projektu można jeszcze zapisać jako plik katalogu."
+      /* Moved with them (was: "... No project opens now; each project's draft can still be saved as a catalog file." / "... Żaden projekt
+         się teraz nie otwiera; wersję roboczą każdego projektu można jeszcze zapisać jako plik katalogu."). */
+      "en": "Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda's on {DESK_END}. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a catalog file.",
+      "pl": "Okres próbny Etiudy Studio skończył się {STUDIO_END}, a Etiudy {DESK_END}. Katalogi otworzą się znowu po zakupie licencji; do tego czasu szkic każdego katalogu można zapisać jako plik katalogu."
     }
   },
   "seat6a": {
@@ -109,8 +116,8 @@ const WORDS = {
       "pl": "Okres próbny skończony"
     },
     "line": {
-      "en": "Etiuda Studio's trial ended on {STUDIO_END}. No project opens now; each project's draft can still be saved as a catalog file.",
-      "pl": "Okres próbny Etiudy Studio skończył się {STUDIO_END}. Żaden projekt się teraz nie otwiera; wersję roboczą każdego projektu można jeszcze zapisać jako plik katalogu."
+      "en": "Etiuda Studio's trial ended on {STUDIO_END}. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a catalog file.",
+      "pl": "Okres próbny Etiudy Studio skończył się {STUDIO_END}. Katalogi otworzą się znowu po zakupie licencji; do tego czasu szkic każdego katalogu można zapisać jako plik katalogu."
     }
   }
 };
@@ -437,6 +444,48 @@ async function runSuite(source, langSource, ck) {
     const betaCurrent = !!beta && beta.cards.indexOf("card-b") >= 0;
     ck(!!actMatch && edition && alphaCurrent && betaCurrent,
       "dw10 way out writes the current cards of a project with an edition (edited since) as well as of one without: " + JSON.stringify({ edition, alphaCurrent, betaCurrent }));
+  });
+
+  /* CATALOG, NEVER PROJECT (the first-hour finding 17; the copywriter's lines at the foot of her sign-in screens' file): the door in every
+     state and Account's seat row say catalog, in English and Polish, with her words where a line had said project; and "Signed in with" is
+     "Zalogowano kontem" in Polish, the word the door's buttons use. */
+  await leg("dw13", async () => {
+    const LIC_TRIAL_ENDED_BARE = { licence: { status: "trial-ended", trial: null, unusable: null }, works: false, grant: null, by: "signin", provider: "microsoft", signIn: OFFERED };
+    const LIC_PAID_ENDED = { licence: { status: "paid-ended", trial: null, unusable: null }, works: false, grant: null, by: "signin", provider: "microsoft", signIn: OFFERED };
+    const STATES = [LIC_NONE, LIC_TRIAL_ENDED_6A, LIC_TRIAL_ENDED_BARE, LIC_ADMIN, LIC_STOPPED_OTHER, LIC_PAID_ENDED,
+      Object.assign({}, LIC_STOPPED_OTHER, { licence: { status: "none", trial: null, unusable: null } })];
+    const WANT = {
+      none: { en: "This account holds no licence on this computer, so no catalog opens yet.", pl: "To konto nie ma licencji na tym komputerze, więc żaden katalog się jeszcze nie otworzy." },
+      bare: { en: "The trial has ended; catalogs open again once a licence is bought.", pl: "Okres próbny się skończył; katalogi otworzą się znowu po zakupie licencji." },
+      seat: { en: "Etiuda Studio's trial has ended. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a catalog file.",
+        pl: "Okres próbny Etiudy Studio się skończył. Katalogi otworzą się znowu po zakupie licencji; do tego czasu szkic każdego katalogu można zapisać jako plik katalogu." },
+      via: { en: "Signed in with Microsoft", pl: "Zalogowano kontem Microsoft" },
+    };
+    const parts = {};
+    for (const lang of ["en", "pl"]) {
+      const said = [];
+      for (const lic of STATES) {
+        const p = pageFor(lic, { lang, source, host: { signinDoor: true } });
+        said.push(plain(p.main()));
+        p.P.S.screen = "settings"; p.P.S.sx = { sec: "account", q: "" };
+        const html = p.get("settingsPageHtml") ? p.get("settingsPageHtml")() : "";
+        said.push(plain((/<div class="sx-row" data-row="seat"[\s\S]*?<\/div><\/div>/.exec(html) || [""])[0]));
+      }
+      const all = said.join(" | ");
+      const lede = (lic) => plain((/<p class="lede">([\s\S]*?)<\/p>/.exec(pageFor(lic, { lang, source }).main()) || [])[1] || "");
+      const q = pageFor(LIC_TRIAL_ENDED_BARE, { lang, source });
+      q.P.S.screen = "settings"; q.P.S.sx = { sec: "account", q: "" };
+      const seat = plain((/<div class="sx-row" data-row="seat"[\s\S]*?<\/div><\/div>/.exec(q.get("settingsPageHtml")()) || [""])[0]);
+      parts[lang] = {
+        noProject: !/project|projekt/i.test(all),
+        none: lede(STATES[6]) === WANT.none[lang],
+        bare: lede(LIC_TRIAL_ENDED_BARE) === WANT.bare[lang],
+        seat: seat.indexOf(WANT.seat[lang]) >= 0,
+        via: plain(pageFor(LIC_TRIAL_ENDED_6A, { lang, source }).main()).indexOf(WANT.via[lang]) >= 0,
+      };
+    }
+    ck(["en", "pl"].every((l) => Object.values(parts[l]).every(Boolean)),
+      "dw13 the door in every state and Account's seat row say catalog, never project, in the copywriter's words; \"Signed in with\" is \"Zalogowano kontem\", EN and PL: " + JSON.stringify(parts));
   });
 
   /* THE NEWEST EDITION, WHERE THE LIST NAMES NONE (N14 follow-up): a project whose row carries no lastEdition (the open project stands in for the

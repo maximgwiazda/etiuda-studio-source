@@ -4478,7 +4478,8 @@ await leg("si89", async () => {
     /* Polish, whole. */
     const pl = await studio(held(12), { source, lang: "pl" });
     const pt = plainText(pl.sx());
-    out.polish = ["Zalogowano przez Microsoft", "Zarządzane przez organizację", "Organizacja Harbour Lamps decyduje, kto korzysta tu z Etiudy Studio i jakim kontem.",
+    /* "Zalogowano kontem Microsoft", the door buttons' word (was: "Zalogowano przez Microsoft"). */
+    out.polish = ["Zalogowano kontem Microsoft", "Zarządzane przez organizację", "Organizacja Harbour Lamps decyduje, kto korzysta tu z Etiudy Studio i jakim kontem.",
       "Logowanie", "Microsoft · konta służbowe organizacji Harbour Lamps", "Ustawione przez organizację", "Miejsce w licencji", "Bez miejsca w licencji",
       "To konto administruje licencją i nie pisze katalogów, więc nie zajmuje miejsca.", "Licencja", "Miejsca liderów", "zajęte: 9 z 12", "Miejsca dla stanowisk",
       "przydzielone ponad kupione: 12. Te osoby dostaną miejsce, gdy któreś się zwolni.", "Opłacona do", "Nowsze wersje do", "30 lis 2027", "Kto zajmuje miejsce",
