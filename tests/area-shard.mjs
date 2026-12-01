@@ -47,7 +47,7 @@ import { fileURLToPath } from "node:url";
 import { WINDOWS_VAR } from "./window-wall.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const EXPECTED = 10;
+const EXPECTED = 11;
 let checks = 0, failed = 0;
 function check(ok, line) { checks++; if (!ok) failed++; console.log((ok ? "  ok   " : "  FAIL ") + line); }
 

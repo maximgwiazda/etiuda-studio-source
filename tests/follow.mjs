@@ -63,13 +63,8 @@
  *           the host in capitals, the default port) and leaves the record byte for byte; the known relay is taken
  *   skr5    keepFollowing refuses a record naming such a relay and writes nothing, and a backup copy's is not restored
  *   skr6    an invitation naming such a relay is refused as one Studio cannot read, with no member key made and nothing written
- *   as4-8a  a legacy folder-followed record opens no channel, reads nothing under the folder, writes nothing anywhere (a genuine team
- *           file naming a relay in its mirror moves nothing, and an in-use file is refused), keeps its record and catalogs whole,
- *           and renders sentence 8a once in Settings
- *   as4-8b  a relay team whose signed file now names channel folder keeps its catalogs, renders sentence 8b once in Settings, and
- *           resumes following automatically when a later file names a known relay
- *   as4-6b  a legacy folder invitation, which the pinned reader no longer reads as a relay one, is refused with SAID.unread, and leftover invites/*.wrap.json files on the share are left
- *           untouched and unread
+ *   (as4-8a, as4-8b and as4-6b retired: each started from a folder-followed record, a team file naming the folder channel or a
+ *           folder invitation, which only a build older than the first public release can make)
  *   c6f17   a following Studio with no member certificate is refused at the relay's seat wall, spends nothing and reaches no lead;
  *           the follow state carries the ask (signin, renew or removed) and the row says it in English and Polish in place of the
  *           wait; holding one, the same run opens (the relay's design note C-6, review 47's finding 17)
@@ -144,37 +139,6 @@ async function edition(signer, teamId, epoch, teamKey, id, rev) {
   return JSON.stringify(Engine.sealRules().sealCatalog(teamKey, teamId, epoch, JSON.stringify(cat))) + "\n";
 }
 
-function makeFolderInvite(target, name, secret, now) {
-  const Ir = Engine.inviteRules();
-  const lead = target.lead || {};
-  const doc = {
-    team: String(target.team || ""), folder: String(target.folder || ""),
-    lead: { keyId: String(lead.keyId || ""), public: String(lead.public || ""), name: String(name || "") },
-    secret: String(secret || ""),
-  };
-  const blob = "etiuda-join:" + Buffer.from(JSON.stringify(doc), "utf8").toString("base64url");
-  const at = new Date(now == null ? Date.now() : now);
-  return {
-    blob, link: "", id: Ir.inviteIdOf(doc.secret),
-    name: doc.lead.name, made: at.toISOString(), expires: new Date(at.getTime() + 7 * 86400000).toISOString(),
-  };
-}
-
-/* The central Studio leading a sealed team in a shared folder, with a live invitation. */
-async function centralFolder(lab) {
-  const ud = path.join(lab, "central"), share = path.join(lab, "share");
-  fs.mkdirSync(share, { recursive: true });
-  const k = await studioKey(ud), tf = K.teamsFile(ud), vault = makeVault();
-  const teamId = "t-" + hex(8), teamKey = crypto.randomBytes(32);
-  K.keepTeamKey(tf, vault, teamId, 1, teamKey);
-  const team = newTeam({ id: teamId, catalogs: ["harbour-lamps"], lead: { keyId: k.open.keyId, public: k.open.public }, sealed: true, exportsSealed: true });
-  const written = (await writeTeam(share, team, { key: k.keyAt, passphrase: PASS })).team;
-  K.chooseSealed(tf, teamId, true, share, written);
-  const secret = newSecret();
-  const made = makeFolderInvite({ team: teamId, folder: share, lead: { keyId: k.open.keyId, public: k.open.public } }, "Central lead", secret, Date.now());
-  K.keepInvite(tf, vault, teamId, { id: made.id, secret, made: made.made, expires: made.expires, name: made.name });
-  return Object.assign(k, { ud, share, tf, vault, teamId, teamKey, made });
-}
 /* The office Studio: its own signing key, its teams file, its member key file. */
 async function office(lab) {
   const ud = path.join(lab, "office");
@@ -1282,177 +1246,8 @@ LEGS["skr6"] = async () => {
   } finally { try { await c.runner.stop(); } catch { /* already down */ } }
 };
 
-/* as4-8a: a record following through a folder (channel: "folder", made by an older Studio) reads nothing under its folder,
-   writes nothing anywhere (teams.json byte for byte, folder listing and times untouched), keeps its catalogs, and shows
-   sentence 8a once in English and Polish. */
-LEGS["as4-8a"] = async () => {
-  const lab = labDir("follow-as4-8a"), o = await office(lab);
-  const c = await centralFolder(lab);
-  const me = M.ensureMember(o.memberFile, o.vault, { signingPublic: o.open.public });
-  const teamKey = c.teamKey;
-  seedFolderFollowed(o.tf, o.vault, c.teamId, { channel: "folder", folder: c.share, member: me.id, leadName: "Central lead" },
-    { lead: { keyId: c.open.keyId, public: c.open.public }, chain: [], keys: { 1: teamKey.toString("hex") } });
-  K.markFollowing(o.tf, c.teamId, "following");
-  const mirror = M.followMirror(o.tf, c.teamId);
-  fs.mkdirSync(mirror, { recursive: true });
-  put(mirror, "harbour-lamps.ec", await edition(c.open, c.teamId, 1, teamKey, "harbour-lamps", 1));
-  /* The mirror also holds the lead's genuine team file naming a known relay: an older build would have moved this record onto the
-     relay at its next read; now nothing reads it. */
-  const held = (await heldTeam(c.share, { key: c.keyAt })).team;
-  await writeTeam(mirror, withChannel(held, { kind: "relay", rt: hex(16), url: Relay.RELAY_URL }, { format: 1, kind: "etiuda-ring", keys: [] }),
-    { key: c.keyAt, passphrase: PASS });
-  put(c.share, "extra.txt", "keep\n");
-  const tfBefore = shaOf(o.tf);
-  const shareBefore = treeOf(c.share);
-  const mirrorBefore = treeOf(mirror);
-  const mtimeBefore = fs.statSync(path.join(c.share, "extra.txt")).mtimeMs;
-  const underShare = path.resolve(c.share).toLowerCase();
-  const folderReads = [], writesAnywhere = [];
-  const tapped = ["readFileSync", "readdirSync", "openSync", "statSync", "lstatSync", "readFile", "readdir", "opendirSync",
-    "writeFileSync", "appendFileSync", "mkdirSync", "rmSync", "unlinkSync", "renameSync", "copyFileSync"];
-  const writeSet = new Set(["writeFileSync", "appendFileSync", "mkdirSync", "rmSync", "unlinkSync", "renameSync", "copyFileSync"]);
-  const kept = {};
-  for (const n of tapped) {
-    kept[n] = fs[n];
-    fs[n] = function (p, ...a) {
-      const resolved = path.resolve(String(p)).toLowerCase();
-      if (resolved === underShare || resolved.startsWith(underShare + path.sep)) {
-        if (!writeSet.has(n)) folderReads.push(n + ":" + p);
-      }
-      if (writeSet.has(n)) writesAnywhere.push(n + ":" + p);
-      return kept[n].call(this, p, ...a);
-    };
-  }
-  syncBuiltinESMExports();
-  let run = null, heeded = null, view = null, threw = "", inUseRefused = false;
-  try {
-    try { run = M.startFollow({ teamsFile: o.tf, vault: o.vault, memberFile: o.memberFile, signingPublic: o.open.public, useWorker: false, pollMs: 1e9 }); }
-    catch (e) { threw = String(e && e.message || e); }
-    const openedMe = M.openMember(o.memberFile, o.vault, { signingPublic: o.open.public });
-    heeded = M.heed(o.tf, o.vault, openedMe);
-    view = M.followView(o.tf, o.vault);
-    /* A take from a catalog the record brought asks for an in-use file; nothing is written for a record that is followed by nothing. */
-    try { M.writeInUse({ teamsFile: o.tf, vault: o.vault, memberFile: o.memberFile, signingPublic: o.open.public, catalog: { id: "harbour-lamps", rev: 1, sha256: "sha256:" + hex(32) } }); }
-    catch { inUseRefused = true; }
-  } finally {
-    for (const n of tapped) fs[n] = kept[n];
-    syncBuiltinESMExports();
-    if (run && typeof run.stop === "function") try { await run.stop(); } catch { /* already down */ }
-  }
-  const mtimeAfter = fs.statSync(path.join(c.share, "extra.txt")).mtimeMs;
-  const en8a = "Central lead's team works through a shared folder, which Etiuda Studio no longer follows: what this Studio has of it stays as it is, and a new invitation from the team's lead brings the team back.";
-  const pl8a = "Zespół osoby Central lead korzysta ze wspólnego folderu, którego Etiuda Studio już nie obsługuje: to, co to Studio ma z tego zespołu, zostaje bez zmian, a nowe zaproszenie od lidera zespołu przywróci zespół.";
-  const en = view ? paintFollow(view, "") : "";
-  const pl = view ? paintFollow(view, "pl") : "";
-  const unnamed = paintFollow(Object.assign({}, view || {}, { leadName: "" }), "");
-  const unnamedPl = paintFollow(Object.assign({}, view || {}, { leadName: "" }), "pl");
-  const enAnon = "Team works through a shared folder, which Etiuda Studio no longer follows: what this Studio has of it stays as it is, and a new invitation from the team's lead brings the team back.";
-  const plAnon = "Zespół korzysta ze wspólnego folderu, którego Etiuda Studio już nie obsługuje: to, co to Studio ma z tego zespołu, zostaje bez zmian, a nowe zaproszenie od lidera zespołu przywróci zespół.";
-  const saidOnce = timesIn(en, en8a) === 1 && timesIn(pl, pl8a) === 1
-    && timesIn(unnamed, enAnon) === 1 && timesIn(unnamedPl, plAnon) === 1
-    && en.indexOf("Waiting for the team's lead") < 0 && en.indexOf("Out of reach from here") < 0;
-  const untouched = run === null && !threw && inUseRefused && folderReads.length === 0 && writesAnywhere.length === 0
-    && shaOf(o.tf) === tfBefore && treeOf(c.share) === shareBefore && treeOf(mirror) === mirrorBefore && mtimeAfter === mtimeBefore;
-  const keptCatalogs = !!view && view.channel === "folder" && view.catalogs.length === 1 && view.catalogs[0].catalog === "harbour-lamps" && view.catalogs[0].rev === 1;
-  check(untouched && keptCatalogs && saidOnce && heeded === "following",
-    "as4-8a folder-followed record reads nothing under folder (" + folderReads.length + "), writes nothing (" + writesAnywhere.length
-    + "), keeps record and catalogs (" + keptCatalogs + "), refuses an in-use file (" + inUseRefused + "), and says sentence 8a once (" + saidOnce + ")"
-    + (threw ? ", start threw " + threw : ""));
-};
-
-/* as4-8b: a relay-followed team whose signed file now names a folder enters moved, keeps what it has, says sentence 8b once in
-   English and Polish, and follows again with nothing asked if a later file names a known relay. */
-LEGS["as4-8b"] = async () => {
-  const w = await followedOnRelay("follow-as4-8b");
-  const { c, o, f } = w;
-  try {
-    const held = (await heldTeam(c.mirror, { key: c.keyAt })).team;
-    const movedDoc = await leadWrites(w, held, { kind: "folder" }, path.join(w.lab, "side-8b-folder"), 0);
-    const viewMoved = M.followView(o.tf, o.vault);
-    const en8b = "Central lead's team now works through a shared folder, which Etiuda Studio does not follow: this Studio keeps what it has, and nothing new arrives until a new invitation from the team's lead.";
-    const pl8b = "Zespół osoby Central lead korzysta teraz ze wspólnego folderu, którego Etiuda Studio nie obsługuje: to Studio zachowuje to, co ma, i nic nowego nie dotrze do czasu nowego zaproszenia od lidera zespołu.";
-    const en = viewMoved ? paintFollow(viewMoved, "") : "";
-    const pl = viewMoved ? paintFollow(viewMoved, "pl") : "";
-    const oldWords = "The team moved to a shared folder";
-    const saidOnce = timesIn(en, en8b) === 1 && timesIn(pl, pl8b) === 1 && en.indexOf(oldWords) < 0;
-    const kept = !!viewMoved && viewMoved.state === "moved" && viewMoved.catalogs.length === 1 && viewMoved.catalogs[0].rev === 1;
-    const ring = held.ring || { format: 1, kind: "etiuda-ring", keys: [] };
-    const backTeam = (await writeTeam(c.mirror, withChannel(movedDoc.team, { kind: "relay", rt: c.rt, url: Relay.RELAY_URL }, ring), { key: c.keyAt, passphrase: PASS })).team;
-    put(c.mirror, "harbour-lamps.ec", await edition(c.open, c.teamId, 1, c.teamKey, "harbour-lamps", 2));
-    for (let i = 0; i < 3; i++) { await c.runner.sync(); await c.runner.idle(); await kicks(f, 2); }
-    const viewBack = M.followView(o.tf, o.vault);
-    const enBack = viewBack ? paintFollow(viewBack, "") : "";
-    const backOk = !!viewBack && viewBack.state === "following" && enBack.indexOf(en8b) < 0
-      && viewBack.catalogs.length === 1 && viewBack.catalogs[0].rev === 2 && !!backTeam;
-    check(kept && saidOnce && backOk,
-      "as4-8b relay team moved to folder keeps catalogs (" + kept + "), says 8b once (" + saidOnce + "), and resumes on known relay (" + backOk + ")");
-  } finally {
-    try { await f.stop(); } catch { /* already down */ }
-    try { await c.runner.stop(); } catch { /* already down */ }
-  }
-};
-
-/* as4-6b: a pre-removal folder invitation + check code admits nobody and writes nothing, and leftover invites/*.wrap.json
-   files in a share are untouched and read by nothing. */
-LEGS["as4-6b"] = async () => {
-  const lab = labDir("follow-as4-6b");
-  const c = await centralFolder(lab), o = await office(lab);
-  const wrapsDir = path.join(c.share, "invites");
-  fs.mkdirSync(wrapsDir, { recursive: true });
-  const wrapA = path.join(wrapsDir, c.made.id + ".wrap.json");
-  const wrapB = path.join(wrapsDir, "fedcba9876543210.wrap.json");
-  fs.writeFileSync(wrapA, JSON.stringify({ epoch: 1, ct: "ab".repeat(32) }) + "\n");
-  fs.writeFileSync(wrapB, JSON.stringify({ epoch: 1, ct: "cd".repeat(32) }) + "\n");
-  const wrapsBefore = treeOf(wrapsDir);
-
-  /* From engine fold 131 the pinned reader reads no folder invitation (inviteRead answers null for one that names no relay), so the old
-     invitation is refused by the reader as well as by the guard in joinTeam. Was: the reader still read it, and `readable` had to be true, so
-     that it was the guard and not the reader that refused. What is held now is that it is not read as a relay invitation, and refused. */
-  const oldInv = M.readInvitation(c.made.blob);
-  const readable = !oldInv || !oldInv.relay;
-  let said = "";
-  try {
-    M.joinTeam({ teamsFile: o.tf, vault: o.vault, memberFile: o.memberFile, text: c.made.blob, code: c.made.code, name: "Office Studio", signingPublic: o.open.public });
-    said = "joined";
-  } catch (e) {
-    said = e && e.said ? e.said.frame : String(e && e.message || e);
-  }
-  const nothingJoined = readable && said === M.MEMBER_SAID.unread && !fs.existsSync(o.tf) && !fs.existsSync(o.memberFile)
-    && !fs.existsSync(path.join(o.ud, "following")) && !fs.existsSync(path.join(c.share, "desks"));
-
-  const S = await import("../src/studio.mjs");
-  const projRoot = path.join(lab, "central-projects");
-  fs.mkdirSync(projRoot, { recursive: true });
-  const proj = await S.newProject(projRoot, "Wrap Check", ["en"]);
-  S.setPublishFolder(proj.dir, c.share);
-
-  const wrapOps = [];
-  const tapped = ["readFileSync", "openSync", "readFile", "unlinkSync", "rmSync", "renameSync", "writeFileSync"];
-  const kept = {};
-  for (const n of tapped) {
-    kept[n] = fs[n];
-    fs[n] = function (p, ...a) {
-      const s = String(p);
-      if (/\.wrap\.json$/i.test(s)) wrapOps.push(n + ":" + s);
-      return kept[n].call(this, p, ...a);
-    };
-  }
-  syncBuiltinESMExports();
-  try {
-    await S.teamFacts(proj.dir, { key: c.keyAt, invites: K.inviteBookOf(c.tf, c.vault), teamsFile: c.tf, userData: c.ud });
-    await S.desksFor(proj.dir, c.keyAt, { invites: K.inviteBookOf(c.tf, c.vault) });
-    await S.watchAdmit(c.share, c.keyAt, PASS, { teamKeys: K.teamKeysOf(c.tf, c.vault), invites: K.inviteBookOf(c.tf, c.vault), teamsFile: c.tf });
-    await S.moveEpoch(proj.dir, c.keyAt, c.teamId, PASS, { confirm: true, teamKeys: K.teamKeysOf(c.tf, c.vault), invites: K.inviteBookOf(c.tf, c.vault), teamsFile: c.tf });
-    const dummyRun = M.startFollow({ teamsFile: o.tf, vault: o.vault, memberFile: o.memberFile, signingPublic: o.open.public, useWorker: false, pollMs: 1e9 });
-    if (dummyRun && typeof dummyRun.stop === "function") await dummyRun.stop();
-  } finally {
-    for (const n of tapped) fs[n] = kept[n];
-    syncBuiltinESMExports();
-  }
-  const wrapsUntouched = treeOf(wrapsDir) === wrapsBefore && wrapOps.length === 0;
-  check(nothingJoined && wrapsUntouched,
-    "as4-6b old folder invitation, which the pinned reader no longer reads as a relay one (" + readable + "), refused (" + nothingJoined + ", said=" + said + "); leftover wrap files untouched and unread (" + wrapsUntouched + ", ops=" + wrapOps.length + ")");
-};
+/* RETIRED: as4-8a, as4-8b and as4-6b. Each started from state only a build older than the first public release can make (a record
+   following through a folder, a team file naming the folder channel, a folder invitation); such a fault is not a fault. */
 
 /* A FOLLOWING STUDIO WITH NO MEMBER CERTIFICATE (the relay's design note C-6, on the condition review 47's finding 17 set: Studio asks for
    the sign-in and says why, never silent and never a team shown as merely offline). Its invitation's hello is refused at the pinned
@@ -1567,14 +1362,6 @@ const PLANTS = [
   { mark: "skr-store", leg: "skr4", rel: "src/team-store.mjs", line: "  known = true;" },
   { mark: "skr-keep", leg: "skr5", rel: "src/team-store.mjs", line: "    known = true;" },
   { mark: "skr-join", leg: "skr6", rel: "src/member.mjs", line: "  known = true;" },
-  /* RETIRED: as4-no-folder-join on src/member.mjs's hasRelay line. The pinned engine's reader refuses an old folder invitation before
-     that line is reached (as4-6b says so), so lifting it left as4-6b green: a plant that cannot redden guards nothing. as4-6b itself
-     stays, and holds the refusal where it is now made. */
-  { mark: "as4-8a-start", leg: "as4-8a", rel: "src/member.mjs", line: "  onRelay = true;" },
-  { mark: "as4-8a-heed", leg: "as4-8a", rel: "src/member.mjs", line: "  onRelay = true;" },
-  { mark: "as4-8a-inuse", leg: "as4-8a", rel: "src/member.mjs", line: "  onRelay = true;" },
-  { mark: "as4-8a-row", leg: "as4-8a", rel: "ui/app.js", line: "      stateHtml = \"\";" },
-  { mark: "as4-8b-row", leg: "as4-8b", rel: "ui/app.js", line: "      stateHtml = \"\";" },
   { mark: "c6-ask", leg: "c6f17", rel: "src/member.mjs", line: "  asked = false;" },
   { mark: "c6-view", leg: "c6f17", rel: "shell/main.js", line: "  void ask;" },
   { mark: "c6-signal", leg: "c6f17", rel: "shell/main.js", line: "  void was;" },

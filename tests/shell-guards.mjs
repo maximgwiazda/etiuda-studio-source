@@ -108,8 +108,8 @@
  *      (22c), exports each project (22d), still lets an act that only takes away work (22e), starts no background act (22f) and
  *      names no open project in the page's start (22g); a working Studio answers the same asks (22b2, 22f2)
  */
-import "./scrypt-once.mjs";
 import "./reg-stand-on.mjs";
+import "./scrypt-once.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";

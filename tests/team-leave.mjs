@@ -38,8 +38,8 @@
  * tlpl   a catalog pointed at outside the projects folder and sealed to the team lets the team go with B, by the thread and through the shell
  * tlP    plants proved in a scratch copy
  */
-import "./scrypt-once.mjs";
 import "./reg-stand-on.mjs";
+import "./scrypt-once.mjs";
 import { licensedOpts } from "./licensed.mjs";
 const LIC = await licensedOpts();
 import fs from "node:fs";

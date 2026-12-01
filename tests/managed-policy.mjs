@@ -495,7 +495,10 @@ async function m1Holds(source) {
       && card(con.account).indexOf("&lt;b&gt;") >= 0 && card(con.account).indexOf("<b>.") < 0,
     polish: text(card(pl.account)) === REFUSED_PL,
     noRole: text(card(role.account)) === "This account has no Etiuda role in its organisation, so it holds no seat. Its IT department assigns the roles. Try again",
-    door: org.door.indexOf("Use another account") < 0 && /data-act="lic-signin"/.test(org.door) && un.door.indexOf("Use another account") >= 0,
+    /* Moved for the sign-in screens' redesign: unmanaged, the door's way to another account is either provider's button under the refusal's
+       sentence, which says so (was: a "Use another account" button there). */
+    door: org.door.indexOf("Use another account") < 0 && /data-act="lic-signin"/.test(org.door)
+      && un.door.indexOf("another account can be used meanwhile") >= 0 && /data-v="microsoft"[\s\S]*data-v="google"/.test(un.door),
     unmanagedToday: text(card(un.account)).indexOf("another account can be used meanwhile") >= 0,
   };
 }
@@ -646,8 +649,9 @@ const PLANTS = [
   ["main", "mp-refuse", "if (managedHere())", "if (false)", async (t) => all(await shellHolds(t))],
   /* section 11.11: the remembered "access-token" answer left behind at sign-out */
   /* Re-anchored for the account's picture, the same fault: old, ', "signinAccess"]' to "]", signinAccess the list's last; new, signinName and
-     signinPerson after it, so the anchor names them. */
-  ["main", "ma-signout", ', "signinAccess", "signinName", "signinPerson"]', ', "signinName", "signinPerson"]', async (t) => all(await shellHolds(t))],
+     signinPerson after it, so the anchor names them. Re-anchored again for the paid end, the same fault: signinEnded now stands last, so the
+     anchor names it too (was: ', "signinAccess", "signinName", "signinPerson"]', which no longer matched, the plant reading "anchor"). */
+  ["main", "ma-signout", ', "signinAccess", "signinName", "signinPerson", "signinEnded"]', ', "signinName", "signinPerson", "signinEnded"]', async (t) => all(await shellHolds(t))],
   /* the page */
   ["app", "mp-page-owner", " && !managedOn()", "", async (t) => all(await pageHolds(t))],
   ["app", "mp-acts", "managed && !sharedOn()", "false", async (t) => all(await pageHolds(t))],

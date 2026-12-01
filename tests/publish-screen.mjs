@@ -501,7 +501,8 @@ async function main(argv) {
     } finally { await win.shut(); }
   };
   const nokey = await doorOf({ STUDIO_LICENCE_FILE: licAt, STUDIO_VENDOR_KEY: null, ETIUDA_SIGNIN_PREVIEW: "1" }, "nokey");
-  check(nokey.door.indexOf("No licence is active for this Studio.") >= 0
+  /* The door's heading since the sign-in screens' redesign, the moment said in its line (was: "No licence is active for this Studio."). */
+  check(nokey.door.indexOf("Sign in to Etiuda Studio") >= 0
         && nokey.door.indexOf(path.basename(licAt)) >= 0 && /signature does not match/.test(nokey.door)
         && nokey.opens === 0 && !nokey.cover && fs.readdirSync(path.join(a.dir, ARCHIVE)).length === edsBefore,
     "5d a genuine licence signed by a key that is not the root's reads as no licence: signed in, the window stands at the"

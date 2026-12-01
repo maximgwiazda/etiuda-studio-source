@@ -3583,23 +3583,53 @@
     /* Sign-in as the person's own (board 980): Studio's door, Settings' Account, the paid acts and the Team screen's list, the
        copywriter's final words (words-signin-screens-2026-11-12). Her rule for Studio is applied where her line names Etiuda doing
        what Studio does ("Studio carries on"); her lead seat line leaves out "All {N} are in use.", which no answer can fill. */
-    /* Studio's door (S-3, words-desk-and-studio-door-2026-11-17.md): S1, S3, S5 and placeholders for unworded states. */
-    "Etiuda Studio starts with a sign-in.": "Etiuda Studio zaczyna się od zalogowania.",
-    "Signing in with Microsoft or Google brings the licence this account holds, or else starts Etiuda Studio's fourteen days. Projects open once that is done.":
-      "Zalogowanie kontem Microsoft lub Google daje dostęp do licencji tego konta, a jeśli jej nie ma, rozpoczyna czternaście dni Etiudy Studio. Projekty otwierają się po zalogowaniu.",
-    "Etiuda Studio's trial has ended.": "Okres próbny Etiudy Studio się skończył.",
-    "It ended on {STUDIO_END}, and no project opens until a licence is bought.":
-      "Skończył się {STUDIO_END} i żaden projekt się nie otworzy do czasu zakupu licencji.",
-    "Save the drafts as files…": "Zapisz wersje robocze jako pliki…",
-    "Each project's current draft can still be saved in a folder of your choice, as a catalog file and its cards as a CSV file. Published editions are already files in each project's archive on this computer.":
-      "Bieżącą wersję roboczą każdego projektu można jeszcze zapisać w wybranym folderze jako plik katalogu, a jej karty jako plik CSV. Opublikowane wydania są już plikami w archiwum każdego projektu na tym komputerze.",
+    /* THE SIGN-IN SCREENS (the door redrawn as the product designer's handoff of the sign-in screens): the copywriter's second pass, both
+       languages, word for word. The managed list's Polish ties "z działu IT" and "okresu próbnego" with no-break spaces, so a one-letter
+       word never ends a line and the last line never holds one word alone. */
+    "Sign in to Etiuda Studio": "Logowanie do Etiudy Studio",
+    "Sign in with a work or personal account: it brings the licence the account holds, or else starts a fourteen-day trial.":
+      "Logowanie kontem służbowym lub osobistym daje dostęp do licencji tego konta, a jeśli jej nie ma, rozpoczyna czternastodniowy okres próbny.",
+    "One person, on up to three computers.": "Jedna osoba, najwyżej na trzech komputerach.",
+    "What signing in does": "Co daje logowanie",
+    "Show less": "Zwiń",
+    "The sign-in is checked at etiuda.dev, and there is no licence key to keep.": "Logowanie jest sprawdzane na etiuda.dev i nie trzeba przechowywać żadnego klucza licencji.",
+    "The licence's owner sees the account's name and email address; its other leads do not.": "Imię i nazwisko oraz adres e-mail z tego konta widzi właściciel licencji; pozostali liderzy ich nie widzą.",
+    "Where no licence holds the account, signing in starts a fourteen-day trial, and catalogs open at once.":
+      "Jeśli żadna licencja nie obejmuje tego konta, logowanie rozpoczyna czternastodniowy okres próbny, a katalogi otwierają się od razu.",
+    "The licence goes with the account to any computer it signs in on, up to three. Signing out on one frees its place.":
+      "Licencja przechodzi z kontem na każdy komputer, na którym się zaloguje, najwyżej na trzy. Wylogowanie na jednym z nich zwalnia jego miejsce.",
+    "A work, school or personal account.": "Konto służbowe, szkolne lub osobiste.",
+    "Studio carries on here by itself once the account is chosen.": "Studio samo przejdzie dalej, gdy konto zostanie wybrane.",
+    "The browser opens the sign-in page.": "W przeglądarce otwiera się strona logowania.",
+    "The account is chosen there.": "Tam wybiera się konto.",
+    "Studio carries on here.": "Studio przechodzi dalej.",
+    "{PROVIDER} did not sign this account in, so nothing changed.": "{PROVIDER} nie zalogował tego konta, więc nic się nie zmieniło.",
+    "The licence service could not be reached, so nothing changed.": "Nie udało się połączyć z usługą licencji, więc nic się nie zmieniło.",
+    "This computer's clock is more than five minutes out. Set it right, then try again.": "Zegar tego komputera różni się o ponad pięć minut. Wystarczy go ustawić i spróbować ponownie.",
+    "Signing in needs an internet connection. The buttons appear here by themselves once this computer is online.":
+      "Logowanie wymaga połączenia z internetem. Przyciski pojawią się tu same, gdy komputer będzie online.",
+    "Etiuda Studio's trial ended on {STUDIO_END}. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a file.":
+      "Okres próbny Etiudy Studio skończył się {STUDIO_END}. Katalogi otworzą się znowu po zakupie licencji; do tego czasu szkic każdego katalogu można zapisać jako plik.",
+    "Catalogs open only for an account with a seat. The licence is managed from the Menu, under Settings, then Account.":
+      "Katalogi otwierają się tylko na koncie z miejscem w licencji. Licencją zarządza się z menu, w Ustawieniach, w części Konto.",
+    "Sign in with your work Microsoft account; your organisation's IT decides who uses Etiuda here.":
+      "Wystarczy zalogować się służbowym kontem Microsoft; o tym, kto korzysta tu z Etiudy, decyduje dział IT organizacji.",
+    "One person, on up to three computers; all their shared computers together count as one.":
+      "Jedna osoba, najwyżej na trzech komputerach; wszystkie jej komputery współdzielone liczą się razem jako jeden.",
+    "Leads and IT's Etiuda administrator see your name and work address; with no role or team, they go 30 days after your last sign-in.":
+      "Imię, nazwisko i adres służbowy widzą liderzy i administrator Etiudy z\u00a0działu\u00a0IT; bez roli i zespołu znikają 30 dni po ostatnim logowaniu.",
+    "Your organisation holds the licence, and its IT decides who uses Etiuda by assigning an Etiuda role; there is nothing to buy and no trial.":
+      "Licencja należy do organizacji, a jej dział IT decyduje, kto korzysta z Etiudy, przypisując kontu rolę Etiudy; nie trzeba niczego kupować i nie ma okresu\u00a0próbnego.",
+    "Your organisation has not assigned this account an Etiuda role, so it cannot sign in here. Your IT department can assign one.":
+      "Organizacja nie przypisała temu kontu roli Etiudy, więc nie może się ono tu zalogować. Rolę może przypisać dział IT organizacji.",
+    /* Studio's door (S-3, words-desk-and-studio-door-2026-11-17.md): the way out and placeholders for unworded states. */
+    "Save the drafts as files…": "Zapisz szkice jako pliki…",
+    "Each catalog's draft can still be saved in a folder of your choice, as a catalog file, with its cards as a CSV file. Published editions are already files in each catalog's archive on this computer.":
+      "Szkic każdego katalogu można jeszcze zapisać w wybranym folderze jako plik katalogu, a jego karty jako plik CSV. Opublikowane wydania są już plikami w archiwum każdego katalogu na tym komputerze.",
     "This account manages the licence but has no seat on it.": "To konto zarządza licencją, ale nie ma w niej miejsca.",
-    "Projects open only for an account with a seat. The licence is managed from the card below.":
-      "Projekty otwierają się tylko na koncie z miejscem w licencji. Licencją zarządza się na karcie poniżej.",
-    /* Placeholders for Studio door states without copywriter sentences (placeholder: Claudette). */
-    "The trial ended, and no project opens until a licence is bought.":
-      "Okres próbny się skończył i żaden projekt się nie otworzy do czasu zakupu licencji.",
-    "No licence is active for this Studio.": "Żadna licencja nie jest aktywna dla tego Studia.",
+    /* The copywriter's lines for the first-hour finding 17: the door says catalog, never project. */
+    "The trial has ended; catalogs open again once a licence is bought.":
+      "Okres próbny się skończył; katalogi otworzą się znowu po zakupie licencji.",
     /* the copywriter's words (the refused licence file, 2026-11-22) */
     "The licence file {FILE} was refused: {WHY}.": "Plik licencji {FILE} został odrzucony: {WHY}.",
     "The licence file was refused: {WHY}.": "Plik licencji został odrzucony: {WHY}.",
@@ -3609,25 +3639,18 @@
     "Nothing on this computer can mend this: it needs a newer version of Studio. If none is to hand, write to contact@etiuda.dev.": "Na tym komputerze nie da się tego naprawić: potrzebna jest nowsza wersja Studia. Jeśli jej nie ma, wystarczy napisać na kontakt@etiuda.dev.",
     "Check now asks for a licence this version reads. If none comes, write to contact@etiuda.dev.": "Sprawdź teraz prosi o licencję, którą ta wersja czyta. Jeśli żadna nie przyjdzie, wystarczy napisać na kontakt@etiuda.dev.",
     "Check now asks for a fresh licence, and so does signing in again. If the new one is refused too, write to contact@etiuda.dev with this message.": "Sprawdź teraz prosi o nową licencję, podobnie jak ponowne zalogowanie. Jeśli i nowa zostanie odrzucona, wystarczy napisać na kontakt@etiuda.dev, podając ten komunikat.",
-    "This account holds no licence on this computer. No project opens until a licence is held.":
-      "To konto nie ma licencji na tym komputerze. Żaden projekt się nie otworzy, dopóki nie ma licencji.",
+    "This account holds no licence on this computer, so no catalog opens yet.":
+      "To konto nie ma licencji na tym komputerze, więc żaden katalog się jeszcze nie otworzy.",
     "The licence for this account has ended, so catalogs do not open now. Check now asks the licence service again.": "Licencja tego konta wygasła, więc katalogi się teraz nie otwierają. Przycisk Sprawdź teraz ponownie pyta usługę licencji.",
-    "What happens": "Co się stanie",
-    "Where it stopped": "Gdzie się zatrzymało",
-    "The browser opens the sign-in page": "W przeglądarce otwiera się strona logowania",
-    "You choose your account there": "Tam wybiera się konto",
-    "Studio carries on here by itself": "Studio samo przechodzi dalej",
-    "No licence key to keep": "Bez klucza licencji do pilnowania",
-    "Signing in": "Logowanie",
     "Signing in gives this account its Studio seat, on any computer it signs in on, up to three.":
       "Logowanie daje temu kontu miejsce w Studiu, na każdym komputerze, na którym się zaloguje, najwyżej na trzech.",
-    "Sign in with Microsoft": "Zaloguj się za pomocą konta Microsoft",
-    "Sign in with Google": "Zaloguj się przez Google",
+    "Sign in with Microsoft": "Zaloguj się kontem Microsoft",
+    "Sign in with Google": "Zaloguj się kontem Google",
     /* The sign-in lab's provider (src/signin-lab.cjs), drawn only in a development Studio: placeholder: Claudette. */
     "Sign in with {PROVIDER}": "Zaloguj się przez {PROVIDER}",
     "Microsoft: a work, school or personal account.": "Microsoft: konto służbowe, szkolne lub osobiste.",
     "Google: a Workspace or personal account.": "Google: konto Workspace lub osobiste.",
-    "Finish signing in in the browser": "Logowanie trwa w przeglądarce",
+    "Finish signing in in the browser": "Logowanie trzeba dokończyć w przeglądarce",
     "Waiting for {PROVIDER}; Studio carries on by itself when you come back.": "Oczekiwanie na {PROVIDER}; Studio samo przejdzie dalej po powrocie.",
     "Open the browser again": "Otwórz przeglądarkę ponownie",
     "The sign-in service could not be reached.": "Nie udało się połączyć z usługą logowania.",
@@ -3681,13 +3704,13 @@
     "Sign-in is not set up yet, so nothing was sent. This is a preview.": "Logowanie nie jest jeszcze uruchomione, więc nic nie wysłano. To tylko podgląd.",
     /* The sign-in link while the browser is awaited (ui/app.js signInLinkHtml), the copywriter's line in its two sentences. */
     "Browser did not open?": "Przeglądarka się nie otworzyła?",
-    "Paste this link into a browser on this computer.": "Łącze można wkleić w przeglądarkę na tym komputerze.",
+    "Paste this link into a browser on this computer.": "Link można wkleić w przeglądarkę na tym komputerze.",
     // The copywriter's words of 2026-11-12 (words-signin-screens-2026-11-12.md).
     "No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.": "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane: każde odnowienie wymaga ponownego logowania.",
     "Sign in": "Zaloguj się",
     "Account": "Konto",
     "Who is signed in to this Studio, and the seat it holds.": "Kto jest zalogowany w tym Studiu i jakie miejsce zajmuje.",
-    "Signed in with {PROVIDER}": "Zalogowano przez {PROVIDER}",
+    "Signed in with {PROVIDER}": "Zalogowano kontem {PROVIDER}",
     "service not reached just now": "usługa chwilowo nieosiągalna",
     "Use another account": "Użyj innego konta",
     "Sign out": "Wyloguj się",
@@ -3768,13 +3791,13 @@
     "Etiuda Studio's own fourteen days, until {STUDIO_END}. Etiuda on this account runs on them too: its own fourteen days ended on {DESK_END}.":
       "Własne czternaście dni Etiudy Studio, do {STUDIO_END}. Etiuda na tym koncie też z nich korzysta: jej własne czternaście dni skończyły się {DESK_END}.",
     "Trial ended": "Okres próbny skończony",
-    "Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda's on {DESK_END}. No project opens now; each project's draft can still be saved as a catalog file.":
-      "Okres próbny Etiudy Studio skończył się {STUDIO_END}, a Etiudy {DESK_END}. Żaden projekt się teraz nie otwiera; wersję roboczą każdego projektu można jeszcze zapisać jako plik katalogu.",
-    "Etiuda Studio's trial ended on {STUDIO_END}. No project opens now; each project's draft can still be saved as a catalog file.":
-      "Okres próbny Etiudy Studio skończył się {STUDIO_END}. Żaden projekt się teraz nie otwiera; wersję roboczą każdego projektu można jeszcze zapisać jako plik katalogu.",
-    /* Placeholder for trial-ended without an end date (placeholder: Claudette). */
-    "Etiuda Studio's trial ended. No project opens now; each project's draft can still be saved as a catalog file.":
-      "Okres próbny Etiudy Studio się skończył. Żaden projekt się teraz nie otwiera; wersję roboczą każdego projektu można jeszcze zapisać jako plik katalogu.",
+    "Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda's on {DESK_END}. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a catalog file.":
+      "Okres próbny Etiudy Studio skończył się {STUDIO_END}, a Etiudy {DESK_END}. Katalogi otworzą się znowu po zakupie licencji; do tego czasu szkic każdego katalogu można zapisać jako plik katalogu.",
+    "Etiuda Studio's trial ended on {STUDIO_END}. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a catalog file.":
+      "Okres próbny Etiudy Studio skończył się {STUDIO_END}. Katalogi otworzą się znowu po zakupie licencji; do tego czasu szkic każdego katalogu można zapisać jako plik katalogu.",
+    /* Trial-ended without an end date: the copywriter's line (finding 17). */
+    "Etiuda Studio's trial has ended. Catalogs open again once a licence is bought; meanwhile each catalog's draft can be saved as a catalog file.":
+      "Okres próbny Etiudy Studio się skończył. Katalogi otworzą się znowu po zakupie licencji; do tego czasu szkic każdego katalogu można zapisać jako plik katalogu.",
     "Etiuda Studio, lead seat · owner": "Etiuda Studio, miejsce lidera · licencja należy do tego konta",
     /* Buy (board 1020): the copywriter's lines, 2026-11-22, in the
        office. */
