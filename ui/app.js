@@ -481,7 +481,7 @@
     prefs: Object.assign({}, PREF_DEFAULTS),
     recentCleared: null, clearedMemory: false,
     trayNotes: true, trayBadge: true, trayBubble: true, notifyProposals: true, notifyRequests: true,
-    saving: 0, err: null, wiz: null, rv: null,
+    saving: 0, err: null, coverWarn: false, wiz: null, rv: null,
     coverKind: "shelf", tagWin: null, eds: null, tagUse: null, arch: null, pair: [], diff: null, sent: "",
     up: null, asked: null, stats: null, statsAll: {}, desks: null, teamWant: "",
     teams: [], teamTab: 0, teamDir: "", teamPickDir: "", teamArch: {}, desksLoadedFor: "",
@@ -2171,7 +2171,7 @@
     if (!node || !node.closest) return null;
     const own = node.closest(".cbx");
     if (own && own.getAttribute && own.getAttribute("data-act")) return own;
-    const lab = node.closest("label");
+    const lab = node.closest("label, .pw-tickrow");
     if (!lab || !lab.querySelector) return null;
     const box = lab.querySelector(".cbx[data-act]");
     return box && box.getAttribute && box.getAttribute("data-act") ? box : null;
@@ -6221,7 +6221,7 @@
       + "</select>"
       + '<button class="btn sm" data-act="tray-replace">' + I("replace") + esc(T("Replace in these")) + "</button>"
       + '<button class="btn sm" data-act="bulk-retire">' + esc(T("Retire")) + "</button>"
-      + '<button class="btn sm" data-act="bulk-export">' + I("export") + esc(T("Export to a spreadsheet")) + "</button>"
+      + '<button class="btn sm" data-act="export-cards">' + I("export") + esc(T("Export cards")) + "</button>"
       + '<button class="btn sm" data-act="bulk-delete">' + I("delete") + esc(T("Delete")) + "</button>"
       + '<span class="spacer"></span>'
       + (S.bulkSent ? pathObject(S.bulkSent)
@@ -6482,7 +6482,7 @@
     onScreen("import");
     $("#main").innerHTML = '<div class="pad"><h1>' + esc(T("Spreadsheet")) + "</h1>"
       + '<div class="pane"><h3>' + esc(T("To a spreadsheet")) + '</h3><div class="row2" style="padding:12px 14px">'
-      + '<button class="btn" data-act="csv-export-all">' + I("export") + esc(T("Export the cards to CSV")) + "</button>"
+      + '<button class="btn" data-act="export-cards">' + I("export") + esc(T("Export cards")) + "</button>"
       + '<span class="n">' + esc(T("The sheet carries an id column; while it stays, the same cards come back, even retitled.")) + "</span></div></div>"
       + '<div style="height:var(--group-gap)"></div>' + sheetPane()
       + sentLine(S.sent)
@@ -12940,8 +12940,8 @@
      (src/studio.mjs teamFacts `below`). */
   /* plant:u6-newer stood on the press's warning for a "newer" build, which is gone; the mark stays until the plant guard has a way to retire one. */
   const prBelow = () => prRoster().filter((r) => r && r.below === true); /* plant:p5-below */
-  /* SAID BESIDE THE PRESS, NEVER ASKED: the desks below keep what they have, so it is a fact of the publish, not a decision. */
-  function prOlderHtml() {
+  const prSureWanted = () => prBelow().length > 0;
+  function prSureHtml() {
     const lines = [];
     const below = prBelow();
     /* The members admitted that have not reported a version yet, counted, and said only where there are any (the copywriter,
@@ -12952,7 +12952,10 @@
     if (below.length) lines.push(T("This revision needs Etiuda {VERSION} or newer, and these desks run an older one: {NAMES}. They keep the revision they have until a newer Etiuda is installed there.",
       { VERSION: (S.planDesks && S.planDesks.minEngine) || "", NAMES: below.map((r) => String(r.name || "") + " (" + String(r.version || "") + ")").join(", ") })
       + (quiet ? " " + quiet : ""));
-    return lines.length ? '<span class="pwc-older" data-older role="note">' + I("info") + "<span>" + esc(lines.join(" ")) + "</span></span>" : "";
+    return '<div class="pwc-sure" data-sure role="alertdialog"><h3>' + esc(T("Publish anyway?")) + "</h3>" + lines.map((l) => '<p class="n">' + I("info") + esc(l) + "</p>").join("")
+      + '<div class="row2"><span class="spacer"></span><button class="btn" data-act="pr-sure-no">' + esc(T("Cancel")) + "</button>"
+      + '<button class="btn solid" data-act="do-publish" id="prSureGo">' + esc(T("Confirm"))
+      + "</button></div></div>";
   }
 
   /* THE PUBLISH STEP OF A CATALOG ON NO TEAM: what publishing does, named for this catalog, and the ways onto a team; the copywriter's words
@@ -12991,16 +12994,6 @@
     S.prBackNext = { dir, line: T("{CATALOG} is assigned to {TEAM} and ready to publish.", { CATALOG: name, TEAM: teamName(t) }) };
     await ACTS.publish();
   }
-  /** The language whose note box the publish window shows. */
-  function prLeadOn() {
-    const codes = (S.plan && S.plan.langs) || [];
-    return codes.indexOf(S.leadOn) >= 0 ? S.leadOn : codes[0];
-  }
-  /** The archive's note from the one note: the text alone where one language has it, each led by its code where more do. */
-  function prNotesOf(leadNotes) {
-    const codes = Object.keys(leadNotes);
-    return codes.length === 1 ? leadNotes[codes[0]] : codes.map((code) => langCode(code) + ": " + leadNotes[code]).join("\n\n");
-  }
   function coverHtml() {
     onScreen("publish");
     const p = S.plan;
@@ -13012,7 +13005,7 @@
        nouns and the comma between them is a frame of its own, so a language that would join or
        order them differently has one place to say so. */
     /* A SUGGESTION IS COUNTED AND ASKS NOTHING (S3e, the copywriter's builder's note 2): a third clause only when there
-       is one, and the note below does not read it. A warning is counted and asks nothing either. */
+       is one, and neither the note below nor the warnings' tick reads it. */
     const checked = (f.suggestions || 0)
       ? T("{ERRORS}, {WARNINGS}, {SUGGESTIONS}", {
         ERRORS: C(f.errors, "{N} error", "{N} errors"),
@@ -13041,7 +13034,10 @@
           + (f.rows || []).filter((r) => r.severity === "error")
             .map((r) => '<div class="pw-refuse">' + I("lint-error") + "<span>" + esc(r.why) + "</span></div>").join("")
           + '<textarea class="ta" id="override" placeholder="' + esc(T("Why these can go out as they are")) + '"></textarea>'
-        : "")); /* plant:pw-no-tick */
+        /* NOT OFFERED OVER NO WARNINGS (sense pass item 35). Whether it gates or goes is the vendor's to decide; nothing reads it yet. */
+        : f.warnings > 0 ? '<span class="pw-tickrow"><span class="cbx' + (S.coverWarn ? " on" : "") + '"'
+          + ticked(S.coverWarn) + ' data-act="warn" tabindex="0"></span>' + esc(T("Publish with the warnings unfixed"))
+          + "</span>" : ""));
     /* A MODEL'S DRAFTS WAITING ARE SAID AS INFORMATION, NEVER AS A STOP (board 992, stage 4): they are not in the catalog,
        so this edition goes out without them, and the gate stays as it is. */
     const drafted = aiSet() ? aiDrafts().length : 0;
@@ -13049,11 +13045,14 @@
       (awaits.length ? awaits.join(" ") + " " + esc(T("It is a state, not a fault: the draft publishes as it stands, and the count"
         + " travels with it.")) : esc(T("Every card has its text in each language.")))
       + (drafted ? ' <span data-ai-waiting>' + esc(T("Drafts waiting to be accepted, not in this revision: {N}", { N: drafted })) + "</span>" : ""));
-    /* THE FIRST PUBLISH NAMES THE FILE FROM THE CATALOG'S TITLE (publishPlan's suggestion), and nothing is typed here;
-       Settings renames it afterwards. */
-    const fileGate = prGate("file", "file", "ok", '<span class="mono">' + esc(p.fileName) + "</span>", /* plant:pf-title-name */
+    const fileGate = prGate("file", "file", "ok", p.fileFixed
+      ? '<span class="mono">' + esc(p.fileName) + "</span>"
+      : '<span class="fname"><input class="field mono" id="fileName" value="' + esc(String(p.fileName).replace(/\.ec$/, ""))
+        + '" aria-label="' + esc(T("File name")) + '"><span class="mono">.ec</span></span>',
       esc(p.fileFixed ? T("The name every desk lists it under, fixed by the first publish.")
         : T("Every desk will list the catalog under this name.")));
+    const sealGate = prGate("seal", "lock", "ok", '<span class="pw-chip">' + I("lock") + esc(T("Sealed")) + "</span>",
+      esc(T("Sealed for the team: only an admitted team member can open it.")));
     const licGate = lic ? prGate("licence", "licence", locked ? "stop" : "ok", esc(lic.v), lic.where) : "";
     /* THE SIGNATURE: hidden when signing works; when it cannot sign, a single plain line says why or asks to sign in again. */
     const sg = p.signing || {};
@@ -13069,23 +13068,31 @@
       unsignedRefused ? esc(T("Earlier revisions of this catalog were signed. This computer cannot sign now, so this revision cannot be published."))
         : restore ? ""
         : esc(T("This computer could not sign, so the revision is published unsigned.")));
-    /* No row for the seal or the archive copy: neither can fail, so neither is a check. */
-    const gates = [lintGate, langGate, fileGate, signGate, licGate].filter(Boolean);
+    const copy = T("a copy of rev {n} in the catalog's archive", { n: revText(p.next, p.edition) });
+    const archGate = prGate("archive", "archive", "ok", esc(copy.charAt(0).toUpperCase() + copy.slice(1)),
+      esc(T("{REVS} kept so far.", { REVS: C(p.editions, "{N} rev", "{N} revs") })));
+    const gates = [lintGate, langGate, fileGate, sealGate, signGate, licGate, archGate].filter(Boolean);
     const passing = gates.length - (errs ? 1 : 0) - (locked ? 1 : 0) - (unsignedRefused ? 1 : 0);
     const codes = p.langs || [];
-    const leadOn = prLeadOn();
-    /* ONE NOTE FOR THIS EDITION, one box per language the catalog declares, one shown at a time: it is written into the
-       edition itself (src/publish.mjs, leadNotes), which is what a desk's offer shows, and into the archive's notes
-       (prNotesOf). Blank throughout publishes with no note. */
-    const write = codes.length ? '<div class="blk lead">' + (codes.length > 1 ? '<div class="top"><span class="pw-seg" role="radiogroup" aria-label="'
-        + esc(T("Note for this revision")) + '">' + codes.map((code) => "<span" + saidOn("radio", code === leadOn) + ' data-act="pr-lead" data-v="' + esc(code)
+    const leadOn = codes.indexOf(S.leadOn) >= 0 ? S.leadOn : codes[0];
+    /* THE LEAD'S NOTE FOR THIS EDITION, one box per language the catalog declares, one shown at a time: it is written
+       into the edition itself (src/publish.mjs, leadNotes), which is what a desk's offer shows; Notes stays the
+       archive's. A blank box says nothing for its language, and blank throughout means the file carries no note. */
+    const lead = codes.length ? '<div class="blk lead"><div class="top"><span class="tt">' + esc(T("Note for this revision"))
+      + "</span>" + (codes.length > 1 ? '<span class="pw-seg" role="radiogroup" aria-label="' + esc(T("Note for this revision"))
+        + '">' + codes.map((code) => "<span" + saidOn("radio", code === leadOn) + ' data-act="pr-lead" data-v="' + esc(code)
           + '" tabindex="0"><i class="no" data-dot="' + esc(code) + '"></i>' + esc(langCode(code)) + "</span>").join("")
-        + "</span></div>" : "")
+        + "</span>" : "") + "</div>"
       + codes.map((code) => '<textarea class="ta" id="leadNote-' + esc(code) + '" data-lead="' + esc(code) + '" placeholder="'
         + esc(T("What the agents should know about this revision")) + '" aria-label="' + esc(T("Note for this revision")
         + " " + langCode(code)) + '"' + (code === leadOn ? "" : " hidden") + "></textarea>").join("")
-      + '<span class="n">' + esc(T("Shown to each agent when the revision is offered, in their language where there is one, and kept in the archive."))
-      + "</span></div>" : "";
+      + '<span class="n">' + esc(T("Shown to each agent when the file is offered, in their language where you wrote one."
+        + " Leave it empty to send none.")) + "</span></div>" : "";
+    const write = '<div class="blk"><div class="top"><span class="tt">' + esc(T("Notes")) + '</span><span class="n">'
+      + esc(T("for the archive")) + "</span></div>"
+      + '<textarea class="ta" id="notes" placeholder="' + esc(T("What changed in this rev")) + '" aria-label="'
+      + esc(T("Notes")) + '"></textarea><span class="n">' + esc(T("Kept in the archive beside the file, and readable there forever."))
+      + "</span></div>" + lead;
     const where = '<div class="pwc-where"><span class="nm">' + esc(prFolderName(p.folder)) + "</span></div>"
       + '<span class="n pwc-dline">' + esc(prDeskLine() + " " + T("Each one offers the file to the person at it; none loads it"
         + " on its own.")) + "</span>";
@@ -13096,9 +13103,8 @@
       + "</p>" + (S.prBack && S.prBack.line ? '<p class="pwc-line" data-pr-back><b>' + esc(S.prBack.line) + "</b></p>" : "") + '</div><span class="sp"></span><div class="facts">'
       + '<div><span class="k">' + esc(T("Rev")) + '</span><span class="big" role="img" aria-label="'
         + esc(T("rev {a} becomes rev {b}", { a: p.rev, b: p.next })) + '"><span class="was">' + esc(T("rev {REV}", { REV: p.rev }))
-        + "</span>" + I("forward") + esc(T("rev {REV}", { REV: p.next })) + "</span>"
-        /* The dated stamp is the archive's name for this revision, kept as small print under the rev. */
-        + '<span class="stamp mono" data-stamp>' + esc(p.edition) + "</span></div>"
+        + "</span>" + I("forward") + esc(T("rev {REV}", { REV: p.next })) + "</span></div>"
+      + '<div><span class="k">' + esc(T("Revision")) + '</span><span class="big mono">' + esc(p.edition) + "</span></div>"
       + '<div title="' + esc(T("Stamped for you. A second publish today would be {edition}.", { edition: p.after })) + '">'
         + '<span class="k">' + esc(p.published ? T("Last published") : T("Second today")) + '</span><span class="big mono dim">'
         + esc(last) + "</span></div></div></div>"
@@ -13115,10 +13121,11 @@
         + '<div class="pwc-con mini" id="pwcCon"><div class="dm"></div></div>' + where
         + "</div></section>"
       + "</div>"
+      + (S.prSure ? prSureHtml() : "")
       + '<div class="foot pwc-foot"><span class="say">' + I("info") + esc(T("Enter publishes; Esc goes back to the cards."))
       + '</span><span class="pwc-mini"><span class="mf"></span>' + (p.folder ? '<span class="pw-path"><span class="mono">'
         + esc(prFolderName(p.folder)) + "</span></span>" : "") + "</span>"
-      + '<span class="spacer"></span>' + prOlderHtml() /* plant:p5-older-line */
+      + '<span class="spacer"></span>'
       + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
       + '<button class="btn solid" data-act="do-publish" id="prGo"' + revTitle(p.next, p.edition) + ">" + I("publish") + '<span class="lbl">'
       + esc(T("Publish rev {n}", { n: p.next })) + '</span><span class="pw-prog"></span></button></div></div>';
@@ -13834,7 +13841,7 @@
     S.so = null; S.fg = null;
     if (S.cover === "relay-lapse") relayLapseSeen();
     const lapseNext = S.lapseDue && S.lapseDue.length ? "relay-lapse" : null;
-    S.cover = lapseNext; S.plan = null; S.planDesks = null; S.up = null; S.err = null; S.memberName = ""; S.teamLeave = null;
+    S.cover = lapseNext; S.plan = null; S.planDesks = null; S.up = null; S.err = null; S.memberName = ""; S.prSure = false; S.teamLeave = null;
     S.prNoTeam = null; S.prMake = ""; S.prBack = null;
     S.teamWant = ""; S.teamEnding = "";
   }
@@ -13929,7 +13936,7 @@
     const back = had && typed[had] != null ? document.getElementById(had) : null;
     const first = back || $("#newName") || $("#upName") || $("#newLang")
       || (S.cover === "signout" ? $("#soDefault") : null)
-      || $("#override") || (press ? $("#leadNote-" + prLeadOn()) : null) || $("#inviteName");
+      || $("#override") || $("#notes") || $("#inviteName");
     if (first) first.focus();
     /* A REFUSAL IS SAID WHERE THE PRESS WAS: at the foot of a long cover it was painted below
        the fold and the press read as doing nothing. */
@@ -18118,14 +18125,18 @@
     },
     "bulk-retire": () => onTicked(API.retireCards),
     "bulk-delete": () => onTicked(API.deleteCards),
-    "bulk-export": async () => {
-      const ids = Array.from(S.ticks);
-      if (!ids.length) return;
-      const to = await API.csvPick(T("Export to a spreadsheet"));
+    /* ONE EXPORT: the ticked cards on the cards table, or every card where none is ticked or the press is on another page, where
+       ticks left from the tray do not count. */
+    "export-cards": async () => {
+      const ids = S.section === "cards" && S.ticks.size ? Array.from(S.ticks) : null; /* plant:export-ids */
+      const to = await API.csvPick(T("Export cards"));
       if (!to || to.error || !to.folder) return;
       const r = await API.exportCards(S.open.dir, ids, to.folder);
-      if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
-      S.err = null; S.bulkSent = r.folder; paintBulk();
+      /* the tray carries the answer on the cards table; the Spreadsheet page carries its own line */
+      const inTray = S.section === "cards";
+      if (!r || r.error) { S.err = errOf(r); if (!inTray) S.sent = ""; paintMain(); return; }
+      S.err = null;
+      if (inTray) { S.bulkSent = r.folder; paintBulk(); } else { S.sent = r.folder; paintMain(); }
     },
     "find-open": () => {
       if (S.screen !== "project" || S.section !== "cards" || S.wiz || S.cover) return;
@@ -18157,13 +18168,6 @@
       if (!r || r.error) { S.err = errOf(r); paintFind(); return; }
       if (r.refused) { f.asked = null; paintFind(); return; }
       S.err = null; tookBulk(r); S.find = null; S.q = ""; paint();
-    },
-    "csv-export-all": async () => {
-      const to = await API.csvPick(T("Export the cards to CSV"));
-      if (!to || to.error || !to.folder) return;
-      const r = await API.exportCards(S.open.dir, null, to.folder);
-      if (!r || r.error) { S.err = errOf(r); S.sent = ""; paintMain(); return; }
-      S.err = null; S.sent = r.folder; paintMain();
     },
     "sheet-pick": async () => {
       const r = await API.importPick(T("From a spreadsheet"),
@@ -18270,12 +18274,20 @@
       const catTitle = (pr && (pr.name || pr.title)) || (fromTeam && fromTeam.project && fromTeam.project.name) || catId;
       const otherTeams = chooseTeams().filter((t) => t && t.id !== teamId);
       const targetId = otherTeams[0] ? otherTeams[0].id : "";
+      let proposals = [];
+      if (dir && API && API.proposals) {
+        try {
+          const res = await API.proposals(dir);
+          if (res && Array.isArray(res.proposals)) proposals = res.proposals;
+        } catch {}
+      }
       S.teamMove = {
         dir,
         fromTeamId: teamId,
         catId,
         catTitle,
-        targetId
+        targetId,
+        proposals
       };
       S.cover = "team-move";
       S.err = null;
@@ -19258,7 +19270,7 @@
       S.prBackNext = null;
       const [r, desks] = await Promise.all([API.publishPlan(S.open.dir), prDesksRead(S.open.dir)]);
       if (!r || r.error) { S.err = errOf(r); paint(); return; }
-      S.plan = r; S.planDesks = desks; S.cover = "publish"; S.leadOn = ""; S.prBack = back;
+      S.plan = r; S.planDesks = desks; S.cover = "publish"; S.coverWarn = false; S.leadOn = ""; S.prSure = false; S.prBack = back;
       S.err = null; prLandedHide(); paint();
     },
     /* The no-team step's two ways on: the teams this Studio leads, listed at once, each with its press; or Make a team, whose own cover
@@ -19402,6 +19414,8 @@
       if (!r || r.error) { S.err = errOf(r); S.sent = ""; paintMain(); return; }
       S.err = null; S.sent = r.file; paintMain();
     },
+    warn: (el) => { S.coverWarn = !S.coverWarn; tick(el, S.coverWarn); },
+    "pr-sure-no": () => { S.prSure = false; paintCover(); },
     "cover-close": () => {
       if (prBusy) { prSkip(); return; }
       /* The unfinished reset stays until Try again or Stop the reset. Closing it would hide the choice. */
@@ -19412,6 +19426,7 @@
     /* The notice's way to renew: the Licence cover, the notice let go. */
     "lapse-licence": () => { relayLapseSeen(); return ACTS.licence(); },
     "do-publish": async () => {
+      const notes = $("#notes") ? $("#notes").value : "";
       const over = $("#override") ? $("#override").value.trim() : "";
       if (prBusy) return;
       if (S.plan.lint.errors && !over) {            /* the note is the gate, not a warning */
@@ -19425,21 +19440,23 @@
         if (box) box.focus({ preventScroll: true });
         return;
       }
-      /* No second press for desks below the edition: the line beside the press tells of them. */ /* plant:u6-ask */
-      /* The one note, read off the boxes the cover painted: a table of text by language code for the edition, blank boxes
-         left out, and the same words as the archive's note. Nothing written publishes with no note. */
+      /* WARNED FIRST (updates 6 and the version policy, point 5): an edition that asks for a newer Etiuda than a desk runs is kept
+         from that desk until it is updated. The first press says so and asks; only the second publishes. */
+      if (prSureWanted() && !S.prSure) { S.prSure = true; paintCover(); return; } /* plant:u6-ask */
+      const fileName = $("#fileName") ? $("#fileName").value : undefined;
+      /* The lead's note for the edition, read off the boxes the cover painted: a table of text by
+         language code, blank boxes left out, and no table at all where nothing was written. */
       const leadNotes = {};
       (S.plan.langs || []).forEach((code) => {
         const box = $("#leadNote-" + code);
         const v = box ? String(box.value || "").trim() : "";
         if (v) leadNotes[code] = v;
       });
-      const notes = prNotesOf(leadNotes); /* plant:pn-one-note */
       prBusy = true; prSkipped = false;
       let r = null;
       try {
         prPressing(S.plan.next);
-        r = await API.publish(S.plan.dir, { notes, override: over || null,
+        r = await API.publish(S.plan.dir, { notes, override: over || null, fileName,
           leadNotes: Object.keys(leadNotes).length ? leadNotes : undefined });
       } finally { if (!r || r.error || r.refused) { prBusy = false; prSkipped = false; } }
       /* A key the press made (the sense pass's finding 9) reaches every screen that shows it, landed or refused. */
@@ -20234,11 +20251,7 @@
     }
     if (t.disabled || t.readOnly) return "";
     const area = tag === "TEXTAREA";
-    /* AN EMPTY NOTE ON THE PUBLISH WINDOW KEEPS THE FOOT'S PROMISE: Enter publishes, as no note is needed. Once a word is
-       written, Enter is a new line and Ctrl+Enter publishes. */
-    const noNote = area && S.cover === "publish" && !e.ctrlKey && !e.shiftKey && t.getAttribute && t.getAttribute("data-lead") != null
-      && !String(t.value || "").trim(); /* plant:pn-empty-enter */
-    if (area && !noNote) { if (!e.ctrlKey || e.shiftKey) return ""; }
+    if (area) { if (!e.ctrlKey || e.shiftKey) return ""; }
     else if (e.ctrlKey || e.shiftKey) return "";
     if (t.closest && t.closest("button")) return "";
     const attr = (n) => t.getAttribute && t.getAttribute(n);

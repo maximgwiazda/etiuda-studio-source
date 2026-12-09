@@ -2,8 +2,8 @@
  *
  *     node tests/tick-label.mjs
  *
- * A tick that has a label (Whole words, Match case, the commitment line; intents having moved to chips under board 960,
- * and the publish window's warnings tick gone, as warnings ask nothing) used to answer only on its 15px box. The press now lands on the box whichever part of the row
+ * A tick that has a label (Whole words, Match case, the commitment line, Publish with the
+ * warnings; intents having moved to chips under board 960) used to answer only on its 15px box. The press now lands on the box whichever part of the row
  * took it, and the row shows a hover and a press. It shows no pointer: the rule in the engine's rulebook,
  * "The cursor stays the arrow", holds for the row as everywhere. A tick in a table, which has no
  * label, is still only its box.
@@ -11,7 +11,7 @@
  *   tl1  the click listener asks the row when the press itself is not an act
  *   tl3  Whole words and Match case toggle from their names
  *   tl4  the commitment is the desk's stamp, one button holding its words, and a press presses it
- *   tl5  RETIRED: the publish window's warnings tick is gone (tests/publish-press.mjs pw1 holds that warnings ask nothing)
+ *   tl5  Publish with the warnings toggles from its words
  *   tl6  a table tick's cell, and a bulk row's words, do not toggle
  *   tl8  every leg ran
  *
@@ -28,7 +28,7 @@ import { uiCode } from "./ui-code.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
-const EXPECTED = 9; /* 11 less tl5a and tl5b, retired with the warnings tick */
+const EXPECTED = 11;
 const appSource = process.env.TICK_LABEL_APP
   ? fs.readFileSync(path.resolve(process.env.TICK_LABEL_APP), "utf8") : undefined;
 const appText = appSource != null ? appSource : uiCode(ROOT);
@@ -56,7 +56,7 @@ function row(act, id) {
     tagName: "SPAN",
     closest(sel) {
       if (sel === ".cbx" || sel === "[data-act]") return null;
-      if (sel === "label") return lab;
+      if (sel === "label, .pw-tickrow") return lab;
       return null;
     },
   };
@@ -121,8 +121,12 @@ function main() {
   click(commit.box);
   check(card().commits === true, "tl4b pressing the stamp presses it: " + JSON.stringify(card().commits));
 
-  /* RETIRED: tl5a and tl5b, "Publish with the warnings is a tick row and its words resolve to the box" and "pressing those words
-     ticks it"; the tick is gone, as warnings ask nothing. */
+  const warn = row("warn");
+  P.S.coverWarn = false;
+  check(from(warn.name) === warn.box && /<span class="pw-tickrow"><span class="cbx[\s\S]{0,240}data-act="warn"/.test(appText),
+    "tl5a Publish with the warnings is a tick row and its words resolve to the box");
+  click(warn.name);
+  check(P.S.coverWarn === true, "tl5b pressing those words ticks it: " + JSON.stringify(P.S.coverWarn));
 
   const bare = cell();
   const table = row("tick", "c1").box;

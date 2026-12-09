@@ -856,8 +856,7 @@ async function main(argv) {
   /* The sentences a frame builds, which carry no key of their own and would pass 4d untouched. */
   /* "lint findings" left the list on 2026-11-22: no frame in ui/app.js builds it any longer. The Library's Draft and Checks
      sentences took its place (and one more), being the frames the walk now paints where the projects table painted its own. */
-  /* "kept so far" left the list with the publish window's archive row, which no longer stands. */
-  const FRAGMENTS = ["unfixed since the last publish", "edits not published", "to look at",
+  const FRAGMENTS = ["unfixed since the last publish", "kept so far", "edits not published", "to look at",
     " cards.", "days ago", "weeks ago", "a moment ago", "never published", "no folder chosen"];
   const frag = [];
   plFlat.forEach(([screen, v]) => FRAGMENTS.forEach(f => {

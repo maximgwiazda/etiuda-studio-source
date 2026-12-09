@@ -77,11 +77,8 @@ async function got(fn) {
   try { return { v: await fn() }; } catch (e) { return { e }; }
 }
 
-/** A leg that throws is a failed check naming itself, and the file goes on to the next. FILE_NAME_ONLY runs one leg, for the
-    plants of fn-11p in a scratch copy. */
-const ONLY = process.env.FILE_NAME_ONLY || "";
+/** A leg that throws is a failed check naming itself, and the file goes on to the next. */
 async function leg(id, fn) {
-  if (ONLY && id !== ONLY) return;
   try { await fn(); }
   catch (e) { check(false, id + " threw " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e)); }
 }
@@ -736,7 +733,7 @@ async function main(argv) {
       + JSON.stringify(both.e ? both.e.message.slice(0, 80) : "no error"));
   });
 
-  /* ---- 11. A CATALOG BROUGHT IN IS NAMED FROM ITS TITLE, AS ANY OTHER ------------------------ */
+  /* ---- 11. A CATALOG BROUGHT IN KEEPS THE NAME DESKS KNOW IT BY ----------------------------- */
 
   await leg("fn-11", async () => {
     const root = path.join(SCRATCH, "s11");
@@ -747,43 +744,15 @@ async function main(argv) {
     fs.writeFileSync(file, Pub.json(catalogOf(F, "brought-in-catalog", "brought")), "utf8");
     const landed = await got(() => S.upgradeLand(root, file, "Brought in"));
     const dir = landed.v ? landed.v.dir : "";
-    check(landed.v && !("fileNameFrom" in readJson(path.join(dir, PROJECT_FILE))),
-      "fn-11a a catalog brought in from a file records no file name to publish under: "
+    check(landed.v && readJson(path.join(dir, PROJECT_FILE)).fileNameFrom === "desk-own-name.ec",
+      "fn-11a a catalog brought in records the file it came from: "
       + JSON.stringify(landed.v ? readJson(path.join(dir, PROJECT_FILE)).fileNameFrom : String(landed.e)));
     S.setPublishFolder(dir, share);
     const plan = await got(() => S.publishPlan(dir, {}));
     const pub = await got(() => S.publishProject(dir, { now: CLOCK }));
-    check(plan.v && plan.v.fileName === "brought-in.ec" && plan.v.fileFixed === false && pub.v
-          && same(ecs(share), ["brought-in.ec"]),
-      "fn-11b its first publish is named from its title, not from the file it came from, and writes that name: "
-      + JSON.stringify([plan.v && plan.v.fileName, ecs(share)]));
-  });
-
-  /* fn-11p: the file it came from recorded again, in a scratch copy, turns fn-11 red. */
-  if (process.env.ETIUDA_PLANTS === "off" || ONLY) {
-    if (!ONLY) skip("fn-11p the plants of fn-11 (ETIUDA_PLANTS=off)");
-  } else await leg("fn-11p", async () => {
-    const { plantsTree, treeSha, dropPlantsTree } = await import("./plants-tree.mjs");
-    const was = treeSha(ROOT), copy = plantsTree(ROOT, "file-name-fn11");
-    const reds = [];
-    try {
-      for (const [rel, mark, line] of [
-        ["src/studio.mjs", "fn-title-first", "    fileNameFrom: o && typeof o.fileNameFrom === \"string\" ? o.fileNameFrom : path.basename(u.at) }, shown, came));"],
-      ]) {
-        const at = path.join(copy, rel), text = fs.readFileSync(at, "utf8"), lines = text.split("\n");
-        const hits = lines.map((l, i) => (l.indexOf("/* plant:" + mark + " */") >= 0 ? i : -1)).filter((i) => i >= 0);
-        if (hits.length !== 1) { reds.push(mark + " on " + hits.length + " lines"); continue; }
-        const planted = lines.slice(); planted[hits[0]] = line;
-        fs.writeFileSync(at, planted.join("\n"));
-        const child = spawnSync(process.execPath, [path.join(copy, "tests", "file-name.mjs")], { cwd: copy, encoding: "utf8", timeout: 180000,
-          env: Object.assign({}, process.env, { FILE_NAME_ONLY: "fn-11", ETIUDA_PLANTS: "off" }) });
-        fs.writeFileSync(at, text);
-        reds.push(String(child.stderr || "").indexOf("FAIL fn-11") >= 0 && child.status !== 0 ? true : mark + " left fn-11 green");
-      }
-    } finally { dropPlantsTree(copy, ROOT); }
-    check(reds.every((x) => x === true) && treeSha(ROOT) === was,
-      "fn-11p the file a catalog brought in came from recorded again turns fn-11 red in a scratch copy, and the checkout is"
-      + " unchanged: " + JSON.stringify(reds));
+    check(plan.v && plan.v.fileName === "desk-own-name.ec" && plan.v.fileFixed === false && pub.v
+          && same(ecs(share), ["desk-own-name.ec"]),
+      "fn-11b its first publish suggests that file's name, and writes it: " + JSON.stringify(ecs(share)));
   });
 
   /* ---- 12. THE COMMAND LINE AND THE SCREEN REACH ONE NAME BY ONE RULE ----------------------- */
