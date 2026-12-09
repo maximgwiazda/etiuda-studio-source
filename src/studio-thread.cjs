@@ -13,18 +13,12 @@ const CARRIED = ["name", "said", "disk", "code", "path", "errno", "syscall", "re
   "landed", "resealOwed", "removed", "removedDesk", "removedFiles", "removedAt", "endedInvite",
   "written", "teamKey", "team", "folder", "epoch"];
 
-/* The verbs that look and never write, which run beside the writes (src/studio-thread-body.mjs). */
-const READS = new Set(["listProposals", "reviewCounts", "statsFor", "readAllTeams"]);
-
 let worker = null, next = 0;
 const waiting = new Map();
-/* The folder each verb that may write was called on (its first argument), from the call until it is answered (busy). */
-const writing = new Map();
 
 function settleAll(e) {
   const all = Array.from(waiting.values());
   waiting.clear();
-  writing.clear();
   all.forEach(w => w.reject(e));
 }
 
@@ -34,7 +28,6 @@ function start() {
     const it = waiting.get(m.id);
     if (!it) return;
     waiting.delete(m.id);
-    writing.delete(m.id);
     if (!waiting.size) w.unref();
     if (m.fault) it.reject(rebuilt(m.fault)); else it.resolve(m.value);
   });
@@ -61,7 +54,6 @@ function rebuilt(f) {
 function call(verb, ...args) {
   if (!worker) worker = start();
   const w = worker, id = ++next;
-  if (!READS.has(String(verb)) && typeof args[0] === "string" && args[0]) writing.set(id, path.resolve(args[0])); /* plant:st-thread-busy */
   return new Promise((resolve, reject) => {
     waiting.set(id, { resolve, reject });
     w.ref();
@@ -69,15 +61,4 @@ function call(verb, ...args) {
   });
 }
 
-/* Whether a verb that may write runs now on `dir` or on a folder inside it. Windows tells no two folders apart by case. */
-function busy(dir) {
-  if (typeof dir !== "string" || !dir) return false;
-  const fold = (p) => (process.platform === "win32" ? p.toLowerCase() : p), d = fold(path.resolve(dir));
-  for (const at of writing.values()) {
-    const r = path.relative(d, fold(at));
-    if (r === "" || (!r.startsWith("..") && !path.isAbsolute(r))) return true;
-  }
-  return false;
-}
-
-module.exports = { call, busy, CARRIED, READS };
+module.exports = { call, CARRIED };

@@ -2869,10 +2869,6 @@
        (L1, L2, L4 to L7, and the six rule names at the end of section 2.1);
        the five after them are the engineer seat's, written with the screen, for the copywriter to replace. */
     "“{PHRASE}” reads like a commitment": "„{PHRASE}” brzmi jak zobowiązanie",
-    "Promise suggestions: {N}": "Podpowiedzi o obietnicach: {N}",
-    "Replies that read like a promise, to look over.": "Odpowiedzi, które brzmią jak obietnica, do przejrzenia.",
-    "Show them": "Pokaż je",
-    "Hide them": "Ukryj je",
     "terminus: nothing comes next on the path": "stacja końcowa: po tej karcie nie ma następnej",
     "recognised by: {RULE}": "rozpoznano po: {RULE}",
     "before it on the path: {FROM}": "wcześniej na ścieżce: {FROM}",
@@ -3185,7 +3181,7 @@
     "Left as it is. Still to answer: {N}. F8: next": "Zostawiono bez zmian. Do rozstrzygnięcia: {N}. F8: następna",
     "Finding: {HEADING}": "Uwaga: {HEADING}",
     "Finding {AT} of {ALL}: {HEADING}": "Uwaga {AT} z {ALL}: {HEADING}",
-    /* By kind, K1 to K17; K1, K6 and K15 are already here. The counted forms of a finding (uwaga) and of a kind in
+    /* By kind, from K1 to K17; K1, K6 and K15 are already here. The counted forms of a finding (uwaga) and of a kind in
      * the locative are this seat's, from her notes to N5 and K3; the quotation marks around a phrase and the undo bar's
      * line after a mark, which is K16's first sentence, likewise. */
     "{FINDINGS} in {KINDS}.": "{FINDINGS} w {KINDS}.",
@@ -3194,9 +3190,6 @@
     "{N} kind": "{N} rodzaju",
     "{N} kinds": "{N} rodzajach",
     "Open a kind, untick what is not a commitment, and mark the rest in one press.": "W każdym rodzaju wystarczy odznaczyć to, co nie jest zobowiązaniem, i oznaczyć resztę jednym kliknięciem.",
-    "By kind": "Według rodzaju",
-    "One list": "Jedna lista",
-    "Arrange": "Układ",
     "“{PHRASE}”": "„{PHRASE}”",
     "{PHRASE}, and {N} more": "{PHRASE} i jeszcze {N}",
     "{LEFT} of {ALL}": "{LEFT} z {ALL}",
@@ -3487,6 +3480,15 @@
     "Signing in again requests a new licence. If it is refused too, write to contact@etiuda.dev with this message.": "Ponowne zalogowanie pobierze nową licencję. Jeśli i ona zostanie odrzucona, można napisać na contact@etiuda.dev, podając treść tego komunikatu.",
     "This account holds no licence on this computer, so no catalog opens yet.":
       "To konto nie ma licencji na tym komputerze, więc żaden katalog się jeszcze nie otworzy.",
+    /* A seat held but not taken (unseatedWords): the copywriter's words. */
+    "This account's seat needs a newer version of Studio, so catalogs cannot be opened. Install the latest version.":
+      "Miejsce tego konta wymaga nowszej wersji Studia, więc nie można otwierać katalogów. Należy zainstalować najnowszą wersję.",
+    "This account's seat on this computer could not be confirmed, so catalogs cannot be opened. Check now tries again.":
+      "Nie udało się potwierdzić miejsca tego konta na tym komputerze, więc nie można otwierać katalogów. Przycisk Sprawdź teraz ponawia próbę.",
+    "This account's seat on this computer has lapsed, so catalogs cannot be opened. Check now renews it.":
+      "Miejsce tego konta na tym komputerze wygasło, więc nie można otwierać katalogów. Przycisk Sprawdź teraz je odnowi.",
+    "Catalogs open again after a fresh sign-in on this computer.":
+      "Katalogi będzie można otworzyć po ponownym zalogowaniu się na tym komputerze.",
     "The licence for this account has ended, so catalogs do not open. Studio checks the licence each time it opens.": "Licencja tego konta wygasła, więc katalogi się nie otwierają. Studio sprawdza licencję przy każdym uruchomieniu.",
     "Sign in to use Etiuda Studio.": "Aby korzystać z Etiudy Studio, należy się zalogować.",
     "Sign in with Microsoft": "Zaloguj się kontem Microsoft",
@@ -3570,10 +3572,9 @@
     /* SIGNING OUT AND THE PERSON'S OTHER COMPUTERS (ui/app.js signOutCoverHtml, forgetCoverHtml, Account's Signed in on row): the
        copywriter's words fitted to the product designer's sheet 3; Forget's lede in its "until B2" version, while catalogs and drafts
        stay on the computer they were made on. A key with " ##title" is a bubble's heading, whose Polish is a noun. */
-    "Sign out before the latest changes reach the account?": "Wylogować przed wysłaniem najnowszych zmian na konto?",
-    "Studio signs out once the teams and catalogs are synced. Remaining: {N}. Keep Studio open.": "Studio wyloguje się po zsynchronizowaniu zespołów i katalogów. Pozostało: {N}. Studio musi pozostać otwarte.",
-    "This computer is offline. The changes stay on it and reach the account at the next sign-in here.": "Ten komputer jest offline. Zmiany zostaną na nim i trafią na konto przy następnym logowaniu na tym komputerze.",
-    "Too large to sync, so on this computer only: {NAMES}.": "Za duże do synchronizacji, więc tylko na tym komputerze: {NAMES}.",
+    "Sign out without the latest changes?": "Wylogować bez najnowszych zmian?",
+    "Studio signs out once your changes are synced. Remaining: {N}. Keep Studio open.": "Studio wyloguje się po zsynchronizowaniu zmian. Pozostało: {N}. Nie należy zamykać Studia.",
+    "They have not reached your account, and this computer is offline.": "Nie dotarły jeszcze na konto, a ten komputer jest offline.",
     "Signed in: {ALL}, including this one": "Zalogowane: {ALL}, w tym ten",
     /* SIGNED IN ON (Account): the computers this account is signed in on, each with Sign out. */
     "Signed in on": "Zalogowane komputery",
@@ -3588,7 +3589,7 @@
     /* The key's lines and covers with the backup copy cut out of them (the copywriter's own sentences, shortened where the copy went). */
     "{FILE} in {FOLDER} is not a signing key this Studio can read, so no new key was made over it. Once it is moved out of that folder, Studio can make a new key.": "{FILE} w folderze {FOLDER} nie jest kluczem podpisu, który to Studio potrafi odczytać, więc nie utworzono nowego klucza w miejsce tego pliku. Po przeniesieniu pliku poza ten folder Studio może utworzyć nowy klucz.",
     "This Studio's licence was issued before its signing changed. Sign in again to renew it.": "Licencję tego Studia wydano przed zmianą jego podpisu. Aby ją odnowić, należy zalogować się ponownie.",
-    "The organisation's policy keeps the teams led from this computer, and their catalogs, here.": "Zgodnie z zasadami organizacji zespoły prowadzone z tego komputera i ich katalogi zostają na nim.",
+    "Your organisation's policy keeps the teams led from this computer here.": "Zgodnie z zasadami organizacji zespoły prowadzone z tego komputera zostają przy nim.",
     "They are not synced to other computers.": "Nie są synchronizowane z innymi komputerami.",
     "{COMPUTER} opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.": "Otworzył go komputer {COMPUTER} dnia {DATE} o {TIME}. Jeśli to nie było zamierzone, wystarczy napisać na kontakt@etiuda.dev.",
     "A new computer opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.": "Nowy komputer otworzył go dnia {DATE} o {TIME}. Jeśli to nie było zamierzone, wystarczy napisać na kontakt@etiuda.dev.",

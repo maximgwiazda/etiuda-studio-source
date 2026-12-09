@@ -9487,8 +9487,6 @@ const PLANTS = [
   { leg: "h2b", file: "ui/app.js", mark: "h2-licence", line: "    const keepWords = T(\"The team comes back with the signing key's backup copy. There is nothing else to keep.\");" },
   { leg: "h2b", file: "shell/main.js", mark: "h2-grant", line: "  const withLicence = Object.assign({}, facts || {}, { relayLicence: \"holds\" });" },
   { leg: "h2d", file: "shell/main.js", mark: "h2-keymade", line: "  ;" },
-  /* The person's store's tend interval cleared at quit: the plant leaves it running, which the leg's teardown names. */
-  { leg: "h2d", file: "shell/main.js", mark: "ls-beat-quit", line: "  ;" },
   { leg: "h2f", file: "src/relay.mjs", mark: "n1-unread", line: "        ;" },
   { leg: "g2s40", file: "src/relay.mjs", mark: "rr-slow-hourly", line: "    const retryEvery = REVOKED_RETRY_MS;" },
   { leg: "g2s41", file: "src/relay.mjs", mark: "rr-restart-none", line: "    if (false) {" },

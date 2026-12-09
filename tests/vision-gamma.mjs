@@ -219,19 +219,20 @@ async function main(argv) {
   check(JSON.stringify(kindsOf(l0)) === JSON.stringify(["dated", "later", "done"])
         && /<p class="lede" id="bkLede">5\sfindings in\s3\skinds\. Open a kind, untick what is not a commitment, and mark the rest in one press\.<\/p>/.test(l0)
         && /<b>A thing promised by a date<\/b><small>“The refund leaves us within three days”, and\s2\smore<\/small>/.test(l0)
-        && /<span class="bk-c">3<\/span> of\s3/.test(l0) && /aria-label="Arrange"/.test(l0) && count(l0, "reads like a commitment") === 0
+        && /<span class="bk-c">3<\/span> of\s3/.test(l0) && count(l0, "reads like a commitment") === 0
         && /<table><tr><th><\/th><th>Finding/.test(l0) && /Awaiting its PL text on\s5\scards\./.test(l0),
     "g3a the Lint page opens on its likely commitments by kind, the largest first, each named and counted, and the other findings keep their table: "
     + JSON.stringify(kindsOf(l0)));
-  B.ACTS["lint-as"](el({ "data-v": "list" }));
-  /* MOVED (board 1016, item 8): old, One list drew the five commitment rows at once; new, it draws one line "Promise suggestions: 5", and opening it (lint-sug) draws the five as before. */
-  const shut = lint();
-  B.ACTS["lint-sug"]();
-  check(B.S.lintAs === "list" && /Promise suggestions: 5/.test(shut.replace(/ /g, " ")) && count(shut, "reads like a commitment") === 0
-        && count(lint(), "reads like a commitment") === 5 && !/class="bk-g/.test(lint()) && /data-act="lint-as" data-v="kind"/.test(lint()),
-    "g3b CONTROL: One list is the table as it was behind one promise line that opens it, the way back to the kinds above it");
-  B.ACTS["lint-sug"]();
-  B.ACTS["lint-as"](el({ "data-v": "kind" }));
+  /* MOVED: old, One list was the table with the five commitment rows behind a promise line, and a switch led to it; new, the kinds are
+     the one list of them (tests/commitment-routes.mjs holds that nothing else lists them). */
+  B.S.lfilter = "suggestions";
+  B.paint();
+  const sug = lint();
+  B.S.lfilter = "all";
+  B.paint();
+  check(/<section class="bk-g" data-k="dated">/.test(sug) && count(sug, "reads like a commitment") === 0 && !/data-act="lint-as"/.test(l0 + sug)
+        && !("lint-as" in B.ACTS),
+    "g3b CONTROL: the Suggestions filter keeps the same kinds, the table lists no commitment, and there is no other arrangement to switch to");
 
   B.ACTS["bk-open"](el({ "data-k": "dated" }));
   B.paintMain();

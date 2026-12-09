@@ -499,8 +499,8 @@
     /* IN THE MARGIN'S LAST ANSWER ({id, lang, marked, said}): the line its bubble folded to, shown under that card's box. */
     mgDone: null,
     mgKept: {},
-    /* THE LINT AS KINDS OR AS ONE LIST (By kind), and its kinds' state for the project open ({dir, open, off, answered}). */
-    lintAs: "kind", bk: null,
+    /* THE LINT'S LIKELY COMMITMENTS BY KIND: the kinds' state for the project open ({dir, open, off, answered}). */
+    bk: null,
     /* THE CHANGES SINCE THE LAST EDITION as last read ({rev, next, published, list}), the one open, the newest seen. */
     chg: null, chgSel: null, chgSeen: 0,
     /* THE LAST DELETE, WHILE IT CAN STILL BE TAKEN BACK; its title is what the bar says. The
@@ -1612,7 +1612,7 @@
          showed errors and warnings, the rail counted them, and eight cards awaiting a language
          were in neither while the publish cover said so. A path's ends are the one exception:
          listed and not counted (src/studio.mjs, findings' `ends`). */
-      + railRow("lint", T("Checks"), f.errors + f.warnings + (f.awaiting || 0) + (f.suggestions || 0),
+      + railRow("lint", T("Checks"), f.errors + f.warnings + (f.awaiting || 0) + (f.suggestions || 0), /* plant:cmr-rail */
         S.section === "lint", I("lint"))
       /* EVERY CHANGE SINCE THE LAST EDITION (board 862, Since the last edition): how many the draft keeps. */
       + railRow("changes", T("Changes"), S.open.changes || "", S.section === "changes", I("diff"))
@@ -2656,7 +2656,7 @@
       if (c) mlFinds(c, true).forEach((f) => out.push({ card: id, f })); /* plant:ml-walk-live */
       rows.forEach((r) => { if (r.card === id) out.push({ card: id, r }); });
     };
-    rows.forEach((r) => take(r.card));
+    rows.forEach((r) => take(r.card)); /* plant:cmr-walk */
     if (e) ceKeys().forEach((k) => { const w = e.win[k]; if (w && w.id) take(w.id); }); /* plant:ml-walk-other */
     return out;
   }
@@ -8767,13 +8767,13 @@
    * Each kind is answered at once: open it, untick what is not a commitment, mark the rest in one press (commitCards, one
    * change the undo bar takes back), then turn the remainder down (dismissMany, the project's own, as Dismiss is). A kind
    * answered closes and sinks to the foot; what this session answered is kept per project so the kind can say so. The
-   * other findings keep their table under the kinds; One list is the table alone, as it was. */
+   * other findings keep their table under the kinds. */
   function bkState() {
     const dir = S.open && S.open.dir;
     if (!S.bk || S.bk.dir !== dir) S.bk = { dir, open: null, off: new Set(), answered: {} };
     return S.bk;
   }
-  const bkOn = () => S.lintAs !== "list" && (S.lfilter === "all" || S.lfilter === "suggestions")
+  const bkOn = () => (S.lfilter === "all" || S.lfilter === "suggestions")
     && (mgRows().length > 0 || Object.keys(bkState().answered).length > 0);
   const bkQuote = (p) => withHtml(T("“{PHRASE}”", { PHRASE: "{PHRASE}" }), "PHRASE", phraseHtml(p));
   const bkName = (k) => { const s = ruleSaid(k) || k; return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -8828,8 +8828,7 @@
   function bkHtml() {
     const gs = bkGroups();
     return '<div class="bk-head"><div><h1>' + esc(T("What the checks found")) + '</h1><p class="lede" id="bkLede">'
-      + esc(bkLede(gs)) + "</p></div>"
-      + seg("lint-as", [["kind", T("By kind")], ["list", T("One list")]], S.lintAs === "list" ? "list" : "kind", "", T("Arrange"))
+      + esc(bkLede(gs)) + "</p></div>" /* plant:cmr-head */
       + '</div><div class="bk-list">' + gs.map(bkGroupHtml).join("") + "</div>";
   }
   /** The kinds painted again in place, each change played: sections travel, counts roll, meters fill, an opened body
@@ -8889,7 +8888,7 @@
     S.err = null;
     if (mark) {
       tookBulk(r);
-    } else { S.open.lint = r.lint || S.open.lint; if (r.likely) S.open.likely = r.likely; }
+    } else { S.open.lint = r.lint || S.open.lint; if (r.likely) S.open.likely = r.likely; } /* plant:cmr-bulk */
     const a = b.answered[k] || (b.answered[k] = { sealed: 0, not: 0 });
     if (mark) a.sealed += take.length; else a.not += take.length;
     take.forEach((x) => b.off.delete(x.card));
@@ -9183,14 +9182,10 @@
     if (S.lfilter === "warnings") rows = rows.filter((r) => r.severity === "warning");
     if (S.lfilter === "awaiting") rows = rows.filter((r) => r.severity === "awaiting");
     if (S.lfilter === "suggestions") rows = rows.filter((r) => r.severity === "suggestion");
+    /* A LIKELY COMMITMENT IS NEVER A ROW OF THIS TABLE: it is answered under its kind (bkHtml), or in its card by the stamp and
+       the margin's bubble F8 walks to, and nowhere else. */
+    rows = rows.filter((r) => !(r.severity === "suggestion" && r.kind === "commitment")); /* plant:cmr-table */
     const kinds = bkOn();
-    if (kinds) rows = rows.filter((r) => !(r.severity === "suggestion" && r.kind === "commitment"));
-    /* THE PROMISE SUGGESTIONS ARE ONE LINE WITH A COUNT (board 1016, item 8; option B agreed):
-       a new lead met 73 of them on the sample. The line stands where the first of them would, its button opens them as the
-       list always showed them (S.lsugOpen) and shuts them again. The other findings keep their rows. */
-    const isPromise = (r) => r.severity === "suggestion" && r.kind === "commitment";
-    const promiseN = kinds ? 0 : rows.filter(isPromise).length, promiseAt = promiseN ? rows.findIndex(isPromise) : -1;
-    if (promiseN && !S.lsugOpen) rows = rows.filter((r) => !isPromise(r));
     const body = rows.map((r) => {
       const ln = lintLine(r), a = ln.a, g = ln.g;
       /* A FINDING IS AN OBJECT (board 901): its sentence, the card it names, and its own buttons. */
@@ -9224,15 +9219,9 @@
             : g && r.kind === "changed-number"
             ? '<button class="btn sm" data-act="number-dismiss" data-id="' + esc(r.card) + '" data-num="'
               + esc(r.numberKey || "") + '" data-from="' + esc(r.from || "") + '">' + esc(T("Dismiss")) + "</button>"
-            : g ? '<button class="btn sm" data-act="lint-dismiss" data-id="' + esc(r.card) + '">' + esc(T("Dismiss")) + "</button>"
             : "")
         : "") + "</td></tr>";
     });
-    if (promiseN) body.splice(promiseAt, 0, '<tr><td><span class="chip note">' + esc(T("Suggestion")) + "</span></td>"
-      + '<td class="t-title">' + esc(T("Promise suggestions: {N}", { N: promiseN })) + "</td><td></td>"
-      + '<td class="wide-only">' + esc(T("Replies that read like a promise, to look over.")) + "</td>"
-      + '<td style="text-align:right"><button class="btn sm" data-act="lint-sug" aria-expanded="' + (S.lsugOpen ? "true" : "false") + '">'
-      + esc(S.lsugOpen ? T("Hide them") : T("Show them")) + "</button></td></tr>");
     const tail = (f.errors
       ? '<div class="dashed" style="margin-top:14px">'
         + esc(T("Publishing with them needs a note saying why, and the note is kept in the"
@@ -9257,9 +9246,7 @@
     $("#main").innerHTML = '<div class="pad">' + (kinds ? bkHtml() : "<h1>" + esc(T("What the checks found")) + "</h1>"
       + '<p class="lede">'
       + esc(T("Run on open, on import, and again before you publish. Jump goes to the card with"
-              + " the finding still on screen.")) + "</p>"
-      + (S.lintAs === "list" && mgRows().length ? seg("lint-as", [["kind", T("By kind")], ["list", T("One list")]], "list",
-        "bk-arrange", T("Arrange")) : ""))
+              + " the finding still on screen.")) + "</p>")
       /* "FINDING", NOT "WHAT IS WRONG" (S3e, the copywriter's note 9): one neutral heading over four kinds, two of which
          are not faults; the pill says which kind a row is. "What is wrong" stays the import cover's, over faults alone. */
       + (kinds && !rows.length ? "" : '<div class="pane"><table><tr><th></th><th>' + esc(T("Finding")) + "</th><th>"
@@ -9657,8 +9644,10 @@
       : saidText(u.err) || T("that folder did not open");
     /* A refusal of the second act is said here and the screen stays as it was: nothing was changed. */
     const point = u.point ? '<div class="sec-box hard" data-point-said style="margin-top:12px">' + esc(saidText(u.point)) + "</div>" : "";
+    /* So is a refusal of Change catalogs folder, which leaves the screen as it was. */
+    const rootSaid = S.err ? '<div class="sec-box hard" data-err style="margin-top:12px">' + esc(errText()) + "</div>" : ""; /* plant:unopened-err */
     $("#main").innerHTML = '<div class="pad"><h1>' + esc(u.name) + "</h1>"
-      + '<div class="dashed" data-unopened="' + esc(u.dir) + '">' + esc(said) + "</div>" + point
+      + '<div class="dashed" data-unopened="' + esc(u.dir) + '">' + esc(said) + "</div>" + point + rootSaid
       + '<div class="row2" style="margin-top:14px">'
       + (id ? '<button class="btn" data-act="point-catalog">' + I("open-project") + esc(T("Point to this catalog's folder…")) + "</button>" : "") /* plant:point-offered */
       + '<button class="btn" data-act="pick-root">' + I("folder")
@@ -14106,7 +14095,7 @@
       return { copy: [[T("Copy the title"), text(c.title, l)], [T("Copy the text"), text(c.body, l)], [T("Copy the id"), id]],
         acts, rename, own: where === "node" };
     },
-    /* A LINT ROW, in the one list or under its kind: its sentence, the card it names, and its own buttons; a row with no
+    /* A LINT ROW, in the table or under its kind: its sentence, the card it names, and its own buttons; a row with no
        Jump of its own opens its card. */
     finding(el) {
       const cell = el.querySelector ? el.querySelector(".t-title, .bk-q") : null;
@@ -16697,8 +16686,10 @@
     movedDirs.clear();
     await flush(); await flushTag(); await flushProject(); await flushFacts(); await flushVars(); /* plant:esv-open-vars */
     while (movedDirs.has(dir)) dir = movedDirs.get(dir);   /* a name sent above may have moved it */
+    if (await stoppedHome(null)) return; /* plant:stop-asked-first */
     const r = await API.open(dir);
     if (!r || r.error) {
+      if (await stoppedHome(r)) return; /* plant:stop-open-door */
       /* A TAB THAT WILL NOT OPEN IS ITS OWN SCREEN, never the one before with the error over it (board 949 W6): the project
          that was on screen is kept in its tab, and nothing of it stays under this tab's name. */
       const tab = S.tabs.find((t) => t.dir === dir);
@@ -16774,6 +16765,27 @@
   /* Opens the catalog on Team on the home tab. */
   async function openTeamAt(dir) {
     return openHomeTeam(dir);
+  }
+
+  /* A STUDIO THAT DOES NOT WORK IS SAID AT THE DOOR on the home screen, never on a catalog's screen, whose acts it would refuse too.
+     `r` is a refusal the shell's gate marked "stopped", or null to ask before opening, where the licence held says Studio does not work.
+     The licence is read again first, so one held from earlier never stands in the way. True where the door now stands, every tab kept;
+     false where Studio works, or no door is drawn (no sign-in offered), and the caller goes on as before. */
+  async function stoppedHome(r) {
+    const e = r ? errOf(r) : null;
+    if (r ? !(e && typeof e === "object" && e.why === "stopped") : !(S.lic && studioDoorState(S).state !== "none")) return false; /* plant:stop-why */
+    if (API && API.licence) { try { const l = await API.licence(); if (l && !l.error) S.lic = l; } catch { /* the licence held stands */ } }
+    if (!S.lic || studioDoorState(S).state === "none") return false;
+    nameDrop();
+    leave();
+    if (S.screen === "project" && TAB_COVERS.indexOf(S.cover) >= 0) { S.cover = null; coverHeld = null; }
+    if (S.cover === "team") S.cover = null;
+    S.open = null; S.screen = "projects"; S.unopened = null;
+    S.wiz = null; S.err = null; S.q = "";
+    paint();
+    putScroll(null);
+    keepTabs();
+    return true;
   }
 
   /** A tab whose project will not open comes on screen as itself: the one before is left into its own tab first. */
@@ -16953,7 +16965,7 @@
       if (k.on && S.tabs.some((t) => t.dir === k.on)) {
         const r = await API.open(k.on);
         if (r && !r.error) landOn(r);
-        else S.tabs = S.tabs.filter((t) => t.dir !== k.on);
+        else if (!(await stoppedHome(r))) S.tabs = S.tabs.filter((t) => t.dir !== k.on); /* plant:stop-launch-keeps */
       }
       keepTabs();
     } finally { tabsHeld = false; }
@@ -17616,8 +17628,6 @@
        is one finding about the catalog and there is no card to jump to, so what it offers is
        the cards it covers, shown where cards are shown. It turns the filter ON rather than
        toggling it, because it is a going-to and not a switch. */
-    /* The promise suggestions' line (board 1016, item 8): opens them, or puts them away. */
-    "lint-sug": () => { S.lsugOpen = !S.lsugOpen; paintMain(); },
     "await-show": () => {
       S.awaitOnly = true; S.section = "cards"; S.q = ""; S.sel = null; S.err = null; paint();
     },
@@ -17727,8 +17737,8 @@
       if (r.lint) { S.open.lint = r.lint; touchRail(); }
       commitPaint(c);
     },
-    /* A path's end the lead meant (S3e-2), from the editor's line or the Lint list's row; and a likely commitment
-       dismissed from its row, as the editor's bubble dismisses it. The project keeps both, never the catalog. */
+    /* A path's end the lead meant (S3e-2), from the editor's line or the Lint list's row. The project keeps it, never the
+       catalog. */
     "end-dismiss": async (el) => {
       const id = el.getAttribute("data-id"), dir = S.open.dir;
       const r = await API.dismissEnd(dir, id);
@@ -17741,18 +17751,6 @@
       if (S.section === "lint") paintLint();
       else if (S.section === "paths") paintPaths();
       else if (c) nextPaint(c);
-    },
-    "lint-dismiss": async (el) => {
-      const id = el.getAttribute("data-id"), dir = S.open.dir;
-      const row = (S.open.lint.rows || []).find((x) => x.severity === "suggestion" && x.kind === "commitment" && x.card === id);
-      if (!row) return;
-      const r = await API.dismissLikely(dir, id, row.phrase);
-      if (!onDir(dir)) return;
-      if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
-      S.err = null;
-      if (S.open.likely) delete S.open.likely[id];
-      if (r.lint) { S.open.lint = r.lint; touchRail(); }
-      if (S.section === "lint") paintLint();
     },
     "number-dismiss": async (el) => {
       const id = el.getAttribute("data-id"), key = el.getAttribute("data-num"), from = el.getAttribute("data-from");
@@ -18000,15 +17998,7 @@
       await chgUndo(n, null);
     },
     "chg-spot": (el) => chgUndo(+el.getAttribute("data-n"), +el.getAttribute("data-i")),
-    /* By kind: the arrangement, a kind opened or shut, a finding's tick, and the two answers (bkAnswer). */
-    "lint-as": (el) => {
-      const was = segOn("#main .seg[aria-label]");
-      S.lintAs = el.getAttribute("data-v") === "list" ? "list" : "kind";
-      paintMain();
-      segSlide("#main .seg[aria-label]", was);
-      Array.from(document.querySelectorAll("#main .bk-g, #main .pad > .pane")).forEach((s, i) => glideAnim(s,
-        [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 260, { delay: 45 * Math.min(i, 8) }));
-    },
+    /* By kind: a kind opened or shut, a finding's tick, and the two answers (bkAnswer). */
     "bk-open": (el) => {
       const b = bkState(), k = el.getAttribute("data-k");
       b.open = b.open === k ? null : k;
@@ -18022,7 +18012,7 @@
       const g = bkGroups().find((x) => x.k === b.open), foot = document.querySelector("#main .bk-g.open .bk-foot");
       if (g && foot && foot.outerHTML != null) foot.outerHTML = bkFootHtml(g);
     },
-    "bk-mark": () => bkAnswer(true),
+    "bk-mark": () => bkAnswer(true), /* plant:cmr-acts */
     "bk-none": () => bkAnswer(false),
     /* In the margin: the editor's own tick and its own Dismiss, said from the bubble, which then folds (mgFold). */
     "mg-mark": () => {
@@ -18860,7 +18850,10 @@
         if (!onCover) S.screen = "projects";
         paint();
         return true;
-      } else if (r && r.error) S.err = errOf(r);
+      } else if (r && r.error) {
+        if (S.screen === "unopened" && (await stoppedHome(r))) return false; /* plant:stop-root-door */
+        S.err = errOf(r);
+      }
       paint();
       return false;
     },
@@ -18877,6 +18870,7 @@
       const r = await API.pointCatalog(T("Point to this catalog's folder"), { id, name: u.name, others });
       /* the person went elsewhere while the picker was open: nothing here is theirs to change */
       if (S.screen !== "unopened" || !S.unopened || S.unopened.dir !== from) return;
+      if (r && r.error && (await stoppedHome(r))) return; /* plant:stop-point-door */
       if (r && r.error) { S.unopened.point = errOf(r); paint(); return; } /* plant:point-refused-said */
       if (!r || !r.dir) return; /* the picker was closed */
       S.unopened.point = null;
