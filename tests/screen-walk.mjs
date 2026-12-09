@@ -81,7 +81,7 @@ export async function walkScreens(page, dir, visit) {
   await press('[data-act="new-tab"]', 350);
   await at("cover-new");
   await press('#main .newcat [data-act="close-screen"][data-v="new"]', 300);
-  /* the Menu is a list since 2026-10-06 (S1): the list, Settings from it, and the About from Settings' About page; Settings
+  /* the Menu is a list since 2026-10-06 (S1): the list, Settings from it (the About is Settings' About section, walked with the others); Settings
      is a tab of sections since board 965, each section walked, and the tab is closed by its cross before the catalog opens */
   await press('[data-act="menu"]', 400);
   await at("menu-list");
@@ -92,9 +92,6 @@ export async function walkScreens(page, dir, visit) {
     await press('.sx-nav [data-act="sx-sec"][data-v="' + s + '"]', 300);
     await at("settings-" + s);
   }
-  await press('#main [data-act="about"]', 400);
-  await at("cover-about");
-  await press('[data-act="cover-close"]', 300);
   await press('#tabs [data-act="close-screen"][data-v="settings"]', 400);
 
   let opened = await page.evaluate((d) => {
@@ -119,7 +116,7 @@ export async function walkScreens(page, dir, visit) {
   await at("editor");
   await press('[data-act="card-new"]', 350);
   await at("cover-card");
-  await press('[data-act="cover-close"]', 300);
+  await press('[data-act="ce-cancel"]', 300);
 
   const sections = await page.evaluate(() => Array.from(
     document.querySelectorAll('#rail [data-act="section"]')).map((e) => e.getAttribute("data-v")));
@@ -129,9 +126,11 @@ export async function walkScreens(page, dir, visit) {
     if (s === "intents" || s === "categories") {
       await press('[data-act="tag-new"]', 350);
       await at("cover-tag-" + s);
-      await press('[data-act="cover-close"]', 300);
+      await press('[data-act="tw-cancel"]', 300);
     }
-    if (s === "proposals") {
+    /* Proposals opens on the Review stack, which is walked as the section itself; the list's Open, where the list is drawn,
+       is walked too. */
+    if (s === "proposals" && await page.evaluate(() => !!document.querySelector('[data-act="rv-open"]'))) {
       await press('[data-act="rv-open"]', 800);
       await at("proposal-open");
       await press('[data-act="rv-back"]', 400);

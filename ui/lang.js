@@ -2869,10 +2869,6 @@
        (L1, L2, L4 to L7, and the six rule names at the end of section 2.1);
        the five after them are the engineer seat's, written with the screen, for the copywriter to replace. */
     "“{PHRASE}” reads like a commitment": "„{PHRASE}” brzmi jak zobowiązanie",
-    "Promise suggestions: {N}": "Podpowiedzi o obietnicach: {N}",
-    "Replies that read like a promise, to look over.": "Odpowiedzi, które brzmią jak obietnica, do przejrzenia.",
-    "Show them": "Pokaż je",
-    "Hide them": "Ukryj je",
     "terminus: nothing comes next on the path": "stacja końcowa: po tej karcie nie ma następnej",
     "recognised by: {RULE}": "rozpoznano po: {RULE}",
     "before it on the path: {FROM}": "wcześniej na ścieżce: {FROM}",
@@ -3185,7 +3181,7 @@
     "Left as it is. Still to answer: {N}. F8: next": "Zostawiono bez zmian. Do rozstrzygnięcia: {N}. F8: następna",
     "Finding: {HEADING}": "Uwaga: {HEADING}",
     "Finding {AT} of {ALL}: {HEADING}": "Uwaga {AT} z {ALL}: {HEADING}",
-    /* By kind, K1 to K17; K1, K6 and K15 are already here. The counted forms of a finding (uwaga) and of a kind in
+    /* By kind, from K1 to K17; K1, K6 and K15 are already here. The counted forms of a finding (uwaga) and of a kind in
      * the locative are this seat's, from her notes to N5 and K3; the quotation marks around a phrase and the undo bar's
      * line after a mark, which is K16's first sentence, likewise. */
     "{FINDINGS} in {KINDS}.": "{FINDINGS} w {KINDS}.",
@@ -3194,9 +3190,6 @@
     "{N} kind": "{N} rodzaju",
     "{N} kinds": "{N} rodzajach",
     "Open a kind, untick what is not a commitment, and mark the rest in one press.": "W każdym rodzaju wystarczy odznaczyć to, co nie jest zobowiązaniem, i oznaczyć resztę jednym kliknięciem.",
-    "By kind": "Według rodzaju",
-    "One list": "Jedna lista",
-    "Arrange": "Układ",
     "“{PHRASE}”": "„{PHRASE}”",
     "{PHRASE}, and {N} more": "{PHRASE} i jeszcze {N}",
     "{LEFT} of {ALL}": "{LEFT} z {ALL}",
