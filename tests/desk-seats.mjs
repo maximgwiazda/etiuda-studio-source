@@ -25,13 +25,6 @@
  *        desk's seat: refused, and stripped of its mark it fails the signature; its bytes are requests.mjs seatCertBytes too
  *   ds2f a lead seat's certificate (lead: true, the line "lead" in its bytes) is no desk's seat, but checkOwnSeat takes it for this
  *        Studio's own key; stripped of its mark, or the mark added outside the signature, it fails; its bytes are seatCertBytes too
- *   ds2g a further field the check does not know is ignored, the signature still covering it in the tail (name=canonical JSON, one a
- *        line in name order): taken by checkSeat and, beside the lead mark, by checkOwnSeat; changed, added or a `must` stripped after
- *        the signing it fails; a `must` naming a field this build does not understand is refused as "must", one naming only fields it
- *        understands is taken; a `must` not a list of names, or a further field's name outside its form, is shape
- *   ds2h the shared vectors (tests/fixtures/seat-cert-vectors.json, the engine's copy byte for byte; tools/seat-cert-vectors.mjs): each
- *        certificate's text is requests.mjs seatCertBytes and certBytes alike, today's forms the text they always had (the old line form,
- *        restated here), and checkSeat and checkOwnSeat each give the verdict the file names, a further field's and a must's included
  *   ds3  Free seat: a seat the lead freed stays freed while the desk shows the certificate it had, and a newer certificate seats
  *        it again; the team file is the same bytes after, the desk on it with its wrap, the key number unchanged
  *   ds4  removal is never called, and no forward is ever sent: no path names a removal, seat/desk or a token's forward
@@ -92,7 +85,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
 const SCRATCH = path.join(ROOT, "scratch", "desk-seats");
-const EXPECTED = 206; /* the shared vectors: 204 + ds2h and its plant seat-cert-more; a further field ignored and signed, a must honoured: 200 + ds2g and 3 plants (more-bytes, more-ignored, must-understood); a move the list no longer names, asked of the service: 189 + mv28, mv29 and 9 plants (mv-ask-named, mv-ask-age,
+const EXPECTED = 200; /* a move the list no longer names, asked of the service: 189 + mv28, mv29 and 9 plants (mv-ask-named, mv-ask-age,
    mv-ask-max, mv-state-ended, mv-state-settled, mv-client-move-state, mv-client-state-ended, mv-shell-ask-read, mv-shell-states); the copy a catalog of its own, its line dismissed or gone with its file: 179 + mv27 and 9 plants (mv-copy-new-id, mv-newer-gone,
    mv-kept-stale, mv-shell-gone-drop, mv-shell-prune, mv-shell-dismiss, mv-shell-landed, mv-line-dismiss, mv-dismiss-act); a newer revision left out, said with its copy: 171 + mv26 and 7 plants (mv-shell-closed, mv-shell-copy, mv-keep-newer, mv-view-newer,
    mv-line-newer, mv-line-published, mv-copy-act); the higher revision of two hand-ups: 159 + mv23 to mv25 and 9 plants (mv-handup-rev, mv-hands-open, mv-tell-due, mv-replace-higher,
@@ -147,8 +140,8 @@ const DELEGATION = delegationBy(ROOTK), STRANGER = delegationBy(OTHER_ROOT);
 const REF = "5a".repeat(16), OTHER_REF = "6b".repeat(16);
 const personOf = (word) => crypto.createHash("sha256").update("pseudonym\n" + word).digest("hex");
 const codeOf = (word) => Array.from(crypto.createHash("sha256").update("code\n" + word).digest(), (b) => "0123456789ABCDEFGHJKMNPQRSTVWXYZ"[b & 31]).slice(0, 16).join("");
-/** A seat certificate as the licence service makes one (service/licence/core.mjs certificateFor), signed over the bytes the
- *  interface states (signedBytes, below; ds2c and ds2h hold requests.mjs seatCertBytes to them) by `o.signer` (the delegated service key) with `o.via` (the delegation). */
+/** A seat certificate as the licence service makes one (service/licence/core.mjs certificateFor), signed over requests.mjs
+ *  seatCertBytes by `o.signer` (the delegated service key) with `o.via` (the delegation). */
 function certFor(deskKey, o) {
   const issued = o.issued !== undefined ? o.issued : NOW - 60000;
   const cert = { kind: "etiuda-seat-certificate", format: 1, licence: o.licence || REF, desk: deskKey, person: personOf(o.person), code: codeOf(o.person),
@@ -156,21 +149,8 @@ function certFor(deskKey, o) {
   if (o.deskOnly !== undefined) cert.deskOnly = o.deskOnly;
   if (o.member !== undefined) cert.member = o.member;
   if (o.lead !== undefined) cert.lead = o.lead;
-  if (o.more) Object.assign(cert, o.more);
-  cert.sig.value = crypto.sign(null, signedBytes(cert), (o.signer || SERVICEK).privateKey).toString("hex");
+  cert.sig.value = crypto.sign(null, Buffer.from(Q.seatCertBytes(cert)), (o.signer || SERVICEK).privateKey).toString("hex");
   return cert;
-}
-/* The bytes signed, written here from the interface rather than taken from src/desk-seat.mjs or requests.mjs: the line form, the four
-   marks as bare words, then each field outside the ten and the four marks as its name, "=" and its value's JSON with keys sorted, one a
-   line in name order. */
-const canonOf = (v) => (v === null || typeof v !== "object" ? JSON.stringify(v) : Array.isArray(v) ? "[" + v.map(canonOf).join(",") + "]"
-  : "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canonOf(v[k])).join(",") + "}");
-const KNOWN_FIELDS = ["kind", "format", "licence", "desk", "person", "code", "issued", "until", "via", "sig", "pooled", "deskOnly", "member", "lead"];
-function signedBytes(c) {
-  const more = Object.keys(c).filter((k) => !KNOWN_FIELDS.includes(k)).sort();
-  return Buffer.from(["etiuda-seat-certificate", c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig.keyId]
-    .concat(c.pooled === true ? ["pooled"] : [], c.deskOnly === true ? ["desk-only"] : [], c.member === true ? ["member"] : [], c.lead === true ? ["lead"] : [])
-    .concat(more.map((k) => k + "=" + canonOf(c[k]))).join("\n"), "utf8");
 }
 
 /* A desk: its signing pair, id and box, and a genuine request to join. */
@@ -340,45 +320,6 @@ async function main() {
     return JSON.stringify(parts) === JSON.stringify(["shape", "ok", "sig", "sig", "ok", "shape"])
       && Buffer.compare(D.certBytes(marked), Buffer.from(Q.seatCertBytes(marked))) === 0 && D.certBytes(marked).toString("utf8").endsWith("\nlead")
       || (console.error("ds2f " + JSON.stringify(parts)), false);
-  });
-
-  await leg("ds2g a further field is ignored and still signed; changed, added or a must stripped after signing it fails; a must naming a field this build does not understand is refused", async () => {
-    const pair = crypto.generateKeyPairSync("ed25519"), pub = raw(pair.publicKey), id = Engine.deskRules().branchIdOf(pub);
-    const o = { desk: id, deskKey: pub, ref: REF, now: NOW }, doc = (c) => ({ format: 2, desk: id, certificate: c });
-    const desk = (c) => { const r = D.checkSeat(doc(c), o); return r.ok ? "ok" : r.why; };
-    const own = (c) => { const r = D.checkOwnSeat(c, { key: pub, now: NOW }); return r.ok ? "ok" : r.why; };
-    const more = { region: "eu-west", limits: { teams: 3, at: [1, 2] } };
-    const extra = certFor(pub, { person: "solo", more }), leadExtra = certFor(pub, { person: "solo", lead: true, more });
-    const changed = Object.assign({}, extra, { region: "us-east" }), added = Object.assign(certFor(pub, { person: "solo" }), { region: "eu-west" });
-    const mustOther = certFor(pub, { person: "solo", more: { region: "eu-west", must: ["region"] } });
-    const stripped = Object.assign({}, mustOther);
-    delete stripped.must;
-    const mustKnown = certFor(pub, { person: "solo", lead: true, more: { must: ["lead", "until"] } });
-    const parts = {
-      extra: desk(extra), leadExtra: own(leadExtra), changed: desk(changed), added: desk(added), mustOther: [desk(mustOther), own(mustOther)],
-      stripped: desk(stripped), mustKnown: own(mustKnown), mustText: desk(certFor(pub, { person: "solo", more: { must: "region" } })),
-      mustNumber: desk(certFor(pub, { person: "solo", more: { must: [3] } })), badName: desk(certFor(pub, { person: "solo", more: { "re-gion": 1 } })),
-      plainBytes: Buffer.compare(D.certBytes(certFor(pub, { person: "solo" })), Buffer.from(Q.seatCertBytes(certFor(pub, { person: "solo" })))) === 0,
-      tailBytes: Buffer.compare(D.certBytes(extra), signedBytes(extra)) === 0 && D.certBytes(extra).toString("utf8").endsWith("\nlimits={\"at\":[1,2],\"teams\":3}\nregion=\"eu-west\""),
-    };
-    const want = { extra: "ok", leadExtra: "ok", changed: "sig", added: "sig", mustOther: ["must", "must"], stripped: "sig", mustKnown: "ok",
-      mustText: "shape", mustNumber: "shape", badName: "shape", plainBytes: true, tailBytes: true };
-    return JSON.stringify(parts) === JSON.stringify(want) || (console.error("ds2g " + JSON.stringify(parts)), false);
-  });
-
-  await leg("ds2h the shared vectors: each certificate's text is seatCertBytes and certBytes alike, today's forms as they always were, and checkSeat and checkOwnSeat give the file's verdicts", async () => {
-    const V = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "seat-cert-vectors.json"), "utf8"));
-    const id = Engine.deskRules().branchIdOf(V.desk);
-    /* The line form before further fields, restated from the interface: what every certificate of today's forms is signed over. */
-    const before = (c) => ["etiuda-seat-certificate", c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig.keyId]
-      .concat(c.pooled === true ? ["pooled"] : [], c.deskOnly === true ? ["desk-only"] : [], c.member === true ? ["member"] : [], c.lead === true ? ["lead"] : []).join("\n");
-    const o = { desk: id, deskKey: V.desk, ref: V.licence, now: V.now, trustedKey: V.root };
-    const said = (r) => (r.ok ? "ok" : r.why);
-    const wrong = V.vectors.filter((v) => Buffer.from(Q.seatCertBytes(v.cert)).toString("utf8") !== v.bytes || D.certBytes(v.cert).toString("utf8") !== v.bytes
-      || (/^today/.test(v.name) && v.bytes !== before(v.cert))
-      || said(D.checkSeat({ format: 2, desk: id, certificate: v.cert }, o)) !== v.verdict.studioDesk
-      || said(D.checkOwnSeat(v.cert, { key: V.desk, now: V.now, trustedKey: V.root })) !== v.verdict.studioOwn).map((v) => v.name);
-    return V.vectors.length >= 15 && V.vectors.filter((v) => /^today/.test(v.name)).length === 5 && wrong.length === 0 || (console.error("ds2h " + JSON.stringify(wrong)), false);
   });
 
   await leg("ds3 a seat the lead freed stays freed while the desk shows its old certificate, and a newer one seats it again; the team file is the same bytes after", async () => {
@@ -1719,17 +1660,11 @@ async function main() {
       { mark: "a1-day-finite", leg: "ds17", rel: "src/desk-seat.mjs", line: "const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);" },
       { mark: "a1-desk-only-bytes", leg: "ds2d", rel: "src/desk-seat.mjs", line: "    .concat([])" },
       { mark: "a1-member-bytes", leg: "ds2e", rel: "src/desk-seat.mjs", line: "    .concat([])" },
-      { mark: "a1-member-field", leg: "ds2e", rel: "src/desk-seat.mjs", line: "    && true" },
-      { mark: "a1-desk-only-field", leg: "ds2d", rel: "src/desk-seat.mjs", line: "  const marksOk = MARK_FIELDS.every((k) => !has(k) || c[k] === true || k === \"deskOnly\")" },
+      { mark: "a1-member-field", leg: "ds2e", rel: "src/desk-seat.mjs", line: "  const fields = (c.pooled === true ? CERT_FIELDS.concat([\"pooled\"]) : CERT_FIELDS).concat(c.deskOnly === true ? [\"deskOnly\"] : [], c.member === true ? [\"member\"] : [])" },
+      { mark: "a1-desk-only-field", leg: "ds2d", rel: "src/desk-seat.mjs", line: "  const fields = (c.deskOnly !== undefined ? CERT_FIELDS.concat([\"deskOnly\"]) : CERT_FIELDS)" },
       /* The lead seat's mark: its line in the bytes, and checkOwnSeat alone taking the field. */
-      { mark: "a1-lead-bytes", leg: "ds2f", rel: "src/desk-seat.mjs", line: "    .concat([])" },
-      { mark: "own-seat-lead-field", leg: "ds2f", rel: "src/desk-seat.mjs", line: "    && !has(\"lead\");" },
-      /* A further field: signed in the tail, ignored by the check, and a `must` naming a field this build does not understand refused. */
-      { mark: "more-bytes", leg: "ds2g", rel: "src/desk-seat.mjs", line: "    ;" },
-      { mark: "more-ignored", leg: "ds2g", rel: "src/desk-seat.mjs", line: "  const moreOk = more.length === 0;" },
-      { mark: "must-understood", leg: "ds2g", rel: "src/desk-seat.mjs", line: "  void must;" },
-      /* The service signs a further field in the same tail. */
-      { mark: "seat-cert-more", leg: "ds2h", rel: "service/licence/requests.mjs", line: "  );" },
+      { mark: "a1-lead-bytes", leg: "ds2f", rel: "src/desk-seat.mjs", line: "    ;" },
+      { mark: "own-seat-lead-field", leg: "ds2f", rel: "src/desk-seat.mjs", line: "    ;" },
       { mark: "a1-freed", leg: "ds3", rel: "src/desk-seat.mjs", line: "      if (false) e.state = \"freed\";" },
       /* Board 1017: the book and checkSeat's answer keep no person's code. */
       { mark: "cr-seat-no-code", leg: "ds23", rel: "src/desk-seat.mjs", line: "  return { ok: true, person: c.person, code: c.code, issued: c.issued, until: c.until };" },

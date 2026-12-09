@@ -602,6 +602,15 @@ function acceptanceRecord(o) {
   };
 }
 
+/** The archive's note made of the lead's note table, the one rule for every door (publishFull, where no o.notes is given): the
+ *  text alone where one language has it, else each led by its code in capitals, in the catalog's order, a blank line between.
+ *  "" where no language has one. */
+function leadNoteText(given, langs) {
+  const lead = leadNotesOf(given, langs) || {};
+  const codes = Object.keys(lead);
+  return codes.length === 1 ? lead[codes[0]] : codes.map((code) => code.toUpperCase() + ": " + lead[code]).join("\n\n"); /* plant:lead-note-text */
+}
+
 /** The note table the edition carries: text by language code, in the catalog's own order, each
  *  trimmed, blank ones left out, and null where nothing is left. A code the catalog does not
  *  declare is a fault of the caller (the engine's v2Problems refuses it in a file), so it throws
@@ -807,7 +816,7 @@ async function catalogAsItStands(dir) {
  *   o.folder    where the .ec goes. Defaults to the project folder.
  *   o.fileName  the file's name on a project's first publish, as text: its slug is used. Handed
  *               once the name is fixed and different, it is a fault of the caller.
- *   o.notes     the author's notes for this revision.
+ *   o.notes     the author's notes for this revision. Absent, the archive's are made of o.leadNotes (leadNoteText).
  *   o.leadNotes the lead's note for this edition, {code: text} over the catalog's languages. It is
  *               written into the edition itself, where a desk's offer shows it; o.notes is not.
  *   o.override  a note permitting publication over lint errors. Refuses without one.
@@ -1011,14 +1020,16 @@ async function publishFull(o) {
       + " this one would have been written over", { E: edition, P: archiveAt });
   const staging = path.join(archiveHome, ARCHIVE + "." + edition + "." + process.pid + ".tmp");
   const dropFolder = (p) => { try { fs.rmSync(p, { recursive: true, force: true }); } catch { /* gone */ } };
-  const notesContent = opts.notes ? String(opts.notes).trim() : "No notes were given for this rev.";
+  /* THE ARCHIVE'S NOTE: the caller's own words, else the lead's note the edition carries, by the one rule (leadNoteText). */
+  const noteWords = opts.notes ? String(opts.notes).trim() : catalog.notes ? leadNoteText(catalog.notes, catalog.langs) : ""; /* plant:archive-note-of-lead */
+  const notesContent = noteWords || "No notes were given for this rev.";
   /* The notes are headed by the project's name, or the CSV's in that shape. */
   const notes = releaseNotes({
     name: opts.project ? projectName(home, project) : path.basename(path.resolve(opts.csv), path.extname(opts.csv)),
     id: catalog.id, rev, edition, counts, lint, awaiting, diff, previous,
     previousRev: before && before.rev != null && Number.isFinite(+before.rev) ? +before.rev : null, /* plant:txrd-rd7-8 */
     langs: (catalog.langs || []).map(l => l.code),
-    notes: opts.notes ? String(opts.notes).trim() : "",
+    notes: noteWords,
     override: override || null, pin: Engine.pin().commit, sig,
   });
   const report = {
@@ -1207,6 +1218,6 @@ async function publish(o) { return (await publishFull(o)).ec; }
 
 export { publish, publishFull, catalogAsItStands, signedEarlier, carryEdition, latestEdition, licenceFileFor, readProject, editionsIn, archivedCatalog, stampEdition, editionRules, lintOf, primaryOf,
          fileSlug, suggestFileName, fixedName, projectName, holdsId, idHeld, EMPTY_SLUG_REFUSAL, CARRY_TAKEN_REFUSAL, DEVICE_NAME,
-         awaitingOf, releaseNotes, acceptanceRecord, json, viewInput,
+         awaitingOf, releaseNotes, leadNoteText, acceptanceRecord, json, viewInput,
          PROJECT_FILE, DRAFT_FILE, plainName, ARCHIVE, CATALOG_IN_ARCHIVE, RELEASE_IN_ARCHIVE,
          NOTES_IN_ARCHIVE, REPORT_IN_ARCHIVE, ACCEPTANCES_IN_ARCHIVE };

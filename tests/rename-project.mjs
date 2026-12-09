@@ -13,7 +13,7 @@
  * carries the same id and no name, and the release notes are headed by the new name.
  *
  * THE FILE NAME'S WINDOW LEGS (section 5) run on a second project planted unpublished: its first
- * publish cover offers the suggested name in a field, the Settings row moves the file on disk, the
+ * publish cover shows the name taken from the title, as text, the Settings row moves the file on disk, the
  * next cover names the moved file (the list has had no Written to cell since board 982 E), and a Polish
  * window reads the row's label and button.
  *
@@ -164,7 +164,7 @@ async function main(argv) {
       file: Array.from(document.querySelectorAll('#dlg .pwc-gate[data-gate="file"]')).map(k => k.textContent),
     }`);
     await page.evaluate(() => {
-      const e = document.querySelector("#notes");
+      const e = document.querySelector("#dlg textarea[data-lead]:not([hidden])");
       e.value = "After the rename."; e.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await press('[data-act="do-publish"]', 1600);
@@ -181,16 +181,11 @@ async function main(argv) {
     await pressWhen(page, '[data-act="open"]', { who: "tests/rename-project.mjs", attr: ["data-dir", dir2] });
     await sleep(1000);
     await press('[data-act="publish"]', 900);
-    await settleOn(page, '!document.querySelector("#scrim").hidden && !!document.querySelector("#fileName")', { bound: 30000 });
+    await settleOn(page, '!document.querySelector("#scrim").hidden && !!document.querySelector(\'#dlg .pwc-gate[data-gate="file"]\')', { bound: 30000 });
     firstCover = await state(`{
-      value: (document.querySelector("#fileName") || {}).value === undefined
-        ? null : document.querySelector("#fileName").value,
-      labels: Array.from(document.querySelectorAll("#dlg #fileName")).map(e => e.getAttribute("aria-label")),
+      field: !!document.querySelector("#fileName"),
+      shown: Array.from(document.querySelectorAll('#dlg .pwc-gate[data-gate="file"]')).map(k => k.textContent),
     }`);
-    await page.evaluate(() => {
-      const e = document.querySelector("#fileName");
-      e.value = "Edited Name"; e.dispatchEvent(new Event("input", { bubbles: true }));
-    });
     await press('[data-act="do-publish"]', 1600);
     firstEcs = ecs(share2); firstName = readJson(path.join(dir2, PROJECT_FILE)).fileName;
     await press('[data-act="publish"]', 900);
@@ -312,21 +307,21 @@ async function main(argv) {
         && listRows.dirs.indexOf(moved) >= 0 && listRows.dirs.indexOf(dir2) >= 0,
     "5a the list has no Written to column, and both catalogs keep a row; the path stays on the row's menu: "
     + JSON.stringify(listRows));
-  check(firstCover.value === "tolvane-draft" && firstCover.labels.indexOf("File name") >= 0,
-    "5b the first publish cover of an unpublished project holds the display name's suggestion in a"
-    + " File name field: " + JSON.stringify(firstCover));
-  check(JSON.stringify(firstEcs) === JSON.stringify(["edited-name.ec"])
-        && firstName === "edited-name.ec",
-    "5c edited and published, the disk holds the edited name and the record says so: "
+  check(firstCover.field === false && firstCover.shown.length === 1 && firstCover.shown[0].indexOf("tolvane-draft.ec") >= 0,
+    "5b the first publish cover of an unpublished project shows the name taken from its title, as text, with no"
+    + " field to type in: " + JSON.stringify(firstCover));
+  check(JSON.stringify(firstEcs) === JSON.stringify(["tolvane-draft.ec"])
+        && firstName === "tolvane-draft.ec",
+    "5c published, the disk holds that name and the record says so: "
     + JSON.stringify(firstEcs));
   check(fixedCover.field === false && fixedCover.shown.length === 1
-        && fixedCover.shown[0].indexOf("edited-name.ec") >= 0,
+        && fixedCover.shown[0].indexOf("tolvane-draft.ec") >= 0,
     "5d the next cover shows the fixed name as text with no field: " + JSON.stringify(fixedCover));
-  check(setRow.value === "edited-name" && setRow.button === true,
+  check(setRow.value === "tolvane-draft" && setRow.button === true,
     "5e Settings' File name row holds the fixed name's stem beside a Change file name button: "
     + JSON.stringify(setRow));
   check(refused.said.indexOf("already holds a file named taken.ec") >= 0
-        && JSON.stringify(filesAfterRefusal) === JSON.stringify(["edited-name.ec", "taken.ec"])
+        && JSON.stringify(filesAfterRefusal) === JSON.stringify(["tolvane-draft.ec", "taken.ec"])
         && sha(other) === otherSha,
     "5f a name another catalog's file holds is refused on the error line, and nothing moved: "
     + JSON.stringify(refused.said.slice(0, 90)));
@@ -338,7 +333,7 @@ async function main(argv) {
     "5g given a new name and pressed, Settings' row moves the file on disk and then shows it: "
     + JSON.stringify([ending, movedRow.value]));
   check(listAfter.field === false && listAfter.shown.length === 1 && listAfter.shown[0].indexOf("moved-name.ec") >= 0
-        && listAfter.shown[0].indexOf("edited-name.ec") < 0,
+        && listAfter.shown[0].indexOf("tolvane-draft.ec") < 0,
     "5h and the next publish cover follows, naming the moved file as text: " + JSON.stringify(listAfter));
   /* 5i, the W3 shape of the list's Written to cell, went with the cell (board 982 E, 2026-11-11); 5a holds that it is gone. */
 

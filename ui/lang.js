@@ -284,7 +284,6 @@
     "Awaiting its {LANG} text on {CARDS}.":
       "{LANG}: tekst jeszcze do uzupełnienia, {CARDS}.",
     "Awaiting its {LANG} text.": "{LANG}: tekst jeszcze do uzupełnienia.",
-    "Publish with the warnings unfixed": "Publikuj mimo ostrzeżeń",
     "Rev": "Wersja",
     "rev {a} becomes rev {b}": "wersja {a} zmieni się na {b}",
     "The last publish was {when}.": "Ostatnia publikacja: {when}.",
@@ -292,25 +291,21 @@
     "Stamped for you. A second publish today would be {edition}.":
       "Nadawane automatycznie. Druga publikacja tego samego dnia dostanie {edition}.",
     "Notes": "Notatki",
-    "What changed in this rev": "Co zmieniło się w tej wersji",
     /* Polish 03, item 9: the label of the note publishing over errors needs. Placeholder Polish
        for the copywriter. */
     "Why these can go out as they are": "Dlaczego mogą wyjść w tej postaci",
-    "Kept in the archive beside the file, and readable there forever.":
-      "Zostają w archiwum obok pliku, na stałe.",
     /* The lead's note for an edition (C08, 2026-10-04). Placeholder Polish for the copywriter,
        written with the English, which is hers to replace as well. */
     "Note for this revision": "Notatka do tego wydania",
     "What the agents should know about this revision": "Co agenci powinni wiedzieć o tym wydaniu",
-    "Shown to each agent when the file is offered, in their language where you wrote one. Leave it empty to send none.":
-      "Pokazywana każdemu agentowi, gdy plik jest proponowany, w jego języku, jeśli taka wersja została napisana. Zostaw puste, żeby nic nie wysyłać.",
+    "Shown to each agent when the revision is offered, in their language where there is one, and kept in the archive.":
+      "Pokazywana każdemu agentowi, gdy proponowana jest nowa wersja, w jego języku, o ile notatkę w nim napisano, i zachowywana w archiwum.",
     "Writes to": "Miejsce zapisu",
     "File name": "Nazwa pliku",
     "Every desk will list the catalog under this name.":
       "Pod tą nazwą katalog pojawi się na każdym stanowisku.",
     "Each one offers the file to the person at it; none loads it on its own.":
       "Każde stanowisko zaproponuje plik osobie, która przy nim pracuje; żadne nie wczyta go samo.",
-    "a copy of rev {n} in the catalog's archive": "kopia wersji {n} w archiwum katalogu",
     "Cancel": "Anuluj",
     "Publish rev {n}": "Opublikuj wersję {n}",
     "{N} error": "{N} błąd",
@@ -338,9 +333,8 @@
     "Every card has its text in each language.": "Każda karta ma tekst we wszystkich językach.",
     "The name every desk lists it under, fixed by the first publish.":
       "Pod tą nazwą katalog widnieje na każdym stanowisku; ustaliła ją pierwsza publikacja.",
-    "Sealed for the team: only an admitted team member can open it.":
-      "Zapieczętowane dla zespołu: otworzy je tylko przyjęty członek zespołu.", /* plant:txrw-rw1-4 */
-    "for the archive": "do archiwum",
+    /* plant:txrw-rw1-4 stood on the seal's line of the publish window, which is gone; the mark stays until the plant guard has a
+       way to retire one. */
     "Where it goes": "Dokąd trafia",
     "{N} team member admitted reads this folder.": "Przyjęci członkowie zespołu czytający ten folder:\u00a0{N}.",
     "{N} team members admitted read this folder.": "Przyjęci członkowie zespołu czytający ten folder:\u00a0{N}.",
@@ -1986,8 +1980,6 @@
     "Desks that have not reported their version yet: {N}. Some of them may need a newer Etiuda too.":
       "Stanowiska, które nie podały jeszcze wersji: {N}. Także one mogą potrzebować nowszej Etiudy.",
     /* the copywriter's (081eb32e) */
-    "Publish anyway?": "Opublikować mimo to?",
-    /* the copywriter's (081eb32e) */
     /* the copywriter's (081eb32e) */
     "{FILE} was not used: {WHY}": "Plik {FILE} nie został użyty: {WHY}",
     "this copy of Studio cannot check a licence yet":
@@ -2287,7 +2279,6 @@
       "{CARDS}. {FINDINGS}, bez poprawek od ostatniej publikacji.",
     "{CARDS}. {FINDINGS}.": "{CARDS}. {FINDINGS}.",
     "{ERRORS}, {WARNINGS}": "{ERRORS}, {WARNINGS}",
-    "{REVS} kept so far.": "W archiwum: {REVS}.",
 
     /* THE AUDIT PACK'S SCREEN AND THE FOLDER IT WRITES (board 606, 2026-09-20). Every pair below
        is the lead engineer's draft rather than the copywriter's, as the review queue's five notes were on
@@ -2706,10 +2697,8 @@
     /* The publishing refusal opens with its outcome, as Studio's refusals do; the page's own line above keeps the state's wording. */
     "Assign this catalog to a team before publishing.": "Przed publikacją należy przypisać katalog do zespołu.",
     "Move {CATALOG} to another team?": "Przenieść katalog {CATALOG} do innego zespołu?",
-    "Team members on {FROM} using this catalog now, each keeping its revision: {N}.": "Członkowie zespołu {FROM} korzystający teraz z tego katalogu, każdy z zachowaną wersją: {N}.",
-    "Team members on {FROM} with changes to it waiting in Review, withdrawn when it moves: {N}.": "Członkowie zespołu {FROM} ze zmianami czekającymi w części Do przejrzenia, które zostaną wycofane po przeniesieniu: {N}.",
-    "Review first": "Najpierw przejrzyj",
-    "Team members on {TO} who will receive it: {N}.": "Członkowie zespołu {TO}, którzy otrzymają katalog: {N}.",
+    "Team members on {TO} receive the catalog. Team members on {FROM} keep the revision they have, and changes waiting in Review are withdrawn.":
+      "Członkowie zespołu {TO} otrzymają katalog. Członkowie zespołu {FROM} zachowają wersję, którą mają, a zmiany czekające w części Do przejrzenia zostaną wycofane.",
     "The catalog is on {TEAM} now.": "Katalog jest teraz w zespole {TEAM}.",
     "Moving to {TEAM}": "W trakcie przenoszenia do zespołu {TEAM}",
     "Finish the move": "Dokończ przenoszenie",
@@ -3480,15 +3469,6 @@
     "Signing in again requests a new licence. If it is refused too, write to contact@etiuda.dev with this message.": "Ponowne zalogowanie pobierze nową licencję. Jeśli i ona zostanie odrzucona, można napisać na contact@etiuda.dev, podając treść tego komunikatu.",
     "This account holds no licence on this computer, so no catalog opens yet.":
       "To konto nie ma licencji na tym komputerze, więc żaden katalog się jeszcze nie otworzy.",
-    /* A seat held but not taken (unseatedWords): the copywriter's words. */
-    "This account's seat needs a newer version of Studio, so catalogs cannot be opened. Install the latest version.":
-      "Miejsce tego konta wymaga nowszej wersji Studia, więc nie można otwierać katalogów. Należy zainstalować najnowszą wersję.",
-    "This account's seat on this computer could not be confirmed, so catalogs cannot be opened. Check now tries again.":
-      "Nie udało się potwierdzić miejsca tego konta na tym komputerze, więc nie można otwierać katalogów. Przycisk Sprawdź teraz ponawia próbę.",
-    "This account's seat on this computer has lapsed, so catalogs cannot be opened. Check now renews it.":
-      "Miejsce tego konta na tym komputerze wygasło, więc nie można otwierać katalogów. Przycisk Sprawdź teraz je odnowi.",
-    "Catalogs open again after a fresh sign-in on this computer.":
-      "Katalogi będzie można otworzyć po ponownym zalogowaniu się na tym komputerze.",
     "The licence for this account has ended, so catalogs do not open. Studio checks the licence each time it opens.": "Licencja tego konta wygasła, więc katalogi się nie otwierają. Studio sprawdza licencję przy każdym uruchomieniu.",
     "Sign in to use Etiuda Studio.": "Aby korzystać z Etiudy Studio, należy się zalogować.",
     "Sign in with Microsoft": "Zaloguj się kontem Microsoft",

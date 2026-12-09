@@ -235,21 +235,21 @@ async function runStudioAndUiChecks(N, ck = check) {
   const { page, node } = loadPage({ uiLang: "en" });
   Object.assign(page.S, {
     dir, open, screen: "project", section: "lint", lfilter: "all",
-    lang: "en", sel: null, stats: null, plan, planDesks: null, coverWarn: false,
+    lang: "en", sel: null, stats: null, plan, planDesks: null,
   });
   page.paintLint();
   const lintHtml = node("#main").innerHTML;
   ck(lintHtml.includes("Numbers differ between languages") && lintHtml.includes("Warning") && lintHtml.includes("14") && lintHtml.includes("30"),
     "nc17 paintLint renders numbers mismatch warning with English label and per-language numbers");
   const pl = loadPage({ uiLang: "pl" });
-  Object.assign(pl.page.S, { dir, open, screen: "project", section: "lint", lfilter: "all", lang: "pl", sel: null, stats: null, plan, planDesks: null, coverWarn: false });
+  Object.assign(pl.page.S, { dir, open, screen: "project", section: "lint", lfilter: "all", lang: "pl", sel: null, stats: null, plan, planDesks: null });
   pl.page.paintLint();
   ck(pl.node("#main").innerHTML.includes("Liczby r\u00f3\u017cni\u0105 si\u0119 w zale\u017cno\u015bci od j\u0119zyka"),
     "nc23 the numbers warning is said in Polish in the copywriter's words");
 
   const cover = page.coverHtml().replace(NB, " ");
-  ck(cover.includes("1 warning") && cover.includes("Publish with the warnings unfixed"),
-    "nc18 publish cover displays the warning count and unfixed-warnings tick");
+  ck(cover.includes("1 warning") && !/data-act="warn"|class="cbx/.test(cover),
+    "nc18 publish cover displays the warning count and asks for no tick over it");
 
   /* Editing PL to match EN clears the warning on saveCard. */
   const saved = await S.saveCard(dir, bad, { body: { pl: "Zwroty docierają w ciągu 14 dni za 50 PLN." } });

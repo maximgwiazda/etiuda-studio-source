@@ -21905,7 +21905,7 @@ const PLANTS = [
   /* The member mark and its rule (the addendum on the member certificate; the test architect's checks 1 and 4): each guarding line its plant. */
   { name: "seat-cert-member", reds: ["RS5", "RS7a"], subs: [["requests.mjs", "  .concat(c.member === true ? [\"member\"] : []) /* plant:seat-cert-member */\n", ""]] },
   /* The lead seat's mark: the line it signs and the field certificateFor sets, each its plant. */
-  { name: "seat-cert-lead", reds: ["RS5", "RS7a"], subs: [["requests.mjs", "  .concat(c.lead === true ? [\"lead\"] : []) /* plant:seat-cert-lead */\n", ""]] },
+  { name: "seat-cert-lead", reds: ["RS5", "RS7a"], subs: [["requests.mjs", "  .concat(c.lead === true ? [\"lead\"] : [])); /* plant:seat-cert-lead */", "  );"]] },
   { name: "cert-lead", reds: ["RS5", "RS7a"], subs: [["core.mjs", "    if (lead === true && member !== true) cert.lead = true; /* plant:cert-lead */\n", ""]] },
   { name: "cert-member", reds: ["RS5", "RS7a", "RS15c"], subs: [["core.mjs", "    if (member === true) cert.member = true; /* plant:cert-member */\n", ""]] },
   { name: "member-life", reds: ["RS7a", "RS7d"], subs: [["core.mjs", "    if (member === true) cert.until = Math.min(cert.until, now + MEMBER_MS); /* plant:member-life */\n", ""]] },

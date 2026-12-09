@@ -259,22 +259,12 @@ const moveStateBytes = ({ order, lead, t }) => lines(DOMAINS.moveState, [order, 
 /* `pooled`, only ever true, marks a pooled desk's certificate for the relay's grace (relay/core.cjs POOLED_GRACE_MS): the line "pooled"
    after the key id, before any "desk-only"; `member`, only ever true, marks a Studio's certificate for its member key (core.mjs
    memberCertificate), the line "member" after those; `lead`, only ever true, marks a lead seat's certificate (core.mjs certificateFor),
-   which the relay asks wherever it asks a lead's, the line "lead" last; without any the bytes are as before.
-   THE MARKS ARE CLOSED. A FIELD ADDED AFTER THEM is signed only in the tail: each field outside the ten and the four marks, as its name,
-   "=" and its value's canonical JSON (keys sorted, no spaces), one a line in name order, so a certificate with none has the bytes it
-   always had, and Studio, the desks and the relay, which sign and check the same tail, take a field they do not know and ignore it.
-   The trap: a field that RESTRICTS what the holder may do must never be ignored by an older build, so it is also named in the
-   certificate's `must` (a list of field names, itself a further field), and every build refuses a certificate whose `must` names a
-   field it does not understand. A field that only adds or informs needs no `must`. */
-const SEAT_CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "code", "issued", "until", "via", "sig", "pooled", "deskOnly", "member", "lead"];
-const canonJson = v => (v === null || typeof v !== "object" ? JSON.stringify(v) : Array.isArray(v) ? "[" + v.map(canonJson).join(",") + "]"
-  : "{" + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ":" + canonJson(v[k])).join(",") + "}");
+   which the relay asks wherever it asks a lead's, the line "lead" last; without any the bytes are as before. */
 const seatCertBytes = c => lines(DOMAINS.seatCert, [c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig && c.sig.keyId]
   .concat(c.pooled === true ? ["pooled"] : []) /* plant:seat-cert-pooled */
   .concat(c.deskOnly === true ? ["desk-only"] : []) /* plant:seat-cert-desk-only */
   .concat(c.member === true ? ["member"] : []) /* plant:seat-cert-member */
-  .concat(c.lead === true ? ["lead"] : []) /* plant:seat-cert-lead */
-  .concat(Object.keys(c).filter(k => SEAT_CERT_FIELDS.indexOf(k) < 0).sort().map(k => k + "=" + canonJson(c[k])))); /* plant:seat-cert-more */
+  .concat(c.lead === true ? ["lead"] : [])); /* plant:seat-cert-lead */
 /** The doors handed beside a seat certificate, signed by the key that signed it (decision 35): the certificate's signature value,
  *  so they belong to that certificate alone, the number of doors, then each door's team id, relay team id, relay address, lead key
  *  id, lead key and box, one a line, in the order handed. The desk restates these bytes (the engine's shell/main.js
