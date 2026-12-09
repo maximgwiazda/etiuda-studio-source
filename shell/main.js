@@ -5088,10 +5088,19 @@ function studioWorks(lic, seated) {
    that follows Entra is its lead certificate), judged for this Studio's key on the floor's clock (src/desk-seat.mjs checkOwnSeat), with the key itself
    opening on this computer, asked once a run, so the files copied to another computer work on nothing. A licence-service.json another
    program holds keeps the certificate this run last verified, judged again on the clock, so a scanner or a sync client strands nobody;
-   nothing unverified is ever taken on its word. */
+   nothing unverified is ever taken on its word. seatWhyNow answers "" where it holds, else why not (seatWhyOf), for the door's
+   sentence; seatedNow is whether it holds. */
 let seatSeen = null;
 const keyOpensHere = new Set();
-async function seatedNow() {
+/** Why this Studio's own certificate does not hold, from checkOwnSeat's answer: "newer" where it requires a field this build does not
+ *  understand, "expired" past its end, "refused" for any other fault. */
+function seatWhyOf(got) {
+  if (got && got.ok === true) return "";
+  const why = got && got.why;
+  return why === "must" ? "newer" : why === "expired" ? "expired" : "refused"; /* plant:seat-why-of */
+}
+async function seatedNow() { return (await seatWhyNow()) === ""; }
+async function seatWhyNow() {
   const L = await licenceLib(), D = await deskSeatLib(), file = await licenceFileNow();
   let st = null, held = false;
   try { st = JSON.parse(fs.readFileSync(serviceStateAt(), "utf8")); }
@@ -5100,14 +5109,15 @@ async function seatedNow() {
   const certs = st && st.seatCerts && typeof st.seatCerts === "object" ? st.seatCerts : null;
   const cert = held ? (seatSeen && seatSeen.pub === pub ? seatSeen.cert : null) /* plant:seat-held */
     : certs && certs.studio ? certs.studio : null;
-  if (!cert || !pub) return false;
-  if (D.checkOwnSeat(cert, { key: pub, now: L.clockFor({}, cert.issued), file }).ok !== true) return false; /* plant:seat-check */
+  if (!cert || !pub) return "none";
+  const got = D.checkOwnSeat(cert, { key: pub, now: L.clockFor({}, cert.issued), file });
+  if (got.ok !== true) return seatWhyOf(got); /* plant:seat-check */
   if (!keyOpensHere.has(pub)) {
-    if (!(await leadOpen())) return false;
+    if (!(await leadOpen())) return "key"; /* plant:seat-why-key */
     keyOpensHere.add(pub);
   }
   if (!held) seatSeen = { cert, pub };
-  return true;
+  return "";
 }
 /** The certificate the publish thread is handed, where this Studio's own holds now; else undefined. */
 async function seatFor() { return (await seatedNow()) && seatSeen ? seatSeen.cert : undefined; }
@@ -5157,8 +5167,9 @@ async function licenceNow() {
   const file = await licenceFileNow(), st = readServiceState(), lead = await leadPub(), now = Date.now();
   const lic = await L.licenceState(L.readLicenceFile(file), { file });
   const g = lead ? C.grantHeld(Rl.grantFileOf(await keyFileNow()), lead, now, relayRootsNow()) : null;
+  const seatWhy = await seatWhyNow();
   return {
-    licence: licenceShown(lic, st, await seatedNow(), now),
+    licence: licenceShown(lic, st, seatWhy === "", now, seatWhy), /* plant:seat-why-shown */
     /* Whether this Studio works now (studioWorks, on its own seat certificate or a licence the root signed): the gate's own answer. */
     works: await worksNow(),
     grant: g ? { until: dayOf(g.until), paid: g.paid === true } : null,
@@ -5219,11 +5230,12 @@ async function licenceNow() {
    whether this Studio's own certificate holds. A licence file the service issued is never read for it. With the certificate holding: the
    trial and its end, or the licence, its organisation, seats and updates as the service last said them (null where it said none, and the
    page then says it in its own line). Without: a trial the service said has ended reads ended, so the door says so; anything else is none,
-   naming the file only where something there cannot be used at all. */
-function licenceShown(lic, st, seated, now) {
+   naming the file only where something there cannot be used at all. `why` is seatWhyNow's: on none, a certificate held that this
+   Studio does not take is said as `unseated` ("refused", "newer", "expired" or "key"), so the door names that and not a missing licence. */
+function licenceShown(lic, st, seated, now, why) {
   const plain = (o) => ({ status: o.status, paused: !!o.paused, org: o.org || null, seats: o.seats || null, devicesEach: o.devicesEach || null,
     updatesUntil: o.updatesUntil || null, trial: o.trial || null, unusable: o.unusable ? { reason: o.unusable.reason,
-    file: o.unusable.file ? path.basename(o.unusable.file) : null } : null });
+    file: o.unusable.file ? path.basename(o.unusable.file) : null } : null, unseated: o.unseated || null });
   if (lic && lic.root === true) return plain(lic);
   const s = st && st.licenceShown && typeof st.licenceShown === "object" ? st.licenceShown : null;
   const ends = s && Number.isSafeInteger(s.trialEnds) ? s.trialEnds : null;
@@ -5236,7 +5248,8 @@ function licenceShown(lic, st, seated, now) {
   /* A paid licence the service said has ended (keepWho's signinEnded): said as a root-signed licence past its paid date is, "paid-ended". */
   if (st && st.signinEnded === true) return plain({ status: "paid-ended", paused: true }); /* plant:shown-paid-ended */
   return plain({ status: "none", unusable: lic && lic.status === "none" && lic.unusable ? { reason: lic.unusable.reason,
-    file: lic.unusable.file ? path.basename(lic.unusable.file) : null } : null }); /* plant:lr-file-name */
+    file: lic.unusable.file ? path.basename(lic.unusable.file) : null } : null, /* plant:lr-file-name */
+    unseated: ["refused", "newer", "expired", "key"].indexOf(why) >= 0 ? why : null }); /* plant:shown-unseated */
 }
 /** The administrator's view as the page is handed it, or null for anyone else: the provider and the card, no token or seal. */
 function adminNow(st) {

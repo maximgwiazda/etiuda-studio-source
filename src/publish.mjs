@@ -602,15 +602,6 @@ function acceptanceRecord(o) {
   };
 }
 
-/** The archive's note made of the lead's note table, as the publish window makes it (ui/app.js prNotesOf), so the command line
- *  writes the same bytes: the text alone where one language has it, else each led by its code in capitals, in the catalog's
- *  order, a blank line between. "" where no language has one. */
-function leadNoteText(given, langs) {
-  const lead = leadNotesOf(given, langs) || {};
-  const codes = Object.keys(lead);
-  return codes.length === 1 ? lead[codes[0]] : codes.map((code) => code.toUpperCase() + ": " + lead[code]).join("\n\n"); /* plant:lead-note-text */
-}
-
 /** The note table the edition carries: text by language code, in the catalog's own order, each
  *  trimmed, blank ones left out, and null where nothing is left. A code the catalog does not
  *  declare is a fault of the caller (the engine's v2Problems refuses it in a file), so it throws
@@ -1216,6 +1207,6 @@ async function publish(o) { return (await publishFull(o)).ec; }
 
 export { publish, publishFull, catalogAsItStands, signedEarlier, carryEdition, latestEdition, licenceFileFor, readProject, editionsIn, archivedCatalog, stampEdition, editionRules, lintOf, primaryOf,
          fileSlug, suggestFileName, fixedName, projectName, holdsId, idHeld, EMPTY_SLUG_REFUSAL, CARRY_TAKEN_REFUSAL, DEVICE_NAME,
-         awaitingOf, releaseNotes, leadNoteText, acceptanceRecord, json, viewInput,
+         awaitingOf, releaseNotes, acceptanceRecord, json, viewInput,
          PROJECT_FILE, DRAFT_FILE, plainName, ARCHIVE, CATALOG_IN_ARCHIVE, RELEASE_IN_ARCHIVE,
          NOTES_IN_ARCHIVE, REPORT_IN_ARCHIVE, ACCEPTANCES_IN_ARCHIVE };

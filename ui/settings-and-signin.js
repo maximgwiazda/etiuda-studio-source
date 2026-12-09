@@ -889,7 +889,8 @@ let doorButtonsWere = false;
       else if (status === "trial-ended") state = "trial-over";
       else state = "stopped-other";
     }
-    return { state, status, by, studioEnd, deskEnd, day, until, unusable: (l && l.unusable) || null };
+    return { state, status, by, studioEnd, deskEnd, day, until, unusable: (l && l.unusable) || null,
+      unseated: l && typeof l.unseated === "string" ? l.unseated : "" };
   }
   /** Whether the door stands in place of Overview whenever Studio does not work. */
   function doorShown() {
@@ -972,6 +973,16 @@ let doorButtonsWere = false;
   /* THE REFUSED LICENCE FILE: where Studio stops because the licence file it holds was refused, the door and Account's
      seat row name the file (its name, as the shell sends it), say why in plain words and say what to do. Words: the copywriter's.
      A literal T() in every arm. */
+  /* THIS STUDIO'S OWN SEAT, HELD BUT NOT TAKEN: the shell's reason (licenceShown's `unseated`) as the door's and the Seat row's sentence,
+     so a live trial or licence whose certificate this Studio does not take is never told it holds no licence. The copywriter's
+     words. A literal T() in every arm; "" for any other reason. */
+  function unseatedWords(why) {
+    return why === "newer" ? T("This account's seat needs a newer version of Studio, so catalogs cannot be opened. Install the latest version.") /* plant:unseated-newer */
+      : why === "refused" ? T("This account's seat on this computer could not be confirmed, so catalogs cannot be opened. Check now tries again.")
+      : why === "expired" ? T("This account's seat on this computer has lapsed, so catalogs cannot be opened. Check now renews it.")
+      : why === "key" ? T("Catalogs open again after a fresh sign-in on this computer.")
+      : "";
+  }
   function licenceRefusedWords(u) {
     const r = u && u.reason, file = u && typeof u.file === "string" ? u.file : "";
     const why = r === "nokey" ? T("this copy of Studio cannot check a licence yet") /* plant:lr-why */
@@ -1076,6 +1087,7 @@ let doorButtonsWere = false;
     } else if (ds.state === "stopped-other") {
       /* placeholder */
       line = ds.unusable ? licenceRefusedWords(ds.unusable)
+        : ds.status === "none" && unseatedWords(ds.unseated) ? unseatedWords(ds.unseated) /* plant:unseated-door */
         : ds.status === "none" ? T("This account holds no licence on this computer, so no catalog opens yet.")
         /* Reached only by a paid licence that ended ("paid-ended": a sign-in's or a check's answer, or a licence the root signed, past its
            paid date): the copywriter's line, which names no status. */
@@ -1381,6 +1393,7 @@ let doorButtonsWere = false;
       /* placeholder */
       seatVal = T("No seat");
       seatLine = ds.unusable ? licenceRefusedWords(ds.unusable)
+        : ds.status === "none" && unseatedWords(ds.unseated) ? unseatedWords(ds.unseated) /* plant:unseated-seat-row */
         : ds.status === "none" ? T("This account holds no licence on this computer, so no catalog opens yet.")
         : T("The licence for this account has ended, so catalogs do not open. Studio checks the licence each time it opens.");
     } else {

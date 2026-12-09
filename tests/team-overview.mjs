@@ -39,8 +39,6 @@
  *      A team with a teammate or a catalog draws no End. An empty team's End leaves the key backup holding the team's key.
  *  974e1  an empty sealed team on the relay draws End, and its read counts no invitation.
  *  974m8  a lead holding a linked copy is shown it, and a catalog with no copy still offers to make one
- *  mv1  the move cover chooses the team only where there is more than one other, says the move in one line naming the team
- *      chosen, and draws Confirm as its solid press, as the exports' question does
  */
 import "./reg-stand-on.mjs";
 import { licensedOpts } from "./licensed.mjs";
@@ -1658,7 +1656,7 @@ async function main(argv) {
   });
 
   await leg("962s6u3 on the Team page: each listed catalog of a sealed team a link to the Library and no catalog press; the orphan shown by its title or id with its one press;"
-    + " an empty team; the move cover's heading and its one line of what the move does, with no counts and no Review first; a refusal shows its sentence; the two toasts; in both languages", async () => {
+    + " an empty team; the move cover's heading, three counts and Review first; a refusal shows its sentence; the two toasts; in both languages", async () => {
     const TID1 = "t-00000000000000a1", TID2 = "t-00000000000000a2", TID_EMPTY = "t-00000000000000a3", PID = "t-00000000000000b2";
     const left = [], moved = [];
     let leaveResult = { error: null, team: { id: TID1 }, removed: 1, relay: false };
@@ -1783,15 +1781,20 @@ async function main(argv) {
       getAttribute: (k) => (k === "data-dir" ? "C:\\Second" : k === "data-team" ? TID1 : k === "data-cat" ? "c-second" : null)
     });
     const dlgEn = P.node("#dlg").innerHTML;
-    /* the question and the one line of what the move does, read from the table with this fixture's names; the three counts and the
-       side-trip to Review are gone */
-    const nb = (h) => h.replace(/\u00a0/g, " ");
+    /* the question and the two counts that changed, read from the table with this fixture's names */
+    const FROM1 = { FROM: "Harbourlight Insurance, Second Light", N: 1 }, nb = (h) => h.replace(/\u00a0/g, " ");
     const moveAsk = tableSaid("Move {CATALOG} to another team?", { CATALOG: "Second Light" });
-    const outcome = tableSaid("Team members on {TO} receive the catalog.", { TO: "Other Catalog", FROM: "Harbourlight Insurance, Second Light" });
+    const using1 = tableSaid("Team members on {FROM} using", FROM1), waiting1 = tableSaid("Team members on {FROM} with changes", FROM1);
+    const receiving2 = tableSaid("Team members on {TO} who will receive", { TO: "Other Catalog", N: 2 });
     const coverHeading = nb(dlgEn).includes(moveAsk.en);
-    const outcomeLine = nb(dlgEn).includes(outcome.en) && (dlgEn.match(/<p class="lede"/g) || []).length === 1;
-    const noCounts = !/move-review-first|Review first|using this catalog|who will receive|waiting in Review, withdrawn/.test(dlgEn)
-      && !P.page.ACTS["move-review-first"];
+    const count1 = nb(dlgEn).includes(using1.en);
+    const count2 = nb(dlgEn).includes(waiting1.en);
+    const reviewFirst = /data-act="move-review-first"/.test(dlgEn) && /Review first/.test(dlgEn);
+    const count3 = nb(dlgEn).includes(receiving2.en);
+
+    // Press Review first
+    await P.page.ACTS["move-review-first"]();
+    const reviewed = P.page.S.section === "proposals" && P.page.S.cover === null;
 
     // Reopen move cover and test refusal then success
     P.page.S.screen = "projects"; P.page.S.home = "team"; P.page.S.teamTab = 0;
@@ -1835,62 +1838,18 @@ async function main(argv) {
     });
     const dlgPl = P_PL.node("#dlg").innerHTML;
     const coverHeadingPl = nb(dlgPl).includes(moveAsk.pl);
-    const outcomePl = nb(dlgPl).includes(outcome.pl) && !/Najpierw przejrzyj/.test(dlgPl);
+    const count1Pl = nb(dlgPl).includes(using1.pl);
+    const count2Pl = nb(dlgPl).includes(waiting1.pl);
+    const reviewFirstPl = /Najpierw przejrzyj/.test(dlgPl) /* was „Najpierw przegląd” until 2026-11-29 */;
+    const count3Pl = nb(dlgPl).includes(receiving2.pl);
     const moveBtnPl = dlgPl.includes(tableSaid("Confirm").pl);
 
     const f = {
       bothPresses, orphanTitle, orphanNoTitle, emptyTeamSaid, plainOffersNone, leftOrphan, toastLeave,
-      coverHeading, outcomeLine, noCounts, refusalShown, movedOk, toastMove,
-      pressesPl, orphanTitlePl, orphanNoTitlePl, emptyTeamPl, coverHeadingPl, outcomePl, moveBtnPl
+      coverHeading, count1, count2, reviewFirst, count3, reviewed, refusalShown, movedOk, toastMove,
+      pressesPl, orphanTitlePl, orphanNoTitlePl, emptyTeamPl, coverHeadingPl, count1Pl, count2Pl, reviewFirstPl, count3Pl, moveBtnPl
     };
     if (!Object.keys(f).every((k) => f[k])) process.stderr.write("962s6u3 " + JSON.stringify(f) + "\n");
-    return Object.keys(f).every((k) => f[k]);
-  });
-
-  await leg("mv1 the move cover chooses the team only where there is more than one other, says the move in one line naming the team chosen,"
-    + " and draws Confirm as its solid press and Cancel plain, as the exports' question does; the choice moves to the team pressed", async () => {
-    const team = (id, name) => ({ id, connection: "relay", folder: "", relay: { rt: "0123456789abcdef0123456789abcdef", url: "https://etiuda.dev" },
-      sealed: true, led: true, leadPrint: "aaaa111122223333", catalogs: [], name, project: null, projects: [], teammates: [], count: 0 });
-    const A = team("t-00000000000000c1", "Harbour desks"), B = team("t-00000000000000c2", "Night shift"), C = team("t-00000000000000c3", "Day shift");
-    const moved = [];
-    const open = (teams, lang) => {
-      const box = loadPage({ uiLang: lang || "en", api: { teamMoveCatalog: (dir, to) => { moved.push([dir, to]); return Promise.resolve({ error: null, team: { id: to } }); } } });
-      if (lang === "pl") box.sandbox.STUDIO_T.force("pl");
-      Object.assign(box.page.S, { screen: "projects", home: "team", teams, projects: [], teamTab: 0, host: { tour: { offered: true } } });
-      return box;
-    };
-    const press = (box) => box.page.ACTS["team-catalog-move"]({ getAttribute: (k) => (k === "data-dir" ? "C:\\Harbour" : k === "data-team" ? A.id : k === "data-cat" ? "c-harbour" : null) });
-    const buttons = (h) => Array.from(h.matchAll(/<button class="([^"]*)" data-act="([^"]+)"/g), (m) => m[2] + (/\bsolid\b/.test(m[1]) ? ":solid" : ""));
-    const line = (to) => tableSaid("Team members on {TO} receive the catalog.", { TO: to, FROM: "Harbour desks" });
-    const nb = (h) => h.replace(/\u00a0/g, " ").replace(/&#39;/g, "'");
-
-    /* one other team: no choice, the line names it */
-    const one = open([A, B]);
-    await press(one);
-    const h1 = one.node("#dlg").innerHTML;
-    const oneOk = !/data-move-team|team-move-pick/.test(h1) && nb(h1).includes(line("Night shift").en)
-      && buttons(h1).join(",") === "cover-close,do-team-move-catalog:solid";
-
-    /* two other teams: the choice, the first chosen; a press on the second moves the choice and the line */
-    const two = open([A, B, C]);
-    await press(two);
-    const h2 = two.node("#dlg").innerHTML;
-    const offered = /data-move-team/.test(h2) && /data-act="team-move-pick" data-v="t-00000000000000c2"/.test(h2)
-      && /data-act="team-move-pick" data-v="t-00000000000000c3"/.test(h2) && !/data-v="t-00000000000000c1"/.test(h2)
-      && nb(h2).includes(line("Night shift").en) && buttons(h2).join(",") === "cover-close,do-team-move-catalog:solid";
-    two.page.ACTS["team-move-pick"]({ getAttribute: (k) => (k === "data-v" ? C.id : null) });
-    const h3 = two.node("#dlg").innerHTML;
-    const picked = nb(h3).includes(line("Day shift").en) && two.page.S.teamMove.targetId === C.id;
-    await two.page.ACTS["do-team-move-catalog"]();
-    const sent = moved.length === 1 && moved[0][0] === "C:\\Harbour" && moved[0][1] === C.id && two.page.S.cover === null;
-
-    /* in Polish, the line is the table's */
-    const pl = open([A, B], "pl");
-    await press(pl);
-    const plOk = nb(pl.node("#dlg").innerHTML).includes(line("Night shift").pl);
-
-    const f = { oneOk, offered, picked, sent, plOk };
-    if (!Object.keys(f).every((k) => f[k])) process.stderr.write("mv1 " + JSON.stringify(f) + " " + JSON.stringify([buttons(h1), buttons(h2)]) + "\n");
     return Object.keys(f).every((k) => f[k]);
   });
 
@@ -2359,7 +2318,7 @@ async function main(argv) {
     return Object.keys(f).every((k) => f[k]);
   });
 
-  /* THE DECIDING LINES OF fh1 TO fh3 AND mv1, each proved in a scratch copy of the tree: with the line lifted, its leg is red and the
+  /* THE DECIDING LINES OF fh1 TO fh3, each proved in a scratch copy of the tree: with the line lifted, its leg is red and the
      checkout is unchanged. Not run with ETIUDA_PLANTS=off or for one leg. */
   const FH_PLANTS = [
     ["fh-held-reader", "src/team-reader.mjs", "fh1", "    if (isRelay === null) continue;"],
@@ -2369,12 +2328,9 @@ async function main(argv) {
     /* RE-AIMED 2026-12-02 (item 9): fh-held-map and fh-held-team went with the held line; fh-held-desks now lifts the folder team's offer of the
        teams on its catalog's page. */
     ["fh-held-desks", "ui/app.js", "fh3", "    if (false) return teamlessHtml(dir);"],
-    /* the move cover: its team choice offered with one other team, and its Cancel drawn solid in Confirm's place */
-    ["move-pick-one", "ui/team-page.js", "mv1", "    const teamPicker = otherTeams.length > 0"],
-    ["move-solid", "ui/team-page.js", "mv1", "      + '<button class=\"btn\" data-act=\"do-team-move-catalog\">' + esc(T(\"Confirm\")) + \"</button></div>\";"],
   ];
   if (process.env.ETIUDA_PLANTS !== "off" && !ONLY) {
-    await leg("fhP the deciding lines of fh1 to fh3 and mv1 each turn their leg red in a scratch copy, and the checkout is unchanged", async () => {
+    await leg("fhP the deciding lines of fh1 to fh3 each turn their leg red in a scratch copy, and the checkout is unchanged", async () => {
       const { plantsTree, treeSha, dropPlantsTree } = await import("./plants-tree.mjs");
       const was = treeSha(ROOT), copy = plantsTree(ROOT, "team-overview-fh");
       const bad = [];

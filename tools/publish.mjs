@@ -1,12 +1,8 @@
 /* PUBLISH A PROJECT FROM THE COMMAND LINE, until the Studio screens arrive.
  *
- *     node tools/publish.mjs <project folder> [--notes "..."] [--notes-file <f>] [--notes-<code> "..."]
+ *     node tools/publish.mjs <project folder> [--notes "..."] [--notes-file <f>]
  *                            [--override "..."] [--folder <where the .ec goes>] [--now <ISO>]
  *                            [--key <signing key file>] [--passphrase-file <f>]
- *
- * THE NOTE IS THE PUBLISH WINDOW'S ONE NOTE: text by language, written into the edition where a desk's offer shows it, and
- * the same words as the archive's note (leadNoteText), so both doors write the same bytes. --notes and --notes-file give
- * the catalog's first language, --notes-pl and the like any declared language.
  *
  * IT SIGNS ONLY WHEN ASKED, and it refuses rather than publishing unsigned where a key was
  * named and its passphrase was not given: naming a key is saying what this file is for.
@@ -32,7 +28,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { publishFull, editionsIn, archivedCatalog, readProject, primaryOf, leadNoteText } from "../src/publish.mjs";
+import { publishFull, editionsIn, archivedCatalog } from "../src/publish.mjs";
 
 function die(code, line) { process.stderr.write("publish  " + line + "\n"); process.exit(code); }
 
@@ -50,7 +46,7 @@ function parse(argv) {
 async function main(argv) {
   const args = parse(argv);
   if (!args._.length) die(2, "usage: node tools/publish.mjs <project folder> [--notes \"...\"]"
-    + " [--notes-file <f>] [--notes-<code> \"...\"] [--override \"...\"] [--folder <dir>] [--now <ISO>]");
+    + " [--notes-file <f>] [--override \"...\"] [--folder <dir>] [--now <ISO>]");
   const project = path.resolve(args._[0]);
   if (!fs.existsSync(project)) die(2, "no project folder at " + project);
 
@@ -58,17 +54,6 @@ async function main(argv) {
   if (typeof args["notes-file"] === "string") {
     if (!fs.existsSync(args["notes-file"])) die(2, "no notes file at " + args["notes-file"]);
     notes = fs.readFileSync(args["notes-file"], "utf8");
-  }
-  let draft = null;
-  try { draft = readProject(project).draft; } catch (e) { die(2, e && e.message ? e.message : String(e)); }
-  const leadNotes = {};
-  if (notes != null) leadNotes[primaryOf(draft)] = notes;
-  for (const k of Object.keys(args)) {
-    if (!/^notes-/.test(k) || k === "notes-file") continue;
-    const code = k.slice("notes-".length);
-    if (typeof args[k] !== "string") die(2, "--" + k + " takes the note's text");
-    if (code in leadNotes) die(2, "two notes for " + code + ": --notes and --notes-file are the catalog's first language, " + primaryOf(draft));
-    leadNotes[code] = args[k];
   }
 
   if (args.passphrase !== undefined)
@@ -91,8 +76,7 @@ async function main(argv) {
     done = await publishFull({
       project,
       folder: typeof args.folder === "string" ? args.folder : project,
-      notes: leadNoteText(leadNotes, draft.langs), /* plant:cli-note-text */
-      leadNotes, /* plant:cli-lead-notes */
+      notes,
       override: typeof args.override === "string" ? args.override : null,
       now: typeof args.now === "string" ? args.now : null,
       key, passphrase,
