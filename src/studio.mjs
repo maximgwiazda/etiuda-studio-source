@@ -4000,15 +4000,15 @@ async function upgradeLand(root, file, name, o) {
      format 1 catalog has been published before, its `version` label became the edition and its
      revision is whatever the converter carried, so the next publish from here is the next
      revision of the same catalog rather than its first. */
-  /* Desks may already read this catalog under the file it came from, so its first publish suggests that. A desk's catalog
-     landed by an answer came from no file a desk reads, so its caller names it (`o`, landCatalog). */
+  /* A catalog brought in from a file is named from its title on its first publish, so the file it came from is not recorded.
+     A caller landing a numbered copy names the un-numbered name its file takes (`o`, landCatalog). */
   const shown = o && typeof o.displayName === "string" ? { displayName: o.displayName } : {};
   /* A member's desk file made into a catalog: who it came from, kept with the project until it joins a team (chooseTeam). */
   const from = (o && o.adoptedFrom) || u.adoptedFrom;
   const came = from && from.desk && from.original ? { adoptedFrom: { desk: String(from.desk), original: String(from.original) } } : {};
   writeProject(dir, Object.assign({ id: u.v2.id, rev: +u.v2.rev || 0,
     edition: u.v2.date || "", draft: DRAFT_FILE, folder: null,
-    fileNameFrom: o && typeof o.fileNameFrom === "string" ? o.fileNameFrom : path.basename(u.at) }, shown, came));
+    fileNameFrom: o && typeof o.fileNameFrom === "string" ? o.fileNameFrom : undefined }, shown, came)); /* plant:fn-title-first */
   return Object.assign(await openProject(dir), { upgrade: facts });
 }
 

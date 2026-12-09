@@ -819,21 +819,20 @@ async function main(argv) {
   const dlg = pg.node("#dlg").innerHTML;
   check((plan.langs || []).join(",") === "en,pl" && dlg.includes('id="leadNote-en"')
         && dlg.includes('id="leadNote-pl"') && (dlg.match(/data-lead="/g) || []).length === 2
-        && dlg.includes('id="notes"'),
-    "7k the cover paints one note box per declared language beside the archive's Notes box ["
+        && !dlg.includes('id="notes"'),
+    "7k the cover paints one note box per declared language, and no second box for the archive ["
     + (dlg.match(/id="leadNote-[a-z-]+"/g) || []).join(", ") + "]");
-  pg.node("#notes").value = "archive words";
   pg.node("#leadNote-en").value = "  " + NOTE_EN + "  ";
   pg.node("#leadNote-pl").value = "";
   await pg.page.ACTS["do-publish"]({ getAttribute: () => null });
-  check(asked.length === 1 && asked[0].notes === "archive words"
+  check(asked.length === 1 && asked[0].notes === NOTE_EN.trim()
         && JSON.stringify(asked[0].leadNotes) === JSON.stringify({ en: NOTE_EN.trim() }),
-    "7l Publish hands the verb the filled box as a table and leaves the blank one out ["
+    "7l Publish hands the verb the filled box as a table, leaves the blank one out, and gives the archive the same words ["
     + JSON.stringify(asked[0] && asked[0].leadNotes) + "]");
   pg.node("#leadNote-en").value = "";
   await pg.page.ACTS["do-publish"]({ getAttribute: () => null });
-  check(asked.length === 2 && asked[1].leadNotes === undefined,
-    "7m and with every box blank it hands over no table at all");
+  check(asked.length === 2 && asked[1].leadNotes === undefined && asked[1].notes === "",
+    "7m and with every box blank it hands over no table at all, and no note for the archive");
 
   /* THE SCREEN'S VERB CARRIES IT: publishProject is what the shell calls for the page, and it
      must pass the table on to the publisher rather than drop it. */

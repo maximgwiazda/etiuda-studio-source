@@ -320,14 +320,16 @@ async function windowHalf() {
     const p = readJson(path.join(dir, PROJECT_FILE)); p.folder = f;
     fs.writeFileSync(path.join(dir, PROJECT_FILE), JSON.stringify(p, null, 1));
   };
+  /* The publish window's one note, its shown language's box: it reaches the desks and the archive alike. */
+  const NOTE_BOX = "#dlg textarea[data-lead]:not([hidden])";
   const cover = async (notes, folder) => {
     await press('[data-act="publish"]', 900);
     if (folder) {
-      await settleOn(page, '!!document.querySelector("#notes") || !!document.querySelector(\'#dlg [data-act="team-where"]\')', { bound: 30000 });
-      if (!(await page.$("#notes")))
+      await settleOn(page, '!!document.querySelector("#dlg textarea[data-lead]:not([hidden])") || !!document.querySelector(\'#dlg [data-act="team-where"]\')', { bound: 30000 });
+      if (!(await page.$(NOTE_BOX)))
         throw new Error("page did not hold folder " + folder + ": Publish asked where the team meets, so the open project has no place");
     }
-    await put("#notes", notes);
+    await put(NOTE_BOX, notes);
   };
   /* THE LIBRARY HOLDS THE TABLE (board 982): Overview keeps up to four opened catalogs as cards and no rows, so
      every read of a row, and every F2 on one, is made on the Library. Once chosen it stays the home tab's screen. */
@@ -384,7 +386,7 @@ async function windowHalf() {
     await settleOn(page, '!document.querySelector("#scrim").hidden && !!document.querySelector(\'#dlg [data-act="team-where"]\')', { bound: 30000 });
     const noFolderOffer = await page.evaluate(() => !document.querySelector('#dlg [data-act="team-where"][data-v="folder"]'));
     const chooseBtn = await page.evaluate(() => (document.querySelector('#dlg [data-act="do-team-seal"]') || {}).textContent || "");
-    check(noFolderOffer && chooseBtn.trim() !== "" && !(await page.$("#notes"))
+    check(noFolderOffer && chooseBtn.trim() !== "" && !(await page.$(NOTE_BOX))
           && editionsIn(dir).length === edsBefore
           && readJson(path.join(dir, PROJECT_FILE)).folder == null,
       "3a Publish with no place chosen offers the relay and no shared folder (was: the folder's own choose button, until 2026-11-20), writes no edition, records no"
@@ -404,7 +406,7 @@ async function windowHalf() {
     const saidAway = await coverSaid();
     check(drive && saidAway.indexOf("Could not reach") === 0 && saidAway.indexOf(drive) > 0
           && !/ENOENT|EPERM/.test(saidAway)
-          && await value("#notes") === "notes for a share that is away"
+          && await value(NOTE_BOX) === "notes for a share that is away"
           && editionsIn(dir).length === edsBefore,
       "3b a folder on a drive that is not there is said as out of reach, with the notes kept and"
       + " no edition written: " + JSON.stringify(saidAway));
@@ -426,7 +428,7 @@ async function windowHalf() {
     await settleOn(page, '((document.querySelector("#dlg .pw-refuse") || {}).textContent || "").trim() !== ""', { bound: 30000 });
     const saidHeld = await coverSaid();
     check(saidHeld.indexOf("Could not write to") === 0 && saidHeld.indexOf(ec) > 0
-          && await value("#notes") === "notes that reach the archive",
+          && await value(NOTE_BOX) === "notes that reach the archive",
       "3c a read-only file on the share is said as read-only, with the notes kept: "
       + JSON.stringify(saidHeld));
     readOnly(ec, false);
@@ -434,7 +436,7 @@ async function windowHalf() {
     const eds = editionsIn(dir);
     const notes = eds.length > edsBefore
       ? fs.readFileSync(path.join(dir, ARCHIVE, eds[eds.length - 1], NOTES_IN_ARCHIVE), "utf8") : "";
-    check(!(await page.$("#notes")) && notes.trim() === "notes that reach the archive"
+    check(!(await page.$(NOTE_BOX)) && notes.trim() === "notes that reach the archive"
           && readJson(ec).id === id,
       "3d CONTROL: once the file is free the same press publishes, and the notes typed before"
       + " the refusal are the ones in the archive");
