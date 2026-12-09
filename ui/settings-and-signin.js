@@ -1195,19 +1195,15 @@ let doorButtonsWere = false;
       const when = d ? { DATE: localDay(d.getTime()), TIME: String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") } : null;
       const said = !n ? "" : n.host ? T("{COMPUTER} opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.", Object.assign({ COMPUTER: String(n.host) }, when))
         : T("A new computer opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.", when);
-      const stays = s.stays === true ? '<p class="si-cap" data-store-stays>' + esc(T("The organisation's policy keeps the teams led from this computer, and their catalogs, here.")) + "<br>"
+      const stays = s.stays === true ? '<p class="si-cap" data-store-stays>' + esc(T("Your organisation's policy keeps the teams led from this computer here.")) + "<br>"
         + esc(T("They are not synced to other computers.")) + "</p>" : "";
-      /* A catalog too large to travel, named in one line (src/catalog-travel.cjs bigNames). */
-      const big = Array.isArray(s.big) && s.big.length ? '<p class="si-cap" data-store-big>' + esc(T("Too large to sync, so on this computer only: {NAMES}.", { NAMES: s.big.map(String).join(", ") })) + "</p>" : "";
-      return stays + big + (line ? '<p class="si-cap" data-store-line>' + esc(line) + "</p>" : "")
+      return stays + (line ? '<p class="si-cap" data-store-line>' + esc(line) + "</p>" : "")
         + (n ? '<p class="si-cap" data-store-notice><b>' + esc(T("Your account was signed in on a new computer")) + "</b> " + esc(said) + "</p>" : "");
     };
     if (on) {
       const who = acctWho(off ? signedWith() + " · " + T("service not reached just now") : signedWith());
-      /* What a clearing sign-out takes that never travels (src/catalog-travel.cjs): said beside the wait, as it is in the off-line bubble. */
-      const waiting = waitingOut ? '<p class="si-cap" data-signout-waiting>' + esc(T("Studio signs out once the teams and catalogs are synced. Remaining: {N}. Keep Studio open.",
-        { N: String(Number(waitingOut.owed) || 1) })) + (waitingOut.history === true ? "<br>" /* plant:so-wait-history */
-        + esc(T("Signing out removes earlier revisions, change history and decided proposals, which exist only on this computer.")) : "") + "</p>" : "";
+      const waiting = waitingOut ? '<p class="si-cap" data-signout-waiting>' + esc(T("Studio signs out once your changes are synced. Remaining: {N}. Keep Studio open.",
+        { N: String(Number(waitingOut.owed) || 1) })) + "</p>" : "";
       return top(ident(who[0], managed ? managedSaid() : "", false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : "")) + acts + waiting + unkept + storeHtml(n.store));
     }
     const fact = f ? signInFact(f) : null;
@@ -1236,15 +1232,8 @@ let doorButtonsWere = false;
     onScreen("settings");
     const err = S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + "</span></div>" : "";
     const btn = (act, word, solid, id) => '<button class="btn' + (solid ? " solid" : "") + '" data-act="' + act + '"' + (id ? ' id="' + id + '"' : "") + ">" + esc(word) + "</button>";
-    /* History that never travels would go (the shell's `ask: "history"`): asked once, Cancel the default on the left, and nothing is
-       remembered; Cancel changes nothing. */
-    if (S.so && S.so.ask === "history")
-      return "<h2>" + esc(T("Remove this computer's history?")) + "</h2>"
-        + '<div class="body"><p>' + esc(T("Earlier revisions, change history and decided proposals exist only on this computer. Signing out removes them.")) + "</p>" + err + "</div>"
-        + '<div class="foot"><span class="spacer"></span>' + btn("cover-close", T("Cancel"), true, "soDefault") + btn("so-remove", T("Sign out and remove")) + "</div>"; /* plant:so-history-cancel */
     return "<h2>" + esc(T("Sign out without the latest changes?")) + "</h2>"
-      + '<div class="body"><p>' + esc(T("They have not reached your account, and this computer is offline.")) + "</p>"
-      + "<p>" + esc(T("Catalogs with changes not yet on the account stay on this computer. The others are removed, with their earlier revisions, change history and decided proposals, which exist only here.")) + "</p>" + err + "</div>"
+      + '<div class="body"><p>' + esc(T("They have not reached your account, and this computer is offline.")) + "</p>" + err + "</div>"
       + '<div class="foot"><span class="spacer"></span>' + btn("cover-close", T("Cancel"), true, "soDefault") + btn("so-lose", T("Confirm")) + "</div>"; /* plant:so-stay-default */
   }
   /** "today, 14:02", or the day and minute where it was not today. */
@@ -2170,7 +2159,6 @@ let doorButtonsWere = false;
     },
     /* Off line, with changes not yet on the account: signed out without them. */
     "so-lose": async () => { await signOutAsk("lose"); },
-    "so-remove": async () => { await signOutAsk("remove"); },
     /* THE NAMED PERSON'S OWN PRESS (board 1011): Not now and Done change nothing and leave the row; Accept is sent at the press. */
     "naming-notnow": () => { namingClose(); paint(); },
     "naming-done": () => { namingClose(); paint(); },

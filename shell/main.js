@@ -400,12 +400,6 @@ async function askPage(win, what, ms, arg) {
   finally { clearTimeout(timer); }
 }
 const HIDE_WAIT_MS = 15000;
-/* The page's waiting edits saved (window.STUDIO_HOLD.flush, the close's own sendAll), at most HIDE_WAIT_MS; no window, nothing to wait for. */
-async function pageFlushed() {
-  const w = theWindow;
-  if (!w || (typeof w.isDestroyed === "function" && w.isDestroyed())) return;
-  try { await askPage(w, "flush", HIDE_WAIT_MS); } catch { /* the page is gone */ }
-}
 function goAway(win) {
   win.etiudaGoing = true;
   (async () => {
@@ -2526,10 +2520,7 @@ answer("studio:new", async (e, name, langs, opts) => guard(async () => {
 answer("studio:discard-untouched", async (e, dir) => guard(async () => {
   const home = projectPlace(dir);
   if (!home) return { removed: false };
-  const id = leadStoreMade ? leadStoreMade.catalogCounted(home) : "";
-  const r = await thread.call("discardUntouched", home);
-  if (r && r.removed && id && leadStoreMade) leadStoreMade.catalogRemoved(id);
-  return r;
+  return thread.call("discardUntouched", home);
 }));
 
 /* Draft and Checks for one Library row, after the table is on screen, and the same read for the Overview's cards. Only a catalog
@@ -5189,7 +5180,7 @@ async function licenceNow() {
     /* The person's store as Account says it (leadStoreShown). */
     store: await leadStoreShown(),
     /* A sign-out waiting for the account (signOutWaitStart), and how much it still waits for. */
-    signOutWaiting: signOutWait ? { owed: signOutWait.owed, history: !signOutWait.asked && leadStoreHistory() } : null,
+    signOutWaiting: signOutWait ? { owed: signOutWait.owed } : null,
     /* A Sign out whose key the licence service has not yet ended (keyEndOwedStep). */
     keyEndOwed: keyEndOwedNames().length > 0,
     /* An administrator of a licence whose seats follow Entra, signed in with no seat (decision 49): the provider and the licence's
@@ -5573,18 +5564,14 @@ const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signi
    blocked for this account; no signing key here; a sign-in with no store, such as an administrator's), the sign-out keeps everything
    here, as a sign-out always did, and says nothing. A managed computer signs out as any other: the shared-computer policy is the
    desk's. `how`: "state" answers what a sign-out would meet ({owed, reach, keeps}) and signs nobody out; "lose" signs out off line
-   whatever has not arrived; anything else is the one Sign out. A catalog the account does not hold as it stands stays on this computer
-   whichever way the person signs out (catalogsToClear). */
+   whatever has not arrived; anything else is the one Sign out. Until projects travel (piece B2) the catalogs and drafts made here stay. */
 answer("studio:licence-signout", async (e, how) => guard(async () => {
-  const want = how === "state" || how === "lose" || how === "remove" ? how : "out";
+  const want = how === "state" || how === "lose" ? how : "out";
   const now = await signOutState();
   if (want === "state") return now;
   if (now.keeps) return signOutNow(false); /* plant:so-keeps */
-  /* A SIGN-OUT THAT WOULD REMOVE HISTORY THAT NEVER TRAVELS ASKS ONCE FIRST (the bubble on Sign out, `ask: "history"`), and changes nothing
-     until the person answers "remove"; the off-line question says so itself, and where there is none it is one press, as before. */
-  if (want === "out" && !(now.owed > 0 && now.reach !== "") && leadStoreHistory()) return Object.assign(await licenceNow(), { signOut: Object.assign({}, now, { ask: "history" }) }); /* plant:so-history-asks */
   if (now.owed > 0 && want !== "lose") { /* plant:so-owed-stays */
-    if (now.reach === "") signOutWaitStart(want === "remove"); /* plant:so-offline-asks */
+    if (now.reach === "") signOutWaitStart(); /* plant:so-offline-asks */
     return Object.assign(await licenceNow(), { signOut: now });
   }
   return signOutNow(true);
@@ -5601,14 +5588,12 @@ const settleWithin = (p, ms) => new Promise((resolve) => {
 });
 async function signOutState() {
   const keep = { owed: 0, reach: "", keeps: true };
-  if (readServiceState().by !== "signin" || leadStorePolicy().on !== true) return keep; /* plant:so-policy-keeps */
+  if (readServiceState().by !== "signin" || leadStorePolicy().on !== true) return keep;
   let rows = null;
   try { rows = await leadStoreRows(); } catch { rows = null; }
   if (!rows) return keep; /* plant:so-nokey-keeps */
   const ls = leadStoreOf();
   await settleWithin(leadStoreLook(false), SIGNOUT_LOOK_MS);
-  /* Every edit the page holds is saved first, so the count below reads the catalogs as the person left them. */
-  await pageFlushed();
   const ch = ls.channel();
   if (ch) { ch.kick(); await settleWithin(ch.idle(), SIGNOUT_LOOK_MS); await settleWithin(ls.tend(), SIGNOUT_LOOK_MS); }
   const out = { owed: 0, reach: "", keeps: false };
@@ -5626,10 +5611,9 @@ async function signOutState() {
    itself once nothing is owed. The page reads `signOutWaiting` from the licence's answer. */
 const SIGNOUT_WAIT_MS = 4000;
 let signOutWait = null;
-/* `asked`: the person answered the history question for this sign-out, so the waiting line does not say it again. */
-function signOutWaitStart(asked) {
+function signOutWaitStart() {
   if (signOutWait) return;
-  signOutWait = { owed: 1, busy: false, timer: null, asked: asked === true };
+  signOutWait = { owed: 1, busy: false, timer: null };
   const tick = async () => {
     const w = signOutWait;
     if (!w || w.busy) return;
@@ -5660,16 +5644,12 @@ async function signOutNow(clear) {
   }
   /* The account's picture goes with who signed in (THE ACCOUNT'S PICTURE). */
   pictureKeep(null); /* plant:st-picture-signout */
-  /* The catalogs the account holds as they stand, read before the store's record of them goes with the person (catalogsToClear),
-     after the page has saved what it holds; each is removed at the next start only if it still stands as it was read here. */
-  if (clear) await pageFlushed();
-  const catalogs = clear ? catalogsToClear() : [];
   /* The store's keys leave with the person; the folder keeps them for their return (THE PERSON'S STORE). */
   leadStoreAccess = null;
   if (leadStoreMade) leadStoreMade.forget();
   const doors = st.by === "signin" ? await doorsClosedAtSignOut() : true;
   if (st.by === "signin" && !(await keyEndedAtSignOut())) await keyEndOwe(); /* plant:so-key-end */
-  if (clear) clearAtNextStart(catalogs);
+  if (clear) clearAtNextStart();
   const out = await licenceNow();
   if (!doors) out.doorsLeft = true;
   return out;
@@ -5677,21 +5657,19 @@ async function signOutNow(clear) {
 /* CLEARING THIS COMPUTER: marked now, done at the next start before anything reads what it clears (performPendingClear), and Studio
    starts again at once, as Reset Studio does, so nothing this run still holds in memory writes any of it back. */
 const CLEAR_MARK = ".clear-pending";
-function clearAtNextStart(catalogs) {
+function clearAtNextStart() {
   const ud = path.resolve(app.getPath("userData"));
   let keyAt = "";
   try { keyAt = path.resolve(String(testOnly("STUDIO_SIGNING_KEY") || path.join(ud, "signing-key.json"))); } catch { keyAt = ""; }
-  const doc = { key: keyAt, t: Date.now(), root: path.resolve(projectsRoot()), catalogs: Array.isArray(catalogs) ? catalogs : [] };
-  try { fs.writeFileSync(path.join(ud, CLEAR_MARK), JSON.stringify(doc), "utf8"); } catch { /* the sign-out stands; nothing is cleared */ }
+  try { fs.writeFileSync(path.join(ud, CLEAR_MARK), JSON.stringify({ key: keyAt, t: Date.now() }), "utf8"); } catch { /* the sign-out stands; nothing is cleared */ }
   if (leadStoreMade) leadStoreMade.stop();
   relaunchAfterReset();
 }
 /* What clearing removes: what Studio made here for the person who signed out. Their signing key and every key set aside beside it, the
    relay grant, the teams and their keys, the relay mirrors and the statistics the desks sent into them, the member key, the person's
    store (its state, this computer's key at it and its mirror), the books of people and seats, the addresses typed, what desks
-   landed, the person's rows in studio.json, and each catalog folder the mark names (catalogsToClear: one the account held as it
-   stood, directly under the catalogs folder, still holding that catalog). Kept: every other catalog, Studio's own settings, the
-   AI service, and the record of the accounts whose catalogs this computer held (src/lead-store.cjs SEEN_NAME). Every other path is inside Studio's data folder; a name outside it is left. */
+   landed, and the person's rows in studio.json. Kept: the catalogs and their drafts (they travel with piece B2), Studio's own
+   settings, and the AI service. Every path is inside Studio's data folder; a name outside it is left. */
 const CLEAR_NAMES = ["relay-grant.json", "teams.json", "team-revs.json", "member-key.json", "relay", "folder-mirror", "desk-seats.json",
   "team-people.json", "typed-addresses.json", "catalog-landed.json", "account-picture.json", "handup-kept", "moves.json"]; /* plant:mv-clear */
 const CLEAR_STORE_FIELDS = ["keyMade", "oldSigningKeys", "handover", "handoverEnded", "handoverDone", "freshBox", "keyBackup"];
@@ -5707,17 +5685,6 @@ function performPendingClear(userDataDir) {
   try { names = fs.readdirSync(ud); } catch { names = []; }
   for (const n of names) if (/^signing-key.*\.json$/i.test(n)) gone(path.join(ud, n)); /* plant:clear-keys */
   for (const n of CLEAR_NAMES.concat([leadStoreLib.STATE_NAME, leadStoreLib.OWN_NAME, leadStoreLib.MIRROR_DIR])) gone(path.join(ud, n)); /* plant:clear-names */
-  const root = typeof doc.root === "string" && doc.root ? path.resolve(doc.root) : "";
-  /* A folder changed since the account was found holding it (a save after the count), or holding a team's folder, stays. */
-  for (const c of root && Array.isArray(doc.catalogs) ? doc.catalogs : []) {
-    const dir = c && typeof c.dir === "string" ? path.resolve(c.dir) : "";
-    if (!dir || !pathsSame(path.dirname(dir), root)) continue;
-    let ok = false;
-    try { ok = !fs.lstatSync(dir).isSymbolicLink() && JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8")).id === c.id; } catch { ok = false; }
-    if (ok && (typeof c.stamp !== "string" || !c.stamp || CatalogTravel.clearStamp(dir) !== c.stamp)) ok = false; /* plant:ct-clear-stamp */
-    if (ok && CatalogTravel.holdsTeam(dir)) ok = false;
-    if (ok) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* left; the catalog stays on this computer */ } } /* plant:ct-clear */
-  }
   try {
     const at = path.join(ud, "studio.json"), read = Saved.readSaved(at);
     if (fs.existsSync(at) && read && read.doc && !read.newer) {
@@ -5792,7 +5759,6 @@ async function doorsClosedAtSignOut() {
    the folder is refused, or a step of it is blocked, Studio stays signed in and keeps everything on this computer alone (the Account
    line, leadStoreShown). */
 const leadStoreLib = require(path.join(ROOT, "src", "lead-store.cjs"));
-const CatalogTravel = require(path.join(ROOT, "src", "catalog-travel.cjs"));
 let leadStoreMade = null, leadStoreAccess = null;
 const LEAD_STORE_NOTICE_MS = 14 * 24 * 60 * 60 * 1000;
 function leadStoreOf() {
@@ -5807,51 +5773,8 @@ function leadStoreOf() {
     provider: () => { const st = readServiceState(); return st.by === "signin" && (st.provider === "microsoft" || st.provider === "google") ? st.provider : ""; },
     token: leadStoreToken, grant: leadStoreGrant, here: leadStoreHere, rows: leadStoreRows, adopt: leadStoreAdopt,
     host: () => os.hostname(), say: (line) => process.stderr.write("studio  the person's store: " + line + "\n"), policy: leadStorePolicy,
-    catalogs: leadStoreCatalogs(E),
   });
-  /* A catalog changed here reaches the account without waiting for the store's next cycle: the store is tended every so often while it runs. */
-  const beat = setInterval(() => { if (leadStoreMade && leadStoreMade.running()) leadStoreMade.tend().catch(() => {}); }, LEAD_STORE_TEND_MS);
-  if (beat.unref) beat.unref();
   return leadStoreMade;
-}
-/* THE CATALOGS IN THE PERSON'S STORE (src/catalog-travel.cjs): this Studio's catalogs folder and the catalogs pointed at outside it; a
-   catalog lands in the catalogs folder only while this Studio may write there on its own (holdBlocks), and one removed on another
-   computer goes to the recycle bin, as Remove sends it. */
-const LEAD_STORE_TEND_MS = 20000;
-function leadStoreCatalogs(E) {
-  let sampleId = "";
-  try { sampleId = String(JSON.parse(fs.readFileSync(E.sampleCatalog(), "utf8")).id || ""); } catch { sampleId = ""; }
-  let older = null, stem = null;
-  return {
-    roots: () => ({ root: projectsRoot(), placed: placedDirs() }),
-    older: (a, b) => (older || (older = E.editionRules().catalogEditionOlder))(a, b),
-    stem: (name) => (stem || (stem = E.fileStem()))(name),
-    sampleId,
-    write: (at, text, was) => writeWhole(at, text, Buffer.isBuffer(was) ? { was } : undefined),
-    /* A catalog removed on another computer goes to the recycle bin here, unless a team's folder is kept inside it (Remove refuses
-       that too): it stays, and the removal is asked again at each merge. */
-    trash: async (dir) => {
-      if (CatalogTravel.holdsTeam(dir)) return false;
-      try { await shell.trashItem(dir); } catch { return false; }
-      if (fs.existsSync(dir)) return false;
-      placedDrop((d) => pathsSame(d, dir));
-      return true;
-    },
-    mayLand: () => !holdBlocks(projectsRoot()),
-  };
-}
-/* The catalog folders the account holds as they stand, directly under the catalogs folder, for a sign-out that clears this computer:
-   [{dir, id}]. One pointed at outside the catalogs folder is the person's own folder, and stays. */
-function catalogsToClear() {
-  if (!leadStoreMade) return [];
-  let held = [];
-  try { held = leadStoreMade.catalogsHeld().held; } catch { held = []; }
-  const root = path.resolve(projectsRoot());
-  return held.filter((c) => c && c.dir && pathsSame(path.dirname(c.dir), root)).map((c) => ({ dir: c.dir, id: c.id, stamp: c.stamp || "" })); /* plant:ct-clear-held */
-}
-/* Whether a catalog a clearing sign-out would remove holds history that never travels (src/catalog-travel.cjs localHistory). */
-function leadStoreHistory() {
-  try { return !!leadStoreMade && leadStoreMade.catalogsHistory(); } catch { return false; }
 }
 /* Whether the person's store may be on here, as the desk reads it (store.cjs storePolicy): on a managed computer only where PersonalStore
    turns it on ("on", or "company" for the company's store), off wherever it says "off", and on everywhere else. Studio has no switch. */
@@ -5988,10 +5911,7 @@ async function leadStoreShown() {
      store's roster, this one included. */
   const others = leadStoreMade.running() ? leadStoreMade.others() : [];
   const all = leadStoreMade.running() && leadStoreMade.keys() ? (leadStoreMade.keys().devices || []).length : 0;
-  /* The catalogs too large to travel, by name (src/catalog-travel.cjs bigNames). */
-  let big = [];
-  try { big = leadStoreMade.catalogsBig(); } catch { big = []; }
-  return { line, notice: n ? { host: n.host, at: n.at } : null, held, stays, big, computers: all, others: others.map((x) => ({ kind: x.kind, host: x.host, seen: x.seen })) };
+  return { line, notice: n ? { host: n.host, at: n.at } : null, held, stays, computers: all, others: others.map((x) => ({ kind: x.kind, host: x.host, seen: x.seen })) };
 }
 /* NOT NOW on the door: it closes for good on this computer, kept in the store; the rail's Sign in opens it again. */
 answer("studio:signin-door", async () => guard(async () => {
@@ -8213,14 +8133,10 @@ answer("studio:project-remove", async (e, dir) => guard(async () => {
   const team = await teamInside(gone);
   if (team) return pathsSame(team.dir, gone) ? projectStays(PROJECT_HOLDS_TEAM, gone) /* plant:txpr-pr10 */
     : projectStays(PROJECT_HOLDS_OTHERS, gone, { OTHER: team.name });
-  /* Only the folder the catalog travels as is its removal: not a second folder of one id, nor another account's catalog. */
-  const id = leadStoreMade ? leadStoreMade.catalogCounted(gone) : ""; /* plant:ct-removed-counted */
   try { await shell.trashItem(gone); } /* plant:txpr-pr9 */
   catch { return projectStays(PROJECT_STAYED, gone); } /* plant:txpr-pr11 */
   if (fs.existsSync(gone)) return projectStays(PROJECT_STAYED, gone);
   placedDrop((d) => pathsSame(d, gone)); /* plant:point-drop-removed */
-  /* Removed with Remove: the removal travels to the person's other computers (THE CATALOGS IN THE PERSON'S STORE). */
-  if (id && leadStoreMade) leadStoreMade.catalogRemoved(id);
   return { removed: true, dir: gone };
 }));
 

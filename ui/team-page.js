@@ -407,13 +407,14 @@
     const shown = f ? people.filter((p) => tpIn(p, f)) : people;
     const fWord = f === "older" ? T("On an older revision") : f ? tpStateWord(f) : "";
     const typed = S.piSaid && samePath(S.piSaid.dir, dir) ? S.piSaid : null;
+    const inviteWord = T("Name or email address"); /* plant:invite-words */
     const invite = '<div class="tp-find" data-person-invite-row>' + I("search")
-      + '<input class="tp-field" data-person-invite autocomplete="off" spellcheck="false" maxlength="254" placeholder="' + esc(T("Invite a colleague: name or email address"))
-      + '" aria-label="' + esc(T("Invite a colleague: name or email address")) + '" value="' + esc(S.piTyped || "") + '">'
+      + '<input class="tp-field" data-person-invite autocomplete="off" spellcheck="false" maxlength="254" placeholder="' + esc(inviteWord)
+      + '" aria-label="' + esc(inviteWord) + '" value="' + esc(S.piTyped || "") + '">'
       + "</div>"
       + (typed && typed.hint ? '<p class="n" data-invite-not-address>' + esc(T("\"{TYPED}\" is not an email address yet", { TYPED: typed.hint })) + "</p>"
         : typed && typed.said ? '<p class="n" data-person-refused>' + esc(saidText(typed.said)) + "</p>"
-        : !people.length ? '<p class="n">' + esc(T("Three letters of a name, or a full email address.")) + "</p>" : "")
+        : "")
       + '<div data-tp-hits-at>' + tpSignedInHtml(d, dir) + "</div>";
     const rows = shown.map((p) => '<div class="prow orow' + (S.tpOpen === p.key ? " open" : "") + '" data-act="tp-row" data-v="' + esc(p.key) + '" tabindex="0" role="button" aria-expanded="' + (S.tpOpen === p.key) + '"'
         + ' data-ctx="desk" data-name="' + esc(p.name) + '">' + tpFace(p.name, p.state) + '<b class="pn">' + esc(p.name || "@") + "</b>" + tpState(p.state)

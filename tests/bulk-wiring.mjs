@@ -38,8 +38,8 @@ const WIRES = [
   ["sheetLand", "studio:sheet-land", "sheetLand"],
 ];
 
-const ACTS_NEW = ["tick", "tick-all", "bulk-untick", "bulk-retire", "bulk-delete", "bulk-export", "find-open", "find-close", "find-whole",
-  "find-case", "find-tick", "find-tick-all", "find-do", "csv-export-all", "sheet-pick", "sheet-cancel", "sheet-land"];
+const ACTS_NEW = ["tick", "tick-all", "bulk-untick", "bulk-retire", "bulk-delete", "export-cards", "find-open", "find-close", "find-whole",
+  "find-case", "find-tick", "find-tick-all", "find-do", "sheet-pick", "sheet-cancel", "sheet-land"];
 
 const wireFaults = [];
 for (const [verb, channel, api] of WIRES) {

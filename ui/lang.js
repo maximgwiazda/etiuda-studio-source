@@ -2541,14 +2541,12 @@
       "{N} zaznaczonych kart",
     "Move to a category":
       "Przenieś do kategorii",
-    "Export to a spreadsheet":
-      "Eksportuj do arkusza",
+    "Export cards":
+      "Eksportuj karty",
     "Shift+click ticks a range":
       "Shift+klik zaznacza zakres",
     "To a spreadsheet":
       "Do arkusza",
-    "Export the cards to CSV":
-      "Eksportuj karty do CSV",
     "The sheet carries an id column; while it stays, the same cards come back, even retitled.":
       "Arkusz ma kolumnę id; dopóki w nim zostaje, wracają te same karty, nawet z nowym tytułem.",
     "From a spreadsheet":
@@ -2869,10 +2867,6 @@
        (L1, L2, L4 to L7, and the six rule names at the end of section 2.1);
        the five after them are the engineer seat's, written with the screen, for the copywriter to replace. */
     "“{PHRASE}” reads like a commitment": "„{PHRASE}” brzmi jak zobowiązanie",
-    "Promise suggestions: {N}": "Podpowiedzi o obietnicach: {N}",
-    "Replies that read like a promise, to look over.": "Odpowiedzi, które brzmią jak obietnica, do przejrzenia.",
-    "Show them": "Pokaż je",
-    "Hide them": "Ukryj je",
     "terminus: nothing comes next on the path": "stacja końcowa: po tej karcie nie ma następnej",
     "recognised by: {RULE}": "rozpoznano po: {RULE}",
     "before it on the path: {FROM}": "wcześniej na ścieżce: {FROM}",
@@ -3185,7 +3179,7 @@
     "Left as it is. Still to answer: {N}. F8: next": "Zostawiono bez zmian. Do rozstrzygnięcia: {N}. F8: następna",
     "Finding: {HEADING}": "Uwaga: {HEADING}",
     "Finding {AT} of {ALL}: {HEADING}": "Uwaga {AT} z {ALL}: {HEADING}",
-    /* By kind, K1 to K17; K1, K6 and K15 are already here. The counted forms of a finding (uwaga) and of a kind in
+    /* By kind, from K1 to K17; K1, K6 and K15 are already here. The counted forms of a finding (uwaga) and of a kind in
      * the locative are this seat's, from her notes to N5 and K3; the quotation marks around a phrase and the undo bar's
      * line after a mark, which is K16's first sentence, likewise. */
     "{FINDINGS} in {KINDS}.": "{FINDINGS} w {KINDS}.",
@@ -3194,9 +3188,6 @@
     "{N} kind": "{N} rodzaju",
     "{N} kinds": "{N} rodzajach",
     "Open a kind, untick what is not a commitment, and mark the rest in one press.": "W każdym rodzaju wystarczy odznaczyć to, co nie jest zobowiązaniem, i oznaczyć resztę jednym kliknięciem.",
-    "By kind": "Według rodzaju",
-    "One list": "Jedna lista",
-    "Arrange": "Układ",
     "“{PHRASE}”": "„{PHRASE}”",
     "{PHRASE}, and {N} more": "{PHRASE} i jeszcze {N}",
     "{LEFT} of {ALL}": "{LEFT} z {ALL}",
@@ -3571,14 +3562,8 @@
        copywriter's words fitted to the product designer's sheet 3; Forget's lede in its "until B2" version, while catalogs and drafts
        stay on the computer they were made on. A key with " ##title" is a bubble's heading, whose Polish is a noun. */
     "Sign out without the latest changes?": "Wylogować bez najnowszych zmian?",
-    "Remove this computer's history?": "Usunąć historię z tego komputera?",
-    "Earlier revisions, change history and decided proposals exist only on this computer. Signing out removes them.": "Wcześniejsze wersje, historia zmian i rozstrzygnięte propozycje istnieją tylko na tym komputerze. Wylogowanie je usuwa.",
-    "Sign out and remove": "Wyloguj i usuń",
-    "Studio signs out once the teams and catalogs are synced. Remaining: {N}. Keep Studio open.": "Studio wyloguje się po zsynchronizowaniu zespołów i katalogów. Pozostało: {N}. Studio musi pozostać otwarte.",
-    "Signing out removes earlier revisions, change history and decided proposals, which exist only on this computer.": "Wylogowanie usuwa wcześniejsze wersje, historię zmian i rozstrzygnięte propozycje, które istnieją tylko na tym komputerze.",
+    "Studio signs out once your changes are synced. Remaining: {N}. Keep Studio open.": "Studio wyloguje się po zsynchronizowaniu zmian. Pozostało: {N}. Nie należy zamykać Studia.",
     "They have not reached your account, and this computer is offline.": "Nie dotarły jeszcze na konto, a ten komputer jest offline.",
-    "Catalogs with changes not yet on the account stay on this computer. The others are removed, with their earlier revisions, change history and decided proposals, which exist only here.": "Katalogi ze zmianami, których nie ma jeszcze na koncie, zostają na tym komputerze. Pozostałe zostaną usunięte razem z wcześniejszymi wersjami, historią zmian i rozstrzygniętymi propozycjami, które istnieją tylko tutaj.",
-    "Too large to sync, so on this computer only: {NAMES}.": "Za duże do synchronizacji, więc tylko na tym komputerze: {NAMES}.",
     "Signed in: {ALL}, including this one": "Zalogowane: {ALL}, w tym ten",
     /* SIGNED IN ON (Account): the computers this account is signed in on, each with Sign out. */
     "Signed in on": "Zalogowane komputery",
@@ -3593,7 +3578,7 @@
     /* The key's lines and covers with the backup copy cut out of them (the copywriter's own sentences, shortened where the copy went). */
     "{FILE} in {FOLDER} is not a signing key this Studio can read, so no new key was made over it. Once it is moved out of that folder, Studio can make a new key.": "{FILE} w folderze {FOLDER} nie jest kluczem podpisu, który to Studio potrafi odczytać, więc nie utworzono nowego klucza w miejsce tego pliku. Po przeniesieniu pliku poza ten folder Studio może utworzyć nowy klucz.",
     "This Studio's licence was issued before its signing changed. Sign in again to renew it.": "Licencję tego Studia wydano przed zmianą jego podpisu. Aby ją odnowić, należy zalogować się ponownie.",
-    "The organisation's policy keeps the teams led from this computer, and their catalogs, here.": "Zgodnie z zasadami organizacji zespoły prowadzone z tego komputera i ich katalogi zostają na nim.",
+    "Your organisation's policy keeps the teams led from this computer here.": "Zgodnie z zasadami organizacji zespoły prowadzone z tego komputera zostają przy nim.",
     "They are not synced to other computers.": "Nie są synchronizowane z innymi komputerami.",
     "{COMPUTER} opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.": "Otworzył go komputer {COMPUTER} dnia {DATE} o {TIME}. Jeśli to nie było zamierzone, wystarczy napisać na kontakt@etiuda.dev.",
     "A new computer opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.": "Nowy komputer otworzył go dnia {DATE} o {TIME}. Jeśli to nie było zamierzone, wystarczy napisać na kontakt@etiuda.dev.",
@@ -3873,8 +3858,7 @@
     "End {TEAM}?": "Rozwiązać zespół {TEAM}?",
     "Its members stop receiving revisions. This cannot be undone.": "Członkowie zespołu przestaną otrzymywać nowe wersje. Tej operacji nie można cofnąć.",
     "Assign a catalog under Catalogs": "Przypisz katalog w\u00a0części Katalogi",
-    "Invite a colleague: name or email address": "Zaproś do zespołu: imię, nazwisko lub adres e-mail",
-    "Three letters of a name, or a full email address.": "Trzy litery imienia lub nazwiska albo pełny adres e-mail.",
+    "Name or email address": "Imię i nazwisko lub adres e-mail",
     "Signed in": "Zalogowano",
     "Not signed in ##team": "Nie zalogowano",
     "Update required": "Wymaga aktualizacji",
