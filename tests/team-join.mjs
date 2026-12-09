@@ -26,22 +26,24 @@ const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf8");
 
 const Join = await import(pathToFileURL(path.join(ROOT, "src", "join.mjs")).href);
 const Studio = await import(pathToFileURL(path.join(ROOT, "src", "studio.mjs")).href);
-const gone = ["openJoin", "admitByCode", "settleJoins", "openDeskJoin", "admitDesks"];
-check(gone.every(n => !(n in Join) && !(n in Studio)) && typeof Join.listJoins === "function" && typeof Join.admitWaiting === "function"
-  && typeof Studio.refuseDeskJoin === "function",
-  "tjg1 no join module and no thread verb opens a request or admits by a code, and the watch's admission, the listing and the refusal stand: present "
+/* MOVED (no press reached the refusal): refuseJoin and refuseDeskJoin are gone, so they joined this list; was "and the refusal stand". */
+const gone = ["openJoin", "admitByCode", "settleJoins", "openDeskJoin", "admitDesks", "refuseJoin", "refuseDeskJoin"];
+check(gone.every(n => !(n in Join) && !(n in Studio)) && typeof Join.listJoins === "function" && typeof Join.admitWaiting === "function",
+  "tjg1 no join module and no thread verb opens a request, admits by a code or refuses one, and the watch's admission and the listing stand: present "
   + JSON.stringify(gone.filter(n => n in Join || n in Studio)));
 
 const SHELL = read("shell", "main.js"), PRELOAD = read("shell", "preload.js");
-check(!/studio:desk-open|studio:desk-admit|"openDeskJoin"|"admitDesks"/.test(SHELL) && !/deskOpen|deskAdmit|desk-open|desk-admit/.test(PRELOAD)
-  && /studio:desk-refuse/.test(SHELL) && /deskRefuse/.test(PRELOAD),
-  "tjg2 the shell answers no desk-open and no desk-admit and the preload hands the page neither, and Refuse is still answered");
+/* MOVED (no press reached Refuse): was "and Refuse is still answered", holding studio:desk-refuse and deskRefuse present. */
+check(!/studio:desk-open|studio:desk-admit|studio:desk-refuse|"openDeskJoin"|"admitDesks"|"refuseDeskJoin"/.test(SHELL)
+  && !/deskOpen|deskAdmit|deskRefuse|desk-open|desk-admit|desk-refuse/.test(PRELOAD),
+  "tjg2 the shell answers no desk-open, desk-admit or desk-refuse, and the preload hands the page none of them");
 
 const APP = uiCode(ROOT, { except: [UI_TABLE] }), INDEX = read("ui", "index.html");
-const left = ["stk-code", "stkCode", "data-code", "desk-admit", "desk-open", "deskTyped", "deskAsk(", "dkTyped", "doorJoin", "deskAdmit", "deskOpen"]
+const left = ["stk-code", "stkCode", "data-code", "desk-admit", "desk-open", "deskTyped", "deskAsk(", "dkTyped", "doorJoin", "deskAdmit", "deskOpen",
+  "desk-refuse", "deskRefuse", "team-key-move", "teamKeyMove"]
   .filter(w => APP.indexOf(w) >= 0);
 check(left.length === 0 && INDEX.indexOf("stk-code") < 0 && !/kind: "join"/.test(APP),
-  "tjg3 the page has no code field on the Desks screen, none on the Review stack, no join card, no Admit, no Open the request and no state kept for what was typed: left " + JSON.stringify(left));
+  "tjg3 the page has no code field on the Desks screen, none on the Review stack, no join card, no Admit, no Open the request, no Refuse, no move of the team key and no state kept for what was typed: left " + JSON.stringify(left));
 
 const LANG = read("ui", "lang.js");
 const words = ["Open the request", "The code the agent reads out", "Admit all", "Waiting for the teammate to answer", "by request, with its code",

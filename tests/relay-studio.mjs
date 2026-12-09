@@ -2777,7 +2777,7 @@ async function shellLead(world, lab, o) {
   fs.mkdirSync(mirror, { recursive: true });
   const written = (await writeTeam(mirror, team, { key: keyAt, passphrase: labSecret(keyAt) })).team;
   K.chooseSealed(teamsFile, teamId, true, mirror, written);
-  const t = world.transport("shell"), moves = [], admitted = [], hooks = {};
+  const t = world.transport("shell"), admitted = [], hooks = {};
   /* `hooks.teamFacts`, where a leg sets one, runs once, before the next look at the team by the thread. */
   const thread = async (verb, ...a) => {
     if (verb === "teamFacts" && typeof hooks.teamFacts === "function") { const once = hooks.teamFacts; hooks.teamFacts = null; await once(); }
@@ -2787,19 +2787,13 @@ async function shellLead(world, lab, o) {
       return r;
     }
     if (verb === "inviteTarget" || verb === "teamFacts" || (x.verbs || []).indexOf(verb) >= 0) return Studio[verb](...a);
-    if (verb === "moveTeamKey") {
-      moves.push(a);
-      const r = await Studio.moveEpoch(...a);
-      if (x.throwAfterMove) throw new Error("the reply did not come back");
-      return r;
-    }
     return {};
   };
   /* MOVED (B1b): `x.backupFile` set STUDIO_TEST_BACKUP, which the key's backup copy's save dialog read; nothing reads it now. `x.store` hands
      the leg the shell's own store hands (loadStudioShell). */
   const shell = await loadStudioShell(ud, { relay: t, thread, store: !!x.store,
     env: { STUDIO_PROJECTS: path.join(lab, "projects"), STUDIO_SIGNING_KEY: keyAt, STUDIO_RELAY_ROOT: GRANT_ROOT_PUB } });
-  const S = { world, lab, ud, keyAt, lead, teamsFile, vault, rt, teamId, teamKey, mirror, dir, t, moves, shell, admitted, hooks };
+  const S = { world, lab, ud, keyAt, lead, teamsFile, vault, rt, teamId, teamKey, mirror, dir, t, shell, admitted, hooks };
   S.restart = async () => {
     await S.shell.done();
     S.shell = await loadStudioShell(ud, { relay: t, thread, store: !!x.store,

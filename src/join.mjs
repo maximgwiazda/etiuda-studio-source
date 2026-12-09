@@ -1,6 +1,6 @@
 /* DESKS ASKING TO JOIN A TEAM, ON THE LEAD'S SIDE. Board 834, step 12, slice 5.
  *
- *     import { listJoins, refuseJoin, admitWaiting, closeRequest } from "./src/join.mjs";
+ *     import { listJoins, admitWaiting, closeRequest } from "./src/join.mjs";
  *
  * NO CODE IS TYPED HERE (board 1017). On the relay a request at the standing door is let in where its certificate names a person
  * this team knows: admitWaiting, the watch's admission. The six digits a desk once showed and a lead typed, the opening and the reveal that made them,
@@ -201,15 +201,6 @@ function admitWaiting(folder, team, teamKey, now, asked, canAdmit, known, askedD
   return { team: out, admitted, skipped, doors, refused };
 }
 
-/** Says no to a desk's request, in the file of openings signed by `signer`. */
-function refuseJoin(folder, team, id, signer) {
-  const J = Engine.joinRules(), doc = requestOf(folder, String(id));
-  if (!doc || !team || doc.team !== team.id || !J.joinGenuine(doc, String(id)))
-    throw new Error("there is no genuine request to join this team from desk " + id + "; nothing was refused");
-  putOpening(folder, team, { desk: doc.desk.id, commit: doc.commit, refused: true }, signer);
-  return listJoins(folder, team);
-}
-
 /** Marks the request to join that desk `id` still has on the share, if it has one for this team, as the old request of a
  *  member since removed, keeping whatever its entry in the file of openings held where the lead signed it, the file signed by
  *  `signer`, and forgets any opening held for it.
@@ -240,4 +231,4 @@ function seatAsked(folder, id) {
   return doc.seat;
 }
 
-export { listJoins, refuseJoin, admitWaiting, closeRequest, seatAsked, AUTO_ADMIT_KINDS };
+export { listJoins, admitWaiting, closeRequest, seatAsked, AUTO_ADMIT_KINDS };

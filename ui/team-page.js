@@ -1308,21 +1308,6 @@
       S.desks = r; S.desksLoadedFor = dir; S.cover = null; S.err = null; S.teamWant = "";
       paint();
     },
-    "desk-refuse": async (el) => {
-      const dir = teamTargetDir();
-      const r = await API.deskRefuse(dir, el.getAttribute("data-id"));
-      if (!onTeamDir(dir)) return;   /* as deskAsk */
-      if (!r || r.error) { S.err = errOf(r); paint(); return; }
-      S.desks = r; S.desksLoadedFor = dir; S.err = null; S.dkNote = null; paint();
-    },
-    /* The Desks line for a spent invitation. The press moves the team to a new key and cancels nothing. */
-    "team-key-move": async () => {
-      const dir = teamTargetDir();
-      const r = await API.teamKeyMove(dir);
-      if (!onTeamDir(dir)) return;
-      if (!r || r.error) { S.err = errOf(r); paint(); return; }
-      S.desks = r; S.desksLoadedFor = dir; S.err = null; paint();
-    },
     /* FOR THE IT DEPARTMENT: the template saved where the shell's folder dialog says, or the value on the clipboard. */
     "policy-save": async () => {
       const dir = teamTargetDir();

@@ -35,6 +35,9 @@
  * tn13 A TEAM WITH A STORED NAME IS UNCHANGED: beside a team never renamed, a team whose file names it shows that name in the head's
  *      menu and on the Overview, in either language; a team led by another key with no name is named by its catalogs, never by this
  *      Studio's account
+ * tn15 A WOMAN'S NAME ENDING IN A CONSONANT STAYS AS TYPED: in Polish a team never renamed whose leader is Astrid is "Zespół Astrid"
+ *      on the Team screen, "Trafia do zespołu Astrid" after a form of "zespół", and so in a request's toast; the pinned engine's
+ *      table of such names, read when no gender is given as Studio asks
  */
 import "./reg-stand-on.mjs";
 import fs from "node:fs";
@@ -521,6 +524,19 @@ await leg("tn13", async () => {
   check(ok, "tn13 a team whose file names it shows that name in the head, its menu and the Overview in either language beside a team showing the default; a team led by another key with no name keeps its catalogs' name");
 });
 
+/* A WOMAN'S NAME ENDING IN A CONSONANT STAYS AS TYPED: the pinned engine's table of such names is read when no gender is given,
+   which is how Studio asks, so Astrid is not declined as a man's name would be. */
+await leg("tn15", async () => {
+  const out = {};
+  const pl = await homeTeam([teamRow("")], { uiLang: "pl", lic: { accountName: "Astrid" }, vars: PL_VARS }), T = pl.P.T;
+  out.head = headOf(pl) === "Zespół Astrid";
+  out.goes = T("Goes to {TEAM}", { TEAM: pl.P.__get("teamName")(teamRow("")) }) === "Trafia do zespołu Astrid";
+  out.toast = (await toastTitle("pl", "Astrid")) === "Prośba o dołączenie do zespołu Astrid: Ola";
+  const ok = Object.values(out).every((v) => v === true);
+  if (!ok) process.stderr.write("tn15 " + said(out) + " head=" + said(headOf(pl)) + " toast=" + said(await toastTitle("pl", "Astrid")) + NL);
+  check(ok, "tn15 in Polish a team never renamed whose leader is Astrid is Zespół Astrid on the Team screen, after zespołu, and in a request's toast, the name as typed");
+});
+
 /* Each plant is the line carrying its mark, replaced in a scratch copy; the copy's own run of the one leg must go red (tests/plant-copy.mjs). */
 const PLANTS = [
   { mark: "team-name-refuse", leg: "tn2", rel: "src/team.mjs", line: "  return null;" },
@@ -543,6 +559,7 @@ const PLANTS = [
   { mark: "toast-team-zesp", leg: "tn11", rel: "src/waiting.mjs", line: "  void text;" },
   { mark: "ui-rename-btn", leg: "tn7", rel: "ui/app.js", line: "          + \"\"" },
   { mark: "ui-rename-cover", leg: "tn7", rel: "ui/app.js", line: "        + \"</div>\";" },
+  { mark: "pl-women-m", leg: "tn15", rel: "engine/pinned/src/modules/polish.js", line: "  return PL_NAMES[n.toLowerCase()];" },
 ];
 if (!ONLY) {
   const { copyPlants } = await import("./plant-copy.mjs");

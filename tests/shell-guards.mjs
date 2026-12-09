@@ -3919,7 +3919,8 @@ async function main() {
       "studio:audit-pack-pick", "studio:audit-pack", "studio:stats-export-pick", "studio:stats-export"];
     /* MOVED 2026-12-02: a desk's Free seat left Studio (the owner's ruling), its channel with it; the four that remain. */
     /* MOVED (the hand-carried link removed): studio:invite-cancel is no longer a channel, so it left this list. */
-    const TAKES_AWAY = ["studio:member-remove", "studio:team-key-move", "studio:follow-leave"];
+    /* MOVED (the page's last press of it gone with the hand-carried link): studio:team-key-move is no longer a channel, so it left this list. */
+    const TAKES_AWAY = ["studio:member-remove", "studio:follow-leave"];
     const sideOf = (text, list) => {
       const op = tableOf(text, "OPEN_STOPPED"), cl = tableOf(text, "CLOSED_STOPPED");
       return { op, cl, wrong: list.filter((c) => !op.includes(c) || cl.includes(c)) };
@@ -3929,8 +3930,7 @@ async function main() {
       "22a the way out's ten channels (the library's list the projects are named from, an edition, a sheet of cards, the archive's"
       + " list, an audit pack and the statistics workbook, with their pickers) are on the open side of the table and on no other: wrong " + JSON.stringify(side.wrong));
     check(sideAway.wrong.length === 0 && sideAway.op.length > 0,
-      "22a2 the four acts that only take away (removing a member, cancelling an invitation, moving the team key, leaving a"
-      + " followed team) are on the open side of the table and on no other: wrong " + JSON.stringify(sideAway.wrong));
+      "22a2 the acts that only take away (removing a member, leaving a followed team) are on the open side of the table and on no other: wrong " + JSON.stringify(sideAway.wrong));
 
     const stoppedShape = (r) => !!(r && r.error && r.said && r.said.why === "stopped");
     const treeHash = (dir) => {
@@ -4081,7 +4081,7 @@ async function main() {
       const s = await loadShell("gate-away-" + tag, { works: false, main, thread: realThread, env: { STUDIO_PROJECTS: lib.root } });
       try {
         const shut = [];
-        for (const [ch, ...a] of [["studio:member-remove", lib.a, "", "nobody", true], ["studio:team-key-move", lib.a], ["studio:follow-leave"]]) {
+        for (const [ch, ...a] of [["studio:member-remove", lib.a, "", "nobody", true], ["studio:follow-leave"]]) {
           /* MOVED 2026-12-02 (Free seat leaves Studio, the ruling): studio:seat-free is no longer a channel, so it left this list. */
           let r = null;
           try { r = await s.ask(ch, ...a); } catch (e) { r = { error: "threw" }; }
@@ -4093,8 +4093,7 @@ async function main() {
     let away = null;
     try { away = await awayProbe(MAIN, "real"); } catch (e) { away = ["threw " + String(e && e.stack || e).slice(0, 300)]; }
     check(away.length === 0,
-      "22e the acts that only take away (removing a member, cancelling an invitation, moving the team key, leaving a"
-      + " followed team) are answered while Studio does not work, as themselves and never as a stop: " + JSON.stringify(away));
+      "22e the acts that only take away (removing a member, leaving a followed team) are answered while Studio does not work, as themselves and never as a stop: " + JSON.stringify(away));
 
     /* 22f: the background acts. At launch and at each look Studio starts the team watch (it admits desks), the followed team, the
        catalog watches, the relay's sync and the waiting check; each reads the team record or asks the thread. Run on a Studio that
@@ -4192,7 +4191,7 @@ async function main() {
         async () => (await hostProbe(copyMain, "p7", false)) !== 0, "22g");
       await planted(8, "export-edition off the open side of the table", textOut('"studio:export-pick", "studio:export-edition",', '"studio:export-pick",'),
         async () => (await outProbe(copyMain, "p8")).length > 0, "22d");
-      await planted(9, "follow-leave off the open side of the table", textOut('"studio:team-key-move", "studio:follow-leave"]);', '"studio:team-key-move"]);'),
+      await planted(9, "follow-leave off the open side of the table", textOut('"studio:member-remove", "studio:follow-leave"]);', '"studio:member-remove"]);'),
         async () => (await awayProbe(copyMain, "p9")).length > 0, "22e");
       await planted(10, "the refused licence file name left off the answer (plant:lr-file-name)", textOut("file: lic.unusable.file ? path.basename(lic.unusable.file) : null", "file: null"),
         async () => (await LR_PROBE(copyMain, "p10")) !== "etiuda-studio-license.js", "21b");

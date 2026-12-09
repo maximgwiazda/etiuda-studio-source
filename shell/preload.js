@@ -95,13 +95,10 @@ contextBridge.exposeInMainWorld("STUDIO", {
   teamLetGo: (dir) => ipcRenderer.invoke("studio:team-let-go", dir),
   teamMoveCatalog: (dir, teamId) => ipcRenderer.invoke("studio:team-move-catalog", dir, teamId),
   teamHandover: (dir, why) => ipcRenderer.invoke("studio:team-handover", dir, why),
-  deskRefuse: (dir, id) => ipcRenderer.invoke("studio:desk-refuse", dir, id),
   memberRemove: (dir, team, member, confirm) => ipcRenderer.invoke("studio:member-remove", dir, team, member, confirm),
   teamExports: (dir, sealed) => ipcRenderer.invoke("studio:team-exports", dir, sealed),
   teamSharing: (dir, on) => ipcRenderer.invoke("studio:team-sharing", dir, on),
   teamRename: (dir, name) => ipcRenderer.invoke("studio:team-name", dir, name),
-  /* The team moved to a new key. */
-  teamKeyMove: (dir) => ipcRenderer.invoke("studio:team-key-move", dir),
   /* For the IT department: the desk's Group Policy template saved, filled in with the lead's
      key, into a folder the shell asks for; or the value put on the clipboard by the shell. */
   policySave: (dir, title) => ipcRenderer.invoke("studio:policy-save", dir, title),

@@ -1024,7 +1024,7 @@ const HELD_BY_NEWER = new Set(["studio:team-new", "studio:team-choose", "studio:
   "studio:licence-signin", "studio:licence-signout", "studio:licence-key-end",
   /* Each mints a new epoch key kept in teams.json: under a newer teams.json that write throws, and if the team file with the new
      epoch had already landed, nobody would hold the key (the test architect's E2). */
-  "studio:member-remove", "studio:team-key-move",
+  "studio:member-remove",
   /* A followed team is kept in teams.json, which a newer Studio may have written. */
   "studio:follow-leave"]);
 async function newerHold() {
@@ -1078,9 +1078,9 @@ const OPEN_STOPPED = new Set([
   "studio:licence-name-address", "studio:licence-name-person", "studio:licence-naming-withdraw", "studio:licence-candidate-confirm",
   /* Updates, the company proxy's question, and the clipboard the door's Copy writes through. */
   "studio:update", "studio:update-later", "studio:update-open", "studio:buy-open", "studio:proxy-asks", "studio:proxy-answer", "studio:copy",
-  /* Acts that only take away and give no one anything: a person off a team, the team key moved, a
-     followed team left. Each still answers to its own refusals where there is nothing to do. */
-  "studio:member-remove", "studio:team-key-move", "studio:follow-leave"]);
+  /* Acts that only take away and give no one anything: a person off a team, a followed team left. Each still answers to its own
+     refusals where there is nothing to do. */
+  "studio:member-remove", "studio:follow-leave"]);
 const CLOSED_STOPPED = new Set([
   /* The library's folder and its tabs. */
   "studio:tabs", "studio:teams", "studio:team-end", "studio:pick-root", "studio:point-catalog",
@@ -1105,7 +1105,7 @@ const CLOSED_STOPPED = new Set([
   /* Proposals and flags. */
   "studio:proposals", "studio:review-count", "studio:proposal-open", "studio:proposal-decide", "studio:proposal-revert", "studio:flag-keep",
   /* A project's team, its desks, people and seats, and the relay licence's lapse notice, which names projects. */
-  "studio:desks", "studio:desk-refuse",
+  "studio:desks",
   "studio:policy-save", "studio:policy-copy", "studio:catalog-import", "studio:copy-import",
   "studio:catalog-withdraw", "studio:team-exports", "studio:team-sharing", "studio:team-name", "studio:team-choose",
   "studio:team-leave", "studio:team-move-catalog", "studio:team-let-go", "studio:team-new", "studio:team-handover",
@@ -2890,11 +2890,6 @@ async function keepWritten(r) {
   const K = await teamStore(), at = await teamsAt(), kept = K.keptTeam(at, r.team.id);
   if (kept && typeof kept.sealed === "boolean") K.chooseSealed(at, r.team.id, kept.sealed, kept.folder || r.folder, r.written);
 }
-answer("studio:desk-refuse", async (e, dir, id) => guard(async () => {
-  const keyFile = await keyFileNow(), project = projectDir(dir), desk = String(id || "");
-  const r = await thread.call("refuseDeskJoin", project, keyFile, desk, withHere({ passphrase: await keySecret() }));
-  return withKept(r);
-}));
 /* A MEMBER LEAVES THE TEAM, FORWARD ONLY. The page names the team and the member, and confirms. The new key is kept
    here before the thread is asked to move the share, and handed in as nextKey, so a stop after the share moves still
    leaves this Studio holding the key the share uses. The key the thread returns is kept again, which changes nothing
@@ -3247,36 +3242,6 @@ async function tookAdmission(r) {
   await keepWritten(r);
   delete r.written;
 }
-/* THE TEAM MOVES TO A NEW KEY: the next key is kept first, then the thread moves the share. */
-answer("studio:team-key-move", async (e, dir) => guard(async () => {
-  const project = String(dir || "");
-  const target = await thread.call("inviteTarget", project, await keyFileNow(), withHere());
-  const at = await teamsAt(), K = await teamStore();
-  await teamAct(target.team, async () => {
-    const facts = await thread.call("teamFacts", project, withHere({ key: await keyFileNow() }));
-    const cur = facts && facts.team && facts.team.id === target.team && Number.isInteger(facts.team.epoch) ? facts.team.epoch : 0;
-    let nextKey = null;
-    if (cur >= 1) {
-      const held = (K.teamKeysOf(at, vault)[target.team] || {})[cur + 1];
-      if (held) nextKey = Buffer.from(held);
-      else {
-        nextKey = require("node:crypto").randomBytes(32);
-        K.keepTeamKey(at, vault, target.team, cur + 1, nextKey);
-      }
-    }
-    const ask = withHere({ confirm: true, teamKeys: (await teamsNow()).teamKeys, teamsFile: at });
-    if (nextKey) { ask.nextKey = nextKey; ask.nextEpoch = cur + 1; }
-    const moved = await thread.call("moveTeamKey", project, await keyFileNow(), target.team, await keySecret(), ask);
-    let fresh = null;
-    if (moved && moved.teamKey) { fresh = Buffer.from(moved.teamKey); delete moved.teamKey; }
-    if (fresh && moved && moved.team) K.keepTeamKey(at, vault, moved.team.id, moved.team.epoch, fresh);
-    await keepWritten(moved);
-    if (moved) delete moved.written;
-  });
-  if (target.team) await publishLead(target.team, target.folder);
-  relaySync();
-  return desksNow(project);
-}));
 /* FOR THE IT DEPARTMENT (sense pass finding 17): the desk's Group Policy template, filled in with the lead's key,
    saved into a folder the person picks (STUDIO_TEST_POLICY answers it), as a PolicyDefinitions folder holds it; or
    the value put on the clipboard. Studio sends nothing: the person hands either over. */

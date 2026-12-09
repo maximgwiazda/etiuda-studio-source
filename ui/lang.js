@@ -2723,7 +2723,6 @@
     "The team file in {FOLDER} is not this Studio's own, so it is left as it is.": "Plik zespołu w folderze {FOLDER} nie pochodzi z tego Studia, więc zostaje bez zmian.",
     "The team file in {FOLDER} is older than one this Studio has already seen, so it is left as it is.": "Plik zespołu w folderze {FOLDER} jest starszy od tego, który to Studio już widziało, więc zostaje bez zmian.",
     "there is no team here this Studio leads, so there is nothing to open": "tu nie ma zespołu prowadzonego z tego Studia, więc nie ma czego otworzyć",
-    "there is no team here this Studio leads, so there is nothing to refuse": "tu nie ma zespołu prowadzonego z tego Studia, więc nie ma czemu odmówić",
     "This Studio has no signing key.": "To Studio nie ma klucza podpisu.",
     "This Studio's signing key could not be read.": "Nie udało się odczytać klucza podpisu tego Studia.",
     "This Studio's signing key could not be opened.": "Nie udało się otworzyć klucza podpisu tego Studia.",

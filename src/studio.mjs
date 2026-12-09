@@ -43,7 +43,7 @@ import { readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, withSealed
   rosterName, revsFile, conflictSiblingName, revFloor, raiseRevFloor, forkRevFloor } from "./team.mjs";
 import { HEAD_NAME, headOf, headGone, editionsLed, readGrant } from "./relay.mjs";
 import { RING_KIND, RING_FORMAT, readRingFile, ringPath, addToRing, entryFor } from "./ring.mjs";
-import { listJoins, refuseJoin, admitWaiting, closeRequest, seatAsked } from "./join.mjs";
+import { listJoins, admitWaiting, closeRequest, seatAsked } from "./join.mjs";
 import { markRemoved, clearKeyPending, teamsFile, folderHere, placeFor, askedOf, askedDoorDesks,
   REFUSAL_TEAMS_UNREADABLE, studioTeammates, keptTeam, teamHeldBy, endTeam } from "./team-store.mjs";
 import { hintOf, readSeat, checkSeat } from "./desk-seat.mjs";
@@ -5897,12 +5897,6 @@ async function endLedTeam(teamId, keyFile, o) {
   endTeam(tf, id);
   return { ended: id, teamsCount: studioTeammates(tf, opts).teamsCount };
 }
-async function refuseDeskJoin(dir, keyFile, id, o) {
-  const h = await heldAtProject(dir, keyFile, o);
-  if (!h.team) throw refuse("there is no team here this Studio leads, so there is nothing to refuse");
-  refuseJoin(h.folder, h.team, String(id || ""), joinsSigner(keyFile, (o || {}).passphrase));
-  return desksFor(dir, keyFile, o);
-}
 /** The team key this Studio does not hold for the team at the project's folder, out of the team's recovery copy under the
  *  signing key (P2): how a key restored from its backup brings the team back. Null where it holds the key already, there
  *  is no team of its own, or the copy does not open. */
@@ -6920,7 +6914,7 @@ export { listProjects, openProject, newProject, discardUntouched, saveCard, setP
          addLang, moveLang, removeLang, setCommentLang, langState, langUses,
          builtLangs, agreementText, MIN_ENGINE,
          auditEdition, exportAuditPack,
-         desksFor, refuseDeskJoin, removeMember, moveEpoch, moveEpoch as moveTeamKey, resealBehind, resealAside, setTeamExports, setTeamSharing, setTeamName, teamKeyBack, teamKeyFromFile,
+         desksFor, removeMember, moveEpoch, moveEpoch as moveTeamKey, resealBehind, resealAside, setTeamExports, setTeamSharing, setTeamName, teamKeyBack, teamKeyFromFile,
          inviteTarget, watchAdmit, takeUpHandUps, seatProofs, savePolicy, policyValues,
          storeCopy, storeOpen,
          dismissLikely, dismissPair, dismissEnd, leaveFinding, dismissChangedNumber, alsoOf,
