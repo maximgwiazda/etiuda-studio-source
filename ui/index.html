@@ -422,7 +422,7 @@ input.field.naming{height:28px;padding:0 7px;font-weight:inherit}
 .kv.ab-kv .k{padding-top:3px}
 .kv.ab-kv .ab-v{display:grid;gap:2px}
 .ab-acc{border-top:1px solid var(--line)}
-.ab-acc>summary{list-style:none;display:flex;align-items:flex-start;gap:8px;padding:11px 0;cursor:pointer}
+.ab-acc>summary{list-style:none;display:flex;align-items:flex-start;gap:8px;padding:11px 0}
 .ab-acc>summary::-webkit-details-marker{display:none}
 .ab-tw{display:inline-flex;padding-top:2px;color:var(--dim)}
 .ab-tw .ic{width:16px;height:16px;transition:transform .15s var(--m-ease)}
@@ -2324,7 +2324,7 @@ html.carrying,html.carrying *{cursor:default!important;user-select:none!importan
    Checks list's own pill and sentence on a fold's head in place of its summary, and on the window's head beside the card's name. */
 [data-ck-lab]>.mg-w{padding-bottom:2px}
 /* a box's findings while their bubble does not stand: a small pill beside the label, the bubble on the pointer or the focus */
-[data-ck-lab]>.ck-pill{margin-left:6px;padding:0 7px;font-size:10.5px;line-height:15px;vertical-align:1px;cursor:pointer}
+[data-ck-lab]>.ck-pill{margin-left:6px;padding:0 7px;font-size:10.5px;line-height:15px;vertical-align:1px}
 .ce-fold-v>.chip{margin-right:4px;vertical-align:1px}
 .kv .mg-bub p+p{margin-top:-3px}
 .kv .mg-bub p .chip{vertical-align:1px}
@@ -3459,7 +3459,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .cchip.old>.ic,.cchip.old em{color:var(--state-look)}
 .cchip.own{background:color-mix(in srgb,var(--state-look) 16%,var(--panel))}
 .cchip.own>.ic{color:var(--state-look)}
-.cchip[data-act]{cursor:pointer}
 .cchip[data-act]:hover,.cchip[data-act]:focus-visible{box-shadow:inset 0 0 0 1px var(--line-strong)}
 /* THE BADGE: a pill on the mark's ground with its dot ("in use"; a setting's state); hollow when off. */
 .badge{display:inline-flex;align-items:center;gap:5px;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600;line-height:18px;
@@ -3494,7 +3493,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 /* THE STATUS BAR: one bar of the people, three parts 2 px apart; and each counted line, which is a filter: lit while it filters. */
 .tbar{display:flex;gap:2px;height:8px;border-radius:999px;overflow:hidden;margin:2px 0 10px}
 .tbar b{background:var(--state-ok)}.tbar i{background:var(--state-look)}.tbar u{background:var(--line-strong)}
-.tline{display:flex;align-items:center;gap:10px;padding:6px 10px;margin:0 -10px;border-radius:8px;font-size:13.5px;cursor:pointer;
+.tline{display:flex;align-items:center;gap:10px;padding:6px 10px;margin:0 -10px;border-radius:8px;font-size:13.5px;
   transition:background-color var(--m-tone) ease}
 .tline:hover{background:var(--quiet)}
 .tline b{margin-left:auto;font:400 13px var(--mono);color:var(--dim)}
@@ -3511,7 +3510,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 /* ROWS THAT OPEN: a row and the part under it share the open ground; the chevron turns half a circle; the part grows from the row on a grid
    row animated from 0fr to 1fr, clipped while it grows, the rows below pushed; what is inside arrives a beat later, fading in and rising
    6 px. Closing is shorter and the inside goes first. Every length is a motion tier, so html.e-still makes it instant. */
-.orow{cursor:pointer;transition:background-color var(--m-tone) ease calc(var(--m-move) - var(--m-tone))}
+.orow{transition:background-color var(--m-tone) ease calc(var(--m-move) - var(--m-tone))}
 .orow.open{background:color-mix(in srgb,var(--mark) 7%,var(--panel));transition-delay:0s}
 .orow .chev{display:flex;color:var(--dim)}
 .orow .chev .ic{width:16px;height:16px;transition:transform var(--m-move) var(--m-ease)}
@@ -3558,7 +3557,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .gcard .sdet{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:2px 16px 14px 43px}
 .gcard .sdet .row2{flex-wrap:wrap}
 .gcard[data-tp-settings]{overflow:hidden}
-.tp-flt{margin-left:4px;font-weight:400;gap:6px;cursor:pointer}
+.tp-flt{margin-left:4px;font-weight:400;gap:6px}
 .tp-flt .ic{width:13px;height:13px;color:var(--dim);order:2}
 .tp-menu{display:block}
 .tp-menu .mi{width:100%}
@@ -3585,7 +3584,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 #main.adm .adm-head .lede{margin:0;font-size:14px;font-family:var(--mono);color:var(--dim)}
 #main.adm .adm-flags{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 #main.adm .adm-flags .pc-lbl{margin:0 4px 0 0}
-#main.adm .gapchip{display:inline-flex;align-items:center;gap:9px;height:32px;padding:0 14px 0 11px;border-radius:999px;cursor:pointer;
+#main.adm .gapchip{display:inline-flex;align-items:center;gap:9px;height:32px;padding:0 14px 0 11px;border-radius:999px;
   border:1px solid color-mix(in srgb,var(--state-look) 50%,transparent);
   background:color-mix(in srgb,var(--state-look) 14%,var(--panel));color:var(--ink);font:600 13.5px var(--sans)}
 #main.adm .gapchip.on{box-shadow:0 0 0 3px color-mix(in srgb,var(--state-look) 22%,transparent)}
@@ -3648,7 +3647,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 #main.adm .ax-pchip.more{border-style:dashed;background:transparent;color:var(--dim);padding-left:12px;font-family:var(--mono);font-size:12.5px}
 
 #main.adm .ax-teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:8px}
-#main.adm .ax-tile{height:54px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-sm);cursor:pointer;
+#main.adm .ax-tile{height:54px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-sm);
   display:flex;align-items:center;gap:9px;padding:0 11px 0 12px;min-width:0;position:relative}
 #main.adm .ax-tile .ax-tt b{padding-right:34px}
 #main.adm .ax-n{font:12px var(--mono);color:var(--dim);position:absolute;top:8px;right:10px}
@@ -3682,7 +3681,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .adm-bub .vb-av{display:inline-flex;align-items:center;justify-content:center;flex:none;width:26px;height:26px;border-radius:50%;
   background:rgba(255,255,255,.22);color:var(--bub-ink);font:700 10px/1 var(--sans);letter-spacing:.02em}
 .adm-bub .vb-list{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:4px}
-.adm-bub .vb-list li{display:flex;align-items:center;gap:10px;padding:6px 10px 6px 7px;border-radius:10px;background:rgba(255,255,255,.10);cursor:pointer}
+.adm-bub .vb-list li{display:flex;align-items:center;gap:10px;padding:6px 10px 6px 7px;border-radius:10px;background:rgba(255,255,255,.10)}
 .adm-bub .vb-list li:hover,.adm-bub .vb-list li:focus-visible{background:rgba(255,255,255,.20);outline:none}
 .adm-bub .vb-list li .ax-tt{min-width:0;flex:1 1 auto;display:flex;flex-direction:column}
 .adm-bub .vb-list li .ax-tt b{font-size:13.5px;font-weight:600;line-height:1.3}
