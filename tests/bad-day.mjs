@@ -17,11 +17,12 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { openStudio, runStudio } from "./shell-door.mjs";
 import { windowWall } from "./window-wall.mjs";
-import { listProjects, newProject, addTag, addCard, openProject, saveCard, rootFor, publishProject } from "../src/studio.mjs";
+import { listProjects, newProject, addTag, addCard, openProject, saveCard, rootFor, publishProject, setPublishFolder } from "../src/studio.mjs";
 import { diskRefusal } from "../src/refusal.mjs";
 import { editionsIn, publishFull, ARCHIVE, NOTES_IN_ARCHIVE, PROJECT_FILE, CATALOG_IN_ARCHIVE } from "../src/publish.mjs";
 import { makeKeyFile } from "../src/sign.mjs";
 import { RING_FILE } from "../src/ring.mjs";
+import { teamsFile, chooseSealed } from "../src/team-store.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { pressWhen, settleOn } from "./press.mjs";
 
@@ -53,6 +54,7 @@ function freeDrive() {
   return "";
 }
 
+const TEAM = "t-0123456789abcdef";
 const DAMAGED = "{FILE} is damaged and cannot be read, so this catalog cannot open. Studio has"
   + " left the file as it is; every published rev is kept whole in {ARCHIVE}.";
 
@@ -160,16 +162,18 @@ async function nodeHalf() {
   fs.mkdirSync(root9, { recursive: true });
   const nine = (await makeProject(root9)).dir;
   const share = path.join(root9, "share");
-  const lic = { folder: share };
+  /* No caller names the folder a publish writes to: the project's record does (src/studio.mjs publishProject). */
+  fs.mkdirSync(share, { recursive: true });
+  setPublishFolder(nine, share);
   const edit = async (text) => {
     const o = await openProject(nine);
     await saveCard(nine, o.draft.cards[0].id, { body: { en: text } });
   };
-  const ecAt = (await publishProject(nine, lic)).ec, wasEc = sha(ecAt);
+  const ecAt = (await publishProject(nine)).ec, wasEc = sha(ecAt);
   await edit("a second revision");
   let cut = "";
   await withCut(async () => {
-    try { await publishProject(nine, lic); } catch (e) { cut = e.code || e.message; }
+    try { await publishProject(nine); } catch (e) { cut = e.code || e.message; }
   }, /\.ec(\.|$)/);
   check(cut === "EKILLED" && parses(ecAt) && sha(ecAt) === wasEc
         && fs.readdirSync(share).every(n => !/\.tmp$/.test(n)),
@@ -179,7 +183,7 @@ async function nodeHalf() {
   await edit("a third revision");
   cut = "";
   await withCut(async () => {
-    try { await publishProject(nine, lic); } catch (e) { cut = e.code || e.message; }
+    try { await publishProject(nine); } catch (e) { cut = e.code || e.message; }
   }, /catalog\.ec(\.|$)/);
   const inArchive = editionsIn(nine).slice(eds9)
     .map(e => path.join(nine, ARCHIVE, e, CATALOG_IN_ARCHIVE)).filter(p => fs.existsSync(p));
@@ -221,7 +225,7 @@ async function nodeHalf() {
     + " (share rev " + shared.rev + ", archive's newest " + (kept ? "rev " + kept.rev : "none")
     + ", " + staged.length + " staging folder(s) left)");
   let retry = "";
-  try { await publishProject(nine, lic); } catch (e) { retry = e.message; }
+  try { await publishProject(nine); } catch (e) { retry = e.message; }
   const out = readJson(ecAt), keptOut = newest();
   check(!retry && !!keptOut && keptOut.hash === out.hash && out.rev > shared.rev,
     "9g and the next publish goes through, the archive holding what the share was given (rev "
@@ -229,11 +233,11 @@ async function nodeHalf() {
   await edit("a fourth revision");
   cut = "";
   await withCut(async () => {
-    try { await publishProject(nine, lic); } catch (e) { cut = e.code || e.message; }
+    try { await publishProject(nine); } catch (e) { cut = e.code || e.message; }
   }, /project\.json(\.|$)/);
   const spent = readJson(ecAt).rev;
   await edit("a fifth revision");
-  try { await publishProject(nine, lic); } catch { /* counted below */ }
+  try { await publishProject(nine); } catch { /* counted below */ }
   const revs = archived().map(c => c.rev);
   check(cut === "EKILLED" && readJson(ecAt).rev === spent + 1 && new Set(revs).size === revs.length,
     "9h a publish cut off at the project's own record has still spent its rev: the next takes rev "
@@ -316,18 +320,30 @@ async function windowHalf() {
     const e = document.querySelector("#dlg [data-err]"); return e ? e.textContent : ""; });
   const boxes = () => page.evaluate(() =>
     Array.from(document.querySelectorAll("#main .dashed")).map(e => e.textContent).join(" | "));
+  /* A TEAM FOR THE PAGE, PLAIN FOR THE PUBLISH: the page opens the publish window only for a catalog its record puts on a team
+     (ui/app.js, the no-team step), so the record carries a team mark beside the folder, as tests/publish-press.mjs gives its page,
+     and the profile keeps that team as Plain (src/team-store.mjs chooseSealed, as tests/team-leave.mjs does), so the edition goes
+     out in the clear to the folder the record names. */
   const setFolder = (f) => {
-    const p = readJson(path.join(dir, PROJECT_FILE)); p.folder = f;
+    const p = readJson(path.join(dir, PROJECT_FILE)); p.folder = f; p.sealedTeam = TEAM;
     fs.writeFileSync(path.join(dir, PROJECT_FILE), JSON.stringify(p, null, 1));
+    chooseSealed(teamsFile(ud), TEAM, false, f);
   };
   /* The publish window's one note, its shown language's box: it reaches the desks and the archive alike. */
   const NOTE_BOX = "#dlg textarea[data-lead]:not([hidden])";
+  /* WHAT THE OPEN PROJECT HOLDS AS ITS FOLDER, read where the screen says it: the publish window's foot names the folder by its
+     last part (ui/app.js prFolderName). Settings named it as Writes to until a team became the only place a catalog publishes,
+     and names only the relay now. A folder planted on disk is the page's once this says it, so a publish is pressed only then. */
   const cover = async (notes, folder) => {
     await press('[data-act="publish"]', 900);
     if (folder) {
-      await settleOn(page, '!!document.querySelector("#dlg textarea[data-lead]:not([hidden])") || !!document.querySelector(\'#dlg [data-act="team-where"]\')', { bound: 30000 });
+      await settleOn(page, '!!document.querySelector("#dlg textarea[data-lead]:not([hidden])") || !!document.querySelector("#dlg [data-pr-noteam]")', { bound: 30000 });
       if (!(await page.$(NOTE_BOX)))
-        throw new Error("page did not hold folder " + folder + ": Publish asked where the team meets, so the open project has no place");
+        throw new Error("page did not hold folder " + folder + ": Publish asked for a team, so the open project has none");
+      const leaf = path.basename(folder);
+      await settleOn(page, '((document.querySelector("#dlg .pw-path .mono") || {}).textContent || "") === ' + JSON.stringify(leaf), { bound: 15000 });
+      const named = await page.evaluate(() => (document.querySelector("#dlg .pw-path .mono") || {}).textContent || "");
+      if (named !== leaf) throw new Error("page did not hold folder " + folder + ": the publish window names " + JSON.stringify(named));
     }
     await put(NOTE_BOX, notes);
   };
@@ -337,20 +353,6 @@ async function windowHalf() {
     await press('[data-act="to-projects"]', 700);
     await press('#rail [data-act="home"][data-v="library"]', 400);
     await settleOn(page, 'document.querySelectorAll("#main tr[data-dir]").length > 0', { bound: 30000 });
-  };
-  /* WHAT THE OPEN PROJECT HOLDS AS ITS FOLDER, read where the screen says it: Settings' Writes to (the row's Written to cell,
-     which moved to the Library with board 982 E). A folder planted on disk is only the page's once this
-     says it, so a publish is pressed only then. */
-  const folderHeld = async (folder) => {
-    await press('[data-act="section"][data-v="settings"]', 600);
-    await settleOn(page, "Array.from(document.querySelectorAll('#main .kv .mono')).some((e) => e.textContent === "
-      + JSON.stringify(folder) + ")", { bound: 15000 });
-    const held = await page.evaluate((f) => Array.from(document.querySelectorAll("#main .kv .mono"))
-      .some((e) => e.textContent === f), folder);
-    if (!held) throw new Error("page did not hold folder " + folder + ": Settings' Writes to does not name it");
-    /* Back to the cards, where an open lands and where section 4 picks its rows. */
-    await press('[data-act="section"][data-v="cards"]', 600);
-    await settleOn(page, '(window.STUDIO_READY || {}).screen === "cards"', { bound: 30000 });
   };
   /* Opens the very row a check read, by its data-dir, not the first row of the list. */
   const openRow = async (d) => {
@@ -383,14 +385,16 @@ async function windowHalf() {
     /* ---- 3. PUBLISH WITH NO FOLDER CHOSEN (findings 14 and 18) ---------------------------- */
     const edsBefore = editionsIn(dir).length;
     await press('[data-act="publish"]', 900);
-    await settleOn(page, '!document.querySelector("#scrim").hidden && !!document.querySelector(\'#dlg [data-act="team-where"]\')', { bound: 30000 });
-    const noFolderOffer = await page.evaluate(() => !document.querySelector('#dlg [data-act="team-where"][data-v="folder"]'));
-    const chooseBtn = await page.evaluate(() => (document.querySelector('#dlg [data-act="do-team-seal"]') || {}).textContent || "");
+    await settleOn(page, '!document.querySelector("#scrim").hidden && !!document.querySelector("#dlg [data-pr-noteam]")', { bound: 30000 });
+    const noFolderOffer = await page.evaluate(() =>
+      !document.querySelector('#dlg [data-act="team-where"], #dlg [data-act="change-folder"], #dlg [data-act="settings-folder"]'));
+    const chooseBtn = await page.evaluate(() => (document.querySelector('#dlg [data-act="pr-team-new"]') || {}).textContent || "");
     check(noFolderOffer && chooseBtn.trim() !== "" && !(await page.$(NOTE_BOX))
           && editionsIn(dir).length === edsBefore
           && readJson(path.join(dir, PROJECT_FILE)).folder == null,
-      "3a Publish with no place chosen offers the relay and no shared folder (was: the folder's own choose button, until 2026-11-20), writes no edition, records no"
-      + " folder, and asks for no notes yet: " + JSON.stringify(chooseBtn));
+      "3a Publish with no place chosen opens the step that puts the catalog on a team, offering Make a team and no shared folder"
+      + " (was: the place choice offering the relay, and before it the folder's own choose button, until 2026-11-20), writes no"
+      + " edition, records no folder, and asks for no notes yet: " + JSON.stringify(chooseBtn));
     await press('[data-act="cover-close"]', 500);
 
     /* ---- 3. A SHARE THAT IS NOT CONNECTED (findings 13 and 18) ----------------------------- */
@@ -399,7 +403,6 @@ async function windowHalf() {
     setFolder(away);
     await toLibrary();
     await openRow(dir);
-    await folderHeld(away);
     await cover("notes for a share that is away", away);
     await press('[data-act="do-publish"]', 2500);
     await settleOn(page, '((document.querySelector("#dlg .pw-refuse") || {}).textContent || "").trim() !== ""', { bound: 30000 });
@@ -422,7 +425,6 @@ async function windowHalf() {
     setFolder(share);
     await toLibrary();
     await openRow(dir);
-    await folderHeld(share);
     await cover("notes that reach the archive", share);
     await press('[data-act="do-publish"]', 2500);
     await settleOn(page, '((document.querySelector("#dlg .pw-refuse") || {}).textContent || "").trim() !== ""', { bound: 30000 });
@@ -443,32 +445,34 @@ async function windowHalf() {
 
     /* ---- 4. A CARD SAVE THE DISK REFUSES (finding 13) ---------------------------------------- */
     const ids = readJson(draftAt).cards.map(c => c.id);
+    /* A card opens in its own window over the table (board 1018, H), and a window stays up beside the next, so a field is
+       read in the window of the card it belongs to, and its language is the window's own tab. */
+    const bodyOf = (cid, l) => '.edw[data-card="' + cid + '"] textarea[data-f="body"][data-l="' + l + '"]';
     await press('tr[data-act="pick"][data-id="' + ids[0] + '"]', 700);
     readOnly(draftAt, true);
-    await append('textarea[data-f="body"][data-l="en"]', " ALPHA");
+    await append(bodyOf(ids[0], "en"), " ALPHA");
     await settleOn(page, '((document.querySelector("#main .dashed") || {}).textContent || "").trim() !== ""', { bound: 30000 });
     const refused = await boxes();
-    const kept = await value('textarea[data-f="body"][data-l="en"]');
+    const kept = await value(bodyOf(ids[0], "en"));
     check(refused.indexOf("Could not write to") === 0 && refused.indexOf(draftAt) > 0
           && /ALPHA$/.test(kept || ""),
       "4a a card save into a read-only draft says so, naming the draft, and the edit stays on the"
       + " screen: " + JSON.stringify(refused));
     readOnly(draftAt, false);
     await press('tr[data-act="pick"][data-id="' + ids[1] + '"]', 700);
-    await append('textarea[data-f="body"][data-l="en"]', " BETA");
+    await append(bodyOf(ids[1], "en"), " BETA");
     await sleep(2000);
     const d = readJson(draftAt);
     const body = (cid) => (d.cards.find(c => c.id === cid).body || {}).en || "";
-    check(/ALPHA$/.test(body(ids[0])) && /BETA$/.test(body(ids[1])) && !(await boxes()),
+    const boxes4b = await boxes();
+    check(/ALPHA$/.test(body(ids[0])) && /BETA$/.test(body(ids[1])) && !boxes4b,
       "4b once the draft is writable the next edit saves the refused one with it, and the"
-      + " sentence goes");
+      + " sentence goes: " + JSON.stringify([body(ids[0]).slice(-12), body(ids[1]).slice(-12), boxes4b.slice(0, 120)]));
 
     /* ---- 6. THE CARDS LEDE WITH A LANGUAGE AWAITING (finding 37) ----------------------------- */
-    await press('[data-act="lang"][data-v="pl"]', 700);
-    await page.evaluate(() => {
-      const t = document.querySelector('textarea[data-f="body"][data-l="pl"]');
-      t.value = ""; t.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    await press('.edw[data-card="' + ids[1] + '"] [data-act="ce-tab"][data-v="pl"]', 700);
+    await settleOn(page, '!!document.querySelector(' + JSON.stringify(bodyOf(ids[1], "pl")) + ')', { bound: 30000 });
+    await put(bodyOf(ids[1], "pl"), "");
     await sleep(1500);
     const lede = await page.evaluate(() =>
       (document.querySelector("#main .pad>.lede") || {}).textContent || "");
@@ -629,7 +633,7 @@ async function windowHalf() {
     await press('[data-act="lang"][data-v="en"]', 700);
     await press('tr[data-act="pick"][data-id="' + ids[2] + '"]', 700);
     readOnly(draftAt, true);
-    await append('textarea[data-f="body"][data-l="en"]', " DELTA");
+    await append(bodyOf(ids[2], "en"), " DELTA");
     await pressWhen(page, '[data-act="win-close"]', { who: "tests/bad-day.mjs" });
     await settleOn(page, heldSaid, { bound: 15000 }).catch(() => null);
     await sleep(600);
@@ -638,7 +642,7 @@ async function windowHalf() {
     check(studio.child.exitCode === null && held.indexOf("Could not write to") === 0,
       "4d a close while the disk refuses the edit is held, with the sentence on screen");
     readOnly(draftAt, false);
-    await append('textarea[data-f="body"][data-l="en"]', " GAMMA");
+    await append(bodyOf(ids[2], "en"), " GAMMA");
     await page.evaluate(() => document.querySelector('[data-act="win-close"]').click()).catch(() => {});
     let gone = false;
     for (let i = 0; i < 40 && !gone; i++) { await sleep(250); gone = studio.child.exitCode !== null; }

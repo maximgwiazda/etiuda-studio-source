@@ -47,6 +47,7 @@ import { json, PROJECT_FILE, DRAFT_FILE, ARCHIVE, CATALOG_IN_ARCHIVE,
          RELEASE_IN_ARCHIVE, NOTES_IN_ARCHIVE, REPORT_IN_ARCHIVE } from "../src/publish.mjs";
 import { createTestLicence, localDay, LICENCE_KIND } from "../src/licence.mjs";
 import { makeKeyFile } from "../src/sign.mjs";
+import { teamsFile, chooseSealed } from "../src/team-store.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { pressWhen, settleOn } from "./press.mjs";
 
@@ -92,6 +93,20 @@ async function plant(root, folder, csv, id, name, hurt, drop) {
   return { dir, catalog: made.catalog };
 }
 
+/* A TEAM FOR THE PAGE, PLAIN FOR THE PUBLISH. The page opens the publish window only for a catalog its record puts on a team
+   (ui/app.js, the no-team step), so the window's copies carry a team mark, as tests/publish-press.mjs gives its page. The window's
+   profile keeps that team as Plain (src/team-store.mjs chooseSealed), as tests/team-leave.mjs does, so the edition goes out in the
+   clear, which is what the command line writes and what 3c compares; a Plain publish leaves the mark off the record after it. */
+const TEAM = "t-0123456789abcdef";
+function onTeam(dir, userData) {
+  const at = path.join(dir, PROJECT_FILE);
+  const p = JSON.parse(fs.readFileSync(at, "utf8"));
+  fs.writeFileSync(at, json(Object.assign(p, { sealedTeam: TEAM })), "utf8");
+  if (!userData) return;
+  fs.mkdirSync(userData, { recursive: true });
+  chooseSealed(teamsFile(userData), TEAM, false, p.folder);
+}
+
 
 async function main(argv) {
   windowWall("tests/publish-screen.mjs"); /* the wall first: before any scratch, plant or licence */
@@ -129,6 +144,7 @@ async function main(argv) {
      STUDIO_KEY_PASSPHRASE; Ed25519 is deterministic, so section 3 compares the same signed bytes. */
   const KEY_AT = path.join(SCRATCH, "twin-key.json"), KEY_WORDS = "Ondrave plasule zubynt for both doors";
   fs.writeFileSync(KEY_AT, JSON.stringify(await makeKeyFile({ passphrase: KEY_WORDS }), null, 1) + "\n");
+  for (const d of [a.dir, broken.dir, waiting.dir]) onTeam(d, path.join(SCRATCH, "ud"));
   const studio = await openStudio("tests/publish-screen.mjs", { words: true,
     projects, userDataDir: path.join(SCRATCH, "ud"), env: { STUDIO_SIGNING_KEY: KEY_AT, STUDIO_KEY_PASSPHRASE: KEY_WORDS },
   });
@@ -212,8 +228,9 @@ async function main(argv) {
     /* THE FILE IS NAMED BY THE SLUG OF THE FOLDER'S NAME (the record's own `name` is an older key nothing reads), fixed at the first publish (board 18), and not by the catalog id. */
     const ecA = path.join(a.dir, "twin.ec");
     check(fs.existsSync(ecA), "1c the screen wrote the catalog into the folder chosen for it, the project's own");
-    const after = await page.evaluate(() => (document.querySelector('[data-act="publish"]')
-      || {}).textContent || "");
+    /* Publish is a disc in the corner whose words are its label, not its text (board 938, U1). */
+    const after = await page.evaluate(() => { const b = document.querySelector('[data-act="publish"]');
+      return b ? b.getAttribute("aria-label") || b.textContent || "" : ""; });
     check(/rev 2/.test(after), "1d and the screen now offers the next revision: "
       + JSON.stringify(after));
 
@@ -396,6 +413,8 @@ async function main(argv) {
     issued: "2024-06-01", updatesUntil: "2025-06-01" }, pair.privateKey, "vendor-root-test");
   fs.writeFileSync(licAt, "window.E_LICENSE = " + JSON.stringify(lapsed) + ";" + String.fromCharCode(10), "utf8");
   const edsBefore = fs.readdirSync(path.join(a.dir, ARCHIVE)).length;
+  /* The Plain publish of section 1 left the mark off the record, so it is put back for the publish window to open. */
+  onTeam(a.dir);
   const coverRead = async (page, press) => {
     await page.setViewport({ width: 1280, height: 860, deviceScaleFactor: 1 });
     const who = "tests/publish-screen.mjs 5";
@@ -490,15 +509,21 @@ async function main(argv) {
     + " (was, since S-1b: the door said only that the licence file could not be used): "
     + JSON.stringify([nokey.door.slice(0, 240), nokey.opens]));
 
-  /* ---- 6. the folder changed on the cover (bug hunt 3, item 14) -----------------------------
-     A folder changed on the Publish cover and then cancelled was forgotten by the project's
-     Settings, and a change the disk refused said nothing. STUDIO_TEST_FOLDER answers the pick. */
+  /* ---- 6. the folder on the cover (bug hunt 3, item 14) -------------------------------------
+     A folder changed on the Publish cover and then cancelled was forgotten by the project's Settings, and a change the disk
+     refused said nothing. RE-AIMED: the cover's Change folder and Settings' folder row are retired, as a team is the only place a
+     catalog publishes, so 6a holds that neither the cover nor Settings offers a folder to change and the record keeps its folder,
+     and 6b that Settings says no plain folder as where the catalog writes to. STUDIO_TEST_FOLDER still answers a pick, so a press
+     that reached the picker would move the record and turn 6a red. */
   const elsewhere = path.join(SCRATCH, "elsewhere");
   fs.mkdirSync(elsewhere, { recursive: true });
+  onTeam(waiting.dir);
   const folderWin = await openStudio("tests/publish-screen.mjs folder", { projects,
     userDataDir: path.join(SCRATCH, "ud-folder"), env: { STUDIO_TEST_FOLDER: elsewhere } });
   const projAt = path.join(waiting.dir, PROJECT_FILE);
-  let moved = null, refusedMove = null;
+  const folderWas = JSON.parse(fs.readFileSync(projAt, "utf8")).folder;
+  const FOLDER_PRESSES = '[data-act="change-folder"], [data-act="settings-folder"], [data-act="team-where"]';
+  let onCover = null, inSettings = null;
   try {
     const page = folderWin.page;
     const click = async (sel, ms) => {
@@ -508,27 +533,28 @@ async function main(argv) {
     await click('#rail [data-act="home"][data-v="library"]', 400);
     await click('[data-act="open"][data-dir="' + waiting.dir.replace(/\\/g, "\\\\") + '"]', 900);
     await click('[data-act="publish"]', 900);
-    await click('[data-act="change-folder"]', 700);
+    await settleOn(page, `(window.STUDIO_READY || {}).cover === "publish" && !!document.querySelector("#dlg h2")`, { bound: 30000 });
+    onCover = await page.evaluate((sel) => ({ up: !!document.querySelector("#dlg h2"),
+      presses: document.querySelectorAll("#dlg :is(" + sel + ")").length }), FOLDER_PRESSES);
     await click('[data-act="cover-close"]', 400);
     await pressWhen(page, '[data-act="section"][data-v="settings"]', { who: "tests/publish-screen.mjs 6" });
-    await settleOn(page, `Array.from(document.querySelectorAll("#main .mono")).some((e) => e.textContent === ${JSON.stringify(elsewhere)})`, { bound: 30000 });
-    moved = await page.evaluate(() => Array.from(document.querySelectorAll("#main .mono"))
-      .map((e) => e.textContent));
-    try {
-      fs.chmodSync(projAt, 0o444);
-      await click('[data-act="publish"]', 900);
-      await pressWhen(page, '[data-act="change-folder"]', { who: "tests/publish-screen.mjs 6" });
-      await settleOn(page, '((document.querySelector("#dlg [data-err]") || {}).textContent || "").trim() !== ""', { bound: 30000 });
-      refusedMove = await page.evaluate(() =>
-        (document.querySelector("#dlg [data-err]") || {}).textContent || "");
-    } finally { fs.chmodSync(projAt, 0o666); }
-  } finally { fs.chmodSync(projAt, 0o666); await folderWin.shut(); }
-  check(moved.indexOf(elsewhere) >= 0
-        && JSON.parse(fs.readFileSync(projAt, "utf8")).folder === elsewhere,
-    "6a a folder changed on the cover and then cancelled is the folder Settings shows, as it is"
-    + " the one on disk: " + JSON.stringify(moved));
-  check(refusedMove !== "",
-    "6b a change the disk refuses is said on the cover: " + JSON.stringify(refusedMove));
+    await settleOn(page, 'document.querySelectorAll("#main .kv").length > 0', { bound: 30000 });
+    inSettings = await page.evaluate((sel) => ({
+      presses: document.querySelectorAll("#main :is(" + sel + ")").length,
+      rows: Array.from(document.querySelectorAll("#main .kv")).map((r) => [(r.querySelector(".k") || {}).textContent || "", r.textContent]),
+    }), FOLDER_PRESSES);
+  } finally { await folderWin.shut(); }
+  check(onCover.up && onCover.presses === 0 && inSettings.presses === 0
+        && JSON.parse(fs.readFileSync(projAt, "utf8")).folder === folderWas,
+    "6a neither the publish cover nor Settings offers a folder to change, and the record keeps the folder it had (was: a folder"
+    + " changed on the cover and then cancelled is the folder Settings shows, as it is the one on disk): "
+    + JSON.stringify([onCover, inSettings.presses]));
+  /* The Catalog folder row names where the catalog itself is kept, which here is the folder its record names too. */
+  const placeRows = inSettings.rows.filter(([k]) => k !== "Catalog folder");
+  check(inSettings.rows.some(([k]) => k === "Catalog folder") && placeRows.length > 0
+        && placeRows.every(([, t]) => t.indexOf(folderWas) < 0 && t.indexOf(elsewhere) < 0),
+    "6b Settings names no plain folder as where the catalog writes to, beside the row that says where it is kept (was: a change"
+    + " the disk refuses is said on the cover): " + JSON.stringify(inSettings.rows.map(([k]) => k)));
 
   if (!keep) dropScratch(SCRATCH, "publish-screen");
   process.stdout.write("publish-screen  " + asserted + " assertion(s), " + failed + " failure(s)\n");

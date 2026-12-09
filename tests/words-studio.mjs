@@ -132,6 +132,8 @@ function check(cond, line) {
       teams: [{ id: "t-1", name: "Night shift", teammates: [] }, { id: "t-2", name: "Day shift", teammates: [] }] })],
     ["remove a team member", "teamCoverHtml", "do-member-remove", () => ({ teamWant: "remove", memberGoing: "m-1", desks: { team: { roster: [{ id: "m-1", name: "Ola" }] } } })],
     ["hand the team over", "teamCoverHtml", "do-team-handover", () => ({ teamWant: "handover", desks: { relay: true } })],
+    ["encrypt what desks export", "teamCoverHtml", "do-team-exports", () => ({ teamWant: "exports-sealed", desks: {} })],
+    ["let desks export unencrypted", "teamCoverHtml", "do-team-exports", () => ({ teamWant: "exports-plain", desks: {} })],
     ["end a team", "teamCoverHtml", "do-team-end", () => ({ teamWant: "end", teamEnding: "t-1", teams: [{ id: "t-1", name: "Night shift" }] })],
     ["end a team with no name to hand", "teamCoverHtml", "do-team-end", () => ({ teamWant: "end", teamEnding: "t-9", teams: [] })],
     ["archive a proposal", "stkAboveHtml", "stk-above-yes", () => ({}), [{ aboveEngine: false }]],
@@ -170,7 +172,8 @@ function check(cond, line) {
   }
   const asked = sourced.filter((a) => NOT_ASKED.indexOf(a) < 0).sort().join(" ");
   const listed = [...new Set(BUBBLES.map((b) => b[2]))].sort().join(" ");
-  check(BUBBLES.length === 14 && asked === listed,
+  /* 18 less the invitation's cancel, which went with the hand-carried link, and the second press for older desks, now a line beside Publish. */
+  check(BUBBLES.length === 16 && asked === listed,
     "wd6b the page's sources hold a Confirm for exactly the entries' acts, " + BUBBLES.length + " bubbles: " + JSON.stringify({ asked, listed }));
 }
 

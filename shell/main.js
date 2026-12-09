@@ -85,7 +85,6 @@ const { watchPage } = require("../engine/pinned/shell/page-watch.cjs");
 const { wordsFor, LOOK: RECOVERY_LOOK } = require(path.join(ROOT, "src", "recovery.cjs"));
 const { editWordsFor, editMenuFor } = require(path.join(ROOT, "src", "edit-menu.cjs"));
 const { chooser, folderAt } = require(path.join(ROOT, "src", "chosen.cjs"));
-const CatalogTravel = require(path.join(ROOT, "src", "catalog-travel.cjs"));
 const { windowsProxySwitches: readPinnedProxySwitches } = require("../engine/pinned/shell/win-proxy.cjs");
 const { startupProxySwitches } = require(path.join(ROOT, "src", "win-proxy-plant.cjs"));
 const {
@@ -299,21 +298,7 @@ function placedDrop(gone) {
 }
 /** What a listing is given beside the folder: where the user data is and the catalogs pointed at. */
 function listOpts() {
-  return { userData: app.getPath("userData"), placed: placedDirs(), account: catalogMark() };
-}
-/* THE ACCOUNT A CATALOG IS LISTED FOR (src/catalog-travel.cjs accountMark): the mark of the account signed in here, from the hash the
-   sign-in keeps for it, "" where nobody is. A catalog directly under the catalogs folder marked to another account is neither listed
-   nor reached by any verb (projectDir), and stays as it is; one marked to none is listed, and takes the mark of the first account that
-   opens it (studio:open). A catalog pointed at outside the catalogs folder is the lead's own folder, often shared, and is never marked. */
-function catalogMark() {
-  const st = readServiceState();
-  return (st.by === "signin" || st.by === "admin") && /^[0-9a-f]{32}$/.test(String(st.signinPerson || "")) ? CatalogTravel.accountMark(st.signinPerson) : "";
-}
-function catalogTheirs(home) {
-  let p = null;
-  try { p = JSON.parse(fs.readFileSync(path.join(home, "project.json"), "utf8")); } catch { return false; }
-  const a = p && typeof p.account === "string" ? p.account : "";
-  return !!a && a !== catalogMark();
+  return { userData: app.getPath("userData"), placed: placedDirs() };
 }
 
 /* ONE STUDIO HOLDS THE PROJECTS FOLDER AT A TIME (src/root-hold.cjs: two Studios working in
@@ -415,12 +400,6 @@ async function askPage(win, what, ms, arg) {
   finally { clearTimeout(timer); }
 }
 const HIDE_WAIT_MS = 15000;
-/* The page's waiting edits saved (window.STUDIO_HOLD.flush, the close's own sendAll), at most HIDE_WAIT_MS; no window, nothing to wait for. */
-async function pageFlushed() {
-  const w = theWindow;
-  if (!w || (typeof w.isDestroyed === "function" && w.isDestroyed())) return;
-  try { await askPage(w, "flush", HIDE_WAIT_MS); } catch { /* the page is gone */ }
-}
 function goAway(win) {
   win.etiudaGoing = true;
   (async () => {
@@ -515,7 +494,6 @@ function projectDir(dir) {
     const real = realOf(home);
     if (!pathsSame(path.dirname(real), realOf(root))) throw outsideCatalog();
   }
-  if (st && catalogTheirs(home)) throw outsideCatalog(); /* plant:ct-theirs-refused */
   return home;
 }
 /* A TEAM WITH NO CATALOG IS NAMED BY ITS OWN ID, where a catalog is named by its folder (the ruling: an invitation belongs
@@ -2521,9 +2499,7 @@ answer("studio:open", async (e, dir) => guard(async () => {
   const home = projectDir(dir); /* plant:txic-open */
   await bringBack(home);
   await followedNow();
-  /* The first open of a catalog marked to no account marks it to the one signed in (catalogMark), in the open's own write. */
-  const mark = pathsSame(path.dirname(home), path.resolve(projectsRoot())) ? catalogMark() : ""; /* plant:ct-mark-open */
-  return thread.call("openProject", home, withHere({ noStamp: awayNow() && RootHold.needed(path.resolve(projectsRoot())), account: mark })); /* plant:hold-nostamp-shell */
+  return thread.call("openProject", home, withHere({ noStamp: awayNow() && RootHold.needed(path.resolve(projectsRoot())) })); /* plant:hold-nostamp-shell */
 }));
 
 /* THE DECLARED SET TRAVELS WITH THE NAME (board 579): a project is born in the languages the
@@ -2544,10 +2520,7 @@ answer("studio:new", async (e, name, langs, opts) => guard(async () => {
 answer("studio:discard-untouched", async (e, dir) => guard(async () => {
   const home = projectPlace(dir);
   if (!home) return { removed: false };
-  const id = leadStoreMade ? leadStoreMade.catalogCounted(home) : "";
-  const r = await thread.call("discardUntouched", home);
-  if (r && r.removed && id && leadStoreMade) leadStoreMade.catalogRemoved(id);
-  return r;
+  return thread.call("discardUntouched", home);
 }));
 
 /* Draft and Checks for one Library row, after the table is on screen, and the same read for the Overview's cards. Only a catalog
@@ -5591,8 +5564,7 @@ const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signi
    blocked for this account; no signing key here; a sign-in with no store, such as an administrator's), the sign-out keeps everything
    here, as a sign-out always did, and says nothing. A managed computer signs out as any other: the shared-computer policy is the
    desk's. `how`: "state" answers what a sign-out would meet ({owed, reach, keeps}) and signs nobody out; "lose" signs out off line
-   whatever has not arrived; anything else is the one Sign out. Sign out removes nothing from the catalogs folder and writes nothing
-   there: each catalog stays as it is, listed again when its account signs in here (catalogMark). */
+   whatever has not arrived; anything else is the one Sign out. Until projects travel (piece B2) the catalogs and drafts made here stay. */
 answer("studio:licence-signout", async (e, how) => guard(async () => {
   const want = how === "state" || how === "lose" ? how : "out";
   const now = await signOutState();
@@ -5614,22 +5586,14 @@ const settleWithin = (p, ms) => new Promise((resolve) => {
   if (t.unref) t.unref();
   Promise.resolve(p).then(() => { clearTimeout(t); resolve(); }, () => { clearTimeout(t); resolve(); });
 });
-/* While a sign-out looks or waits, the catalogs' merge uploads and writes nothing into the catalogs folder (leadStoreCatalogs mayLand). */
-let signOutLooking = 0;
 async function signOutState() {
-  signOutLooking++;
-  try { return await signOutLook(); } finally { signOutLooking--; }
-}
-async function signOutLook() {
   const keep = { owed: 0, reach: "", keeps: true };
-  if (readServiceState().by !== "signin" || leadStorePolicy().on !== true) return keep; /* plant:so-policy-keeps */
+  if (readServiceState().by !== "signin" || leadStorePolicy().on !== true) return keep;
   let rows = null;
   try { rows = await leadStoreRows(); } catch { rows = null; }
   if (!rows) return keep; /* plant:so-nokey-keeps */
   const ls = leadStoreOf();
   await settleWithin(leadStoreLook(false), SIGNOUT_LOOK_MS);
-  /* Every edit the page holds is saved first, so the count below reads the catalogs as the person left them. */
-  await pageFlushed();
   const ch = ls.channel();
   if (ch) { ch.kick(); await settleWithin(ch.idle(), SIGNOUT_LOOK_MS); await settleWithin(ls.tend(), SIGNOUT_LOOK_MS); }
   const out = { owed: 0, reach: "", keeps: false };
@@ -5704,9 +5668,8 @@ function clearAtNextStart() {
 /* What clearing removes: what Studio made here for the person who signed out. Their signing key and every key set aside beside it, the
    relay grant, the teams and their keys, the relay mirrors and the statistics the desks sent into them, the member key, the person's
    store (its state, this computer's key at it and its mirror), the books of people and seats, the addresses typed, what desks
-   landed, and the person's rows in studio.json. Kept: the catalogs folder, untouched, Studio's own settings, the AI service, and the
-   record of the accounts whose catalogs this computer held (src/lead-store.cjs SEEN_NAME). Every path is inside Studio's data
-   folder; a name outside it is left. */
+   landed, and the person's rows in studio.json. Kept: the catalogs and their drafts (they travel with piece B2), Studio's own
+   settings, and the AI service. Every path is inside Studio's data folder; a name outside it is left. */
 const CLEAR_NAMES = ["relay-grant.json", "teams.json", "team-revs.json", "member-key.json", "relay", "folder-mirror", "desk-seats.json",
   "team-people.json", "typed-addresses.json", "catalog-landed.json", "account-picture.json", "handup-kept", "moves.json"]; /* plant:mv-clear */
 const CLEAR_STORE_FIELDS = ["keyMade", "oldSigningKeys", "handover", "handoverEnded", "handoverDone", "freshBox", "keyBackup"];
@@ -5796,7 +5759,7 @@ async function doorsClosedAtSignOut() {
    the folder is refused, or a step of it is blocked, Studio stays signed in and keeps everything on this computer alone (the Account
    line, leadStoreShown). */
 const leadStoreLib = require(path.join(ROOT, "src", "lead-store.cjs"));
-let leadStoreMade = null, leadStoreAccess = null, leadStoreBeat = null;
+let leadStoreMade = null, leadStoreAccess = null;
 const LEAD_STORE_NOTICE_MS = 14 * 24 * 60 * 60 * 1000;
 function leadStoreOf() {
   if (leadStoreMade) return leadStoreMade;
@@ -5810,56 +5773,8 @@ function leadStoreOf() {
     provider: () => { const st = readServiceState(); return st.by === "signin" && (st.provider === "microsoft" || st.provider === "google") ? st.provider : ""; },
     token: leadStoreToken, grant: leadStoreGrant, here: leadStoreHere, rows: leadStoreRows, adopt: leadStoreAdopt,
     host: () => os.hostname(), say: (line) => process.stderr.write("studio  the person's store: " + line + "\n"), policy: leadStorePolicy,
-    catalogs: leadStoreCatalogs(E),
   });
-  /* A catalog changed here reaches the account without waiting for the store's next cycle: the store is tended every so often while it
-     runs, until quit (endRelay clears it). */
-  if (!relayClosed && !leadStoreBeat) {
-    leadStoreBeat = setInterval(() => { if (leadStoreMade && leadStoreMade.running()) leadStoreMade.tend().catch(() => {}); }, LEAD_STORE_TEND_MS);
-    if (leadStoreBeat.unref) leadStoreBeat.unref();
-  }
   return leadStoreMade;
-}
-/* THE CATALOGS IN THE PERSON'S STORE (src/catalog-travel.cjs): this Studio's catalogs folder and the catalogs pointed at outside it; a
-   catalog lands in the catalogs folder only while this Studio may write there on its own (holdBlocks) and no sign-out looks or waits,
-   and one removed on another computer goes to the recycle bin, as Remove sends it. Only the signed-in account's catalogs travel. */
-const LEAD_STORE_TEND_MS = 20000;
-/* Whether a catalog removed on another computer may go to the recycle bin here: only where Remove would take it, with no team's folder
-   inside it, by a team's file at any depth (CatalogTravel.holdsTeam) or by any catalog's own team folder (teamInside). */
-async function catalogTrashable(dir) {
-  if (CatalogTravel.holdsTeam(dir)) return false;
-  return !(await teamInside(path.resolve(dir))); /* plant:ct-trash-team */
-}
-function leadStoreCatalogs(E) {
-  let sampleId = "";
-  try { sampleId = String(JSON.parse(fs.readFileSync(E.sampleCatalog(), "utf8")).id || ""); } catch { sampleId = ""; }
-  let older = null, stem = null;
-  return {
-    roots: () => ({ root: projectsRoot(), placed: placedDirs() }),
-    older: (a, b) => (older || (older = E.editionRules().catalogEditionOlder))(a, b),
-    stem: (name) => (stem || (stem = E.fileStem()))(name),
-    sampleId,
-    write: (at, text, was) => writeWhole(at, text, Buffer.isBuffer(was) ? { was } : undefined),
-    /* A catalog removed on another computer goes to the recycle bin here, unless a team's folder is kept inside it (catalogTrashable):
-       it stays, and the removal is asked again at each merge. */
-    trash: async (dir) => {
-      /* Confined as Remove confines the page's path: an existing folder directly under the catalogs folder, never a link. */
-      const gone = folderAt(projectPlace(dir));
-      if (!gone || !(await catalogTrashable(gone))) return false;
-      let linked = true;
-      try { linked = fs.lstatSync(gone).isSymbolicLink(); } catch { linked = true; }
-      if (linked) return false;
-      try { await shell.trashItem(gone); } catch { return false; }
-      if (fs.existsSync(gone)) return false;
-      placedDrop((d) => pathsSame(d, gone));
-      return true;
-    },
-    mayLand: () => !signOutLooking && !signOutWait && !holdBlocks(projectsRoot()), /* plant:so-writes-none */
-    account: catalogMark,
-    /* A review's decision or a publish writes the draft and project.json on the worker thread without a guard of its own. A thread
-       stood in without busy makes nothing busy. */
-    busy: (dir) => typeof thread.busy === "function" && thread.busy(dir) === true,
-  };
 }
 /* Whether the person's store may be on here, as the desk reads it (store.cjs storePolicy): on a managed computer only where PersonalStore
    turns it on ("on", or "company" for the company's store), off wherever it says "off", and on everywhere else. Studio has no switch. */
@@ -5996,10 +5911,7 @@ async function leadStoreShown() {
      store's roster, this one included. */
   const others = leadStoreMade.running() ? leadStoreMade.others() : [];
   const all = leadStoreMade.running() && leadStoreMade.keys() ? (leadStoreMade.keys().devices || []).length : 0;
-  /* The catalogs too large to travel, by name (src/catalog-travel.cjs bigNames). */
-  let big = [];
-  try { big = leadStoreMade.catalogsBig(); } catch { big = []; }
-  return { line, notice: n ? { host: n.host, at: n.at } : null, held, stays, big, computers: all, others: others.map((x) => ({ kind: x.kind, host: x.host, seen: x.seen })) };
+  return { line, notice: n ? { host: n.host, at: n.at } : null, held, stays, computers: all, others: others.map((x) => ({ kind: x.kind, host: x.host, seen: x.seen })) };
 }
 /* NOT NOW on the door: it closes for good on this computer, kept in the store; the rail's Sign in opens it again. */
 answer("studio:signin-door", async () => guard(async () => {
@@ -8221,14 +8133,10 @@ answer("studio:project-remove", async (e, dir) => guard(async () => {
   const team = await teamInside(gone);
   if (team) return pathsSame(team.dir, gone) ? projectStays(PROJECT_HOLDS_TEAM, gone) /* plant:txpr-pr10 */
     : projectStays(PROJECT_HOLDS_OTHERS, gone, { OTHER: team.name });
-  /* Only the folder the catalog travels as is its removal: not a second folder of one id, nor another account's catalog. */
-  const id = leadStoreMade ? leadStoreMade.catalogCounted(gone) : ""; /* plant:ct-removed-counted */
   try { await shell.trashItem(gone); } /* plant:txpr-pr9 */
   catch { return projectStays(PROJECT_STAYED, gone); } /* plant:txpr-pr11 */
   if (fs.existsSync(gone)) return projectStays(PROJECT_STAYED, gone);
   placedDrop((d) => pathsSame(d, gone)); /* plant:point-drop-removed */
-  /* Removed with Remove: the removal travels to the person's other computers (THE CATALOGS IN THE PERSON'S STORE). */
-  if (id && leadStoreMade) leadStoreMade.catalogRemoved(id);
   return { removed: true, dir: gone };
 }));
 
@@ -9256,8 +9164,6 @@ function endRelay() {
   clearArmed(licenceTick, clearInterval); licenceTick = null;
   clearArmed(noteFirst, clearTimeout); noteFirst = null;
   clearArmed(noteTick, clearInterval); noteTick = null;
-  clearArmed(leadStoreBeat, clearInterval); leadStoreBeat = null; /* plant:ls-beat-quit */
-  if (signOutWait) { clearArmed(signOutWait.timer, clearInterval); signOutWait = null; }
   relayEnding = (async () => {
     try { await followStop(); } catch { /* the followed team's run is already down */ }
     try { if (watchRun) await watchRun; } catch { /* the watch already said why */ }
@@ -9285,7 +9191,7 @@ app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) creat
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     /* The person's store, for tests/lead-store.mjs. */
-    leadStoreLook, leadStoreShown, leadStoreOf, signOutState, performPendingClear, catalogTrashable,
+    leadStoreLook, leadStoreShown, leadStoreOf, signOutState, performPendingClear,
     /* Whether the key here has signed, as the store's adoption reads it, for tests/key-keep.mjs. */
     leadStoreHere, keySecret, leadStoreRows, leadStoreAdopt,
     RESET_KEEP_NAMES,

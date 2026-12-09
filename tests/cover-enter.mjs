@@ -218,7 +218,7 @@ function control(box, tag) {
   };
   return c;
 }
-["do-key-restore", "do-team-new", "cover-close", "pr-lead",
+["do-key-restore", "do-team-new", "do-team-exports", "cover-close", "pr-lead",
   "do-member-remove", "do-team-handover", "vr-discard-go"].forEach(watch);
 
 P.S.plan = { dir: "p", next: 2, lint: { errors: 0, warnings: 1, rows: [] }, langs: ["en"] };
@@ -328,7 +328,7 @@ check(pressed.join() === "cover-close" && escErrs.length === 0,
    Start a team on the Etiuda relay: a team made for the first time, with no field unless
    the trial is offered, and Enter starts it (ce20). Every other cover with no field is a confirmation, and an Enter
    still held from the last field must not press it: Remove, Cancel an opened invitation, Hand over, Move the team,
-   Discard, and the team's Seal, Start the new team and automatic joining (ce21). Enter in Add a
+   Discard, and the team's Seal, Start the new team, automatic joining and a desk's export (ce21). Enter in Add a
    language's code still adds it (in New project's name until New catalog became a page, board 1019 (12)). */
 const relayStart = painted(cover("team", { teamWant: "new" }));
 pressed.length = 0;
@@ -351,6 +351,7 @@ const confirmations = [
   ["remove", painted(cover("team", { teamWant: "remove", memberGoing: "d-1", desks: roster })), "do-member-remove"],
   ["handover", painted(cover("team", { teamWant: "handover", desks: roster })), "do-team-handover"],
   ["discard", painted(cover("vr-discard")), "cover-close"],
+  ["exports-plain", painted(cover("team", { teamWant: "exports-plain", desks: null })), "do-team-exports"],
 ];
 const fired = [];
 for (const [name, box, act] of confirmations) {
@@ -361,9 +362,9 @@ for (const [name, box, act] of confirmations) {
   }
 }
 check(fired.length === 0,
-  "ce21 Enter on a confirmation with no field presses nothing: Remove, Hand over and Discard"
-  + " (a desk's export is no confirmation: its switch writes on the press): "
-  + (fired.length ? fired.join(", ") : "the three, none pressed"));
+  "ce21 Enter on a confirmation with no field presses nothing: Remove, Hand over, Discard,"
+  + " and a desk's export (was also Seal, Start the new team and Unseal, which went with the Publishing switch, 2026-11-26): "
+  + (fired.length ? fired.join(", ") : "the four, none pressed"));
 
 /* RESET STUDIO?: the word typed, its Reset is
    enabled and solid, and still Enter in the field or from nothing presses nothing, as the desk's Reset Etiuda?. */

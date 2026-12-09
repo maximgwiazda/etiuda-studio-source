@@ -33,6 +33,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { pressWhen, settleOn } from "./press.mjs";
 import { publishFull, json, editionsIn, PROJECT_FILE, DRAFT_FILE, ARCHIVE,
          CATALOG_IN_ARCHIVE, RELEASE_IN_ARCHIVE } from "../src/publish.mjs";
+import { teamsFile, chooseSealed } from "../src/team-store.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -52,6 +53,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const sha = p => crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex").slice(0, 16);
 const readJson = p => JSON.parse(fs.readFileSync(p, "utf8"));
 const ecs = d => fs.existsSync(d) ? fs.readdirSync(d).filter(n => /\.ec$/.test(n)).sort() : [];
+
+/* A TEAM FOR THE PAGE, PLAIN FOR THE PUBLISH. The page opens the publish window only for a catalog its record puts on a team
+   (ui/app.js, the no-team step), so the record carries a team mark, as tests/publish-press.mjs gives its page. The window's
+   profile keeps that team as Plain (src/team-store.mjs chooseSealed), as tests/team-leave.mjs does, so the edition goes out in
+   the clear to the folder the record names, where 4b and 4c read it; a Plain publish leaves the mark off the record after it. */
+const TEAM = "t-0123456789abcdef";
+function onTeam(dir, userData) {
+  const at = path.join(dir, PROJECT_FILE);
+  const p = JSON.parse(fs.readFileSync(at, "utf8"));
+  fs.writeFileSync(at, json(Object.assign(p, { sealedTeam: TEAM })), "utf8");
+  fs.mkdirSync(userData, { recursive: true });
+  chooseSealed(teamsFile(userData), TEAM, false, p.folder);
+}
 
 function catalogOf(F, id) {
   const shelf = { id: F.tagId("Greeting"), kind: "shelf", label: { en: "Greeting", pl: "Powitanie" } };
@@ -95,8 +109,11 @@ async function main(argv) {
   const firstEdition = editionsIn(dir)[0];
   const archiveWas = sha(path.join(dir, ARCHIVE, firstEdition, CATALOG_IN_ARCHIVE));
 
+  const ud = path.join(SCRATCH, "ud");
+  onTeam(dir, ud);
+  onTeam(dir2, ud);
   const studio = await openStudio("tests/rename-project.mjs", {
-    projects, userDataDir: path.join(SCRATCH, "ud"),
+    projects, userDataDir: ud,
   });
 
   let row = null, band = null, cover = null;
@@ -188,6 +205,12 @@ async function main(argv) {
     }`);
     await press('[data-act="do-publish"]', 1600);
     firstEcs = ecs(share2); firstName = readJson(path.join(dir2, PROJECT_FILE)).fileName;
+    /* The Plain publish left the mark off the record, so it is put back and the catalog opened again for the next cover. */
+    onTeam(dir2, ud);
+    await press('[data-act="to-projects"]', 900);
+    await press('#rail [data-act="home"][data-v="library"]', 400);
+    await pressWhen(page, '[data-act="open"]', { who: "tests/rename-project.mjs", attr: ["data-dir", dir2] });
+    await sleep(1000);
     await press('[data-act="publish"]', 900);
     await settleOn(page, '!document.querySelector("#scrim").hidden && !document.querySelector("#fileName") && !!document.querySelector(\'#dlg .pwc-gate[data-gate="file"]\')', { bound: 30000 });
     fixedCover = await state(`{
@@ -321,10 +344,10 @@ async function main(argv) {
     "5e Settings' File name row holds the fixed name's stem beside a Change file name button: "
     + JSON.stringify(setRow));
   check(refused.said.indexOf("already holds a file named taken.ec") >= 0
-        && JSON.stringify(filesAfterRefusal) === JSON.stringify(["tolvane-draft.ec", "taken.ec"])
+        && JSON.stringify(filesAfterRefusal) === JSON.stringify(["taken.ec", "tolvane-draft.ec"])
         && sha(other) === otherSha,
     "5f a name another catalog's file holds is refused on the error line, and nothing moved: "
-    + JSON.stringify(refused.said.slice(0, 90)));
+    + JSON.stringify([refused.said.slice(-90), filesAfterRefusal]));
   const ending = ecs(share2);
   check(JSON.stringify(ending) === JSON.stringify(["moved-name.ec", "taken.ec"])
         && movedRow.value === "moved-name" && movedRow.said === ""

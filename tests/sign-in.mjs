@@ -216,7 +216,7 @@
  *   si132 a sign-out made while a quiet renewal waits on the provider stands when it comes back (the sign-in bug hunt, finding 20)
  *   si131 a clock an hour or more ahead is said as the clock ("stale", the copywriter's sentence), and a renewal meeting it keeps the seal
  *   si134 the page, one Sign out: the press asks the shell once and opens nothing where the person is signed out; off line with changes
- *        not on the account, the bubble asking to sign out before they reach the account, Cancel the default and Confirm plain; waiting,
+ *        not on the account, the bubble asking to sign out without them, Cancel the default and Confirm plain on the left; waiting,
  *        no bubble and the card's line with Sign out held; Forget my other computers lists the other Studios only, newest first, by name or
  *        Another Studio, the day written with no year in this year, the copywriter's lede and the sign-in line before the press; the
  *        Computers row only where another Studio is listed; English and Polish (five plants on the page's source, each red)
@@ -6686,8 +6686,8 @@ await leg("si134", async () => {
     await b.press("acct-signout");
     const bub = b.P.S.cover === "signout" && b.get("signOutCoverHtml") ? b.get("signOutCoverHtml")() : "";
     /* the question and its line from the table; Cancel the default on the left, Confirm plain on the right */
-    out.offline = bub.includes("<h2>" + tableSaid("Sign out before the latest changes reach the account?").en + "</h2>")
-      && plainText(bub).indexOf(tableSaid("This computer is offline. The changes stay on it and reach the account at the next sign-in here.").en) >= 0
+    out.offline = bub.includes("<h2>" + tableSaid("Sign out without the latest changes?").en + "</h2>")
+      && plainText(bub).indexOf(tableSaid("They have not reached your account, and this computer is offline.").en) >= 0
       && bub.includes('<div class="foot"><span class="spacer"></span><button class="btn solid" data-act="cover-close" id="soDefault">' + tableSaid("Cancel").en + '</button><button class="btn" data-act="so-lose">' + tableSaid("Confirm").en + "</button></div>")
       && !/Shared computer|clear this computer|Catalogs and drafts/.test(plainText(bub));
     await b.press("so-lose");
