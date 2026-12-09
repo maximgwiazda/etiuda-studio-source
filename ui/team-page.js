@@ -1,0 +1,1473 @@
+"use strict";
+/* THE TEAM PAGE: the teams this Studio leads, their people and computers, invitations, handovers and the team covers, and the
+   acts their markup writes. One function of the names of ui/app.js it reads, called once by ui/app.js before boot; the names it
+   returns are bound there under their own, and TEAM_ACTS joins the act table. */
+(window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).team = function (core) {
+  const {
+    $, ACTS, API, I, S, T, acctWhen, addressShaped, choosePress, chooseTeams, chooseWarn, confirmSub, emptyIcon, errOf, errText,
+    esc, fullNamed, hasRev, lapseSaid, loadProjects, localDay, localMinute, motionOff, newerOut, onRelay, onScreen, onTeamDir,
+    openHomeTeam, openToSection, openUpgradePlan, ownerOn, paint, paintCover, paintMain, personShown, prBackTo, refreshHeld, saidText, samePath,
+    saveTeamTyped, searchFold, seg, sentLine, signDay, signInBeside, signedIn, teamName, teamOwnName, teamProjects, teamTakes, tell, tickCell,
+    tierMs
+  } = core;
+
+  /* THE DESKS A HANDOVER FOR A KEY IN OTHER HANDS LEFT BEHIND (the ruling), named once the team's keys
+     have changed since, in the copywriter's words; the shell says when every one has taken the change, once. */
+  function reinviteLine(d) {
+    const r = d && d.reinvite;
+    if (!r) return "";
+    if (Array.isArray(r.names) && r.names.length) /* plant:lb-page-names */
+      return '<p class="lede alert" data-reinvite>' + esc(T("These team members have not taken the change and will need a new invitation: {NAMES}.", { NAMES: r.names.join(", ") })) + "</p>";
+    return r.none ? '<p class="lede" data-reinvite-none>' + esc(T("Every team member has taken the change, so none needs a new invitation.")) + "</p>" : "";
+  }
+  /* A TEAM WITH NO CATALOG that this Studio leads is its own place: invited to, and read, by its id, where a catalog's place is its folder
+     (the ruling: an invitation belongs to the team, not to a catalog). */
+  const teamBare = (t) => teamTakes(t) && !!t.relay && !teamProjects(t).length; /* plant:tib-bare */
+  /* END IS OFFERED ONLY WHERE IT STRANDS NOBODY (board 974, H1). A catalog, or a teammate besides this Studio, would be
+     left with a lead who can no longer publish, remove a desk or move the key. This Studio is the lead and is not a
+     roster row, so any teammate row is someone else. The press is not offered there. */
+  const teamEnds = (t) => teamTakes(t)
+    && !(Array.isArray(t.catalogs) && t.catalogs.some((id) => id))
+    && !teamProjects(t).length
+    && !(Array.isArray(t.teammates) && t.teammates.some((m) => m && (m.id || m.name)));
+
+  function teamTargetDir() {
+    if (S.teamPickDir) return S.teamPickDir;
+    const teams = S.teams || [];
+    if (teams.length) {
+      const idx = Math.max(0, Math.min(S.teamTab || 0, teams.length - 1));
+      const t = teams[idx];
+      const ps = teamProjects(t).filter((x) => x && x.dir);
+      if (S.teamDir && ps.some((x) => samePath(x.dir, S.teamDir))) return S.teamDir;
+      if (S.open && ps.some((x) => samePath(x.dir, S.open.dir))) return S.open.dir;
+      return ps[0] ? ps[0].dir : teamBare(t) ? t.id : ""; /* plant:tib-place-dir */
+    }
+    if (S.teamDir) return S.teamDir;
+    if (S.desks && S.open && S.open.dir && !S.desksLoadedFor) return S.open.dir;
+    return "";
+  }
+
+  function teamProjectInfo(dir) {
+    if (!dir) return null;
+    if (S.open && samePath(S.open.dir, dir)) return S.open;
+    const p = (S.projects || []).find((x) => x && x.dir && samePath(x.dir, dir)) || null;
+    const arch = S.teamArch && S.teamArch[dir];
+    if (!p) return arch ? { dir, editions: arch, project: { rev: arch.length } } : null;
+    const eds = arch || (Array.isArray(p.editions) ? p.editions : []);
+    return { dir: p.dir, name: p.name, fileName: p.fileName || "", editions: eds,
+      project: { id: p.id, title: p.name, rev: p.rev | 0, folder: p.folder || null, fileName: p.fileName || "" } };
+  }
+
+  /* ---- THE TEAM PAGE: ROWS THAT OPEN (the owner's choice of treatment A; the product designer's design of record) -------------------
+   * The team's name is the heading, with its menu of the other teams where there are several, and the head's acts at the right; under
+   * it the team's catalogs as chips, each a link to its row in the Library. Then two columns: Team members, one row a person (a face
+   * with its state dot, the name, the state as a dot and a word, the catalog in use as a chip, the chevron), each row opening in place
+   * to show the catalogs on that person's computers, what Studio knows of them and the acts on them; and beside it a column that stays
+   * in place while the list scrolls: Waiting (only while someone waits), Team status (the bar and the counted states, each a filter of
+   * the list) and Team settings (four rows that open in place). Under 1160 px the columns stack. Nothing on this page acts on a
+   * catalog: the Library is every catalog act's one home.
+   * ONE ROW A PERSON: Studio's roster is a list of computers. A computer's seat certificate names its person by a pseudonym (the
+   * shell's personOfDesk, handed as `person` in the seat book), so computers naming the same person are one row; a computer with no
+   * certificate yet has no person and is its own row until it signs in. Every count here counts people.
+   * WHAT THE OPENED ROW SHOWS IS ONLY WHAT STUDIO HOLDS: the desk's own list of its Library (in-use.ec's `library`, names only, never a
+   * Private one), the catalog in use as the in-use file names it, the working copies the desk sealed to this team leader, when the
+   * desk last wrote to the team (the reader's lastHeard), its Etiuda version, and the join Studio kept with a time. */
+  /* A seat released, no seat free, the desk limit and a refused sign-in are one state, the copywriter's "Cannot sign in"; why is said
+     once, in the person's opened row (TP_WHY). */
+  const TP_RANK = { waitrm: 7, cannot: 6, old: 3, nosign: 1, ok: 0 };
+  const TP_CANNOT = { freed: 1, full: 1, fourth: 1, refused: 1 }; /* plant:tp-one-cannot */
+  const tpStateWord = (k) => (k === "ok" ? T("Signed in") : k === "old" ? T("Update required") : k === "waitrm" ? T("Removal pending")
+    : k === "cannot" ? T("Cannot sign in") : T("Not signed in ##team"));
+  /* The copywriter's four reasons, the desk limit's its own (it goes when the newest sign-in takes the oldest computer's place). */
+  const TP_WHY = (w) => (w === "freed" ? T("Their seat was released. Signing in again takes a seat while one is free.")
+    : w === "refused" ? T("The sign-in was refused.") : w === "fourth" ? T("Already signed in on three computers.")
+    : T("Every desk seat on the licence is taken."));
+  const tpTone = (k) => (k === "ok" ? "" : k === "nosign" ? " off" : " look");
+  /** A day as the opened row says it, the language's long month and no year: "12 March", "12 marca". */
+  function tpDay(ms) {
+    if (!Number.isFinite(ms)) return "";
+    try { return new Intl.DateTimeFormat(window.STUDIO_T.lang() === "pl" ? "pl" : "en-GB", { day: "numeric", month: "long" }).format(new Date(ms)); }
+    catch (_) { return localDay(ms); }
+  }
+  /** When a computer was last seen, the copywriter's form: the written day and the time, "1 December, 22:10"; the year only when it is
+   *  not this year. */
+  function tpWhen(ms) {
+    if (!Number.isFinite(ms) || !ms) return "";
+    try {
+      const at = new Date(ms), pl = window.STUDIO_T.lang() === "pl", loc = pl ? "pl" : "en-GB";
+      const day = new Intl.DateTimeFormat(loc, Object.assign({ day: "numeric", month: "long" }, at.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {})).format(at);
+      return day + ", " + new Intl.DateTimeFormat(loc, { hour: "2-digit", minute: "2-digit", hour12: false }).format(at); /* plant:tp-seen-written */
+    } catch (_) { return acctWhen(ms); }
+  }
+  /* ONE STATE A COMPUTER, by the design's precedence: its removal, its seat, its version, then whether it is signed in. Green means
+     admitted and holding a seat; Studio has no live presence, so nothing here says online. Where this team leader is not signed in
+     the seat book is not shown, and an admitted computer counts as signed in, since a desk joins only once it is. */
+  function tpDeskState(d, r) {
+    if (r.waiting === true) return "waitrm";
+    const seats = d && d.seats && d.seats.signedIn ? d.seats : null;
+    const st = seats && seats.desks && seats.desks[r.id] ? String(seats.desks[r.id].state || "") : "";
+    if (st === "freed" || st === "stale") return "freed";
+    if (st === "full") return "full";
+    if (st === "desks") return "fourth";
+    if (st === "no-licence" || st === "token" || st === "bad") return "refused";
+    if (r.below) return "old";
+    if (seats) return st === "seated" || st === "sending" ? "ok" : "nosign";
+    return r.admitted ? "ok" : "nosign";
+  }
+  /** The catalog a computer has loaded, as its row shows it, or null: {k, name} with k team, old, own, personal or unread. */
+  function tpInUse(c) {
+    const u = c.u, mate = c.mate;
+    if (u && u.unread) return { k: "unread", name: "" };
+    if (!u || !u.kind) return null;
+    const here = teamProjectInfo(teamTargetDir()), title = (mate && mate.catalog && mate.catalog.title) || u.title || (u.kind === "edition" && here && here.name) || "";
+    if (u.kind === "own") return { k: "own", name: u.title || title };
+    if (u.kind === "edition" || u.kind === "team" || u.kind === "library") return { k: c.older ? "old" : "team", name: u.kind === "edition" ? title : (u.title || title), rev: hasRev(u.rev) ? +u.rev : (u.n || "") };
+    return { k: "personal", name: u.title || title };
+  }
+  /* THE PEOPLE OF THE TEAM, each {key, desks (newest first), name, state, ...}, in the roster's order of their first computer. A desk's
+     catalogs and figures come from three reads the screen already holds: the Desks answer (`d`: roster, seats, uses), and the
+     team's own row (S.teams: each teammate's lastHeard and whether its catalog is behind). */
+  function tpPeople(d, team) {
+    const roster = d && d.team && Array.isArray(d.team.roster) ? d.team.roster : [];
+    const uses = Array.isArray(d && d.uses) ? d.uses : [];
+    const mates = team && Array.isArray(team.teammates) ? team.teammates : [];
+    const seatsAll = d && d.seats && d.seats.desks ? d.seats.desks : {};
+    const known = S.people && Array.isArray(S.people.list) ? S.people.list : [];
+    const byKey = new Map(), out = [];
+    roster.forEach((r) => {
+      const seat = seatsAll[r.id] || null, mate = mates.find((m) => m && m.id === r.id) || null;
+      const person = seat && typeof seat.person === "string" && seat.person ? seat.person : ""; /* plant:tp-group */
+      const key = person ? "p:" + person : "d:" + r.id;
+      const seen = Date.parse((mate && mate.lastHeard) || "") || Date.parse((uses.find((x) => x.id === r.id) || {}).asOf || "") || 0;
+      const fine = tpDeskState(d, r), why = TP_CANNOT[fine] ? fine : "";
+      const c = { id: r.id, r, seat, mate, u: uses.find((x) => x.id === r.id) || null, seen, why,
+        older: !!(mate && mate.catalog && !mate.catalog.foreign && mate.catalog.behind), state: why ? "cannot" : fine };
+      let p = byKey.get(key);
+      if (!p) { p = { key, person, desks: [] }; byKey.set(key, p); out.push(p); }
+      p.desks.push(c);
+    });
+    out.forEach((p) => {
+      p.desks.sort((a, b) => b.seen - a.seen);
+      const top = p.desks[0], said = p.person ? known.find((x) => x && x.person === p.person) : null;
+      p.state = p.desks.reduce((s, c) => (TP_RANK[c.state] > TP_RANK[s] ? c.state : s), "ok");
+      p.why = p.desks.map((c) => c.why).filter((w, k, a) => w && a.indexOf(w) === k);
+      const bare = !top.r.name || top.r.name === top.r.id;
+      p.name = (said && said.name) || (bare ? "" : top.r.name);
+      p.address = (said && said.address) || "";
+      p.older = p.desks.some((c) => c.older); /* plant:tp-every-computer */
+      p.chip = tpInUse(top);
+      if (p.chip && p.older && p.chip.k === "team") p.chip.k = "old";
+      const joins = p.desks.map((c) => c.seat && Number.isFinite(c.seat.joined) ? c.seat.joined : NaN).filter(Number.isFinite);
+      p.joined = joins.length ? Math.min.apply(null, joins) : NaN;
+      p.door = top.r.door === "invitation" ? "invitation" : top.r.door ? "request" : "";
+    });
+    return out;
+  }
+  const tpInitials = (name) => String(name || "").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0]).join("").toUpperCase();
+  /** THE FACE, Studio's own: a round with the person's initials ("@" where no name is known yet), and its state dot. */
+  const tpFace = (name, k) => '<span class="pface' + tpTone(k) + '" aria-hidden="true">' + esc(tpInitials(name) || "@") + "</span>";
+  /** THE STATE, Studio's own: a 7 px dot and one word, in ink when it is good. */
+  const tpState = (k, word) => '<span class="pstate' + tpTone(k) + '"><i></i>' + esc(word || tpStateWord(k)) + "</span>";
+  /** THE BADGE, Studio's own: a pill with its dot; `off` hollow. */
+  const tpBadge = (word, off) => '<span class="badge' + (off ? " off" : "") + '"><i></i>' + esc(word) + "</span>";
+  /** AN ACT WITH ITS GLYPH, Studio's own small button; `go` is the filled act a group wants. */
+  const tpBtn = (glyph, label, act, attrs, cls) => '<button class="btn sm' + (cls ? " " + cls : "") + '" data-act="' + act + '"' + (attrs || "") + ">"
+    + I(glyph) + esc(label) + "</button>";
+  /** THE CATALOG CHIP, Studio's own: the catalog glyph and the name; an older edition ringed, a changed copy or a personal catalog
+      on the amber ground, the mark after the name where both fit (else the chip's colour and its tooltip say it). */
+  function tpChip(c, link) {
+    if (!c) return "";
+    if (c.k === "unread") return '<span class="n">' + esc(T("unknown")) + "</span>";
+    const mark = c.k === "old" ? T("older revision") : c.k === "own" ? T("changed copy") : c.k === "personal" ? T("personal") : (c.mark || "");
+    return '<span class="cchip' + (c.k === "old" ? " old" : c.k === "own" || c.k === "personal" ? " own" : "") + '"' + (link || "")
+      + ' title="' + esc(c.name + (mark ? " · " + mark : "")) + '">' + I("catalog") + "<span>" + esc(c.name) + "</span>" + (mark ? "<em>" + esc(mark) + "</em>" : "") + "</span>";
+  }
+  /* A COMPUTER'S CATALOGS, one line each: every name in its Library (the one loaded marked in use), each working copy it sealed to this
+     team leader, and the act that line offers. One act a line, named for what it does: Import on the loaded catalog asks the desk for
+     it; Import on a working copy lands the copy Studio holds; Withdraw takes back an ask that waits; Open opens what landed. */
+  function tpLinesOf(c, team) {
+    const u = c.u || {}, inUse = tpInUse(c), teamNames = teamProjects(team).map((x) => String((x && x.name) || "")).filter(Boolean);
+    const landedDir = u.landed ? ((S.projects || []).find((p) => p && p.dir && String(p.dir).replace(/[\\/]+$/, "").split(/[\\/]/).pop() === u.landed) || {}).dir || "" : "";
+    const loadedLine = (name) => {
+      if (!inUse || inUse.k === "unread") return null;
+      const st = u.waiting ? "wait" : u.landed ? "in" : (u.refused || u.lapsed || u.unopened) ? "not" : ""; /* plant:tp-imp-not */
+      return { name: name || inUse.name, k: inUse.k, rev: inUse.rev, loaded: true, st, date: u.askedAt, desk: c.id,
+        act: st === "wait" ? "withdraw" : st === "in" ? (landedDir ? "open" : "") : u.importable ? "import" : "", dir: landedDir };
+    };
+    const lines = [];
+    const lib = Array.isArray(u.library) ? u.library : null;
+    if (lib) {
+      lib.forEach((x) => {
+        if (x.loaded) { const l = loadedLine(x.name); if (l) { lines.push(l); return; } }
+        lines.push({ name: x.name, k: teamNames.indexOf(x.name) >= 0 ? "team" : "personal", desk: c.id });
+      });
+      if (!lib.some((x) => x.loaded)) { const l = loadedLine(""); if (l) lines.unshift(l); }
+    } else { const l = loadedLine(""); if (l) lines.push(l); }
+    (!u.copiesLocked && Array.isArray(u.copies) ? u.copies : []).forEach((cp) => {
+      const done = !!(S.copiesImported && S.copiesImported.has(c.id + ":" + cp.ref));
+      const at = lines.find((l) => l.name === cp.title && (l.k === "personal" || l.k === "own"));
+      const into = at || { name: cp.title || "", k: "personal", desk: c.id };
+      into.wc = true;
+      if (!into.st || into.st === "not") { into.st = done ? "in" : into.st; into.act = done ? "" : "copy"; into.ref = cp.ref; }
+      if (!at) lines.push(into);
+    });
+    return lines;
+  }
+  /* WHAT IS THE SAME ON EVERY COMPUTER IS LISTED ONCE; what differs carries its computer's number (by last seen, newest first). */
+  function tpLines(p, team) {
+    const per = p.desks.map((c) => tpLinesOf(c, team));
+    if (per.length < 2) return per[0] || [];
+    const key = (l) => [l.name, l.k, l.rev || "", l.loaded ? 1 : 0, l.wc ? 1 : 0, l.st || ""].join("|");
+    const keys = per.map((ls) => ls.map(key));
+    const shared = per[0].filter((l) => keys.every((ks) => ks.indexOf(key(l)) >= 0)), sk = shared.map(key);
+    return shared.concat(...per.map((ls, k) => ls.filter((l) => sk.indexOf(key(l)) < 0).map((l) => Object.assign({}, l, { pc: k + 1 }))));
+  }
+  function tpLineHtml(l) {
+    const nb = (s) => String(s).replace(/ /g, "\u00a0");
+    const what = l.st === "wait" ? nb(T("requested {DATE}", { DATE: tpDay(Date.parse(l.date || "") || NaN) || localDay(l.date || "") })) + " · " + nb(T("arrives when their desk next starts"))
+      : [l.k === "team" ? (l.loaded && l.rev !== "" && l.rev != null ? T("rev {N} ##short", { N: l.rev }) : "")
+        : l.k === "old" ? T("rev {N} ##short", { N: l.rev }) + " · " + T("older revision")
+        : l.k === "own" ? T("changed copy") : T("personal catalog"),
+        l.wc ? T("working copy") : "", l.st === "in" ? T("imported") : l.st === "not" ? T("not imported") : ""].filter(Boolean).join(" · ");
+    const act = l.act === "withdraw" ? tpBtn("undo", T("Withdraw"), "catalog-withdraw", ' data-id="' + esc(l.desk) + '"')
+      : l.act === "open" ? tpBtn("open-project", T("Open"), "open", ' data-dir="' + esc(l.dir) + '"')
+      : l.act === "copy" ? tpBtn("import", T("Import ##catalog"), "copy-import", ' data-id="' + esc(l.desk) + '" data-ref="' + esc(l.ref) + '"')
+      : l.act === "import" ? tpBtn("import", T("Import ##catalog"), "catalog-import", ' data-id="' + esc(l.desk) + '"') : "";
+    return '<div class="cline' + (l.k === "team" ? "" : l.k === "old" ? " ring" : " own") + (l.st === "wait" ? " wait" : "") + '" data-tp-line>' + I("catalog")
+      + '<span class="ct"><b>' + esc(l.name) + "</b>" + (what ? "<small>" + esc(what) + "</small>" : "") + "</span>"
+      + '<span class="ba">' + (l.pc ? '<span class="pcn">' + l.pc + "</span>" : "") + (l.loaded ? tpBadge(T("in use")) : "") + act + "</span></div>";
+  }
+  /* WHAT STUDIO KNOWS, one strip: when they joined (where this Studio kept it), last seen, the Etiuda version, the computers. For a
+     person on several computers each computer keeps its numbered line. A computer with no person shows only when it joined. */
+  function tpFacts(p) {
+    const top = p.desks[0], parts = [];
+    if (Number.isFinite(p.joined)) parts.push(["calendar", p.door === "request" ? T("Joined {DATE}, on request", { DATE: tpDay(p.joined) }) : T("Joined {DATE}, by invitation", { DATE: tpDay(p.joined) }), ""]);
+    if (p.state !== "nosign") {
+      if (p.desks.length > 1) {
+        parts.push(["desk", T("Computers: {N} of 3", { N: p.desks.length }), ""]);
+        p.desks.forEach((c, k) => parts.push(["#" + (k + 1), T("Last seen {WHEN} · Etiuda {V}", { WHEN: c.seen ? tpWhen(c.seen) : "", V: c.r.version || "" }) + (c.r.below ? " · " + T("Update required") : ""), c.r.below ? "look" : ""]));
+      } else {
+        if (top.seen) parts.push(["clock", T("Last seen {WHEN}", { WHEN: tpWhen(top.seen) }), ""]);
+        if (top.r.version) parts.push(["info", /* plant:p5-page-version */ T("Etiuda {V}", { V: top.r.version }) + (top.r.below ? " · " + T("Update required") : ""), top.r.below ? "look" : ""]);
+        if (p.person) parts.push(["desk", T("Computers: {N} of 3", { N: 1 }), ""]);
+      }
+    }
+    if (!parts.length) return "";
+    return '<div class="fstrip">' + parts.map(([g, t, cls]) => '<span' + (cls ? ' class="' + cls + '"' : "") + ">"
+      + (g.charAt(0) === "#" ? '<span class="pcn">' + g.slice(1) + "</span>" : I(g)) + esc(t) + "</span>").join("") + "</div>";
+  }
+  /** A PERSON OPENED: the label and the catalogs, the strip, the removal's note while it waits, and the foot with the address and Remove. */
+  function tpPartHtml(p, team, asBare) {
+    const lines = p.state === "nosign" ? [] : tpLines(p, team);
+    /* A desk whose copies sealed to this team leader do not open on this computer says so, and shows nothing of them (board 962, stage 3). */
+    const locked = p.state === "nosign" ? false : p.desks.some((c) => c.u && c.u.copiesLocked);
+    return '<div class="oin">'
+      + (locked ? '<p class="n" data-copies-locked>' + esc(T("This desk keeps copies of unlisted catalogs, but they cannot be opened on this computer, so nothing of them is shown.")) + "</p>" : "")
+      + (lines.length ? '<div><p class="lab">' + esc(p.desks.length > 1 ? T("Catalogs on their computers") : T("Catalogs on this desk")) + '</p><div class="clines">'
+        + lines.map(tpLineHtml).join("") + "</div></div>" : "")
+      + (p.state === "cannot" && p.why.length ? '<div class="hint" data-tp-why>' + I("info") + "<span>" + esc(p.why.map(TP_WHY).join(" ")) + "</span></div>" : "")
+      + tpFacts(p)
+      + (p.state === "waitrm" ? '<div class="hint" data-member-waiting="' + esc(p.desks[0].id) + '">' + I("clock") + "<span>" + esc(T("Takes effect once this computer is online and up to date with the team.")) + "</span></div>" : "") /* plant:rmo-row-page */
+      + '<div class="ofoot"><span class="n">' + esc(p.address) + "</span>"
+      + (p.state === "waitrm" || asBare ? "" : tpBtn("remove", T("Remove from team"), "member-remove", ' data-id="' + esc(p.desks[0].id) + '"')) + "</div></div>";
+  }
+  /* WHO WAITS: a Join to confirm (Admit, filled, and Decline) and an invitation waiting for its Join (Withdraw). A desk's request
+     joins by itself at the door, or never can, so it shows nothing. */
+  function tpWaitRows(d) {
+    const P = S.people && samePath(S.people.dir, teamTargetDir()) ? S.people : null;
+    const listed = P && !P.unread;
+    const confirms = listed && Array.isArray(P.confirms) ? P.confirms : [], invites = listed && Array.isArray(P.invites) ? P.invites : [];
+    const said = (key) => (P && P.said && P.said[key] ? '<span class="n" data-person-refused>' + esc(saidText(P.said[key])) + "</span>" : "");
+    const row = (cls, name, address, line, acts, attrs, sub) => '<div class="wrow' + cls + '"' + (attrs || "") + ">" + tpFace(name, "nosign")
+      + '<div class="t"><b>' + esc(name || address) + "</b>" + (name && address ? "<small>" + esc(address) + "</small>" : "")
+      + "<small>" + esc(line) + "</small>" + (sub || "") + '<div class="a">' + acts + "</div></div></div>";
+    const out = [];
+    confirms.forEach((c) => out.push(row(" you", "", c.address, (Number.isFinite(c.at) ? T("accepted {DATE}", { DATE: tpDay(c.at) }) + " · " : "") + T("awaiting confirmation"),
+      tpBtn("accept", T("Admit ##person"), "person-confirm", ' data-v="' + esc(c.ask) + '"', "go") + tpBtn("close", T("Decline"), "person-decline", ' data-v="' + esc(c.ask) + '"'),
+      ' data-person-confirm="' + esc(c.ask) + '"', (Number(c.claimants) > 1 ? '<span class="n" data-person-several>' + esc(T("More than one person accepted this invitation, so confirm only the person you invited.")) + "</span>" : "")
+        + confirmSub(c, true) + said(c.ask))));
+    invites.forEach((x) => out.push(row("", "", x.address, (Number.isFinite(x.at) ? T("invited {DATE}", { DATE: tpDay(x.at) }) + " · " : "") + T("awaiting acceptance"),
+      tpBtn("undo", T("Withdraw"), "person-invite-withdraw", ' data-v="' + esc(x.invite) + '"'), ' data-person-invited="' + esc(x.invite) + '"', said(x.invite))));
+    return out;
+  }
+  /* TEAM STATUS: one bar of the people (signed in, needing something, not signed in), then a line for each state that has anyone in
+     it, its count at the right; "On an older edition" a line of its own after Signed in. Each line is a filter of the list: pressed, it
+     is lit and the list shows only those people; pressed again, it clears. No seats here: Settings, Licence shows them. */
+  const TP_LINES = ["ok", "older", "old", "waitrm", "cannot", "nosign"];
+  const tpIn = (p, f) => (f === "older" ? p.older : p.state === f);
+  function tpStatusHtml(people) {
+    const n = (k) => people.filter((p) => tpIn(p, k)).length, ok = n("ok"), off = n("nosign"), look = people.length - ok - off, f = S.tpFilter || "";
+    const bar = people.length ? '<div class="tbar" aria-hidden="true">' + (ok ? '<b style="flex:' + ok + '"></b>' : "") + (look ? '<i style="flex:' + look + '"></i>' : "") + (off ? '<u style="flex:' + off + '"></u>' : "") + "</div>" : "";
+    return '<div class="gcard o1" data-tp-status><div class="ch">' + I("desks") + esc(T("Team status")) + '</div><div class="cb">' + bar
+      + TP_LINES.map((k) => { const c = n(k); return c ? '<div class="tline' + (f === k ? " lit" : "") + '" data-act="tp-filter" data-v="' + k + '" tabindex="0" role="button" aria-pressed="' + (f === k) + '">'
+        + tpState(k === "older" ? "old" : k, k === "older" ? T("On an older revision") : "") + "<b>" + c + "</b></div>" : ""; }).join("") /* plant:tp-status-count */
+      + "</div></div>";
+  }
+  /* TEAM SETTINGS, four rows that open in place: what a member's export does, sharing cards, the plain copy, the IT department's
+     template. Each shows where the team offers it today; several may be open at once. */
+  function tpSettingsHtml(d, dir, team, why) {
+    const t = d.team, rows = [], asBare = !!d.asBare, open = S.tpSet || {}; /* plant:tib-bare-body */
+    const projInfo = teamProjectInfo(dir) || S.open, eds = projInfo && Array.isArray(projInfo.editions) ? projInfo.editions : [], last = eds.length ? eds[eds.length - 1] : "";
+    const relayTeam = onRelay(d.folder);
+    if (t && t.sealed && !why && !asBare) rows.push(["exports", "lock", T("Files a team member exports"), t.exportsSealed ? T("Sealed") : T("Plain ##team"), true,
+      '<span class="n">' + esc(T("Sealed files open only inside the team.")) + "</span>" + seg("team-exports", [["plain", T("Plain ##team")], ["sealed", T("Sealed")]], t.exportsSealed ? "sealed" : "plain")]);
+    const sharingOn = !(t && t.sharing === "off"); /* plant:sharing-off-read */
+    if (t && !why && relayTeam && !asBare) rows.push(["sharing", "cards", T("Sharing cards between team members"), !sharingOn ? T("Off") : T("On"), sharingOn,
+      '<span class="n">' + esc(T("Team members can send individual cards to named colleagues.")) + "</span>" + seg("team-sharing", [["off", T("Off")], ["on", T("On")]], sharingOn ? "on" : "off")
+      + (d.teamUnsent === true /* plant:sharing-pending */ ? '<span class="n">' + esc(sharingOn ? T("On here; the desks offer it once the next publish reaches them.") : T("Off here; the desks stop offering it once the next publish reaches them.")) + "</span>" : "")]);
+    if (!asBare) rows.push(["copy", "export", T("Plain copy of the latest revision"), "", null,
+      last ? '<span class="n">' + esc(T("rev {N} ##short", { N: hasRev(projInfo && projInfo.project && projInfo.project.rev) ? +projInfo.project.rev : last })) + "</span>"
+        + tpBtn("export", T("Export…"), "arch-export", ' data-e="' + esc(last) + '"') : '<span class="n">' + esc(T("never published")) + "</span>"]);
+    if (t && !asBare) rows.push(["it", "licence", T("For your IT department"), "", null, '<span class="n">' + esc(T("A policy template that ties every desk to this team leader.")) + "</span>"
+      + '<span class="row2">' + tpBtn("export", T("Save the template…"), "policy-save", "") + tpBtn("copy", T("Copy the values"), "policy-copy", "") + "</span>"]);
+    if (!rows.length) return "";
+    return '<div class="gcard o4" data-tp-settings><div class="ch">' + I("settings") + esc(T("Team settings")) + "</div>"
+      + rows.map(([k, g, name, badge, lit, inner]) => '<div class="srow orow' + (open[k] ? " open" : "") + '" data-act="tp-set" data-v="' + k + '"' + (k === "it" ? " data-it" : "") + ' tabindex="0" role="button" aria-expanded="' + !!open[k] + '">'
+        + I(g) + '<span class="t">' + esc(name) + "</span>" + (badge ? tpBadge(badge, lit === false) : "") + '<span class="chev">' + I("chevron-down") + "</span></div>"
+        + '<div class="opart' + (open[k] ? " shown" : "") + '" data-tp-part="s:' + k + '"><div><div class="oin sdet">' + inner + "</div></div></div>").join("") + "</div>";
+  }
+  /* THE HEAD: the team's name, its menu of the other teams where there are several, then Rename…, End team… (only where ending
+     strands nobody) and New team…; under it the team's catalogs as chips, each a link to its row in the Library. */
+  /** A team as the page heads it: its own name or default, else its catalogs, else "Team"; never its id, which is Settings' Technical details' to show. */
+  const tpTeamName = (t) => teamOwnName(t) || teamProjects(t).map((x) => String((x && x.name) || "")).filter(Boolean).join(", ") || T("Team");
+  function tpHeadHtml(teams, idx, cur) {
+    const many = teams.length > 1; /* plant:team-strip-one */
+    const people = (t) => { const s = new Set(); (t.teammates || []).forEach((m) => s.add(m.person ? "p:" + m.person : "d:" + m.id)); return s.size; };
+    const menu = many && S.tpMenu ? '<div class="menu-list tp-menu" role="menu" data-tp-menu>' + teams.map((t, i) => '<button class="mi" role="menuitem" data-act="team-tab" data-i="' + i + '" tabindex="-1"'
+        + (i === idx ? ' aria-current="true"' : "") + ">" + (i === idx ? I("accept") : '<span class="ic"></span>') + esc(tpTeamName(t)) + "<small>" + people(t) + "</small></button>").join("")
+      + '<hr><button class="mi" role="menuitem" data-act="team-new" tabindex="-1">' + I("add") + esc(T("New team…")) + "</button></div>" : "";
+    const acts = (cur && cur.led !== false ? tpBtn("rename", T("Rename…"), "team-rename", "") : "") /* plant:ui-rename-btn */
+      + (teamEnds(cur) ? tpBtn("delete", T("End team…"), "team-end", ' data-team="' + esc(cur.id) + '"') : "")
+      + tpBtn("add", T("New team…"), "team-new", ""); /* plant:team-another-btn */
+    const cats = (Array.isArray(cur.catalogs) ? cur.catalogs : []).filter(Boolean), ps = teamProjects(cur);
+    /* A catalog the team lists that is not among this Studio's is named by a teammate's catalog of that id, else by the titles teammates use
+       that no catalog here carries, in turn, else by its id; it keeps the one act that takes it off the team, as nowhere else can. */
+    const knownTitles = new Set(ps.map((p) => p && (p.name || p.title)).filter(Boolean));
+    const unused = (cur.teammates || []).map((m) => m && m.catalog && m.catalog.title).filter((x) => x && !knownTitles.has(x));
+    const chips = cats.map((cid) => {
+      /* The Library's row first, as it carries the catalog's name where the team's own entry carries none. */
+      const pr = (S.projects || []).find((p) => p && p.dir && (p.id === cid || ps.some((x) => x && x.id === cid && x.dir && samePath(x.dir, p.dir))))
+        || ps.find((p) => p && p.id === cid);
+      if (pr && pr.dir) return tpChip({ k: "team", name: pr.name || pr.title || cid, mark: hasRev(pr.rev) && +pr.rev ? T("rev {N} ##short", { N: +pr.rev }) : T("not published yet") },
+        ' data-act="tp-lib" data-dir="' + esc(pr.dir) + '" role="link" tabindex="0"');
+      const mate = (cur.teammates || []).find((m) => m && m.catalog && (m.catalog.id === cid || m.catalog.catalogId === cid));
+      const title = mate && mate.catalog.title ? mate.catalog.title : unused.shift() || "";
+      return '<span class="n tp-orphan">' + esc(title ? T("{TITLE}, not among this Studio's catalogs", { TITLE: title }) : T("catalog {ID}, not among this Studio's catalogs", { ID: cid }))
+        + (teamTakes(cur) ? " " + tpBtn("remove", T("Take off this team"), "team-catalog-leave", ' data-dir="" data-team="' + esc(cur.id) + '" data-cat="' + esc(cid) + '"') : "") + "</span>";
+    }).join("");
+    const switcher = many ? '<button class="btn sm icon" data-act="tp-team-menu" aria-haspopup="menu" aria-expanded="' + !!S.tpMenu + '" aria-label="' + esc(T("Teams")) + '">' + I("chevron-down") + "</button>" : ""; /* plant:team-strip-two */
+    return '<div class="tp-head"><h1>' + esc(tpTeamName(cur)) + "</h1>" + switcher
+      + '<span class="spacer"></span>' + acts + menu + "</div>"
+      + '<div class="tp-recv">' + (chips || tpBtn("forward", T("Assign a catalog under Catalogs"), "tp-lib", ' data-dir=""')) + "</div>"; /* plant:sm25-receives */
+  }
+  /* A MOVE OF MEMBERS, ON THE TEAM'S OWN ROW, in the agreed wording and no control of its own: on the team the members move into, how many have
+     moved while any is to come and the switched-off desks' line beside it, then the catalog's coming line until its hand-up is taken up and its
+     arrival line after; on the team they left, the one line that stands (the agreed heading where the service names no new leader), or, where the change was put back or
+     ran out, the two lines that say so. `team.move` is src/move.mjs teamView, which the shell puts on each team; a team made for a move the service has not yet taken says so once the asking has failed five times, and goes when the service takes it. */
+  function moveLinesHtml(team) {
+    const v = team && team.move;
+    if (!v) return "";
+    const own = tpTeamName(team), line = (key, said) => '<p class="lede" data-move-' + key + ">" + esc(said) + "</p>";
+    const gone = v.gone && v.gone.to ? line("gone", T("{NEW} has led {TEAM} since {DATE}. The catalog stays here, but no longer reaches the team.", /* plant:mv-line-gone */
+      { NEW: v.gone.to, TEAM: own, DATE: signDay(localDay(v.gone.at)) }))
+      : v.gone ? line("gone", T("{TEAM} has a new team leader", { TEAM: own })) : ""; /* plant:mv-line-gone-nameless */
+    const ins = (Array.isArray(v.ins) ? v.ins : []).map((m) => {
+      const from = m.from || own;
+      if (m.stuck) return line("stuck", T("The members of {TEAM} are waiting for the licence service to accept the team. If this lasts, the licence owner or the organisation's IT can check that this account still holds a team leader seat.", { TEAM: from })); /* plant:mv-line-stuck */
+      return (m.moving ? line("moving", T("members moved: {K} of {N}", { K: m.K, N: m.N })) + line("moving-sub", T("Desks that are switched off move when next opened.")) : "") /* plant:mv-line-moving */
+        + (m.catalog === "coming" ? line("coming", T("{TEAM} is now led from here. Its catalog is on its way: it arrives once a member's computer is online, usually within minutes.", { TEAM: from })) /* plant:mv-line-coming */
+          : m.catalog === "came" ? line("came", T("The catalog for {TEAM} has arrived.", { TEAM: from })) : "")
+        + newerLine(m.newer);
+    }).join("");
+    /* A change of team leader that ended without effect: what happened, then where the team stands, together (src/move.mjs endedOf). */
+    const e = v.ended;
+    const ended = !e ? "" : line("ended", e.kind === "lapsed" ? T("The change of team leader lapsed: the new team leader's Studio did not take the team over in time.") : T("The change of team leader was withdrawn.")) /* plant:mv-line-ended */
+      + (e.old === null ? line("ended-stands", T("The team still has no team leader.")) : e.old ? line("ended-stands", T("{OLD} stays team leader.", { OLD: e.old })) : ""); /* plant:mv-line-stands */
+    return gone + ins + ended;
+  }
+  /* A NEWER REVISION LEFT OUT (src/move.mjs teamView `newer`): it came from a member's computer after the catalog taken up was changed here,
+     so it was not taken in; where this Studio has since published that revision or a later one it is not called newer. Its one act lands
+     the kept catalog as a separate catalog, a new id of its own, through the cover any catalog file takes; landed or dismissed, the line
+     goes. The line sits on the team's own row, so it names no team. */
+  function newerLine(n) {
+    if (!n) return "";
+    const said = n.published /* plant:mv-line-published */
+      ? T("Revision {REV} came from a team member's computer after revision {HERE} was published here, so it was not taken in.", { REV: n.rev, HERE: n.here })
+      : T("A newer revision came from a team member's computer after the catalog was changed here, so it was not taken in.");
+    return '<p class="lede" data-move-newer>' + esc(said) /* plant:mv-line-newer */
+      + (n.copy ? " " + tpBtn("add", T("Add as a separate catalog"), "tp-move-copy", ' data-move="' + esc(n.move) + '"') : "")
+      + " " + tpBtn("close", T("Dismiss"), "tp-move-dismiss", ' data-move="' + esc(n.move) + '"') + "</p>"; /* plant:mv-line-dismiss */
+  }
+  /** THE PAGE. `d` the Desks answer for the team's place, `team` its row in S.teams; `banners` the lines that stand above the columns. */
+  function teamPageHtml(d, dir, team, banners) {
+    const people = d && d.team ? tpPeople(d, team) : [], asBare = !!(d && d.asBare);
+    if (S.tpOpen && !people.some((p) => p.key === S.tpOpen)) S.tpOpen = "";
+    const f = TP_LINES.indexOf(S.tpFilter) >= 0 && people.some((p) => tpIn(p, S.tpFilter)) ? S.tpFilter : "";
+    if (!f) S.tpFilter = "";
+    const shown = f ? people.filter((p) => tpIn(p, f)) : people;
+    const fWord = f === "older" ? T("On an older revision") : f ? tpStateWord(f) : "";
+    const typed = S.piSaid && samePath(S.piSaid.dir, dir) ? S.piSaid : null;
+    const invite = '<div class="tp-find" data-person-invite-row>' + I("search")
+      + '<input class="tp-field" data-person-invite autocomplete="off" spellcheck="false" maxlength="254" placeholder="' + esc(T("Invite a colleague: name or email address"))
+      + '" aria-label="' + esc(T("Invite a colleague: name or email address")) + '" value="' + esc(S.piTyped || "") + '">'
+      + "</div>"
+      + (typed && typed.hint ? '<p class="n" data-invite-not-address>' + esc(T("\"{TYPED}\" is not an email address yet", { TYPED: typed.hint })) + "</p>"
+        : typed && typed.said ? '<p class="n" data-person-refused>' + esc(saidText(typed.said)) + "</p>"
+        : !people.length ? '<p class="n">' + esc(T("Three letters of a name, or a full email address.")) + "</p>" : "")
+      + '<div data-tp-hits-at>' + tpSignedInHtml(d, dir) + "</div>";
+    const rows = shown.map((p) => '<div class="prow orow' + (S.tpOpen === p.key ? " open" : "") + '" data-act="tp-row" data-v="' + esc(p.key) + '" tabindex="0" role="button" aria-expanded="' + (S.tpOpen === p.key) + '"'
+        + ' data-ctx="desk" data-name="' + esc(p.name) + '">' + tpFace(p.name, p.state) + '<b class="pn">' + esc(p.name || "@") + "</b>" + tpState(p.state)
+        + "<span>" + tpChip(p.chip) + '</span><span class="chev">' + I("chevron-down") + "</span></div>"
+        + '<div class="opart' + (S.tpOpen === p.key ? " shown" : "") + '" data-tp-part="' + esc(p.key) + '"><div>' + (S.tpOpen === p.key ? tpPartHtml(p, team, asBare) : "") + "</div></div>").join("");
+    const waits = d && d.team ? tpWaitRows(d) : [];
+    /* Every desk seat taken while an invitation waits: the person's Join waits too, said once under Waiting. */
+    const P = S.people && samePath(S.people.dir, dir) ? S.people : null, pool = (S.licSeatsCounts && S.licSeatsCounts.desk) || (S.licTeam && S.licTeam.desks) || null;
+    const full = P && Array.isArray(P.invites) && P.invites.length && pool && Number(pool.held) >= Number(pool.of) && Number(pool.of) > 0
+      ? '<p class="n wfull" data-desk-full>' + esc(T("Every desk seat on this licence is taken, so a person's Join waits until one is free or a seat is added.")) + "</p>" : "";
+    /* A people list not read whole leaves Waiting with no row from that list, no count and no seat line: it says so. */
+    const unread = !!(P && P.unread); /* plant:tp-waiting-unread */
+    const side = (unread ? '<div class="gcard o1" data-tp-waiting><div class="ch">' + I("clock") + esc(T("Waiting ##team")) + "</div>"
+        + '<p class="n" data-people-unread>' + esc(T("The list of team members could not be loaded in full.")) + "</p></div>"
+      : waits.length ? '<div class="gcard o1" data-tp-waiting><div class="ch">' + I("clock") + esc(T("Waiting ##team")) + '<span class="count">' + waits.length + "</span></div>" + waits.join("") + full + "</div>" : "")
+      + (people.length ? tpStatusHtml(people) : "") + (d && d.team ? tpSettingsHtml(d, dir, team, d.why || "") : "");
+    return '<div class="tp" data-team-page data-team="' + esc((team && team.id) || "") + '">' + tpHeadHtml(S.teams || [], Math.max(0, (S.teams || []).indexOf(team)), team) + moveLinesHtml(team) + (banners || "")
+      + '<div class="tp-two"><div class="tp-col"><div class="gcard o3" data-tp-members><div class="ch">' + I("desks") + esc(T("Team members"))
+      + (f ? '<span class="count">' + esc(T("{K} of {N}", { K: shown.length, N: people.length })) + '</span><span class="cchip tp-flt" data-act="tp-filter" data-v="" role="button" tabindex="0" title="' + esc(fWord) + '">' + esc(fWord) + I("close") + "</span>" : "")
+      + '</div><div class="cb">' + invite + "</div>" + rows + "</div></div>"
+      + '<div class="tp-col tp-side">' + side + "</div></div></div>";
+  }
+  /* THE PEOPLE WHO SIGNED IN, until the colleague search lands (its service half is its own piece): one row that opens in place, as Team
+     settings' rows do, under the invitation field, listing the people of the licence's organisations whose desk signed in, newest first, each
+     not yet seated with Admit, which acts at once (Remove undoes it); an admitted one says so. Three letters typed in the
+     field open it and keep the people they match, by a word of the name or the address. The reduction lines and Save who stays, where the
+     licence shrinks, stand with it. */
+  function tpSignedInHtml(d, dir) {
+    if (!d || !d.team || !signedIn()) return "";
+    const P = S.people && dir && samePath(S.people.dir, dir) ? S.people : null;
+    if (!P) return "";
+    if (P.unread) return '<p class="n" data-people-unread>' + esc(T("The list of team members could not be loaded in full.")) + "</p>";
+    const typed = searchFold(S.piTyped || ""), rows = P.rows || {}, found = typed.length >= 3;
+    const all = P.list || [];
+    const list = found ? all.filter((p) => searchFold(String(p.name || "") + " " + String(p.address || "")).split(/[\s.@_-]+/).some((w) => w.indexOf(typed) === 0)) : all; /* plant:tp-search-local */
+    if (!all.length) return tpReductionHtml(P);
+    const open = found || !!(S.tpSet && S.tpSet.people);
+    const row = (p, i) => {
+      const got = rows[p.person] && rows[p.person].admitted;
+      const waitTag = p.waiting === true ? '<span class="tag" data-person-waiting>' + esc(T("waiting for a free seat")) + "</span>" : ""; /* plant:seat-wait-ui-tag */
+      const addSeatCtrl = ""; /* plant:seat-wait-ui-add */
+      return '<div class="wrow" data-person="' + esc(p.person) + '"' + (got ? " data-person-admitted" : "") + ">" + tpFace(p.name, "nosign")
+        + '<div class="t"><b>' + esc(p.name || p.address || "") + "</b>" + (p.name && p.address ? '<small class="ad">' + esc(p.address) + "</small>" : "")
+        + "<small>" + esc(T("signed in {DATE}", { DATE: signDay(p.signedIn) })) + "</small>"
+        + (p.added === false ? '<span class="tag" data-person-not-added>' + esc(T("not added yet")) + "</span>" : "")
+        + waitTag + addSeatCtrl
+        + (rows[p.person] && rows[p.person].said ? '<span class="n" data-person-refused>' + esc(saidText(rows[p.person].said)) + "</span>" : "")
+        + "</div>" + (got ? tpBadge(T("admitted")) : p.seated ? "" : tpBtn("accept", T("Admit ##person"), "person-admit", ' data-v="' + esc(p.person) + '"', i === 0 ? "go" : "")) + "</div>";
+    };
+    return tpReductionHtml(P) + '<div class="tp-hits" data-people>'
+      + '<div class="srow orow' + (open ? " open" : "") + '" data-act="tp-set" data-v="people" tabindex="0" role="button" aria-expanded="' + open + '">' + I("user")
+      + '<span class="t">' + esc(T("People of your organisation who signed in")) + '</span><span class="count">' + list.length + '</span><span class="chev">' + I("chevron-down") + "</span></div>"
+      + '<div class="opart' + (open ? " shown" : "") + '" data-tp-part="s:people"><div><div class="oin">' + list.map(row).join("") + "</div></div></div></div>";
+  }
+  /* A LICENCE THAT SHRINKS (the sign-in bug hunt's finding 9): from the day it shrinks the seats of those not chosen are not renewed, so
+     the licence's owner chooses who keeps a seat, each person by a tick, and saves it; a co-lead sees each staying person marked. */
+  function tpReductionHtml(P) {
+    const red = P && P.reduction && typeof P.reduction === "object" ? P.reduction : null;
+    if (!red) return "";
+    const list = P.list || [];
+    const isOwner = (p) => p.owner === true; /* plant:seat-team-ui-owner */
+    const stayOrder = Array.isArray(P.stayOrder) ? P.stayOrder : list.filter((p) => p.stays === true && !isOwner(p)).map((p) => p.person);
+    const staying = (p) => isOwner(p) || stayOrder.indexOf(p.person) >= 0;
+    const choosesStays = !!(S.lic && S.lic.signinOwner === true); /* plant:seat-team-ui-colead */
+    const rows = list.map((p) => '<div class="wrow" data-person="' + esc(p.person) + '">' + tpFace(p.name, "nosign") + '<div class="t"><b>' + esc(p.name || p.address || "") + "</b>"
+      + (p.name && p.address ? "<small>" + esc(p.address) + "</small>" : "") + "</div>"
+      + (staying(p) ? '<span class="tag" data-person-stays>' + esc(T("stays")) + "</span>" : "")
+      + (!isOwner(p) && choosesStays ? '<label class="row2">' + tickCell(staying(p), T("Keeps a seat"), "person-stay", ' data-v="' + esc(p.person) + '"') + "<span>" + esc(T("Keeps a seat")) + "</span></label>" : "") + "</div>").join("");
+    const redLine = '<p class="n" data-people-reduction>' /* plant:seat-team-ui-line */
+      + esc(T("From {DATE}, seats on this licence: {COUNT}. Seated now: {SEATED}.", { DATE: signDay(red.at), COUNT: String(red.seats), SEATED: String(red.seated) })) + "</p>";
+    return redLine + '<p class="n" data-people-reduction-rest>' + esc(T("From {DATE}, the seats of those not chosen are not renewed: each of their desks and Studios works until its last confirmation runs out, then stops.", { DATE: signDay(red.at) })) + "</p>"
+      + (rows ? '<div class="tp-hits">' + rows + "</div>" : "")
+      + (choosesStays ? '<div class="strip"><button class="btn sm" data-act="seat-stay-save">' + esc(T("Save who stays")) + "</button>"
+        + (P.staySaved ? '<span class="n" data-seat-stay-saved>' + esc(T("Who stays is saved.")) + "</span>"
+          : P.staySaid ? '<span class="n" data-seat-stay-refused>' + esc(saidText(P.staySaid)) + "</span>" : "") + "</div>" : "");
+  }
+  /* ROWS THAT OPEN, MOVING (the design of record's Motion): one member open at a time. The opened part grows from the row to its height
+     on a grid row animated from 0fr to 1fr over --m-resize, clipped while it grows, the rows below pushed in the same time; what is
+     inside fades in and rises 6 px a beat later; closing is shorter (--m-move, the inside gone over --m-dismiss). Another row pressed
+     while one is open closes that one and opens this in one movement, the pressed row held under the hand. Every length is a tier,
+     so html.e-still and reduced motion make the change instant; the one scroll is told to jump there too. */
+  let tpMoving = 0;
+  function tpOpenPart(key) { return document.querySelector('#main [data-tp-part="' + (window.CSS && CSS.escape ? CSS.escape(key) : key) + '"]'); }
+  function tpToggle(key, focusRow) {
+    const main = $("#main"), people = S.desks && S.desks.team ? tpPeople(S.desks, (S.teams || []).find((t) => t && S.desks.team && t.id === S.desks.team.id) || null) : [];
+    const was = S.tpOpen || "", next = was === key ? "" : key, still = motionOff();
+    const rowOf = (k) => document.querySelector('#main [data-act="tp-row"][data-v="' + (window.CSS && CSS.escape ? CSS.escape(k) : k) + '"]');
+    const pressed = rowOf(key), topBefore = pressed ? pressed.getBoundingClientRect().top : 0;
+    S.tpOpen = next;
+    if (was) {
+      const r = rowOf(was), part = tpOpenPart(was);
+      if (r) { r.classList.remove("open"); r.setAttribute("aria-expanded", "false"); }
+      if (part) {
+        part.classList.remove("shown");
+        const inner = part.firstElementChild;
+        const clear = () => { if (S.tpOpen !== was && inner) inner.innerHTML = ""; };
+        if (still) clear(); else setTimeout(clear, tierMs("--m-move") + 40);
+      }
+    }
+    if (next) {
+      const r = rowOf(next), part = tpOpenPart(next), p = people.find((x) => x.key === next);
+      const team = (S.teams || []).find((t) => t && S.desks.team && t.id === S.desks.team.id) || null;
+      if (r && part && p) {
+        part.firstElementChild.innerHTML = tpPartHtml(p, team, teamBare(team));
+        r.classList.add("open"); r.setAttribute("aria-expanded", "true");
+        if (still) part.classList.add("shown");
+        else { void part.offsetHeight; part.classList.add("shown"); }
+      }
+    }
+    if (focusRow && pressed) pressed.focus({ preventScroll: true });
+    if (!main || !pressed) return;
+    /* THE PRESSED ROW IS THE ANCHOR: the list around it takes up the difference while the heights change, and an opened part that would
+       end below the window is scrolled into view (or the row brought to the top where the part is taller than the window), in the same
+       movement; it never scrolls when the part already fits. */
+    const t0 = performance.now(), ms = still ? 0 : tierMs("--m-resize"), id = ++tpMoving;
+    const box = main.getBoundingClientRect(), part = next ? tpOpenPart(next) : null;
+    const full = part && part.firstElementChild ? part.firstElementChild.scrollHeight : 0;
+    const over = next ? topBefore + pressed.offsetHeight + full - (box.bottom - 12) : 0;
+    const reveal = over > 0 ? Math.max(0, Math.min(over, topBefore - box.top - 8)) : 0; /* plant:tp-reveal */
+    const curve = (x) => { /* --m-ease, cubic-bezier(.2,.7,.3,1), read at x by bisection */
+      const bx = (t) => 3 * (1 - t) * (1 - t) * t * 0.2 + 3 * (1 - t) * t * t * 0.3 + t * t * t;
+      const by = (t) => 3 * (1 - t) * (1 - t) * t * 0.7 + 3 * (1 - t) * t * t + t * t * t;
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (bx(m) < x) lo = m; else hi = m; }
+      return by((lo + hi) / 2);
+    };
+    const step = () => {
+      if (id !== tpMoving || !pressed.isConnected) return;
+      const gone = performance.now() - t0, x = ms ? Math.min(1, gone / ms) : 1;
+      const wantTop = topBefore - reveal * curve(x), now = pressed.getBoundingClientRect().top;
+      if (Math.abs(now - wantTop) > 0.5) main.scrollTop += now - wantTop;
+      if (ms && gone < ms + 80) requestAnimationFrame(step);
+    };
+    step();
+  }
+
+  /** A settings row opens and shuts in place with the same motion; several may be open at once. */
+  function tpSetToggle(k) {
+    if (!k) return;
+    S.tpSet = Object.assign({}, S.tpSet || {}, { [k]: !(S.tpSet && S.tpSet[k]) });
+    const row = document.querySelector('#main [data-act="tp-set"][data-v="' + k + '"]'), part = tpOpenPart("s:" + k);
+    if (!row || !part) { paint(); return; }
+    row.classList.toggle("open", !!S.tpSet[k]); row.setAttribute("aria-expanded", String(!!S.tpSet[k]));
+    if (S.tpSet[k] && !motionOff()) void part.offsetHeight;
+    part.classList.toggle("shown", !!S.tpSet[k]);
+  }
+  /* THE LINES THAT STAND ABOVE THE TEAM PAGE'S COLUMNS, each only while its state holds: the key not here yet, joins waiting on a
+     paused licence, the relay's lapse and sync note, the members the standing list lacks, a hand-over's end, an erasure, the licence
+     this computer lacks, the desks a hand-over left behind, an invitation used twice, the publishing states of the team file, and the
+     note an act left. The removal's own waiting is said by its row ("Removal pending"), not here. */
+  function teamBannersHtml(d, dir) {
+    const t = d.team, asks = d.requests || [];
+    const why = !d.signing ? T("Sign in again to restore signing")
+      : d.file === "theirs" ? T("The team file in this folder is not this Studio's own, so it is left as it is.")
+      : d.file === "older" ? T("The team file in this folder is older than one this Studio has already seen, so it is left as it is.")
+      : d.file === "broken" ? T("The team file in this folder does not read whole, so it is left as it is.")
+      : "";
+    const said = why ? ""
+      : t && t.sealed && !d.keyHeld ? T("This Studio does not hold the team's current key, so a sealed publish waits for it.") /* plant:rw3 */
+      : "";
+    const lost = !d.signing && !!d.lead;
+    const line = (inner, attrs) => '<p class="lede"' + (attrs || "") + ">" + inner + "</p>";
+    const publishing = lost ? line('<span class="n">' + esc(T("Sign in again to restore signing")) + "</span>")
+      : !d.signing ? line(esc(why))
+      : d.file === "theirs" && d.lead ? line(esc(why) + (d.canHandover ? ' <button class="btn sm" data-act="team-handover">' + esc(T("Hand the team to the new signing key")) + "</button>" : ""))
+      : why ? line(esc(why))
+      : said ? line(esc(said))
+      : "";
+    const needsLicence = onRelay(d.folder) && (d.relayLicence === "none" || d.relayLicence === "nokey") && keyMade(S.host && S.host.signing);
+    const keepWords = T("This Studio holds no licence yet, so it cannot work with the team. Once it is signed in with an account that holds the licence, from the Menu, under Settings, then Account, this computer works with the team as the first one does."); /* plant:h2-licence */
+    return ""
+      + (d.keyToRestore ? '<p class="lede alert" data-key-restore>' + esc(T("This computer cannot open the team's newest file until Studio is signed in to the account that leads the team. Until then it cannot publish or change the team's members.")) + "</p>" : "") /* plant:rmo-key-restore-page */
+      + (d.admitPaused && asks.length ? '<p class="lede alert" data-admit-paused>' + esc(T("Team members are waiting to join, and this Studio cannot let them in while its licence is paused. Signing in with an account that holds a licence, from the Menu, under Settings, then Account, ends the pause, and they are let in by themselves.")) + "</p>" : "") /* plant:f9-page-banner */ /* plant:txcu-945f9b */
+      + (d.lapse && d.lapse.step ? '<p class="lede" data-lapse="' + esc(d.lapse.step) + '">' + esc(lapseSaid(d.lapse, true)) + "</p>" : "") /* plant:g2s-page-desks */
+      + (d.syncNote ? '<p class="lede" data-sync-note="' + esc(d.syncNote) + '">' + esc(syncNoteSaid(d.syncNote)) + "</p>" : "") /* plant:rs932-page */
+      /* The relay refused a trial's grant over the team's running paid licence: the team stays on it until that grant runs out. */
+      + (d.licenceHeld === true ? '<p class="lede" data-licence-held>' + esc(T("The team keeps working on its paid licence until the paid time it already holds runs out, within 45 days.")) + "</p>" : "") /* plant:trial-held-page */
+      /* The members the standing list lacks (the ruling), the one line that names the people to admit again. */
+      + (Array.isArray(d.addedElsewhere) && d.addedElsewhere.length ? '<p class="lede" data-added-elsewhere>'
+        + esc(T("The member list that stands lacks people added on one of the computers this team is led from; they wait to be admitted again: {NAMES}.", { NAMES: d.addedElsewhere.join(", ") })) + "</p>" : "")
+      + (d.handoverEnded ? '<p class="lede" data-handover-ended>' + esc(T(d.handoverEnded)) + "</p>" : "")
+      /* Desks an erasure took off (section 13; the ruling). The copywriter's words. */
+      + (d.erasedLeft ? '<p class="lede" data-erased-left>' + esc(T("A person on this team asked for their data to be deleted from Etiuda, so their desks were taken off the team: {N}.", { N: d.erasedLeft })) + "</p>" : "")
+      + (S.handoverDone && dir && samePath(S.handoverDone, dir) ? '<p class="lede" data-handover-done>' + esc(T("The team now uses this Studio.")) + "</p>" : "")
+      + (needsLicence ? '<p class="lede" data-licence-needed>' + esc(keepWords) + "</p>" : "")
+      + reinviteLine(d) + publishing
+      + (S.dkNote && S.dkNote.length ? '<p class="lede">' + S.dkNote.map(esc).join("<br>") + "</p>" : "");
+  }
+  /** Whether the team file stops the settings that write it: no signing key, or a file this Studio does not lead. */
+  const teamFileWhy = (d) => !d.signing || d.file === "theirs" || d.file === "older" || d.file === "broken";
+
+  /* ONE PAGE SHAPE (the owner's ruling): a team with no catalog shows the page a team with one shows, its roster empty
+     and the invitation field in it, never a separate summary panel. The relay and the team's id are in Settings, Teams and keys,
+     Technical details (sxTechGroup), for support. A catalog on no team, opened here from its own side, keeps its page offering the
+     teams to put it on (teamlessHtml). */
+  function paintTeams() {
+    onScreen("desks");
+    /* An address typed in the invitation field outlives the repaint the folder's watch makes. */
+    const pc = document.querySelector ? document.querySelector("#main input[data-person-invite]") : null;
+    if (pc) S.piTyped = pc.value;
+    const hadFocus = !!(pc && document.activeElement === pc), caret = hadFocus ? pc.selectionStart : 0;
+    const teams = S.teams || [];
+    const tabIdx = Math.max(0, Math.min(S.teamTab || 0, Math.max(0, teams.length - 1)));
+    const curTeam = !S.teamPickDir && teams.length ? teams[tabIdx] : null;
+    const dir = teamTargetDir();
+    const toast = S.teamToast ? '<div class="after" data-toast style="margin-bottom:12px">' + esc(S.teamToast) + "</div>" : "";
+    const desksMatch = !!S.desks && (dir ? (!S.desksLoadedFor || samePath(S.desksLoadedFor, dir)) : (!curTeam && !S.desksLoadedFor));
+    let body = "", page = false;
+    const unlisted = desksMatch && !!S.desks.team && !teams.some((t) => t && t.id === S.desks.team.id)
+      && (S.desks.team.relay === true || onRelay(S.desks.folder));
+    if (!teams.length && !dir) {
+      /* A TEAM IS MADE ON ITS OWN (findings 29 and 31): with no team the screen offers Make a team and asks for no catalog. */
+      body = '<div class="dashed empty" data-no-team>' + emptyIcon("team") + '<span class="empty-t">' + esc(T("This Studio leads no team yet.")) + "</span>"
+        + '<button class="btn solid" data-act="team-new">' + I("add") + esc(T("Make a team")) + "</button></div>"; /* plant:ton-empty */
+    } else if (curTeam && !unlisted) {
+      page = true;
+      const d0 = desksMatch && S.desks.team && S.desks.team.id === curTeam.id ? S.desks : null;
+      const d = d0 ? Object.assign({}, d0, { asBare: teamBare(curTeam), why: teamFileWhy(d0) }) : null; /* plant:tib-bare-page */
+      body = teamPageHtml(d, dir, curTeam, d ? teamBannersHtml(d, dir) : "");
+    } else if (unlisted) {
+      /* A team the teams list has not named yet (read on the way in, before the list): drawn from the Desks answer alone, its catalog
+         the one whose place was read. */
+      page = true;
+      const d = Object.assign({}, S.desks, { why: teamFileWhy(S.desks) }), info = teamProjectInfo(dir);
+      const stand = { id: d.team.id, name: d.team.name, relay: true, sealed: d.team.sealed === true, led: true, teammates: [],
+        catalogs: info && info.project && info.project.id ? [info.project.id] : [], projects: info && info.dir ? [{ id: info.project && info.project.id, name: info.name, dir: info.dir, rev: info.project && info.project.rev }] : [] };
+      body = teamPageHtml(d, dir, stand, teamBannersHtml(d, dir));
+    } else {
+      body = desksMatch ? desksBodyHtml(S.desks, dir) : "";
+    }
+    $("#main").innerHTML = newerOut('<div class="pad desks-screen">' + (page ? "" : "<h1>" + esc(T("Team")) + "</h1>")
+      + toast + body
+      + sentLine(S.sent)
+      + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
+      + "</div>");
+    const menu = document.querySelector ? document.querySelector("#main [data-tp-menu]") : null, at = document.querySelector ? document.querySelector('#main [data-act="tp-team-menu"]') : null;
+    if (menu && at && at.getBoundingClientRect) { const r = at.getBoundingClientRect(); menu.style.top = Math.round(r.bottom + 6) + "px"; menu.style.left = Math.round(r.left) + "px"; }
+    if (hadFocus) { const f = document.querySelector("#main input[data-person-invite]"); if (f) { f.focus(); try { f.setSelectionRange(caret, caret); } catch (_) {} } }
+  }
+
+  /* The signing key stays out of sight; keyMade checks whether the host has a valid signing key. */
+  const keyMade = (sign) => !!(sign && sign.keyId && !sign.problem);
+  /* A background sync the relay refused (board 932, condition 6), said under the team's relay on the Desks screen.
+     `kind` is the shell's syncNote. The words are the copywriter's, character for character. */
+  function syncNoteSaid(kind) {
+    if (kind === "team-size") return T("Sync did not complete: the team's storage is full (4096 files). Write to us through etiuda.dev.");
+    if (kind === "out-of-step") return T("This computer's latest upload did not match the team's current state. Studio sends it again within a few minutes.");
+    if (kind === "out-of-step-3") return T("This computer's uploads were refused three times in a row as not matching the team's current state, so the team does not yet have its latest changes. A newer version of Studio may resolve this. See etiuda.dev, and write to us there if it continues.");
+    if (kind === "rate") return T("Too many uploads in a short time. Studio sends again shortly.");
+    /* The lead's other computer behind (the ruling): the copywriter's words, in place
+       of the out-of-step line for this case. */
+    if (kind === "behind") return T("This computer is loading the team's newest file. Until then it cannot publish or change the team's members."); /* plant:rmo-behind-words */
+    /* A team the Test Service build made on Etiuda's test service, held by a build that does not reach it (src/relay.mjs
+       relayReached): the copywriter's sentence and her second line. */
+    if (kind === "elsewhere") return T("This team is on Etiuda's test service, made there by the Test Service build; this build does not reach it, so it will not answer here.") + " " + T("Its data is kept, and nothing is sent."); /* plant:rts-elsewhere-words */
+    const m = /^refused:(\d+)(?::(.*))?$/.exec(String(kind || ""));
+    if (m) {
+      const status = Number(m[1]), error = m[2];
+      if (error) {
+        return T("Sync did not complete, for a reason Studio does not recognise. Studio retries within a few minutes. If it continues, write to us through etiuda.dev with this answer: {STATUS} {ERROR}.", { STATUS: status, ERROR: error });
+      }
+      return T("Sync did not complete, and no reason was given. Studio retries within a few minutes. If it continues, write to us through etiuda.dev with this answer: {STATUS}.", { STATUS: status });
+    }
+    return "";
+  }
+  /** One press on an invitation or a Join waiting, `call(dir, key)` the shell's channel: the list read again, or the refusal on that row. */
+  async function peopleAct(el, call) {
+    const key = el.getAttribute("data-v"), dir = teamTargetDir();
+    if (!key || !dir || typeof call !== "function") return;
+    const r = await call(dir, key);
+    if (!onTeamDir(dir) || !S.people || !samePath(S.people.dir, dir)) return;
+    if (!r || r.error) { S.people.said = Object.assign({}, S.people.said, { [key]: fullNamed(errOf(r), personShown(key)) }); paint(); return; } /* plant:full-named-row */
+    await peopleLoad(dir);
+    paint();
+  }
+  /** The list read once a visit of the Team screen, for a signed-in lead: each person by pseudonym, the invitations and Joins waiting. */
+  async function peopleLoad(dir) {
+    if (!signedIn() || !API || !API.peopleList || !S.desks || !S.desks.team) return;
+    S.people = { dir, list: [], rows: {}, reduction: null, stayOrder: null, staysKept: [], staySaved: false, staySaid: null, invites: [], confirms: [], said: {} };
+    const r = await API.peopleList(dir);
+    if (!onTeamDir(dir) || !S.people || !samePath(S.people.dir, dir)) return;
+    /* A list the shell could not read whole (the service refused a page, or the read failed) is said as such, never drawn as an empty team. */
+    S.people.unread = !r || !!r.error || (typeof r.reason === "string" && r.reason !== ""); /* plant:tp-people-unread */
+    const whole = !!r && !S.people.unread;
+    S.people.list = whole && Array.isArray(r.people) ? r.people.filter((p) => p && typeof p.person === "string") : [];
+    S.people.reduction = whole && r.reduction && typeof r.reduction === "object" ? r.reduction : null;
+    S.people.staysKept = whole && Array.isArray(r.staysKept) ? r.staysKept.filter((x) => typeof x === "string" && /^[0-9a-f]{64}$/.test(x)) : [];
+    S.people.invites = whole && Array.isArray(r.invites) ? r.invites : [];
+    S.people.confirms = whole && Array.isArray(r.confirms) ? r.confirms : [];
+    S.people.relay = r && !r.error && typeof r.relay === "boolean" ? r.relay : null;
+    S.people.stayOrder = S.people.reduction ? S.people.list.filter((p) => p.stays === true && p.owner !== true).map((p) => p.person) : null;
+    if (S.screen === "projects" && S.home === "team") paint();
+  }
+
+  /* A CATALOG ON NO TEAM PUBLISHES NOWHERE, and its page says so: each team this Studio leads is offered to put it on, and Make a team
+     stands beside them, on its own. */
+  function teamlessHtml(dir) {
+    const mine = chooseTeams();
+    const rows = mine.map((x) => '<div class="row2" data-team-add-row><span class="v spacer">' + esc(teamName(x)) + "</span>"
+      + '<button class="btn sm" data-act="team-add-pick" data-dir="' + esc(dir) + '" data-team="' + esc(x.id) + '"' + (S.teamAddBusy ? " disabled" : "") + ">"
+      + esc(choosePress(x)) + "</button></div>" + chooseWarn(x).map((l) => '<span class="n">' + esc(l) + "</span>").join("")).join("");
+    return '<p class="lede" data-no-team>' + esc(T("This catalog is on no team, so it publishes nowhere yet. Put it on a team, or make one first.")) + "</p>" /* plant:ton-teamless */
+      + (rows ? '<div class="kv" data-team-add>' + rows + "</div>" : "")
+      + (S.err ? '<span class="n" data-err>' + esc(errText()) + signInBeside() + "</span>" : "")
+      + '<div class="row2"><button class="btn ' + (rows ? "sm" : "solid") + '" data-act="team-new">' + I("add") + esc(T("Make a team")) + "</button></div>";
+  }
+
+  /* A CATALOG'S OWN TEAM PAGE WITH NO TEAM TO DRAW (paintTeams draws every team with teamPageHtml): a project naming a team whose keys
+     this Studio does not hold, a team file this Studio cannot take, or no team file at all, where the page offers the teams to put the
+     catalog on (teamlessHtml). */
+  function desksBodyHtml(d, dir) {
+    if (!d) return "";
+    /* A team at a shared folder, found there by the project's own Team screen, is one only an older Studio made (the folder team's removal):
+       the catalog is offered the teams this Studio leads, as one on no team. */
+    if (d.team && d.team.relay !== true && !onRelay(d.folder)) return teamlessHtml(dir); /* plant:fh-held-desks */
+    if (d.team) return "";
+    /* A PROJECT THAT NAMES A TEAM THIS STUDIO HOLDS NO KEYS FOR (the facts' letGo: no row for it in teams.json) says so, and offers to let
+       go of it. */
+    const letGoNow = !!d.letGo; /* plant:letgo-shown */
+    if (letGoNow) return '<p class="lede">' + esc(T("This project belongs to a team whose keys are not in this Studio, so nothing can be published to it from here. Letting go of the team leaves the draft as it is and lets the project make or choose a team again."))
+      + ' <button class="btn sm" data-act="team-letgo-ask">' + esc(T("Let go of the team…")) + "</button></p>";
+    /* A team file this Studio does not lead, or a key it does not hold, is a state of a team and says it; with no team file at all
+       the catalog is on no team, and its page says so. */
+    const noTeamFile = !d.lead && (!d.file || d.file === "none");
+    if (noTeamFile) return teamlessHtml(dir);
+    return teamBannersHtml(d, dir);
+  }
+
+  function paintDesks() {
+    return paintTeams();
+  }
+
+  /* Read on the way in, as the inbox and the statistics are: a team file changes while Studio is open. */
+  async function desksLoad(dirOverride) {
+    S.sent = "";
+    const dir = dirOverride || teamTargetDir();
+    if (!dir) { S.desks = null; S.desksLoadedFor = ""; paint(); return false; }
+    if (!API || typeof API.desks !== "function") { S.desks = null; S.desksLoadedFor = dir; paint(); return false; }
+    const r = await API.desks(dir);
+    if (!onTeamDir(dir)) return false;
+    if (!r || r.error) { S.desks = null; S.desksLoadedFor = dir; S.err = errOf(r); paint(); return true; }
+    if (!r.file && !r.folder && !r.team) { S.desks = null; S.desksLoadedFor = dir; S.err = null; paint(); return true; }
+    /* A handover a restore set going that ended after the restore replied (board 984): its ending, by the press's own flag. */
+    if (r.handoverDone) S.handoverDone = r.handoverDone;
+    S.desks = r; S.desksLoadedFor = dir; S.err = null;
+    if (API && typeof API.archive === "function" && !/^t-[0-9a-f]{16}$/.test(dir) && (!S.open || !samePath(S.open.dir, dir))) {
+      try {
+        const ar = await API.archive(dir);
+        if (ar && !ar.error && Array.isArray(ar.editions)) {
+          S.teamArch = Object.assign({}, S.teamArch || {}, { [dir]: ar.editions });
+        }
+      } catch {}
+    }
+    paint();
+    if (!S.people || !samePath(S.people.dir, dir)) await peopleLoad(dir);
+    return true;
+  }
+
+  /* WHILE A DESK HAS YET TO ANSWER ITS OPENING the screen reads the folder again every two seconds, keeping the codes typed;
+     an open cover waits for its own close. */
+  /* plant:fd4-wanted stood on teamTrialWanted, which is gone with the trial offer on the team cover; the mark stays until the plant guard has a way to retire one. */
+  /* THE TEAMS THIS STUDIO LEADS, read again when a first team's cover opens (board 962 stage 5, T5): the third choice lists them,
+     and what the library last read may be older than this window's last seal. Where they cannot be read the cover keeps its list. */
+  async function teamsRead() {
+    if (!API || typeof API.teams !== "function") return;
+    let r = null;
+    try { r = await API.teams(); } catch (e) { r = null; }
+    if (!r || r.error || !Array.isArray(r.teams)) return;
+    S.teams = r.teams;
+    if (S.screen === "projects" && S.home === "team" && !S.cover) paint();
+  }
+  /* WHAT REMOVE WILL DO, SAID BEFORE IT IS DONE (decision 27; the chief of staff's test: "Remove does what a lead would expect of the
+     word, and nothing happens unseen"). From the shell's removalShown, to a lead that signed in: how many computers of the person
+     leave the team with this one (b), whether this lead's admission of them to the licence goes or stays (a), and, to the owner,
+     that a co-lead's lead seat is freed with it (c), the seat known by the shell's seat/list or the owner's own list. A desk whose
+     person is not known leaves alone. The words are the copywriter's. */
+  function removalSaid(id, name) {
+    const seats = (S.desks && S.desks.seats) || null;
+    if (!seats || !seats.signedIn) return "";
+    const rm = seats.removal && seats.removal[id] ? seats.removal[id] : null;
+    const line = (s) => '<p class="lede" data-removal>' + esc(s) + "</p>";
+    if (!rm) return "";
+    const n = Number(rm.computers) || 1;
+    const leadSeat = rm.scope === "licence" && ownerOn() && rm.lead === true;
+    /* The ordinary case says nothing: one computer, the admission this Studio gave withdrawn with it. What differs is said: several
+       computers leaving at once, and, to the owner, a co-lead's team leader seat freed with it. */
+    const computers = n > 1 ? T("{NAME} leaves the team on all their computers in it at once. Computers leaving: {N}.", { NAME: name, N: n }) : ""; /* plant:tp-rm-computers */
+    /* The admission this lead gave stays where the person is in another of its teams; a seat that is not this lead's admission (their
+       organisation's or another team leader's) stays, and they can still sign in. Both differ from the ordinary case, so both are said. */
+    /* On a relay team a person still in another team is taken off this one at the service (board 1017's B; the condition 2 on
+       person/withdraw's team, 2026-11-22): then that is the line said in place of the admission's. */
+    const unplace = rm.scope === "kept" && rm.unplace === true /* plant:jd-ui-unplace */
+      ? T("{NAME} is taken off this team only, wherever you lead it from; their place in their other team stays. They come back to this team only by joining it again or by your admitting them.", { NAME: name }) : "";
+    const licence = unplace ? unplace : rm.scope === "kept" ? T("{NAME} is still in another of this Studio's teams, so your admission of them to the licence stays.", { NAME: name })
+      : rm.scope === "team" ? T("{NAME} holds a seat through their organisation or another team leader, not this team, and keeps it. {NAME} leaves this team and rejoins only if accepted again.", { NAME: name })
+      : ""; /* plant:tp-rm-scope */
+    const lead = leadSeat ? T("{NAME}'s team leader seat on the licence is freed too.", { NAME: name }) : "";
+    return (computers ? line(computers) : "") + (licence ? line(licence) : "") + (lead ? line(lead) : "");
+  }
+  /* A LEAD STAYS (decision 29 (b), the words: "A lead who is not the owner cannot remove another lead, from the team or
+     the licence: the screen says the co-lead stays and that only the licence's owner can take a lead out, and it does nothing
+     else"). True where this Studio is not the owner and the shell's seat/list names the desk's person as holding a lead seat. */
+  function leadStaysOf(id) {
+    const seats = (S.desks && S.desks.seats) || null;
+    const rm = seats && seats.signedIn && seats.removal ? seats.removal[id] : null;
+    return !!rm && rm.lead === true && !ownerOn();
+  }
+  function teamCoverHtml() {
+    onScreen("team");
+    if (S.teamWant === "remove") {
+      const id = S.memberGoing;
+      const row = S.desks && S.desks.team && (S.desks.team.roster || []).find((r) => r.id === id);
+      const name = (row && row.name) || S.memberName || id || "";
+      /* The confirmation's place holds the one line, and nothing can be pressed but Cancel (the copywriter's words). */
+      if (leadStaysOf(id)) return "<h2>" + esc(T("Remove {NAME} from the team", { NAME: name })) + "</h2>"
+        + '<div class="body"><p class="lede" data-lead-stays>' + esc(T("This team member holds a team leader seat. Only the licence owner can remove a team leader from the team.")) + "</p>"
+        + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + "</span></div>" : "") + "</div>"
+        + '<div class="foot"><span class="spacer"></span><button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button></div>";
+      /* ONE SHORT CONFIRMATION (the complication sweep's F, the chief of staff): the person's name, Remove from team and Cancel, and
+         only the lines that differ from the ordinary case. Remove ends someone's access, so it is confirmed once; a second press is asked
+         only where a removal came out partial (the shell's stillOn, said in the cover). */
+      const said = removalSaid(id, name);
+      return "<h2>" + esc(T("Remove from the team: {NAME}?", { NAME: name })) + "</h2>"
+        + (said || S.err ? '<div class="body">' + said
+          + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "") + "</div>" : "")
+        + '<div class="foot"><span class="spacer"></span>'
+        + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
+        + '<button class="btn solid" data-act="do-member-remove">' + I("remove") + esc(T("Confirm")) + "</button></div>";
+    }
+    /* HANDING A TEAM TO THE NEW SIGNING KEY (board 931 (7)): hands the team to this Studio's new key. */
+    if (S.teamWant === "handover") {
+      const isRelay = !!(S.desks && S.desks.relay);
+      const title = T("Move the team to this Studio?");
+      const body = isRelay
+        ? T("The team moves to this Studio and keeps its paid time. Team members' desks follow automatically. If the earlier computer may be compromised, start a new team instead.")
+        : T("The team moves to this Studio. Team members' desks follow automatically. If the earlier computer may be compromised, start a new team instead.");
+      /* THE HANDOVER ASKS WHY (the ruling), in the copywriter's words: the answer decides whether the team
+         keeps its lead box, and the line under it says what that means. Nothing is handed over until one is chosen. */
+      const why = S.handoverWhy === "new-computer" || S.handoverWhy === "other-hands" ? S.handoverWhy : "";
+      const ask = '<div class="kv" data-handover-why><span class="k">' + esc(T("Why is the team moving to the new key?")) + "</span>"
+        + '<div class="row2">' + seg("handover-why", [["new-computer", T("A new computer")], ["other-hands", T("The old key may be in other hands")]], why, "",
+          T("Why is the team moving to the new key?")) + "</div></div>"
+        + (why === "new-computer" ? '<p class="lede" data-handover-why-line="new-computer">' + esc(T("The team now uses this Studio. Every team member's desk updates automatically, including any that are off.")) + "</p>"
+          : why === "other-hands" ? '<p class="lede" data-handover-why-line="other-hands">' + esc(T("Studio guards the team's keys anew, so once they next change, the old key opens nothing published after that. A team member switched off across the handover and that change will need a new invitation, and Studio names each one. The old key can still sign, so if it is surely in other hands, a new team is the safe way.")) + "</p>" : "");
+      return "<h2>" + esc(title) + "</h2>"
+        + '<div class="body"><p class="lede">' + esc(body) + "</p>"
+        + ask
+        + (S.handoverBusy ? '<p class="lede" data-handover-progress>' + esc(T("Handing the team to the new signing key. If Studio closes before this ends, it carries on from where it stopped when it next starts.")) + "</p>" : "")
+        + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
+        + "</div>"
+        + '<div class="foot"><span class="spacer"></span>'
+        + '<button class="btn" data-act="cancel">' + esc(T("Cancel")) + "</button>"
+        + '<button class="btn solid" data-act="do-team-handover"' + (why ? "" : " disabled") + ">" + esc(T("Confirm")) + "</button></div>";
+    }
+    /* MAKE A TEAM asks nothing: the press makes it at once. This bubble opens only to say why a press made none, hung from that press. */
+    if (S.teamWant === "new") {
+      return '<div class="body">' + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "") + "</div>"
+        + '<div class="foot"><span class="spacer"></span>'
+        + '<button class="btn solid" data-act="cover-close">' + esc(T("Close")) + "</button></div>"; /* plant:ton-cover */
+    }
+    /* END: asked in a bubble from End team…, the only press that ends; the act's refusal is said here, where the press was. The
+       order of every Studio confirmation: Cancel first, Confirm last. */
+    if (S.teamWant === "end") {
+      const ending = (S.teams || []).find((t) => t && t.id === S.teamEnding), endName = ending ? teamName(ending) : "";
+      return "<h2>" + esc(endName ? T("End {TEAM}?", { TEAM: endName }) : T("End the team?")) + "</h2>"
+        + '<div class="body"><p class="lede">' + esc(T("Its members stop receiving revisions. This cannot be undone.")) + "</p>"
+        + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "") + "</div>"
+        + '<div class="foot"><span class="spacer"></span>'
+        + '<button class="btn solid" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
+        + '<button class="btn" data-act="do-team-end"' + (S.teamEndBusy ? " disabled" : "") + ">" + esc(T("Confirm")) + "</button></div>";
+    }
+    /* RENAME: the team's own name, signed into its file and carried to the desks at once, as typed and never translated. A team with
+       none shows its default as the field's placeholder, so nothing is stored until something is typed. */
+    if (S.teamWant === "rename") {
+      const teams = S.teams || [], cur = teams[Math.max(0, Math.min(S.teamTab || 0, teams.length - 1))];
+      const shown = cur && !(typeof cur.name === "string" && cur.name) ? teamOwnName(cur) : ""; /* plant:ui-rename-default */
+      return "<h2>" + esc(T("Rename the team")) + "</h2>"
+        + '<div class="body"><div class="kv"><span class="k">' + esc(T("Team name")) + "</span>"
+        + '<input class="field" id="teamRenameName" data-team-name spellcheck="false"' + (shown ? ' placeholder="' + esc(shown) + '"' : "") + ' value="' + esc(S.teamNameTyped || "") + '"></div>'
+        + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
+        + "</div>"
+        + '<div class="foot"><span class="spacer"></span>'
+        + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
+        + '<button class="btn solid" data-act="do-team-rename"' + (S.teamNewBusy ? " disabled" : "") + ">" + esc(T("Confirm")) + "</button></div>"; /* plant:ui-rename-cover */
+    }
+    const expOn = S.teamWant === "exports-sealed";
+    return "<h2>" + esc(expOn ? T("Encrypt what desks export?") : T("Allow desks to export unencrypted?")) + "</h2>"
+      + '<div class="body">'
+      + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
+      + "</div>"
+      + '<div class="foot"><span class="spacer"></span>'
+      + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
+      + '<button class="btn solid" data-act="do-team-exports">' + I("lock") + esc(T("Confirm")) + "</button></div>";
+  }
+
+  function teamMoveCoverHtml() {
+    onScreen("team");
+    const tm = S.teamMove || {};
+    const catTitle = tm.catTitle || "";
+    const fromTeam = (S.teams || []).find((t) => t && t.id === tm.fromTeamId);
+    const fromName = fromTeam ? teamName(fromTeam) : "";
+    const otherTeams = chooseTeams().filter((t) => t && t.id !== tm.fromTeamId);
+    const targetId = tm.targetId || (otherTeams[0] ? otherTeams[0].id : "");
+    const toTeam = (S.teams || []).find((t) => t && t.id === targetId);
+    const toName = toTeam ? teamName(toTeam) : "";
+
+    const c1Count = fromTeam ? (fromTeam.teammates || []).filter((m) => {
+      if (!m || !m.admitted || !m.catalog) return false;
+      return m.catalog.title === catTitle || m.catalog.id === tm.catId;
+    }).length : 0;
+    const count1Text = T("Team members on {FROM} using this catalog now, each keeping its revision: {N}.", { FROM: fromName, N: c1Count });
+
+    const proposals = tm.proposals || [];
+    const c2Count = proposals.filter((p) => p && ((p.pending | 0) > 0 || p.ok)).length;
+    const count2Text = T("Team members on {FROM} with changes to it waiting in Review, withdrawn when it moves: {N}.", { FROM: fromName, N: c2Count });
+    const reviewFirstBtn = c2Count > 0
+      ? ' <button class="btn sm" data-act="move-review-first">' + esc(T("Review first")) + "</button>"
+      : "";
+
+    const c3Count = toTeam
+      ? ((toTeam.teammates && toTeam.teammates.filter((m) => m && m.admitted).length) || toTeam.count || 0)
+      : 0;
+    const count3Text = T("Team members on {TO} who will receive it: {N}.", { TO: toName, N: c3Count });
+
+    const teamPicker = otherTeams.length > 1
+      ? '<div class="kv" style="margin-bottom:12px"><span class="k">' + esc(T("The team")) + '</span>'
+        + '<div class="row2">' + otherTeams.map((t) => {
+            const on = t.id === targetId;
+            return '<button class="btn sm' + (on ? ' solid' : '') + '" data-act="team-move-pick" data-team="' + esc(t.id) + '">' + esc(teamName(t)) + '</button>';
+          }).join(" ") + '</div></div>'
+      : "";
+
+    return "<h2>" + esc(T("Move {CATALOG} to another team?", { CATALOG: catTitle })) + "</h2>"
+      + '<div class="body">'
+      + teamPicker
+      + '<p class="lede">' + esc(count1Text) + "</p>"
+      + '<p class="lede">' + esc(count2Text) + reviewFirstBtn + "</p>"
+      + '<p class="lede">' + esc(count3Text) + "</p>"
+      + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
+      + "</div>"
+      + '<div class="foot"><span class="spacer"></span>'
+      + '<button class="btn solid" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
+      + '<button class="btn" data-act="do-team-move-catalog">' + esc(T("Confirm")) + "</button></div>";
+  }
+
+  /* THE QUESTION OF LETTING GO OF A TEAM THIS STUDIO HOLDS NO KEYS FOR (Team screen). The facts it carries are the copywriter's: what the
+     team's members keep, what this Studio can no longer do, and that the draft stays. */
+  function teamLetGoCoverHtml() {
+    onScreen("team");
+    return "<h2>" + esc(T("Stop publishing this catalog to the team?")) + "</h2>"
+      + '<div class="body"><p class="lede">' + esc(T("Team members keep the revision they have.")) + "</p>"
+      + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
+      + "</div>"
+      + '<div class="foot"><span class="spacer"></span>'
+      + '<button class="btn solid" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
+      + '<button class="btn" data-act="do-team-letgo">' + esc(T("Confirm")) + "</button></div>";
+  }
+
+  function teamLeaveCoverHtml() {
+    onScreen("team");
+    const tl = S.teamLeave || {};
+    const catTitle = tl.catTitle || "";
+    const team = tl.teamName || "";
+    const heading = T("Remove {TITLE} from {TEAM}?", { TITLE: catTitle, TEAM: team });
+    const line1 = T("Its revisions are withdrawn from the team, so it leaves the Library on every team member's desk and no new revision reaches them.");
+    const line2 = T("Adding it to {TEAM} again and publishing restores it.", { TEAM: team });
+    return "<h2>" + esc(heading) + "</h2>"
+      + '<div class="body">'
+      + '<p class="lede">' + esc(line1) + "</p>"
+      + '<p class="lede">' + esc(line2) + "</p>"
+      + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
+      + "</div>"
+      + '<div class="foot"><span class="spacer"></span>'
+      + '<button class="btn solid" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
+      + '<button class="btn" data-act="do-team-catalog-leave">' + esc(T("Confirm")) + "</button></div>";
+  }
+
+  /* THE ACTS THE TEAM PAGE WRITES, joined to ui/app.js's ACTS. Each is looked up by name when pressed. */
+  const TEAM_ACTS = {
+    "team-rename": async () => {
+      const teams = S.teams || [], t = teams[Math.max(0, Math.min(S.teamTab || 0, teams.length - 1))];
+      if (!t) return;
+      S.teamWant = "rename"; S.err = null; S.cover = "team"; S.teamNameTyped = typeof t.name === "string" ? t.name : ""; paint();
+    },
+    "do-team-rename": async () => {
+      if (S.cover !== "team" || S.teamWant !== "rename" || S.teamNewBusy) return;
+      const typed = $("#teamRenameName") ? $("#teamRenameName").value : (S.teamNameTyped || "");
+      S.teamNameTyped = typed;
+      const dir = teamTargetDir();
+      S.teamNewBusy = true; S.err = null; paintCover();
+      let r = null;
+      try { r = await API.teamRename(dir, typed); } catch (e) { r = null; }
+      S.teamNewBusy = false;
+      if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
+      S.cover = null; S.err = null; S.teamWant = ""; S.teamNameTyped = "";
+      if (onTeamDir(dir)) { S.desks = r; S.desksLoadedFor = dir; }
+      await loadProjects();
+      paint();
+    },
+    /* The team is made with no name (the default stands until Rename…); a refusal opens the team bubble saying it. */
+    "do-team-new": async () => {
+      if (S.teamNewBusy) return;
+      S.teamNewBusy = true; S.teamWant = "new"; S.err = null;
+      if (S.cover === "team") { S.cover = null; paint(); }
+      let r = null;
+      try { r = await API.teamNew(); } catch (e) { r = null; } /* plant:ui-new-name-sent */
+      S.teamNewBusy = false;
+      if (r && r.signing && S.host) S.host.signing = r.signing;
+      if (!r || r.error) { S.err = errOf(r); S.cover = "team"; paint(); return; } /* plant:ton-refused */
+      S.cover = null; S.err = null; S.teamWant = ""; S.teamNameTyped = "";
+      /* Made from the publish step of a catalog on no team: the catalog goes on the new team, and publishing comes back to its step. */
+      if (S.prMake && r.team && r.team.id) {
+        const d = S.prMake;
+        S.prMake = "";
+        let c = null;
+        try { c = API.teamChoose ? await API.teamChoose(d, r.team.id) : null; } catch (e) { c = null; }
+        if (c && !c.error) { await prBackTo(d, r.team.id); return; } /* plant:pr-make-back */
+        S.err = errOf(c);
+      }
+      await loadProjects();
+      const idx = (S.teams || []).findIndex((x) => x && r.team && x.id === r.team.id);
+      if (idx >= 0) S.teamTab = idx;
+      if (S.screen === "projects" && S.home === "team") {
+        S.desks = null; S.desksLoadedFor = "";
+        /* A catalog's own page stays the catalog's, now listing the new team to put it on. */
+        if (S.teamPickDir) await desksLoad(S.teamPickDir); /* plant:ton-pick-stay */
+        else { S.teamDir = ""; paint(); }
+      } else await openHomeTeam();
+    },
+    "team-tab": async (el) => {
+      /* THE TEAM PAGE'S MENU OF TEAMS USES THIS ACT (the arrow beside the team's name, tpHeadHtml): a press there swaps the page to that
+         team. Off the Team screen, where no strip is painted since the Overview became the canvas, a press only switches
+         the tab and repaints. */
+      if (!(S.screen === "projects" && S.home === "team")) {
+        S.teamTab = +(el.getAttribute("data-i") || el.getAttribute("data-tab")) || 0;
+        paint();
+        return;
+      }
+      saveTeamTyped();
+      const fromMenu = !!(el.closest && el.closest("[data-tp-menu]"));
+      S.teamTab = +(el.getAttribute("data-i") || el.getAttribute("data-tab")) || 0;
+      S.teamPickDir = ""; S.teamDir = "";
+      S.dkNote = null; S.people = null; S.piSaid = null; S.piTyped = "";
+      S.tpOpen = ""; S.tpFilter = ""; S.tpSet = {}; S.tpMenu = false;
+      S.desks = null; S.desksLoadedFor = "";
+      await desksLoad();
+      /* A team chosen from the arrow's menu hands the hand back to the arrow, which the repaint drew afresh. */
+      const arrow = fromMenu && document.querySelector ? document.querySelector('#main [data-act="tp-team-menu"]') : null;
+      if (arrow && arrow.focus) arrow.focus();
+    },
+    /* THE TEAM PAGE'S OWN ACTS: a person's row opens and shuts in place, as a settings row does; a line of Team status filters the
+       list, and the lit line or the chip's cross clears it; the arrow by the team's name lists the other teams; a catalog's chip opens
+       the Library at that catalog. */
+    "tp-row": (el) => tpToggle(el.getAttribute("data-v") || "", true),
+    "tp-set": (el) => tpSetToggle(el.getAttribute("data-v") || ""),
+    "tp-filter": (el) => {
+      const v = el.getAttribute("data-v") || "";
+      S.tpFilter = !v || S.tpFilter === v ? "" : v; /* plant:tp-filter-act */
+      S.tpOpen = "";
+      paint();
+    },
+    "tp-team-menu": () => {
+      S.tpMenu = !S.tpMenu;
+      paint();
+      const first = S.tpMenu ? document.querySelector('#main [data-tp-menu] [role="menuitem"]') : null;
+      if (first) first.focus();
+    },
+    "tp-move-copy": async (el) => {
+      const r = await API.moveCopy(el.getAttribute("data-move") || "");
+      if (!r || r.error || !r.file) { if (r && r.error) { S.err = errOf(r); paint(); } return; }
+      await openUpgradePlan(r.file); /* plant:mv-copy-act */
+    },
+    "tp-move-dismiss": async (el) => {
+      const r = await API.moveDismiss(el.getAttribute("data-move") || "");
+      if (!r || r.error) { S.err = errOf(r); paint(); return; }
+      await teamsRead(); /* plant:mv-dismiss-act */
+    },
+    "tp-lib": async (el) => {
+      const dir = el.getAttribute("data-dir") || "";
+      S.home = "library"; S.teamPickDir = ""; S.tpMenu = false;
+      if (S.screen !== "projects") await ACTS["to-projects"](el); else paint();
+      if (!dir) return;
+      const row = Array.from(document.querySelectorAll('#main tr[data-ctx="project"]')).find((r) => samePath(r.getAttribute("data-dir") || "", dir));
+      if (row) { row.scrollIntoView({ block: "center" }); row.focus({ preventScroll: true }); }
+    },
+    "team-handover": () => { if (S.desks) { S.teamWant = "handover"; S.handoverWhy = ""; S.cover = "team"; S.err = null; paint(); } },
+    "handover-why": (el) => {
+      if (S.cover !== "team" || S.teamWant !== "handover" || S.handoverBusy) return;
+      const v = el.getAttribute("data-v");
+      S.handoverWhy = v === "new-computer" || v === "other-hands" ? v : ""; S.err = null; paintCover();
+    },
+    "do-team-handover": async () => {
+      if (S.cover !== "team" || S.teamWant !== "handover") return;
+      const why = S.handoverWhy === "new-computer" || S.handoverWhy === "other-hands" ? S.handoverWhy : "";
+      if (!why) return; /* plant:lb-page-why */
+      const dir = teamTargetDir();
+      if (!dir) return;
+      S.handoverBusy = true; S.err = null; paintCover();
+      const r = await API.teamHandover(dir, why);
+      S.handoverBusy = false;
+      if (!onTeamDir(dir)) return;
+      if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
+      S.cover = null; S.err = null; S.teamWant = ""; S.handoverDone = dir;
+      await desksLoad(dir);
+    },
+    /* ADD A CATALOG TO THIS TEAM, from the Teams screen (T5): the row's list opens and closes, and a press adds that catalog. */
+    /* ADD A CATALOG TO THIS TEAM, from the Team screen (T5): the row's list opens and closes, and a press adds that catalog. */
+    /* END TEAM… ASKS FIRST: the press opens the bubble, and only its Confirm ends the team. A refusal stays in the
+       bubble: said on the page's head it was drawn nowhere, and the press read as doing nothing. */
+    "team-end": (el) => {
+      const id = (el && el.getAttribute && el.getAttribute("data-team")) || "";
+      if (!id) return;
+      S.teamWant = "end"; S.teamEnding = id; S.teamEndBusy = false; S.err = null; S.cover = "team"; paint();
+    },
+    "do-team-end": async () => {
+      if (S.cover !== "team" || S.teamWant !== "end" || S.teamEndBusy) return;
+      const id = S.teamEnding || "";
+      if (!id || !API || typeof API.teamEnd !== "function") return;
+      S.teamEndBusy = true; S.err = null; paintCover();
+      let r = null;
+      try { r = await API.teamEnd(id); } catch (e) { r = null; }
+      S.teamEndBusy = false;
+      if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
+      S.cover = null; S.teamWant = ""; S.teamEnding = ""; S.err = null; paintCover();
+      S.teamDir = ""; S.teamPickDir = ""; S.desks = null; S.desksLoadedFor = "";
+      await teamsRead();
+      S.teamTab = Math.max(0, Math.min(S.teamTab || 0, Math.max(0, (S.teams || []).length - 1)));
+      if (S.screen === "projects" && S.home === "team") {
+        const nextDir = teamTargetDir();
+        if (nextDir) await desksLoad(nextDir);
+        else paintTeams();
+      }
+    },
+    "team-add-pick": async (el) => {
+      const dir = el.getAttribute("data-dir") || "", team = el.getAttribute("data-team") || S.teamAdding;
+      if (!dir || !team || S.teamAddBusy) return;
+      S.teamAddBusy = true; S.err = null; paintMain();
+      let r = null;
+      try { r = await API.teamChoose(dir, team); } catch (e) { r = null; }
+      S.teamAddBusy = false;
+      if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
+      S.teamAdding = ""; S.err = null;
+      await loadProjects();
+      if (S.screen === "projects" && S.home === "team") await desksLoad();
+      else paint();
+    },
+    "do-team-catalog-leave": async () => {
+      if (!S.teamLeave || S.teamLeaveBusy) return;
+      const { dir, teamId, catId } = S.teamLeave;
+      if (!teamId || !catId) return;
+      S.teamLeaveBusy = true;
+      const res = API && API.teamLeave ? await API.teamLeave(dir, teamId, catId) : { error: "No API" };
+      S.teamLeaveBusy = false;
+      if (!res || res.error) {
+        S.err = errOf(res);
+        if (API && API.teams) {
+          try {
+            const tr = await API.teams();
+            if (tr && tr.teams) S.teams = tr.teams;
+          } catch {}
+        }
+        await refreshHeld(dir);
+        paintCover();
+        const said = errText();
+        if (said) tell(said);
+        return;
+      }
+      S.cover = null;
+      S.teamLeave = null;
+      S.err = null;
+      S.teamToast = T("The catalog is off the team, and it publishes nowhere until it is given a team.");
+      tell(S.teamToast);
+      if (API && API.teams) {
+        try {
+          const tr = await API.teams();
+          if (tr && tr.teams) S.teams = tr.teams;
+        } catch {}
+      }
+      if (API && API.projects) {
+        try {
+          const pr = await API.projects();
+          if (pr && pr.projects) S.projects = pr.projects;
+        } catch {}
+      }
+      if (S.teamDir && samePath(S.teamDir, dir)) S.teamDir = "";
+      await refreshHeld(dir);
+      if (S.screen === "projects" && S.home === "team") await desksLoad();
+      else paint();
+    },
+    /* LETTING GO OF A TEAM THIS STUDIO HOLDS NO KEYS FOR: the question, then the shell once; the screen is read again either way. */
+    "team-letgo-ask": () => {
+      if (!S.desks || !S.desks.letGo) return;
+      S.cover = "team-letgo"; S.err = null; paint();
+    },
+    "do-team-letgo": async () => {
+      if (S.cover !== "team-letgo" || S.letGoBusy) return;
+      const dir = teamTargetDir();
+      if (!dir) return;
+      S.letGoBusy = true; S.err = null; paintCover();
+      const res = API && API.teamLetGo ? await API.teamLetGo(dir) : { error: "No API" };
+      S.letGoBusy = false;
+      if (!res || res.error) { S.err = errOf(res); paintCover(); return; }
+      S.cover = null; S.err = null;
+      if (API && API.projects) {
+        try { const pr = await API.projects(); if (pr && pr.projects) S.projects = pr.projects; } catch {}
+      }
+      await refreshHeld(dir);
+      paint();
+    },
+    "team-move-pick": (el) => {
+      const tid = el && el.getAttribute && el.getAttribute("data-team");
+      if (S.teamMove && tid) {
+        S.teamMove.targetId = tid;
+        paintCover();
+      }
+    },
+    "move-review-first": () => {
+      S.cover = null;
+      if (S.screen === "project") { S.section = "proposals"; paint(); return; }
+      const dir = S.teamMove && S.teamMove.dir;
+      if (dir) return openToSection(dir, "proposals");
+      S.section = "proposals";
+      paint();
+    },
+    "do-team-move-catalog": async () => {
+      if (!S.teamMove || S.teamMoveBusy) return;
+      const { dir, targetId } = S.teamMove;
+      if (!dir || !targetId) return;
+      S.teamMoveBusy = true;
+      const res = API && API.teamMoveCatalog ? await API.teamMoveCatalog(dir, targetId) : { error: "No API" };
+      S.teamMoveBusy = false;
+      if (!res || res.error) {
+        S.err = errOf(res);
+        if (API && API.teams) {
+          try {
+            const tr = await API.teams();
+            if (tr && tr.teams) S.teams = tr.teams;
+          } catch {}
+        }
+        await refreshHeld(dir);
+        paintCover();
+        const said = errText();
+        if (said) tell(said);
+        return;
+      }
+      const toTeam = (S.teams || []).find((t) => t && t.id === targetId);
+      const teamLabel = toTeam ? teamName(toTeam) : "";
+      S.cover = null;
+      S.teamMove = null;
+      S.err = null;
+      S.teamToast = T("The catalog is on {TEAM} now.", { TEAM: teamLabel });
+      tell(S.teamToast);
+      if (API && API.teams) {
+        try {
+          const tr = await API.teams();
+          if (tr && tr.teams) S.teams = tr.teams;
+        } catch {}
+      }
+      if (API && API.projects) {
+        try {
+          const pr = await API.projects();
+          if (pr && pr.projects) S.projects = pr.projects;
+        } catch {}
+      }
+      if (S.teamDir && samePath(S.teamDir, dir)) S.teamDir = "";
+      await refreshHeld(dir);
+      if (S.screen === "projects" && S.home === "team") await desksLoad();
+      else paint();
+    },
+    /* A desk's export, Plain or Sealed: the segment shows what the team file says. */    /* As the switch above, and the segment shows what the team file says. */
+    "team-exports": (el) => {
+      const v = el.getAttribute("data-v"), t = S.desks && S.desks.team;
+      if (!t || v === (t.exportsSealed ? "sealed" : "plain")) return;
+      S.teamWant = "exports-" + v; S.cover = "team"; S.err = null; paint();
+    },
+    /* The lead's switch for sharing cards: one press writes the team file, no cover, since nothing is lost either way. */
+    "team-sharing": async (el) => {
+      const v = el.getAttribute("data-v"), t = S.desks && S.desks.team;
+      if (!t || (v === "off") === (t.sharing === "off")) return;   /* already as asked */
+      const dir = teamTargetDir();
+      const r = await API.teamSharing(dir, v === "on");
+      if (!onTeamDir(dir)) return;   /* as deskAsk */
+      if (!r || r.error) { S.err = errOf(r); paint(); return; }
+      S.desks = r; S.desksLoadedFor = dir; S.err = null;
+      paint();
+    },
+    "do-team-exports": async () => {
+      const dir = teamTargetDir();
+      const r = await API.teamExports(dir, S.teamWant === "exports-sealed");
+      if (!onTeamDir(dir)) return;   /* as deskAsk */
+      if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
+      S.desks = r; S.desksLoadedFor = dir; S.cover = null; S.err = null; S.teamWant = "";
+      paint();
+    },
+    "desk-refuse": async (el) => {
+      const dir = teamTargetDir();
+      const r = await API.deskRefuse(dir, el.getAttribute("data-id"));
+      if (!onTeamDir(dir)) return;   /* as deskAsk */
+      if (!r || r.error) { S.err = errOf(r); paint(); return; }
+      S.desks = r; S.desksLoadedFor = dir; S.err = null; S.dkNote = null; paint();
+    },
+    /* The Desks line for a spent invitation. The press moves the team to a new key and cancels nothing. */
+    "team-key-move": async () => {
+      const dir = teamTargetDir();
+      const r = await API.teamKeyMove(dir);
+      if (!onTeamDir(dir)) return;
+      if (!r || r.error) { S.err = errOf(r); paint(); return; }
+      S.desks = r; S.desksLoadedFor = dir; S.err = null; paint();
+    },
+    /* FOR THE IT DEPARTMENT: the template saved where the shell's folder dialog says, or the value on the clipboard. */
+    "policy-save": async () => {
+      const dir = teamTargetDir();
+      const r = await API.policySave(dir, T("Where to save the Group Policy template"));
+      if (!onTeamDir(dir)) return;
+      if (!r || r.error) { S.err = errOf(r); paint(); return; }
+      if (r.canceled) return;
+      S.err = null; S.dkNote = [T("The template is in {FOLDER}, laid out as a PolicyDefinitions folder holds it.", { FOLDER: r.folder })]; paint();
+    },
+    "policy-copy": async () => {
+      const dir = teamTargetDir();
+      const r = await API.policyCopy(dir);
+      if (!onTeamDir(dir)) return;
+      if (!r || r.error) { S.err = errOf(r); paint(); return; }
+      S.err = null; S.dkNote = [T("Team leader key copied to the clipboard.")]; paint();
+    },
+    "member-remove": (el) => {
+      if (!S.desks || !S.desks.team) return;
+      S.memberGoing = el.getAttribute("data-id");
+      S.memberName = "";
+      S.teamWant = "remove";
+      S.cover = "team";
+      S.err = null;
+      paint();
+    },
+    "do-member-remove": async () => {
+      if (S.cover !== "team" || S.teamWant !== "remove") return;
+      const id = S.memberGoing, t = S.desks && S.desks.team;
+      if (!t || !id || leadStaysOf(id)) return;
+      const row = (t.roster || []).find((r) => r.id === id);
+      const name = (row && row.name) || S.memberName || id;
+      const dir = teamTargetDir();
+      const r = await API.memberRemove(dir, t.id, id, true);
+      if (!onTeamDir(dir)) return;
+      /* The desks that came off in this press, the pressed one alone where the shell names none (shell/main.js gone). */
+      const gone = r && Array.isArray(r.gone) && r.gone.length ? r.gone : [id];
+      const dropGone = () => { if (Array.isArray(t.roster)) t.roster = t.roster.filter((one) => gone.indexOf(one.id) < 0); };
+      /* Some of the person's computers came off and one or more did not (tau 2 of the review of 2026-11-22). The cover
+         stays with the shell's sentence, how many are still on the team, and no note that the person is off; it stands on a
+         computer still there, so Remove pressed again takes the rest off. */
+      if (r && Array.isArray(r.stillOn) && r.stillOn.length && r.said) {
+        S.memberName = name;
+        S.memberGoing = String(r.stillOn[0]); /* plant:rmtau2-going */
+        S.err = r.said;
+        if (r.team && Array.isArray(r.team.roster)) { S.desks = r; S.desksLoadedFor = dir; }
+        else dropGone();
+        paint();
+        teamsRead();
+        return;
+      }
+      /* The team file landed and one catalog's reseal is still owed (board 978). The cover stays, and it says the
+         teammate is removed; the note is the same one a removal that went through cleanly leaves. */
+      if (r && r.resealOwed && r.said) {
+        S.memberName = name;
+        S.err = r.said;
+        S.dkNote = [T("{NAME} is no longer on the team.", { NAME: name })];
+        if (typeof r.catchUpSaid === "string" && r.catchUpSaid) S.dkNote.push(T(r.catchUpSaid));
+        if (r.team && Array.isArray(r.team.roster)) { S.desks = r; S.desksLoadedFor = dir; }
+        else dropGone();
+        paint();
+        teamsRead();
+        return;
+      }
+      if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
+      if (r.removed === false) { S.err = r.said || r.refused || null; paintCover(); return; }
+      /* The removal waits (offline, this computer behind, or its move refused as a fork): the Desks screen says so, by name, until it
+         is applied; never "no longer on the team" before the relay holds it. */
+      if (r.pending) {
+        S.cover = null; S.err = null; S.teamWant = ""; S.memberGoing = "";
+        S.dkNote = [];
+        S.desks = r; S.desksLoadedFor = dir;
+        paint();
+        teamsRead();
+        return;
+      }
+      S.cover = null; S.err = null; S.teamWant = ""; S.memberGoing = "";
+      S.dkNote = [T("{NAME} is no longer on the team.", { NAME: name })];
+      if (typeof r.catchUpSaid === "string" && r.catchUpSaid) S.dkNote.push(T(r.catchUpSaid)); /* plant:rs-catch-said */
+      S.desks = r; S.desksLoadedFor = dir;
+      paint();
+      teamsRead();
+    },
+    /* A lead admits a person from the Team screen's list, by pseudonym, at once and with no confirmation; the row then says so, or says the
+       refusal with its Admit kept. The shell records the admission beside the team for the watch. */
+    "person-admit": async (el) => {
+      const key = el.getAttribute("data-v"), dir = teamTargetDir();
+      if (!key || !dir || !API || !API.personAdmit) return;
+      const r = await API.personAdmit(dir, key, "list");
+      if (!onTeamDir(dir) || !S.people || !samePath(S.people.dir, dir)) return;
+      S.people.rows = Object.assign({}, S.people.rows, { [key]: r && !r.error ? { admitted: true } : { said: fullNamed(errOf(r), personShown(key)) } }); /* plant:full-named-list */
+      paint();
+    },
+    /* INVITE BY EMAIL ADDRESS (board 1017): the address typed, to this team; then the list again, the invitation waiting under the field.
+       What is not yet an address is said under the field and sends nothing. */
+    "person-invite": async () => {
+      const dir = teamTargetDir(), el = document.querySelector ? document.querySelector("#main input[data-person-invite]") : null;
+      const typed = el ? String(el.value || "") : String(S.piTyped || "");
+      if (!typed.trim() || !dir || !API || !API.personInvite) return;
+      S.piTyped = typed;
+      if (!addressShaped(typed)) { S.piSaid = { dir, hint: typed.trim() }; paint(); return; }
+      const r = await API.personInvite(dir, typed.trim());
+      if (!onTeamDir(dir)) return;
+      S.piSaid = r && !r.error ? null : { dir, said: errOf(r) };
+      if (r && !r.error) { S.piTyped = ""; if (el) el.value = ""; await peopleLoad(dir); }
+      paint();
+    },
+    /* Withdraw, Confirm and admit, and Decline on the rows under the field: at once, then the list again; a refusal is said on its row. */
+    "person-invite-withdraw": async (el) => peopleAct(el, API && API.personInviteWithdraw),
+    "person-confirm": async (el) => peopleAct(el, API && API.personConfirm),
+    "person-decline": async (el) => peopleAct(el, API && API.personDecline),
+    "person-stay": (el) => {
+      const code = el.getAttribute("data-v"), dir = teamTargetDir();
+      if (!code || !dir || !S.people || !samePath(S.people.dir, dir) || !S.people.reduction || !(S.lic && S.lic.signinOwner === true)) return;
+      const isOwner = (p) => p.owner === true;
+      const row = S.people.list.find((p) => p.person === code);
+      if (!row || isOwner(row)) return;
+      const cur = Array.isArray(S.people.stayOrder) ? S.people.stayOrder.slice()
+        : S.people.list.filter((p) => p.stays === true && !isOwner(p)).map((p) => p.person);
+      S.people.stayOrder = cur.indexOf(code) >= 0 ? cur.filter((c) => c !== code) : cur.concat([code]);
+      S.people.staySaved = false;
+      S.people.staySaid = null;
+      paint();
+    },
+    "seat-stay-save": async () => {
+      const dir = teamTargetDir();
+      if (!dir || !API || !API.seatStay || !S.people || !samePath(S.people.dir, dir) || !S.people.reduction) return;
+      if (!(S.lic && S.lic.signinOwner === true)) return; /* only the owner chooses who stays (peopleHtml's choosesStays) */
+      const isOwner = (p) => p.owner === true;
+      const shown = Array.isArray(S.people.stayOrder) ? S.people.stayOrder.slice()
+        : S.people.list.filter((p) => p.stays === true && !isOwner(p)).map((p) => p.person);
+      const kept = Array.isArray(S.people.staysKept) ? S.people.staysKept : [];
+      const chosen = kept.concat(shown); /* plant:seat-team-ui-kept */
+      const r = await API.seatStay(dir, chosen); /* plant:seat-team-ui-save */
+      if (!onTeamDir(dir) || !S.people || !samePath(S.people.dir, dir)) return;
+      if (!r || r.error) { S.people.staySaid = errOf(r); S.people.staySaved = false; paint(); return; }
+      S.people.staySaid = null;
+      S.people.staySaved = true;
+      S.people.stayOrder = shown;
+      S.people.list = S.people.list.map((p) => Object.assign({}, p, { stays: isOwner(p) || shown.indexOf(p.person) >= 0 }));
+      paint();
+    },
+  };
+
+  return {
+    TEAM_ACTS, desksBodyHtml, desksLoad, keyMade, paintDesks, paintTeams, teamCoverHtml, teamLeaveCoverHtml, teamLetGoCoverHtml,
+    teamMoveCoverHtml, teamProjectInfo, teamTargetDir, tpSignedInHtml, tpToggle
+  };
+};

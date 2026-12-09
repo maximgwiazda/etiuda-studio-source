@@ -1,0 +1,179 @@
+/* ONE PERSON'S RECORDS, ERASED AT THEIR OWN ASK (section 13 of the licence design; decision 50: "a person removed from
+ * a licence, or who asks, has what the service and the relay keep about them gone within a stated number of days, nothing a paying
+ * licence needs to count its seats is broken by it, and the papers can say the number truthfully"). core.mjs person/erase binds
+ * these on D1 for the person a fresh ID token proves; scripts/erase-person.mjs renders the same statements as text for a person who
+ * can no longer sign in, named by their code. One list, so the route and the hand script can never erase two ways.
+ *
+ *     const list = eraseStatements({ person, now, until, keyUntil })   // person: q => SQL naming the keyed person; until: the relay keep's end;
+ *                                                                     // keyUntil: a freed Studio key's end (core.mjs KEY_FREED_MS from now)
+ *
+ * In order, every licence at once: the person's desks named for each licence they held a place on (erasures, desk public keys and
+ * nothing else, so the leads' Studios take them off their relay teams); the people they admitted handed to the licence's owner, as
+ * an owner's unnaming hands a lead's team (core.mjs unnamed), so nobody else's seat moves, or where the seats follow Entra kept on their team admitted by nobody; their admissions, their name as a lead and
+ * the owner's mark on another's name; their Studio keys' doors, proofs, ended member keys and bindings; their desks' places, their seats, their
+ * staying choices (seat_stays: who stays when seats in force fall below the seated, the review's D5 of 2026-11-22), their
+ * removal stamps and their held desks; the administrative acts that touched them (admin_acts), and their name on those they took; a team of theirs that still has members kept by its relay team and name alone (teams_left), and their name on a move order (move_orders, move_desks), what an order nobody took kept of them (move_kept) and such an order's end (move_ended); their Studio keys on an Entra licence (entra_keys) and their desks and their bound Studio keys named as freed (freed_desks, public keys alone); their ownership of a licence, the licence staying live and counted with no owner until the
+ * vendor names one; a payment binding of theirs that never paid, and the name typed on one that pays; their name on a held payment's
+ * notice; their asks and every invitation to
+ * their address (the one act); and their own row last, since the hand script finds the person
+ * through it. WHAT STAYS, and why: a licence's trial_unit (a trial is once per person), and the person's row and payment binding
+ * while a subscription they pay stands in pay_subs, since its renewals are matched to them (pay.mjs knownSubscription); each ends
+ * by purgeRetention's own rule; and a member key (member_keys) whose certificate, replaced key or seven-day change span has not ended, since it counts the
+ * person's live member keys and the change's span, kept keyed and nameless until all three ends pass (purgeRetention) and named in the
+ * erase answer's stays (core.mjs person/erase). The row that stays holds the keyed person, the provider, the code and the dates, never their name,
+ * address or vouched mark, which go in the same batch whether the row stays or not.
+ */
+import { statement } from "./attach.mjs";
+
+const PERSON_PREFIX = "person:";
+const MEMBER_CHANGE_DAYS = 7, MEMBER_CHANGE_MS = MEMBER_CHANGE_DAYS * 86400000;
+
+/* A freed row's end merged on conflict: 0, an end not known, wins; else the later. The one rule for every writer of freed_desks. */
+const FREED_UNTIL_MERGED = "until = CASE WHEN freed_desks.until = 0 OR excluded.until = 0 THEN 0 ELSE MAX(freed_desks.until, excluded.until) END";
+
+function eraseStatements(o) {
+  if (!Number.isSafeInteger(o.keyUntil)) throw new Error("eraseStatements needs keyUntil, a freed Studio key's end");
+  const P = o.person;
+  const leads = q => "SELECT lead FROM bindings WHERE person = " + P(q);
+  /* A desk key is a computer's, and two people may sign in from one (review 3 of erasure, finding 1; the ruling):
+     where another person has a desk_keys row for it on that licence, signed out or not, it is theirs too, so it is neither named to
+     that licence's leads nor taken off its freed list; a held-back row (until = 0) waits in erasures until the last other person's row
+     for that computer on that licence goes. */
+  const nobodyElse = (q, l, k) => "NOT EXISTS (SELECT 1 FROM desk_keys o WHERE o.licence = " + l + " AND o.desk_key = " + k + " AND o.person <> " + P(q) + ")"; /* plant:erase-shared */
+  return [
+    /* Each desk to the leads of the licence it held a place on (desk_keys, signed out or freed included), and to no other: a licence the person was only admitted to never had that computer on its teams, and a key placed on no
+       licence was on none. */
+    statement(q => "INSERT INTO erasures (licence, desk_key, until) SELECT m.licence, m.desk_key, " + q(o.until) + " FROM desk_keys m WHERE m.person = " + P(q)
+      + " AND " + nobodyElse(q, "m.licence", "m.desk_key") /* plant:erase-pairs */
+      + " ON CONFLICT (licence, desk_key) DO UPDATE SET until = MAX(erasures.until, excluded.until)"), /* plant:erase-relay */
+    statement(q => "INSERT INTO erasures (licence, desk_key, until) SELECT m.licence, m.desk_key, 0 FROM desk_keys m WHERE m.person = " + P(q)
+      + " AND NOT " + nobodyElse(q, "m.licence", "m.desk_key") /* plant:erase-shared-hold */
+      + " ON CONFLICT (licence, desk_key) DO NOTHING"),
+    /* Where the seats follow Entra a lead's team is not the owner's to inherit: its invitations go with the lead, and its members stay on the
+       team admitted by nobody (lead "left:" and the team, which no person is keyed as), so an order can still move them (core.mjs
+       moveMembers); nothing of the lead stays on those rows, and they go with the team kept for it (teams_left, purgeRetention). */
+    statement(q => "UPDATE OR IGNORE admitted_by SET lead = 'left:' || team WHERE lead = " + P(q) + " AND team IS NOT NULL"
+      + " AND EXISTS (SELECT 1 FROM licences WHERE id = admitted_by.licence AND seat_source = 'entra')"), /* plant:erase-team-members-kept */
+    statement(q => "UPDATE OR IGNORE admitted_by SET lead = (SELECT owner FROM licences WHERE id = admitted_by.licence) WHERE lead = " + P(q)
+      + " AND EXISTS (SELECT 1 FROM licences WHERE id = admitted_by.licence AND seat_source <> 'entra')" /* plant:erase-team-entra */
+      + " AND EXISTS (SELECT 1 FROM licences WHERE id = admitted_by.licence AND owner IS NOT NULL AND owner <> " + P(q) + ")"), /* plant:erase-team-kept */
+    statement(q => "DELETE FROM admitted_by WHERE person = " + P(q) + " OR lead = " + P(q)),
+    statement(q => "DELETE FROM team_ties WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-ties */
+    statement(q => "UPDATE lead_names SET named_by = 'erased' WHERE named_by = " + P(q)),
+    statement(q => "DELETE FROM lead_names WHERE person = " + P(q)),
+    statement(q => "DELETE FROM admits WHERE org = " + q(PERSON_PREFIX) + " || " + P(q)),
+    /* A team of theirs that still has members is kept by its relay team and name alone, no key and no person, so the owner or administrator
+       can still move its members to another team leader and end it (core.mjs moveMembers); read before their doors go. */
+    statement(q => "INSERT OR IGNORE INTO teams_left (licence, team, rt, url, label, at) SELECT d.licence, d.team, d.rt, d.url, d.label, " + q(o.now)
+      + " FROM doors d WHERE d.lead IN (" + leads(q) + ") AND EXISTS (SELECT 1 FROM admitted_by a WHERE a.licence = d.licence AND a.team = d.team)"), /* plant:erase-team-left */
+    statement(q => "DELETE FROM doors WHERE lead IN (" + leads(q) + ")"),
+    /* A move order keeps no erased person. One to them into no team goes with its desks, and a whole team's such order, whose doors went with
+       it, keeps that team by its relay team and name (teams_left) so it can be moved again; one to them into a team keeps its desks and forgets
+       who leads it ("left:" and the team, as its members are kept), so the owner's next order of that team hands those desks on from where
+       they are (core.mjs moveMembers). One from them forgets who led the team; one whose catalog their desk was to hand up, first or next,
+       forgets that desk and keeps its place closed (''), so no third desk is named; that desk is the one the order handed them, not one
+       they only signed in at. */
+    /* What an order nobody took kept to put back (move_kept) keeps no erased person: an admission or invitation they made is written as the
+       statements above write the live ones (the team "left:" where the seats follow Entra, else the owner's), and everything else of theirs
+       goes, their doors, their address's invitations and the kept rows of an order to them that goes below included. */
+    statement(q => "UPDATE move_kept SET lead = 'left:' || team WHERE kind = 'admit' AND lead = " + P(q) + " AND team IS NOT NULL AND EXISTS (SELECT 1 FROM move_orders o "
+      + "JOIN licences l ON l.id = o.licence WHERE o.id = move_kept.id AND l.seat_source = 'entra')"), /* plant:erase-kept-left */
+    statement(q => "UPDATE move_kept SET lead = (SELECT l.owner FROM move_orders o JOIN licences l ON l.id = o.licence WHERE o.id = move_kept.id) WHERE kind IN ('admit', 'invite') "
+      + "AND lead = " + P(q) + " AND EXISTS (SELECT 1 FROM move_orders o JOIN licences l ON l.id = o.licence WHERE o.id = move_kept.id AND l.seat_source <> 'entra' "
+      + "AND l.owner IS NOT NULL AND l.owner <> " + P(q) + ")"), /* plant:erase-kept-owner */
+    statement(q => "DELETE FROM move_kept WHERE person = " + P(q) + " OR lead = " + P(q) + " OR (kind = 'door' AND lead IN (" + leads(q) + ")) OR (kind = 'invite' "
+      + "AND json_extract(data, '$.address') = " + (!o.addressKey ? "(SELECT lower(address) FROM persons WHERE person = " + P(q) + ")" : q(o.addressKey)) + ") "
+      + "OR id IN (SELECT id FROM move_orders WHERE to_person = " + P(q) + " AND to_team IS NULL)"), /* plant:erase-kept */
+    statement(q => "UPDATE move_orders SET hand_desk = '' WHERE hand_desk IN (SELECT desk_key FROM move_desks WHERE id = move_orders.id AND person = " + P(q) + ")"), /* plant:erase-hand-desk */
+    statement(q => "UPDATE move_orders SET hand_next = '' WHERE hand_next IN (SELECT desk_key FROM move_desks WHERE id = move_orders.id AND person = " + P(q) + ")"), /* plant:erase-hand-next */
+    statement(q => "INSERT OR IGNORE INTO teams_left (licence, team, rt, url, label, at) SELECT licence, team, rt, url, label, " + q(o.now)
+      + " FROM move_orders WHERE to_person = " + P(q) + " AND to_team IS NULL AND whole = 1"), /* plant:erase-moves-left */
+    statement(q => "DELETE FROM move_desks WHERE person = " + P(q) + " OR id IN (SELECT id FROM move_orders WHERE to_person = " + P(q) + " AND to_team IS NULL)"), /* plant:erase-moves */
+    statement(q => "DELETE FROM move_persons WHERE person = " + P(q) + " OR id IN (SELECT id FROM move_orders WHERE to_person = " + P(q) + " AND to_team IS NULL)"), /* plant:erase-move-persons */
+    statement(q => "DELETE FROM move_orders WHERE to_person = " + P(q) + " AND to_team IS NULL"), /* plant:erase-moves-to */
+    statement(q => "UPDATE move_orders SET to_person = 'left:' || to_team WHERE to_person = " + P(q)), /* plant:erase-moves-kept */
+    statement(q => "UPDATE move_orders SET from_person = NULL WHERE from_person = " + P(q)), /* plant:erase-moves-from */
+    /* An order kept as ended (move_ended) names no erased leader: a former one is no longer one, so its team reads as having none. */
+    statement(q => "UPDATE move_ended SET from_person = NULL, leads = 0 WHERE from_person = " + P(q)), /* plant:erase-ended-from */
+    statement(q => "UPDATE move_ended SET to_person = NULL WHERE to_person = " + P(q)), /* plant:erase-ended-to */
+    statement(q => "DELETE FROM proofs WHERE lead IN (" + leads(q) + ")"),
+    /* Where the managed half and the relay seats met this (the integration of 2026-11-14): the person's Studio keys on an Entra licence,
+       and their pooled desks named as freed, both read through what the statements below take away. */
+    statement(q => "DELETE FROM entra_keys WHERE lead IN (" + leads(q) + ")"), /* plant:erase-entra-keys */
+    /* Each desk key of the person, on each licence they held it on, named freed there at this instant, or past its last seating where that
+       is later (as core.mjs FREED_AT): the row ends at the later of its own end and the erasure's, and an Entra grant read may drop it
+       sooner. Public keys alone, no person; a key another person also holds there is theirs too, and a licence the person was never on is
+       not reached. */
+    statement(q => "INSERT INTO freed_desks (licence, desk_key, at, until) SELECT m.licence, m.desk_key, MAX(" + q(o.now) + ", m.seen_at + 1), " /* plant:erase-freed-at */ + q(o.until) /* plant:erase-freed-end */
+      + " FROM desk_keys m" + " WHERE m.person = " + P(q) /* plant:erase-freed */
+      + " AND " + nobodyElse(q, "m.licence", "m.desk_key") /* plant:erase-freed-shared */
+      + " ON CONFLICT (licence, desk_key) DO UPDATE SET at = excluded.at, " + FREED_UNTIL_MERGED), /* plant:erase-freed-merge */
+    /* Each Studio key bound through the person, named freed on its licence until a certificate issued before now has ended (o.keyUntil),
+       as every other freeing of a lead names it (core.mjs freedLeadKeys); read before the bindings go below. */
+    statement(q => "INSERT INTO freed_desks (licence, desk_key, at, until) SELECT licence, lead, " + q(o.now) + ", " + q(o.keyUntil) /* plant:erase-lead-keys-end */
+      + " FROM bindings WHERE person = " + P(q) /* plant:erase-lead-keys */
+      + " ON CONFLICT (licence, desk_key) DO UPDATE SET at = excluded.at, " + FREED_UNTIL_MERGED),
+    statement(q => "UPDATE stores SET ended_at = " + q(o.now) + " WHERE ended_at = 0 AND person = " + P(q)), /* plant:erase-stores */
+    statement(q => "DELETE FROM member_keys WHERE person = " + P(q) + " AND until <= " + q(o.now) + " AND was_until <= " + q(o.now) + " AND set_at + " + q(MEMBER_CHANGE_MS) + " <= " + q(o.now)), /* plant:erase-member-keys */
+    statement(q => "DELETE FROM bindings WHERE person = " + P(q)),
+    statement(q => "DELETE FROM desk_keys WHERE person = " + P(q)),
+    statement(q => "DELETE FROM seats WHERE person = " + P(q)), /* plant:erase-seats */
+    statement(q => "DELETE FROM seat_stays WHERE person = " + P(q)), /* plant:erase-stays */
+    /* A staying choice they made for others stays, its maker blanked as erased, as lead_names.named_by is (the test architect's F6). */
+    statement(q => "UPDATE seat_stays SET by = 'erased' WHERE by = " + P(q)), /* plant:erase-stays-by */
+    /* The administrative acts that touched them go; an act they took stays, its actor written 'erased', as a staying choice's maker is. */
+    statement(q => "DELETE FROM admin_acts WHERE whom = " + P(q)), /* plant:erase-acts */
+    statement(q => "UPDATE admin_acts SET actor = 'erased' WHERE actor = " + P(q)), /* plant:erase-acts-by */
+    /* An act that named their address (an invitation or a naming, keyed as invites keep it) goes by the keyed address the route hands; the hand
+       script has none, and such a row then holds a keyed hash alone until its licence's rows go. */
+    statement(q => "DELETE FROM admin_acts WHERE " + (o.addressKey ? "what = " + q(o.addressKey) : "0")), /* plant:erase-acts-address */
+    statement(q => "DELETE FROM removals WHERE person = " + P(q)),
+    statement(q => "DELETE FROM person_desks WHERE person = " + P(q)),
+    statement(q => "UPDATE licences SET owner = NULL WHERE owner = " + P(q)), /* plant:erase-owner */
+    /* A binding kept for a subscription the person pays keeps its code, which renewals are matched by, and not the organisation's name
+       typed at checkout: it named the licence at the first payment and nothing reads it after. */
+    statement(q => "UPDATE pay_binds SET org = NULL WHERE code = (SELECT code FROM persons WHERE person = " + P(q) + ")"), /* plant:erase-pay-org */
+    statement(q => "DELETE FROM pay_binds WHERE code = (SELECT code FROM persons WHERE person = " + P(q) + ") "
+      + "AND NOT EXISTS (SELECT 1 FROM pay_subs s WHERE s.provider = pay_binds.provider AND s.sub = pay_binds.sub)"), /* plant:erase-pay-binds */
+    /* A held payment's notice names the buyer for their own programs (pay.mjs buyerFacts; board 1020): the notice stays for the vendor's list and
+       its own cut, naming nobody. */
+    statement(q => "UPDATE pay_events SET person = NULL WHERE person = " + P(q)), /* plant:erase-pay-events */
+    /* The one act's (asks and invitations; the design's 2.3: "Their asks are deleted, and any invitation addressed to their address"): every
+       invitation to their address, read before the address goes below; the invitations they made and the asks naming them handed to the
+       licence's owner, as the people they admitted are, else gone; every ask of theirs. */
+    /* By the address as an invitation keeps it, a keyed hash of the service's fold of it (core.mjs addressKeyed; board 1017's rule 5), which the
+       route hands as o.addressKey. The hand script holds no HASH_KEY and reads nothing before it renders, so its fallback, SQL's lower() of
+       the address, matches no keyed hash; given the person's address (--address, the review's D5 of 2026-11-22) it asks the
+       service's admin/address under the root to remove those to it, which answers counts alone. Without that, an invitation or a naming
+       to the person's address waits out its INVITE_DAYS, and holds no name or address meanwhile. */
+    statement(q => "DELETE FROM invites WHERE address = " + (o.addressKey ? q(o.addressKey) : "(SELECT lower(address) FROM persons WHERE person = " + P(q) + ")")), /* plant:erase-invited */
+    statement(q => "DELETE FROM lead_candidates WHERE person = " + P(q) + (o.addressKey ? " OR address = " + q(o.addressKey) : "")), /* plant:erase-candidates */
+    statement(q => "DELETE FROM lead_candidates WHERE (licence, address) IN (SELECT licence, address FROM lead_invites WHERE named_by = " + P(q) + ")"),
+    statement(q => "DELETE FROM lead_invites WHERE named_by = " + P(q) + (o.addressKey ? " OR address = " + q(o.addressKey) : "")), /* plant:erase-namings */
+    statement(q => "UPDATE invites SET lead = (SELECT owner FROM licences WHERE id = invites.licence) WHERE lead = " + P(q)
+      + " AND EXISTS (SELECT 1 FROM licences WHERE id = invites.licence AND seat_source <> 'entra')" /* plant:erase-invites-entra */
+      + " AND EXISTS (SELECT 1 FROM licences WHERE id = invites.licence AND owner IS NOT NULL AND owner <> " + P(q) + ")"),
+    statement(q => "DELETE FROM invites WHERE lead = " + P(q)),
+    /* An invitation naming the person (core.mjs invitableAt) goes under any address. */
+    statement(q => "DELETE FROM invites WHERE person = " + P(q)),
+    statement(q => "UPDATE asks SET lead = (SELECT owner FROM licences WHERE id = asks.licence) WHERE lead = " + P(q)
+      + " AND EXISTS (SELECT 1 FROM licences WHERE id = asks.licence AND owner IS NOT NULL AND owner <> " + P(q) + ")"),
+    statement(q => "DELETE FROM asks WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-asks */
+    statement(q => "DELETE FROM join_asks WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-join-asks */
+    statement(q => "DELETE FROM join_cools WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-join-cools */
+    statement(q => "DELETE FROM person_finds WHERE person = " + P(q)), /* plant:erase-finds */
+    /* What is kept of the person (option A of 2026-11-16 21:21: name, address, vouched mark) goes first, so a row kept for a payer below holds
+       none of it: "what stays" never holds a name or an address. */
+    statement(q => "UPDATE persons SET name = NULL, address = NULL, vouched = NULL WHERE person = " + P(q)), /* plant:erase-name */
+    statement(q => "UPDATE persons SET domain = NULL WHERE person = " + P(q)), /* plant:erase-domain */
+    statement(q => "UPDATE persons SET roles = NULL WHERE person = " + P(q)), /* plant:erase-roles */
+    statement(q => "UPDATE persons SET search_name = NULL, search_address = NULL WHERE person = " + P(q)), /* plant:erase-search */
+    statement(q => "DELETE FROM person_terms WHERE person = " + P(q)), /* plant:erase-terms */
+    statement(q => "DELETE FROM persons WHERE person = " + P(q) + " AND person NOT IN (SELECT person FROM pay_subs)"), /* plant:erase-payer-kept */
+    /* The run's stamp on a row that stays (a payer's): the hand script names its person only where this stamp is earlier than its own run,
+       so a finished run's text names nobody again and a later ask always does (scripts/erase-person.mjs). Nothing else reads it. */
+    statement(q => "UPDATE persons SET erased_at = " + q(o.now) + " WHERE person = " + P(q)), /* plant:erase-marker */
+  ];
+}
+
+export { eraseStatements, FREED_UNTIL_MERGED, MEMBER_CHANGE_DAYS, MEMBER_CHANGE_MS };

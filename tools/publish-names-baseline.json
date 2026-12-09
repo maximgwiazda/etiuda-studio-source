@@ -1,0 +1,6 @@
+{
+ "tests/format-said.mjs": 1,
+ "tests/sellable.mjs": 3,
+ "tests/seller-address.mjs": 3,
+ "tests/settings-screen.mjs": 1
+}

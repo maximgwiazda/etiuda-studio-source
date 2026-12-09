@@ -1,0 +1,796 @@
+"use strict";
+/* THE REPERTOIRE'S HOME: the Overview, its canvas of catalogs and teams and the second zone of the team this Studio is a member
+   of, and the Library, the table of every catalog, with the acts only their markup writes. One function of the names of
+   ui/app.js it reads, called once by ui/app.js before boot; the names it returns are bound there under their own, and HOME_ACTS
+   joins the act table. */
+
+/* OUTSIDE THE FUNCTION, since ui/app.js writes ovFront and ovVisitOpen too: classic scripts share their top-level declarations,
+   so the two files hold one binding. */
+/* ovRevGen counts the visits to the Overview (ovVisitOpen is true from its first paint until another screen paints); ovPass is the one
+   pass reading the counts, if one runs. */
+let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
+
+(window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).home = function (core) {
+  const {
+    $, ACTS, API, I, S, T, ago, aiLoad, aiSet, errText, esc, faceBlank, faceScroll, heldLinked, listedProjects, nameField,
+    namesKept, naming, openHomeTeam, openToSection, paint, paintDiscs, projectsMark, revTitle, saidOn, samePath, searchFold, stateHtml,
+    teamCarries, teamName, teamOwnName, travelIn, updateOffer, updateSeeHtml
+  } = core;
+
+  const isPublished = (p) => !!(p.rev | 0);
+  /* With changes to publish counts catalogs whose journal holds edits, not a catalog that has never been published. */
+  const hasChanges = (p) => !p.unreadable && (p.changes | 0) > 0;
+  function isReadByTeam(p) {
+    if (!Array.isArray(S.teams)) return false;
+    return S.teams.some((t) => teamCarries(t, p) && Array.isArray(t.teammates) && t.teammates.some((m) => m && m.admitted));
+  }
+
+  function draftWords(p) {
+    if (p.changes == null || p.changes === "") return "";
+    const n = p.changes | 0;
+    return n > 0 ? T("edits not published: {N}", { N: n }) : T("as published");
+  }
+  function checksWords(p) {
+    if (p.checks == null || p.checks === "") return "";
+    const n = p.checks | 0;
+    return n > 0 ? T("to look at: {N}", { N: n }) : T("all clear");
+  }
+  function reachesWords(p) {
+    const names = (S.teams || []).filter((t) => teamCarries(t, p)).map(teamName).filter((n) => n);
+    if (!names.length) return '<span class="miss">' + esc(T("nobody yet")) + "</span>";
+    return esc(names.join(", "));
+  }
+  function langsWords(p) {
+    const list = Array.isArray(p.langs) ? p.langs : [];
+    return esc(list.map((c) => String(c).toUpperCase()).join(", "));
+  }
+  function publishedWords(p) {
+    return p.rev ? T("rev {N}", { N: p.rev }) : T("not yet");
+  }
+  /* The Library row's dated edition, after its rev and less prominent (with rev more prominent and dated
+     edition less so): the dim small type (.mono) the other places beside a name use. A row with no rev, or no date, says nothing more. */
+  const publishedDated = (p) => (p.rev && p.edition ? ' <span class="mono">' + esc(String(p.edition)) + "</span>" : "");
+
+  /* Checks is a lint of the whole catalog. Measured on eight Studio projects, one with 200 cards,
+     that lint was 65 ms, over the 50 ms a listing may spend on one catalog, so the cell fills in
+     after the table is on screen, one row at a time. An empty journal is already 0. A journal with
+     entries is filled the same way. */
+  let libFill = 0;
+  /* The With changes to publish pill's number, from the same hasChanges the next paint will use. */
+  function pillChanges() {
+    const num = document.querySelector('#main .lib-filters [data-v="changes"] .num');
+    if (num) num.textContent = String(listedProjects().filter(hasChanges).length);
+  }
+  function fillLibraryFacts() {
+    if (!API || typeof API.rowFacts !== "function") return;
+    const gen = ++libFill;
+    const need = listedProjects().filter((p) => !p.unreadable && (p.changes == null || p.checks == null));
+    if (!need.length) return;
+    (async () => {
+      for (const p of need) {
+        if (gen !== libFill || S.home !== "library" || S.screen !== "projects") return;
+        let r = null;
+        try { r = await API.rowFacts(p.dir); } catch (e) { r = null; }
+        if (gen !== libFill || !r || r.error) continue;
+        const was = p.changes;
+        if (typeof r.changes === "number") p.changes = r.changes;
+        if (typeof r.checks === "number") p.checks = r.checks;
+        const wasIn = was != null && (was | 0) > 0;
+        const nowIn = (p.changes | 0) > 0;
+        if (S.pfilter === "changes" && wasIn !== nowIn) {
+          paintLibrary();
+          return;
+        }
+        /* On any other filter the rows stay, and the pill's number moves with them:
+           a journal with entries is null until this fill, so the paint counted it out. */
+        else if (wasIn !== nowIn) pillChanges(); /* plant:txpr-pr17 */
+        const rows = document.querySelectorAll("#main tr[data-dir]");
+        let tr = null;
+        for (let i = 0; i < rows.length; i++) if (rows[i].getAttribute("data-dir") === p.dir) tr = rows[i];
+        if (!tr) continue;
+        const draft = tr.querySelector("[data-col='draft']");
+        const checks = tr.querySelector("[data-col='checks']");
+        if (draft && p.changes != null) draft.innerHTML = stateHtml(draftWords(p), p.changes);
+        if (checks && p.checks != null) checks.innerHTML = stateHtml(checksWords(p), p.checks);
+        libFit();
+      }
+    })();
+  }
+
+  /* THE TABLE TAKES WHAT ITS BOX HOLDS: every column while the catalog's name keeps LIB_NAME_FLOOR px and nothing runs past the
+     box; short of that, Last edited goes first, then Languages, then the words of the row's buttons, whose glyphs stay and whose
+     names stay their labels. Measured after every paint, every fill of a row's facts and every change of the pane's own width
+     (a window, the rail, a scrollbar, a late font), watched while the Library shows and let go when anything else paints. */
+  const LIB_NAME_FLOOR = 160;
+  const LIB_SHEDS = ["lib-no-edited", "lib-no-lang", "lib-bare"];
+  function libFit() {
+    const pane = $("#main .lib-pane");
+    if (!pane || !pane.classList) return;
+    LIB_SHEDS.forEach((c) => pane.classList.remove(c));
+    const name = pane.querySelector("th");
+    const holds = () => pane.scrollWidth <= pane.clientWidth && !!name && name.getBoundingClientRect().width >= LIB_NAME_FLOOR;
+    for (const c of LIB_SHEDS) { if (holds()) return; pane.classList.add(c); }
+  }
+  let libSeen = null;
+  function libLeave() { if (libSeen) libSeen.disconnect(); libSeen = null; }
+  function libWatch() {
+    libLeave();
+    const pane = $("#main .lib-pane");
+    if (!pane || typeof ResizeObserver !== "function") return;
+    /* the width alone: a shed changes the table, never the pane's width, so a fit cannot set the watch off again */
+    let w = pane.clientWidth;
+    libSeen = new ResizeObserver(() => {
+      if (!pane.isConnected) return libLeave();
+      if (pane.clientWidth === w) return;
+      w = pane.clientWidth;
+      libFit();
+    });
+    libSeen.observe(pane);
+  }
+
+  /* A FOLDER WITH NO PROJECT IN IT, OR NO FOLDER AT ALL, NAMES THE FOLDER under the mark and offers
+     the ordinary ways to start. The sample catalog is not offered here: Studio lands it once as an ordinary catalog on its
+     first start (seedSample), so it is in the list like any other, and a person who removed it is not offered it back.
+     `rootMissing` is listProjects' `made:false`. */
+  function emptyBlockHtml() {
+    const dirLine = S.rootMissing
+      ? T("The folder {DIR} is not there yet; the first new catalog will make it.", { DIR: S.root })
+      : T("Catalogs are kept in {DIR}.", { DIR: S.root });
+    return '<div class="none"><div class="e-fifth-spot"></div>'
+      + '<div class="row2">'
+      + '<button type="button" class="btn solid" data-act="new">' + esc(T("New catalog")) + "</button>"
+      + '<button type="button" class="btn" data-act="open-catalog">' + esc(T("Open a catalog file…")) + "</button>"
+      + '<button type="button" class="btn" data-act="bring">' + esc(T("Bring in your replies")) + "</button>"
+      + "</div>"
+      + '<div class="none-dir">' + esc(dirLine) + "</div>"
+      + (S.rootMissing ? '<div class="row2"><button type="button" class="btn" data-act="pick-root">' + I("change")
+        + esc(T("Change folder…")) + "</button></div>" : "")
+      + "</div>";
+  }
+
+  /* ---- THE OVERVIEW IS THE CANVAS (the designer's layout) ---------------------------------------------------------------
+   * A hub: every thing on it states a fact or leads to the one place in Studio where that thing is done, and nothing on it publishes,
+   * answers or dismisses. The open catalogs stand as large cards with the face they were left with, the closed ones that reach a team
+   * as one-line cards, each wired to the card of the team it is published to; the closed catalogs on no team are under Catalogs. A
+   * catalog's need is an amber chip on its own card, and the chip is the way out: there is no list of needs anywhere else, only the
+   * row pinned to the foot for the needs whose chips are out of view. The wire means "is published to"; dashed and amber where the
+   * draft has edits not published. No card has a coloured edge.
+   *
+   * WHAT A NUMBER COUNTS. "Review: {N}" is the Review's own count (reviewCount, the rail's number), for every catalog and above
+   * nought only, whether or not its Review was ever opened. Every catalog is read by studio:review-count, one at a time after the page is
+   * on screen (ovFillReview), and summed by the same rule (ovReviewSum). No catalog is fronted on the Overview, so the fresh read always
+   * wins and a number is true now, not as it was when a Review was last read. A read is made again at each visit to the Overview (a visit
+   * ends when another screen paints), a number from an earlier visit stands as not read until the new one lands, a read that fails or
+   * does not answer in OV_REVIEW_LIMIT says "not counted" on the card and is tried again on the next paint, and a catalog listed while
+   * the reads run is read by the same pass. A catalog whose count is not read yet shows no chip, and while any is
+   * still unread the head says it is counting and states no total (paintOverview). Nothing else stands under the Review's name. */
+  const ovFacts = new Map();
+  /* The parts of each catalog's Review read by studio:review-count: dir -> { key, parts } (parts null where the read failed). */
+  const ovReview = new Map();
+  const OV_REVIEW_LIMIT = 20000; /* ms a read may take before it counts as not counted */
+  const ovFactsKey = (p) => [p.dir, p.edited || "", p.rev | 0].join("|");
+  /** What the Overview knows of a catalog's draft: its unpublished edits and its checks' errors and warnings, null while unread. */
+  function ovFactsOf(p) {
+    const f = ovFacts.get(p.dir);
+    const fresh = f && f.key === ovFactsKey(p);
+    return { changes: p.changes != null && p.changes !== "" ? p.changes | 0 : fresh ? f.changes : null,
+      findings: fresh ? f.findings : null };
+  }
+  /** The facts every listed catalog lacks, read one at a time after the page is on screen, then one paint if anything changed. */
+  function ovFillFacts() {
+    if (!API || typeof API.rowFacts !== "function") return;
+    const gen = ++ovFill;
+    const need = listedProjects().filter((p) => !p.unreadable && ovFactsOf(p).findings == null);
+    if (!need.length) return;
+    (async () => {
+      let moved = false;
+      for (const p of need) {
+        if (gen !== ovFill || S.screen !== "projects" || S.home !== "overview") return;
+        let r = null;
+        try { r = await API.rowFacts(p.dir); } catch (e) { r = null; }
+        if (gen !== ovFill) return;
+        const ok = r && !r.error;
+        const changes = ok && typeof r.changes === "number" ? r.changes : null;
+        const findings = ok && typeof r.findings === "number" ? r.findings : 0;
+        ovFacts.set(p.dir, { key: ovFactsKey(p), changes, findings });
+        if (changes != null && (p.changes == null || p.changes === "")) p.changes = changes;
+        if (findings > 0 || (changes | 0) > 0) moved = true;
+      }
+      /* while a window travels to its card the paint waits for the travel's end (travelStop), so that the card does not move under it */
+      if (moved && gen === ovFill && S.screen === "projects" && S.home === "overview" && !S.cover) { if (S.places) S.places.repaint = true; else paintOverview(true); }
+    })();
+  }
+  /** The Review's number from the parts studio:review-count read: waiting rows, flags, findings, and the model's drafts only where a service is set. */
+  const ovReviewSum = (r) => (r.files | 0) + (r.flags | 0) + (r.findings | 0) + (aiSet() ? r.drafts | 0 : 0); /* plant:rv-draft */
+  /** What the read of this catalog left, for its present folder facts: { key, gen (the visit it landed in), failed, parts }. */
+  const ovReviewEntry = (p) => { const e = ovReview.get(p.dir); return e && e.key === ovFactsKey(p) ? e : null; };
+  const ovReviewFailed = (p) => { const e = ovReviewEntry(p); return !!e && e.failed === true; };
+  const ovReviewHere = (e) => e.gen === ovRevGen; /* plant:rv-visit */
+  /** A catalog's Review count: what the read of this visit found; null while unread, and for a count that failed. */
+  function ovReviewN(p) {
+    const e = ovReviewEntry(p);
+    return e && e.parts && ovReviewHere(e) ? ovReviewSum(e.parts) : null; /* plant:rv-chip */
+  }
+  /** Whether a catalog's count is still to come: not read in this visit. A count that failed is known to have failed, and is not pending. */
+  const ovReviewPending = (p) => {
+    if (p.unreadable || !API || typeof API.reviewCount !== "function") return false;
+    const e = ovReviewEntry(p);
+    return !e || (!e.failed && !ovReviewHere(e));
+  };
+  /** One catalog's Review parts. A read that fails, or has not answered by OV_REVIEW_LIMIT, is kept as failed, never as nothing waiting.
+   *  Answers whether what is kept changed. Only the one pass (ovFillReview) asks, so no catalog is read twice at once. */
+  async function ovReviewRead(p) {
+    const key = ovFactsKey(p);
+    let r = null, timer = 0;
+    const limit = new Promise((done) => { timer = setTimeout(() => done(null), OV_REVIEW_LIMIT); }); /* plant:rv-limit */
+    try { r = await Promise.race([API.reviewCount(p.dir), limit]); } catch (e) { r = null; } finally { clearTimeout(timer); }
+    const ok = !!r && !r.error && typeof r.files === "number";
+    const was = ovReview.get(p.dir);
+    const next = ok ? { key, gen: ovRevGen, failed: false, parts: { files: r.files, flags: r.flags | 0, findings: r.findings | 0, drafts: r.drafts | 0 } }
+      : { key, gen: ovRevGen, failed: true, parts: null }; /* plant:rv-failed */
+    ovReview.set(p.dir, next);
+    return !was || was.key !== key || was.gen !== next.gen || was.failed !== next.failed || JSON.stringify(was.parts) !== JSON.stringify(next.parts);
+  }
+  /** The reads of every listed catalog, after the page is on screen, one at a time, in one pass. The pass takes the next catalog from the list
+   *  as it stands, so one listed meanwhile is read by it, and from a paint when none runs; a catalog is read once per pass, and one whose count
+   *  failed is tried again by the next pass. One paint at the end if anything moved or was waited on; it stops when the Overview is left. */
+  function ovFillReview() {
+    if (!API || typeof API.reviewCount !== "function" || ovPass) return; /* plant:rv-join */
+    let tried = new Set(), at = ovRevGen, moved = false;
+    const listed = () => listedProjects(); /* plant:rv-added */
+    const next = () => listed().find((x) => !x.unreadable && !tried.has(x.dir) && (ovReviewPending(x) || ovReviewFailed(x))); /* plant:rv-retry */
+    if (!next()) return;
+    ovPass = (async () => {
+      if (!S.ai && typeof API.aiSettings === "function") await aiLoad().catch(() => null);
+      for (;;) {
+        if (S.screen !== "projects" || S.home !== "overview") break; /* plant:rv-leave */
+        if (at !== ovRevGen) { tried = new Set(); at = ovRevGen; }
+        const p = next();
+        if (!p) break;
+        tried.add(p.dir);
+        const wasPending = ovReviewPending(p);
+        if ((await ovReviewRead(p)) || wasPending) moved = true;
+      }
+      if (moved && S.screen === "projects" && S.home === "overview" && !S.cover) { paintOverview(true); paintDiscs(); }
+    })().finally(() => { ovPass = null; });
+  }
+  /** What waits on Home, for the corner's Review: each catalog whose count the last visit to the Overview read above nought, as
+   *  { dir, n }, the open catalogs first in the band's order, then the rest in the Library's. */
+  function homeWaiting() {
+    if (!Array.isArray(S.projects)) return [];
+    const all = listedProjects().filter((p) => !p.unreadable);
+    const open = S.tabs.map((t) => all.find((p) => samePath(p.dir, t.dir))).filter(Boolean);
+    return open.concat(all.filter((p) => open.indexOf(p) < 0)).map((p) => ({ dir: p.dir, n: ovReviewN(p) | 0 })).filter((x) => x.n > 0); /* plant:ce-home-count */
+  }
+  /** The teams of S.teams, as the Team screen lists them (the old map drew each too); a team this Studio follows is not among them. */
+  const ovLed = () => (S.teams || []).filter(Boolean);
+  const ovTeamOf = (p) => ovLed().find((t) => teamCarries(t, p)) || null;
+  /* A team is called by the name its lead gave it (teamName reads it first); one made before names existed is titled as Studio
+     always titled it, and its catalogs' ports say "to its team". */
+  const ovTeamName = (t) => teamName(t);
+  const ovNamed = (t) => !!teamOwnName(t);
+  /* A COPY OF A CATALOG THE FOLLOWED TEAM SENT: its link names that team. `orig` is the edition received (the
+     follow's view), and `ahead` the rev the original has published since the copy was made or last brought up, above `brought`
+     (which equals the made-at rev until a press), known only while following. Nothing behind the Review counts it (reviewWaiting
+     reads the inbox, drafts and findings; a press is what puts the original's changes there), so it is never counted twice. */
+  function ovCopyOf(p) {
+    const l = p && p.linked;
+    if (!l || !l.team) return null;
+    const f = S.follow && S.follow.team === l.team ? S.follow : null;
+    const orig = f ? (f.catalogs || []).find((c) => c && c.catalog === l.from) || null : null;
+    const base = l.brought != null ? l.brought : l.madeAt;
+    let ahead = 0;
+    ahead = f && f.state === "following" && orig && base != null && orig.rev > base ? orig.rev : 0; /* plant:cz-ahead */
+    return { f, orig, ahead, lead: f ? String(f.leadName || "") : "" };
+  }
+  /** One catalog's chips: what it states, and its needs (amber), each a link to the place where it is done (handoff, section 4). */
+  function ovChips(p, team, open) {
+    const f = ovFactsOf(p), dir = esc(p.dir), out = [];
+    const n = (p.counts && p.counts.cards) | 0;
+    const seen = ovReviewN(p);
+    out.push({ ico: "cards", words: T("cards: {N}", { N: n }), act: 'data-act="ov-sec" data-v="cards" data-dir="' + dir + '"', plain: 1 });
+    out.push({ ico: "archive", words: p.rev ? (p.edition ? T("rev {N} · {DATE}", { N: p.rev, DATE: String(p.edition) }) : T("rev {N}", { N: p.rev }))
+      : T("not published yet"), act: 'data-act="ov-sec" data-v="archive" data-dir="' + dir + '"', plain: 1 });
+    /* A copy says what it is, outlined, and leads to where the follow is kept; its original moved on is a need, which leads to the
+       catalog's own Settings, where "Bring up to the original" is pressed. */
+    const cp = ovCopyOf(p);
+    if (cp) {
+      out.push({ ico: "duplicate", act: cp.f ? 'data-act="ov-follow"' : "", copy: 1, /* a copy of a team this Studio no longer follows is stated, not a link */
+        words: open && cp.orig && cp.orig.title && cp.lead ? T("your own catalog, a copy of {ORIGINAL} from {LEAD}'s team", { ORIGINAL: cp.orig.title, LEAD: cp.lead }) : T("your own copy") });
+      if (cp.ahead) out.push({ ico: "sync", words: T("original now at rev {N}", { N: cp.ahead }), act: 'data-act="ov-orig" data-dir="' + dir + '"', look: 1, orig: 1 });
+    }
+    if (ovReviewFailed(p)) out.push({ ico: "review", words: T("Review: not counted"), act: 'data-act="ov-sec" data-v="proposals" data-dir="' + dir + '"', soft: 1 });
+    else if (seen != null && seen > 0) out.push({ ico: "review", words: T("Review: {N}", { N: seen }), act: 'data-act="ov-sec" data-v="proposals" data-dir="' + dir + '"', look: 1 });
+    if ((f.changes | 0) > 0) out.push({ ico: "diff", words: T("edits not published: {N}", { N: f.changes }), act: 'data-act="ov-sec" data-v="changes" data-dir="' + dir + '"', look: 1 });
+    if (!team && (open || (f.changes | 0) > 0)) out.push({ ico: "desks", words: T("on no team yet"), act: 'data-act="ov-team-pick" data-dir="' + dir + '"', look: 1, go: 1, port: 1 });
+    return out;
+  }
+  /** A catalog needs the lead when one of its chips is amber and is a need of section 4: edits not published count only where a team carries it. */
+  const ovNeedy = (chips, team) => chips.some((c) => c.look && (c.port || c.orig || c.ico === "review" || (c.ico === "diff" && team)));
+  /* A chip with no act is stated, not pressed: a span, no Tab stop. */
+  const ovChipHtml = (c) => (c.act ? '<a class="cc' : '<span class="cc') + (c.look ? " look" : "") + (c.copy ? " out" : "") + '" '
+    + (c.act ? c.act + ' tabindex="0"' : "") + ">" + I(c.ico) + "<span>" + esc(c.words) + "</span>"
+    + (c.go ? '<i class="arr">' + I("forward") + "</i>" : "") + (c.act ? "</a>" : "</span>");
+  /** The face a catalog was left with, copied, or the places' own blank face with its name. */
+  function ovFace(p) {
+    const t = S.tabs.find((x) => samePath(x.dir, p.dir));
+    const src = t && t.place && t.place.face;
+    const face = src ? src.cloneNode(true) : faceBlank(p.name);
+    /* its scroll as it was left (a copy does not carry it), so that ovFit puts it back and the travel lands on the same picture */
+    face.__scroll = src && src.__scroll; /* plant:ovm-scroll */
+    face.inert = true;
+    return face;
+  }
+  function ovCardHtml(p, team, open, cur, faces) {
+    const chips = ovChips(p, team, open), dir = esc(p.dir);
+    const look = chips.filter((c) => c.look && !c.port), plain = chips.filter((c) => c.plain), copy = chips.filter((c) => c.copy), soft = chips.filter((c) => c.soft);
+    const noTeam = chips.find((c) => c.port);
+    const old = (ovFactsOf(p).changes | 0) > 0;
+    const port = team ? '<span class="port out' + (old ? " old" : "") + '" data-port-out="' + dir + '"></span>' : "";
+    const say = T("Catalog {NAME}. {CHIPS}. Enter opens it.", { NAME: p.name, CHIPS: chips.map((c) => c.words).join(". ") });
+    if (open) {
+      faces.push(p);
+      const portHtml = team ? '<span class="cp"><span>' + esc(ovNamed(team) ? T("to {TEAM}", { TEAM: ovTeamName(team) }) : T("to its team")) + "</span>" + port + "</span>"
+        : noTeam ? ovChipHtml(noTeam) : "";
+      return '<div class="cv open' + (cur ? " cur" : "") + '" data-cv="cat" data-catalog data-proj="' + dir + '" data-dir="' + dir + '"'
+        + (team ? ' data-team-id="' + esc(team.id) + '"' : "") + ' tabindex="0" role="group" aria-label="' + esc(say) + '">'
+        + '<div class="cvh"><span class="cvn">' + I("catalog") + '<b title="' + esc(p.name) + '">' + esc(p.name) + '</b></span><span class="cports">' + portHtml + "</span></div>"
+        + '<div class="cvb"><a class="ov-face" data-act="open" data-dir="' + dir + '" tabindex="-1" aria-hidden="true" data-face="' + (faces.length - 1) + '"></a>'
+        + '<span class="cchips">' + plain.concat(copy, soft, look).map(ovChipHtml).join("") + "</span></div></div>";
+    }
+    const sayShut = T("Catalog {NAME}, closed. {CHIPS}.", { NAME: p.name, CHIPS: chips.map((c) => c.words).join(". ") });
+    return '<div class="cv shut" data-cv="cat" data-catalog data-proj="' + dir + '" data-dir="' + dir + '"'
+      + (team ? ' data-team-id="' + esc(team.id) + '"' : "") + ' tabindex="0" role="group" aria-label="' + esc(sayShut) + '">'
+      + '<div class="cvh"><a class="nm" data-act="open" data-dir="' + dir + '" tabindex="0">' + I("catalog") + '<b title="' + esc(p.name) + '">' + esc(p.name) + "</b></a>"
+      /* the rev alone, its date in the title (board 902's short label) */
+      + '<span class="mono"' + (p.rev ? revTitle(p.rev, p.edition) : "") + ">" + esc(p.rev ? T("rev {N}", { N: p.rev }) : T("not published yet")) + "</span>" /* plant:rd8-shut */
+      + '<span class="cchips">' + copy.concat(soft, look, noTeam ? [noTeam] : []).map(ovChipHtml).join("") + "</span>" + (team ? port.replace('class="port out', 'class="port out edge') : "") + "</div></div>";
+  }
+  function ovDeskHtml(m) {
+    const c = m.catalog || {}, cur = !!(m.admitted && c.current), rev = c.rev != null && c.rev !== "" ? c.rev : null;
+    const name = String(m.name || m.id || "");
+    const say = rev == null ? name : cur ? T("{DESK}: rev {N}, the newest", { DESK: name, N: rev }) : T("{DESK}: rev {N}, an older one", { DESK: name, N: rev });
+    return '<span class="dk' + (cur ? "" : " old") + '" title="' + esc(say) + '"><i></i><span class="dn">' + esc(name) + "</span>"
+      + (rev != null ? '<span class="mono">' + esc(T("rev {N}", { N: rev })) + "</span>" : "") + "</span>";
+  }
+  function ovTeamHtml(t, i, cats) {
+    const mates = Array.isArray(t.teammates) ? t.teammates : [];
+    const name = ovTeamName(t), K = mates.filter((m) => m && m.admitted && m.catalog && m.catalog.current).length;
+    const head = '<a class="cvh" data-act="ov-team" data-i="' + i + '" tabindex="0"><span class="cvn">' + I(t.connection === "relay" || t.relay ? "sync" : "folder")
+      + '<b title="' + esc(name) + '">' + esc(name) + '</b></span><span class="cvs"><span class="mono">' + esc(T("desks: {N}", { N: mates.length })) + '</span><i class="arr">' + I("forward") + "</i></span></a>";
+    const say = T("{TEAM}. Desks: {N}. Desks with the new revision: {K}. Enter opens Team.", { TEAM: name, N: mates.length, K });
+    let body;
+    {
+      const rows = cats.length ? cats.map((p) => '<span class="tr" data-in="' + esc(p.dir) + '"><span class="port in' + ((ovFactsOf(p).changes | 0) > 0 ? " old" : "")
+        + '" data-port-in="' + esc(p.dir) + '"></span><span class="tn">' + esc(p.name) + '</span><span class="mono"' + (p.rev ? revTitle(p.rev, p.edition) : "") + ">" + esc(p.rev ? T("rev {N}", { N: p.rev }) : T("not published yet")) + "</span></span>").join("") /* plant:rd8-team */
+        : '<a class="tr none" data-act="ov-team" data-i="' + i + '" tabindex="0">' + esc(T("This team holds no catalog.")) + '<i class="arr">' + I("forward") + "</i></a>";
+      const shown = mates.slice(0, 16);
+      const desks = mates.length ? '<div class="tdk">' + (cats.length ? '<span class="tlab">' + esc(T("Desks with the new revision: {K} of {N}", { K, N: mates.length })) + "</span>" : "")
+        + '<span class="dks">' + shown.map(ovDeskHtml).join("") + mates.slice(16).map((m) => '<i class="pip' + (m && m.admitted && m.catalog && m.catalog.current ? "" : " old") + '"></i>').join("") + "</span></div>" : "";
+      body = '<div class="tin"><span class="tlab">' + esc(T("What the team receives")) + "</span>" + rows + "</div>" + desks;
+    }
+    return '<div class="cv team" data-cv="team" data-i="' + i + '" data-team-id="' + esc(t.id) + '" tabindex="0" role="group" aria-label="' + esc(say) + '">' + head + body + "</div>"; /* plant:ov-team-mark */
+  }
+  /** The two halves of a sentence round a number that must stand in an element of its own (the launch gate reads it). */
+  const ovNumHtml = (words, key, n) => {
+    const at = words.indexOf("\u0001");
+    return at < 0 ? esc(words) : esc(words.slice(0, at)) + '<span data-total="' + key + '">' + n + "</span>" + esc(words.slice(at + 1));
+  };
+
+  /* ---- THE SECOND ZONE: THE TEAM THIS STUDIO IS A MEMBER OF (handoff, section 6, treatment 3, loose cards) ----------------------
+   * Two separate teams read as two: no port, wire or arrow ties this zone to the canvas, and nothing on it copies, brings up or
+   * answers. Whose team, and each "make a copy", lead to Settings, Teams and keys, where the follow is kept. Each catalog sent is a
+   * card saying whether this Studio holds a copy of it (a catalog of its own, which its desks receive in place of this) or not. The
+   * state is the follow's own (src/member.mjs followView), not reached told by its cause. Shown in every state while a team is
+   * followed; the cards only while something can have arrived. */
+  function ovFollowState(f) {
+    const s = f.state;
+    if (s === "following") return { ok: true, words: T("revisions arrive"), tail: true };
+    if (s === "joining") return { words: T("waiting for the team leader to accept this Studio"), tail: true };
+    if (s === "not-reached") {
+      return f.cause === "unread" ? { words: T("membership not readable here: leave, and join again with a new invitation") }
+        : { words: T("not verified: not signed by the team leader known here"), tail: true };
+    }
+    if (s === "removed") return { words: T("taken off the team; a new invitation brings this Studio back") };
+    if (s === "refused") return { words: T("not admitted; a new invitation can be asked for") };
+    return { words: String(s || "") };
+  }
+  /** A sentence with the copy's name in bold where the frame says {NAME} (filled with a marker). */
+  const ovNamed1 = (words, name) => words.split("\u0002").map(esc).join("<b>" + esc(name) + "</b>");
+  const OV_ZONE_CAP = 4;
+  function ovZoneHtml(f) {
+    const lead = String(f.leadName || "").trim();
+    const initial = lead ? Array.from(lead)[0].toUpperCase() : "?";
+    const st = ovFollowState(f);
+    const tail = !!st.tail; /* plant:cz-tail */
+    const team = lead ? T("{LEAD}'s team ##zone", { LEAD: lead }) : T("Team");
+    const stLine = '<span class="zst"><i class="st-dot' + (st.ok ? "" : " look") + '" aria-hidden="true"></i><span>' + esc(st.words)
+      + (tail ? " " + esc(T("· you are a member")) : "") + "</span></span>";
+    const who = '<a class="zwho" data-act="ov-follow" tabindex="0" aria-label="' + esc(T("{LEAD}'s team, {STATE}. Opens Settings, Teams and licence.", { LEAD: lead, STATE: st.words })) + '">'
+      + '<span class="zdisc" aria-hidden="true">' + esc(initial) + '</span><span class="zt"><b>' + esc(team) + "</b>" + stLine + '</span><i class="arr">' + I("forward") + "</i></a>";
+    const s = f.state;
+    const withCards = s === "following" || s === "joining" || s === "not-reached" || s === "moved";
+    const standing = s === "following" || s === "joining" || s === "not-reached";
+    let cards = "";
+    if (withCards) {
+      const rows = (s === "joining" ? [] : (f.catalogs || [])).filter((c) => c && c.catalog).map((c) => {
+        const copy = heldLinked(c.catalog, f.team), cp = copy ? ovCopyOf(copy) : null;
+        return { c, copy, rank: copy ? (cp && cp.ahead ? 0 : 1) : 2 };
+      });
+      /* copies whose original moved on, then other copies, then catalogs not copied; within each the newest published first */
+      rows.sort((a, b) => a.rank - b.rank || String(b.c.date || "").localeCompare(String(a.c.date || "")) || (b.c.rev | 0) - (a.c.rev | 0));
+      const card = ({ c, copy }) => {
+        const title = c.title || c.catalog, date = c.date ? T("published {DATE}", { DATE: c.date }) : "";
+        let line = "", lines = "";
+        if (copy) {
+          const l = copy.linked || {}, M = copy.rev | 0;
+          /* the rev it was made from: recorded since the made-at fact exists; on an older copy no press has moved `brought` yet
+             exactly when it never recorded a press's file, so `brought` is still that rev */
+          const K = l.madeAt != null ? l.madeAt : !l.broughtUp ? l.brought : null, L = l.broughtUp ? l.brought : null;
+          const said = K != null && L == null ? T("Copied at its rev {K} into {NAME}, your own catalog (now rev {M}).", { K, NAME: "\u0002", M })
+            : K != null ? T("Copied at its rev {K} into {NAME}, your own catalog (now rev {M}); its changes up to rev {L} went to the copy's Review.", { K, NAME: "\u0002", M, L })
+            : L != null ? T("Copied into {NAME}, your own catalog (now rev {M}); its changes up to rev {L} went to the copy's Review.", { NAME: "\u0002", M, L }) : "";
+          const desks = T("Your desks receive {NAME}, not this one.", { NAME: copy.name || "" });
+          line = said.split("\u0002").join(copy.name || "") + " " + desks;
+          lines = (said ? '<span class="zcopy">' + I("duplicate") + "<span>" + ovNamed1(said, copy.name || "") + "</span></span>" : "")
+            + '<span class="zin zdim">' + esc(desks) + "</span>";
+        } else {
+          line = T("Not copied here.");
+          lines = '<span class="zin zdim">' + esc(line) + "</span>"
+            + (s === "following" ? '<a class="zin zmk" data-act="ov-follow" tabindex="0">' + esc(T("Make a linked copy in Settings, Teams and licence")) + '<i class="arr">' + I("forward") + "</i></a>" : "");
+        }
+        const say = T("{TITLE}, rev {N}, published {DATE}. {COPY_LINE}", { TITLE: title, N: c.rev, DATE: c.date || "", COPY_LINE: line });
+        return '<div class="zc" data-zone-catalog="' + esc(c.catalog) + '" role="group" aria-label="' + esc(say) + '"><span class="zt1">' + I("catalog") + "<b>" + esc(title) + '</b><span class="mono">'
+          + esc(T("rev {N}", { N: c.rev })) + "</span></span>" + (date ? '<span class="zin mono">' + esc(date) + "</span>" : "") + lines + "</div>";
+      };
+      const more = rows.length - OV_ZONE_CAP;
+      cards = rows.length ? rows.slice(0, OV_ZONE_CAP).map(card).join("")
+        + (more > 0 ? '<a class="zc more" data-act="ov-follow" tabindex="0"><span>' + esc(T("More in Settings, Teams and licence: {N}", { N: more })) + '</span><i class="arr">' + I("forward") + "</i></a>" : "")
+        : s === "following" || s === "joining" ? '<div class="zc none">' + esc(T("Nothing has been sent yet.")) + "</div>" : "";
+    }
+    return '<div class="zone-m" data-zone="member"><div class="zh">' + esc(T("A team you are a member of")) + "</div>" + who
+      + (cards ? '<div class="zcards">' + cards + "</div>" : "")
+      + (standing ? '<p class="zstand">' + esc(T("What this team sends reaches this Studio only, never your desks.")) + "</p>" : "") + "</div>";
+  }
+
+  function paintOverview(keepFocus) {
+    if (!ovVisitOpen) ovRevGen++; /* the first paint of a visit: every count read before stands as not read until it is read again */
+    ovVisitOpen = true;
+    const q = searchFold(S.q);
+    const all = listedProjects();
+    const hasProjects = all.length > 0;
+    const led = ovLed();
+    const match = (p) => !q || searchFold(p.name + " " + (p.dir || "")).indexOf(q) >= 0;
+    const tabbed = (p) => S.tabs.some((t) => samePath(t.dir, p.dir)); /* plant:txpr-pr7 */
+    if (ovFront && !S.tabs.some((t) => samePath(t.dir, ovFront))) ovFront = "";
+
+    const head = (() => {
+      const lede = '<p class="lede">' + esc(T("Your open catalogs, the teams they are published to, and what waits for you in each.")) + "</p>";
+      if (!hasProjects) return '<div class="ov-head"><div class="ov-title"><h1>' + esc(T("Overview")) + "</h1>" + lede + "</div></div>";
+      const needN = all.filter((p) => !p.unreadable && ovNeedy(ovChips(p, ovTeamOf(p), tabbed(p)), ovTeamOf(p))).length; /* plant:rv-twice */
+      const totalCards = all.reduce((acc, p) => acc + ((p.counts && p.counts.cards) | 0), 0);
+      /* the archive's editions (listProjects' `editions`), not the rev, which is the project's own counter */
+      const totalEditions = all.reduce((acc, p) => acc + (p.editions | 0), 0); /* plant:txpr-pr18 */
+      const totalTeammates = led.reduce((acc, t) => acc + ((t.teammates && t.teammates.length) || 0), 0);
+      /* While any catalog's Review is still being read, or one could not be counted, the head states no number and no "nothing needs you",
+         and its dot is neither amber nor green: a number it does not have is never told. */
+      const counting = all.some(ovReviewPending); /* plant:rv-head */
+      const notAll = !counting && all.some(ovReviewFailed);
+      const count = '<span class="hn"><i class="st-dot' + (needN && !counting && !notAll ? " look" : "") + '" aria-hidden="true"></i>'
+        + esc(counting ? T("catalogs needing you: still counting") : notAll ? T("catalogs needing you: not all counted")
+          : needN ? T("catalogs needing you: {N}", { N: needN }) : T("nothing needs you")) + "</span>";
+      const sep = " · ";
+      const totals = '<span class="tot">' + ovNumHtml(T("catalogs: {N}", { N: "\u0001" }), "catalogs", all.length) /* plant:ov-total */
+        + sep + ovNumHtml(T("cards: {N}", { N: "\u0001" }), "cards", totalCards)
+        + sep + ovNumHtml(T("revisions kept: {N}", { N: "\u0001" }), "editions", totalEditions)
+        + sep + ovNumHtml(T("team members: {N}", { N: "\u0001" }), "teammates", totalTeammates) + "</span>";
+      return '<div class="ov-head"><div class="ov-title"><h1>' + esc(T("Overview")) + "</h1>" + lede + '</div><div class="ov-sum">' + count + totals + "</div></div>"; /* plant:rv-totals */
+    })();
+
+    if (!hasProjects) {
+      /* THE START BLOCK AND NOTHING ELSE, as the Library's; Make a team stays the way in while this Studio leads none. */
+      const make = led.length ? "" : '<div class="row2 ov-make"><button class="btn" data-act="team-new">' + I("add") + esc(T("Make a team")) + "</button></div>"; /* plant:ton-overview */ /* plant:nf-chans */
+      $("#main").innerHTML = '<div class="pad projects ov">' + head + updateStripHtml() + emptyBlockHtml() + make + (S.follow ? ovZoneHtml(S.follow) : "") + fileToastHtml()
+        + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "") + "</div>";
+      ovFill++;
+      projectsMark();
+      return;
+    }
+
+    /* THE LEFT COLUMN: for each led team in its order, its open catalogs then its closed ones; then the open catalogs on no team.
+       Grouping by team is what keeps the wires from crossing. A closed catalog on no team is not drawn here: Catalogs lists it. */
+    const shown = all.filter(match);
+    const left = [], seen = new Set();
+    const teamCats = led.map((t) => shown.filter((p) => ovTeamOf(p) === t));
+    led.forEach((t, i) => {
+      const cs = teamCats[i];
+      cs.filter(tabbed).concat(cs.filter((p) => !tabbed(p))).forEach((p) => { if (!seen.has(p.dir)) { seen.add(p.dir); left.push({ p, team: t }); } });
+    });
+    shown.filter((p) => tabbed(p) && !seen.has(p.dir)).forEach((p) => { seen.add(p.dir); left.push({ p, team: null }); });
+    const teamsShown = q ? led.filter((t, i) => teamCats[i].length) : led;
+    const few = left.length <= 2 && led.length <= 1;
+    const faces = [];
+    const cur = ovFront || (S.tabs[0] && S.tabs[0].dir) || "";
+    /* NO NEW CATALOG CARD: the + tab makes one. While no catalog is open, the column says so beside the teams' own line, and
+       offers the same act. */
+    const leftHtml = left.map(({ p, team }) => ovCardHtml(p, team, tabbed(p), samePath(p.dir, cur), faces)).join("")
+      + (all.some(tabbed) ? "" : '<div class="cv vacant" data-ov-vacant="catalogs"><p>' + esc(T("No catalog is open")) + '</p><button class="btn sm" data-act="new">'
+        + I("add") + esc(T("Make a catalog")) + "</button></div>");
+    const rightHtml = led.length
+      ? teamsShown.map((t) => ovTeamHtml(t, led.indexOf(t), all.filter((p) => ovTeamOf(p) === t))).join("")
+      : '<div class="cv team vacant" data-ov-vacant="teams"><p>' + esc(T("This Studio leads no team yet.")) + '</p><button class="btn sm" data-act="team-new">' + I("add") + esc(T("Make a team")) + "</button></div>";
+    const keys = '<div class="ckeys"><span><i class="k"></i>' + esc(T("published as the draft stands")) + '</span><span><i class="k dt"></i>' + esc(T("edits not published"))
+      + '</span><span><i class="dk"><i></i></i>' + esc(T("desk has the new revision")) + '</span><span><i class="dk old"><i></i></i>' + esc(T("desk has an older one")) + "</span></div>";
+    /* THE ROW FOR NEEDS OUT OF VIEW (section 5): one pill per catalog with a need and a card on the page, its card's own amber chips. */
+    const pills = left.map((x) => x.p).map((p) => {
+      const team = ovTeamOf(p), chips = ovChips(p, team, tabbed(p));
+      if (!ovNeedy(chips, team)) return "";
+      return '<span class="np" data-for="' + esc(p.dir) + '" hidden><b>' + esc(p.name) + "</b>" + chips.filter((c) => c.look).map(ovChipHtml).join("") + "</span>";
+    }).join("");
+    const row = '<div class="ov-row-at"><div class="ov-row" data-ov-row role="region" aria-label="' + esc(T("Not in view")) + '"><b class="nh">' + esc(T("Not in view")) + "</b>" + pills
+      + '<span class="np more" hidden></span></div></div>';
+    const m = $("#main");
+    const focused = keepFocus && document.activeElement && m.contains(document.activeElement) ? document.activeElement : null;
+    const back = focused ? (focused.getAttribute("data-dir") ? '[data-cv][data-dir="' + CSS.escape(focused.getAttribute("data-dir")) + '"]' : focused.getAttribute("data-cv") === "team" ? '[data-cv="team"][data-i="' + focused.getAttribute("data-i") + '"]' : "") : "";
+    m.innerHTML = '<div class="pad projects ov">' + head + updateStripHtml()
+      + (S.follow ? '<div class="zones' + (few ? " few" : "") + '"><div class="zone-y"><div class="zh">' + esc(T("Yours: what you publish, and to which teams")) + "</div>" : "")
+      + '<div class="canvas' + (few ? " few" : "") + '"><div class="ccol">' + leftHtml + '</div><div class="cgap"></div><div class="tcol">' + rightHtml + "</div></div>"
+      + (S.follow ? "</div>" + ovZoneHtml(S.follow) + "</div>" : "") /* plant:cz-zone */
+      + keys + fileToastHtml()
+      + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
+      + row + '<svg class="wires" aria-hidden="true"></svg></div>';
+    m.querySelectorAll(".ov-face[data-face]").forEach((box) => { const p = faces[+box.getAttribute("data-face")]; if (p) box.appendChild(ovFace(p)); });
+    if (back) { const el = m.querySelector(back); if (el) el.focus({ preventScroll: true }); }
+    ovFit();
+    projectsMark();
+    if (!keepFocus) ovFillFacts();
+    ovFillReview();
+  }
+
+  /* THE CANVAS LAID OUT FROM WHAT THE PAGE MEASURED: each face scaled into its box, each team card levelled so that its first in-port
+     stands level with the out-port of the first catalog it receives (never closer than the column's gap to the card above), the
+     wires drawn from port to port, and the row of needs out of view. Run after every paint and on every new window width. */
+  function ovFit() {
+    const pad = $("#main .pad.ov");
+    if (!pad || !pad.querySelector(".canvas")) return;
+    const W = innerWidth, H = Math.max(1, innerHeight - (($("#band") && $("#band").offsetHeight) || 36));
+    pad.querySelectorAll(".ov-face > .face").forEach((f) => {
+      const box = f.parentElement;
+      f.style.width = W + "px"; f.style.height = H + "px";
+      f.style.transform = "scale(" + (box.clientWidth / W) + ")";
+    });
+    pad.querySelectorAll(".ov-face > .face").forEach((f) => faceScroll(f));
+    const teams = Array.from(pad.querySelectorAll(".tcol > .cv.team[data-cv]"));
+    teams.forEach((t) => { t.style.marginTop = ""; });
+    let floor = -Infinity;
+    teams.forEach((t) => {
+      const inp = t.querySelector(".port.in[data-port-in]");
+      const out = inp && pad.querySelector('.ccol .port.out[data-port-out="' + CSS.escape(inp.getAttribute("data-port-in")) + '"]');
+      if (out) {
+        const want = out.getBoundingClientRect().top - inp.getBoundingClientRect().top;
+        if (want > 0) t.style.marginTop = want + "px";
+      }
+      floor = t.getBoundingClientRect().bottom;
+    });
+    const svg = pad.querySelector(".wires"), o = pad.getBoundingClientRect();
+    const mid = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2 - o.left, r.top + r.height / 2 - o.top]; };
+    const paths = [];
+    pad.querySelectorAll(".canvas .port.out[data-port-out]").forEach((p) => {
+      const to = pad.querySelector('.tcol .port.in[data-port-in="' + CSS.escape(p.getAttribute("data-port-out")) + '"]');
+      if (!to) return;
+      const [x1, y1] = mid(p), [x2, y2] = mid(to), dx = Math.max(36, (x2 - x1) / 2), k = p.classList.contains("old") ? "old" : "";
+      const pt = (x, y) => x.toFixed(1) + "," + y.toFixed(1);
+      paths.push('<path class="' + k + '" marker-end="url(#ovw' + (k || "a") + ')" d="M' + pt(x1, y1) + "C"
+        + [pt(x1 + dx, y1), pt(x2 - dx, y2), pt(x2 - 9, y2)].join(" ") + '"/>');
+    });
+    const mk = (id) => '<marker id="ovw' + (id || "a") + '" class="' + id + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1L10 5L0 9z"/></marker>';
+    if (svg) svg.innerHTML = "<defs>" + mk("") + mk("old") + "</defs>" + paths.join("");
+    ovRow();
+    return floor;
+  }
+  /* THE ROW SHOWS EXACTLY WHILE A CATALOG THAT NEEDS THE LEAD HAS ITS FIRST AMBER CHIP NOT WHOLLY IN THE PAGE AREA (handoff, section 5).
+     The page area is #main's box less the row's own 46 px, whether or not the row shows, so the row cannot make itself appear and go.
+     One line: pills that do not fit are dropped from the end and counted. */
+  const OV_ROW_H = 46;
+  function ovRow() {
+    const pad = $("#main .pad.ov"), row = pad && pad.querySelector("[data-ov-row]");
+    if (!row) return 0;
+    const mr = $("#main").getBoundingClientRect(), top = mr.top, bottom = mr.bottom - OV_ROW_H;
+    let n = 0;
+    row.querySelectorAll(".np[data-for]").forEach((pl) => {
+      const card = pad.querySelector('[data-cv="cat"][data-dir="' + CSS.escape(pl.getAttribute("data-for")) + '"]');
+      const chip = card && card.querySelector(".cc.look");
+      const q = chip ? chip.getBoundingClientRect() : null;
+      const inView = !q || (q.top >= top && q.bottom <= bottom); /* plant:ov-row-in-view */
+      pl.hidden = inView;
+      if (!inView) n++;
+    });
+    const more = row.querySelector(".np.more");
+    const on = n > 0;
+    row.classList.toggle("on", on);
+    row.setAttribute("aria-hidden", on ? "false" : "true");
+    if (more) {
+      more.hidden = true;
+      const vis = Array.from(row.querySelectorAll(".np[data-for]:not([hidden])"));
+      let cut = 0;
+      while (row.scrollWidth > row.clientWidth && vis.length > 1) {
+        vis.pop().hidden = true; cut++;
+        more.hidden = false; more.textContent = T("more: {N}", { N: cut });
+      }
+    }
+    return n;
+  }
+  let ovRowAsked = false;
+  function ovRowSoon() {
+    if (ovRowAsked) return;
+    ovRowAsked = true;
+    requestAnimationFrame(() => { ovRowAsked = false; if (S.screen === "projects" && S.home === "overview") ovRow(); });
+  }
+
+  /* THE KEYS ON THE CANVAS (handoff, section 10, without its motion): Enter on a card goes in, Up and Down move between the cards of a
+     column, Right from a catalog to its team, Left from a team to its first catalog, Home and End to the first and last card. */
+  function ovKey(e) {
+    const c = e.target && e.target.closest ? e.target : null;
+    if (!c || !c.matches || !c.matches("#main .pad.ov [data-cv]") || e.altKey || e.ctrlKey || e.metaKey) return false;
+    const pad = $("#main .pad.ov");
+    const all = Array.from(pad.querySelectorAll("[data-cv]"));
+    const col = (el) => (el.closest(".tcol") ? ".tcol" : ".ccol");
+    const inCol = all.filter((x) => col(x) === col(c));
+    const at = inCol.indexOf(c);
+    let to = null;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (c.getAttribute("data-cv") === "team") ACTS["ov-team"](c);
+      else travelIn(c.getAttribute("data-dir"));
+      return true;
+    }
+    if (e.key === "ArrowDown") to = inCol[at + 1];
+    else if (e.key === "ArrowUp") to = inCol[at - 1];
+    else if (e.key === "Home") to = all[0];
+    else if (e.key === "End") to = all[all.length - 1];
+    else if (e.key === "ArrowRight" && c.getAttribute("data-cv") === "cat" && c.getAttribute("data-team-id"))
+      to = pad.querySelector('.tcol [data-cv="team"][data-team-id="' + CSS.escape(c.getAttribute("data-team-id")) + '"]');
+    else if (e.key === "ArrowLeft" && c.getAttribute("data-cv") === "team")
+      to = pad.querySelector('.ccol [data-cv="cat"][data-team-id="' + CSS.escape(c.getAttribute("data-team-id")) + '"]');
+    else return false;
+    e.preventDefault();
+    if (to) to.focus();
+    return true;
+  }
+  /** Ctrl+Up: from anywhere but the Overview, the Overview; on the Overview, back to the catalog the lead came from. Esc does the second. */
+  function ovChord() {
+    if (S.screen === "projects" && S.home === "overview") return ovBack();
+    return ACTS.home({ getAttribute: () => "overview", __travel: true });
+  }
+  function ovBack() {
+    const t = ovFront && S.tabs.find((x) => samePath(x.dir, ovFront));
+    if (!t) return false;
+    travelIn(t.dir);
+    return true;
+  }
+
+  /* THE LIBRARY IS THE TABLE THE OVERVIEW USED TO BE. One row is one catalog. The name is text, renamed in place from
+     the row's menu or by F2 (nameStart), never by a cover. Enter keeps the new name and Escape leaves the old one.
+     The name still carries `data-proj`. A project that will not read says so in its own row, with none of a fresh
+     draft's words, and it cannot be renamed, because a rename writes the file that is damaged. */
+  function paintLibrary() {
+    if (S.pfilter !== "all" && S.pfilter !== "changes" && S.pfilter !== "published" && S.pfilter !== "desks") S.pfilter = "all";
+    const q = searchFold(S.q);
+    const kept = listedProjects();
+    const match = (p) => !q || searchFold(p.name + " " + (p.dir || "")).indexOf(q) >= 0;
+    const list = kept.filter((p) => match(p) && (S.pfilter === "changes" ? hasChanges(p)
+      : S.pfilter === "published" ? isPublished(p)
+      : S.pfilter === "desks" ? isReadByTeam(p) : true));
+    const none = emptyBlockHtml();
+    const pill = (key, name, num, on) => "<a" + saidOn("filter", on) + ' data-act="section" data-v="' + esc(key)
+      + '" tabindex="0">' + esc(name) + '<span class="num">' + esc(num) + "</span></a>";
+    const filters = '<div class="lib-bar"><div class="lib-filters">'
+      + pill("all", T("All"), kept.length, S.pfilter === "all") /* plant:txpr-pr8 */
+      + pill("changes", T("With changes to publish"), kept.filter(hasChanges).length, S.pfilter === "changes")
+      + pill("published", T("Published"), kept.filter(isPublished).length, S.pfilter === "published") /* plant:txpr-pr16 */
+      + pill("desks", T("Read by a team"), kept.filter(isReadByTeam).length, S.pfilter === "desks")
+      + '</div><div class="lib-bar-acts">'
+      + '<button type="button" class="btn sm" data-act="open-catalog">' + I("open-project") + esc(T("Open a catalog file…")) + "</button>" /* plant:oc-bar */
+      + '<button type="button" class="btn sm" data-act="bring">' + I("import") + esc(T("Bring in your replies")) + "</button>"
+      + '<button type="button" class="btn sm" data-act="pick-root">' + I("folder") + esc(T("Change catalogs folder…")) + "</button>"
+      /* NO NEW CATALOG HERE (board 1019 (12)): the chrome row above carries the one, beside Search catalogs. plant:nco-one */
+      + "</div></div>";
+    const nameCell = (p) => {
+      const shown = namesKept.has(p.dir) ? namesKept.get(p.dir) : p.name;
+      return '<td class="t-title">' + (naming("row", p.dir) && !p.unreadable /* plant:txpr-pr3 */
+        ? nameField(' data-proj="' + esc(p.dir) + '"', shown, T("Catalog name"))
+        : '<span class="pn" data-proj="' + esc(p.dir) + '" title="' + esc(shown) + '">' + esc(shown) + "</span>") + "</td>";
+    };
+    /* Open, or Close while the catalog is open in a tab; then Remove, the menu's Move to the Recycle Bin. */
+    /* The word in its own span, which a narrow table drops (libFit), the glyph staying and the word its label and tooltip. */
+    const libBtn = (act, p, glyph, word) => '<button type="button" class="btn sm" data-act="' + act + '" data-dir="' + esc(p.dir) + '" title="' + esc(word)
+      + '" aria-label="' + esc(word) + '">' + I(glyph) + '<span class="w">' + esc(word) + "</span></button>";
+    const actsCell = (p) => '<td class="lib-acts">'
+      + (S.tabs.some((t) => samePath(t.dir, p.dir)) ? libBtn("close-tab", p, "close", T("Close")) : libBtn("open", p, "open-project", T("Open")))
+      + libBtn("project-remove", p, "delete", T("Remove")) + "</td>"; /* plant:txom-om11 */
+    const rowOpen = (p, cls) => '<tr class="' + cls + '" data-ctx="project" data-where="row" data-act="open"' /* plant:txpr-pr1 */
+      + ' data-dir="' + esc(p.dir) + '" tabindex="0">'; /* plant:txom-om12 */
+    const rows = list.map((p) => p.unreadable
+      ? rowOpen(p, "pick unread") + nameCell(p) + '<td colspan="7">'
+        + esc(T("{FILE} is damaged and cannot be read, so this catalog cannot open. Studio has left the file as it is.",
+          { FILE: String(p.unreadable).split(/[\\/]/).pop() })) + "</td>" + actsCell(p) + "</tr>"
+      : rowOpen(p, "pick") + nameCell(p)
+      + '<td class="col-lang">' + langsWords(p) + "</td>"
+      + '<td class="mono">' + ((p.counts && p.counts.cards) | 0) + "</td>"
+      + '<td data-col="draft">' + stateHtml(draftWords(p), p.changes) + "</td>"
+      + '<td data-col="checks">' + stateHtml(checksWords(p), p.checks) + "</td>"
+      + "<td>" + reachesWords(p) + "</td>"
+      + '<td class="col-edited">' + esc(ago(p.edited)) + "</td>"
+      + "<td>" + esc(publishedWords(p)) + publishedDated(p) + "</td>" /* plant:wf-dated */
+      + actsCell(p) + "</tr>").join("");
+    const head = "<tr><th>" + esc(T("Catalog")) + '</th><th class="col-lang">' + esc(T("Languages"))
+      + "</th><th>" + esc(T("Cards")) + "</th><th>" + esc(T("Draft")) /* plant:txrw-rw1-3 */
+      + "</th><th>" + esc(T("Checks")) + "</th><th>" + esc(T("Reaches"))
+      + '</th><th class="col-edited">' + esc(T("Last edited")) + "</th><th>"
+      + esc(T("Published")) + '</th><th class="lib-acts"></th></tr>';
+    $("#main").innerHTML = '<div class="pad projects"><h1>' + esc(T("Catalogs")) + "</h1>"
+      + '<p class="lede">' + esc(T("Every catalog this Studio holds.")) + " "
+      + esc(T("A catalog is one folder on disk: its draft, its published revisions and its details.")) + "</p>"
+      + filters
+      + (kept.length ? "" : none)
+      + (kept.length ? '<div class="pane lib-pane"><table>' + head + rows + "</table></div>" : "")
+      + fileToastHtml()
+      + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
+      + "</div>";
+    libFit();
+    libWatch();
+    fillLibraryFacts();
+    projectsMark();
+  }
+  /** The line after an exported catalog file (N14): the edition written and its rev, drawn on Overview and Library, where the menu is used. */
+  function fileToastHtml() {
+    return S.fileToast ? '<div class="after" data-toast style="margin-top:14px">' + esc(S.fileToast) + "</div>" : "";
+  }
+  function updateStripHtml() {
+    const o = updateOffer();
+    if (!o || !o.strip) return "";
+    return '<div class="up-strip"><b>' + esc(T("Etiuda Studio {VERSION} is available", { VERSION: o.version })) + "</b>"
+      + '<span class="sp"></span>' + updateSeeHtml("btn sm")
+      + '<button type="button" class="btn sm" data-act="update-later">' + esc(T("Later")) + "</button></div>";
+  }
+
+  /* THE ACTS ONLY THE OVERVIEW AND THE LIBRARY WRITE, joined to ui/app.js's ACTS. Each is looked up by name when pressed. */
+  const HOME_ACTS = {
+    /* THE CANVAS'S WAYS OUT (the Overview, handoff section 4): a chip opens its catalog at the section where that thing is done,
+       "on no team yet" opens Team offering that catalog to each led team, and a team's card opens Team at that team. */
+    "ov-sec": (el) => openToSection(el.getAttribute("data-dir"), el.getAttribute("data-v") || "cards"), /* plant:ov-chip-target */
+    "ov-team-pick": (el) => openHomeTeam(el.getAttribute("data-dir"), { keepPick: true }),
+    /* The followed team's place: Settings at Teams and keys, scrolled to the team's row (the second zone, a copy's outlined chip). */
+    "ov-follow": async () => {
+      S.sx.sec = "teams"; S.sx.q = "";
+      if (ACTS.settings) await ACTS.settings();
+      const row = document.querySelector('#main .sx-row[data-row="follow"]'); /* plant:cz-follow-row */
+      if (row) row.scrollIntoView({ block: "start" });
+    },
+    /* A copy's original moved on: the catalog's own Settings, where "Bring up to the original" is pressed. */
+    "ov-orig": async (el) => {
+      await openToSection(el.getAttribute("data-dir"), "settings");
+      const b = document.querySelector('#main [data-act="link-bring"]');
+      if (b) b.scrollIntoView({ block: "center" });
+    },
+    "ov-team": async (el) => {
+      const led = ovLed(), t = led[+el.getAttribute("data-i") || 0];
+      if (!t) return openHomeTeam();
+      S.teamTab = Math.max(0, (S.teams || []).indexOf(t));
+      const p = listedProjects().find((x) => teamCarries(t, x));
+      return openHomeTeam(p ? p.dir : undefined);
+    },
+    "update-later": async () => {
+      if (!API || !API.updateLater) return;
+      const r = await API.updateLater();
+      if (r && !r.error && typeof r.about === "string") S.update = r;
+      paint();
+      /* The strip and its buttons are gone, so the keyboard's place goes to the status bar's mark, which stays while the offer does. */
+      try { const mark = document.querySelector(".sb-up"); if (mark) mark.focus({ preventScroll: true }); } catch { /* no mark: nothing to hold */ }
+    },
+  };
+
+  return {
+    HOME_ACTS, draftWords, homeWaiting, libLeave, ovBack, ovChord, ovFit, ovKey, ovRowSoon, paintLibrary, paintOverview
+  };
+};

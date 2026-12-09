@@ -1,0 +1,175 @@
+{
+ "note": "The licence service's bytes for the move of a team's members, as its legs and request vector hold them: the rows person/list names under `moves` (core.mjs movesListed, MM1c, MM2a, MM2c), move/team's request and answers (MM2b, MM2c). Invented words only. Studio's legs read this file and no other fixture of the service. An `in` row carries `whole`: true for the whole team, false for some members; a row with no field is read as some members. `ended` holds the rows person/list names under `movesEnded` (core.mjs movesEnded, MM59): an order nobody took put back with its former leader still leading, one run out of time so, and one run out with that leader no longer leading.",
+ "lead": {
+  "seed": "1111111111111111111111111111111111111111111111111111111111111111",
+  "pub": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737"
+ },
+ "t": 1793610000000,
+ "moveTeam": {
+  "request": {
+   "order": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b",
+   "team": "t-1d1d1d1d1d1d1d1d",
+   "lead": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+   "t": 1793610000000
+  },
+  "text": "etiuda-licence-move-team\n5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b\nt-1d1d1d1d1d1d1d1d\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+  "sig": "790090969199d24bb70a51859f02429d4be597d7f112bd4f0656b0a024b8962263b9453cc4b6c5e793503924cbe5ca197103d52f6afdec54e49229c598326b07",
+  "answers": {
+   "named": {
+    "ok": true
+   },
+   "again": {
+    "ok": true
+   },
+   "second": {
+    "ok": false,
+    "reason": "named",
+    "team": "t-1d1d1d1d1d1d1d1d"
+   },
+   "noSeat": {
+    "ok": false,
+    "reason": "no-seat"
+   }
+  }
+ },
+ "teams": {
+  "old": "t-9b9b9b9b9b9b9b9b",
+  "new": "t-1d1d1d1d1d1d1d1d",
+  "second": "t-2c2c2c2c2c2c2c2c"
+ },
+ "persons": [
+  "3333333333333333333333333333333333333333333333333333333333333333",
+  "4444444444444444444444444444444444444444444444444444444444444444"
+ ],
+ "rows": {
+  "inPending": {
+   "move": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b",
+   "kind": "in",
+   "team": "t-9b9b9b9b9b9b9b9b",
+   "into": null,
+   "name": "Support north",
+   "to": "Bea Lead",
+   "total": 2,
+   "taken": 0,
+   "at": 1793610000000,
+   "persons": [
+    "3333333333333333333333333333333333333333333333333333333333333333",
+    "4444444444444444444444444444444444444444444444444444444444444444",
+    "5555555555555555555555555555555555555555555555555555555555555555"
+   ],
+   "whole": true
+  },
+  "inNamed": {
+   "move": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b",
+   "kind": "in",
+   "team": "t-9b9b9b9b9b9b9b9b",
+   "into": "t-1d1d1d1d1d1d1d1d",
+   "name": "Support north",
+   "to": "Bea Lead",
+   "total": 2,
+   "taken": 1,
+   "at": 1793610000000,
+   "persons": [
+    "3333333333333333333333333333333333333333333333333333333333333333",
+    "4444444444444444444444444444444444444444444444444444444444444444",
+    "5555555555555555555555555555555555555555555555555555555555555555"
+   ],
+   "whole": true
+  },
+  "inSome": {
+   "move": "6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d",
+   "kind": "in",
+   "team": "t-9b9b9b9b9b9b9b9b",
+   "into": "t-1d1d1d1d1d1d1d1d",
+   "name": "Support north",
+   "to": "",
+   "total": 1,
+   "taken": 0,
+   "at": 1793610000000,
+   "persons": [
+    "3333333333333333333333333333333333333333333333333333333333333333"
+   ],
+   "whole": false
+  },
+  "out": {
+   "move": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b",
+   "kind": "out",
+   "team": "t-9b9b9b9b9b9b9b9b",
+   "into": "t-1d1d1d1d1d1d1d1d",
+   "name": "Support north",
+   "to": "Bea Lead",
+   "total": 2,
+   "taken": 1,
+   "at": 1793610000000,
+   "persons": []
+  },
+  "outNameless": {
+   "move": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b",
+   "kind": "out",
+   "team": "t-9b9b9b9b9b9b9b9b",
+   "into": null,
+   "name": "Support north",
+   "to": "",
+   "total": 2,
+   "taken": 0,
+   "at": 1793610000000,
+   "persons": []
+  },
+  "inNoField": {
+   "move": "7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e",
+   "kind": "in",
+   "team": "t-9b9b9b9b9b9b9b9b",
+   "into": "t-1d1d1d1d1d1d1d1d",
+   "name": "Support north",
+   "to": "",
+   "total": 1,
+   "taken": 0,
+   "at": 1793610000000,
+   "persons": [
+    "3333333333333333333333333333333333333333333333333333333333333333"
+   ]
+  }
+ },
+ "ended": {
+  "back": {
+   "move": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b",
+   "team": "t-9b9b9b9b9b9b9b9b",
+   "how": "back",
+   "whole": true,
+   "leads": true,
+   "old": "Ada Lead",
+   "name": "Support north",
+   "at": 1793700000000
+  },
+  "lapse": {
+   "move": "7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e",
+   "team": "t-9b9b9b9b9b9b9b9b",
+   "how": "lapse",
+   "whole": true,
+   "leads": true,
+   "old": "Ada Lead",
+   "name": "Support north",
+   "at": 1794900000000
+  },
+  "leaderless": {
+   "move": "8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f8f",
+   "team": "t-9b9b9b9b9b9b9b9b",
+   "how": "lapse",
+   "whole": true,
+   "leads": false,
+   "old": "",
+   "name": "Support north",
+   "at": 1794900000000
+  },
+  "some": {
+   "move": "6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d",
+   "team": "t-9b9b9b9b9b9b9b9b",
+   "how": "back",
+   "whole": false,
+   "leads": true,
+   "old": "Ada Lead",
+   "name": "Support north",
+   "at": 1793700000000
+  }
+ }
+}

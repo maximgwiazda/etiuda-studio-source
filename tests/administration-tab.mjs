@@ -1,0 +1,851 @@
+/* THE ADMINISTRATION TAB: the licence's owner sees the organisation as a tree and opens a team's violet bubble to choose its new team
+ * leader, in headless Chrome; and the client's reading of the owner's teams (team/list), in node.
+ *
+ *     node tests/administration-tab.mjs            ADMIN_TAB_ONLY=<id> runs one check (the plants use it)
+ *
+ * gate-kind: node
+ *
+ * Headless Chrome on ui/index.html with window.STUDIO stubbed (no Electron window): a press is the element's own click(), a hover a
+ * mouseover dispatched on the element. The licence is invented: the owner, four team leaders the owner named, one lead seat not yet
+ * proved and one lead the owner did not name.
+ *
+ *   ad1 the tab stands beside Repertoire with its own glyph for a signed-in owner of an ordinary licence, and is absent for anyone else;
+ *       Repertoire stays the first tab
+ *   ad2 the small organisation: the licence with its owner under Administrators and both seat pools, each team as a card with its team
+ *       leader, its people by name and its count, a team with no team leader dashed with "No team leader", the heading's Needs a decision strip
+ *       naming it, and the team leaders who lead no team on their own shelf
+ *   ad3 the large organisation: more teams than the small drawing holds are tiles with a count, they wrap onto a second line, and every
+ *       line of tiles, the wrapped one too, hangs from the spine by its own line
+ *   ad4 the team's bubble: one violet bubble, offering every team leader on the licence but the team's own (those who lead no team first)
+ *       and no one else; a row chosen is marked on with a tick, the line below names them, Confirm is enabled, and no second bubble opens
+ *   ad5 Confirm makes the order: pressed, it asks the shell's Change team leader once, for the team and the person chosen, and the team
+ *       then shows the change waiting, the bubble staying on it with the waiting line and Withdraw the change, no second bubble
+ *   ad6 the curve from the person chosen to the team is one cubic (no straight run, no right angle) leaving the source's facing side and
+ *       ending at the team's
+ *   ad7 hovering an element the curve partly covers blurs the curve's nearby stretch and turns it translucent, the rest of the curve
+ *       unchanged; hovering an element the curve does not cover changes nothing
+ *   ad8 the bubble opens to the freest side of what it hangs from: a tile at the left edge of the tiles opens it to the right, one at the
+ *       right edge to the left, and one with room at its right but more at its left to the left
+ *   ad9 the dark theme: the search field is the theme's own field with its ink, Confirm the pale violet with deep violet ink; the light
+ *       theme's field is white
+ *   ad10 the client keeps of team/list's answer only what it can read: a team by its id, its team leader by pseudonym or none, its count,
+ *       its members by pseudonym with their names; anything else is dropped
+ *   ad11 the leaders are team/list's own: with seat/list refused each team keeps its team leader and only a team with none needs a
+ *       decision; back on the tab while its teams are being read, nothing of the last read shows and the tab says it is reading
+ *   ad12 the heading counts each person once, however many teams they are on, and marks both counts when more teams stand than are
+ *       listed; a name's initials keep a joined emoji whole
+ *   ad13 at 900 by 560 in the light theme every team's bubble hangs from a team inside #main's box, a team below the fold or under
+ *       the status bar or the strip above brought into view first, and the picker's second line takes the bubble's dim ink
+ *   ad14 a change the service says a team waits on: the card and the tile say "Changing leader", and the team's bubble says whom the team
+ *       waits for, with Withdraw the change and no picker, a team with no former leader too
+ *   ad15 Withdraw the change asks the shell's Change team leader once, for the team and its former leader, and the team then says the change
+ *       was withdrawn and that its leader stays, in that order, once, with no "Changing leader"
+ *   ad15b Withdraw the change on a waiting team with no former leader asks Change team leader once for no team leader ("-"), and the team
+ *       then says the change was withdrawn and that it still has no team leader
+ *   ad16 a change the service says ended without effect: withdrawn or lapsed, then the former leader staying, or the team still with no
+ *       leader, together; nothing of where it stands where no name is kept; a team waiting on a newer change shows the wait alone; in the
+ *       large drawing the pair is in the team's bubble
+ *   ad17 with seat/list refused, as the shell hands it, the licence's panel says its seats could not be read; read, it says nothing of it
+ *   ad18 the pointer leaving the window, which the document's root hears as mouseleave, clears the blur near what it was over
+ *   ad19 the shell: a team/list or seat/list refusal is handed to the page as its reason, each team no order waits on carries the owner's
+ *       reading of an ended change (src/move.mjs endedOf), and Change team leader is one channel, signed over team/leader, open as the
+ *       owner's other licence acts are, the owner's list read at once after it
+ *   ad20 the client keeps a team's waiting change only whole, and signs Change team leader over requests.mjs teamLeaderBytes, to a
+ *       pseudonym or to no team leader ("-"), sending nothing for what is no team id or no pseudonym
+ *   ad21 a refused press reads the teams again: a change that ran out meanwhile shows as it is, with no "Changing leader" and no Withdraw
+ *       the change left standing, and the refusal is said in the team's bubble
+ *   ad22 a press on its way disables its team's Withdraw the change and Confirm: a second press, of either, sends nothing
+ *   ad23 an answer touches only its own team's bubble: another team's opened meanwhile keeps its choice, its Confirm and no refusal
+ *   ad24 a press the service took whose read of the teams after it was refused shows the press's result beside the line that the teams
+ *       could not be read
+ *   ad25 a team the service keeps no name for is named by the default drawn from its leader's first name, "Ada's team", and one with no
+ *       leader is "Team"; a team the service names keeps that name
+ *   ad26 a press that rejects instead of answering ends as a refusal does: the team's Withdraw the change and Confirm enabled again and the
+ *       failure said in the team's bubble, with no uncaught error
+ *
+ * WHAT IT CANNOT SEE: the real window, the real pointer over the curve or leaving the window, how the blur and the bubble look to the eye,
+ * and the real service's answers to the press (tests/licence-service.mjs TL4 holds team/list's waiting team and its put-back).
+ */
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import puppeteer from "puppeteer-core";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, "..");
+const SELF = fileURLToPath(import.meta.url);
+const HTML_FILE = path.join(ROOT, "ui", "index.html");
+const ONLY = process.env.ADMIN_TAB_ONLY || "";
+const CHROME = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+  "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
+
+let checks = 0, fails = 0, skipped = 0;
+function check(ok, line, detail) {
+  checks++;
+  if (ok) process.stdout.write("  ok   " + line + "\n");
+  else { fails++; process.stdout.write("  FAIL " + line + (detail ? ": " + JSON.stringify(detail).slice(0, 1200) : "") + "\n"); }
+}
+const W = (ms) => new Promise((r) => setTimeout(r, ms));
+/* The legs that run in node alone, with no browser. */
+const NODE_LEGS = new Set(["ad10", "ad19", "ad20"]);
+
+/* THE LICENCE: Olga owns it and leads a team herself; Ada and Ben lead teams; Cleo and Dan lead none; Eve's seat is not proved and Finn was
+   not named by the owner, so neither may be given a team. */
+const P = (c) => c.repeat(32);
+const OWNER = P("a0"), ADA = P("b1"), BEN = P("b2"), CLEO = P("b3"), DAN = P("b4"), EVE = P("b5"), FINN = P("b6");
+const SEATS = [
+  { person: OWNER, name: "Olga Nowak", address: "olga@example.test", proved: "2026-11-01", you: true, owner: true, named: null },
+  { person: ADA, name: "Ada Lark", address: "ada@example.test", proved: "2026-11-02", you: false, named: true },
+  { person: BEN, name: "Ben Moss", address: "ben@example.test", proved: "2026-11-02", you: false, named: true },
+  { person: CLEO, name: "Cleo Ng", address: "cleo@example.test", proved: "2026-11-03", you: false, named: true },
+  { person: DAN, name: "Dan Roe", address: "dan@example.test", proved: "2026-11-03", you: false, named: true },
+  { person: EVE, name: "Eve Pike", address: "eve@example.test", proved: null, you: false, named: true },
+  { person: FINN, name: "Finn Hart", address: "finn@example.test", proved: "2026-11-04", you: false, named: false },
+];
+const team = (i) => "t-" + (0xab00 + i).toString(16).padStart(16, "0");
+const mem = (i, name) => ({ person: (i.toString(16).padStart(2, "0")).repeat(32), name });
+const SMALL = [
+  { team: team(1), label: "Night shift", lead: ADA, size: 5, members: [mem(0x11, "Greta Ilves"), mem(0x12, "Halina Jorda"), mem(0x13, "Lena Sokol")] },
+  { team: team(2), label: "Day shift", lead: null, size: 2, members: [mem(0x21, "Mira Wrona"), mem(0x22, "Niko Zielke")] },
+  { team: team(3), label: "Returns", lead: OWNER, size: 1, members: [mem(0x31, "Oskar Falk")] },
+];
+const LEADS = [ADA, BEN, OWNER, null, ADA, BEN, OWNER, BEN, ADA];
+const LARGE = LEADS.map((lead, i) => ({ team: team(0x40 + i), label: "Line " + String.fromCharCode(65 + i), lead, size: 10 + i, members: [] }));
+
+async function boot(browser, o) {
+  const [vw, vh] = o.size || [1280, 800];
+  const page = await browser.newPage();
+  await page.setViewport({ width: vw, height: vh });
+  /* The theme follows the system's, as Studio's own default does, so the leg pins the system's either way. */
+  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: o.dark ? "dark" : "light" }]);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e).slice(0, 300)));
+  const lic = { error: null, licence: { status: "active", org: "Harbour Ltd" }, by: "signin", provider: "microsoft", signIn: ["microsoft", "google"],
+    signinOwner: o.owner !== false, checkedAt: Date.now() };
+  /* seat/list and team/list share one rate budget, so the seats may be refused while the teams are read. */
+  /* A refusal as the shell hands it on (shell/main.js leadSeatsNow): no seats and the reason. */
+  const seats = o.seatsRefused ? { seats: [], reason: "slow-down" } : { ok: true, seats: SEATS, counts: { desk: { held: 7, of: 10 }, lead: { held: 5, of: 6 } } };
+  await page.evaluateOnNewDocument((lic, seats, teams0, more, oldName) => {
+    let teams = teams0;
+    /* Change team leader as the shell answers it, the teams as they then stand: to the team's own leader while a change waits, the change is
+       withdrawn; to anyone else, the team waits on the new leader. Each press is kept in window.__pressed. */
+    /* window.__holdLeader holds the answer until window.__release(); window.__leaderThrow makes the press reject, as a closed channel
+       does; window.__leaderRefuse refuses the press, the teams then read as window.__teamsAfter where set; window.__listRefused takes the press but refuses the read of the teams after it. */
+    window.__pressed = [];
+    const leader = async (team, to) => {
+      window.__pressed.push([team, to]);
+      if (window.__holdLeader) await new Promise((res) => { window.__release = res; });
+      if (window.__leaderThrow) throw new Error("channel closed");
+      if (window.__leaderRefuse) {
+        if (window.__teamsAfter) teams = window.__teamsAfter;
+        return { error: "The licence service did not accept this, so nothing was changed.", said: null };
+      }
+      let order = null;
+      teams = teams.map((t) => {
+        if (t.team !== team) return t;
+        const { waiting, ended, ...rest } = t; void ended;
+        if (waiting && to === (t.lead || "-")) return Object.assign(rest, { ended: { kind: "withdrawn", old: t.lead ? oldName : null, at: 1 } });
+        order = "ab".repeat(16);
+        return Object.assign(rest, { waiting: { order, to, name: null, at: 1 } });
+      });
+      if (window.__listRefused) return { order, teams: [], reason: "slow-down" };
+      return { order, teams: JSON.parse(JSON.stringify(teams)), more };
+    };
+    const no = () => {};
+    window.__asked = [];
+    /* window.__holdTeams set, team/list does not answer, so a leg can look at the tab while its teams are being read. */
+    window.__holdTeams = false;
+    window.STUDIO = new Proxy({
+      host: async () => ({ version: "0.1.0", tour: { offered: true, taken: true, at: 0 }, signIn: ["microsoft", "google"] }),
+      projects: async () => ({ root: "C:/studio", projects: [], sample: "" }), teams: async () => ({ teams: [] }),
+      licence: async () => lic, licenceCheck: async () => lic, licenceSeats: async () => JSON.parse(JSON.stringify(seats)),
+      licenceTeams: () => (window.__holdTeams ? new Promise(() => {}) : Promise.resolve({ teams: JSON.parse(JSON.stringify(teams)), more })),
+      licenceTeamLeader: leader,
+    }, { get: (t, k) => (k in t ? (...a) => { window.__asked.push(k); return t[k](...a); } : typeof k !== "string" || k === "then" ? undefined
+      : /^on[A-Z]/.test(k) ? no : async () => { window.__asked.push(k); return { error: null }; }) });
+  }, lic, seats, o.teams || SMALL, o.more === true, "Ada Lark");
+  await page.goto("file:///" + HTML_FILE.replace(/\\/g, "/"), { waitUntil: "load" });
+  await page.waitForFunction(() => !document.querySelector(".e-launch-veil"), { timeout: 10000 }).catch(() => {});
+  await page.evaluate(() => { document.body.classList.remove("e-launch", "e-launch-out"); });
+  await page.waitForFunction(() => !!document.querySelector('#tabs [data-act="to-projects"]'), { timeout: 8000 }).catch(() => {});
+  await W(150);
+  if (o.go !== false) {
+    await page.evaluate(() => { const a = document.querySelector('[data-act="to-admin"]'); if (a) a.click(); });
+    await page.waitForFunction(() => document.querySelectorAll("#main .team-card, #main .ax-tile").length > 0, { timeout: 8000 }).catch(() => {});
+    await W(250);
+  }
+  return { page, errors };
+}
+const press = (page, sel) => page.evaluate((sel) => { const el = document.querySelector(sel); if (el) el.click(); return !!el; }, sel);
+/* Opens a team's bubble and waits for the bubble module to hang it. */
+async function openTeam(page, id) {
+  const ok = await press(page, '#main [data-act="adm-open"][data-v="' + id + '"]');
+  await page.waitForFunction(() => { const b = document.querySelector("#admBub"); return b && b.getAttribute("data-side") !== "none"; }, { timeout: 5000 }).catch(() => {});
+  await W(120);
+  return ok;
+}
+async function pick(page, person) {
+  const ok = await press(page, '#admBub [data-act="adm-pick"][data-v="' + person + '"]');
+  await page.waitForFunction(() => !!document.querySelector("#admWire [data-adm-curve]"), { timeout: 5000 }).catch(() => {});
+  await W(120);
+  return ok;
+}
+
+const LEGS = {
+  async ad1(browser) {
+    const own = await boot(browser, { go: false });
+    const tabs = await own.page.evaluate(() => Array.from(document.querySelectorAll("#tabs > .tab, #tabs > span.tab")).map((t) => ({ act: t.getAttribute("data-act"),
+      text: t.textContent.trim(), glyph: !!t.querySelector("svg") })));
+    await own.page.close();
+    const not = await boot(browser, { go: false, owner: false });
+    const tabsNot = await not.page.evaluate(() => Array.from(document.querySelectorAll("#tabs [data-act]")).map((t) => t.getAttribute("data-act")));
+    await not.page.close();
+    const f = { first: tabs[0] && tabs[0].act === "to-projects" && /Repertoire/.test(tabs[0].text),
+      beside: tabs[1] && tabs[1].act === "to-admin" && tabs[1].text === "Administration" && tabs[1].glyph,
+      absent: tabsNot.indexOf("to-admin") < 0 && tabsNot.indexOf("to-projects") >= 0, clean: own.errors.length === 0 && not.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad1 the tab stands beside Repertoire with its glyph for a signed-in owner, and is absent for anyone else", { f, tabs, tabsNot, e: own.errors.concat(not.errors) });
+  },
+  async ad2(browser) {
+    const { page, errors } = await boot(browser, {});
+    const out = await page.evaluate(() => {
+      const t = (el) => (el ? Array.from(el.querySelectorAll(".pc-lbl, b, small, .nm, .mono, button, .gapchip, .more, .sl-h span")).filter((x) => !x.querySelector(".pc-lbl, b, small, .nm, .mono, .sl-h span"))
+        .map((x) => x.textContent.trim()).join(" ").replace(/\s+/g, " ") : "");
+      const card = (id) => document.querySelector('#main .team-card[data-team="' + id + '"]');
+      return { root: t(document.querySelector("#admRoot")), bars: document.querySelectorAll("#admRoot .seatline").length,
+        night: t(card("t-000000000000ab01")), day: t(card("t-000000000000ab02")), dayGap: card("t-000000000000ab02").classList.contains("ax-gap"),
+        chips: document.querySelectorAll('#main .team-card[data-team="t-000000000000ab01"] .ax-pchip:not(.more)').length,
+        needs: t(document.querySelector("#main [data-adm-needs]")), bench: t(document.querySelector("#main [data-adm-bench]")),
+        head: document.querySelector("#main .adm-head h2").textContent, lede: document.querySelector("#main .adm-head .lede").textContent.replace(/ /g, " ") };
+    });
+    await page.close();
+    const f = { root: /Harbour Ltd/.test(out.root) && /Administrators Olga Nowak Owner/.test(out.root) && /Desk seats 7 of 10/.test(out.root) && /Team leader seats 5 of 6/.test(out.root) && out.bars === 2,
+      night: /Ada Lark/.test(out.night) && /Greta Ilves/.test(out.night) && /Lena Sokol/.test(out.night) && /members: 5/.test(out.night) && /more: 2/.test(out.night) && out.chips === 3,
+      day: out.dayGap && /No team leader/.test(out.day) && /Mira Wrona/.test(out.day), needs: /Needs a decision/.test(out.needs) && /Day shift has no team leader/.test(out.needs),
+      bench: /Cleo Ng/.test(out.bench) && /Dan Roe/.test(out.bench) && !/Ada Lark|Eve Pike|Finn Hart/.test(out.bench),
+      head: out.head === "Harbour Ltd" && /people: 8 · teams: 3/.test(out.lede), clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad2 the small organisation draws the licence, each team with its team leader, its people and its count, the team with none dashed and named under Needs a decision, and the free team leaders on their shelf", { f, out, errors });
+  },
+  async ad3(browser) {
+    const { page, errors } = await boot(browser, { teams: LARGE });
+    const out = await page.evaluate(() => {
+      const tiles = Array.from(document.querySelectorAll("#main .ax-tile"));
+      const O = document.querySelector("#admOrg").getBoundingClientRect();
+      const tops = [...new Set(tiles.map((t) => Math.round(t.getBoundingClientRect().top)))].sort((a, b) => a - b);
+      const firstOf = tops.map((y) => tiles.find((t) => Math.round(t.getBoundingClientRect().top) === y).getBoundingClientRect());
+      /* Each line of tiles is reached when some wire path starts or ends at its first tile's left edge, at its middle. */
+      const ends = Array.from(document.querySelectorAll("#admWires path.w")).flatMap((p) => [p.getPointAtLength(0), p.getPointAtLength(p.getTotalLength())].map((e) => [e.x + O.left, e.y + O.top]));
+      const reached = firstOf.map((r) => ends.some(([x, y]) => Math.abs(x - r.left) < 1.5 && Math.abs(y - (r.top + r.height / 2)) < 1.5));
+      return { n: tiles.length, cards: document.querySelectorAll("#main .team-card").length, lines: tops.length, reached,
+        count: (tiles[0] && tiles[0].querySelector(".ax-n") || {}).textContent, gap: tiles.filter((t) => t.classList.contains("ax-gap")).length };
+    });
+    await page.close();
+    const f = { tiles: out.n === 9 && out.cards === 0 && out.count === "10" && out.gap === 1, wraps: out.lines >= 2, everyLine: out.reached.length >= 2 && out.reached.every(Boolean), clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad3 the large organisation is tiles with a count, wrapping, and every line of tiles, the wrapped one too, hangs from the spine by its own line", { f, out, errors });
+  },
+  async ad4(browser) {
+    const { page, errors } = await boot(browser, {});
+    await openTeam(page, "t-000000000000ab01");
+    const before = await page.evaluate(() => ({ rows: Array.from(document.querySelectorAll('#admBub [data-act="adm-pick"]')).map((r) => r.getAttribute("data-v")),
+      confirm: document.querySelector('#admBub [data-act="adm-confirm"]').disabled, head: document.querySelector("#admBub h3").textContent }));
+    await pick(page, "b3".repeat(32));
+    const after = await page.evaluate(() => {
+      const on = Array.from(document.querySelectorAll("#admBub li.on"));
+      const bub = document.querySelector("#admBub"), cs = getComputedStyle(bub), root = getComputedStyle(document.documentElement);
+      return { on: on.map((r) => r.getAttribute("data-v")), tick: !!(on[0] && on[0].querySelector("svg.tick")), out: (document.querySelector("#admBub [data-adm-out]") || {}).textContent || "",
+        confirm: document.querySelector('#admBub [data-act="adm-confirm"]').disabled, violet: cs.backgroundColor, bubToken: root.getPropertyValue("--bub").trim(),
+        shown: Array.from(document.querySelectorAll(".bub")).filter((b) => { const c = getComputedStyle(b); return b.getBoundingClientRect().width > 0 && c.display !== "none" && c.visibility !== "hidden"; }).length };
+    });
+    await page.close();
+    const hex = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(h); return m ? "rgb(" + [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)).join(", ") + ")" : h; };
+    const want = [BEN, CLEO, DAN, OWNER];
+    const f = { head: before.head === "Change the team leader of Night shift", every: before.rows.length === 4 && want.every((p) => before.rows.indexOf(p) >= 0),
+      notOwn: before.rows.indexOf(ADA) < 0 && before.rows.indexOf(EVE) < 0 && before.rows.indexOf(FINN) < 0, freeFirst: before.rows.slice(0, 3).join() === [BEN, CLEO, DAN].join() && before.rows[3] === OWNER,
+      disabled: before.confirm === true, chosen: after.on.length === 1 && after.on[0] === CLEO && after.tick, out: /^Cleo Ng becomes team leader once their Studio takes the team over\.$/.test(after.out),
+      enabled: after.confirm === false, one: after.shown === 1, violet: after.violet === hex(after.bubToken), clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad4 one violet bubble offers every team leader but the team's own, free ones first, and the row chosen is marked on with a tick, named below, with Confirm enabled", { f, before, after, errors });
+  },
+  async ad5(browser) {
+    const { page, errors } = await boot(browser, {});
+    await openTeam(page, "t-000000000000ab01");
+    await pick(page, "b4".repeat(32));
+    const was = await page.evaluate(() => window.__asked.length);
+    await press(page, '#admBub [data-act="adm-confirm"]');
+    await W(300);
+    const now = await page.evaluate(() => ({ asked: window.__asked.slice(), pressed: window.__pressed.slice(),
+      mark: (document.querySelector('#main .team-card[data-team="t-000000000000ab01"] [data-adm-changing]') || {}).textContent || "",
+      marks: document.querySelectorAll("#main [data-adm-changing]").length, open: (document.querySelector('#main [data-adm-anchor][aria-expanded="true"]') || { getAttribute: () => "" }).getAttribute("data-adm-anchor"),
+      waiting: (document.querySelector("#admBub [data-adm-waiting]") || {}).textContent || "", withdraw: (document.querySelector('#admBub [data-act="adm-withdraw"]') || {}).textContent || "",
+      rows: document.querySelectorAll("#admBub .vb-list li").length, confirm: !!document.querySelector('#admBub [data-act="adm-confirm"]'), bubbles: document.querySelectorAll(".bub.adm-bub").length }));
+    await page.close();
+    const added = now.asked.slice(was);
+    const f = { once: added.filter((k) => k === "licenceTeamLeader").length === 1 && JSON.stringify(now.pressed) === JSON.stringify([["t-000000000000ab01", DAN]]),
+      mark: now.mark === "Changing leader" && now.marks === 1, stays: now.open === "t-000000000000ab01" && now.bubbles === 1,
+      waiting: now.waiting === "Waiting for Dan Roe to take the team over." && now.withdraw === "Withdraw the change" && now.rows === 0 && !now.confirm, clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad5 Confirm asks the shell's Change team leader once for the team and the person chosen, and the team then shows the change waiting in the same bubble", { f, now, added, errors });
+  },
+  async ad6(browser) {
+    const { page, errors } = await boot(browser, {});
+    await openTeam(page, "t-000000000000ab01");
+    await pick(page, "b3".repeat(32));
+    const out = await page.evaluate(() => {
+      const p = document.querySelector("#admWire [data-adm-curve]");
+      if (!p) return { none: true };
+      const A = document.querySelector('#main [data-bench="' + "b3".repeat(32) + '"]').getBoundingClientRect();
+      const B = document.querySelector('#main .team-card[data-team="t-000000000000ab01"] .tc-l').getBoundingClientRect();
+      const L = p.getTotalLength(), s = p.getPointAtLength(0), e = p.getPointAtLength(L);
+      /* The turn along the curve, sampled: a right angle is a turn of about 90 degrees within a few pixels. */
+      let sharpest = 0, prev = null;
+      for (let i = 1; i <= 80; i++) {
+        const a = p.getPointAtLength(L * (i - 1) / 80), b = p.getPointAtLength(L * i / 80), ang = Math.atan2(b.y - a.y, b.x - a.x);
+        if (prev !== null) { let d = Math.abs(ang - prev); if (d > Math.PI) d = 2 * Math.PI - d; sharpest = Math.max(sharpest, d); }
+        prev = ang;
+      }
+      return { d: p.getAttribute("d"), s: [s.x, s.y], e: [e.x, e.y], A: [A.right, A.top + A.height / 2], B: [B.left, B.top + B.height / 2], sharpest };
+    });
+    await page.close();
+    const near = (u, v) => Math.abs(u[0] - v[0]) < 1.5 && Math.abs(u[1] - v[1]) < 1.5;
+    const f = { drawn: !out.none, cubic: /^M[-\d.e ]+C[-\d.e ]+$/.test(out.d || "") && !/[HVLQA]/.test(out.d || ""), from: !out.none && near(out.s, out.A), to: !out.none && near(out.e, out.B),
+      noCorner: out.sharpest < 0.6, clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad6 the curve from the person chosen to the team is one cubic from the source's facing side to the team's, with no right angle", { f, out, errors });
+  },
+  async ad7(browser) {
+    const { page, errors } = await boot(browser, { teams: LARGE });
+    const last = LARGE[LARGE.length - 1].team;
+    await openTeam(page, last);
+    await pick(page, "b3".repeat(32));
+    const out = await page.evaluate((last) => {
+      const p = document.querySelector("#admWire [data-adm-curve]");
+      if (!p) return { none: true };
+      const L = p.getTotalLength(), pts = [];
+      for (let i = 2; i <= 78; i++) { const q = p.getPointAtLength(L * i / 80); pts.push([q.x, q.y]); }
+      const tiles = Array.from(document.querySelectorAll("#main .ax-tile")).filter((t) => t.getAttribute("data-team") !== last);
+      const inside = (t) => { const r = t.getBoundingClientRect(); return pts.some(([x, y]) => x > r.left + 2 && x < r.right - 2 && y > r.top + 2 && y < r.bottom - 2); };
+      const outside = (t) => { const r = t.getBoundingClientRect(); return !pts.some(([x, y]) => x > r.left - 30 && x < r.right + 30 && y > r.top - 30 && y < r.bottom + 30); };
+      const covered = tiles.find(inside), clear = tiles.find(outside);
+      const hover = (el) => el.querySelector(".ax-tt").dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      const svg = document.querySelector("#admWire");
+      const state = () => ({ near: !!svg.querySelector("[data-adm-near]"), flag: svg.hasAttribute("data-near"), mask: p.getAttribute("mask") || "", d: p.getAttribute("d") });
+      const s0 = state();
+      let s1 = null, st = null, s2 = null;
+      if (covered) {
+        hover(covered); s1 = state();
+        const n = svg.querySelector("[data-adm-near]");
+        if (n) { const cs = getComputedStyle(n); st = { filter: cs.filter, opacity: cs.opacity, d: n.getAttribute("d") === p.getAttribute("d") }; }
+      }
+      if (clear) { hover(clear); s2 = state(); }
+      return { covered: covered && covered.getAttribute("data-team"), clear: clear && clear.getAttribute("data-team"), s0, s1, st, s2 };
+    }, last);
+    await page.close();
+    const f = { found: !out.none && !!out.covered && !!out.clear, still: out.s0 && !out.s0.near && !out.s0.flag,
+      blurs: !!out.s1 && out.s1.near && out.s1.flag && /url\(#admNearOut\)/.test(out.s1.mask) && out.s1.d === out.s0.d,
+      look: !!out.st && /blur\(1\.6px\)/.test(out.st.filter) && Math.abs(Number(out.st.opacity) - 0.35) < 0.01 && out.st.d,
+      otherNothing: !!out.s2 && !out.s2.near && !out.s2.flag && !out.s2.mask, clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad7 hovering what the curve partly covers blurs and fades the curve's stretch near it, and hovering anything else changes nothing", { f, out, errors });
+  },
+  async ad8(browser) {
+    const { page, errors } = await boot(browser, { teams: LARGE });
+    const sides = {};
+    for (const at of ["first", "lastInRow"]) {
+      const id = await page.evaluate((at) => {
+        const tiles = Array.from(document.querySelectorAll("#main .ax-tile")), top = Math.round(tiles[0].getBoundingClientRect().top);
+        const row = tiles.filter((t) => Math.round(t.getBoundingClientRect().top) === top);
+        return (at === "first" ? row[0] : row[row.length - 1]).getAttribute("data-team");
+      }, at);
+      await page.evaluate(() => { const c = document.querySelector('#admBub [data-act="adm-close"]'); if (c) c.click(); });
+      await W(100);
+      await openTeam(page, id);
+      sides[at] = await page.evaluate((id) => {
+        const r = document.querySelector('#main .ax-tile[data-team="' + id + '"]').getBoundingClientRect(), b = document.querySelector("#admBub");
+        const room = { below: innerHeight - r.bottom, above: r.top, right: innerWidth - r.right, left: r.left };
+        const best = Object.keys(room).sort((x, y) => room[y] - room[x])[0], B = b.getBoundingClientRect();
+        const clear = B.right <= r.left + 1 || B.left >= r.right - 1 || B.bottom <= r.top + 1 || B.top >= r.bottom - 1;
+        return { best, side: b.getAttribute("data-side"), clear };
+      }, id);
+    }
+    await page.close();
+    /* A tile with room for the bubble at its right but more at its left: a bubble that only falls back from the right when the right is
+       too narrow would still open right here, so this case alone tells "freest" from "right unless it cannot". */
+    const wide = await boot(browser, { teams: LARGE, size: [1600, 760] });
+    const id = await wide.page.evaluate(() => {
+      const fit = 340 + 10 + 12 + 24;
+      const roomOf = (r) => ({ below: innerHeight - r.bottom, above: r.top, right: innerWidth - r.right, left: r.left });
+      const t = Array.from(document.querySelectorAll("#main .ax-tile")).find((x) => {
+        const room = roomOf(x.getBoundingClientRect());
+        return room.right >= fit && Object.keys(room).every((k) => k === "left" || room.left > room[k] + 24);
+      });
+      return t ? t.getAttribute("data-team") : null;
+    });
+    if (id) {
+      await openTeam(wide.page, id);
+      sides.roomierLeft = await wide.page.evaluate((id) => {
+        const r = document.querySelector('#main .ax-tile[data-team="' + id + '"]').getBoundingClientRect(), b = document.querySelector("#admBub"), B = b.getBoundingClientRect();
+        return { side: b.getAttribute("data-side"), clear: B.right <= r.left + 1, rightRoom: innerWidth - r.right, leftRoom: r.left };
+      }, id);
+    }
+    await wide.page.close();
+    const f = { first: sides.first.best === "right" && sides.first.side === "right" && sides.first.clear,
+      last: sides.lastInRow.best === "left" && sides.lastInRow.side === "left" && sides.lastInRow.clear,
+      roomierLeft: !!sides.roomierLeft && sides.roomierLeft.side === "left" && sides.roomierLeft.clear, clean: errors.length === 0 && wide.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad8 the bubble opens to the freest side of its tile: right from the left edge of the tiles, left from the right edge, and left where the right has room but the left has more", { f, sides, errors: errors.concat(wide.errors) });
+  },
+  async ad9(browser) {
+    const look = async (dark) => {
+      const { page, errors } = await boot(browser, { dark });
+      await openTeam(page, "t-000000000000ab01");
+      await pick(page, "b3".repeat(32));
+      const s = await page.evaluate(() => {
+        const qe = document.querySelector("#admBub .vb-q"), ce = document.querySelector('#admBub [data-act="adm-confirm"]');
+        if (!qe || !ce) return { none: true, screen: !!document.querySelector("#admOrg"), bub: !!document.querySelector("#admBub"), tabs: !!document.querySelector('[data-act="to-admin"]') };
+        const q = getComputedStyle(qe), c = getComputedStyle(ce);
+        const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim();
+        const probe = document.createElement("i"); probe.style.color = ink; document.body.appendChild(probe); const inkRgb = getComputedStyle(probe).color; probe.remove();
+        return { field: q.backgroundColor, fieldInk: q.color, confirm: c.backgroundColor, confirmInk: c.color, inkRgb, theme: document.documentElement.getAttribute("data-theme") };
+      });
+      await page.close();
+      return { s, errors };
+    };
+    const dark = await look(true), light = await look(false);
+    const f = { dark: dark.s.theme === "dark" && dark.s.field === "rgb(35, 38, 44)" && dark.s.fieldInk === dark.s.inkRgb
+        && dark.s.confirm === "rgb(226, 214, 255)" && dark.s.confirmInk === "rgb(44, 20, 102)",
+      light: light.s.field === "rgb(255, 255, 255)" && light.s.fieldInk === "rgb(71, 85, 105)", clean: dark.errors.length === 0 && light.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad9 the dark theme's search field is the theme's field with its ink and Confirm the pale violet with deep ink; the light theme's field is white", { f, dark: dark.s, light: light.s, e: dark.errors.concat(light.errors) });
+  },
+  async ad10() {
+    const C = await import(pathToFileURL(path.join(ROOT, "src", "licence-client.mjs")).href);
+    const keys = crypto.generateKeyPairSync("ed25519");
+    const open = { privateKey: keys.privateKey, public: keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex") };
+    const sent = [];
+    const body = { ok: true, more: true, teams: [
+      { team: team(1), label: "Night\u0007shift", lead: ADA, size: 3, code: "SECRET", members: [{ person: P("11"), name: "Greta Ilves", address: "g@example.test", code: "X" }, { person: "short", name: "Nobody" }] },
+      { team: team(2), label: "Day shift", lead: "not-a-person", size: -4, members: "none" },
+      { team: "bad", label: "Stray", lead: BEN, size: 1, members: [] }] };
+    const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) }); return { status: 200, bytes: Buffer.from(JSON.stringify(body)) }; };
+    const r = await C.teamList(ask, open, 1_800_000_000_000);
+    const t1 = r.teams && r.teams[0], t2 = r.teams && r.teams[1];
+    const f = { route: sent.length === 1 && sent[0].route === "team/list" && sent[0].body.lead === open.public && /^[0-9a-f]{128}$/.test(sent[0].body.sig),
+      teams: r.ok === true && r.more === true && r.teams.length === 2, first: !!t1 && t1.label === "Night shift" && t1.lead === ADA && t1.size === 3 && !("code" in t1)
+        && t1.members.length === 1 && t1.members[0].person === P("11") && t1.members[0].name === "Greta Ilves" && !("code" in t1.members[0]),
+      second: !!t2 && t2.lead === null && t2.size === 0 && Array.isArray(t2.members) && t2.members.length === 0 };
+    check(Object.values(f).every(Boolean), "ad10 the client keeps of team/list's answer a team by id, its team leader by pseudonym or none, its count and its members by pseudonym with names, and drops the rest", { f, r, sent });
+  },
+  async ad11(browser) {
+    /* (a) The seats refused, the teams read: each team is drawn with the leader team/list names, and only the team with none needs a decision. */
+    const a = await boot(browser, { seatsRefused: true });
+    const refused = await a.page.evaluate(() => {
+      const card = (id) => document.querySelector('#main .team-card[data-team="' + id + '"]');
+      const lead = (id) => { const c = card(id), l = c && c.querySelector(".ax-lead"); return c ? { person: l && l.getAttribute("data-lead"), gap: c.classList.contains("ax-gap") } : null; };
+      return { night: lead("t-000000000000ab01"), day: lead("t-000000000000ab02"), ret: lead("t-000000000000ab03"),
+        needs: Array.from(document.querySelectorAll("#main [data-adm-needs] .gapchip")).map((b) => b.getAttribute("data-v")) };
+    });
+    await a.page.close();
+    /* (b) Back to the tab while its teams are being read: what the last read drew is gone, and the tab says it is reading, never a count of nothing. */
+    const b = await boot(browser, {});
+    const drawn = await b.page.evaluate(() => document.querySelectorAll("#main .team-card").length);
+    await b.page.evaluate(() => { window.__holdTeams = true; document.querySelector('#tabs [data-act="to-projects"]').click(); });
+    await W(200);
+    await b.page.evaluate(() => document.querySelector('#tabs [data-act="to-admin"]').click());
+    await W(400);
+    const reading = await b.page.evaluate(() => ({ cards: document.querySelectorAll("#main .team-card, #main .ax-tile").length, old: /Night shift|Ada Lark/.test(document.querySelector("#main").textContent),
+      loading: (document.querySelector("#main [data-adm-loading]") || {}).textContent || "", zero: /people: 0/.test(document.querySelector("#main").textContent) }));
+    await b.page.close();
+    const f = { night: !!refused.night && refused.night.person === ADA && !refused.night.gap, ret: !!refused.ret && refused.ret.person === OWNER && !refused.ret.gap,
+      day: !!refused.day && refused.day.gap, needs: refused.needs.join() === "t-000000000000ab02",
+      reread: drawn === 3 && reading.cards === 0 && !reading.old && !reading.zero && /^Reading the licence's teams\.$/.test(reading.loading.trim()),
+      clean: a.errors.length === 0 && b.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad11 with the seats refused each team keeps the leader team/list names, and a tab whose teams are being read says so and shows nothing of the last read", { f, refused, drawn, reading, e: a.errors.concat(b.errors) });
+  },
+  async ad12(browser) {
+    const zoe = "\u{1F469}‍\u{1F4BB} Zoe Quill", long = "Vera Holm-Lindqvist-Saarinen van Oostenbroek";
+    const teams = [
+      { team: team(0x61), label: "Pack", lead: ADA, size: 2, members: [mem(0x51, zoe), mem(0x52, "Ula Brandt")] },
+      { team: team(0x62), label: "Ship", lead: BEN, size: 3, members: [mem(0x52, "Ula Brandt"), mem(0x53, long)] }];
+    const { page, errors } = await boot(browser, { teams, more: true });
+    await W(150);
+    const out = await page.evaluate((who, long) => {
+      const nm = (n) => Array.from(document.querySelectorAll("#main .ax-pchip .nm")).find((c) => c.textContent === n);
+      const chip = nm(who) && nm(who).closest(".ax-pchip");
+      const peek = (el) => (el ? { faded: el.classList.contains("is-cut"), title: el.title, chip: el.closest(".ax-pchip").title } : null);
+      return { lede: document.querySelector("#main .adm-head .lede").textContent.replace(/ /g, " "), av: chip ? chip.querySelector(".si-av").textContent : null,
+        cut: peek(nm(long)), whole: peek(nm("Ula Brandt")) };
+    }, zoe, long);
+    await page.close();
+    /* Ula is on both teams and Ship has one person not listed: four people, not the five the teams' sizes add to; more teams stand than are listed.
+       A name longer than its chip fades at its end and is its own tooltip; a name that fits carries neither. */
+    const f = { people: /people: 4\+ · teams: 2\+/.test(out.lede), initials: out.av === "\u{1F469}‍\u{1F4BB}Z",
+      cut: !!out.cut && out.cut.faded && out.cut.title === long && !out.cut.chip,
+      whole: !!out.whole && !out.whole.faded && !out.whole.title && !out.whole.chip, clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad12 the heading counts each person once and marks both counts when more teams stand than are listed, initials keep a joined"
+      + " emoji whole, and a member's name too long for its chip fades with the whole name as its tooltip", { f, out, errors });
+  },
+  async ad13(browser) {
+    /* At 900 by 560 in the light theme: every team's bubble hangs from a team that is on screen, and the picker's second line takes the
+       bubble's dim ink, not the page's, which reads as deep ink on violet. */
+    const { page, errors } = await boot(browser, { size: [900, 560] });
+    const seen = {};
+    for (const t of SMALL) {
+      await page.evaluate(() => { const c = document.querySelector('#admBub [data-act="adm-close"]'); if (c) c.click(); });
+      await W(100);
+      await openTeam(page, t.team);
+      seen[t.label] = await page.evaluate((id) => {
+        const a = document.querySelector('#main [data-adm-anchor="' + id + '"]'), r = a ? a.getBoundingClientRect() : null;
+        const m = document.querySelector("#main").getBoundingClientRect();
+        const sm = document.querySelector("#admBub .vb-list li .ax-tt small");
+        return { onScreen: !!r && r.top >= m.top && r.bottom <= m.bottom, small: sm ? getComputedStyle(sm).color : null };
+      }, t.team);
+    }
+    /* #main is the scroller and ends above the status bar and below the strip above it: a team's press scrolled to sit mostly under
+       either, yet inside the window, is brought into #main's box before its bubble hangs. */
+    const edges = {};
+    for (const side of ["foot", "head"]) {
+      for (const t of SMALL) {
+        await page.evaluate(() => { const c = document.querySelector('#admBub [data-act="adm-close"]'); if (c) c.click(); });
+        await W(100);
+        const placed = await page.evaluate((id, side) => {
+          const main = document.querySelector("#main"), a = document.querySelector('#main [data-adm-anchor="' + id + '"]');
+          if (!main || !a) return false;
+          const m = main.getBoundingClientRect(), r = a.getBoundingClientRect();
+          main.scrollTop += side === "foot" ? r.bottom - (innerHeight - 1) : r.top - (m.top - r.height + 3);
+          const n = a.getBoundingClientRect();
+          return side === "foot" ? n.top < m.bottom && n.bottom > m.bottom && n.bottom <= innerHeight : n.top < m.top && n.bottom > m.top && n.top >= 0;
+        }, t.team, side);
+        if (!placed) continue;
+        await openTeam(page, t.team);
+        edges[side] = await page.evaluate((id) => {
+          const a = document.querySelector('#main [data-adm-anchor="' + id + '"]'), r = a ? a.getBoundingClientRect() : null;
+          const m = document.querySelector("#main").getBoundingClientRect();
+          return { team: id, inMain: !!r && r.top >= m.top - 0.5 && r.bottom <= m.bottom + 0.5, hung: !!document.querySelector("#admBub"), r: r && [r.top, r.bottom], m: [m.top, m.bottom] };
+        }, t.team);
+        break;
+      }
+    }
+    await page.close();
+    const f = { onScreen: Object.values(seen).every((x) => x.onScreen),
+      foot: !!edges.foot && edges.foot.inMain && edges.foot.hung, head: !!edges.head && edges.head.inMain && edges.head.hung,
+      ink: Object.values(seen).every((x) => x.small === null || x.small === "rgba(255, 255, 255, 0.92)") && Object.values(seen).some((x) => x.small !== null),
+      clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad13 at 900 by 560 every team's bubble hangs from a team inside #main's box, one under the status bar or the strip"
+      + " above brought into it first, and the picker's second line takes the bubble's dim ink in the light theme", { f, seen, edges, errors });
+  },
+  async ad14(browser) {
+    const waits = SMALL.map((t) => (t.team === team(1) ? Object.assign({}, t, { waiting: { order: "cd".repeat(16), to: BEN, name: "Ben Moss", at: 1 } })
+      : t.team === team(2) ? Object.assign({}, t, { waiting: { order: "ce".repeat(16), to: CLEO, name: "Cleo Ng", at: 1 } }) : t));
+    const { page, errors } = await boot(browser, { teams: waits });
+    const marks = await page.evaluate(() => Array.from(document.querySelectorAll("#main .team-card")).map((c) => [c.getAttribute("data-team"), (c.querySelector("[data-adm-changing]") || {}).textContent || ""]));
+    const bub = async (id) => { await page.evaluate(() => { const c = document.querySelector('#admBub [data-act="adm-close"]'); if (c) c.click(); }); await W(100); await openTeam(page, id);
+      return page.evaluate(() => ({ waiting: (document.querySelector("#admBub [data-adm-waiting]") || {}).textContent || "", withdraw: !!document.querySelector('#admBub [data-act="adm-withdraw"]'),
+        rows: document.querySelectorAll("#admBub .vb-list li").length, field: !!document.querySelector("#admBub [data-adm-q]"), confirm: !!document.querySelector('#admBub [data-act="adm-confirm"]') })); };
+    const led = await bub(team(1)), unled = await bub(team(2));
+    await page.close();
+    const large = LARGE.map((t, i) => (i === 1 ? Object.assign({}, t, { waiting: { order: "cf".repeat(16), to: CLEO, name: "Cleo Ng", at: 1 } }) : t));
+    const L = await boot(browser, { teams: large });
+    const tiles = await L.page.evaluate(() => Array.from(document.querySelectorAll("#main .ax-tile")).map((t) => [t.getAttribute("data-team"), (t.querySelector(".ax-tt [data-adm-changing]") || {}).textContent || ""]));
+    await L.page.close();
+    const f = { cards: JSON.stringify(marks) === JSON.stringify([[team(1), "Changing leader"], [team(2), "Changing leader"], [team(3), ""]]),
+      led: led.waiting === "Waiting for Ben Moss to take the team over." && led.withdraw && led.rows === 0 && !led.field && !led.confirm,
+      unled: unled.waiting === "Waiting for Cleo Ng to take the team over." && unled.withdraw && unled.rows === 0 && !unled.field && !unled.confirm,
+      tile: tiles.filter(([, m]) => m).length === 1 && tiles.find(([id]) => id === large[1].team)[1] === "Changing leader", clean: errors.length === 0 && L.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad14 a team the service says waits on a change says Changing leader on its card and tile, and its bubble says whom it waits for with Withdraw the change and no picker, a team with no former leader too", { f, marks, led, unled, tiles, e: errors.concat(L.errors) });
+  },
+  async ad15(browser) {
+    const waits = SMALL.map((t) => (t.team === team(1) ? Object.assign({}, t, { waiting: { order: "cd".repeat(16), to: BEN, name: "Ben Moss", at: 1 } }) : t));
+    const { page, errors } = await boot(browser, { teams: waits });
+    await openTeam(page, team(1));
+    await press(page, '#admBub [data-act="adm-withdraw"]');
+    await W(300);
+    const out = await page.evaluate((id) => {
+      const card = document.querySelector('#main .team-card[data-team="' + id + '"]');
+      return { pressed: window.__pressed.slice(), lines: Array.from(card.querySelectorAll("[data-adm-ended], [data-adm-stands]")).map((p) => [p.hasAttribute("data-adm-ended") ? "ended" : "stands", p.textContent]),
+        mark: !!card.querySelector("[data-adm-changing]"), text: document.querySelector("#main").textContent };
+    }, team(1));
+    await page.close();
+    const n = (t) => out.text.split(t).length - 1;
+    const f = { pressed: JSON.stringify(out.pressed) === JSON.stringify([[team(1), ADA]]),
+      lines: JSON.stringify(out.lines) === JSON.stringify([["ended", "The change of team leader was withdrawn."], ["stands", "Ada Lark stays team leader."]]),
+      once: n("The change of team leader was withdrawn.") === 1 && n("Ada Lark stays team leader.") === 1, noMark: !out.mark, clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad15 Withdraw the change asks Change team leader once for the team's former leader, and the team then says the change was withdrawn and its leader stays, once", { f, out: Object.assign({}, out, { text: undefined }), errors });
+  },
+  async ad15b(browser) {
+    const waits = SMALL.map((t) => (t.team === team(2) ? Object.assign({}, t, { waiting: { order: "ce".repeat(16), to: CLEO, name: "Cleo Ng", at: 1 } }) : t));
+    const { page, errors } = await boot(browser, { teams: waits });
+    await openTeam(page, team(2));
+    await press(page, '#admBub [data-act="adm-withdraw"]');
+    await W(300);
+    const out = await page.evaluate((id) => {
+      const card = document.querySelector('#main .team-card[data-team="' + id + '"]');
+      return { pressed: window.__pressed.slice(), lines: Array.from(card.querySelectorAll("[data-adm-ended], [data-adm-stands]")).map((p) => [p.hasAttribute("data-adm-ended") ? "ended" : "stands", p.textContent]),
+        mark: !!card.querySelector("[data-adm-changing]") };
+    }, team(2));
+    await page.close();
+    const f = { pressed: JSON.stringify(out.pressed) === JSON.stringify([[team(2), "-"]]),
+      lines: JSON.stringify(out.lines) === JSON.stringify([["ended", "The change of team leader was withdrawn."], ["stands", "The team still has no team leader."]]),
+      noMark: !out.mark, clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad15b Withdraw the change on a waiting team with no former leader asks Change team leader once for no team leader, and the team then says the change was withdrawn and it still has no team leader", { f, out, errors });
+  },
+  async ad16(browser) {
+    const ended = { [team(1)]: { kind: "lapsed", old: "Ada Lark", at: 1 }, [team(2)]: { kind: "lapsed", old: null, at: 1 }, [team(3)]: { kind: "withdrawn", old: "", at: 1 } };
+    const teams = SMALL.map((t) => Object.assign({}, t, { ended: ended[t.team] }))
+      .concat([{ team: team(4), label: "Quay", lead: BEN, size: 1, members: [], ended: { kind: "withdrawn", old: "Ben Moss", at: 1 }, waiting: { order: "cd".repeat(16), to: DAN, name: "Dan Roe", at: 2 } }]);
+    const { page, errors } = await boot(browser, { teams });
+    const lines = await page.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll("#main .team-card")).map((c) => [c.getAttribute("data-team"),
+      Array.from(c.querySelectorAll("[data-adm-ended], [data-adm-stands]")).map((p) => p.textContent)])));
+    await page.close();
+    const large = LARGE.map((t, i) => (i === 3 ? Object.assign({}, t, { ended: { kind: "lapsed", old: null, at: 1 } }) : t));
+    const L = await boot(browser, { teams: large });
+    await openTeam(L.page, large[3].team);
+    const inBub = await L.page.evaluate(() => Array.from(document.querySelectorAll("#admBub [data-adm-ended], #admBub [data-adm-stands]")).map((p) => p.textContent));
+    await L.page.close();
+    const LAPSE = "The change of team leader lapsed: the new team leader's Studio did not take the team over in time.";
+    const f = { stays: JSON.stringify(lines[team(1)]) === JSON.stringify([LAPSE, "Ada Lark stays team leader."]),
+      none: JSON.stringify(lines[team(2)]) === JSON.stringify([LAPSE, "The team still has no team leader."]),
+      nameless: JSON.stringify(lines[team(3)]) === JSON.stringify(["The change of team leader was withdrawn."]), waitWins: JSON.stringify(lines[team(4)]) === "[]",
+      bubble: JSON.stringify(inBub) === JSON.stringify([LAPSE, "The team still has no team leader."]), clean: errors.length === 0 && L.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad16 a change the service says ended without effect says what happened and where the team stands together, and a newer wait shows alone; the large drawing says it in the bubble", { f, lines, inBub, e: errors.concat(L.errors) });
+  },
+  async ad17(browser) {
+    const look = async (seatsRefused) => {
+      const { page, errors } = await boot(browser, { seatsRefused });
+      const said = await page.evaluate(() => { const p = document.querySelector("#admRoot [data-adm-seats-unread]"); return p ? p.textContent : null; });
+      await page.close();
+      return { said, errors };
+    };
+    const refused = await look(true), read = await look(false);
+    const f = { refused: refused.said === "The licence's seats could not be read.", read: read.said === null, clean: refused.errors.length === 0 && read.errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad17 with seat/list refused as the shell hands it, the licence's panel says its seats could not be read, and says nothing of it once they are read", { f, refused, read });
+  },
+  async ad18(browser) {
+    const { page, errors } = await boot(browser, { teams: LARGE });
+    const last = LARGE[LARGE.length - 1].team;
+    await openTeam(page, last);
+    await pick(page, "b3".repeat(32));
+    const out = await page.evaluate((last) => {
+      const p = document.querySelector("#admWire [data-adm-curve]");
+      if (!p) return { none: true };
+      const L = p.getTotalLength(), pts = [];
+      for (let i = 2; i <= 78; i++) { const q = p.getPointAtLength(L * i / 80); pts.push([q.x, q.y]); }
+      const covered = Array.from(document.querySelectorAll("#main .ax-tile")).filter((t) => t.getAttribute("data-team") !== last)
+        .find((t) => { const r = t.getBoundingClientRect(); return pts.some(([x, y]) => x > r.left + 2 && x < r.right - 2 && y > r.top + 2 && y < r.bottom - 2); });
+      if (!covered) return { none: true };
+      const svg = document.querySelector("#admWire");
+      const state = () => ({ near: !!svg.querySelector("[data-adm-near]"), flag: svg.hasAttribute("data-near"), mask: p.getAttribute("mask") || "" });
+      covered.querySelector(".ax-tt").dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      const on = state();
+      /* What the browser fires as the pointer leaves the window: mouseleave at the root, which does not bubble. */
+      document.documentElement.dispatchEvent(new MouseEvent("mouseleave", { bubbles: false }));
+      return { on, off: state() };
+    }, last);
+    await page.close();
+    const f = { found: !out.none, blurred: !!out.on && out.on.near && out.on.flag, cleared: !!out.off && !out.off.near && !out.off.flag && !out.off.mask, clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad18 the pointer leaving the window clears the blur near what it was over", { f, out, errors });
+  },
+  async ad19() {
+    const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").replace(/\r\n/g, "\n");
+    const preload = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8").replace(/\r\n/g, "\n");
+    const fn = (head) => { const at = shell.indexOf(head); return at < 0 ? "" : shell.slice(at, shell.indexOf("\n}", at) + 2); };
+    const seatsNow = fn("async function leadSeatsNow() {"), teamsNow = fn("async function leadTeamsNow() {");
+    const at = shell.indexOf('answer("studio:licence-team-leader"'), press = at < 0 ? "" : shell.slice(at, shell.indexOf("\n}));", at));
+    const open = (shell.match(/const OPEN_STOPPED = new Set\(\[([\s\S]*?)\]\);/) || ["", ""])[1];
+    const f = {
+      seatsRefused: /const C = await licenceClient\(\), a = await C\.seatList\(wire\.licenceRequest, open, Date\.now\(\)\);\n  if \(a\.ok !== true\) return \{ seats: \[\], reason: a\.reason \};/.test(seatsNow),
+      teamsRefused: /const a = await \(await licenceClient\(\)\)\.teamList\(wire\.licenceRequest, open, Date\.now\(\)\);\n  if \(a\.ok !== true\) return \{ teams: \[\], reason: a\.reason \|\| "unreached" \};/.test(teamsNow),
+      teamsChannel: /answer\("studio:licence-teams", async \(\) => guard\(async \(\) => leadTeamsNow\(\)\)\);/.test(shell),
+      ended: /const e = t\.waiting \? null : M\.endedOf\(book, t\.team, now\); return e \? Object\.assign\(\{\}, t, \{ ended: e \}\) : t;/.test(teamsNow) && /book = await readMoveBook\(\)/.test(teamsNow),
+      press: /await C\.teamLeader\(wire\.licenceRequest, open, id, p, Date\.now\(\)\)/.test(press) && /ownerHere\(st\)/.test(press)
+        && /moveReadAt = 0;\n  try \{ await moveRead\(\); \}/.test(press) && press.includes("!/^([0-9a-f]{64}|-)$/.test(p)") && /await leadTeamsNow\(\)/.test(press) && !/team\/move|teamMove/.test(press),
+      open: open.indexOf('"studio:licence-team-leader"') >= 0 && (shell.match(/"studio:licence-team-leader"/g) || []).length === 2,
+      preload: preload.includes('licenceTeamLeader: (team, to) => ipcRenderer.invoke("studio:licence-team-leader", team, to)'),
+    };
+    check(Object.values(f).every(Boolean), "ad19 the shell hands a team/list or seat/list refusal on as its reason, puts the owner's reading of an ended change on each team no order waits on, and signs Change team leader on one open channel, reading the owner's list after", { f });
+  },
+  async ad20() {
+    const C = await import(pathToFileURL(path.join(ROOT, "src", "licence-client.mjs")).href);
+    const Q = await import(pathToFileURL(path.join(ROOT, "service", "licence", "requests.mjs")).href);
+    const keys = crypto.generateKeyPairSync("ed25519");
+    const open = { privateKey: keys.privateKey, public: keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex") };
+    const sent = [];
+    const body = { ok: true, teams: [
+      { team: team(1), label: "Night shift", lead: ADA, size: 2, members: [], waiting: { order: "cd".repeat(16), to: BEN, name: "Ben\u0007Moss", at: 5, code: "X" } },
+      { team: team(2), label: "Day shift", lead: null, size: 1, members: [], waiting: { order: "short", to: BEN, name: "Nobody", at: 5 } },
+      { team: team(3), label: "Returns", lead: OWNER, size: 1, members: [], waiting: { order: "cd".repeat(16), to: "nobody", name: "Nobody", at: 5 } }] };
+    const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) }); return { status: 200, bytes: Buffer.from(JSON.stringify(route === "team/list" ? body : { ok: true, order: "ef".repeat(16), moved: 2, desks: 1 })) }; };
+    const r = await C.teamList(ask, open, 1_800_000_000_000);
+    const ws = (r.teams || []).map((t) => t.waiting || null);
+    const pressed = await C.teamLeader(ask, open, team(1), BEN, 1_800_000_000_000);
+    const p = sent[1] && sent[1].body;
+    const holds = !!p && crypto.verify(null, Q.teamLeaderBytes({ team: team(1), to: BEN, lead: open.public, t: p.t }), keys.publicKey, Buffer.from(String(p.sig), "hex"));
+    const none = await C.teamLeader(ask, open, team(2), "-", 1_800_000_000_000), q = sent[2] && sent[2].body;
+    const noneHolds = !!q && q.to === "-" && q.team === team(2) && none.ok === true
+      && crypto.verify(null, Q.teamLeaderBytes({ team: team(2), to: "-", lead: open.public, t: q.t }), keys.publicKey, Buffer.from(String(q.sig), "hex"));
+    const n = sent.length, badTeam = await C.teamLeader(ask, open, "bad", BEN, 1), badTo = await C.teamLeader(ask, open, team(1), "nobody", 1);
+    const f = { whole: JSON.stringify(ws[0]) === JSON.stringify({ order: "cd".repeat(16), to: BEN, name: "Ben Moss", at: 5 }) && ws[1] === null && ws[2] === null,
+      press: sent[1] && sent[1].route === "team/leader" && JSON.stringify(Object.keys(p).sort()) === JSON.stringify(["lead", "sig", "t", "team", "to"]) && p.team === team(1) && p.to === BEN
+        && p.lead === open.public && holds && pressed.ok === true && pressed.order === "ef".repeat(16),
+      none: noneHolds, nothing: sent.length === n && badTeam.ok === false && badTo.ok === false };
+    check(Object.values(f).every(Boolean), "ad20 the client keeps a team's waiting change only whole, and signs Change team leader over teamLeaderBytes, to a pseudonym or to no team leader, sending nothing for no team id or no pseudonym", { f, ws, p, q, pressed });
+  },
+  async ad21(browser) {
+    const waits = SMALL.map((t) => (t.team === team(1) ? Object.assign({}, t, { waiting: { order: "cd".repeat(16), to: BEN, name: "Ben Moss", at: 1 } }) : t));
+    const after = SMALL.map((t) => (t.team === team(1) ? Object.assign({}, t, { ended: { kind: "lapsed", old: "Ada Lark", at: 2 } }) : t));
+    const { page, errors } = await boot(browser, { teams: waits });
+    await openTeam(page, team(1));
+    const was = await page.evaluate((after) => { window.__leaderRefuse = true; window.__teamsAfter = after; return window.__asked.length; }, after);
+    await press(page, '#admBub [data-act="adm-withdraw"]');
+    await W(500);
+    const out = await page.evaluate((id, was) => {
+      const card = document.querySelector('#main .team-card[data-team="' + id + '"]');
+      return { asked: window.__asked.slice(was), mark: !!card.querySelector("[data-adm-changing]"), withdraw: !!document.querySelector('#main [data-act="adm-withdraw"]'),
+        said: (document.querySelector("#admBub [data-adm-said]") || {}).textContent || "", ended: (card.querySelector("[data-adm-ended]") || {}).textContent || "" };
+    }, team(1), was);
+    await page.close();
+    const f = { reread: out.asked.indexOf("licenceTeamLeader") >= 0 && out.asked.indexOf("licenceTeams") > out.asked.indexOf("licenceTeamLeader"),
+      truth: !out.mark && !out.withdraw && /lapsed/.test(out.ended), said: /did not accept this/.test(out.said), clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad21 a refused press reads the teams again, so a change that ran out meanwhile shows as it is with no Withdraw left standing, the refusal said in its bubble", { f, out, errors });
+  },
+  async ad22(browser) {
+    const waits = SMALL.map((t) => (t.team === team(1) ? Object.assign({}, t, { waiting: { order: "cd".repeat(16), to: BEN, name: "Ben Moss", at: 1 } }) : t));
+    const { page, errors } = await boot(browser, { teams: waits });
+    await openTeam(page, team(1));
+    const twice = async (sel) => page.evaluate((sel) => {
+      window.__holdLeader = true;
+      const n = window.__pressed.length;
+      document.querySelector(sel).click();
+      const again = document.querySelector(sel);
+      const off = !!again && again.disabled;
+      if (again) again.click();
+      return { sent: window.__pressed.length - n, off };
+    }, sel);
+    const withdraw = await twice('#admBub [data-act="adm-withdraw"]');
+    await page.evaluate(() => { window.__holdLeader = false; if (window.__release) window.__release(); });
+    await W(300);
+    await page.evaluate(() => { const c = document.querySelector('#admBub [data-act="adm-close"]'); if (c) c.click(); });
+    await W(100);
+    await openTeam(page, team(3));
+    await pick(page, DAN);
+    const confirm = await twice('#admBub [data-act="adm-confirm"]');
+    await page.evaluate(() => { window.__holdLeader = false; if (window.__release) window.__release(); });
+    await W(300);
+    const pressed = await page.evaluate(() => window.__pressed.slice());
+    await page.close();
+    const f = { withdraw: withdraw.sent === 1 && withdraw.off, confirm: confirm.sent === 1 && confirm.off,
+      once: JSON.stringify(pressed) === JSON.stringify([[team(1), ADA], [team(3), DAN]]), clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad22 a press on its way disables its team's Withdraw the change and Confirm, so a second press of either sends nothing", { f, withdraw, confirm, pressed, errors });
+  },
+  async ad23(browser) {
+    const { page, errors } = await boot(browser, {});
+    await openTeam(page, team(1));
+    await pick(page, DAN);
+    await page.evaluate(() => { window.__holdLeader = true; document.querySelector('#admBub [data-act="adm-confirm"]').click(); });
+    await W(100);
+    await openTeam(page, team(3));
+    await pick(page, CLEO);
+    await page.evaluate(() => { window.__holdLeader = false; window.__release(); });
+    await W(400);
+    const out = await page.evaluate((one) => ({ open: (document.querySelector('#main [data-adm-anchor][aria-expanded="true"]') || { getAttribute: () => "" }).getAttribute("data-adm-anchor"),
+      on: Array.from(document.querySelectorAll("#admBub li.on")).map((r) => r.getAttribute("data-v")), confirm: (document.querySelector('#admBub [data-act="adm-confirm"]') || {}).disabled,
+      said: !!document.querySelector("#admBub [data-adm-said]"), mark: !!document.querySelector('#main .team-card[data-team="' + one + '"] [data-adm-changing]'),
+      pressed: window.__pressed.slice() }), team(1));
+    await page.close();
+    const f = { other: out.open === team(3) && JSON.stringify(out.on) === JSON.stringify([CLEO]) && out.confirm === false && !out.said,
+      took: out.mark && JSON.stringify(out.pressed) === JSON.stringify([[team(1), DAN]]), clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad23 an answer touches only its own team's bubble: another team's opened meanwhile keeps its choice and its Confirm, with no refusal", { f, out, errors });
+  },
+  async ad24(browser) {
+    const { page, errors } = await boot(browser, {});
+    await openTeam(page, team(1));
+    await pick(page, DAN);
+    await page.evaluate(() => { window.__listRefused = true; document.querySelector('#admBub [data-act="adm-confirm"]').click(); });
+    await W(400);
+    const out = await page.evaluate((one) => ({ mark: !!document.querySelector('#main .team-card[data-team="' + one + '"] [data-adm-changing]'),
+      unread: (document.querySelector("#main [data-adm-unread]") || {}).textContent || "", cards: document.querySelectorAll("#main .team-card").length,
+      waiting: (document.querySelector("#admBub [data-adm-waiting]") || {}).textContent || "" }), team(1));
+    await page.close();
+    const f = { result: out.mark && out.cards === 3 && out.waiting === "Waiting for Dan Roe to take the team over.", unread: out.unread === "The licence's teams could not be read.", clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad24 a press the service took whose read of the teams after it was refused shows the press's result beside the line that the teams could not be read", { f, out, errors });
+  },
+  async ad25(browser) {
+    const teams = [
+      { team: team(5), lead: ADA, size: 2, members: [mem(0x51, "Greta Ilves")] },
+      { team: team(6), lead: null, size: 1, members: [mem(0x61, "Mira Wrona")] },
+      { team: team(7), label: "Returns", lead: BEN, size: 1, members: [mem(0x71, "Oskar Falk")] },
+    ];
+    const { page, errors } = await boot(browser, { teams });
+    const out = await page.evaluate((ids) => ids.map((id) => {
+      const b = document.querySelector('#main .team-card[data-team="' + id + '"] .tc-h b');
+      return b ? b.textContent.trim() : null;
+    }), [team(5), team(6), team(7)]);
+    await page.close();
+    const f = { defaulted: out[0] === "Ada's team", noLeader: out[1] === "Team", named: out[2] === "Returns", clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad25 a team with no name at the service is named by its leader's first name, Ada's team, one with no leader Team, and a named team keeps its name", { f, out, errors });
+  },
+  async ad26(browser) {
+    const waits = SMALL.map((t) => (t.team === team(1) ? Object.assign({}, t, { waiting: { order: "cd".repeat(16), to: BEN, name: "Ben Moss", at: 1 } }) : t));
+    const { page, errors } = await boot(browser, { teams: waits });
+    await openTeam(page, team(1));
+    await page.evaluate(() => { window.__leaderThrow = true; });
+    await press(page, '#admBub [data-act="adm-withdraw"]');
+    await W(500);
+    const out = await page.evaluate(() => {
+      const w = document.querySelector('#admBub [data-act="adm-withdraw"]'), said = document.querySelector("#admBub [data-adm-said]");
+      return { pressed: window.__pressed.length, withdraw: !!w, off: !!w && w.disabled, said: said ? said.textContent : "" };
+    });
+    await page.close();
+    const f = { sent: out.pressed === 1, enabled: out.withdraw && !out.off, said: /Cannot reach the licence service/.test(out.said), clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad26 a press that rejects instead of answering ends as a refusal does: Withdraw the change enabled again, the failure said in the team's bubble, no uncaught error", { f, out, errors });
+  },
+};
+
+const PLANTS = [
+  { mark: "adm-tab", leg: "ad1", rel: "ui/app.js", line: "      + '<span class=\"nm\">' + esc(T(\"Administration\")) + \"</span></span>\" && \"\");" },
+  { mark: "adm-members", leg: "ad2", rel: "ui/app.js", line: "      return { team: t.team, label: t.label || T(\"Team\"), lead, size: t.size | 0, members: [] };" },
+  { mark: "adm-wrap-line", leg: "ad3", rel: "ui/app.js", line: "      org.querySelectorAll(\".ax-tile\").forEach((k) => { const r = R(k, O), at = Math.round(r.t); if (!rows.size) rows.set(at, r); });" },
+  { mark: "adm-candidates", leg: "ad4", rel: "ui/app.js", line: "    return m.leaders.filter((l) => !!l)" },
+  { mark: "adm-press", leg: "ad5", rel: "ui/app.js", line: "      r = null;" },
+  { mark: "adm-curve", leg: "ad6", rel: "ui/app.js", line: "    const d = \"M\" + x1 + \" \" + y1 + \"H\" + ((x1 + x2) / 2) + \"V\" + y2 + \"H\" + x2;" },
+  { mark: "adm-covers", leg: "ad7", rel: "ui/app.js", line: "    return null;" },
+  { mark: "adm-covers", leg: "ad7", rel: "ui/app.js", line: "    return r;" },
+  { mark: "adm-freest", leg: "ad8", rel: "ui/app.js", line: "    const prefer = \"right\";" },
+  { mark: "adm-dark-field", leg: "ad9", rel: "ui/index.html", line: ":root[data-theme=dark] .s-proxy-ask.hung .field{background:var(--field);color:var(--ink);border-color:color-mix(in srgb,#fff 16%,var(--field))}" },
+  { mark: "team-list-client", leg: "ad10", rel: "src/licence-client.mjs", line: "    members: (Array.isArray(x.members) ? x.members : []).map((m) => m) }));" },
+  { mark: "adm-team-lead", leg: "ad11", rel: "ui/app.js", line: "    listed.forEach(() => {});" },
+  { mark: "adm-stale", leg: "ad11", rel: "ui/app.js", line: "      S.err = null;" },
+  { mark: "adm-people", leg: "ad12", rel: "ui/app.js", line: "    const people = teams.reduce((n, t) => n + t.size, 0);" },
+  { mark: "adm-origin-seen", leg: "ad13", rel: "ui/app.js", line: "    void ar;" },
+  { mark: "adm-sub-ink", leg: "ad13", rel: "ui/index.html", line: ".adm-bub .vb-list li .ax-tt small{font-size:12.5px;color:var(--bub-dim)}" },
+  { mark: "adm-waiting", leg: "ad14", rel: "ui/app.js", line: "      const w = null;" },
+  { mark: "adm-withdraw", leg: "ad15", rel: "ui/app.js", line: "      await admPress(t.team, t.waiting.to);" },
+  { mark: "adm-ended", leg: "ad16", rel: "ui/app.js", line: "    const what = T(\"The change of team leader was withdrawn.\");" },
+  { mark: "adm-seats-unread", leg: "ad17", rel: "ui/app.js", line: "    const unread = \"\";" },
+  { mark: "adm-leave", leg: "ad18", rel: "ui/app.js", line: "  document.addEventListener(\"mouseleave\", () => { if (hovered) { hovered = null; near(null); } });" },
+  { mark: "adm-shell-teams-refused", leg: "ad19", rel: "shell/main.js", line: "  if (a.ok !== true) return { teams: [] };" },
+  { mark: "adm-shell-ended", leg: "ad19", rel: "shell/main.js", line: "  const teams = a.teams;" },
+  { mark: "team-list-client-waiting", leg: "ad20", rel: "src/licence-client.mjs", line: "    ? { waiting: w } : {});" },
+  { mark: "adm-refused-reread", leg: "ad21", rel: "ui/app.js", line: "      void admLoad;" },
+  { mark: "adm-press-throw", leg: "ad26", rel: "ui/app.js", line: "    } catch (e) { throw e;" },
+  { mark: "adm-busy", leg: "ad22", rel: "ui/app.js", line: "    void busy;" },
+  { mark: "adm-own-bubble", leg: "ad23", rel: "ui/app.js", line: "    const here = true;" },
+  { mark: "adm-press-unread", leg: "ad24", rel: "ui/app.js", line: "    else void 0;" },
+  { mark: "adm-team-default", leg: "ad25", rel: "ui/app.js", line: "      const label = t.label || T(\"Team\");" },
+  { mark: "adm-withdraw-none", leg: "ad15b", rel: "ui/app.js", line: "      const to = t.lead && t.lead.person;" },
+  { mark: "team-leader-client-none", leg: "ad20", rel: "src/licence-client.mjs", line: "  if (!TEAM_RE.test(String(team)) || !PERSON_RE.test(String(to))) return { ok: false, reason: \"no-team\" };" },
+  { mark: "team-leader-client", leg: "ad20", rel: "src/licence-client.mjs", line: "  return call(ask, \"team/leader\", { team: String(team), to: String(to), lead, t, sig: \"00\".repeat(64) });" },
+];
+
+async function main() {
+  const needChrome = Object.keys(LEGS).some((id) => !NODE_LEGS.has(id) && (!ONLY || ONLY === id));
+  if (needChrome && !CHROME) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
+  const browser = needChrome ? await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--hide-scrollbars", "--no-sandbox", "--allow-file-access-from-files"] }) : null;
+  try {
+    for (const id of Object.keys(LEGS)) {
+      if (ONLY && ONLY !== id) continue;
+      try { await LEGS[id](browser); } catch (e) { check(false, id + " threw: " + String(e && e.message || e).slice(0, 300)); }
+    }
+  } finally { if (browser) await browser.close(); }
+  if (!ONLY) {
+    const { copyPlants } = await import("./plant-copy.mjs");
+    copyPlants({ root: ROOT, self: SELF, label: "administration-tab", onlyVar: "ADMIN_TAB_ONLY", plants: PLANTS, check, skip: (line) => { skipped++; process.stdout.write("  SKIP " + line + "\n"); }, timeout: 240000 });
+  }
+  process.stdout.write("#counts checks=" + checks + " skipped=" + skipped + " failed=" + fails + "\n");
+  process.stdout.write("administration-tab: " + (checks - fails) + " of " + checks + " held" + (skipped ? ", " + skipped + " skipped" : "") + "\n");
+  process.exit(fails ? 1 : 0);
+}
+main().catch((e) => { process.stderr.write(String(e && e.stack || e) + "\n"); process.exit(2); });
