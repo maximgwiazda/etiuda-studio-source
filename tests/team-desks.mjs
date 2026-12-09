@@ -1420,23 +1420,30 @@ async function main(argv) {
       && /Files a team member exports Plain /.test(text(plainExp))
       && !/team-exports/.test(plainTeam) && !/team-exports/.test(theirs);
   });
-  await leg("td4p pressing Plain opens the switch's cover with no passphrase and sends nothing; pressing what is chosen opens"
-    + " nothing; the cover's button sends Plain alone, closes and shows what came back", async () => {
+  await leg("td4p pressing Plain sends Plain alone at once and shows what came back, with no cover; pressing what is chosen sends nothing;"
+    + " pressing Sealed again sends Sealed alone, and a refusal is shown with the switch where it was", async () => {
+    const sentOf = () => asked.filter(a => a[0] === "teamExports");
     answer = withTeam({ exportsSealed: true });
     await P.desksLoad();
     P.S.cover = null;
-    P.ACTS["team-exports"]({ getAttribute: () => "sealed" });
-    const none = P.S.cover;
-    P.ACTS["team-exports"]({ getAttribute: () => "plain" });
-    const dlg = home.node("#dlg").innerHTML, quiet = !asked.some(a => a[0] === "teamExports");
+    await P.ACTS["team-exports"]({ getAttribute: () => "sealed" });
+    const quiet = sentOf().length === 0;
     expAnswer = withTeam({ exportsSealed: false });
-    await P.ACTS["do-team-exports"]();
-    const sent = asked.find(a => a[0] === "teamExports"), after = mainHtml();
+    await P.ACTS["team-exports"]({ getAttribute: () => "plain" });
+    const sent = sentOf().pop(), after = mainHtml(), coverNone = P.S.cover === null && !home.node("#dlg").innerHTML.trim();
+    expAnswer = withTeam({ exportsSealed: true });
+    await P.ACTS["team-exports"]({ getAttribute: () => "sealed" });
+    const back = sentOf().pop(), sealedAgain = mainHtml(), coverBack = P.S.cover === null;
+    expAnswer = { error: "the share refused the team file" };
+    await P.ACTS["team-exports"]({ getAttribute: () => "plain" });
+    const refused = P.S.err, kept = mainHtml();
+    P.S.err = null;
     answer = facts(); expAnswer = facts();
     await P.desksLoad();
-    return none === null && text(dlg).includes(tableSaid("Allow desks to export unencrypted?").en) && text(dlg).includes(tableSaid("Confirm").en) && !/type="password"/.test(dlg)
-      && /data-act="do-team-exports"/.test(dlg) && quiet && !!sent && sent[1] === open.dir && sent[2] === false
-      && sent.length === 3 && P.S.cover === null && /aria-checked="true" data-act="team-exports" data-v="plain"/.test(after);
+    return quiet && !!sent && sent.length === 3 && sent[1] === open.dir && sent[2] === false && coverNone
+      && /aria-checked="true" data-act="team-exports" data-v="plain"/.test(after)
+      && !!back && back.length === 3 && back[2] === true && coverBack && /aria-checked="true" data-act="team-exports" data-v="sealed"/.test(sealedAgain)
+      && !!refused && /aria-checked="true" data-act="team-exports" data-v="sealed"/.test(kept);
   });
 
   /* 1013sw2 to 1013sw4: the lead's switch for sharing cards (board 1013, piece 6), on a relay team only. */

@@ -410,6 +410,10 @@ function listProjects(root, o) {
     try { found = projectAt(dir); }
     catch (e) { unreadable = e && e.said ? String(e.said.vars.FILE) : path.join(dir, PROJECT_FILE); }
     if (!found && !unreadable) continue;
+    /* ONLY THE SIGNED-IN ACCOUNT'S CATALOGS ARE LISTED (`o.account`, shell/main.js catalogMark): one in the catalogs folder marked to
+       another account is passed over and stays as it is; one marked to none is listed. */
+    if (found && !placed && o && typeof o.account === "string" && typeof found.project.account === "string" && found.project.account
+      && found.project.account !== o.account) continue; /* plant:ct-list-theirs */
     const at = process.platform === "win32" ? path.resolve(dir).toLowerCase() : path.resolve(dir);
     if (placed && (seen.has(at) || (found && found.project.id && seen.has("id:" + found.project.id)))) continue;
     seen.add(at);
@@ -584,6 +588,8 @@ async function openProject(dir, o) {
      without writing, so that it writes nothing into a folder it holds no hold on (shell/main.js, the hold). */
   if (!(o && o.noStamp)) {
     project.opened = new Date().toISOString();
+    /* A catalog marked to no account takes the mark of the account that opens it first (`o.account`, shell/main.js catalogMark). */
+    if (o && typeof o.account === "string" && o.account && !project.account) project.account = o.account;
     writeProject(home, project);
   }
   const awaits = await awaitingFor(draft);

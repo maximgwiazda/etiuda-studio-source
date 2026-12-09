@@ -900,18 +900,11 @@
         + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
         + '<button class="btn solid" data-act="do-team-rename"' + (S.teamNewBusy ? " disabled" : "") + ">" + esc(T("Confirm")) + "</button></div>"; /* plant:ui-rename-cover */
     }
-    const expOn = S.teamWant === "exports-sealed";
-    return "<h2>" + esc(expOn ? T("Encrypt what desks export?") : T("Allow desks to export unencrypted?")) + "</h2>"
-      + '<div class="body">'
-      + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
-      + "</div>"
-      + '<div class="foot"><span class="spacer"></span>'
-      + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
-      + '<button class="btn solid" data-act="do-team-exports">' + I("lock") + esc(T("Confirm")) + "</button></div>";
+    return "";   /* no other want has a bubble; the caller sets the text as markup */
   }
 
   /* MOVING A CATALOG TO ANOTHER TEAM: the team, chosen only where there is more than one other, and one line of what the move
-     does; Confirm is the solid press, as in the exports' question. */
+     does; Confirm is the solid press. */
   function teamMoveCoverHtml() {
     onScreen("team");
     const tm = S.teamMove || {};
@@ -1252,11 +1245,16 @@
       if (S.screen === "projects" && S.home === "team") await desksLoad();
       else paint();
     },
-    /* A desk's export, Plain or Sealed: the segment shows what the team file says. */    /* As the switch above, and the segment shows what the team file says. */
-    "team-exports": (el) => {
+    /* A desk's export, Plain or Sealed: one press writes the team file, no cover, and the segment shows what the team file says. */
+    "team-exports": async (el) => {
       const v = el.getAttribute("data-v"), t = S.desks && S.desks.team;
-      if (!t || v === (t.exportsSealed ? "sealed" : "plain")) return;
-      S.teamWant = "exports-" + v; S.cover = "team"; S.err = null; paint();
+      if (!t || v === (t.exportsSealed ? "sealed" : "plain")) return;   /* already as asked */
+      const dir = teamTargetDir();
+      const r = await API.teamExports(dir, v === "sealed");
+      if (!onTeamDir(dir)) return;   /* as deskAsk */
+      if (!r || r.error) { S.err = errOf(r); paint(); return; }
+      S.desks = r; S.desksLoadedFor = dir; S.err = null;
+      paint();
     },
     /* The lead's switch for sharing cards: one press writes the team file, no cover, since nothing is lost either way. */
     "team-sharing": async (el) => {
@@ -1267,14 +1265,6 @@
       if (!onTeamDir(dir)) return;   /* as deskAsk */
       if (!r || r.error) { S.err = errOf(r); paint(); return; }
       S.desks = r; S.desksLoadedFor = dir; S.err = null;
-      paint();
-    },
-    "do-team-exports": async () => {
-      const dir = teamTargetDir();
-      const r = await API.teamExports(dir, S.teamWant === "exports-sealed");
-      if (!onTeamDir(dir)) return;   /* as deskAsk */
-      if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
-      S.desks = r; S.desksLoadedFor = dir; S.cover = null; S.err = null; S.teamWant = "";
       paint();
     },
     /* FOR THE IT DEPARTMENT: the template saved where the shell's folder dialog says, or the value on the clipboard. */

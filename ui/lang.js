@@ -2648,10 +2648,8 @@
     "That folder is on a network share, which Studio does not open catalogs from, so nothing was changed.": "Ten folder leży w udziale sieciowym, z którego Studio nie otwiera katalogów, więc niczego nie zmieniono.",
     "Studio's settings file comes from a newer Studio, which this one cannot write over, so nothing was changed.": "Plik ustawień Studia pochodzi z nowszej wersji Studia, której ta wersja nie może nadpisać, więc niczego nie zmieniono.",
     "Sealed": "Zapieczętowane",
-    "Encrypt what desks export?": "Szyfrować eksport ze stanowisk?",
     "Off here; the desks stop offering it once the next publish reaches them.": "Wyłączone tutaj; stanowiska przestaną to oferować, gdy dotrze do nich następna publikacja.",
     "On here; the desks offer it once the next publish reaches them.": "Włączone tutaj; stanowiska zaczną to oferować, gdy dotrze do nich następna publikacja.",
-    "Allow desks to export unencrypted?": "Zezwolić na eksport ze stanowisk bez szyfrowania?",
     /* What the team key means for the lead, in place of its generation number (rev words, 2026-10-15). A draft, the copywriter's to replace. */
     "A team file is signed with this Studio's signing key, and Settings shows there is none yet.": "Plik zespołu podpisuje się kluczem podpisu tego Studia, a Ustawienia pokazują, że jeszcze go nie ma.",
     "This catalog is kept inside {FOLDER}, so a sealed copy there would sit beside the catalog in the clear; nothing was changed.": "Ten katalog leży w folderze {FOLDER}, więc zapieczętowana kopia leżałaby tam obok jawnego katalogu; nic nie zmieniono.",
@@ -3467,6 +3465,15 @@
     "Signing in again requests a new licence. If it is refused too, write to contact@etiuda.dev with this message.": "Ponowne zalogowanie pobierze nową licencję. Jeśli i ona zostanie odrzucona, można napisać na contact@etiuda.dev, podając treść tego komunikatu.",
     "This account holds no licence on this computer, so no catalog opens yet.":
       "To konto nie ma licencji na tym komputerze, więc żaden katalog się jeszcze nie otworzy.",
+    /* A seat held but not taken (unseatedWords): the copywriter's words. */
+    "This account's seat needs a newer version of Studio, so catalogs cannot be opened. Install the latest version.":
+      "Miejsce tego konta wymaga nowszej wersji Studia, więc nie można otwierać katalogów. Należy zainstalować najnowszą wersję.",
+    "This account's seat on this computer could not be confirmed, so catalogs cannot be opened. Check now tries again.":
+      "Nie udało się potwierdzić miejsca tego konta na tym komputerze, więc nie można otwierać katalogów. Przycisk Sprawdź teraz ponawia próbę.",
+    "This account's seat on this computer has lapsed, so catalogs cannot be opened. Check now renews it.":
+      "Miejsce tego konta na tym komputerze wygasło, więc nie można otwierać katalogów. Przycisk Sprawdź teraz je odnowi.",
+    "Catalogs open again after a fresh sign-in on this computer.":
+      "Katalogi będzie można otworzyć po ponownym zalogowaniu się na tym komputerze.",
     "The licence for this account has ended, so catalogs do not open. Studio checks the licence each time it opens.": "Licencja tego konta wygasła, więc katalogi się nie otwierają. Studio sprawdza licencję przy każdym uruchomieniu.",
     "Sign in to use Etiuda Studio.": "Aby korzystać z Etiudy Studio, należy się zalogować.",
     "Sign in with Microsoft": "Zaloguj się kontem Microsoft",
@@ -3550,9 +3557,10 @@
     /* SIGNING OUT AND THE PERSON'S OTHER COMPUTERS (ui/app.js signOutCoverHtml, forgetCoverHtml, Account's Signed in on row): the
        copywriter's words fitted to the product designer's sheet 3; Forget's lede in its "until B2" version, while catalogs and drafts
        stay on the computer they were made on. A key with " ##title" is a bubble's heading, whose Polish is a noun. */
-    "Sign out without the latest changes?": "Wylogować bez najnowszych zmian?",
-    "Studio signs out once your changes are synced. Remaining: {N}. Keep Studio open.": "Studio wyloguje się po zsynchronizowaniu zmian. Pozostało: {N}. Nie należy zamykać Studia.",
-    "They have not reached your account, and this computer is offline.": "Nie dotarły jeszcze na konto, a ten komputer jest offline.",
+    "Sign out before the latest changes reach the account?": "Wylogować przed wysłaniem najnowszych zmian na konto?",
+    "Studio signs out once the teams and catalogs are synced. Remaining: {N}. Keep Studio open.": "Studio wyloguje się po zsynchronizowaniu zespołów i katalogów. Pozostało: {N}. Studio musi pozostać otwarte.",
+    "This computer is offline. The changes stay on it and reach the account at the next sign-in here.": "Ten komputer jest offline. Zmiany zostaną na nim i trafią na konto przy następnym logowaniu na tym komputerze.",
+    "Too large to sync, so on this computer only: {NAMES}.": "Za duże do synchronizacji, więc tylko na tym komputerze: {NAMES}.",
     "Signed in: {ALL}, including this one": "Zalogowane: {ALL}, w tym ten",
     /* SIGNED IN ON (Account): the computers this account is signed in on, each with Sign out. */
     "Signed in on": "Zalogowane komputery",
@@ -3567,7 +3575,7 @@
     /* The key's lines and covers with the backup copy cut out of them (the copywriter's own sentences, shortened where the copy went). */
     "{FILE} in {FOLDER} is not a signing key this Studio can read, so no new key was made over it. Once it is moved out of that folder, Studio can make a new key.": "{FILE} w folderze {FOLDER} nie jest kluczem podpisu, który to Studio potrafi odczytać, więc nie utworzono nowego klucza w miejsce tego pliku. Po przeniesieniu pliku poza ten folder Studio może utworzyć nowy klucz.",
     "This Studio's licence was issued before its signing changed. Sign in again to renew it.": "Licencję tego Studia wydano przed zmianą jego podpisu. Aby ją odnowić, należy zalogować się ponownie.",
-    "Your organisation's policy keeps the teams led from this computer here.": "Zgodnie z zasadami organizacji zespoły prowadzone z tego komputera zostają przy nim.",
+    "The organisation's policy keeps the teams led from this computer, and their catalogs, here.": "Zgodnie z zasadami organizacji zespoły prowadzone z tego komputera i ich katalogi zostają na nim.",
     "They are not synced to other computers.": "Nie są synchronizowane z innymi komputerami.",
     "{COMPUTER} opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.": "Otworzył go komputer {COMPUTER} dnia {DATE} o {TIME}. Jeśli to nie było zamierzone, wystarczy napisać na kontakt@etiuda.dev.",
     "A new computer opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.": "Nowy komputer otworzył go dnia {DATE} o {TIME}. Jeśli to nie było zamierzone, wystarczy napisać na kontakt@etiuda.dev.",

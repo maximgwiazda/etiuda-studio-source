@@ -9644,8 +9644,10 @@
       : saidText(u.err) || T("that folder did not open");
     /* A refusal of the second act is said here and the screen stays as it was: nothing was changed. */
     const point = u.point ? '<div class="sec-box hard" data-point-said style="margin-top:12px">' + esc(saidText(u.point)) + "</div>" : "";
+    /* So is a refusal of Change catalogs folder, which leaves the screen as it was. */
+    const rootSaid = S.err ? '<div class="sec-box hard" data-err style="margin-top:12px">' + esc(errText()) + "</div>" : ""; /* plant:unopened-err */
     $("#main").innerHTML = '<div class="pad"><h1>' + esc(u.name) + "</h1>"
-      + '<div class="dashed" data-unopened="' + esc(u.dir) + '">' + esc(said) + "</div>" + point
+      + '<div class="dashed" data-unopened="' + esc(u.dir) + '">' + esc(said) + "</div>" + point + rootSaid
       + '<div class="row2" style="margin-top:14px">'
       + (id ? '<button class="btn" data-act="point-catalog">' + I("open-project") + esc(T("Point to this catalog's folder…")) + "</button>" : "") /* plant:point-offered */
       + '<button class="btn" data-act="pick-root">' + I("folder")
@@ -16672,8 +16674,10 @@
     movedDirs.clear();
     await flush(); await flushTag(); await flushProject(); await flushFacts(); await flushVars(); /* plant:esv-open-vars */
     while (movedDirs.has(dir)) dir = movedDirs.get(dir);   /* a name sent above may have moved it */
+    if (await stoppedHome(null)) return; /* plant:stop-asked-first */
     const r = await API.open(dir);
     if (!r || r.error) {
+      if (await stoppedHome(r)) return; /* plant:stop-open-door */
       /* A TAB THAT WILL NOT OPEN IS ITS OWN SCREEN, never the one before with the error over it (board 949 W6): the project
          that was on screen is kept in its tab, and nothing of it stays under this tab's name. */
       const tab = S.tabs.find((t) => t.dir === dir);
@@ -16749,6 +16753,27 @@
   /* Opens the catalog on Team on the home tab. */
   async function openTeamAt(dir) {
     return openHomeTeam(dir);
+  }
+
+  /* A STUDIO THAT DOES NOT WORK IS SAID AT THE DOOR on the home screen, never on a catalog's screen, whose acts it would refuse too.
+     `r` is a refusal the shell's gate marked "stopped", or null to ask before opening, where the licence held says Studio does not work.
+     The licence is read again first, so one held from earlier never stands in the way. True where the door now stands, every tab kept;
+     false where Studio works, or no door is drawn (no sign-in offered), and the caller goes on as before. */
+  async function stoppedHome(r) {
+    const e = r ? errOf(r) : null;
+    if (r ? !(e && typeof e === "object" && e.why === "stopped") : !(S.lic && studioDoorState(S).state !== "none")) return false; /* plant:stop-why */
+    if (API && API.licence) { try { const l = await API.licence(); if (l && !l.error) S.lic = l; } catch { /* the licence held stands */ } }
+    if (!S.lic || studioDoorState(S).state === "none") return false;
+    nameDrop();
+    leave();
+    if (S.screen === "project" && TAB_COVERS.indexOf(S.cover) >= 0) { S.cover = null; coverHeld = null; }
+    if (S.cover === "team") S.cover = null;
+    S.open = null; S.screen = "projects"; S.unopened = null;
+    S.wiz = null; S.err = null; S.q = "";
+    paint();
+    putScroll(null);
+    keepTabs();
+    return true;
   }
 
   /** A tab whose project will not open comes on screen as itself: the one before is left into its own tab first. */
@@ -16928,7 +16953,7 @@
       if (k.on && S.tabs.some((t) => t.dir === k.on)) {
         const r = await API.open(k.on);
         if (r && !r.error) landOn(r);
-        else S.tabs = S.tabs.filter((t) => t.dir !== k.on);
+        else if (!(await stoppedHome(r))) S.tabs = S.tabs.filter((t) => t.dir !== k.on); /* plant:stop-launch-keeps */
       }
       keepTabs();
     } finally { tabsHeld = false; }
@@ -18802,7 +18827,10 @@
         if (!onCover) S.screen = "projects";
         paint();
         return true;
-      } else if (r && r.error) S.err = errOf(r);
+      } else if (r && r.error) {
+        if (S.screen === "unopened" && (await stoppedHome(r))) return false; /* plant:stop-root-door */
+        S.err = errOf(r);
+      }
       paint();
       return false;
     },
@@ -18819,6 +18847,7 @@
       const r = await API.pointCatalog(T("Point to this catalog's folder"), { id, name: u.name, others });
       /* the person went elsewhere while the picker was open: nothing here is theirs to change */
       if (S.screen !== "unopened" || !S.unopened || S.unopened.dir !== from) return;
+      if (r && r.error && (await stoppedHome(r))) return; /* plant:stop-point-door */
       if (r && r.error) { S.unopened.point = errOf(r); paint(); return; } /* plant:point-refused-said */
       if (!r || !r.dir) return; /* the picker was closed */
       S.unopened.point = null;
