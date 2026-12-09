@@ -77,8 +77,11 @@ async function got(fn) {
   try { return { v: await fn() }; } catch (e) { return { e }; }
 }
 
-/** A leg that throws is a failed check naming itself, and the file goes on to the next. */
+/** A leg that throws is a failed check naming itself, and the file goes on to the next. FILE_NAME_ONLY runs one leg, for the
+    plants of fn-11p in a scratch copy. */
+const ONLY = process.env.FILE_NAME_ONLY || "";
 async function leg(id, fn) {
+  if (ONLY && id !== ONLY) return;
   try { await fn(); }
   catch (e) { check(false, id + " threw " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e)); }
 }
@@ -733,7 +736,7 @@ async function main(argv) {
       + JSON.stringify(both.e ? both.e.message.slice(0, 80) : "no error"));
   });
 
-  /* ---- 11. A CATALOG BROUGHT IN KEEPS THE NAME DESKS KNOW IT BY ----------------------------- */
+  /* ---- 11. A CATALOG BROUGHT IN IS NAMED FROM ITS TITLE, AS ANY OTHER ------------------------ */
 
   await leg("fn-11", async () => {
     const root = path.join(SCRATCH, "s11");
@@ -744,15 +747,48 @@ async function main(argv) {
     fs.writeFileSync(file, Pub.json(catalogOf(F, "brought-in-catalog", "brought")), "utf8");
     const landed = await got(() => S.upgradeLand(root, file, "Brought in"));
     const dir = landed.v ? landed.v.dir : "";
-    check(landed.v && readJson(path.join(dir, PROJECT_FILE)).fileNameFrom === "desk-own-name.ec",
-      "fn-11a a catalog brought in records the file it came from: "
+    check(landed.v && !("fileNameFrom" in readJson(path.join(dir, PROJECT_FILE))),
+      "fn-11a a catalog brought in from a file records no file name to publish under: "
       + JSON.stringify(landed.v ? readJson(path.join(dir, PROJECT_FILE)).fileNameFrom : String(landed.e)));
     S.setPublishFolder(dir, share);
     const plan = await got(() => S.publishPlan(dir, {}));
     const pub = await got(() => S.publishProject(dir, { now: CLOCK }));
-    check(plan.v && plan.v.fileName === "desk-own-name.ec" && plan.v.fileFixed === false && pub.v
-          && same(ecs(share), ["desk-own-name.ec"]),
-      "fn-11b its first publish suggests that file's name, and writes it: " + JSON.stringify(ecs(share)));
+    check(plan.v && plan.v.fileName === "brought-in.ec" && plan.v.fileFixed === false && pub.v
+          && same(ecs(share), ["brought-in.ec"]),
+      "fn-11b its first publish is named from its title, not from the file it came from, and writes that name: "
+      + JSON.stringify([plan.v && plan.v.fileName, ecs(share)]));
+  });
+
+  /* fn-11p: each plant, in a scratch copy, turns its leg red: the file a catalog came from recorded again (fn-11), and the
+     command line's note not reaching the catalog or not shaped as the screen shapes it (fn-12). */
+  if (process.env.ETIUDA_PLANTS === "off" || ONLY) {
+    if (!ONLY) skip("fn-11p the plants of fn-11 and fn-12 (ETIUDA_PLANTS=off)");
+  } else await leg("fn-11p", async () => {
+    const { plantsTree, treeSha, dropPlantsTree } = await import("./plants-tree.mjs");
+    const was = treeSha(ROOT), copy = plantsTree(ROOT, "file-name-fn11");
+    const reds = [];
+    try {
+      for (const [rel, mark, line, id] of [
+        ["src/studio.mjs", "fn-title-first", "    fileNameFrom: o && typeof o.fileNameFrom === \"string\" ? o.fileNameFrom : path.basename(u.at) }, shown, came));", "fn-11"],
+        ["tools/publish.mjs", "cli-lead-notes", "      leadNotes: null,", "fn-12"],
+        ["tools/publish.mjs", "cli-note-text", "      notes,", "fn-12"],
+        ["src/publish.mjs", "lead-note-text", "  return codes.map((code) => code.toUpperCase() + \": \" + lead[code]).join(\"\\n\");", "fn-12"],
+      ]) {
+        const at = path.join(copy, rel), text = fs.readFileSync(at, "utf8"), lines = text.split("\n");
+        const hits = lines.map((l, i) => (l.indexOf("/* plant:" + mark + " */") >= 0 ? i : -1)).filter((i) => i >= 0);
+        if (hits.length !== 1) { reds.push(mark + " on " + hits.length + " lines"); continue; }
+        const planted = lines.slice(); planted[hits[0]] = line;
+        fs.writeFileSync(at, planted.join("\n"));
+        const child = spawnSync(process.execPath, [path.join(copy, "tests", "file-name.mjs")], { cwd: copy, encoding: "utf8", timeout: 180000,
+          env: Object.assign({}, process.env, { FILE_NAME_ONLY: id, ETIUDA_PLANTS: "off" }) });
+        fs.writeFileSync(at, text);
+        reds.push(String(child.stderr || "").indexOf("FAIL " + id) >= 0 && child.status !== 0 ? true : mark + " left " + id + " green");
+      }
+    } finally { dropPlantsTree(copy, ROOT); }
+    check(reds.every((x) => x === true) && treeSha(ROOT) === was,
+      "fn-11p the file a catalog brought in came from recorded again turns fn-11 red, and the command line's note kept out of"
+      + " the catalog, or not shaped as the screen's, turns fn-12 red, each in a scratch copy, and the checkout is unchanged: "
+      + JSON.stringify(reds));
   });
 
   /* ---- 12. THE COMMAND LINE AND THE SCREEN REACH ONE NAME BY ONE RULE ----------------------- */
@@ -770,6 +806,42 @@ async function main(argv) {
           && planned.v && ecs(shareA)[0] === planned.v.fileName,
       "fn-12a tools/publish.mjs and the screen's publish write the same file name, the one the plan"
       + " gave: " + JSON.stringify([ecs(shareA), ecs(shareB), planned.v && planned.v.fileName]));
+
+    /* THE SAME NOTE THROUGH BOTH DOORS WRITES THE SAME BYTES. The screen hands over the note by language and the archive's
+       note made of it (ui/app.js prNotesOf: the text alone for one language, else each led by its code); the command line
+       is given the same words as --notes for the first language and --notes-<code> for any. Twin drafts, one clock. */
+    const twins = [["fn-12b", { en: "Krenesk ondrave plasule.", pl: "Zubynt mirqondo greleth." }, "EN: Krenesk ondrave plasule.\n\nPL: Zubynt mirqondo greleth.",
+                    ["--notes-en", "Krenesk ondrave plasule.", "--notes-pl", "Zubynt mirqondo greleth."]],
+                   ["fn-12c", { en: "Norvan ustave brumor." }, "Norvan ustave brumor.", ["--notes", "Norvan ustave brumor."]]];
+    for (const [id, leadNotes, notes, said] of twins) {
+      const c = plant(path.join(SCRATCH, id + "-c"), "Noted twin", "noted-twin");
+      const d = plant(path.join(SCRATCH, id + "-d"), "Noted twin", "noted-twin");
+      fs.copyFileSync(path.join(c, DRAFT_FILE), path.join(d, DRAFT_FILE));
+      const shareC = path.join(SCRATCH, id + "-share-c"), shareD = path.join(SCRATCH, id + "-share-d");
+      S.setPublishFolder(d, shareD);
+      const cliN = spawnSync(process.execPath, ["tools/publish.mjs", c, "--folder", shareC, "--now", CLOCK].concat(said),
+        { cwd: ROOT, encoding: "utf8" });
+      const scr = await got(() => S.publishProject(d, { now: CLOCK, notes, leadNotes }));
+      const edC = fs.existsSync(path.join(c, Pub.ARCHIVE)) ? fs.readdirSync(path.join(c, Pub.ARCHIVE)) : [];
+      const edD = fs.existsSync(path.join(d, Pub.ARCHIVE)) ? fs.readdirSync(path.join(d, Pub.ARCHIVE)) : [];
+      const differ = [];
+      if (cliN.status !== 0 || !scr.v || edC.length !== 1 || edD.length !== 1) differ.push("published " + cliN.status + " " + !!scr.v + " " + edC + " " + edD
+        + " " + String(cliN.stderr || "").trim().slice(0, 120) + (scr.e ? " " + scr.e.message : ""));
+      else {
+        const ec = ecs(shareC)[0];
+        for (const [what, x, y] of [["the catalog", path.join(shareC, ec), path.join(shareD, ec)],
+          ["the archived copy", path.join(c, Pub.ARCHIVE, edC[0], CATALOG_IN_ARCHIVE), path.join(d, Pub.ARCHIVE, edD[0], CATALOG_IN_ARCHIVE)],
+          ["the release notes", path.join(c, Pub.ARCHIVE, edC[0], Pub.RELEASE_IN_ARCHIVE), path.join(d, Pub.ARCHIVE, edD[0], Pub.RELEASE_IN_ARCHIVE)],
+          ["the archive's note", path.join(c, Pub.ARCHIVE, edC[0], Pub.NOTES_IN_ARCHIVE), path.join(d, Pub.ARCHIVE, edD[0], Pub.NOTES_IN_ARCHIVE)]]) {
+          if (!fs.existsSync(x) || !fs.existsSync(y) || sha(x) !== sha(y)) differ.push(what);
+        }
+        const carried = fs.existsSync(path.join(shareC, ec)) ? readJson(path.join(shareC, ec)).notes : null;
+        if (!same(carried, leadNotes)) differ.push("the catalog's note " + JSON.stringify(carried));
+      }
+      check(differ.length === 0,
+        id + " the command line given the screen's note by language writes the same catalog, archived copy, release notes and"
+        + " archive's note, byte for byte" + (id === "fn-12c" ? ", --notes being the first language" : "") + ": " + JSON.stringify(differ));
+    }
   });
 
   /* ---- 13. SAFER WRITES ON A SHARED FOLDER (board 945, item 1) ------------------------------ */

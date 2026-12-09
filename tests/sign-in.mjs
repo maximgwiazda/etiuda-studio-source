@@ -1744,7 +1744,7 @@ await leg("si33", async () => {
        so the row says only that the person is admitted. */
     relayAdmitted: /data-person-admitted/.test(relayIn.main()) && /\badmitted\b/.test(relayGot) && relayGot.indexOf("still joins by an invitation") < 0
       && relayGot.indexOf("Admitted. The catalog reaches every computer") < 0,
-    polish: plText.indexOf("Osoby z organizacji, które się zalogowały") >= 0 && /placeholder="Imię i nazwisko lub adres e-mail"/.test(pl.main())
+    polish: plText.indexOf("Osoby z organizacji, które się zalogowały") >= 0 && /placeholder="Zaproś do zespołu: imię, nazwisko lub adres e-mail"/.test(pl.main())
       && new RegExp('data-act="person-admit" data-v="' + PERSON_ADA + '">[\\s\\S]*?Przyjmij<').test(pl.main()) && plText.indexOf("logowanie 11 lis") >= 0,
   };
   check(Object.values(parts).every(Boolean),
@@ -1934,8 +1934,8 @@ await leg("si37", async () => {
     gone: !/data-person-code|person-admit-code|Admit by sign-in code|the code the person gives/.test(h) && typeof s.P.ACTS["person-admit-code"] === "undefined",
     /* MOVED 2026-12-02 (the design of record's invitation field, the copywriter's words): was the placeholder "a colleague's email address" and the
        heading "Invite by email address" / "Zaproś adresem e-mail". */
-    inPlace: /data-person-invite-row/.test(h) && /data-person-invite [^>]*placeholder="Name or email address"/.test(h),
-    polish: /placeholder="Imię i nazwisko lub adres e-mail"/.test(plH) && plainText(plH).indexOf("Przyjmij po kodzie logowania") < 0,
+    inPlace: /data-person-invite-row/.test(h) && /data-person-invite [^>]*placeholder="Invite a colleague: name or email address"/.test(h),
+    polish: /placeholder="Zaproś do zespołu: imię, nazwisko lub adres e-mail"/.test(plH) && plainText(plH).indexOf("Przyjmij po kodzie logowania") < 0,
   };
   check(Object.values(parts).every(Boolean),
     "si37 (moved for board 1017) Admit by sign-in code is gone, field, act and words; Invite by email address stands in its place with the copywriter's"
@@ -5362,7 +5362,7 @@ async function run1017(source) {
   const pAt = h.indexOf("data-people"), invAt = h.indexOf("data-person-invite-row"), waitAt = h.indexOf("data-tp-waiting"), memAt = h.indexOf("data-tp-members");
   const conf = (/<div class="wrow you" data-person-confirm="4d4d[^"]*">[\s\S]*?<\/div><\/div><\/div>/.exec(h) || [""])[0];
   out.si106a = memAt > 0 && invAt > memAt && pAt > invAt && waitAt > 0 && !/data-person-code-row|Admit by sign-in code|data-seat-name/.test(h)
-    && /placeholder="Name or email address"/.test(h) && !/data-act="person-invite"/.test(h) && !/data-act="invite-new"|Invite a team member…/.test(h)
+    && /placeholder="Invite a colleague: name or email address"/.test(h) && !/data-act="person-invite"/.test(h) && !/data-act="invite-new"|Invite a team member…/.test(h)
     && /<b>Ola Nowicka<\/b><small class="ad">ola@example\.com<\/small>/.test(h) && /data-person="e4e4[^"]*"/.test(h);
   out.si106b = /class="wrow" data-person-invited="3c3c/.test(h) && /marek\.nowicki@example\.com invited [^·]+ · awaiting acceptance/.test(ht)
     /* MOVED (the copywriter's short line): was "Microsoft does not vouch for this address, so their desk joins only once you confirm

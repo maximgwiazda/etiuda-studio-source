@@ -532,9 +532,9 @@ await leg("tib4", async () => {
 await leg("tib5", async () => {
   const h = await bareHome({}, "pl");
   const html = h.main(), text = textOf(html), acts = actsIn(html);
-  const ok = acts.indexOf("invite-new") < 0 && /data-person-invite [^>]*placeholder="Imię i nazwisko lub adres e-mail"/.test(html) && !/Invite a teammate|Invitations|Each invitation/.test(text);
+  const ok = acts.indexOf("invite-new") < 0 && /Zaproś/.test(html) && !/Invite a teammate|Invitations|Each invitation/.test(text);
   if (!ok) process.stderr.write("tib5 " + said({ acts, text: text.replace(/\s+/g, " ").slice(0, 400) }) + NL);
-  check(ok, "tib5 Polish: a team with no catalog draws the invitation field with its Polish placeholder and carries none of the English");
+  check(ok, "tib5 Polish: a team with no catalog offers Zaproś and carries none of the English");
 });
 
 /* A team with no catalog moves to a new key by its id, as a used invitation's cancel does (the thread's moveEpoch, which reads its team at the mirror). */

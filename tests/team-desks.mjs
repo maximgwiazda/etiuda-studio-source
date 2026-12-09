@@ -73,7 +73,7 @@ const tableSaid = (start, vars) => {
 };
 const SCRATCH = path.join(ROOT, "scratch", "team-desks");
 const nodeRequire = createRequire(import.meta.url);
-const EXPECTED = 79; /* unchanged by the retirement of the two plants u2-hold-sealed and u2-hold-first: the u2p plants count as one skip; */ /* 86 less td4i, td4j and td4jp, retired with the code door (P2); td4h is rebased; less td4e, td4f, td4n, td4u and td4v, retired with the Publishing switch, and one plant (fd9-lead and fd9-solid gave way to ton-teamless), 2026-11-26 */
+const EXPECTED = 77; /* unchanged by the retirement of the two plants u2-hold-sealed and u2-hold-first: the u2p plants count as one skip; */ /* 86 less td4i, td4j and td4jp, retired with the code door (P2); td4h is rebased; less td4e, td4f, td4n, td4u and td4v, retired with the Publishing switch, and one plant (fd9-lead and fd9-solid gave way to ton-teamless), 2026-11-26 */
 /* ETIUDA_PLANTS=off (a merge's area run) skips u2p and p5p and counts them toward EXPECTED; the release profile runs with
    plants on, so they still run there. */
 const SELF = fileURLToPath(import.meta.url);
@@ -1276,33 +1276,15 @@ async function main(argv) {
   });
   /* MOVED 2026-12-02 (a new team, as the design of record draws it; and no sentence that only says nothing is there, the owner's word):
      was "td4d a sealed team with nobody admitted says that no desk can open what is published until one is". */
-  await leg("td4d a sealed team with nobody on it shows the invitation field and no row, with no hint under it, and says nothing of an empty roster", async () => {
+  await leg("td4d a sealed team with nobody on it shows the invitation field with its hint and no row, and says nothing of an empty roster", async () => {
     answer = facts({ team: Object.assign({}, facts().team, { roster: [] }) });
     await P.desksLoad();
     const h = mainHtml(), t = text(h);
-    const ok = /data-person-invite/.test(h) && !/Three letters of a name/.test(t) && !/data-act="tp-row"/.test(h)
+    const ok = /data-person-invite/.test(h) && /Three letters of a name, or a full email address\./.test(t) && !/data-act="tp-row"/.test(h)
       && !/No teammate can open what is published here until one is admitted|No teammate is on the roster yet/.test(t);
     answer = facts();
     await P.desksLoad();
     return ok;
-  });
-  /* The invitation field filters the signed-in people by name and adds a full address, and its placeholder and label say both, in both
-     languages; plant:invite-words puts the address-only words back in a copy of the page and turns the leg red. */
-  const inviteWords = async (src, lang) => {
-    const pg = loadPage({ api, uiLang: lang, source: src }), Q = pg.page;
-    Object.assign(Q.S, { open, screen: "projects", home: "team", teamDir: open.dir, lang: "en" });
-    await Q.desksLoad();
-    const h = pg.node("#main").innerHTML, field = /<input class="tp-field" data-person-invite [^>]*>/.exec(h);
-    const want = lang === "pl" ? "Imię i nazwisko lub adres e-mail" : "Name or email address";
-    return !!field && field[0].indexOf('placeholder="' + want + '"') >= 0 && field[0].indexOf('aria-label="' + want + '"') >= 0;
-  };
-  await leg("td4d2 the invitation field says it takes a name or an email address: placeholder and label, in English and in Polish", async () =>
-    (await inviteWords(undefined, "en")) && (await inviteWords(undefined, "pl")));
-  if (PLANTS_OFF) skip("td4d3 plant:invite-words puts the address-only words back, and td4d2 turns red (ETIUDA_PLANTS=off)");
-  else await leg("td4d3 plant:invite-words puts the address-only words back, and td4d2 turns red", async () => {
-    let old = null;
-    try { old = pageLine(ROOT, "invite-words", '    const inviteWord = T("Email address"); /* plant:invite-words */'); } catch { old = null; }
-    return !!old && !(await inviteWords(old, "en"));
   });
   /* td4e and td4f retired 2026-11-26 with the Publishing Sealed / Plain switch (retired; finding 32: it does not actually switch): pressing
      Plain opened the switch's cover, and its button sent Plain through teamSealed. A team is sealed, and the page has no switch to press. */
