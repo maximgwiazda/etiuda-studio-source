@@ -6,7 +6,7 @@
   const {
     $, ACTS, API, I, S, T, acctWhen, addressShaped, choosePress, chooseTeams, chooseWarn, confirmSub, emptyIcon, errOf, errText,
     esc, fullNamed, hasRev, lapseSaid, loadProjects, localDay, localMinute, motionOff, newerOut, onRelay, onScreen, onTeamDir,
-    openHomeTeam, openToSection, openUpgradePlan, ownerOn, paint, paintCover, paintMain, personShown, prBackTo, refreshHeld, saidText, samePath,
+    openHomeTeam, openUpgradePlan, ownerOn, paint, paintCover, paintMain, personShown, prBackTo, refreshHeld, saidText, samePath,
     saveTeamTyped, searchFold, seg, sentLine, signDay, signInBeside, signedIn, teamName, teamOwnName, teamProjects, teamTakes, tell, tickCell,
     tierMs
   } = core;
@@ -407,13 +407,14 @@
     const shown = f ? people.filter((p) => tpIn(p, f)) : people;
     const fWord = f === "older" ? T("On an older revision") : f ? tpStateWord(f) : "";
     const typed = S.piSaid && samePath(S.piSaid.dir, dir) ? S.piSaid : null;
+    const inviteWord = T("Name or email address"); /* plant:invite-words */
     const invite = '<div class="tp-find" data-person-invite-row>' + I("search")
-      + '<input class="tp-field" data-person-invite autocomplete="off" spellcheck="false" maxlength="254" placeholder="' + esc(T("Invite a colleague: name or email address"))
-      + '" aria-label="' + esc(T("Invite a colleague: name or email address")) + '" value="' + esc(S.piTyped || "") + '">'
+      + '<input class="tp-field" data-person-invite autocomplete="off" spellcheck="false" maxlength="254" placeholder="' + esc(inviteWord)
+      + '" aria-label="' + esc(inviteWord) + '" value="' + esc(S.piTyped || "") + '">'
       + "</div>"
       + (typed && typed.hint ? '<p class="n" data-invite-not-address>' + esc(T("\"{TYPED}\" is not an email address yet", { TYPED: typed.hint })) + "</p>"
         : typed && typed.said ? '<p class="n" data-person-refused>' + esc(saidText(typed.said)) + "</p>"
-        : !people.length ? '<p class="n">' + esc(T("Three letters of a name, or a full email address.")) + "</p>" : "")
+        : "")
       + '<div data-tp-hits-at>' + tpSignedInHtml(d, dir) + "</div>";
     const rows = shown.map((p) => '<div class="prow orow' + (S.tpOpen === p.key ? " open" : "") + '" data-act="tp-row" data-v="' + esc(p.key) + '" tabindex="0" role="button" aria-expanded="' + (S.tpOpen === p.key) + '"'
         + ' data-ctx="desk" data-name="' + esc(p.name) + '">' + tpFace(p.name, p.state) + '<b class="pn">' + esc(p.name || "@") + "</b>" + tpState(p.state)
@@ -899,64 +900,33 @@
         + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
         + '<button class="btn solid" data-act="do-team-rename"' + (S.teamNewBusy ? " disabled" : "") + ">" + esc(T("Confirm")) + "</button></div>"; /* plant:ui-rename-cover */
     }
-    const expOn = S.teamWant === "exports-sealed";
-    return "<h2>" + esc(expOn ? T("Encrypt what desks export?") : T("Allow desks to export unencrypted?")) + "</h2>"
+    return "";
+  }
+
+  /* MOVING A CATALOG TO ANOTHER TEAM: the team, chosen only where there is more than one other, and one line of what the move
+     does; Confirm is the solid press. */
+  function teamMoveCoverHtml() {
+    onScreen("team");
+    const tm = S.teamMove || {};
+    const fromTeam = (S.teams || []).find((t) => t && t.id === tm.fromTeamId);
+    const otherTeams = chooseTeams().filter((t) => t && t.id !== tm.fromTeamId);
+    const targetId = tm.targetId || (otherTeams[0] ? otherTeams[0].id : "");
+    const toTeam = (S.teams || []).find((t) => t && t.id === targetId);
+    const teamPicker = otherTeams.length > 1 /* plant:move-pick-one */
+      ? '<div class="kv" data-move-team><span class="k">' + esc(T("The team")) + "</span>"
+        + seg("team-move-pick", otherTeams.map((t) => [t.id, teamName(t)]), targetId, "", T("The team")) + "</div>"
+      : "";
+    const outcome = T("Team members on {TO} receive the catalog. Team members on {FROM} keep the revision they have, and changes waiting in Review are withdrawn.",
+      { TO: toTeam ? teamName(toTeam) : "", FROM: fromTeam ? teamName(fromTeam) : "" });
+    return "<h2>" + esc(T("Move {CATALOG} to another team?", { CATALOG: tm.catTitle || "" })) + "</h2>"
       + '<div class="body">'
+      + teamPicker
+      + '<p class="lede" data-move-said>' + esc(outcome) + "</p>"
       + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
       + "</div>"
       + '<div class="foot"><span class="spacer"></span>'
       + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
-      + '<button class="btn solid" data-act="do-team-exports">' + I("lock") + esc(T("Confirm")) + "</button></div>";
-  }
-
-  function teamMoveCoverHtml() {
-    onScreen("team");
-    const tm = S.teamMove || {};
-    const catTitle = tm.catTitle || "";
-    const fromTeam = (S.teams || []).find((t) => t && t.id === tm.fromTeamId);
-    const fromName = fromTeam ? teamName(fromTeam) : "";
-    const otherTeams = chooseTeams().filter((t) => t && t.id !== tm.fromTeamId);
-    const targetId = tm.targetId || (otherTeams[0] ? otherTeams[0].id : "");
-    const toTeam = (S.teams || []).find((t) => t && t.id === targetId);
-    const toName = toTeam ? teamName(toTeam) : "";
-
-    const c1Count = fromTeam ? (fromTeam.teammates || []).filter((m) => {
-      if (!m || !m.admitted || !m.catalog) return false;
-      return m.catalog.title === catTitle || m.catalog.id === tm.catId;
-    }).length : 0;
-    const count1Text = T("Team members on {FROM} using this catalog now, each keeping its revision: {N}.", { FROM: fromName, N: c1Count });
-
-    const proposals = tm.proposals || [];
-    const c2Count = proposals.filter((p) => p && ((p.pending | 0) > 0 || p.ok)).length;
-    const count2Text = T("Team members on {FROM} with changes to it waiting in Review, withdrawn when it moves: {N}.", { FROM: fromName, N: c2Count });
-    const reviewFirstBtn = c2Count > 0
-      ? ' <button class="btn sm" data-act="move-review-first">' + esc(T("Review first")) + "</button>"
-      : "";
-
-    const c3Count = toTeam
-      ? ((toTeam.teammates && toTeam.teammates.filter((m) => m && m.admitted).length) || toTeam.count || 0)
-      : 0;
-    const count3Text = T("Team members on {TO} who will receive it: {N}.", { TO: toName, N: c3Count });
-
-    const teamPicker = otherTeams.length > 1
-      ? '<div class="kv" style="margin-bottom:12px"><span class="k">' + esc(T("The team")) + '</span>'
-        + '<div class="row2">' + otherTeams.map((t) => {
-            const on = t.id === targetId;
-            return '<button class="btn sm' + (on ? ' solid' : '') + '" data-act="team-move-pick" data-team="' + esc(t.id) + '">' + esc(teamName(t)) + '</button>';
-          }).join(" ") + '</div></div>'
-      : "";
-
-    return "<h2>" + esc(T("Move {CATALOG} to another team?", { CATALOG: catTitle })) + "</h2>"
-      + '<div class="body">'
-      + teamPicker
-      + '<p class="lede">' + esc(count1Text) + "</p>"
-      + '<p class="lede">' + esc(count2Text) + reviewFirstBtn + "</p>"
-      + '<p class="lede">' + esc(count3Text) + "</p>"
-      + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
-      + "</div>"
-      + '<div class="foot"><span class="spacer"></span>'
-      + '<button class="btn solid" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
-      + '<button class="btn" data-act="do-team-move-catalog">' + esc(T("Confirm")) + "</button></div>";
+      + '<button class="btn solid" data-act="do-team-move-catalog">' + esc(T("Confirm")) + "</button></div>"; /* plant:move-solid */
   }
 
   /* THE QUESTION OF LETTING GO OF A TEAM THIS STUDIO HOLDS NO KEYS FOR (Team screen). The facts it carries are the copywriter's: what the
@@ -1224,19 +1194,11 @@
       paint();
     },
     "team-move-pick": (el) => {
-      const tid = el && el.getAttribute && el.getAttribute("data-team");
+      const tid = el && el.getAttribute && el.getAttribute("data-v");
       if (S.teamMove && tid) {
         S.teamMove.targetId = tid;
         paintCover();
       }
-    },
-    "move-review-first": () => {
-      S.cover = null;
-      if (S.screen === "project") { S.section = "proposals"; paint(); return; }
-      const dir = S.teamMove && S.teamMove.dir;
-      if (dir) return openToSection(dir, "proposals");
-      S.section = "proposals";
-      paint();
     },
     "do-team-move-catalog": async () => {
       if (!S.teamMove || S.teamMoveBusy) return;
@@ -1283,11 +1245,16 @@
       if (S.screen === "projects" && S.home === "team") await desksLoad();
       else paint();
     },
-    /* A desk's export, Plain or Sealed: the segment shows what the team file says. */    /* As the switch above, and the segment shows what the team file says. */
-    "team-exports": (el) => {
+    /* A desk's export, Plain or Sealed: one press writes the team file, no cover, and the segment shows what the team file says. */
+    "team-exports": async (el) => {
       const v = el.getAttribute("data-v"), t = S.desks && S.desks.team;
-      if (!t || v === (t.exportsSealed ? "sealed" : "plain")) return;
-      S.teamWant = "exports-" + v; S.cover = "team"; S.err = null; paint();
+      if (!t || v === (t.exportsSealed ? "sealed" : "plain")) return;   /* already as asked */
+      const dir = teamTargetDir();
+      const r = await API.teamExports(dir, v === "sealed");
+      if (!onTeamDir(dir)) return;   /* as deskAsk */
+      if (!r || r.error) { S.err = errOf(r); paint(); return; }
+      S.desks = r; S.desksLoadedFor = dir; S.err = null;
+      paint();
     },
     /* The lead's switch for sharing cards: one press writes the team file, no cover, since nothing is lost either way. */
     "team-sharing": async (el) => {
@@ -1298,14 +1265,6 @@
       if (!onTeamDir(dir)) return;   /* as deskAsk */
       if (!r || r.error) { S.err = errOf(r); paint(); return; }
       S.desks = r; S.desksLoadedFor = dir; S.err = null;
-      paint();
-    },
-    "do-team-exports": async () => {
-      const dir = teamTargetDir();
-      const r = await API.teamExports(dir, S.teamWant === "exports-sealed");
-      if (!onTeamDir(dir)) return;   /* as deskAsk */
-      if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
-      S.desks = r; S.desksLoadedFor = dir; S.cover = null; S.err = null; S.teamWant = "";
       paint();
     },
     /* FOR THE IT DEPARTMENT: the template saved where the shell's folder dialog says, or the value on the clipboard. */

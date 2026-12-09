@@ -5,9 +5,10 @@
  * A real project published through src/studio.mjs, read by publishPlan's strip, and the press painted on
  * tests/page-stand-in.mjs. What it holds: the strip reads every card against the last edition (new, changed, retired,
  * as it was), and before a first edition every card is new; the press says the revision, the edition, the strip's
- * counts, its gates and where the file goes, sealed or plain, and turns Polish whole; Publish writes the file and the
- * window lands on the new rev with the bubble under its tab, a press finishing the drawing; and a refusal leaves the
- * press where it was, ready to press again. Markup, state and files only: the motion and the look are the vendor's.
+ * counts, its gates and where the file goes, and turns Polish whole; Publish writes the file and the one note, to the
+ * desks by language and to the archive, and the window lands on the new rev with the bubble under its tab, a press
+ * finishing the drawing; a refusal leaves the press where it was, ready to press again; warnings, an empty note and desks
+ * below the edition ask nothing, and the first publish names the file from the title. Markup, state and files only: the motion and the look are the vendor's.
  */
 import "./licensed-env.mjs";
 import { licensedOpts } from "./licensed.mjs";
@@ -36,7 +37,7 @@ const tableSaid = (start, vars) => {
   return { en: fill(k[0]), pl: fill(TABLE.get(k[0])) };
 };
 const SCRATCH = path.join(ROOT, "scratch", "publish-press");
-const EXPECTED = 32; /* 32 at the merge base, and pr2s and pr2t on main, one retired by the folder removal, and pr3i retired with the folder team's branch of the map */
+const EXPECTED = 38; /* 32 before, and pr3t, pr3u, pw1, pn1, pn2 and pf1 with the simpler publish window */
 
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs pr3i, pr3l and pr3n and counts them toward EXPECTED;
    the release profile runs with plants on, so they still run there. */
@@ -121,18 +122,20 @@ async function main(argv) {
       "pr2a the press names the project, the revision it makes, the strip's counts and the line under the title: "
       + JSON.stringify([legend, line]));
     const gates = [...h.matchAll(/<div class="pwc-gate" data-gate="[a-z]+"><span class="g ([a-z]+)"/g)].map(m => m[1]);
-    check(gates.length === 7 && gates.every(g => g === "ok") && /7 of 7/.test(said(h)) && /id="notes"/.test(h)
-          && /id="leadNote-en"/.test(h) && /id="leadNote-pl"[^>]* hidden/.test(h) && /data-act="pr-lead" data-v="pl"/.test(h),
-      "pr2b seven gates pass, the signature's among them, the notes and the lead's note in each language are there, one language's box shown at a time: "
-      + gates.join(","));
-    check(/<span class="pw-chip">[\s\S]*?Sealed<\/span>/.test(h) && !/Plain/.test(said(h)) && !/class="kdisc/.test(h),
-      "pr2c with no team facts the press says Sealed and never Plain, and prints no key (was: it said the edition is plain)");
+    const gateNames = [...h.matchAll(/data-gate="([a-z]+)"/g)].map(m => m[1]).join(",");
+    check(gates.length === 5 && gates.every(g => g === "ok") && /5 of 5/.test(said(h)) && !/id="notes"/.test(h)
+          && /id="leadNote-en"/.test(h) && /id="leadNote-pl"[^>]* hidden/.test(h) && /data-act="pr-lead" data-v="pl"/.test(h)
+          && gateNames === "lint,langs,file,sign,licence",
+      "pr2b five gates pass, the signature's among them, and none for the seal or the archive copy; one note box in each language, one shown at a time, and no second box: "
+      + gateNames);
+    check(!/Plain|Sealed/.test(said(h)) && !/class="kdisc/.test(h) && /<span class="stamp mono" data-stamp>\S+<\/span>/.test(h)
+          && !/<span class="k">Revision<\/span>/.test(h),
+      "pr2c the press says neither Plain nor Sealed and prints no key; the dated stamp is small print under the rev, not a column of its own (was: a Revision column)");
     desks.value = { team: { sealed: true, epoch: 3, leadPrint: "87ad0879ac3e9ff6", roster: [
       { name: "Ola", admitted: true }, { name: "Jan", admitted: true }, { name: "Ewa", admitted: false }] } };
     await P.ACTS.publish();
     const hs = home.node("#dlg").innerHTML;
     check(!/class="kdisc"|87ad 0879/.test(hs) && said(hs).indexOf("Where it goes 2 team members") >= 0
-          && said(hs).indexOf("Sealed for the team: only an admitted team member can open it.") >= 0
           && !/epoch/i.test(said(hs))
           && said(hs).indexOf("Sealed for the team, epoch 3: only an admitted desk opens it.") < 0,
       "pr2d sealed, it hides the key print and counts the admitted desks");
@@ -140,8 +143,8 @@ async function main(argv) {
     P.S.plan = Object.assign({}, plan, { lint: Object.assign({}, plan.lint, { errors: 1, rows: [{ severity: "error", why: "Two cards"
       + " carry one title." }] }) });
     const he = P.coverHtml();
-    check(/<span class="g stop"/.test(he) && /id="override"/.test(he) && /6 of 7/.test(said(he)) && /Two cards carry one title\./.test(he),
-      "pr2e CONTROL: an error stops the lint gate, shows the engine's sentence and asks for the note; six of seven pass");
+    check(/<span class="g stop"/.test(he) && /id="override"/.test(he) && /4 of 5/.test(said(he)) && /Two cards carry one title\./.test(he),
+      "pr2e CONTROL: an error stops the lint gate, shows the engine's sentence and asks for the note; four of five pass");
     /* THE SIGNATURE'S GATE (key out of sight): hidden when this computer can sign; otherwise one plain line without prints. */
     const signGateHtml = (sg) => { P.S.plan = Object.assign({}, plan, { signing: sg });
       return (/data-gate="sign">([^]*?)<\/div><\/div>/.exec(P.coverHtml()) || [])[1] || ""; };
@@ -168,7 +171,7 @@ async function main(argv) {
     const stOpen = signStop({ keyId: "studio-87ad0879ac3e9ff6", print: "87ad0879ac3e9ff6", opens: true }, true);
     const stFirst = signStop(shutKey, false);
     const refusedLine = tableSaid("Earlier revisions of this catalog were signed.").en;
-    check(stShut.stop && stShut.said.indexOf(refusedLine) >= 0 && !/Restore the key/.test(stShut.said) && stShut.count === "6"
+    check(stShut.stop && stShut.said.indexOf(refusedLine) >= 0 && !/Restore the key/.test(stShut.said) && stShut.count === "4"
           && stNone.stop && stNone.said.indexOf(refusedLine) >= 0
           && !stOpen.hasRow && !stOpen.stop
           && !stFirst.stop && /could not sign/.test(stFirst.said),
@@ -183,19 +186,19 @@ async function main(argv) {
     const ph = said(pl.page.coverHtml());
     const english = ["Publish", "Checks", "Note for this revision", "What it passes", "What you write", "Where it goes",
       "Rev", "Revision", "Last published", "Second today", "card", "go out", "Sealed", "admitted", "Change folder",
-      "Enter publishes", "of 6", "Every desk that reads the folder is offered this revision",
+      "Enter publishes", "of 5", "Every desk that reads the folder is offered this revision",
       "rev "].filter(w => ph.indexOf(w) >= 0);
     check(pl.sandbox.STUDIO_T.ready("publish") && english.length === 0 && /Kontrola/.test(ph) && !/Przez co przechodzi/.test(ph)
-          && !/Opis wydania/.test(ph) && /7 z 7/.test(ph)
+          && !/Opis wydania/.test(ph) && /5 z 5/.test(ph)
           && /3 karty wycofane|2 karty wycofane/.test(ph) && /Przyjęci członkowie zespołu czytający ten folder: 2\./.test(ph)
           && ph.indexOf("Notatka do tego wydania") >= 0
           && ph.indexOf("Każde stanowisko, które czyta ten folder, dostanie propozycję tego wydania, a u nikogo nic się nie zmieni, dopóki jej nie przyjmie.") >= 0
-          && ph.indexOf("Zapieczętowane dla zespołu: otworzy je tylko przyjęty członek zespołu.") >= 0 && !/epok/i.test(ph),
+          && !/epok/i.test(ph),
       "pr2f the press turns Polish whole, its counted words in their few forms: " + JSON.stringify(english));
 
     /* ---- 3. PUBLISH: the file, the drawing, the landing ---------------------------------------------------------- */
-    home.doc.absent = new Set(["#fileName", "#override"]);    /* a name fixed by the first publish has no box */
-    home.node("#notes").value = "The courier hours.";
+    home.doc.absent = new Set(["#override"]);
+    home.node("#leadNote-en").value = "The courier hours.";
     home.node("#leadNote-pl").value = "Kurier o 15:00.";
     const going = P.ACTS["do-publish"]();
     await new Promise(f => setTimeout(f, 300));
@@ -205,10 +208,13 @@ async function main(argv) {
     await going;
     const pub = calls.find(c => c[0] === "publish");
     const proj = JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8"));
-    check(busyMid === true && coverMid === "publish" && pub && pub[1].notes === "The courier hours." && pub[1].leadNotes && pub[1].leadNotes.pl === "Kurier o 15:00."
+    /* ONE NOTE, BOTH PLACES: the boxes' words go into the edition by language, and the publish makes the archive's notes of them. */
+    const archNote = (() => { try { return fs.readFileSync(path.join(dir, "archive", proj.edition, "notes.md"), "utf8"); } catch { return ""; } })();
+    check(busyMid === true && coverMid === "publish" && pub && pub[1].leadNotes && pub[1].leadNotes.en === "The courier hours." && pub[1].leadNotes.pl === "Kurier o 15:00."
+          && pub[1].notes === undefined && archNote === "EN: The courier hours.\n\nPL: Kurier o 15:00.\n"
           && proj.rev === 2 && P.S.cover === null && P.S.tabs[0].rev === 2 && P.__get("prBusy") === false,
-      "pr3a Publish writes rev 2 with the notes typed, and the window lands once the drawing is finished: "
-      + JSON.stringify([busyMid, coverMid, proj.rev, P.S.cover, P.S.tabs[0].rev]));
+      "pr3a Publish writes rev 2 with the one note typed, in each language for the desks and the same words in the archive's notes, and the window lands once the drawing is finished: "
+      + JSON.stringify([busyMid, coverMid, proj.rev, P.S.cover, P.S.tabs[0].rev, archNote.trim()]));
     check(home.node("#pressed").hidden === false && said(home.node("#pressedTitle").textContent) === "Rev 2 is in the folder."
           && /^Revision \S+\. 2 team members admitted read this folder\. 1 more is named/.test(said(home.node("#pressedBody").textContent))
           && /^Rev 2 \(\S+\) is in the folder\.$/.test(said(home.node("#said").textContent)),
@@ -447,10 +453,15 @@ async function main(argv) {
     oOpen.project.sealedTeam = "t-0123456789abcdef";
     Object.assign(P.S, { open: oOpen, tabs: [{ dir: other.dir, name: "Other", rev: 0 }] });
     home.doc.absent = new Set(["#override"]);
+    ["en", "pl"].forEach((code) => { home.node("#leadNote-" + code).value = ""; });
     await P.ACTS.publish();
-    home.node("#fileName").value = path.basename(proj.fileName || "press.ec").replace(/\.ec$/, "");
+    const firstCover = home.node("#dlg").innerHTML;
+    /* The refusal is the shell's, stood in: the file name is no longer typed, so a name taken in the folder cannot be asked for. */
+    const realPublish = api.publish;
+    api.publish = (d, o) => { calls.push(["publish", o]); return Promise.resolve({ error: "the folder refused the file" }); };
     calls.length = 0;
     await P.ACTS["do-publish"]();
+    api.publish = realPublish;
     const refused = home.node("#dlg").innerHTML;
     check(calls.length === 1 && P.S.cover === "publish" && /data-err/.test(refused) && P.__get("prBusy") === false
           && JSON.parse(fs.readFileSync(path.join(other.dir, "project.json"), "utf8")).rev !== 1,
@@ -459,22 +470,35 @@ async function main(argv) {
     const ec = fs.readdirSync(share).filter(n => /\.ec$/.test(n));
     check(ec.length === 1,
       "pr3d the share holds the one catalog published, and the refused one wrote nothing beside it: " + ec.join(","));
+    /* THE FIRST PUBLISH NAMES THE FILE FROM THE TITLE, and an empty note publishes: no box for the name, none sent, and the
+       file in the share under the title's slug; the archive's notes say none was given. */
+    calls.length = 0;
+    await P.ACTS["do-publish"]();
+    const oProj = JSON.parse(fs.readFileSync(path.join(other.dir, "project.json"), "utf8"));
+    const oPub = calls.find(c => c[0] === "publish");
+    const oNote = (() => { try { return fs.readFileSync(path.join(other.dir, "archive", oProj.edition, "notes.md"), "utf8"); } catch { return ""; } })();
+    check(!/id="fileName"/.test(firstCover) && /data-gate="file">[\s\S]*?<span class="mono">other\.ec<\/span>/.test(firstCover)
+          && oPub && oPub[1].fileName === undefined && oProj.fileName === "other.ec" && fs.existsSync(path.join(share, "other.ec")),
+      "pr3t the first publish names the file from the catalog's title: the press shows other.ec with no box to type in, sends no name, and the share holds other.ec: "
+      + JSON.stringify([oProj.fileName, oPub && oPub[1].fileName]));
+    check(oPub && oPub[1].notes === undefined && oPub[1].leadNotes === undefined && oProj.rev === 1 && P.S.cover === null
+          && /No notes were given/.test(oNote),
+      "pr3u with every note box empty the first press publishes rev 1, sending no note, and the archive's notes say none was given: "
+      + JSON.stringify([oPub && oPub[1].notes, oProj.rev, P.S.cover, oNote.trim()]));
 
-    /* ---- 4. WARNED BEFORE IT PUBLISHES (updates 6; the version policy, point 5) ----------------------------------------
-       The test architect's conditions: "Warning before publishing under "newer" is a defect fix: confirm, and say every desk
-       will show the evaluation mark", and "Before a publish that raises minEngine above any active desk, or that stamps
-       "newer", the lead is warned." The mark went with the "newer" state (a paid licence that ends
-       stops Studio), so only the first half is left, and a build released after the licence's updates publishes at the first
-       press like any other. The press is painted from a plan of its own; the shell's publish is a stand-in that
-       records the call and refuses, so nothing is written. */
-    const pressOf = (src, lang, licence, roster) => {
+    /* ---- 4. TOLD BEFORE IT PUBLISHES, ASKED NOTHING (updates 6; the version policy, point 5) ----------------------------
+       The test architect's condition: "Before a publish that raises minEngine above any active desk, or that stamps "newer",
+       the lead is warned." The warning is a line beside the press, said before it is pressed; the first press publishes.
+       The press is painted from a plan of its own; the shell's publish is a stand-in that records the call and refuses, so
+       nothing is written. */
+    const pressOf = (src, lang, licence, roster, lint) => {
       const pressed = [];
       const h = loadPage({ api: { publish: (d, o) => { pressed.push(o); return Promise.resolve({ error: "the stand-in publishes nothing" }); } },
         uiLang: lang, source: src });
       if (lang === "pl") h.sandbox.STUDIO_T.set("pl");
       const Q = h.page;
-      Object.assign(Q.S, { open: opened, screen: "project", section: "cards", lang: "en", uiLang: lang, cover: "publish", prSure: false,
-        plan: Object.assign({}, plan, { licence: licence, lint: Object.assign({}, plan.lint, { errors: 0, rows: [] }) }),
+      Object.assign(Q.S, { open: opened, screen: "project", section: "cards", lang: "en", uiLang: lang, cover: "publish",
+        plan: Object.assign({}, plan, { licence: licence, lint: Object.assign({}, plan.lint, lint || { errors: 0, rows: [] }) }),
         planDesks: { minEngine: "2.0.0", team: { sealed: true, epoch: 1, leadPrint: "87ad0879ac3e9ff6", roster } } });
       return { h, Q, pressed };
     };
@@ -482,57 +506,91 @@ async function main(argv) {
     const ACTIVE = { status: "active", canPublish: true, org: "Harbour Ltd", seats: 2, devicesEach: 2, updatesUntil: "2027-06-30" };
     const UP = [{ name: "Ola", admitted: true, version: "2.0.0", below: false }];
     const OLD = UP.concat([{ name: "Older lamp", admitted: true, version: "1.9.0", below: true }]);
+    /* The foot of the press: from its own div to the press itself, where a line beside the press stands. */
+    const footOf = (h) => ((/<div class="foot pwc-foot">([\s\S]*?)<button class="btn solid" data-act="do-publish"/.exec(h) || [])[1] || "");
     const u6a = async (src) => {
       const { h, Q, pressed } = pressOf(src, "en", ENDED, UP);
       await Q.ACTS["do-publish"]();
-      return pressed.length === 1 && !Q.S.prSure && !/data-sure/.test(h.node("#dlg").innerHTML);
+      return pressed.length === 1 && !/data-older|data-sure/.test(h.node("#dlg").innerHTML);
     };
     const u6b = async (src) => {
       const { Q, pressed } = pressOf(src, "en", ACTIVE, UP);
+      const before = Q.coverHtml();
       await Q.ACTS["do-publish"]();
-      return pressed.length === 1 && !Q.S.prSure;
+      return pressed.length === 1 && !/data-older/.test(before);
     };
     const p5c = async (src) => {
-      const { h, Q, pressed } = pressOf(src, "en", ACTIVE, OLD);
+      const { Q, pressed } = pressOf(src, "en", ACTIVE, OLD);
+      const h = Q.coverHtml(), foot = said(footOf(h));
       await Q.ACTS["do-publish"]();
-      const ask = said(h.node("#dlg").innerHTML), asked = pressed.length;
-      Q.ACTS["pr-sure-no"]();
-      const after = said(h.node("#dlg").innerHTML);
-      /* the bubble's question and its line, read from the table, with Confirm to answer it */
-      const sure = tableSaid("Publish anyway?").en;
-      return asked === 0 && ask.indexOf(tableSaid("This revision needs Etiuda {VERSION}", { VERSION: "2.0.0", NAMES: "Older lamp (1.9.0)" }).en) >= 0
-        && ask.indexOf(sure) >= 0 && ask.indexOf(tableSaid("Confirm").en) >= 0
-        && ask.indexOf("reported") < 0
-        && ask.indexOf("Ola (") < 0 && !Q.S.prSure && after.indexOf(sure) < 0 && pressed.length === 0;
+      return /data-older/.test(footOf(h)) && foot.indexOf(tableSaid("This revision needs Etiuda {VERSION}", { VERSION: "2.0.0", NAMES: "Older lamp (1.9.0)" }).en) >= 0
+        && foot.indexOf("Ola (") < 0 && foot.indexOf("reported") < 0 && !/data-sure|Publish anyway/.test(h)
+        && pressed.length === 1;
     };
-    /* p5d: the members admitted that have not reported a version, counted after the warning's two sentences (the copywriter,
-       2026-11-01, f21c8b89), one and more, in English and in Polish; a desk not admitted is not counted. */
+    /* p5d: the members admitted that have not reported a version, counted after the line's two sentences (the copywriter,
+       f21c8b89), one and more, in English and in Polish; a desk not admitted is not counted. */
     const QUIET = { name: "Quiet lamp", admitted: true, version: "", below: false };
     const p5d = async (src) => {
       const two = OLD.concat([QUIET, Object.assign({}, QUIET, { name: "Second quiet" }), Object.assign({}, QUIET, { name: "Asking", admitted: false })]);
-      const asks = [];
+      const lines = [];
       for (const [lang, roster] of [["en", OLD.concat([QUIET])], ["en", two], ["pl", OLD.concat([QUIET])], ["pl", two]]) {
-        const { h, Q } = pressOf(src, lang, ACTIVE, roster);
-        await Q.ACTS["do-publish"]();
-        asks.push(said(h.node("#dlg").innerHTML));
+        const { Q } = pressOf(src, lang, ACTIVE, roster);
+        lines.push(said(footOf(Q.coverHtml())));
       }
-      process.stdout.write("       " + asks.map((a) => { const i = a.indexOf(tableSaid("Publish anyway?").en) >= 0 ? a.indexOf("Cancel") : a.indexOf("Anuluj"); return a.slice(Math.max(0, i - 110), i); }).join(" | ") + "\n");
-      return asks[0].indexOf("installed there. 1 desk has not reported its version yet, so it may need a newer Etiuda too.") >= 0
-        && asks[1].indexOf("installed there. Desks that have not reported their version yet: 2. Some of them may need a newer Etiuda too.") >= 0
-        && asks[2].indexOf("nowsza Etiuda. Jedno stanowisko nie podało jeszcze wersji, więc także ono może potrzebować nowszej Etiudy.") >= 0
-        && asks[3].indexOf("nowsza Etiuda. Stanowiska, które nie podały jeszcze wersji: 2. Także one mogą potrzebować nowszej Etiudy.") >= 0;
+      process.stdout.write("       " + lines.map((a) => a.slice(Math.max(0, a.length - 110))).join(" | ") + "\n");
+      return lines[0].indexOf("installed there. 1 desk has not reported its version yet, so it may need a newer Etiuda too.") >= 0
+        && lines[1].indexOf("installed there. Desks that have not reported their version yet: 2. Some of them may need a newer Etiuda too.") >= 0
+        && lines[2].indexOf("nowsza Etiuda. Jedno stanowisko nie podało jeszcze wersji, więc także ono może potrzebować nowszej Etiudy.") >= 0
+        && lines[3].indexOf("nowsza Etiuda. Stanowiska, które nie podały jeszcze wersji: 2. Także one mogą potrzebować nowszej Etiudy.") >= 0;
+    };
+    /* pw1: warnings ask for nothing: no tick on the press, and the first press publishes over them. */
+    const pw1 = async (src) => {
+      const { Q, pressed } = pressOf(src, "en", ACTIVE, UP, { errors: 0, warnings: 3, rows: [] });
+      const h = Q.coverHtml();
+      await Q.ACTS["do-publish"]();
+      return /3 warnings/.test(said(h)) && !/class="cbx|data-act="warn"|role="checkbox"/.test(h) && pressed.length === 1;
+    };
+    /* pn1: the one note: typed in two languages, it is sent by language and only so; the archive's words are the publish's. */
+    const pn1 = async (src) => {
+      const { h, Q, pressed } = pressOf(src, "en", ACTIVE, UP);
+      h.node("#leadNote-en").value = " The courier hours. ";
+      h.node("#leadNote-pl").value = "Kurier o 15:00.";
+      await Q.ACTS["do-publish"]();
+      const o = pressed[0] || {};
+      return pressed.length === 1 && JSON.stringify(o.leadNotes) === JSON.stringify({ en: "The courier hours.", pl: "Kurier o 15:00." })
+        && o.notes === undefined && !("fileName" in o && o.fileName !== undefined);
+    };
+    /* pn2: with every note box empty the first press publishes, and Enter in the empty note box is that press. */
+    const pn2 = async (src) => {
+      const { Q, pressed } = pressOf(src, "en", ACTIVE, UP);
+      await Q.ACTS["do-publish"]();
+      return pressed.length === 1 && pressed[0].notes === undefined && pressed[0].leadNotes === undefined;
+    };
+    /* pf1: the first publish names the file from the title: the plan's suggestion shown as text, no box, no name sent. */
+    const pf1 = async (src) => {
+      const { Q, pressed } = pressOf(src, "en", ACTIVE, UP);
+      Q.S.plan = Object.assign({}, Q.S.plan, { fileName: "press-room.ec", fileFixed: false });
+      const h = Q.coverHtml();
+      await Q.ACTS["do-publish"]();
+      return /data-gate="file">[\s\S]*?<span class="mono">press-room\.ec<\/span>/.test(h) && !/id="fileName"|<input/.test(h)
+        && pressed.length === 1 && pressed[0].fileName === undefined;
     };
     check(await u6a(undefined), "u6a a build released after the licence's updates ended publishes at the first press, as any other does,"
-      + " and nothing is asked: no mark is stamped any more");
-    check(await u6b(undefined), "u6b CONTROL: under a licence whose updates cover the build, and no desk below the edition, the first press"
-      + " publishes and nothing is asked");
-    check(await p5c(undefined), "p5c an edition asking for a newer Etiuda than a member reports asks first, naming that member and its version"
-      + " and not the one up to date, and Cancel leaves the press with nothing published (red where it publishes unasked)");
-    check(await p5d(undefined), "p5d the members admitted that have not reported a version are counted after the warning, one and two, in"
+      + " and nothing is said: no mark is stamped any more");
+    check(await u6b(undefined), "u6b CONTROL: under a licence whose updates cover the build, and no desk below the edition, no line"
+      + " stands beside the press and the first press publishes");
+    check(await p5c(undefined), "p5c an edition asking for a newer Etiuda than a member reports is said by a line beside the press, naming"
+      + " that member and its version and not the one up to date, and the first press publishes, with no question and no second press");
+    check(await p5d(undefined), "p5d the members admitted that have not reported a version are counted in that line, one and two, in"
       + " English and in Polish, in the copywriter's words (red where the count is not said)");
-    /* u6p: each guard removed from the page's source, in memory, turns its leg red. */
+    check(await pw1(undefined), "pw1 warnings ask for nothing: the press counts them, offers no tick, and the first press publishes");
+    check(await pn1(undefined), "pn1 one note: typed in English and Polish it goes to the desks by language and, the same words led by"
+      + " their codes, to the archive's note");
+    check(await pn2(undefined), "pn2 with every note box empty the first press publishes, sending no note");
+    check(await pf1(undefined), "pf1 the first publish shows the file name from the title as text, with no box, and sends no name");
+    /* u6p: each guard removed from the page's source, or the old ask put back, in a scratch copy, turns its leg red. */
     if (PLANTS_OFF) {
-      skip("u6p the plants of p5c, p5d (plants off)");
+      skip("u6p the plants of p5c, p5d, pw1, pn1, pn2 and pf1 (plants off)");
     } else {
       const { plantsTree, treeSha, dropPlantsTree } = await import("./plants-tree.mjs");
       const before = treeSha(ROOT), copy = plantsTree(ROOT, "publish-press-u6");
@@ -547,13 +605,23 @@ async function main(argv) {
           fs.writeFileSync(at, buf);
           return red && crypto.createHash("sha256").update(fs.readFileSync(at)).digest("hex") === want;
         };
-        reds.push(await cut("u6-ask", () => "", p5c));
+        /* the second press put back where the old ask stood */
+        reds.push(await cut("u6-ask", () => "      if (prBelow().length && !S.prAsked) { S.prAsked = true; return; }", p5c));
         reds.push(await cut("p5-below", (l) => l.replace(/=> [^;]*;/, "=> [];"), p5c));
         reds.push(await cut("p5-unreported", (l) => l.replace(/= prRoster\(\)[^;]*;/, "= 0;"), p5d));
+        reds.push(await cut("p5-older-line", (l) => l.replace("prOlderHtml()", '""'), p5c));
+        /* the warnings' tick put back on the lint gate */
+        reds.push(await cut("pw-no-tick", (l) => l.replace(': ""));', ': f.warnings > 0 ? \'<span class="cbx" role="checkbox" data-act="warn"></span>\' : ""));'), pw1));
+        /* the note not sent, then an empty note refused */
+        reds.push(await cut("pn-one-note", () => '      const sent = undefined;', pn1));
+        reds.push(await cut("pn-one-note", (l) => l + " if (!sent) return;", pn2));
+        /* the typed name put back */
+        reds.push(await cut("pf-title-name", (l) => l.replace("'<span class=\"mono\">' + esc(p.fileName) + \"</span>\"", "'<input class=\"field mono\" id=\"fileName\">'"), pf1));
       } finally { dropPlantsTree(copy, ROOT); }
       reds.push(treeSha(ROOT) === before);
-      check(reds.every(Boolean), "u6p removing the ask, the desks below or the unreported count, each in a scratch copy put back"
-        + " by its sha256, turns p5c, p5c and p5d red, and this checkout is unchanged: " + JSON.stringify(reds));
+      check(reds.every(Boolean), "u6p the second press put back, the desks below, the unreported count or the line beside the press removed,"
+        + " the tick put back, the note not sent, an empty note refused and the typed name put back, each in a scratch copy put back"
+        + " by its sha256, turn p5c, p5c, p5d, p5c, pw1, pn1, pn2 and pf1 red, and this checkout is unchanged: " + JSON.stringify(reds));
     }
   } catch (e) {
     check(false, "the legs stopped after " + asserted + " checks: " + (e && e.stack || e));

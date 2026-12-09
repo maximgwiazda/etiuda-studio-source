@@ -2645,9 +2645,9 @@ async function main() {
     const countDropped = PRELOAD_TEXT.replace(COUNT_LINE, "");
     check(COUNT_LINE.test(PRELOAD_TEXT) && countDropped !== PRELOAD_TEXT && !countWired(bridgeOf(countDropped)),
       "12k CONTROL: a preload with reviewCount dropped fails 12j");
-    /* 12l THE REVIEW COUNT IS A READ THE WORKER DOES NOT QUEUE BEHIND A WRITE (src/studio-thread-body.mjs READS): it lists the inbox, lints the draft and
-       reads the drafts' file, and writes nothing; queued, a count would wait behind every save while the Overview says it is counting. */
-    const BODY_TEXT = fs.readFileSync(path.join(ROOT, "src", "studio-thread-body.mjs"), "utf8");
+    /* 12l THE REVIEW COUNT IS A READ THE WORKER DOES NOT QUEUE BEHIND A WRITE (src/studio-thread.cjs READS, which the worker's body takes): it lists the
+       inbox, lints the draft and reads the drafts' file, and writes nothing; queued, a count would wait behind every save while the Overview says it is counting. */
+    const BODY_TEXT = fs.readFileSync(path.join(ROOT, "src", "studio-thread.cjs"), "utf8");
     const READS_LIST = (/const READS = new Set\(\[([^\]]*)\]\)/.exec(BODY_TEXT) || [])[1] || "";
     check(/"reviewCounts"/.test(READS_LIST) && /"listProposals"/.test(READS_LIST),
       "12l the worker's READS set lists reviewCounts beside listProposals, so a count does not queue behind a save: " + JSON.stringify(READS_LIST.replace(/\s+/g, " ")));

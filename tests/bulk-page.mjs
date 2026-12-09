@@ -9,14 +9,15 @@ import { DRAFT_FILE } from "../src/publish.mjs";
 import { rows as csvRows, csvOf } from "../src/csv.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
+import { pageLine } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "bulk-page");
-const EXPECTED = 49;
+const EXPECTED = 56;
 const NB = String.fromCharCode(160);
 
-let asserted = 0, failed = 0;
+let asserted = 0, skipped = 0, failed = 0;
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
@@ -58,7 +59,8 @@ async function main(argv) {
   for (const k of ["findPlaces", "replacePlaces", "retireCards", "moveCards", "deleteCards", "undoBulk", "undoDelete", "exportCards",
     "sheetPlan", "sheetLand", "cardHistory", "saveCard"]) api[k] = (...a) => { calls.push(k); lastArgs[k] = a; return wire(S[k](...a)); };
   api.importPick = () => { calls.push("importPick"); return Promise.resolve({ error: null, file: SHEET }); };
-  api.csvPick = () => { calls.push("csvPick"); return Promise.resolve({ error: null, folder: path.join(SCRATCH, "out") }); };
+  let pickTo = path.join(SCRATCH, "out");
+  api.csvPick = () => { calls.push("csvPick"); return Promise.resolve({ error: null, folder: pickTo }); };
   const SHEET = path.join(SCRATCH, "sheet.csv");
 
   const home = loadPage({ api, uiLang: "en" });
@@ -102,10 +104,10 @@ async function main(argv) {
   const bar = barHtml();
   /* Since the tray (board 862, tests/vision-gamma.mjs section 4) the bar names the ticked cards, offers Replace in these, says
      the ticks are kept through searches and unticks all; Shift+click's range is its head's tooltip. */
-  check(home.node("#bulk").hidden === false && text(bar).startsWith("3 cards ticked Card A Card B Card C Move to a category Delivery Workshops Replace in these Retire Export to a spreadsheet Delete Kept through searches")
+  check(home.node("#bulk").hidden === false && text(bar).startsWith("3 cards ticked Card A Card B Card C Move to a category Delivery Workshops Replace in these Retire Export cards Delete Kept through searches")
         && /title="Shift\+click ticks a range"/.test(bar) && /data-act="bulk-untick">Untick all</.test(bar)
         && /<select class="btn sm" id="bulkMove"/.test(bar) && count(bar, "<option") === 3,
-    "bp2b with 3 ticked the bar says so, offers each category to move to, Retire, Export to a spreadsheet, Delete (not Delete card, it acts on every ticked card) and Untick all: " + text(bar));
+    "bp2b with 3 ticked the bar says so, offers each category to move to, Retire, Export cards, Delete (not Delete card, it acts on every ticked card) and Untick all: " + text(bar));
   P.S.find = { whole: true, matchCase: false, to: "", rows: null, places: 0, off: new Set(), asked: null };
   P.paintBulk();
   check(home.node("#bulk").hidden === true, "bp2c CONTROL: while find and replace is up the bar is not");
@@ -235,7 +237,7 @@ async function main(argv) {
   P.S.section = "import";
   P.paintImportAffordance();
   const imp = mainHtml();
-  check(/<h1>Spreadsheet<\/h1>/.test(imp) && /To a spreadsheet/.test(imp) && /data-act="csv-export-all">[^]*Export the cards to CSV/.test(imp)
+  check(/<h1>Spreadsheet<\/h1>/.test(imp) && /To a spreadsheet/.test(imp) && /data-act="export-cards">[^]*Export cards/.test(imp)
         && /From a spreadsheet/.test(imp) && /data-act="sheet-pick">[^]*Choose a spreadsheet/.test(imp),
     "bp6a markup: the page offers the export button and, below, a spreadsheet to choose");
   calls.length = 0;
@@ -289,7 +291,7 @@ async function main(argv) {
   [ids[0], ids[1], ids[2]].forEach(id => Q.ACTS.tick(el({ "data-id": id })));
   const pb = text(pl.node("#bulk").innerHTML);
   check(/3 zaznaczone karty Card A Card B Card C Przenieś do kategorii/.test(pb) && /Wycofaj/.test(pb)
-        && /Eksportuj do arkusza Usuń Zaznaczenie zostaje przy każdym wyszukiwaniu Odznacz wszystkie/.test(pb)
+        && /Eksportuj karty Usuń Zaznaczenie zostaje przy każdym wyszukiwaniu Odznacz wszystkie/.test(pb)
         && /title="Shift\+klik zaznacza zakres"/.test(pl.node("#bulk").innerHTML),
     "bp7a the bar in Polish, in the sheet's words: " + pb);
   Q.S.q = "18 zł";
@@ -318,9 +320,65 @@ async function main(argv) {
     "bp8a CONTROL: with nothing ticked the table's rows are the same six rows, each still a pick");
   check(P.visibleCards().length === 6 && P.S.ticks.size === 0, "bp8b and the page holds no tick it was not given");
 
+  /* ---- 9. ONE EXPORT BUTTON ------------------------------------------------------------------ */
+
+  /* The tray and the Spreadsheet page carry the same button: the ticked cards, or every card where none is ticked. It runs on the
+     page as it is, or on a copy of ui/app.js with one line replaced (the plants below). */
+  let expN = 0;
+  const gridOf = (d) => csvRows(fs.readFileSync(path.join(d, "macros.csv"), "utf8"), ",");
+  const two = [ids[0], ids[2]].sort().join();
+  async function exportRun(source) {
+    const h = loadPage({ api, uiLang: "en", source }), Pg = h.page, f = {};
+    Object.assign(Pg.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en" });
+    Pg.paint();
+    Pg.ACTS.tick(el({ "data-id": ids[0] })); Pg.ACTS.tick(el({ "data-id": ids[2] }));
+    const bar = h.node("#bulk").innerHTML;
+    f.tray = count(bar, 'data-act="export-cards"') === 1 && !/bulk-export|csv-export-all/.test(bar) && /Export cards/.test(text(bar));
+    pickTo = path.join(SCRATCH, "exp-" + (++expN)); delete lastArgs.exportCards;
+    await Pg.ACTS["export-cards"]();
+    const got = lastArgs.exportCards && lastArgs.exportCards[1];
+    f.ticked = Array.isArray(got) && got.slice().sort().join() === two && fs.existsSync(path.join(pickTo, "macros.csv"))
+      && gridOf(pickTo).slice(1).map(r => r[0]).sort().join() === two && Pg.S.bulkSent === pickTo;
+    /* the ticks outlive the tray: leaving the cards table does not clear them */
+    Pg.S.bulkSent = ""; Pg.S.section = "import"; Pg.paintImportAffordance();
+    pickTo = path.join(SCRATCH, "exp-" + (++expN)); delete lastArgs.exportCards;
+    await Pg.ACTS["export-cards"]();
+    f.left = Pg.S.ticks.size === 2 && !!lastArgs.exportCards && lastArgs.exportCards[1] === null && Pg.S.sent === pickTo && gridOf(pickTo).length === 7;
+    Pg.S.ticks = new Set(); Pg.S.sent = "";
+    const page = h.node("#main").innerHTML;
+    f.page = count(page, 'data-act="export-cards"') === 1 && !/bulk-export|csv-export-all/.test(page);
+    pickTo = path.join(SCRATCH, "exp-" + (++expN)); delete lastArgs.exportCards;
+    await Pg.ACTS["export-cards"]();
+    f.all = !!lastArgs.exportCards && lastArgs.exportCards[1] === null && Pg.S.sent === pickTo && fs.existsSync(path.join(pickTo, "macros.csv"));
+    f.same = false;
+    if (f.all) {
+      const whole = path.join(SCRATCH, "exp-whole-" + expN);
+      await S.exportCards(dir, null, whole);
+      f.same = Buffer.compare(fs.readFileSync(path.join(pickTo, "macros.csv")), fs.readFileSync(path.join(whole, "macros.csv"))) === 0
+        && gridOf(pickTo).length === 7;
+    }
+    f.gone = typeof Pg.ACTS["bulk-export"] === "undefined" && typeof Pg.ACTS["csv-export-all"] === "undefined";
+    return f;
+  }
+  const ex0 = await exportRun();
+  check(ex0.tray && ex0.page && ex0.gone, "bp9a the tray and the Spreadsheet page each carry one export button, the same act, and neither old act is left: " + JSON.stringify(ex0));
+  check(ex0.ticked, "bp9b with cards ticked the button exports those cards alone, and the tray carries where they went: " + JSON.stringify(ex0));
+  check(ex0.all && ex0.same, "bp9c with none ticked it exports every card, as the same file as the whole export, and the page carries where it went: " + JSON.stringify(ex0));
+  check(ex0.left, "bp9f ticks left from the tray, then the Spreadsheet page: its Export sends every card, not the ticked ones: " + JSON.stringify(ex0));
+  for (const [what, line, leg] of [
+    ["bp9d plant:export-ids as every card whatever is ticked turns bp9b red", "      const ids = null;", "ticked"],
+    ["bp9e plant:export-ids as the ticked cards only turns bp9c red", "      const ids = Array.from(S.ticks);", "all"],
+    ["bp9g plant:export-ids as the ticks on any page turns bp9f red", "      const ids = S.ticks.size ? Array.from(S.ticks) : null;", "left"],
+  ]) {
+    if (process.env.ETIUDA_PLANTS === "off") { skipped++; process.stdout.write("  SKIP  " + what + " (ETIUDA_PLANTS=off)\n"); continue; }
+    const src = pageLine(ROOT, "export-ids", line + " /* plant:export-ids */");
+    const r = src ? await exportRun(src) : null;
+    check(!!r && r[leg] === false, what + ": " + JSON.stringify(r));
+  }
+
   process.stdout.write("\nbulk-page  " + asserted + " assertion(s), " + failed + " failure(s)\n");
-  if (asserted !== EXPECTED) {
-    process.stderr.write("bulk-page  expected " + EXPECTED + " assertions, ran " + asserted + "\n");
+  if (asserted + skipped !== EXPECTED) {
+    process.stderr.write("bulk-page  expected " + EXPECTED + " assertions, ran " + (asserted + skipped) + "\n");
     failed++;
   }
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "bulk-page");

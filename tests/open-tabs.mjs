@@ -681,12 +681,9 @@ async function main(argv) {
   reqs[D.dir] = asks("rR", "asks");
   await teamTab(1);
 
-  /* h: a team cover asked on D while E's tab, pressed first, is still opening; E then lands under the cover. Whatever the
-     cover was (Seal, Plain), it must not be answered for E: its solid button, pressed as it then reads, sends nothing. Admit
-     has no cover since the key is kept by the operating system: its press is for D, the team it was made on, and says
-     nothing on E. */
+  /* h: a desk's export pressed on D while E's tab, pressed first, is still opening; E then lands. The press writes at once for D,
+     the team it was made on, with no cover, and nothing is written for E. */
   const coverCases = [];
-  /* MOVED 2026-11-26: the cover is a desk's export's (the Publishing switch's cover, Seal and Plain, has gone with the switch). */
   for (const want of ["sealed"]) {
     reqs[D.dir] = asks("rR", "asks"); plainOf[D.dir] = want === "sealed";
     await eight.press("to-project", D.dir); await toTeam();
@@ -695,22 +692,20 @@ async function main(argv) {
     const slowOpen = hold(), realOpen = gapi.open;
     gapi.open = async (d) => { if (d === E.dir) await slowOpen.shut; return realOpen(d); };
     const going = G.ACTS["to-project"](el({ "data-dir": E.dir })); await sleep(30);
-    G.ACTS["team-exports"](el({ "data-v": want }));
+    await G.ACTS["team-exports"](el({ "data-v": want }));
     const asked = G.S.cover;
     slowOpen.open(); await going; await sleep(60);
     gapi.open = realOpen;
-    const act = G.S.cover ? (/class="btn solid" data-act="([^"]+)"/.exec(eight.home.node("#dlg").innerHTML) || [])[1] : null;
-    if (act && G.ACTS[act]) await G.ACTS[act]();
     await sleep(40);
-    coverCases.push({ want, asked, on: onG(), coverLeft: G.S.cover, pressed: act || null, sent });
+    coverCases.push({ want, asked, on: onG(), coverLeft: G.S.cover, sent, err: G.S.err || null });
     G.S.cover = null;
   }
   plainOf[D.dir] = false;
-  /* P2: ot8h also held "an Admit, which has no cover, is for the team it was pressed on"; no Admit is pressed now. */
   const seals = coverCases;
-  check(seals.length === 1 && seals.every((c) => c.asked === "team" && c.on === "Epsilon project" && !c.coverLeft && !c.pressed && !c.sent.length) && !G.S.dkNote,
-    "ot8h a team cover asked for one team is closed when another catalog lands under it, and nothing is sealed or unsealed"
-    + " for the newcomer: " + JSON.stringify(coverCases));
+  check(seals.length === 1 && seals.every((c) => !c.asked && c.on === "Epsilon project" && !c.coverLeft && !c.err
+      && c.sent.length === 1 && c.sent[0] === "teamExports Delta project true") && !G.S.dkNote,
+    "ot8h a desk's export pressed on one team writes for that team at once, with no cover, and nothing is written for another"
+    + " catalog that lands after it: " + JSON.stringify(coverCases));
 
   /* RETIRED, P2: ot8i, "on the team on screen an opening, the refresh and a refusal each land" (no opening and no refresh now). */
   reqs[D.dir] = asks("rI", "asks");
@@ -719,19 +714,17 @@ async function main(argv) {
   /* RETIRED (no press reaches Refuse, so the page has no desk-refuse act): ot8j, "a refusal answered after the strip moved on puts nothing on
      the team on screen". */
 
-  /* k: a desk's export switch refused after its cover was closed and the strip moved on (was: the Sealed switch, gone 2026-11-26) */
+  /* k: a desk's export switch refused after the strip moved on */
   await teamTab(0);
   const sealGate = hold();
   gapi.teamExports = async () => { await sealGate.shut; return { error: "the share refused the team file", said: null, disk: true }; };
-  G.ACTS["team-exports"](el({ "data-v": "sealed" }));
+  const sealing = G.ACTS["team-exports"](el({ "data-v": "sealed" })); await sleep(30);
   const sealCover = G.S.cover;
-  const sealing = G.ACTS["do-team-exports"](); await sleep(30);
-  G.ACTS["cover-close"]();
   await teamTab(1);
   sealGate.open(); await sealing; await sleep(60);
   const lateSeal = Object.assign(deskSeen(), { err: G.S.err || null, cover: G.S.cover });
-  check(sealCover === "team" && eOwn(lateSeal) && !lateSeal.err && !lateSeal.cover,
-    "ot8k a Seal refused after its cover was closed and the strip moved on says nothing on the team on screen: "
+  check(sealCover === null && eOwn(lateSeal) && !lateSeal.err && !lateSeal.cover,
+    "ot8k a Seal refused after the strip moved on says nothing on the team on screen: "
     + JSON.stringify(lateSeal));
 
   /* l: a roster's late answer after the lead LEFT home Team. The Team screen is no tab of a catalog, so what ot8b to ot8k hold

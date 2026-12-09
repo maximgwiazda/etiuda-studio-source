@@ -410,6 +410,10 @@ function listProjects(root, o) {
     try { found = projectAt(dir); }
     catch (e) { unreadable = e && e.said ? String(e.said.vars.FILE) : path.join(dir, PROJECT_FILE); }
     if (!found && !unreadable) continue;
+    /* ONLY THE SIGNED-IN ACCOUNT'S CATALOGS ARE LISTED (`o.account`, shell/main.js catalogMark): one in the catalogs folder marked to
+       another account is passed over and stays as it is; one marked to none is listed. */
+    if (found && !placed && o && typeof o.account === "string" && typeof found.project.account === "string" && found.project.account
+      && found.project.account !== o.account) continue; /* plant:ct-list-theirs */
     const at = process.platform === "win32" ? path.resolve(dir).toLowerCase() : path.resolve(dir);
     if (placed && (seen.has(at) || (found && found.project.id && seen.has("id:" + found.project.id)))) continue;
     seen.add(at);
@@ -584,6 +588,8 @@ async function openProject(dir, o) {
      without writing, so that it writes nothing into a folder it holds no hold on (shell/main.js, the hold). */
   if (!(o && o.noStamp)) {
     project.opened = new Date().toISOString();
+    /* A catalog marked to no account takes the mark of the account that opens it first (`o.account`, shell/main.js catalogMark). */
+    if (o && typeof o.account === "string" && o.account && !project.account) project.account = o.account;
     writeProject(home, project);
   }
   const awaits = await awaitingFor(draft);
@@ -4000,15 +4006,15 @@ async function upgradeLand(root, file, name, o) {
      format 1 catalog has been published before, its `version` label became the edition and its
      revision is whatever the converter carried, so the next publish from here is the next
      revision of the same catalog rather than its first. */
-  /* Desks may already read this catalog under the file it came from, so its first publish suggests that. A desk's catalog
-     landed by an answer came from no file a desk reads, so its caller names it (`o`, landCatalog). */
+  /* A catalog brought in from a file is named from its title on its first publish, so the file it came from is not recorded.
+     A caller landing a numbered copy names the un-numbered name its file takes (`o`, landCatalog). */
   const shown = o && typeof o.displayName === "string" ? { displayName: o.displayName } : {};
   /* A member's desk file made into a catalog: who it came from, kept with the project until it joins a team (chooseTeam). */
   const from = (o && o.adoptedFrom) || u.adoptedFrom;
   const came = from && from.desk && from.original ? { adoptedFrom: { desk: String(from.desk), original: String(from.original) } } : {};
   writeProject(dir, Object.assign({ id: u.v2.id, rev: +u.v2.rev || 0,
     edition: u.v2.date || "", draft: DRAFT_FILE, folder: null,
-    fileNameFrom: o && typeof o.fileNameFrom === "string" ? o.fileNameFrom : path.basename(u.at) }, shown, came));
+    fileNameFrom: o && typeof o.fileNameFrom === "string" ? o.fileNameFrom : undefined }, shown, came)); /* plant:fn-title-first */
   return Object.assign(await openProject(dir), { upgrade: facts });
 }
 

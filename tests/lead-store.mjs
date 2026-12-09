@@ -35,7 +35,10 @@
  *        its signing key and its team, and the store holding everything A carries (heldAll)
  *   le2  computer B, the same account signed in on a fresh profile with a key made at activation, has after its look A's signing key
  *        in place of its own (copied aside), the team and its key, and its sign-in renewed under that key; nothing typed or chosen
- *   le3  B publishes an edition to that team and a desk on the team, holding the team key, takes it
+ *   lc1  B, its catalogs folder empty, has after its look A's catalog: project.json, the draft as A last saved it and A's latest
+ *        edition, byte for byte; nothing typed, chosen or imported
+ *   lc2  a card added on A reaches B's draft
+ *   le3  B publishes an edition to that team from the catalog it received, and a desk on the team, holding the team key, takes it
  *   le4  A's look then holds the notice: B's computer name and when it opened the key
  *   le5  (moved: "a fresh key made on A (Set this key aside) goes to the store a generation on; B's next look takes it in the old one's
  *        place"; Set this key aside has no screen now) Forget my other computers on A: a fresh key, A's sign-in renewed under it, A's
@@ -46,11 +49,27 @@
  *   le12 (moved, one Sign out: was "a shared computer (machine policy SharedComputer): with a change not yet on the account and the
  *        account reached, Sign out and clear signs nobody out and says how many; Sign out once they arrive waits, and signs out by itself
  *        once the change arrives") a computer with no policy, a change not yet on the account and the account reached: Sign out signs
- *        nobody out at once, waits, and signs out by itself once the change arrives, marking the computer for clearing
- *   le13 (moved: was "... and the door says it was cleared") that computer started again holds nothing of the person, its catalogs'
- *        folder untouched, the door its ordinary one; a sign-in there gets the key and the team back from the account
+ *        nobody out at once, waits, and signs out by itself once the change arrives, marking the computer for clearing its keys and teams
+ *   lc6  A and B each change the catalog before they meet (B off line): the later write stands in place on both, and the version that
+ *        gave way is kept on both as a catalog of its own, named for the computer that wrote it
+ *   lc3  only the latest edition travels: a fresh Studio B2 holds the catalog with B's later edition alone, while A holds both
+ *   lc7  a catalog missing from B2's folder without Remove (moved away by hand) is no removal: B2's place still names it, and A keeps it
+ *   lc14 a removal from another computer takes a catalog only where Remove would: none whose team folder sits inside it, at any depth
+ *   lt7  a team's file counts as a team's folder inside the catalog, deeper than the walk reads too
+ *   lt8  while a review's decision or a publish runs on a catalog, the merge neither lands into it nor removes it, and does both after
+ *   lt9  the worker thread names a catalog busy while a verb that may write it runs, and not for a verb that only reads
+ *   le13 (moved: was "... and the door says it was cleared", then "... its catalogs included"): signed out and in again on the same
+ *        computer, every file of every catalog is exactly as it was, byte for byte over the whole catalogs folder, while the person's keys
+ *        and teams were cleared, the door is its ordinary one, and the sign-in gets the key and the team back
+ *   lc16 Sign out writes nothing to a synced catalogs folder (RootHold needed), not even a change waiting at the account, and the next
+ *        start clears nothing there
  *   le14 (moved: was "a non-persistent desktop (NonPersistent) offline ...: Sign out, which clears there, signs nobody out") off line with
  *        a change not on the account: Sign out signs nobody out and does not wait; Sign out and lose them signs out and clears
+ *   lc5  (moved: was "... and those it holds are gone") signed out off line: started again, every file of every catalog as it was
+ *   lc8  another account on the same Windows login: the first account's catalogs are not listed, do not open, stay as they were and never
+ *        reach the second account's store; one the second account makes and opens travels as theirs
+ *   lc15 a catalog marked to no account is listed, and its first open marks it to the account that opens it
+ *   lc9  Remove of a second folder of one id sends no removal; Remove of another account's catalog is refused; Remove of the catalog does
  *   le15 the person's store off by machine policy (Managed, PersonalStore off), or refused by the account's organisation: Sign out signs
  *        out at once and keeps the key and the team here, nothing marked for clearing
  *   le16 missing signing key here on Sign out keeps teams and signs out silently without marking for clearing
@@ -81,8 +100,12 @@
  *        store-studio-signed (ls1), store-studio-seat (ls2), store-studio-owner (ls3), store-studio-cert (ls1), ls-held-sent (le1),
  *        ls-unadopted (lp6), ls-folder-opened (lp7), ls-policy-off (lp8), ls-forgot-ids (lp9), ls-forgot-joined (lp9),
  *        ls-others-newest (lp9), fg-fresh (le5), fg-handover (le5), fg-mark (le10), clear-keys (le13),
- *        clear-names (le13), so-owed-stays (le12), so-wait-held (le12), so-offline-asks (le14), so-keeps (le15), so-store-keeps (le15);
- *        retired with one Sign out: mp-nonpersistent (lp10), so-shared-clears (le14)
+ *        clear-names (le13), so-owed-stays (le12), so-wait-held (le12), so-offline-asks (le14), so-keeps (le15), so-store-keeps (le15),
+ *        ct-land (lc1), ct-stamp (lc2), ct-keep-both (lc6), ct-latest (lc3), ct-held (le12), ct-owed (le12), ct-missing-held (lc7),
+ *        so-policy-keeps (le15), ct-team-deep (lt7), ct-team-file (lt7), ct-busy (lt8), st-thread-busy (lt9), ct-trash-team (lc14),
+ *        so-writes-none (lc16), ct-theirs-refused (lc8), ct-list-theirs (lc8), ct-mark-open (lc15);
+ *        retired with one Sign out: mp-nonpersistent (lp10), so-shared-clears (le14); retired with the catalogs' clear: ct-clear,
+ *        ct-clear-held, ct-clear-stamp, ct-history, ct-mark-own, so-history-asks, so-history-cancel, so-wait-history
  *
  * Throwaway keys and invented names and addresses only; no window, no network, no registry. Lab folders are made under scratch/ and left
  * there. LEAD_STORE_ONLY=<check id> runs that check's section up to it and no plants (the plants' child).
@@ -100,7 +123,7 @@ const SELF = fileURLToPath(import.meta.url);
 const nodeRequire = createRequire(import.meta.url);
 const NL = "\n";
 const ONLY = process.env.LEAD_STORE_ONLY || "";
-const EXPECTED = 59; /* 54 on Forget my other computers retired, plus ls4, le19 and the plants store-studio-ended, store-studio-ended-client and ls-grant-company */
+const EXPECTED = 106; /* 59, plus the catalogs' eleven checks (lc1 to lc16 but lc4 and lc10 to lc13), the travel's own nine (lt1 to lt9) and their twenty-seven plants */
 const HOUR = 3600000, DAY = 24 * HOUR;
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; read by its syntax, as tests/invite-e2e.mjs reads it. */
@@ -143,6 +166,8 @@ const { licensedOpts } = await import("./licensed.mjs");
 const { copyPlants } = await import("./plant-copy.mjs");
 const { olderFolderTeam } = await import("./older-folder-team.mjs");
 const LS = nodeRequire("../src/lead-store.cjs");
+const Travel = nodeRequire("../src/catalog-travel.cjs");
+const RootHold = nodeRequire("../src/root-hold.cjs");
 const PIN = path.join(ROOT, "engine", "pinned");
 const ST = nodeRequire(path.join(PIN, "shell", "sync", "store.cjs"));
 
@@ -268,7 +293,8 @@ function labSecret(keyFile) {
   if (!r || r.kept !== OS_WRAP) throw new Error("the lab's key is kept by the vault");
   return String(SHELL_VAULT.decryptString(Buffer.from(String(r.doc.private), "base64")));
 }
-const THREAD_VERBS = new Set(["storeCopy", "storeOpen", "handoverTeam", "watchAdmit", "inviteTarget", "teamFacts", "teamKeyBack"]);
+/* The Library's list and a catalog's open run for real too, so the legs see what an account lists and what its first open writes. */
+const THREAD_VERBS = new Set(["storeCopy", "storeOpen", "handoverTeam", "watchAdmit", "inviteTarget", "teamFacts", "teamKeyBack", "listProjects", "openProject"]);
 const thread = async (verb, ...a) => (THREAD_VERBS.has(verb) ? Studio[verb](...a) : {});
 
 async function loadShell(ud, svc, relayT, env0, policyText, opts) {
@@ -304,7 +330,8 @@ async function loadShell(ud, svc, relayT, env0, policyText, opts) {
     screen: { getAllDisplays: () => [display], getPrimaryDisplay: () => display, on() {}, removeListener() {} },
     session: { defaultSession: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, setDevicePermissionHandler() {},
       setSpellCheckerLanguages() {}, setSpellCheckerDictionaryDownloadURL() {}, setSpellCheckerEnabled() {} } },
-    shell: { openPath: () => Promise.resolve(""), trashItem: () => Promise.resolve() },
+    /* The recycle bin stood in by a folder of the lab, so a removal leaves the catalogs folder as it would. */
+    shell: { openPath: () => Promise.resolve(""), trashItem: (p) => { fs.renameSync(p, path.join(LAB, "bin-" + hex(6))); return Promise.resolve(); } },
     ipcMain: { handle: (ch, fn) => { got.handlers[ch] = fn; }, on() {} },
     net: { fetch: async (url, init) => {
       const u = String(url), method = String(init && init.method), body = init && init.body ? Buffer.from(init.body) : Buffer.alloc(0);
@@ -363,12 +390,15 @@ async function loadShell(ud, svc, relayT, env0, policyText, opts) {
 
 /* ---- the computers ---------------------------------------------------------------------------------------------------------- */
 const RING = { format: 1, kind: "etiuda-ring", keys: [] };
+/* The hash standing for the account `sub`, as the shell's sign-in keeps it (src/licence-client.mjs accountOf): one per account. */
+const labPerson = (sub) => crypto.createHash("sha256").update("lab-issuer" + NL + String(sub)).digest("hex").slice(0, 32);
 /* Signed in as the shell's own sign-in leaves a Studio, with the refresh token the provider stand-in answers for `sub`. */
 async function signedIn(svc, ud, keyAt, sub) {
   const open = unlockKey(readKeyFile(keyAt), labSecret(keyAt)), seed = crypto.randomBytes(32).toString("hex");
   const signed = await Client.signIn(svc.ask, open, "microsoft", idToken(sub, await RQ.signinNonce(open.public, seed)), Date.now(), seed);
   fs.writeFileSync(path.join(ud, "licence-service.json"), JSON.stringify(Object.assign({ by: "signin", lead: open.public, provider: "microsoft",
-    checked: Date.now(), tried: Date.now(), refreshSealed: Buffer.from(SHELL_VAULT.encryptString("refresh-" + sub)).toString("base64") }, Client.keepWho({}, signed))));
+    checked: Date.now(), tried: Date.now(), refreshSealed: Buffer.from(SHELL_VAULT.encryptString("refresh-" + sub)).toString("base64") }, Client.keepWho({}, signed),
+    { signinPerson: labPerson(sub) })));
   return signed;
 }
 /* Computer A: a team leader's Studio leading one relay team, a desk of the team on its roster holding its wrap, one edition published. */
@@ -388,6 +418,10 @@ async function computerA(world, svc, lab) {
   await Studio.addCard(dir, shelf, "Warm opening", "Good morning, and welcome to Quillmoor.");
   Studio.setPublishFolder(dir, mirror);
   await olderFolderTeam(dir, { relay: true, key: keyAt, passphrase: pass, teamId, teamKeys: K.teamKeysOf(teamsFile, vault) });
+  /* The catalog names its relay team, as one started on the relay does, so each computer it travels to publishes into its own mirror
+     (src/team-store.mjs folderHere) whatever folder the shared project.json last recorded. */
+  const pj = JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8"));
+  fs.writeFileSync(path.join(dir, "project.json"), JSON.stringify(Object.assign(pj, { relay: { rt, url: Relay.RELAY_URL, lead: lead.public } }), null, 1) + NL);
   const desk = Object.assign(keyPair(true), { box: boxPair() });
   let team = withDesk((await heldTeam(mirror, { key: keyAt })).team, { id: desk.keyId, key: desk.pub, box: desk.box.pub });
   team.roster.find((e) => e.desk.id === desk.keyId).wrap = Engine.hpkeRules().wrapTeamKey(teamKey, desk.box.pub, teamId, 1, desk.keyId);
@@ -395,6 +429,8 @@ async function computerA(world, svc, lab) {
   K.chooseSealed(teamsFile, teamId, true, mirror, written);
   await Studio.publishProject(dir, { notes: "Edition one.", leadKey: keyAt, teamKeys: K.teamKeysOf(teamsFile, vault), key: keyAt, passphrase: pass, ...(await licensedOpts()) });
   const signed = await signedIn(svc, ud, keyAt, "quill-lead");
+  /* The catalogs folder the shell lists, named in its store as a folder the person chose (the lab's environment is gone once it loads). */
+  fs.writeFileSync(path.join(ud, "studio.json"), JSON.stringify({ root: path.join(lab, "a-projects") }));
   const shell = await loadShell(ud, svc, world.transport("a"), { STUDIO_PROJECTS: path.join(lab, "a-projects"), STUDIO_SIGNING_KEY: keyAt,
     STUDIO_RELAY_ROOT: GRANT_ROOT_PUB, STUDIO_VENDOR_KEY: GRANT_ROOT_PUB, COMPUTERNAME: "LAPTOP-QUILL" });
   return { ud, keyAt, lead, teamsFile, vault, rt, teamId, teamKey, mirror, dir, desk, signed, shell };
@@ -407,7 +443,7 @@ async function computerOf(world, svc, lab, name, sub, o) {
   fs.writeFileSync(keyAt, JSON.stringify(lead, null, 1) + NL);
   let store0 = {};
   try { store0 = JSON.parse(fs.readFileSync(path.join(ud, "studio.json"), "utf8")); } catch { store0 = {}; }
-  fs.writeFileSync(path.join(ud, "studio.json"), JSON.stringify(Object.assign({}, store0, { keyMade: { pub: lead.public, relay: [] } })));
+  fs.writeFileSync(path.join(ud, "studio.json"), JSON.stringify(Object.assign({}, store0, { keyMade: { pub: lead.public, relay: [] }, root: path.join(lab, name + "-projects") })));
   const signed = await signedIn(svc, ud, keyAt, sub);
   /* `o.leads` puts a relay team of this key's in its teams file, as a Studio that leads one holds it. */
   if (o && o.leads) { const id = "t-" + hex(8); K.keepTeamKey(K.teamsFile(ud), shellVault(), id, 1, crypto.randomBytes(32)); K.keepRelay(K.teamsFile(ud), id, Relay.relayId(), Relay.RELAY_URL); }
@@ -427,7 +463,48 @@ function personLeft(ud) {
   return names.filter((n) => /^signing-key.*\.json$/.test(n) || ["teams.json", "relay", "relay-grant.json", "member-key.json", LS.STATE_NAME, LS.OWN_NAME, LS.MIRROR_DIR,
     "desk-seats.json", "team-people.json"].indexOf(n) >= 0);
 }
+/* Every file under a catalogs folder by its path and the sha256 of its bytes; the root hold's file, which its own beat rewrites, is no catalog's. */
+function filesOf(root) {
+  const out = {};
+  const walk = (d, rel) => {
+    let list = [];
+    try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of list) {
+      const r = rel ? rel + "/" + e.name : e.name;
+      if (!rel && e.name === RootHold.HOLD_FILE) continue;
+      if (e.isDirectory()) walk(path.join(d, e.name), r);
+      else out[r] = crypto.createHash("sha256").update(fs.readFileSync(path.join(d, e.name))).digest("hex");
+    }
+  };
+  walk(root, "");
+  return Object.fromEntries(Object.keys(out).sort().map((k) => [k, out[k]]));
+}
+const filesSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const filesDiffer = (a, b) => Object.keys(Object.assign({}, a, b)).filter((k) => a[k] !== b[k]).slice(0, 8);
 const svcState = (c) => { try { return JSON.parse(fs.readFileSync(path.join(c.ud, "licence-service.json"), "utf8")); } catch { return {}; } };
+/* THE CATALOGS (src/catalog-travel.cjs): each catalog folder under `root` by its id, read as a person's Studio lists it. */
+function catalogsIn(root) {
+  const out = {};
+  let names = [];
+  try { names = fs.readdirSync(root).sort(); } catch { names = []; }
+  for (const n of names) { try { const id = JSON.parse(fs.readFileSync(path.join(root, n, "project.json"), "utf8")).id; if (id && !out[id]) out[id] = path.join(root, n); } catch { /* not a catalog */ } }
+  return out;
+}
+const projectOf = (dir) => { try { const p = JSON.parse(fs.readFileSync(path.join(dir, "project.json"), "utf8")); delete p.opened; return p; } catch { return null; } };
+const draftOf = (dir) => { try { return fs.readFileSync(path.join(dir, "draft.json"), "utf8"); } catch { return null; } };
+/* A catalog's editions, oldest first by the engine's own order, and one edition's files {name: text}. */
+function editionsOf(dir) {
+  const older = Engine.editionRules().catalogEditionOlder;
+  let eds = [];
+  try { eds = fs.readdirSync(path.join(dir, "archive"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { eds = []; }
+  return eds.sort((x, y) => (older(x, y) ? -1 : older(y, x) ? 1 : 0));
+}
+function editionFiles(dir, ed) {
+  const out = {};
+  try { for (const n of fs.readdirSync(path.join(dir, "archive", ed)).sort()) out[n] = fs.readFileSync(path.join(dir, "archive", ed, n), "utf8"); } catch { /* none */ }
+  return out;
+}
+const shelfOf = (dir) => { try { return (JSON.parse(draftOf(dir)).tags || []).find((t) => t.kind === "shelf").id; } catch { return ""; } };
 const keyPub = (c) => { try { return readKeyFile(c.keyAt).public; } catch { return ""; } };
 /* A look, then the store's tending until `done` holds (each round a look and a wait for the channel). */
 async function lookUntil(c, done, rounds) {
@@ -483,6 +560,175 @@ function pure() {
       "lp9 the other computers are listed newest first, a Studio by its name, a desk as a desk: " + short({ listed }));
     /* lp10 retired with one Sign out: Studio reads no NonPersistent now (the shared-computer policy is the desk's). */
   });
+}
+/* ---- THE CATALOGS' TRAVEL ON ITS OWN (src/catalog-travel.cjs), two computers of one person over a store held in memory -------------- */
+async function travelChecks() {
+  const SY = nodeRequire(path.join(PIN, "shell", "sync", "sync.cjs"));
+  const { writeWhole } = nodeRequire("../src/whole-write.cjs");
+  const base = path.join(LAB, "lt-" + hex(3));
+  const ids = { A: "k-" + "a".repeat(16), B: "k-" + "b".repeat(16) }, keys = { rt: "lt-store", devices: [{ id: ids.A }, { id: ids.B }] };
+  const store = new Map();
+  const io = { read: (r) => (store.has(r) ? Buffer.from(store.get(r), "utf8") : null), write: (r, t) => store.set(r, String(t)), list: () => [...store.keys()], remove: (r) => store.delete(r) };
+  const sentOf = (r) => (store.has(r) ? { sha: crypto.createHash("sha256").update(Buffer.from(store.get(r), "utf8")).digest("hex") } : null);
+  let clock = 1700000000000;
+  const computer = (name, o) => {
+    const root = path.join(base, name + "-projects"), bin = path.join(base, name + "-bin");
+    fs.mkdirSync(root, { recursive: true }); fs.mkdirSync(bin, { recursive: true });
+    let st = null;
+    const c = { name, root, bin, placed: [], busy: [], write: (at, text, was) => writeWhole(at, text, Buffer.isBuffer(was) ? { was } : undefined) };
+    c.t = Travel.createCatalogTravel({ SY: Object.assign({}, SY, o && o.SY), me: () => ids[name[0]], host: () => name, hostOf: (id) => (id === ids.A ? "LAPTOP-A" : id === ids.B ? "LAPTOP-B" : ""),
+      roots: () => ({ root, placed: c.placed }), older: (a, b) => a < b, stem: (n) => n, sampleId: (o && o.sampleId) || "",
+      write: (at, text, was) => c.write(at, text, was),
+      trash: async (dir) => { fs.renameSync(dir, path.join(bin, path.basename(dir) + "-" + hex(3))); return true; },
+      mayLand: () => true, account: () => Travel.accountMark("lt-person"), busy: (dir) => c.busy.some((d) => path.resolve(d) === path.resolve(dir)), now: () => (clock += 1000), load: () => st, save: (x) => { st = x; }, seen: () => [], see: () => {} });
+    return c;
+  };
+  const cat = (root, folder, id, extra) => {
+    const d = path.join(root, folder);
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, "project.json"), JSON.stringify(Object.assign({ id, displayName: folder, draft: "draft.json" }, extra || {}), null, 1) + NL);
+    fs.writeFileSync(path.join(d, "draft.json"), JSON.stringify({ id, cards: [folder] }, null, 1) + NL);
+    return d;
+  };
+  const names = (root) => { try { return fs.readdirSync(root).sort(); } catch { return []; } };
+  const both = async (A, B, n) => { for (let i = 0; i < (n || 1); i++) { await A.t.tend(io, keys, true); await B.t.tend(io, keys, true); } };
+  const idsIn = (root) => names(root).map((n) => { try { return JSON.parse(fs.readFileSync(path.join(root, n, "project.json"), "utf8")).id; } catch { return ""; } });
+
+  /* lt1: Remove of a second folder holding one id is no removal, and a removal asked for a catalog the folder still holds is dropped,
+     so the catalog going missing later (moved by hand) never sends it to the other computer's recycle bin. */
+  {
+    store.clear();
+    const A = computer("A1"), B = computer("B1"), X = "lt-cat-x01";
+    const x1 = cat(A.root, "X1", X);
+    await both(A, B);
+    const dup = path.join(A.root, "X1 copy");
+    fs.cpSync(x1, dup, { recursive: true });
+    const counted = { orig: A.t.counted(x1), dup: A.t.counted(dup) };
+    fs.renameSync(dup, path.join(A.bin, "X1 copy"));
+    A.t.removed(X);
+    await both(A, B);
+    fs.renameSync(x1, path.join(base, "A1-moved-away"));
+    await both(A, B, 2);
+    check(idsIn(B.root).indexOf(X) >= 0 && !names(B.bin).length && counted.orig === X && counted.dup === "",
+      "lt1 a second folder of one id removed with Remove, then the catalog itself gone missing without Remove: the other computer keeps it, "
+      + "and only the folder the catalog travels as counts as its removal: " + short({ b: names(B.root), bin: names(B.bin), counted }));
+  }
+  /* lt2: a landing meets a save made after the merge read the catalog: the save stands, and the landing is made again later. */
+  {
+    store.clear();
+    const A = computer("A2"), B = computer("B2"), Y = "lt-cat-y01";
+    const y = cat(A.root, "Y", Y);
+    await both(A, B);
+    const yB = path.join(B.root, names(B.root)[0] || "-");
+    fs.writeFileSync(path.join(y, "draft.json"), JSON.stringify({ id: Y, cards: ["Y", "from A"] }, null, 1) + NL);
+    await A.t.tend(io, keys, true);
+    const save = JSON.stringify({ id: Y, cards: ["Y", "saved on B"] }, null, 1) + NL;
+    let raced = false;
+    B.write = (at, text, was) => {
+      if (!raced && path.basename(at) === "draft.json" && path.dirname(at) === yB) { raced = true; fs.writeFileSync(at, save); }
+      return writeWhole(at, text, Buffer.isBuffer(was) ? { was } : undefined);
+    };
+    await B.t.tend(io, keys, true);
+    const kept = fs.readFileSync(path.join(yB, "draft.json"), "utf8") === save;
+    B.write = (at, text, was) => writeWhole(at, text, Buffer.isBuffer(was) ? { was } : undefined);
+    await both(A, B, 3);
+    const drafts = names(B.root).map((n) => { try { return fs.readFileSync(path.join(B.root, n, "draft.json"), "utf8"); } catch { return ""; } });
+    check(raced && kept && drafts.some((d) => d.indexOf("saved on B") >= 0) && drafts.some((d) => d.indexOf("from A") >= 0) && names(B.root).length === 2
+      && JSON.stringify(names(B.root)) === JSON.stringify(names(A.root)),
+      "lt2 a landing that meets a save made since the merge read the catalog leaves the save, and both versions stand after the next merges: "
+      + short({ raced, kept, a: names(A.root), b: names(B.root) }));
+  }
+  /* lt3: the sample catalog untouched, which no computer holds an entry for, is neither owed nor held, so a sign-out never waits on it. */
+  {
+    store.clear();
+    const S = "lt-sample-1", A = computer("A3", { sampleId: S }), B = computer("B3", { sampleId: S });
+    cat(A.root, "Mine", "lt-cat-m01");
+    cat(B.root, "Sample", S);
+    await both(A, B, 3);
+    const h = B.t.holding(io, keys, sentOf);
+    check(h.owed === 0 && !h.held.some((x) => x.id === S),
+      "lt3 the sample catalog untouched is neither owed nor held, so a sign-out never waits on it and never clears it: " + short({ owed: h.owed, held: h.held.map((x) => x.id) }));
+  }
+  /* lt4: a catalog pointed at outside the catalogs folder (often a share) does not travel: never marked, never uploaded, never landed. */
+  {
+    store.clear();
+    const A = computer("A4"), B = computer("B4"), P = "lt-cat-p01";
+    const outside = cat(path.join(base, "A4-share"), "Shared", P);
+    A.placed = [outside];
+    const before = fs.readFileSync(path.join(outside, "project.json"), "utf8");
+    await both(A, B, 2);
+    const inStore = [...store.keys()].some((k) => k.indexOf(crypto.createHash("sha256").update(Travel.itemOf(P)).digest("hex").slice(0, 32)) >= 0);
+    check(fs.readFileSync(path.join(outside, "project.json"), "utf8") === before && !inStore && idsIn(B.root).indexOf(P) < 0,
+      "lt4 a catalog pointed at outside the catalogs folder is never marked, uploaded or landed: " + short({ inStore, b: names(B.root) }));
+  }
+  /* lt5: a name from the store Windows cannot hold (a device name, a trailing dot) is no bundle. */
+  {
+    const ok = { id: "lt-cat-n01", kind: Travel.BUNDLE_KIND, format: 1, name: "N", project: { id: "lt-cat-n01", draft: "draft.json" }, draft: { name: "draft.json", text: "{}" }, edition: null };
+    const withEd = (files, name) => JSON.stringify(Object.assign({}, ok, { edition: { name: name || "rev-1", files } }));
+    const r = { plain: !!Travel.bundleRead(JSON.stringify(ok), ok.id), edition: !!Travel.bundleRead(withEd({ "a.ec": "x" }), ok.id),
+      device: Travel.bundleRead(withEd({ "aux.ec": "x" }), ok.id) === null, folder: Travel.bundleRead(withEd({ "a.ec": "x" }, "con"), ok.id) === null,
+      dot: Travel.bundleRead(withEd({ "a.ec.": "x" }), ok.id) === null };
+    check(Object.values(r).every(Boolean), "lt5 a file or folder name from the store that Windows cannot hold is refused: " + short(r));
+  }
+  /* lt6: a new catalog lands whole under its name, built beside it first; a landing left half made is never read as a catalog. */
+  {
+    store.clear();
+    const A = computer("A6"), B = computer("B6"), Z = "lt-cat-z01";
+    cat(A.root, "Zed", Z);
+    cat(B.root, Travel.STAGE + "999-left", "lt-cat-z02");
+    await both(A, B, 2);
+    const listed = B.t.here();
+    check(idsIn(B.root).indexOf(Z) >= 0 && names(B.root).filter((n) => n.startsWith(Travel.STAGE)).length === 1 && !Object.keys(listed.items).some((i) => i.indexOf("lt-cat-z02") >= 0),
+      "lt6 a new catalog lands whole under its name, and a landing left half made is never read as a catalog: " + short({ b: names(B.root) }));
+  }
+  /* lt7: a team's file deeper than the walk reads still counts as a team's folder inside the catalog (a walk cut short answers true). */
+  {
+    const plainCat = cat(base, "Plain7", "lt-cat-p07");
+    fs.mkdirSync(path.join(plainCat, "archive", "rev-1"), { recursive: true });
+    const deep = cat(base, "Deep7", "lt-cat-d07"), at = path.join(deep, "a", "b", "c", "d", "e", "team");
+    fs.mkdirSync(at, { recursive: true });
+    fs.writeFileSync(path.join(at, "etiuda-team.json"), "{}" + NL);
+    const near = cat(base, "Near7", "lt-cat-n07");
+    fs.mkdirSync(path.join(near, "team"), { recursive: true });
+    fs.writeFileSync(path.join(near, "team", "etiuda-team.json"), "{}" + NL);
+    const r = { plain: Travel.holdsTeam(plainCat) === false, near: Travel.holdsTeam(near) === true, deep: Travel.holdsTeam(deep) === true };
+    check(r.plain && r.near && r.deep, "lt7 a team's file counts as a team's folder inside the catalog, deeper than the walk reads too, and a catalog without one holds none: " + short(r));
+  }
+  /* lt8: while a verb that may write a catalog runs on it here (a review's decision, a publish), the merge neither lands into it nor removes
+     it; once that verb is answered, the next merge does both. */
+  {
+    store.clear();
+    const A = computer("A8"), B = computer("B8"), Y = "lt-cat-y01", W = "lt-cat-w01";
+    const dirOf = (root, id) => { const n = names(root).find((x) => { try { return JSON.parse(fs.readFileSync(path.join(root, x, "project.json"), "utf8")).id === id; } catch { return false; } }); return n ? path.join(root, n) : ""; };
+    const ya = cat(A.root, "Yew", Y), wa = cat(A.root, "Wren", W);
+    await both(A, B, 2);
+    const yb = dirOf(B.root, Y), wb = dirOf(B.root, W), had = !!yb && !!wb;
+    fs.writeFileSync(path.join(ya, "draft.json"), JSON.stringify({ id: Y, cards: ["Yew", "changed on A"] }, null, 1) + NL);
+    fs.renameSync(wa, path.join(A.bin, "Wren"));
+    A.t.removed(W);
+    B.busy = [yb, wb];
+    const before = had ? fs.readFileSync(path.join(yb, "draft.json"), "utf8") : "";
+    await both(A, B, 2);
+    const stood = had && fs.readFileSync(path.join(yb, "draft.json"), "utf8") === before && fs.existsSync(wb);
+    B.busy = [];
+    await both(A, B, 2);
+    const took = had && fs.readFileSync(path.join(yb, "draft.json"), "utf8").indexOf("changed on A") >= 0 && !fs.existsSync(wb);
+    check(had && stood && took, "lt8 while a review's decision or a publish runs on a catalog, the merge neither lands into it nor removes it, and does both once it is answered: "
+      + short({ had, stood, took, b: names(B.root) }));
+  }
+  /* lt9: the worker thread names a catalog busy from a call that may write it until that call is answered, a folder inside it too; a verb
+     that only reads makes nothing busy. */
+  {
+    const T = nodeRequire("../src/studio-thread.cjs");
+    const d = path.join(base, "thread-busy"), inner = path.join(d, "inner"), read = path.join(base, "thread-read");
+    const writes = T.call("addTag", inner, "shelf", { en: "Busy" }).catch(() => null);
+    const reads = T.call("listProposals", read).catch(() => null);
+    const during = { inner: T.busy(inner), outer: T.busy(d), other: T.busy(path.join(base, "thread-other")), read: T.busy(read) };
+    await writes; await reads;
+    const after = T.busy(d);
+    check(during.inner && during.outer && !during.other && !during.read && !after,
+      "lt9 a catalog is busy while a verb that may write it runs, and not once it is answered or for a verb that only reads: " + short({ during, after }));
+  }
 }
 /* lp11: the copy the store carries, made and read back. */
 async function copyCheck() {
@@ -643,11 +889,29 @@ async function computers() {
       + short({ adopted: bAdopted, key: keyPub(B) === A.lead.public, team: !!K.keptTeam(B.teamsFile, A.teamId), teamKey: !!bKeys[A.teamId], aside, lead: svcState(B).lead === A.lead.public }));
     if (ONLY === "le2") return;
 
-    /* B publishes. Its projects are not carried yet (B2): the project is A's folder, as a synced Documents folder would hold it. */
+    /* THE CATALOGS TRAVEL: B's catalogs folder was empty, and nothing is typed, chosen or imported there. */
+    const catId = (projectOf(A.dir) || {}).id, bRoot = path.join(lab, "b-projects");
+    const bGot = await lookUntil(B, async () => { const d = catalogsIn(bRoot)[catId]; return !!d && draftOf(d) === draftOf(A.dir); }, 20);
+    const bCat = catalogsIn(bRoot)[catId] || "";
+    const aEds = editionsOf(A.dir), bEds = bCat ? editionsOf(bCat) : [];
+    const sameEdition = aEds.length === 1 && bEds.length === 1 && bEds[0] === aEds[0] && JSON.stringify(editionFiles(bCat, bEds[0])) === JSON.stringify(editionFiles(A.dir, aEds[0]));
+    const travelling = (d) => { const p = projectOf(d); if (p) for (const k of Travel.LOCAL_FIELDS) delete p[k]; return p; };
+    const ownKept = !!bCat && (projectOf(bCat) || {}).folder === null && !("place" in (projectOf(bCat) || {})) && !!(projectOf(A.dir) || {}).folder;
+    check(bGot && !!bCat && JSON.stringify(travelling(bCat)) === JSON.stringify(travelling(A.dir)) && ownKept && draftOf(bCat) === draftOf(A.dir) && sameEdition,
+      "lc1 B, its catalogs folder empty, has A's catalog after its look: project.json, the draft as A last saved it and A's latest edition, byte for byte: "
+      + short({ got: bGot, folder: bCat && path.basename(bCat), editions: [aEds, bEds], project: JSON.stringify(projectOf(bCat)) === JSON.stringify(projectOf(A.dir)), same: sameEdition }));
+    if (ONLY === "lc1") return;
+
+    await Studio.addCard(A.dir, shelfOf(A.dir), "Second opening", "Good afternoon from the first computer.");
+    const edited = draftOf(A.dir);
+    const bEdit = await until(async () => { await lookUntil(A, async () => true, 1); await lookUntil(B, async () => true, 1); return draftOf(bCat) === edited; }, 30000);
+    check(bEdit && !!edited && edited.indexOf("Second opening") >= 0, "lc2 a card added on A reaches B's draft: " + short({ arrived: bEdit }));
+    if (ONLY === "lc2") return;
+
+    /* B publishes, from the catalog it received. */
     const bMirror = K.relayMirror(B.teamsFile, (K.keptTeam(B.teamsFile, A.teamId).relay || {}).rt || A.rt);
     const teamThere = await until(async () => { await B.shell.fire("focus"); try { return !!(await heldTeam(bMirror, { key: B.keyAt })).team; } catch { return false; } }, 20000);
-    const bDir = path.join(lab, "b-projects", path.basename(A.dir));
-    fs.cpSync(A.dir, bDir, { recursive: true });
+    const bDir = bCat;
     Studio.setPublishFolder(bDir, bMirror);
     const pubB = await Studio.publishProject(bDir, { notes: "Edition two, from B.", leadKey: B.keyAt, teamKeys: K.teamKeysOf(B.teamsFile, B.vault), key: B.keyAt,
       passphrase: labSecret(B.keyAt), ...(await licensedOpts()) }).catch((e) => ({ error: String(e && e.message) }));
@@ -675,11 +939,15 @@ async function computers() {
     if (ONLY === "le4") return;
 
     /* Both of the person's Studios rename the team at once; each writes the team file through its own relay sync. */
+    /* A team file that moved on between this read and the write (the other computer's rename already taken in) is read again, as a
+       person's second press would: the write is refused locally, never signed over the newer one. */
     const named = async (c, name) => {
       const mirror = K.relayMirror(c.teamsFile, A.rt);
-      const t = (await heldTeam(mirror, { key: c.keyAt })).team;
-      await writeTeam(mirror, withName(t, name), { key: c.keyAt, passphrase: labSecret(c.keyAt) });
-      return t.rev;
+      for (let i = 0; ; i++) {
+        const t = (await heldTeam(mirror, { key: c.keyAt })).team;
+        try { await writeTeam(mirror, withName(t, name), { key: c.keyAt, passphrase: labSecret(c.keyAt) }); return t.rev; }
+        catch (e) { if (i >= 3 || !/moved on since it was read/.test(String(e && e.message))) throw e; }
+      }
     };
     const revA = await named(A, "Quillmoor from A"), revB = await named(B, "Quillmoor from B");
     const teamOf = async (c) => { try { return (await heldTeam(K.relayMirror(c.teamsFile, A.rt), { key: c.keyAt })).team; } catch { return null; } };
@@ -695,6 +963,32 @@ async function computers() {
       + "and the team file stands signed at one later revision on both and at the desk: " + short({ agreed, revs: [a2 && a2.rev, b2 && b2.rev, d2 && d2.rev], names: [a2 && a2.name, b2 && b2.name, d2 && d2.name] }));
     if (ONLY === "le8") return;
 
+    /* Both computers change the catalog before they meet: A's change reaches the account while B is off line, then B's. */
+    await lookUntil(B, async () => editionsOf(A.dir).length === 2 && draftOf(A.dir) === draftOf(bCat), 12);
+    B.relayT.down = true;
+    await Studio.addCard(A.dir, shelfOf(A.dir), "From the first", "Written on the first computer.");
+    await lookUntil(A, async () => ((await A.shell.mod.leadStoreShown()) || {}).held === true, 12);
+    await Studio.addCard(bCat, shelfOf(bCat), "From the second", "Written on the second computer.");
+    await wait(50);
+    B.relayT.down = false;
+    /* On a computer: the original in place with the second computer's change, and the first's version kept beside it. */
+    const bothKept = (root) => {
+      const all = catalogsIn(root), orig = all[catId] ? draftOf(all[catId]) : "";
+      const kept = Object.keys(all).filter((id) => id !== catId).map((id) => ({ id, draft: draftOf(all[id]) || "", name: path.basename(all[id]) }))
+        .find((k) => k.draft.indexOf("From the first") >= 0 && k.draft.indexOf("From the second") < 0) || null;
+      return { held: !!orig && orig.indexOf("From the second") >= 0 && orig.indexOf("From the first") < 0, kept };
+    };
+    const settledBoth = await until(async () => {
+      await lookUntil(A, async () => true, 1); await lookUntil(B, async () => true, 1);
+      const a = bothKept(path.dirname(A.dir)), b = bothKept(bRoot);
+      return a.held && b.held && !!a.kept && !!b.kept;
+    }, 40000);
+    const aKept = bothKept(path.dirname(A.dir)), bKept = bothKept(bRoot);
+    check(settledBoth && !!aKept.kept && !!bKept.kept && aKept.kept.id === bKept.kept.id && aKept.kept.name.indexOf(" (") > 0,
+      "lc6 A and B each change the catalog before they meet: the later write stands in place on both, and the version that gave way is kept on both "
+      + "as a catalog of its own, named for the computer that wrote it: " + short({ settled: settledBoth, a: aKept, b: bKept }));
+    if (ONLY === "lc6") return;
+
 
     /* RETIRED (Item 7): le5 (Forget my other computers on A) and le10 (B offline while A forgot it, next online clears). */
     const freshPub = A.lead.public;
@@ -706,47 +1000,89 @@ async function computers() {
     check(bBack && !!b2Keys[A.teamId] && Buffer.from(b2Keys[A.teamId][1]).equals(A.teamKey),
       "le11 a fresh Studio B2 signed in afterwards gets the store's key and the team back from the account: " + short({ back: bBack, teamKey: !!b2Keys[A.teamId] }));
     if (ONLY === "le11") return;
+    const b2Root = path.join(lab, "b2-projects"), aLatest = editionsOf(A.dir).slice(-1)[0] || "";
+    const b2Got = await lookUntil(B2, async () => { const d = catalogsIn(b2Root)[catId]; return !!d && editionsOf(d).length > 0 && draftOf(d) === draftOf(A.dir); }, 20);
+    const b2Cat = catalogsIn(b2Root)[catId] || "", b2Eds = b2Cat ? editionsOf(b2Cat) : [];
+    check(b2Got && editionsOf(A.dir).length === 2 && b2Eds.length === 1 && b2Eds[0] === aLatest
+      && JSON.stringify(editionFiles(b2Cat, aLatest)) === JSON.stringify(editionFiles(A.dir, aLatest)),
+      "lc3 only the latest edition travels: a fresh Studio B2 holds the catalog with the later edition alone, while A holds both: "
+      + short({ got: b2Got, a: editionsOf(A.dir), b2: b2Eds }));
+    if (ONLY === "lc3") return;
+    /* A catalog missing from the folder without Remove (moved away by hand, another folder chosen, a share not reached) is no removal. */
+    const b2Away = path.join(lab, "b2-moved");
+    fs.renameSync(b2Cat, b2Away);
+    await lookUntil(B2, async () => false, 2);
+    const lsB2 = B2.shell.mod.leadStoreOf();
+    const b2Named = (() => { try { return JSON.parse(fs.readFileSync(path.join(B2.ud, LS.MIRROR_DIR, lsB2.keys().rt, "desks", lsB2.me().id, "catalogs.json"), "utf8")).items["f:" + catId + ".ec"] || null; } catch { return null; } })();
+    check(!!b2Named && b2Named.h !== null && !!catalogsIn(path.dirname(A.dir))[catId],
+      "lc7 a catalog missing from B2's folder without Remove is no removal: B2's place still names it, and A keeps it: " + short({ named: b2Named && { h: !!b2Named.h, by: b2Named.by } }));
+    if (ONLY === "lc7") return;
     await B2.shell.done();
 
     /* A team key at the next number this computer holds for A's team (an earlier computer's change may have reached it through the store). */
     const nextEpoch = (c) => { let held = {}; try { held = K.teamKeysOf(c.teamsFile, c.vault)[A.teamId] || {}; } catch { held = {}; }
       return Math.max(0, ...Object.keys(held).map(Number).filter(Number.isInteger)) + 1; };
     /* ONE SIGN OUT (moved: was a shared computer, SharedComputer with Managed): a computer with no policy, signed in, and its store on. */
-    const S = await computerOf(world, svc, lab, "s", "quill-lead");
+    /* S's catalogs folder is a synced one (under OneDrive), which RootHold names as needed. */
+    const sName = path.join("OneDrive", "s");
+    const S = await computerOf(world, svc, lab, sName, "quill-lead");
     shells.push(S.shell);
     const sIn = await lookUntil(S, async () => keyPub(S) === freshPub && !!K.keptTeam(S.teamsFile, A.teamId) && ((await S.shell.mod.leadStoreShown()) || {}).held === true, 20);
-    const sMade = await Studio.newProject(path.join(lab, "s-projects"), "Quillmoor Local", [{ code: "en", name: "English" }]);
-    const sDraft = sMade && sMade.dir ? sMade.dir : sMade;
+    const sRoot = path.join(lab, sName + "-projects"), sHad = Object.keys(catalogsIn(sRoot));
+    const sMade = await Studio.newProject(sRoot, "Quillmoor Local", [{ code: "en", name: "English" }]);
+    const sDraft = sMade && sMade.dir ? sMade.dir : sMade, sLocalId = (projectOf(sDraft) || {}).id;
     /* A change the account has not got: the relay takes no upload from S, and S holds a team key its place does not carry yet. */
-    S.relayT.answer = async (m, u, h) => (h && h["etiuda-blob"] ? { status: 503, header: () => null, bytes: Buffer.from("{}") } : null);
+    S.relayT.answer = async (m, u, h) => (String(m).toUpperCase() !== "GET" && h && h["etiuda-blob"] ? { status: 503, header: () => null, bytes: Buffer.from("{}") } : null);
     K.keepTeamKey(S.teamsFile, S.vault, A.teamId, nextEpoch(S), crypto.randomBytes(32));
     const sState = await S.shell.ask("studio:licence-signout", "state");
     /* Moved: was "clear", which signed nobody out, then "wait"; the one Sign out waits by itself. */
+    const sBefore = filesOf(sRoot);
     const sOutAsked = await S.shell.ask("studio:licence-signout");
-    const sWaited = svcState(S).by === "signin" && !!sOutAsked && !!sOutAsked.signOut && sOutAsked.signOut.owed === 1 && !!sOutAsked.signOutWaiting
+    const sWaited = svcState(S).by === "signin" && !!sOutAsked && !!sOutAsked.signOut && sOutAsked.signOut.owed === 2 && !!sOutAsked.signOutWaiting
       && !fs.existsSync(path.join(S.ud, ".clear-pending"));
+    /* While S waits, another computer of the person makes a catalog, which reaches the account; S's merges run on and land nothing (lc16). */
+    const aWaitMade = await Studio.newProject(path.dirname(A.dir), "Quillmoor While Waiting", [{ code: "en", name: "English" }]);
+    const aWaitId = (projectOf(aWaitMade && aWaitMade.dir ? aWaitMade.dir : aWaitMade) || {}).id;
+    await lookUntil(A, async () => ((await A.shell.mod.leadStoreShown()) || {}).held === true, 12);
+    const lsS = S.shell.mod.leadStoreOf();
+    for (let i = 0; i < 4; i++) { const ch = lsS.channel(); if (ch) { ch.kick(); await ch.idle(); } await lsS.tend(); await wait(150); }
+    const sWaitFiles = filesOf(sRoot), sWaitSeen = (() => { try { return lsS.channel() ? true : false; } catch { return false; } })();
     S.relayT.answer = null;
     /* Signed out, and marked: the mark is written after the sign-out's own steps (the doors told), so both are waited for. */
     const sOut = await until(async () => svcState(S).by !== "signin" && fs.existsSync(path.join(S.ud, ".clear-pending")), 45000);
-    check(sIn && !!sState && sState.keeps === false && sState.owed === 1 && sState.reach === "" && sWaited && sOut && fs.existsSync(path.join(S.ud, ".clear-pending")),
-      "le12 a change not on the account, the account reached: Sign out signs nobody out at once and waits, and signs out by itself once the change arrives, "
-      + "marking the computer for clearing: " + short({ in: sIn, state: sState, waited: sWaited, out: sOut }));
+    check(sIn && sHad.length === 2 && !!sState && sState.keeps === false && sState.owed === 2 && sState.reach === "" && sWaited && sOut && fs.existsSync(path.join(S.ud, ".clear-pending")),
+      "le12 two changes not on the account (the key's rows and a new catalog), the account reached: Sign out signs nobody out at once and waits, and signs "
+      + "out by itself once they arrive, marking the computer for clearing: " + short({ in: sIn, had: sHad.length, state: sState, waited: sWaited, out: sOut }));
     if (ONLY === "le12") return;
 
     await S.shell.done();
-    S.shell = await shellOf(world, svc, lab, "s", S.ud, S.keyAt, S.relayT);
+    S.shell = await shellOf(world, svc, lab, sName, S.ud, S.keyAt, S.relayT);
     shells.push(S.shell);
     const sLeft = personLeft(S.ud), sLic = await S.shell.ask("studio:licence");
-    const sDraftStays = !!sDraft && fs.existsSync(path.join(sDraft, "project.json"));
+    const sOutFiles = filesOf(sRoot);
     await S.shell.done();
-    const Sb = await computerOf(world, svc, lab, "s", "quill-lead");
+    const Sb = await computerOf(world, svc, lab, sName, "quill-lead");
     shells.push(Sb.shell);
-    const sBack = await lookUntil(Sb, async () => keyPub(Sb) === freshPub && !!K.keptTeam(Sb.teamsFile, A.teamId), 20);
-    /* Moved: was `sLic.cleared === true`, the door's line after clearing; the door is now its ordinary one, and the answer carries no such field. */
-    check(!sLeft.length && !!sLic && sLic.by !== "signin" && !("cleared" in sLic) && sDraftStays && sBack,
-      "le13 the computer started again holds nothing of the person, its own draft stays, the door is its ordinary one, and a sign-in there gets the key "
-      + "and the team back: " + short({ left: sLeft, by: sLic && sLic.by, cleared: sLic && sLic.cleared, draft: sDraftStays, back: sBack }));
+    const sBack = await lookUntil(Sb, async () => keyPub(Sb) === freshPub && !!K.keptTeam(Sb.teamsFile, A.teamId) && !!catalogsIn(sRoot)[aWaitId], 20);
+    await lookUntil(Sb, async () => false, 3);
+    /* Every file the catalogs folder held as the sign-out was pressed; the catalog made on the other computer meanwhile lands beside them. */
+    const sInAll = filesOf(sRoot), sInFiles = Object.fromEntries(Object.keys(sBefore).map((k) => [k, sInAll[k]]));
+    const aWaitLanded = !!aWaitId && !!catalogsIn(sRoot)[aWaitId];
+    /* Moved: was `sLic.cleared === true`, the door's line after clearing; the door is now its ordinary one, and the answer carries no such field.
+       Moved: was "its catalogs included ... and the catalogs back"; Sign out removes nothing from the catalogs folder. */
+    check(!sLeft.length && !!sLic && sLic.by !== "signin" && !("cleared" in sLic) && !!sLocalId && sBack && Object.keys(sBefore).length > 4
+      && filesSame(sBefore, sOutFiles) && filesSame(sBefore, sInFiles),
+      "le13 signed out and in again on the same computer: every file of every catalog is exactly as it was, byte for byte over the whole catalogs folder, "
+      + "while the person's keys and teams were cleared, the door is its ordinary one, and the sign-in gets the key and the team back: "
+      + short({ left: sLeft, by: sLic && sLic.by, files: Object.keys(sBefore).length, out: filesDiffer(sBefore, sOutFiles), in: filesDiffer(sBefore, sInFiles), back: sBack }));
     if (ONLY === "le13") return;
+    /* lc16: S's catalogs folder is a synced one (RootHold needed): while S waited to sign out, a catalog the other computer made reached the
+       account and S's merges ran on, and nothing was written there, nor at the next start; it lands only at the next sign-in. */
+    check(RootHold.needed(sRoot) && sWaitSeen && filesSame(sBefore, sWaitFiles) && filesSame(sBefore, sOutFiles) && aWaitLanded,
+      "lc16 Sign out writes nothing to a synced catalogs folder, not even a catalog another computer sends while it waits, nor does the next start; "
+      + "that catalog lands at the next sign-in: " + short({ synced: RootHold.needed(sRoot), waiting: filesDiffer(sBefore, sWaitFiles), out: filesDiffer(sBefore, sOutFiles), landed: aWaitLanded }));
+    if (ONLY === "lc16") return;
+
     await Sb.shell.done();
 
     /* OFF LINE with a change not on the account (moved: was a non-persistent desktop, NonPersistent). */
@@ -754,16 +1090,107 @@ async function computers() {
     shells.push(T.shell);
     const tIn = await lookUntil(T, async () => keyPub(T) === freshPub && ((await T.shell.mod.leadStoreShown()) || {}).held === true, 20);
     T.relayT.down = true;
+    const tRoot = path.join(lab, "t-projects"), tHad = Object.keys(catalogsIn(tRoot));
+    const tMade = await Studio.newProject(tRoot, "Quillmoor Offline", [{ code: "en", name: "English" }]);
+    const tOffline = tMade && tMade.dir ? tMade.dir : tMade, tOfflineId = (projectOf(tOffline) || {}).id;
+    await T.shell.ask("studio:open", tOffline);
     K.keepTeamKey(T.teamsFile, T.vault, A.teamId, nextEpoch(T), crypto.randomBytes(32));
     const tState = await T.shell.ask("studio:licence-signout", "state");
     const tOut = await T.shell.ask("studio:licence-signout");
     const tStayed = svcState(T).by === "signin" && !!tOut && !!tOut.signOut && !tOut.signOutWaiting && !fs.existsSync(path.join(T.ud, ".clear-pending"));
+    const tBefore = filesOf(tRoot);
     const tLose = await T.shell.ask("studio:licence-signout", "lose");
-    check(tIn && !!tState && tState.keeps === false && tState.owed === 1 && tState.reach === "offline" && tStayed
+    check(tIn && !!tState && tState.keeps === false && tState.owed === 2 && tState.reach === "offline" && tStayed
       && !!tLose && !tLose.error && svcState(T).by !== "signin" && fs.existsSync(path.join(T.ud, ".clear-pending")),
       "le14 off line with a change not on the account: Sign out signs nobody out and does not wait; Sign out and lose them signs out and clears: "
       + short({ in: tIn, state: tState, stayed: tStayed, lost: svcState(T).by !== "signin" }));
     if (ONLY === "le14") return;
+    await T.shell.done();
+    T.shell = await shellOf(world, svc, lab, "t", T.ud, T.keyAt, T.relayT);
+    shells.push(T.shell);
+    const tLeft = catalogsIn(tRoot), tAfter = filesOf(tRoot);
+    check(tHad.length >= 3 && !!tOfflineId && Object.keys(tLeft).length === tHad.length + 1 && Object.keys(tBefore).length > 4 && filesSame(tBefore, tAfter),
+      "lc5 signed out off line without the changes: started again, every catalog stays, every file byte for byte as it was: "
+      + short({ had: tHad.length, left: Object.keys(tLeft).length, files: Object.keys(tBefore).length, differ: filesDiffer(tBefore, tAfter) }));
+    if (ONLY === "lc5") return;
+
+    /* ONE COMPUTER, TWO PEOPLE: T, signed out, holds the catalog the person's account never got; a catalog is made there while nobody is
+       signed in, and one stands there naming the person's account, as one landed from their store does. Another person signs in on T:
+       none of the three reaches the other person's store and each stays as it was, while a catalog they make there travels as theirs. */
+    const madeIn = async (name) => { const m = await Studio.newProject(tRoot, name, [{ code: "en", name: "English" }]); return m && m.dir ? m.dir : m; };
+    const tBetween = await madeIn("Quillmoor Between"), tMarked = await madeIn("Quillmoor Marked");
+    const quillMark = Travel.accountMark(labPerson("quill-lead")), otherMark = Travel.accountMark(labPerson("quill-other"));
+    fs.writeFileSync(path.join(tMarked, "project.json"), JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(path.join(tMarked, "project.json"), "utf8")),
+      { account: quillMark }), null, 1) + NL);
+    const bytesOf = (d) => { try { return fs.readFileSync(path.join(d, "project.json"), "utf8") + NL + draftOf(d); } catch { return null; } };
+    const others = [tLeft[tOfflineId], tBetween, tMarked], othersWere = others.map(bytesOf);
+    await T.shell.done();
+    svc.licence("quill-other");
+    const O = await computerOf(world, svc, lab, "t", "quill-other");
+    shells.push(O.shell);
+    const lsO = () => O.shell.mod.leadStoreOf();
+    const oIn = await lookUntil(O, async () => ((await O.shell.mod.leadStoreShown()) || {}).held === true, 20);
+    const listedIds = async () => { const l = await O.shell.ask("studio:projects"); return (l && Array.isArray(l.projects) ? l.projects : []).map((p) => p.id); };
+    const oListed = await listedIds(), theirsOpen = await O.shell.ask("studio:open", tMarked);
+    const quillIds = Object.entries(catalogsIn(tRoot)).filter(([, d]) => (projectOf(d) || {}).account === quillMark).map(([id]) => id);
+    const betweenId = (projectOf(tBetween) || {}).id, betweenWas = (projectOf(tBetween) || {}).account;
+    const oFresh = await madeIn("Elsewhere Fresh"), oFreshId = (projectOf(oFresh) || {}).id;
+    await O.shell.ask("studio:open", oFresh);
+    const oNamed = () => { try { return JSON.parse(fs.readFileSync(path.join(O.ud, LS.MIRROR_DIR, lsO().keys().rt, "desks", lsO().me().id, "catalogs.json"), "utf8")).items || {}; } catch { return {}; } };
+    const oTravels = await lookUntil(O, async () => !!oNamed()["f:" + oFreshId + ".ec"], 20);
+    const oHas = oNamed(), oRt = lsO().keys() ? lsO().keys().rt : "";
+    const keptOut = others.every((d, i) => !!d && !oHas["f:" + (projectOf(d) || {}).id + ".ec"] && bytesOf(d) === othersWere[i]);
+    const oMark = (projectOf(oFresh) || {}).account;
+    const seesNone = quillIds.length >= 3 && quillIds.every((id) => oListed.indexOf(id) < 0) && !!theirsOpen && !!theirsOpen.error;
+    check(oIn && oTravels && keptOut && seesNone && !!oRt && oMark === otherMark && oMark !== quillMark,
+      "lc8 another account signs in on the same Windows login: the first account's catalogs are not listed, do not open, stay byte for byte as they were "
+      + "and never reach the second account's store, nor does one made while nobody was signed in; one the second account makes and opens travels as theirs: "
+      + short({ in: oIn, travels: oTravels, keptOut, theirs: quillIds.length, listed: oListed.length, seen: quillIds.filter((id) => oListed.indexOf(id) >= 0),
+        opened: theirsOpen && (theirsOpen.error ? "refused" : "opened"), marked: oMark === otherMark }));
+    if (ONLY === "lc8") return;
+
+    /* lc15: a catalog marked to no account (made while nobody was signed in) is listed, and its first open marks it to the account that opens it. */
+    const betweenOpen = await O.shell.ask("studio:open", tBetween), betweenNow = (projectOf(tBetween) || {}).account;
+    check(!!betweenId && oListed.indexOf(betweenId) >= 0 && !betweenWas && !!betweenOpen && !betweenOpen.error && betweenNow === otherMark,
+      "lc15 a catalog marked to no account is listed, and its first open marks it to the account that opens it: "
+      + short({ listed: oListed.indexOf(betweenId) >= 0, was: betweenWas || null, now: betweenNow === otherMark ? "this account" : betweenNow || null }));
+    if (ONLY === "lc15") return;
+
+    /* lc9: Remove of a second folder of a catalog's id, or of another account's catalog, is no removal of the catalog; Remove of the
+       catalog itself is. Read at once from the store's state, before any merge takes it. */
+    const removing = () => { const c = lsO().state().cat; return c && Array.isArray(c.removing) ? c.removing : []; };
+    const freshItem = "f:" + oFreshId + ".ec", markedItem = "f:" + (projectOf(tMarked) || {}).id + ".ec";
+    const oDup = path.join(tRoot, path.basename(oFresh) + " copy");
+    fs.cpSync(oFresh, oDup, { recursive: true });
+    const dupOut = await O.shell.ask("studio:project-remove", oDup);
+    const afterDup = removing().slice();
+    const markedOut = await O.shell.ask("studio:project-remove", tMarked);
+    const afterMarked = removing().slice();
+    const freshOut = await O.shell.ask("studio:project-remove", oFresh);
+    const afterFresh = removing().slice();
+    check(!!dupOut && dupOut.removed === true && afterDup.indexOf(freshItem) < 0 && !!markedOut && markedOut.removed !== true && fs.existsSync(tMarked)
+      && afterMarked.indexOf(markedItem) < 0 && !!freshOut && freshOut.removed === true && afterFresh.indexOf(freshItem) >= 0,
+      "lc9 Remove of a second folder of a catalog's id sends no removal, Remove of another account's catalog is refused and sends none, and Remove of the catalog itself sends one: "
+      + short({ dup: afterDup, marked: afterMarked, fresh: afterFresh }));
+    if (ONLY === "lc9") return;
+
+    /* lc14: a catalog removed on another computer goes to the recycle bin here only where Remove would take it: not one whose own team
+       folder sits inside it (its team's file not yet written), nor one holding a team's file deeper than the walk reads. */
+    const troot = path.join(lab, "trash-projects");
+    const tmade = async (name) => { const m = await Studio.newProject(troot, name, [{ code: "en", name: "English" }]); return m && m.dir ? m.dir : m; };
+    const tPlain = await tmade("Trash Plain"), tFolder = await tmade("Trash Folder"), tDeep = await tmade("Trash Deep");
+    const tTeam = path.join(tFolder, "desk", "team");
+    fs.mkdirSync(tTeam, { recursive: true });
+    fs.writeFileSync(path.join(tFolder, "project.json"), JSON.stringify(Object.assign({}, projectOf(tFolder), { folder: tTeam }), null, 2) + NL);
+    const tFile = path.join(tDeep, "a", "b", "c", "d", "e", "team");
+    fs.mkdirSync(tFile, { recursive: true });
+    fs.writeFileSync(path.join(tFile, "etiuda-team.json"), "{}" + NL);
+    const tr = { plain: await O.shell.mod.catalogTrashable(tPlain), folder: await O.shell.mod.catalogTrashable(tFolder), deep: await O.shell.mod.catalogTrashable(tDeep) };
+    check(tr.plain === true && tr.folder === false && tr.deep === false,
+      "lc14 a removal from another computer takes a catalog only where Remove would: none whose team folder sits inside it, at any depth: " + short(tr));
+    if (ONLY === "lc14") return;
+
+    await O.shell.done();
 
     /* The checks of computers that sign in with keys of their own, last, so the person's three keys at the service are still the ones
        Forget my other computers met (the service keeps a person's latest three). */
@@ -814,17 +1241,22 @@ async function computers() {
       + " leads a team: " + short({ leads: pSaid, none: qSaid, look: P.shell.mod.leadStoreOf().now(), folderAsked: FOLDER.asked.length - askedBefore, by: pLic && pLic.by }));
     if (ONLY === "le9") return;
 
-    /* le15: where the account holds none of it, Sign out keeps it. P, PersonalStore off by policy; C, the folder refused by the account's
-       organisation (refused again here, so its look at the sign-out meets the same refusal). */
+    /* le15: where the account holds none of it, Sign out keeps it. P, PersonalStore off by policy, with a catalog of its own; C, the folder
+       refused by the account's organisation (refused again here, so its look at the sign-out meets the same refusal). */
+    const pMade = await Studio.newProject(path.join(lab, "p-projects"), "Quillmoor Policy", [{ code: "en", name: "English" }]);
+    const pCat = pMade && pMade.dir ? pMade.dir : pMade, pCatId = (projectOf(pCat) || {}).id;
+    await lookUntil(P, async () => false, 1);
+    await lookUntil(A, async () => false, 2);
     const pOut = await P.shell.ask("studio:licence-signout");
     FOLDER.refuse.add("quill-lead");
     const cOut = await C.shell.ask("studio:licence-signout");
     FOLDER.refuse.delete("quill-lead");
     const kept15 = (c, out) => !!out && !out.error && !out.signOut && svcState(c).by !== "signin" && !fs.existsSync(path.join(c.ud, ".clear-pending"))
       && keyPub(c) === c.lead.public;
-    check(kept15(P, pOut) && K.relayTeams(P.teamsFile).length > 0 && kept15(C, cOut),
-      "le15 the store off by machine policy, or refused by the account's organisation: Sign out signs out at once and keeps the key and the team here, "
-      + "nothing marked for clearing: " + short({ policy: [pOut && (pOut.error || pOut.signOut || pOut.by), svcState(P).by, fs.existsSync(path.join(P.ud, ".clear-pending")), keyPub(P) === P.lead.public],
+    const pStays = !!pCatId && !!catalogsIn(path.join(lab, "p-projects"))[pCatId] && !catalogsIn(path.dirname(A.dir))[pCatId];
+    check(kept15(P, pOut) && K.relayTeams(P.teamsFile).length > 0 && pStays && kept15(C, cOut),
+      "le15 the store off by machine policy, or refused by the account's organisation: Sign out signs out at once and keeps the key, the team and the "
+      + "catalogs here, nothing marked for clearing, and no catalog of the policy's computer reaches the account: " + short({ catalogStays: pStays, policy: [pOut && (pOut.error || pOut.signOut || pOut.by), svcState(P).by, fs.existsSync(path.join(P.ud, ".clear-pending")), keyPub(P) === P.lead.public],
         refused: [cOut && (cOut.error || cOut.signOut || cOut.by), svcState(C).by, fs.existsSync(path.join(C.ud, ".clear-pending")), keyPub(C) === C.lead.public] }));
     if (ONLY === "le15") return;
 
@@ -893,18 +1325,19 @@ async function companyCheck() {
 async function main() {
   try {
     if (only("lp1", "lp1b", "lp2", "lp3", "lp4", "lp9")) await pure();
+    if (only("lt1", "lt2", "lt3", "lt4", "lt5", "lt6", "lt7", "lt8", "lt9")) await travelChecks();
     if (only("lp11")) await copyCheck();
     if (only("lp5")) await folderAskCheck();
     if (only("lp6")) await unadoptedCheck();
     if (only("lp7", "lp8")) await waitAndPolicyChecks();
     if (only("ls1", "ls2", "ls3", "ls4")) await serviceChecks();
-    if (only("le1", "le2", "le3", "le4", "le6", "le7", "le8", "le9", "le11", "le12", "le13", "le14", "le15", "le16", "le17", "le18")) await computers();
+    if (only("le1", "le2", "lc1", "lc2", "le3", "le4", "le6", "le7", "le8", "lc6", "le9", "le11", "lc3", "lc7", "le12", "le13", "le14", "lc5", "lc8", "lc15", "lc9", "lc14", "le15", "le16", "le17", "le18", "lc16")) await computers();
     if (only("le19")) await companyCheck();
   } catch (e) {
     check(false, "lead-store threw: " + (e && e.stack ? e.stack.split("\n").slice(0, 5).join(" / ") : e));
   }
   if (!ONLY) {
-    const LSF = "src/lead-store.cjs", SV = "service/licence/core.mjs", LC = "src/licence-client.mjs", SH = "shell/main.js";
+    const LSF = "src/lead-store.cjs", SV = "service/licence/core.mjs", LC = "src/licence-client.mjs", SH = "shell/main.js", CT = "src/catalog-travel.cjs";
     copyPlants({ root: ROOT, self: SELF, label: "lead-store", onlyVar: "LEAD_STORE_ONLY", timeout: 300000, check, skip, plants: [
       { mark: "ls-best", leg: "lp3", rel: LSF, line: "    if (!best || p.t > best.t) best = p;" },
       { mark: "ls-own-later", leg: "lp3", rel: LSF, line: "" },
@@ -931,6 +1364,33 @@ async function main() {
       { mark: "so-keeps", leg: "le15", rel: SH, line: "" },
       { mark: "so-nokey-keeps", leg: "le16", rel: SH, line: "" },
       { mark: "so-store-keeps", leg: "le15", rel: SH, line: "" },
+      { mark: "so-policy-keeps", leg: "le15", rel: SH, line: "  if (readServiceState().by !== \"signin\") return keep;" },
+      { mark: "ct-land", leg: "lc1", rel: CT, line: "        const home = dir || root;" },
+      { mark: "ct-stamp", leg: "lc2", rel: CT, line: "  return dir;" },
+      { mark: "ct-keep-both", leg: "lc6", rel: CT, line: "          const home = at || root;" },
+      { mark: "ct-missing-held", leg: "lc7", rel: CT, line: "" },
+      { mark: "ct-latest", leg: "lc3", rel: CT, line: "  const last = eds.length ? eds[0] : \"\";" },
+      { mark: "ct-held", leg: "le12", rel: CT, line: "      const ok = true;" },
+      { mark: "ct-owed", leg: "le12", rel: LSF, line: "    let n = 0;" },
+      { mark: "ct-foreign", leg: "lc8", rel: CT, line: "" },
+      { mark: "ct-unmarked-seen", leg: "lc8", rel: CT, line: "" },
+      { mark: "ct-kept-name", leg: "lt2", rel: CT, line: "          const k = keptBundle(b, c.by, c.t, c.by === o.me() ? o.host() : o.hostOf(c.by));" },
+      { mark: "ct-removing-drop", leg: "lt1", rel: CT, line: "    const removing = Array.isArray(state.removing) ? state.removing : [];" },
+      { mark: "ct-land-was", leg: "lt2", rel: CT, line: "  o.write(draftAt, b.draft.text);" },
+      { mark: "ct-untouched", leg: "lt3", rel: CT, line: "" },
+      { mark: "ct-placed", leg: "lt4", rel: CT, line: "  const here = (names, who) => catalogsHere(o.roots().root, o.roots().placed, { older: o.older, max, sampleId: o.sampleId, cache }, names, who);" },
+      { mark: "ct-device", leg: "lt5", rel: CT, line: "    for (const n of Object.keys(b.edition.files)) if (!plainName(n) || typeof b.edition.files[n] !== \"string\") return null;" },
+      { mark: "ct-local-fields", leg: "lc1", rel: CT, line: "const LOCAL_FIELDS = [\"opened\", \"account\"];" },
+      { mark: "ct-removed-counted", leg: "lc9", rel: SH, line: "  const id = (() => { try { return String(JSON.parse(fs.readFileSync(path.join(gone, \"project.json\"), \"utf8\")).id || \"\"); } catch { return \"\"; } })();" },
+      { mark: "ct-team-file", leg: "lt7", rel: CT, line: "" },
+      { mark: "ct-team-deep", leg: "lt7", rel: CT, line: "      if (d.isDirectory() && depth >= TEAM_DEPTH) continue;" },
+      { mark: "ct-busy", leg: "lt8", rel: CT, line: "" },
+      { mark: "st-thread-busy", leg: "lt9", rel: "src/studio-thread.cjs", line: "" },
+      { mark: "ct-trash-team", leg: "lc14", rel: SH, line: "  return true;" },
+      { mark: "so-writes-none", leg: "lc16", rel: SH, line: "    mayLand: () => !holdBlocks(projectsRoot())," },
+      { mark: "ct-theirs-refused", leg: "lc8", rel: SH, line: "" },
+      { mark: "ct-list-theirs", leg: "lc8", rel: "src/studio.mjs", line: "      && false) continue;" },
+      { mark: "ct-mark-open", leg: "lc15", rel: SH, line: "  const mark = \"\";" },
       { mark: "ls-grant-company", leg: "le19", rel: SH, line: "  return (await licenceClient()).storeStudio(wire.licenceRequest, open, { desk: extra.desk, rt, store: sPub, replace: extra.replace === true }, Date.now());" },
     ] });
   }

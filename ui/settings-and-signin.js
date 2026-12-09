@@ -889,8 +889,7 @@ let doorButtonsWere = false;
       else if (status === "trial-ended") state = "trial-over";
       else state = "stopped-other";
     }
-    return { state, status, by, studioEnd, deskEnd, day, until, unusable: (l && l.unusable) || null,
-      unseated: l && typeof l.unseated === "string" ? l.unseated : "" };
+    return { state, status, by, studioEnd, deskEnd, day, until, unusable: (l && l.unusable) || null };
   }
   /** Whether the door stands in place of Overview whenever Studio does not work. */
   function doorShown() {
@@ -973,16 +972,6 @@ let doorButtonsWere = false;
   /* THE REFUSED LICENCE FILE: where Studio stops because the licence file it holds was refused, the door and Account's
      seat row name the file (its name, as the shell sends it), say why in plain words and say what to do. Words: the copywriter's.
      A literal T() in every arm. */
-  /* THIS STUDIO'S OWN SEAT, HELD BUT NOT TAKEN: the shell's reason (licenceShown's `unseated`) as the door's and the Seat row's sentence,
-     so a live trial or licence whose certificate this Studio does not take is never told it holds no licence. The copywriter's
-     words. A literal T() in every arm; "" for any other reason. */
-  function unseatedWords(why) {
-    return why === "update" ? T("This account's seat needs a newer version of Studio, so catalogs cannot be opened. Install the latest version.") /* plant:unseated-update */
-      : why === "refused" ? T("This account's seat on this computer could not be confirmed, so catalogs cannot be opened. Check now tries again.")
-      : why === "expired" ? T("This account's seat on this computer has lapsed, so catalogs cannot be opened. Check now renews it.")
-      : why === "key" ? T("Catalogs open again after a fresh sign-in on this computer.")
-      : "";
-  }
   function licenceRefusedWords(u) {
     const r = u && u.reason, file = u && typeof u.file === "string" ? u.file : "";
     const why = r === "nokey" ? T("this copy of Studio cannot check a licence yet") /* plant:lr-why */
@@ -1087,7 +1076,6 @@ let doorButtonsWere = false;
     } else if (ds.state === "stopped-other") {
       /* placeholder */
       line = ds.unusable ? licenceRefusedWords(ds.unusable)
-        : ds.status === "none" && unseatedWords(ds.unseated) ? unseatedWords(ds.unseated) /* plant:unseated-door */
         : ds.status === "none" ? T("This account holds no licence on this computer, so no catalog opens yet.")
         /* Reached only by a paid licence that ended ("paid-ended": a sign-in's or a check's answer, or a licence the root signed, past its
            paid date): the copywriter's line, which names no status. */
@@ -1207,14 +1195,16 @@ let doorButtonsWere = false;
       const when = d ? { DATE: localDay(d.getTime()), TIME: String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") } : null;
       const said = !n ? "" : n.host ? T("{COMPUTER} opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.", Object.assign({ COMPUTER: String(n.host) }, when))
         : T("A new computer opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.", when);
-      const stays = s.stays === true ? '<p class="si-cap" data-store-stays>' + esc(T("Your organisation's policy keeps the teams led from this computer here.")) + "<br>"
+      const stays = s.stays === true ? '<p class="si-cap" data-store-stays>' + esc(T("The organisation's policy keeps the teams led from this computer, and their catalogs, here.")) + "<br>"
         + esc(T("They are not synced to other computers.")) + "</p>" : "";
-      return stays + (line ? '<p class="si-cap" data-store-line>' + esc(line) + "</p>" : "")
+      /* A catalog too large to travel, named in one line (src/catalog-travel.cjs bigNames). */
+      const big = Array.isArray(s.big) && s.big.length ? '<p class="si-cap" data-store-big>' + esc(T("Too large to sync, so on this computer only: {NAMES}.", { NAMES: s.big.map(String).join(", ") })) + "</p>" : "";
+      return stays + big + (line ? '<p class="si-cap" data-store-line>' + esc(line) + "</p>" : "")
         + (n ? '<p class="si-cap" data-store-notice><b>' + esc(T("Your account was signed in on a new computer")) + "</b> " + esc(said) + "</p>" : "");
     };
     if (on) {
       const who = acctWho(off ? signedWith() + " · " + T("service not reached just now") : signedWith());
-      const waiting = waitingOut ? '<p class="si-cap" data-signout-waiting>' + esc(T("Studio signs out once your changes are synced. Remaining: {N}. Keep Studio open.",
+      const waiting = waitingOut ? '<p class="si-cap" data-signout-waiting>' + esc(T("Studio signs out once the teams and catalogs are synced. Remaining: {N}. Keep Studio open.",
         { N: String(Number(waitingOut.owed) || 1) })) + "</p>" : "";
       return top(ident(who[0], managed ? managedSaid() : "", false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : "")) + acts + waiting + unkept + storeHtml(n.store));
     }
@@ -1238,14 +1228,15 @@ let doorButtonsWere = false;
       + doorsLeft + keyLeft + buyRefusedHtml(f) + "<div>" + (shown ? previewLine() : "") + signInButtons(true) + signInCaption() + "</div>", true);
   }
   /* SIGNING OUT (the product designer's sheet 3, one act since the owner's ruling): Sign out signs out at once and asks nothing. The one
-     bubble is off line, with changes not yet on the account: the person stays signed in, the default, unless they choose to lose them.
+     bubble is off line, with changes not yet on the account: the person stays signed in, the default, unless they sign out anyway, the
+     changes staying on this computer.
      `S.so`: the shell's {owed, reach} that brought it. */
   function signOutCoverHtml() {
     onScreen("settings");
     const err = S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + "</span></div>" : "";
     const btn = (act, word, solid, id) => '<button class="btn' + (solid ? " solid" : "") + '" data-act="' + act + '"' + (id ? ' id="' + id + '"' : "") + ">" + esc(word) + "</button>";
-    return "<h2>" + esc(T("Sign out without the latest changes?")) + "</h2>"
-      + '<div class="body"><p>' + esc(T("They have not reached your account, and this computer is offline.")) + "</p>" + err + "</div>"
+    return "<h2>" + esc(T("Sign out before the latest changes reach the account?")) + "</h2>"
+      + '<div class="body"><p>' + esc(T("This computer is offline. The changes stay on it and reach the account at the next sign-in here.")) + "</p>" + err + "</div>"
       + '<div class="foot"><span class="spacer"></span>' + btn("cover-close", T("Cancel"), true, "soDefault") + btn("so-lose", T("Confirm")) + "</div>"; /* plant:so-stay-default */
   }
   /** "today, 14:02", or the day and minute where it was not today. */
@@ -1393,7 +1384,6 @@ let doorButtonsWere = false;
       /* placeholder */
       seatVal = T("No seat");
       seatLine = ds.unusable ? licenceRefusedWords(ds.unusable)
-        : ds.status === "none" && unseatedWords(ds.unseated) ? unseatedWords(ds.unseated) /* plant:unseated-seat-row */
         : ds.status === "none" ? T("This account holds no licence on this computer, so no catalog opens yet.")
         : T("The licence for this account has ended, so catalogs do not open. Studio checks the licence each time it opens.");
     } else {
