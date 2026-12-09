@@ -7,7 +7,7 @@
  * box presses Add a language, the button in its own row, and does not make the project. The
  * Enter in the counting period presses nothing, and a desk's code presses Admit. A project name,
  * a card field and a finder keep the Enter they already had. Publish's own listener is this
- * one handler now, and Enter in its note box while the box is empty publishes, as its foot says (ce10, ce11).
+ * one handler now.
  *
  * With the focus on no field (the cover's words, or nothing at all), Enter presses the solid
  * button of a cover that has a field (ce16, ce17). A cover with no field is a confirmation, and
@@ -24,8 +24,8 @@
  *
  * PROVED BY MAKING IT FAIL: COVER_ENTER_APP=<a copy of ui/app.js> reads that copy. A copy whose
  * confirmKey returns "" reddens ce2, ce3, ce5 and ce10 (ce9 retired, P2). Two plants, each removed in a scratch
- * copy (tests/plant-copy.mjs): the no-field guard (f11-enter) reddens ce21, the relay start's
- * mark (f11-relay-enter) reddens ce20, and the empty note's Enter (pn-empty-enter) reddens ce10. ETIUDA_PLANTS=off skips both and counts them.
+ * copy (tests/plant-copy.mjs): the no-field guard (f11-enter) reddens ce21, and the relay start's
+ * mark (f11-relay-enter) reddens ce20. ETIUDA_PLANTS=off skips both and counts them.
  *
  * Node only, no window, no Electron. Exit 0 when every check holds, 1 when any fails.
  */
@@ -39,7 +39,7 @@ import { uiCode } from "./ui-code.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
-const EXPECTED = 26; /* 26 less ce9, retired with the code door (P2), and the empty note's plant */
+const EXPECTED = 25; /* 26 less ce9, retired with the code door (P2) */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 let skipped = 0;
 function skip(line) {
@@ -142,26 +142,16 @@ check(r.act === "" && pressed.length === 0,
   "ce8 Enter in the counting period presses nothing: " + JSON.stringify(r.act));
 
 /* RETIRED, P2 (no code is typed in a desk's row): ce9, "Enter in a desk's code admits that desk". */
-/* THE PUBLISH WINDOW'S NOTE (its file name is no longer typed): Enter in the note while it is empty publishes, as the foot
-   says, since no note is needed; once a word is written Enter is a new line and Ctrl+Enter publishes. */
 solid.getAttribute = (k) => (k === "data-act" ? "do-publish" : null);
-P.S.cover = "publish";
-const note = (value) => Object.assign(field("TEXTAREA", "leadNote-en", {
-  attr: { "data-lead": "en" }, closest: (sel) => (sel === "#dlg" ? dlg : null) }), { value });
 pressed.length = 0;
-r = key(note(""));
-const blank = key(note("  "));
-check(r.act === "do-publish" && r.prevented && blank.act === "do-publish" && pressed.join() === "do-publish,do-publish",
-  "ce10 Enter in the publish window's empty note, or one of spaces only, publishes: " + JSON.stringify([r.act, blank.act]));
-pressed.length = 0;
-const typedNote = key(note("The courier hours."));
-const ctrlNote = key(note("The courier hours."), { ctrlKey: true });
+r = key(inDlg("INPUT", "fileName", null));
+check(r.act === "do-publish" && pressed.join() === "do-publish",
+  "ce10 Enter in the publish cover's file name still publishes: " + r.act);
 P.__set("prBusy", true);
-const busyNote = key(note(""));
+pressed.length = 0;
+r = key(inDlg("INPUT", "fileName", null));
+check(r.act === "" && pressed.length === 0, "ce11 a publish already going is not pressed again");
 P.__set("prBusy", false);
-check(typedNote.act === "" && !typedNote.prevented && ctrlNote.act === "do-publish" && busyNote.act === "" && pressed.join() === "do-publish",
-  "ce11 once a word is written Enter in the note is a new line and Ctrl+Enter publishes, and a publish already going is not pressed again: "
-  + JSON.stringify([typedNote.act, ctrlNote.act, busyNote.act]));
 
 function cover(kind, extra) {
   Object.assign(P.S, { cover: kind, err: null, coverKind: null, keyWant: null, keyCopy: null, newLangs: null }, extra || {});
@@ -213,12 +203,12 @@ const words = (box) => ({ tagName: "SPAN", closest: (sel) => (sel === "#dlg" ? b
 /* A control inside the cover: a tick (a span with an act) and a button keep their own Enter. */
 function control(box, tag) {
   const c = {
-    tagName: tag, disabled: false, getAttribute: (k) => (k === "data-act" ? "pr-lead" : null),
+    tagName: tag, disabled: false, getAttribute: (k) => (k === "data-act" ? "warn" : null),
     closest: (sel) => (sel === "#dlg" ? box : /\[data-act\]|(^|, )button\b/.test(sel) ? c : null),
   };
   return c;
 }
-["do-key-restore", "do-team-new", "do-team-exports", "cover-close", "pr-lead",
+["do-key-restore", "do-team-new", "do-team-exports", "cover-close", "warn",
   "do-member-remove", "do-team-handover", "vr-discard-go"].forEach(watch);
 
 P.S.plan = { dir: "p", next: 2, lint: { errors: 0, warnings: 1, rows: [] }, langs: ["en"] };
@@ -388,8 +378,6 @@ copyPlants({
     /* RE-AIMED (Make a team asks nothing): was the cover's foot taken away; now its Close marked data-enter, which Enter would press. */
     { mark: "ton-cover", leg: "ce20", rel: "ui/app.js", line: "        + '<button class=\"btn solid\" data-act=\"cover-close\" data-enter>' + esc(T(\"Close\")) + \"</button></div>\";" },
     { mark: "reset-word-enter", leg: "ce22", rel: "ui/app.js", line: "" },
-    /* the empty note's Enter taken away: the note box is a textarea like any other again */
-    { mark: "pn-empty-enter", leg: "ce10", rel: "ui/app.js", line: "      && false;" },
   ],
 });
 

@@ -284,6 +284,7 @@
     "Awaiting its {LANG} text on {CARDS}.":
       "{LANG}: tekst jeszcze do uzupełnienia, {CARDS}.",
     "Awaiting its {LANG} text.": "{LANG}: tekst jeszcze do uzupełnienia.",
+    "Publish with the warnings unfixed": "Publikuj mimo ostrzeżeń",
     "Rev": "Wersja",
     "rev {a} becomes rev {b}": "wersja {a} zmieni się na {b}",
     "The last publish was {when}.": "Ostatnia publikacja: {when}.",
@@ -291,21 +292,25 @@
     "Stamped for you. A second publish today would be {edition}.":
       "Nadawane automatycznie. Druga publikacja tego samego dnia dostanie {edition}.",
     "Notes": "Notatki",
+    "What changed in this rev": "Co zmieniło się w tej wersji",
     /* Polish 03, item 9: the label of the note publishing over errors needs. Placeholder Polish
        for the copywriter. */
     "Why these can go out as they are": "Dlaczego mogą wyjść w tej postaci",
+    "Kept in the archive beside the file, and readable there forever.":
+      "Zostają w archiwum obok pliku, na stałe.",
     /* The lead's note for an edition (C08, 2026-10-04). Placeholder Polish for the copywriter,
        written with the English, which is hers to replace as well. */
     "Note for this revision": "Notatka do tego wydania",
     "What the agents should know about this revision": "Co agenci powinni wiedzieć o tym wydaniu",
-    "Shown to each agent when the revision is offered, in their language where there is one, and kept in the archive.":
-      "Pokazywana każdemu agentowi, gdy proponowana jest nowa wersja, w jego języku, o ile notatkę w nim napisano, i zachowywana w archiwum.",
+    "Shown to each agent when the file is offered, in their language where you wrote one. Leave it empty to send none.":
+      "Pokazywana każdemu agentowi, gdy plik jest proponowany, w jego języku, jeśli taka wersja została napisana. Zostaw puste, żeby nic nie wysyłać.",
     "Writes to": "Miejsce zapisu",
     "File name": "Nazwa pliku",
     "Every desk will list the catalog under this name.":
       "Pod tą nazwą katalog pojawi się na każdym stanowisku.",
     "Each one offers the file to the person at it; none loads it on its own.":
       "Każde stanowisko zaproponuje plik osobie, która przy nim pracuje; żadne nie wczyta go samo.",
+    "a copy of rev {n} in the catalog's archive": "kopia wersji {n} w archiwum katalogu",
     "Cancel": "Anuluj",
     "Publish rev {n}": "Opublikuj wersję {n}",
     "{N} error": "{N} błąd",
@@ -333,8 +338,9 @@
     "Every card has its text in each language.": "Każda karta ma tekst we wszystkich językach.",
     "The name every desk lists it under, fixed by the first publish.":
       "Pod tą nazwą katalog widnieje na każdym stanowisku; ustaliła ją pierwsza publikacja.",
-    /* plant:txrw-rw1-4 stood on the seal's line of the publish window, which is gone; the mark stays until the plant guard has a
-       way to retire one. */
+    "Sealed for the team: only an admitted team member can open it.":
+      "Zapieczętowane dla zespołu: otworzy je tylko przyjęty członek zespołu.", /* plant:txrw-rw1-4 */
+    "for the archive": "do archiwum",
     "Where it goes": "Dokąd trafia",
     "{N} team member admitted reads this folder.": "Przyjęci członkowie zespołu czytający ten folder:\u00a0{N}.",
     "{N} team members admitted read this folder.": "Przyjęci członkowie zespołu czytający ten folder:\u00a0{N}.",
@@ -1980,6 +1986,8 @@
     "Desks that have not reported their version yet: {N}. Some of them may need a newer Etiuda too.":
       "Stanowiska, które nie podały jeszcze wersji: {N}. Także one mogą potrzebować nowszej Etiudy.",
     /* the copywriter's (081eb32e) */
+    "Publish anyway?": "Opublikować mimo to?",
+    /* the copywriter's (081eb32e) */
     /* the copywriter's (081eb32e) */
     "{FILE} was not used: {WHY}": "Plik {FILE} nie został użyty: {WHY}",
     "this copy of Studio cannot check a licence yet":
@@ -2279,6 +2287,7 @@
       "{CARDS}. {FINDINGS}, bez poprawek od ostatniej publikacji.",
     "{CARDS}. {FINDINGS}.": "{CARDS}. {FINDINGS}.",
     "{ERRORS}, {WARNINGS}": "{ERRORS}, {WARNINGS}",
+    "{REVS} kept so far.": "W archiwum: {REVS}.",
 
     /* THE AUDIT PACK'S SCREEN AND THE FOLDER IT WRITES (board 606, 2026-09-20). Every pair below
        is the lead engineer's draft rather than the copywriter's, as the review queue's five notes were on
@@ -2697,8 +2706,10 @@
     /* The publishing refusal opens with its outcome, as Studio's refusals do; the page's own line above keeps the state's wording. */
     "Assign this catalog to a team before publishing.": "Przed publikacją należy przypisać katalog do zespołu.",
     "Move {CATALOG} to another team?": "Przenieść katalog {CATALOG} do innego zespołu?",
-    "Team members on {TO} receive the catalog. Team members on {FROM} keep the revision they have, and changes waiting in Review are withdrawn.":
-      "Członkowie zespołu {TO} otrzymają katalog. Członkowie zespołu {FROM} zachowają wersję, którą mają, a zmiany czekające w części Do przejrzenia zostaną wycofane.",
+    "Team members on {FROM} using this catalog now, each keeping its revision: {N}.": "Członkowie zespołu {FROM} korzystający teraz z tego katalogu, każdy z zachowaną wersją: {N}.",
+    "Team members on {FROM} with changes to it waiting in Review, withdrawn when it moves: {N}.": "Członkowie zespołu {FROM} ze zmianami czekającymi w części Do przejrzenia, które zostaną wycofane po przeniesieniu: {N}.",
+    "Review first": "Najpierw przejrzyj",
+    "Team members on {TO} who will receive it: {N}.": "Członkowie zespołu {TO}, którzy otrzymają katalog: {N}.",
     "The catalog is on {TEAM} now.": "Katalog jest teraz w zespole {TEAM}.",
     "Moving to {TEAM}": "W trakcie przenoszenia do zespołu {TEAM}",
     "Finish the move": "Dokończ przenoszenie",
@@ -2858,6 +2869,10 @@
        (L1, L2, L4 to L7, and the six rule names at the end of section 2.1);
        the five after them are the engineer seat's, written with the screen, for the copywriter to replace. */
     "“{PHRASE}” reads like a commitment": "„{PHRASE}” brzmi jak zobowiązanie",
+    "Promise suggestions: {N}": "Podpowiedzi o obietnicach: {N}",
+    "Replies that read like a promise, to look over.": "Odpowiedzi, które brzmią jak obietnica, do przejrzenia.",
+    "Show them": "Pokaż je",
+    "Hide them": "Ukryj je",
     "terminus: nothing comes next on the path": "stacja końcowa: po tej karcie nie ma następnej",
     "recognised by: {RULE}": "rozpoznano po: {RULE}",
     "before it on the path: {FROM}": "wcześniej na ścieżce: {FROM}",
@@ -3170,7 +3185,7 @@
     "Left as it is. Still to answer: {N}. F8: next": "Zostawiono bez zmian. Do rozstrzygnięcia: {N}. F8: następna",
     "Finding: {HEADING}": "Uwaga: {HEADING}",
     "Finding {AT} of {ALL}: {HEADING}": "Uwaga {AT} z {ALL}: {HEADING}",
-    /* By kind, from K1 to K17; K1, K6 and K15 are already here. The counted forms of a finding (uwaga) and of a kind in
+    /* By kind, K1 to K17; K1, K6 and K15 are already here. The counted forms of a finding (uwaga) and of a kind in
      * the locative are this seat's, from her notes to N5 and K3; the quotation marks around a phrase and the undo bar's
      * line after a mark, which is K16's first sentence, likewise. */
     "{FINDINGS} in {KINDS}.": "{FINDINGS} w {KINDS}.",
@@ -3179,6 +3194,9 @@
     "{N} kind": "{N} rodzaju",
     "{N} kinds": "{N} rodzajach",
     "Open a kind, untick what is not a commitment, and mark the rest in one press.": "W każdym rodzaju wystarczy odznaczyć to, co nie jest zobowiązaniem, i oznaczyć resztę jednym kliknięciem.",
+    "By kind": "Według rodzaju",
+    "One list": "Jedna lista",
+    "Arrange": "Układ",
     "“{PHRASE}”": "„{PHRASE}”",
     "{PHRASE}, and {N} more": "{PHRASE} i jeszcze {N}",
     "{LEFT} of {ALL}": "{LEFT} z {ALL}",
@@ -3552,9 +3570,10 @@
     /* SIGNING OUT AND THE PERSON'S OTHER COMPUTERS (ui/app.js signOutCoverHtml, forgetCoverHtml, Account's Signed in on row): the
        copywriter's words fitted to the product designer's sheet 3; Forget's lede in its "until B2" version, while catalogs and drafts
        stay on the computer they were made on. A key with " ##title" is a bubble's heading, whose Polish is a noun. */
-    "Sign out without the latest changes?": "Wylogować bez najnowszych zmian?",
-    "Studio signs out once your changes are synced. Remaining: {N}. Keep Studio open.": "Studio wyloguje się po zsynchronizowaniu zmian. Pozostało: {N}. Nie należy zamykać Studia.",
-    "They have not reached your account, and this computer is offline.": "Nie dotarły jeszcze na konto, a ten komputer jest offline.",
+    "Sign out before the latest changes reach the account?": "Wylogować przed wysłaniem najnowszych zmian na konto?",
+    "Studio signs out once the teams and catalogs are synced. Remaining: {N}. Keep Studio open.": "Studio wyloguje się po zsynchronizowaniu zespołów i katalogów. Pozostało: {N}. Studio musi pozostać otwarte.",
+    "This computer is offline. The changes stay on it and reach the account at the next sign-in here.": "Ten komputer jest offline. Zmiany zostaną na nim i trafią na konto przy następnym logowaniu na tym komputerze.",
+    "Too large to sync, so on this computer only: {NAMES}.": "Za duże do synchronizacji, więc tylko na tym komputerze: {NAMES}.",
     "Signed in: {ALL}, including this one": "Zalogowane: {ALL}, w tym ten",
     /* SIGNED IN ON (Account): the computers this account is signed in on, each with Sign out. */
     "Signed in on": "Zalogowane komputery",
@@ -3569,7 +3588,7 @@
     /* The key's lines and covers with the backup copy cut out of them (the copywriter's own sentences, shortened where the copy went). */
     "{FILE} in {FOLDER} is not a signing key this Studio can read, so no new key was made over it. Once it is moved out of that folder, Studio can make a new key.": "{FILE} w folderze {FOLDER} nie jest kluczem podpisu, który to Studio potrafi odczytać, więc nie utworzono nowego klucza w miejsce tego pliku. Po przeniesieniu pliku poza ten folder Studio może utworzyć nowy klucz.",
     "This Studio's licence was issued before its signing changed. Sign in again to renew it.": "Licencję tego Studia wydano przed zmianą jego podpisu. Aby ją odnowić, należy zalogować się ponownie.",
-    "Your organisation's policy keeps the teams led from this computer here.": "Zgodnie z zasadami organizacji zespoły prowadzone z tego komputera zostają przy nim.",
+    "The organisation's policy keeps the teams led from this computer, and their catalogs, here.": "Zgodnie z zasadami organizacji zespoły prowadzone z tego komputera i ich katalogi zostają na nim.",
     "They are not synced to other computers.": "Nie są synchronizowane z innymi komputerami.",
     "{COMPUTER} opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.": "Otworzył go komputer {COMPUTER} dnia {DATE} o {TIME}. Jeśli to nie było zamierzone, wystarczy napisać na kontakt@etiuda.dev.",
     "A new computer opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.": "Nowy komputer otworzył go dnia {DATE} o {TIME}. Jeśli to nie było zamierzone, wystarczy napisać na kontakt@etiuda.dev.",

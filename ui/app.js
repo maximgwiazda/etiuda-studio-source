@@ -481,7 +481,7 @@
     prefs: Object.assign({}, PREF_DEFAULTS),
     recentCleared: null, clearedMemory: false,
     trayNotes: true, trayBadge: true, trayBubble: true, notifyProposals: true, notifyRequests: true,
-    saving: 0, err: null, wiz: null, rv: null,
+    saving: 0, err: null, coverWarn: false, wiz: null, rv: null,
     coverKind: "shelf", tagWin: null, eds: null, tagUse: null, arch: null, pair: [], diff: null, sent: "",
     up: null, asked: null, stats: null, statsAll: {}, desks: null, teamWant: "",
     teams: [], teamTab: 0, teamDir: "", teamPickDir: "", teamArch: {}, desksLoadedFor: "",
@@ -499,8 +499,8 @@
     /* IN THE MARGIN'S LAST ANSWER ({id, lang, marked, said}): the line its bubble folded to, shown under that card's box. */
     mgDone: null,
     mgKept: {},
-    /* THE LINT'S LIKELY COMMITMENTS BY KIND: the kinds' state for the project open ({dir, open, off, answered}). */
-    bk: null,
+    /* THE LINT AS KINDS OR AS ONE LIST (By kind), and its kinds' state for the project open ({dir, open, off, answered}). */
+    lintAs: "kind", bk: null,
     /* THE CHANGES SINCE THE LAST EDITION as last read ({rev, next, published, list}), the one open, the newest seen. */
     chg: null, chgSel: null, chgSeen: 0,
     /* THE LAST DELETE, WHILE IT CAN STILL BE TAKEN BACK; its title is what the bar says. The
@@ -1612,7 +1612,7 @@
          showed errors and warnings, the rail counted them, and eight cards awaiting a language
          were in neither while the publish cover said so. A path's ends are the one exception:
          listed and not counted (src/studio.mjs, findings' `ends`). */
-      + railRow("lint", T("Checks"), f.errors + f.warnings + (f.awaiting || 0) + (f.suggestions || 0), /* plant:cmr-rail */
+      + railRow("lint", T("Checks"), f.errors + f.warnings + (f.awaiting || 0) + (f.suggestions || 0),
         S.section === "lint", I("lint"))
       /* EVERY CHANGE SINCE THE LAST EDITION (board 862, Since the last edition): how many the draft keeps. */
       + railRow("changes", T("Changes"), S.open.changes || "", S.section === "changes", I("diff"))
@@ -2171,7 +2171,7 @@
     if (!node || !node.closest) return null;
     const own = node.closest(".cbx");
     if (own && own.getAttribute && own.getAttribute("data-act")) return own;
-    const lab = node.closest("label");
+    const lab = node.closest("label, .pw-tickrow");
     if (!lab || !lab.querySelector) return null;
     const box = lab.querySelector(".cbx[data-act]");
     return box && box.getAttribute && box.getAttribute("data-act") ? box : null;
@@ -2656,7 +2656,7 @@
       if (c) mlFinds(c, true).forEach((f) => out.push({ card: id, f })); /* plant:ml-walk-live */
       rows.forEach((r) => { if (r.card === id) out.push({ card: id, r }); });
     };
-    rows.forEach((r) => take(r.card)); /* plant:cmr-walk */
+    rows.forEach((r) => take(r.card));
     if (e) ceKeys().forEach((k) => { const w = e.win[k]; if (w && w.id) take(w.id); }); /* plant:ml-walk-other */
     return out;
   }
@@ -8767,13 +8767,13 @@
    * Each kind is answered at once: open it, untick what is not a commitment, mark the rest in one press (commitCards, one
    * change the undo bar takes back), then turn the remainder down (dismissMany, the project's own, as Dismiss is). A kind
    * answered closes and sinks to the foot; what this session answered is kept per project so the kind can say so. The
-   * other findings keep their table under the kinds. */
+   * other findings keep their table under the kinds; One list is the table alone, as it was. */
   function bkState() {
     const dir = S.open && S.open.dir;
     if (!S.bk || S.bk.dir !== dir) S.bk = { dir, open: null, off: new Set(), answered: {} };
     return S.bk;
   }
-  const bkOn = () => (S.lfilter === "all" || S.lfilter === "suggestions")
+  const bkOn = () => S.lintAs !== "list" && (S.lfilter === "all" || S.lfilter === "suggestions")
     && (mgRows().length > 0 || Object.keys(bkState().answered).length > 0);
   const bkQuote = (p) => withHtml(T("“{PHRASE}”", { PHRASE: "{PHRASE}" }), "PHRASE", phraseHtml(p));
   const bkName = (k) => { const s = ruleSaid(k) || k; return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -8828,7 +8828,8 @@
   function bkHtml() {
     const gs = bkGroups();
     return '<div class="bk-head"><div><h1>' + esc(T("What the checks found")) + '</h1><p class="lede" id="bkLede">'
-      + esc(bkLede(gs)) + "</p></div>" /* plant:cmr-head */
+      + esc(bkLede(gs)) + "</p></div>"
+      + seg("lint-as", [["kind", T("By kind")], ["list", T("One list")]], S.lintAs === "list" ? "list" : "kind", "", T("Arrange"))
       + '</div><div class="bk-list">' + gs.map(bkGroupHtml).join("") + "</div>";
   }
   /** The kinds painted again in place, each change played: sections travel, counts roll, meters fill, an opened body
@@ -8888,7 +8889,7 @@
     S.err = null;
     if (mark) {
       tookBulk(r);
-    } else { S.open.lint = r.lint || S.open.lint; if (r.likely) S.open.likely = r.likely; } /* plant:cmr-bulk */
+    } else { S.open.lint = r.lint || S.open.lint; if (r.likely) S.open.likely = r.likely; }
     const a = b.answered[k] || (b.answered[k] = { sealed: 0, not: 0 });
     if (mark) a.sealed += take.length; else a.not += take.length;
     take.forEach((x) => b.off.delete(x.card));
@@ -9182,10 +9183,14 @@
     if (S.lfilter === "warnings") rows = rows.filter((r) => r.severity === "warning");
     if (S.lfilter === "awaiting") rows = rows.filter((r) => r.severity === "awaiting");
     if (S.lfilter === "suggestions") rows = rows.filter((r) => r.severity === "suggestion");
-    /* A LIKELY COMMITMENT IS NEVER A ROW OF THIS TABLE: it is answered under its kind (bkHtml), or in its card by the stamp and
-       the margin's bubble F8 walks to, and nowhere else. */
-    rows = rows.filter((r) => !(r.severity === "suggestion" && r.kind === "commitment")); /* plant:cmr-table */
     const kinds = bkOn();
+    if (kinds) rows = rows.filter((r) => !(r.severity === "suggestion" && r.kind === "commitment"));
+    /* THE PROMISE SUGGESTIONS ARE ONE LINE WITH A COUNT (board 1016, item 8; option B agreed):
+       a new lead met 73 of them on the sample. The line stands where the first of them would, its button opens them as the
+       list always showed them (S.lsugOpen) and shuts them again. The other findings keep their rows. */
+    const isPromise = (r) => r.severity === "suggestion" && r.kind === "commitment";
+    const promiseN = kinds ? 0 : rows.filter(isPromise).length, promiseAt = promiseN ? rows.findIndex(isPromise) : -1;
+    if (promiseN && !S.lsugOpen) rows = rows.filter((r) => !isPromise(r));
     const body = rows.map((r) => {
       const ln = lintLine(r), a = ln.a, g = ln.g;
       /* A FINDING IS AN OBJECT (board 901): its sentence, the card it names, and its own buttons. */
@@ -9219,9 +9224,15 @@
             : g && r.kind === "changed-number"
             ? '<button class="btn sm" data-act="number-dismiss" data-id="' + esc(r.card) + '" data-num="'
               + esc(r.numberKey || "") + '" data-from="' + esc(r.from || "") + '">' + esc(T("Dismiss")) + "</button>"
+            : g ? '<button class="btn sm" data-act="lint-dismiss" data-id="' + esc(r.card) + '">' + esc(T("Dismiss")) + "</button>"
             : "")
         : "") + "</td></tr>";
     });
+    if (promiseN) body.splice(promiseAt, 0, '<tr><td><span class="chip note">' + esc(T("Suggestion")) + "</span></td>"
+      + '<td class="t-title">' + esc(T("Promise suggestions: {N}", { N: promiseN })) + "</td><td></td>"
+      + '<td class="wide-only">' + esc(T("Replies that read like a promise, to look over.")) + "</td>"
+      + '<td style="text-align:right"><button class="btn sm" data-act="lint-sug" aria-expanded="' + (S.lsugOpen ? "true" : "false") + '">'
+      + esc(S.lsugOpen ? T("Hide them") : T("Show them")) + "</button></td></tr>");
     const tail = (f.errors
       ? '<div class="dashed" style="margin-top:14px">'
         + esc(T("Publishing with them needs a note saying why, and the note is kept in the"
@@ -9246,7 +9257,9 @@
     $("#main").innerHTML = '<div class="pad">' + (kinds ? bkHtml() : "<h1>" + esc(T("What the checks found")) + "</h1>"
       + '<p class="lede">'
       + esc(T("Run on open, on import, and again before you publish. Jump goes to the card with"
-              + " the finding still on screen.")) + "</p>")
+              + " the finding still on screen.")) + "</p>"
+      + (S.lintAs === "list" && mgRows().length ? seg("lint-as", [["kind", T("By kind")], ["list", T("One list")]], "list",
+        "bk-arrange", T("Arrange")) : ""))
       /* "FINDING", NOT "WHAT IS WRONG" (S3e, the copywriter's note 9): one neutral heading over four kinds, two of which
          are not faults; the pill says which kind a row is. "What is wrong" stays the import cover's, over faults alone. */
       + (kinds && !rows.length ? "" : '<div class="pane"><table><tr><th></th><th>' + esc(T("Finding")) + "</th><th>"
@@ -12940,8 +12953,8 @@
      (src/studio.mjs teamFacts `below`). */
   /* plant:u6-newer stood on the press's warning for a "newer" build, which is gone; the mark stays until the plant guard has a way to retire one. */
   const prBelow = () => prRoster().filter((r) => r && r.below === true); /* plant:p5-below */
-  /* SAID BESIDE THE PRESS, NEVER ASKED: the desks below keep what they have, so it is a fact of the publish, not a decision. */
-  function prOlderHtml() {
+  const prSureWanted = () => prBelow().length > 0;
+  function prSureHtml() {
     const lines = [];
     const below = prBelow();
     /* The members admitted that have not reported a version yet, counted, and said only where there are any (the copywriter,
@@ -12952,7 +12965,10 @@
     if (below.length) lines.push(T("This revision needs Etiuda {VERSION} or newer, and these desks run an older one: {NAMES}. They keep the revision they have until a newer Etiuda is installed there.",
       { VERSION: (S.planDesks && S.planDesks.minEngine) || "", NAMES: below.map((r) => String(r.name || "") + " (" + String(r.version || "") + ")").join(", ") })
       + (quiet ? " " + quiet : ""));
-    return lines.length ? '<span class="pwc-older" data-older role="note">' + I("info") + "<span>" + esc(lines.join(" ")) + "</span></span>" : "";
+    return '<div class="pwc-sure" data-sure role="alertdialog"><h3>' + esc(T("Publish anyway?")) + "</h3>" + lines.map((l) => '<p class="n">' + I("info") + esc(l) + "</p>").join("")
+      + '<div class="row2"><span class="spacer"></span><button class="btn" data-act="pr-sure-no">' + esc(T("Cancel")) + "</button>"
+      + '<button class="btn solid" data-act="do-publish" id="prSureGo">' + esc(T("Confirm"))
+      + "</button></div></div>";
   }
 
   /* THE PUBLISH STEP OF A CATALOG ON NO TEAM: what publishing does, named for this catalog, and the ways onto a team; the copywriter's words
@@ -12991,11 +13007,6 @@
     S.prBackNext = { dir, line: T("{CATALOG} is assigned to {TEAM} and ready to publish.", { CATALOG: name, TEAM: teamName(t) }) };
     await ACTS.publish();
   }
-  /** The language whose note box the publish window shows. */
-  function prLeadOn() {
-    const codes = (S.plan && S.plan.langs) || [];
-    return codes.indexOf(S.leadOn) >= 0 ? S.leadOn : codes[0];
-  }
   function coverHtml() {
     onScreen("publish");
     const p = S.plan;
@@ -13007,7 +13018,7 @@
        nouns and the comma between them is a frame of its own, so a language that would join or
        order them differently has one place to say so. */
     /* A SUGGESTION IS COUNTED AND ASKS NOTHING (S3e, the copywriter's builder's note 2): a third clause only when there
-       is one, and the note below does not read it. A warning is counted and asks nothing either. */
+       is one, and neither the note below nor the warnings' tick reads it. */
     const checked = (f.suggestions || 0)
       ? T("{ERRORS}, {WARNINGS}, {SUGGESTIONS}", {
         ERRORS: C(f.errors, "{N} error", "{N} errors"),
@@ -13036,7 +13047,10 @@
           + (f.rows || []).filter((r) => r.severity === "error")
             .map((r) => '<div class="pw-refuse">' + I("lint-error") + "<span>" + esc(r.why) + "</span></div>").join("")
           + '<textarea class="ta" id="override" placeholder="' + esc(T("Why these can go out as they are")) + '"></textarea>'
-        : "")); /* plant:pw-no-tick */
+        /* NOT OFFERED OVER NO WARNINGS (sense pass item 35). Whether it gates or goes is the vendor's to decide; nothing reads it yet. */
+        : f.warnings > 0 ? '<span class="pw-tickrow"><span class="cbx' + (S.coverWarn ? " on" : "") + '"'
+          + ticked(S.coverWarn) + ' data-act="warn" tabindex="0"></span>' + esc(T("Publish with the warnings unfixed"))
+          + "</span>" : ""));
     /* A MODEL'S DRAFTS WAITING ARE SAID AS INFORMATION, NEVER AS A STOP (board 992, stage 4): they are not in the catalog,
        so this edition goes out without them, and the gate stays as it is. */
     const drafted = aiSet() ? aiDrafts().length : 0;
@@ -13044,11 +13058,14 @@
       (awaits.length ? awaits.join(" ") + " " + esc(T("It is a state, not a fault: the draft publishes as it stands, and the count"
         + " travels with it.")) : esc(T("Every card has its text in each language.")))
       + (drafted ? ' <span data-ai-waiting>' + esc(T("Drafts waiting to be accepted, not in this revision: {N}", { N: drafted })) + "</span>" : ""));
-    /* THE FIRST PUBLISH NAMES THE FILE FROM THE CATALOG'S TITLE (publishPlan's suggestion), and nothing is typed here;
-       Settings renames it afterwards. */
-    const fileGate = prGate("file", "file", "ok", '<span class="mono">' + esc(p.fileName) + "</span>", /* plant:pf-title-name */
+    const fileGate = prGate("file", "file", "ok", p.fileFixed
+      ? '<span class="mono">' + esc(p.fileName) + "</span>"
+      : '<span class="fname"><input class="field mono" id="fileName" value="' + esc(String(p.fileName).replace(/\.ec$/, ""))
+        + '" aria-label="' + esc(T("File name")) + '"><span class="mono">.ec</span></span>',
       esc(p.fileFixed ? T("The name every desk lists it under, fixed by the first publish.")
         : T("Every desk will list the catalog under this name.")));
+    const sealGate = prGate("seal", "lock", "ok", '<span class="pw-chip">' + I("lock") + esc(T("Sealed")) + "</span>",
+      esc(T("Sealed for the team: only an admitted team member can open it.")));
     const licGate = lic ? prGate("licence", "licence", locked ? "stop" : "ok", esc(lic.v), lic.where) : "";
     /* THE SIGNATURE: hidden when signing works; when it cannot sign, a single plain line says why or asks to sign in again. */
     const sg = p.signing || {};
@@ -13064,23 +13081,31 @@
       unsignedRefused ? esc(T("Earlier revisions of this catalog were signed. This computer cannot sign now, so this revision cannot be published."))
         : restore ? ""
         : esc(T("This computer could not sign, so the revision is published unsigned.")));
-    /* No row for the seal or the archive copy: neither can fail, so neither is a check. */
-    const gates = [lintGate, langGate, fileGate, signGate, licGate].filter(Boolean);
+    const copy = T("a copy of rev {n} in the catalog's archive", { n: revText(p.next, p.edition) });
+    const archGate = prGate("archive", "archive", "ok", esc(copy.charAt(0).toUpperCase() + copy.slice(1)),
+      esc(T("{REVS} kept so far.", { REVS: C(p.editions, "{N} rev", "{N} revs") })));
+    const gates = [lintGate, langGate, fileGate, sealGate, signGate, licGate, archGate].filter(Boolean);
     const passing = gates.length - (errs ? 1 : 0) - (locked ? 1 : 0) - (unsignedRefused ? 1 : 0);
     const codes = p.langs || [];
-    const leadOn = prLeadOn();
-    /* ONE NOTE FOR THIS EDITION, one box per language the catalog declares, one shown at a time: it is written into the
-       edition itself (src/publish.mjs, leadNotes), which is what a desk's offer shows, and into the archive's notes, which
-       the publish makes of the same table (leadNoteText). Blank throughout publishes with no note. */
-    const write = codes.length ? '<div class="blk lead">' + (codes.length > 1 ? '<div class="top"><span class="pw-seg" role="radiogroup" aria-label="'
-        + esc(T("Note for this revision")) + '">' + codes.map((code) => "<span" + saidOn("radio", code === leadOn) + ' data-act="pr-lead" data-v="' + esc(code)
+    const leadOn = codes.indexOf(S.leadOn) >= 0 ? S.leadOn : codes[0];
+    /* THE LEAD'S NOTE FOR THIS EDITION, one box per language the catalog declares, one shown at a time: it is written
+       into the edition itself (src/publish.mjs, leadNotes), which is what a desk's offer shows; Notes stays the
+       archive's. A blank box says nothing for its language, and blank throughout means the file carries no note. */
+    const lead = codes.length ? '<div class="blk lead"><div class="top"><span class="tt">' + esc(T("Note for this revision"))
+      + "</span>" + (codes.length > 1 ? '<span class="pw-seg" role="radiogroup" aria-label="' + esc(T("Note for this revision"))
+        + '">' + codes.map((code) => "<span" + saidOn("radio", code === leadOn) + ' data-act="pr-lead" data-v="' + esc(code)
           + '" tabindex="0"><i class="no" data-dot="' + esc(code) + '"></i>' + esc(langCode(code)) + "</span>").join("")
-        + "</span></div>" : "")
+        + "</span>" : "") + "</div>"
       + codes.map((code) => '<textarea class="ta" id="leadNote-' + esc(code) + '" data-lead="' + esc(code) + '" placeholder="'
         + esc(T("What the agents should know about this revision")) + '" aria-label="' + esc(T("Note for this revision")
         + " " + langCode(code)) + '"' + (code === leadOn ? "" : " hidden") + "></textarea>").join("")
-      + '<span class="n">' + esc(T("Shown to each agent when the revision is offered, in their language where there is one, and kept in the archive."))
-      + "</span></div>" : "";
+      + '<span class="n">' + esc(T("Shown to each agent when the file is offered, in their language where you wrote one."
+        + " Leave it empty to send none.")) + "</span></div>" : "";
+    const write = '<div class="blk"><div class="top"><span class="tt">' + esc(T("Notes")) + '</span><span class="n">'
+      + esc(T("for the archive")) + "</span></div>"
+      + '<textarea class="ta" id="notes" placeholder="' + esc(T("What changed in this rev")) + '" aria-label="'
+      + esc(T("Notes")) + '"></textarea><span class="n">' + esc(T("Kept in the archive beside the file, and readable there forever."))
+      + "</span></div>" + lead;
     const where = '<div class="pwc-where"><span class="nm">' + esc(prFolderName(p.folder)) + "</span></div>"
       + '<span class="n pwc-dline">' + esc(prDeskLine() + " " + T("Each one offers the file to the person at it; none loads it"
         + " on its own.")) + "</span>";
@@ -13091,9 +13116,8 @@
       + "</p>" + (S.prBack && S.prBack.line ? '<p class="pwc-line" data-pr-back><b>' + esc(S.prBack.line) + "</b></p>" : "") + '</div><span class="sp"></span><div class="facts">'
       + '<div><span class="k">' + esc(T("Rev")) + '</span><span class="big" role="img" aria-label="'
         + esc(T("rev {a} becomes rev {b}", { a: p.rev, b: p.next })) + '"><span class="was">' + esc(T("rev {REV}", { REV: p.rev }))
-        + "</span>" + I("forward") + esc(T("rev {REV}", { REV: p.next })) + "</span>"
-        /* The dated stamp is the archive's name for this revision, kept as small print under the rev. */
-        + '<span class="stamp mono" data-stamp>' + esc(p.edition) + "</span></div>"
+        + "</span>" + I("forward") + esc(T("rev {REV}", { REV: p.next })) + "</span></div>"
+      + '<div><span class="k">' + esc(T("Revision")) + '</span><span class="big mono">' + esc(p.edition) + "</span></div>"
       + '<div title="' + esc(T("Stamped for you. A second publish today would be {edition}.", { edition: p.after })) + '">'
         + '<span class="k">' + esc(p.published ? T("Last published") : T("Second today")) + '</span><span class="big mono dim">'
         + esc(last) + "</span></div></div></div>"
@@ -13110,10 +13134,11 @@
         + '<div class="pwc-con mini" id="pwcCon"><div class="dm"></div></div>' + where
         + "</div></section>"
       + "</div>"
+      + (S.prSure ? prSureHtml() : "")
       + '<div class="foot pwc-foot"><span class="say">' + I("info") + esc(T("Enter publishes; Esc goes back to the cards."))
       + '</span><span class="pwc-mini"><span class="mf"></span>' + (p.folder ? '<span class="pw-path"><span class="mono">'
         + esc(prFolderName(p.folder)) + "</span></span>" : "") + "</span>"
-      + '<span class="spacer"></span>' + prOlderHtml() /* plant:p5-older-line */
+      + '<span class="spacer"></span>'
       + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
       + '<button class="btn solid" data-act="do-publish" id="prGo"' + revTitle(p.next, p.edition) + ">" + I("publish") + '<span class="lbl">'
       + esc(T("Publish rev {n}", { n: p.next })) + '</span><span class="pw-prog"></span></button></div></div>';
@@ -13829,7 +13854,7 @@
     S.so = null; S.fg = null;
     if (S.cover === "relay-lapse") relayLapseSeen();
     const lapseNext = S.lapseDue && S.lapseDue.length ? "relay-lapse" : null;
-    S.cover = lapseNext; S.plan = null; S.planDesks = null; S.up = null; S.err = null; S.memberName = ""; S.teamLeave = null;
+    S.cover = lapseNext; S.plan = null; S.planDesks = null; S.up = null; S.err = null; S.memberName = ""; S.prSure = false; S.teamLeave = null;
     S.prNoTeam = null; S.prMake = ""; S.prBack = null;
     S.teamWant = ""; S.teamEnding = "";
   }
@@ -13924,7 +13949,7 @@
     const back = had && typed[had] != null ? document.getElementById(had) : null;
     const first = back || $("#newName") || $("#upName") || $("#newLang")
       || (S.cover === "signout" ? $("#soDefault") : null)
-      || $("#override") || (press ? $("#leadNote-" + prLeadOn()) : null) || $("#inviteName");
+      || $("#override") || $("#notes") || $("#inviteName");
     if (first) first.focus();
     /* A REFUSAL IS SAID WHERE THE PRESS WAS: at the foot of a long cover it was painted below
        the fold and the press read as doing nothing. */
@@ -14081,7 +14106,7 @@
       return { copy: [[T("Copy the title"), text(c.title, l)], [T("Copy the text"), text(c.body, l)], [T("Copy the id"), id]],
         acts, rename, own: where === "node" };
     },
-    /* A LINT ROW, in the table or under its kind: its sentence, the card it names, and its own buttons; a row with no
+    /* A LINT ROW, in the one list or under its kind: its sentence, the card it names, and its own buttons; a row with no
        Jump of its own opens its card. */
     finding(el) {
       const cell = el.querySelector ? el.querySelector(".t-title, .bk-q") : null;
@@ -17591,6 +17616,8 @@
        is one finding about the catalog and there is no card to jump to, so what it offers is
        the cards it covers, shown where cards are shown. It turns the filter ON rather than
        toggling it, because it is a going-to and not a switch. */
+    /* The promise suggestions' line (board 1016, item 8): opens them, or puts them away. */
+    "lint-sug": () => { S.lsugOpen = !S.lsugOpen; paintMain(); },
     "await-show": () => {
       S.awaitOnly = true; S.section = "cards"; S.q = ""; S.sel = null; S.err = null; paint();
     },
@@ -17700,8 +17727,8 @@
       if (r.lint) { S.open.lint = r.lint; touchRail(); }
       commitPaint(c);
     },
-    /* A path's end the lead meant (S3e-2), from the editor's line or the Lint list's row. The project keeps it, never the
-       catalog. */
+    /* A path's end the lead meant (S3e-2), from the editor's line or the Lint list's row; and a likely commitment
+       dismissed from its row, as the editor's bubble dismisses it. The project keeps both, never the catalog. */
     "end-dismiss": async (el) => {
       const id = el.getAttribute("data-id"), dir = S.open.dir;
       const r = await API.dismissEnd(dir, id);
@@ -17714,6 +17741,18 @@
       if (S.section === "lint") paintLint();
       else if (S.section === "paths") paintPaths();
       else if (c) nextPaint(c);
+    },
+    "lint-dismiss": async (el) => {
+      const id = el.getAttribute("data-id"), dir = S.open.dir;
+      const row = (S.open.lint.rows || []).find((x) => x.severity === "suggestion" && x.kind === "commitment" && x.card === id);
+      if (!row) return;
+      const r = await API.dismissLikely(dir, id, row.phrase);
+      if (!onDir(dir)) return;
+      if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
+      S.err = null;
+      if (S.open.likely) delete S.open.likely[id];
+      if (r.lint) { S.open.lint = r.lint; touchRail(); }
+      if (S.section === "lint") paintLint();
     },
     "number-dismiss": async (el) => {
       const id = el.getAttribute("data-id"), key = el.getAttribute("data-num"), from = el.getAttribute("data-from");
@@ -17961,7 +18000,15 @@
       await chgUndo(n, null);
     },
     "chg-spot": (el) => chgUndo(+el.getAttribute("data-n"), +el.getAttribute("data-i")),
-    /* By kind: a kind opened or shut, a finding's tick, and the two answers (bkAnswer). */
+    /* By kind: the arrangement, a kind opened or shut, a finding's tick, and the two answers (bkAnswer). */
+    "lint-as": (el) => {
+      const was = segOn("#main .seg[aria-label]");
+      S.lintAs = el.getAttribute("data-v") === "list" ? "list" : "kind";
+      paintMain();
+      segSlide("#main .seg[aria-label]", was);
+      Array.from(document.querySelectorAll("#main .bk-g, #main .pad > .pane")).forEach((s, i) => glideAnim(s,
+        [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], 260, { delay: 45 * Math.min(i, 8) }));
+    },
     "bk-open": (el) => {
       const b = bkState(), k = el.getAttribute("data-k");
       b.open = b.open === k ? null : k;
@@ -17975,7 +18022,7 @@
       const g = bkGroups().find((x) => x.k === b.open), foot = document.querySelector("#main .bk-g.open .bk-foot");
       if (g && foot && foot.outerHTML != null) foot.outerHTML = bkFootHtml(g);
     },
-    "bk-mark": () => bkAnswer(true), /* plant:cmr-acts */
+    "bk-mark": () => bkAnswer(true),
     "bk-none": () => bkAnswer(false),
     /* In the margin: the editor's own tick and its own Dismiss, said from the bubble, which then folds (mgFold). */
     "mg-mark": () => {
@@ -18265,12 +18312,20 @@
       const catTitle = (pr && (pr.name || pr.title)) || (fromTeam && fromTeam.project && fromTeam.project.name) || catId;
       const otherTeams = chooseTeams().filter((t) => t && t.id !== teamId);
       const targetId = otherTeams[0] ? otherTeams[0].id : "";
+      let proposals = [];
+      if (dir && API && API.proposals) {
+        try {
+          const res = await API.proposals(dir);
+          if (res && Array.isArray(res.proposals)) proposals = res.proposals;
+        } catch {}
+      }
       S.teamMove = {
         dir,
         fromTeamId: teamId,
         catId,
         catTitle,
-        targetId
+        targetId,
+        proposals
       };
       S.cover = "team-move";
       S.err = null;
@@ -19253,7 +19308,7 @@
       S.prBackNext = null;
       const [r, desks] = await Promise.all([API.publishPlan(S.open.dir), prDesksRead(S.open.dir)]);
       if (!r || r.error) { S.err = errOf(r); paint(); return; }
-      S.plan = r; S.planDesks = desks; S.cover = "publish"; S.leadOn = ""; S.prBack = back;
+      S.plan = r; S.planDesks = desks; S.cover = "publish"; S.coverWarn = false; S.leadOn = ""; S.prSure = false; S.prBack = back;
       S.err = null; prLandedHide(); paint();
     },
     /* The no-team step's two ways on: the teams this Studio leads, listed at once, each with its press; or Make a team, whose own cover
@@ -19397,6 +19452,8 @@
       if (!r || r.error) { S.err = errOf(r); S.sent = ""; paintMain(); return; }
       S.err = null; S.sent = r.file; paintMain();
     },
+    warn: (el) => { S.coverWarn = !S.coverWarn; tick(el, S.coverWarn); },
+    "pr-sure-no": () => { S.prSure = false; paintCover(); },
     "cover-close": () => {
       if (prBusy) { prSkip(); return; }
       /* The unfinished reset stays until Try again or Stop the reset. Closing it would hide the choice. */
@@ -19407,6 +19464,7 @@
     /* The notice's way to renew: the Licence cover, the notice let go. */
     "lapse-licence": () => { relayLapseSeen(); return ACTS.licence(); },
     "do-publish": async () => {
+      const notes = $("#notes") ? $("#notes").value : "";
       const over = $("#override") ? $("#override").value.trim() : "";
       if (prBusy) return;
       if (S.plan.lint.errors && !over) {            /* the note is the gate, not a warning */
@@ -19420,21 +19478,24 @@
         if (box) box.focus({ preventScroll: true });
         return;
       }
-      /* No second press for desks below the edition: the line beside the press tells of them. */ /* plant:u6-ask */
-      /* The one note, read off the boxes the cover painted: a table of text by language code, blank boxes left out. Only the
-         table is sent; the publish writes the archive's note from it by its own rule. Nothing written publishes with no note. */
+      /* WARNED FIRST (updates 6 and the version policy, point 5): an edition that asks for a newer Etiuda than a desk runs is kept
+         from that desk until it is updated. The first press says so and asks; only the second publishes. */
+      if (prSureWanted() && !S.prSure) { S.prSure = true; paintCover(); return; } /* plant:u6-ask */
+      const fileName = $("#fileName") ? $("#fileName").value : undefined;
+      /* The lead's note for the edition, read off the boxes the cover painted: a table of text by
+         language code, blank boxes left out, and no table at all where nothing was written. */
       const leadNotes = {};
       (S.plan.langs || []).forEach((code) => {
         const box = $("#leadNote-" + code);
         const v = box ? String(box.value || "").trim() : "";
         if (v) leadNotes[code] = v;
       });
-      const sent = Object.keys(leadNotes).length ? leadNotes : undefined; /* plant:pn-one-note */
       prBusy = true; prSkipped = false;
       let r = null;
       try {
         prPressing(S.plan.next);
-        r = await API.publish(S.plan.dir, { override: over || null, leadNotes: sent });
+        r = await API.publish(S.plan.dir, { notes, override: over || null, fileName,
+          leadNotes: Object.keys(leadNotes).length ? leadNotes : undefined });
       } finally { if (!r || r.error || r.refused) { prBusy = false; prSkipped = false; } }
       /* A key the press made (the sense pass's finding 9) reaches every screen that shows it, landed or refused. */
       if (r && r.signing && S.host) S.host.signing = r.signing;
@@ -20228,11 +20289,7 @@
     }
     if (t.disabled || t.readOnly) return "";
     const area = tag === "TEXTAREA";
-    /* AN EMPTY NOTE ON THE PUBLISH WINDOW KEEPS THE FOOT'S PROMISE: Enter publishes, as no note is needed. Once a word is
-       written, Enter is a new line and Ctrl+Enter publishes. */
-    const noNote = area && S.cover === "publish" && !e.ctrlKey && !e.shiftKey && t.getAttribute && t.getAttribute("data-lead") != null
-      && !String(t.value || "").trim(); /* plant:pn-empty-enter */
-    if (area && !noNote) { if (!e.ctrlKey || e.shiftKey) return ""; }
+    if (area) { if (!e.ctrlKey || e.shiftKey) return ""; }
     else if (e.ctrlKey || e.shiftKey) return "";
     if (t.closest && t.closest("button")) return "";
     const attr = (n) => t.getAttribute && t.getAttribute(n);

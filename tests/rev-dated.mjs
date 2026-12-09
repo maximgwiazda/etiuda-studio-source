@@ -16,8 +16,8 @@
  *   rd4  short labels carry the rev alone and the date in their title: the tab's chip, the open-projects list, the
  *        publish button (MOVED: "a place's caption says both in words" left with the places' overlay; rd8 holds the canvas)
  *   rd5  Statistics says the newest edition by its rev and date, in a sentence and beside its figure
- *   rd6  the publish cover's strip says each rev with its date, its dated stamp stands under the rev in small print, and
- *        the next rev goes with the edition it will be stamped with
+ *   rd6  the publish cover's strip and archive line say each rev with its date, the next rev with the edition it will be
+ *        stamped with
  *   rd7  the node half on a real archive (three publishes on a fixed clock): a desk's in-use row carries its rev and date,
  *        restoring from a rev that lacks the card is refused by the rev and date, the audit names every edition's rev and
  *        the rev a card has stood since, its pack's README and diff name both, the archive's notes name both, and a review
@@ -176,7 +176,7 @@ async function checkRd6() {
   try { html = P.coverHtml(); } catch (e) { return no("rd6", "coverHtml threw " + (e && e.message)); }
   const t = textOf(html);
   const ok = t.includes("1 card as in rev 14 (2026-10-15a)") && t.includes("2 cards go out in rev 15 (2026-10-16a)")
-    && /<span class="stamp mono" data-stamp>2026-10-16a<\/span>/.test(html) && !/catalog's archive/.test(t)
+    && t.includes("A copy of rev 15 (2026-10-16a) in the catalog's archive")
     && /id="prGo" title="rev(?: |&nbsp;|\u00a0)15 \(2026-10-16a\)"/.test(html.split(NB).join(" "));
   if (!ok) return no("rd6", JSON.stringify({ text: t.slice(0, 600) }));
   return true;

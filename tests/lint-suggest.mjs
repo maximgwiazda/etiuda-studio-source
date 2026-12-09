@@ -154,11 +154,9 @@ async function main(argv) {
     const home = loadPage({ api, uiLang: "en" });
     const P = home.page;
     open = await wire(S.openProject(dir));
-    /* MOVED: old, a switch put the commitment rows in this table; new, they stand under their kinds alone, so ls3a reads P's kind
-       opened (tests/commitment-routes.mjs holds that the table lists none). */
-    Object.assign(P.S, { open, screen: "project", section: "lint", lfilter: "all", lang: "en", sel: null });
-    const pRow3 = sugFor(open.lint, id.p, "commitment"), pKind3 = pRow3 && (pRow3.ruleKind || pRow3.rule);
-    P.__get("bkState")().open = pKind3;
+    /* MOVED (board 1016, item 8): old, the One list showed the commitment rows; new, they are one line "Promise suggestions: N" until it is opened, so these legs open it (lsugOpen) and read the rows as before; tests/checks-promise-line.mjs holds the line. */
+    /* One list: the table these legs read, which the page opened on until By kind (board 862, tests/vision-gamma.mjs 3). */
+    Object.assign(P.S, { open, screen: "project", section: "lint", lfilter: "all", lang: "en", sel: null, lintAs: "list", lsugOpen: true });
     P.paintLint();
     let html = home.node("#main").innerHTML;
     /* a row is a finding's object since board 901, so its tag carries the marks: the rows are read whatever it carries */
@@ -166,24 +164,22 @@ async function main(argv) {
     const rowOf = (title) => trs.filter(t => t.indexOf("<td>" + title + "</td>") >= 0);
     const pTr = rowOf("Card P").find(t => /chip note/.test(t)) || "";
     const cTr = rowOf("Card C").find(t => /chip note/.test(t)) || "";
-    const pSec = (new RegExp('<section class="bk-g open" data-k="' + pKind3 + '">[\\s\\S]*?</section>').exec(html) || [""])[0];
-    const pName = String(P.ruleSaid(pKind3) || ""), pBk = (/<tr class="bk-row"[^>]*>(.*?)<\/tr>/.exec(pSec) || [])[1] || "";
-    check(!!pName && pSec.indexOf("<b>" + pName.charAt(0).toUpperCase() + pName.slice(1) + "</b>") >= 0
-          && /<td class="bk-q"><span class="chip">EN<\/span> “We will refund the full amount by Friday”<\/td>/.test(pBk)
-          && /<td class="bk-where">Card P<\/td>/.test(pBk) && pTr === "",
-      "ls3a the commitment stands under its kind, named by the rule's short name (L4), with the words found and its card, and has no"
-      + " row in the table: " + pName + ", " + pBk.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|"));
+    check(/<span class="chip note">Suggestion<\/span>/.test(pTr)
+          && /<td class="t-title">“We will refund the full amount by Friday” reads like a commitment<\/td>/.test(pTr)
+          && /<td class="wide-only">recognised by: [a-z ]+<\/td>/.test(pTr) && pTr.indexOf("recognised by: P") < 0
+          && /data-act="jump"[^>]*data-fld="commits"/.test(pTr),
+      "ls3a the commitment's row: the Suggestion pill, the words found (L1), the rule's short name (L4), Jump to the tick: "
+      + (/<td class="wide-only">([^<]*)</.exec(pTr) || [])[1]);
     check(/<td class="t-title">terminus: nothing comes next on the path<\/td>/.test(cTr)
           && /<td class="wide-only">before it on the path: Card A, Card B<\/td>/.test(cTr)
           && /data-act="jump"[^>]*data-fld="next"/.test(cTr),
       "ls3b the path's end: L2, then the cards before it (L5), and Jump to the Next field");
     P.S.lfilter = "suggestions"; P.paintLint();
     const only = [...home.node("#main").innerHTML.matchAll(/<span class="chip ([a-z]+)">/g)].map(m => m[1]);
-    const sugKinds = /<section class="bk-g/.test(home.node("#main").innerHTML);
     P.S.lfilter = "warnings"; P.paintLint();
-    const noSug = home.node("#main").innerHTML.indexOf("chip note") < 0 && !/<section class="bk-g/.test(home.node("#main").innerHTML);
-    check(only.length === 1 && only.every(k => k === "note") && sugKinds && noSug,
-      "ls3d the Suggestions filter shows the kinds and the path end's row and only them; the Warnings filter shows neither: " + only.join(","));
+    const noSug = home.node("#main").innerHTML.indexOf("chip note") < 0;
+    check(only.length === 3 && only.every(k => k === "note") && noSug,
+      "ls3d the Suggestions filter shows the promise line and the two rows and only them (old: the two rows; the line is board 1016 item 8); the Warnings filter shows neither: " + only.join(","));
     P.paintRail();
     const num = (/data-v="lint"[^>]*>[^]*?<span class="num">(\d+)<\/span>/.exec(home.node("#rail").innerHTML) || [])[1];
     /* a path's end is listed and not counted */
@@ -238,13 +234,13 @@ async function main(argv) {
     const pl = loadPage({ api, uiLang: "pl" });
     await S.saveCard(dir, id.p, { body: { en: PROMISE_EN } });     /* new words after ls3i dismissed the last */
     open = await wire(S.openProject(dir));
-    Object.assign(pl.page.S, { open, screen: "project", section: "lint", lfilter: "all", lang: "en", uiLang: "pl" });
+    Object.assign(pl.page.S, { open, screen: "project", section: "lint", lfilter: "all", lang: "en", uiLang: "pl", lintAs: "list", lsugOpen: true });
     pl.page.paintLint();
     const plHtml = pl.node("#main").innerHTML;
-    check(/>Podpowiedź</.test(plHtml) && /<small>„We will send you a replacement today”<\/small>/.test(plHtml)
-          && /<b>[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż ]+<\/b>/.test(plHtml) && /stacja końcowa: po tej karcie nie ma następnej/.test(plHtml) && /wcześniej na ścieżce: Card A, Card B/.test(plHtml)
+    check(/>Podpowiedź</.test(plHtml) && /„We will send you a replacement today” brzmi jak zobowiązanie/.test(plHtml)
+          && /rozpoznano po: [a-ząćęłńóśźż ]+</.test(plHtml) && /stacja końcowa: po tej karcie nie ma następnej/.test(plHtml) && /wcześniej na ścieżce: Card A, Card B/.test(plHtml)
           && /<th>Uwagi<\/th>/.test(plHtml) && /Podpowiedź czeka na decyzję/.test(plHtml)
-          && !/>Suggestion<|nothing comes next|before it on|recognised by|>Finding<|A promise|A thing promised|A charge|An act/.test(plHtml),
+          && !/>Suggestion<|nothing comes next|before it on|recognised by|>Finding</.test(plHtml),
       "ls4b the list's new parts turn Polish whole with the screen: " + (plHtml.match(/<tr(?: [^>]*)?>.*?<\/tr>/g) || [])
         .filter(t => /chip note|<th>/.test(t)).join(" ").replace(/<[^>]+>/g, "|").replace(/\|+/g, "|"));
 
@@ -290,13 +286,13 @@ async function main(argv) {
 
     const calls5 = [];
     const api5 = {};
-    for (const k of ["saveCard", "dismissLikely", "dismissMany", "dismissEnd", "statsFor", "cardHistory"])
+    for (const k of ["saveCard", "dismissLikely", "dismissEnd", "statsFor", "cardHistory"])
       api5[k] = (...a) => { calls5.push([k, a.slice(1)]); return wire(S[k](...a)); };
     api5.stats = (d) => api5.statsFor(d);
     const home5 = loadPage({ api: api5, uiLang: "en" });
     const Q5 = home5.page;
     Object.assign(Q5.S, { open: await wire(S.openProject(dir)), screen: "project", section: "lint", lfilter: "all",
-      lang: "en", sel: null, stats: null });
+      lang: "en", sel: null, stats: null, lintAs: "list", lsugOpen: true });
     Q5.paintLint();
     const rows5 = () => [...home5.node("#main").innerHTML.matchAll(/<tr(?: [^>]*)?>(.*?)<\/tr>/g)].map(m => m[1]);
     const sugTr = (title) => rows5().find(t => t.indexOf("<td>" + title + "</td>") >= 0 && /chip note/.test(t)) || "";
@@ -304,8 +300,8 @@ async function main(argv) {
     const btns = (tr) => [...tr.matchAll(/data-act="([a-z-]+)"(?: data-id="([^"]*)")?/g)].map(m => m[1] + (m[2] === id.c ? ":C" : m[2] === id.p ? ":P" : ""));
     check(btns(cTr5).join(",") === "jump:C,paths-show:C,end-dismiss:C" && />Show on the Paths map</.test(cTr5) && />Dismiss</.test(cTr5),
       "ls5e a path end's row offers Jump, the Paths map at that card and Dismiss: " + btns(cTr5).join(","));
-    check(pTr5 === "" && /<section class="bk-g/.test(home5.node("#main").innerHTML),
-      "ls5f CONTROL: a commitment has no row in the table, so no map button and no Dismiss of its own; it stands under its kind");
+    check(btns(pTr5).join(",") === "jump:P,lint-dismiss:P" && pTr5.indexOf("Paths map") < 0,
+      "ls5f CONTROL: a commitment's row has no map button, only Jump and its own Dismiss: " + btns(pTr5).join(","));
     const edC = Q5.nextHtml(Q5.cardById(id.c));
     check(/<div class="cn-end"><span>Terminus: nothing comes next on the path\.<\/span><button class="btn sm" data-act="end-dismiss" data-id="/.test(edC)
           && edC.indexOf('data-id="' + id.c + '">Dismiss') > 0,
@@ -330,15 +326,12 @@ async function main(argv) {
           && ownLine.length === 0,
       "ls5i Dismiss on the row takes it off the list at once (the rail never counted it), and the editor's line and the map's mark"
       + " go with it, so the three still name the same cards: " + JSON.stringify([rail0, railNumEl.textContent, ownLine]));
-    /* MOVED: old, the commitment's own row in the table had a Dismiss; new, it is turned down under its kind. */
-    const pKind5 = (sugFor(Q5.S.open.lint, id.p, "commitment") || {}).ruleKind;
-    Q5.__get("bkState")().open = pKind5;
-    await Q5.ACTS["bk-none"]();
-    const sentP = calls5.find(x => x[0] === "dismissMany");
-    check(sentP && JSON.stringify(sentP[1][0]) === JSON.stringify([{ id: id.p, phrase: "We will send you a replacement today" }])
-          && !sugFor(Q5.S.open.lint, id.p, "commitment") && !Q5.likelyFor(Q5.cardById(id.p)),
-      "ls5j The rest are not commitments under its kind sends the card and its words, as the editor's bubble does, and the"
-      + " finding and the bubble both go");
+    await Q5.ACTS["lint-dismiss"]({ getAttribute: (k) => (k === "data-id" ? id.p : null) });
+    const sentP = calls5.find(x => x[0] === "dismissLikely");
+    check(sentP && sentP[1][0] === id.p && sentP[1][1] === "We will send you a replacement today"
+          && !sugFor(Q5.S.open.lint, id.p, "commitment") && !sugTr("Card P") && !Q5.likelyFor(Q5.cardById(id.p)),
+      "ls5j Dismiss on a commitment's row sends the card and its words, as the editor's bubble does, and the row and the"
+      + " bubble both go");
     const main5 = read("shell", "main.js"), preload5 = read("shell", "preload.js"), app5 = uiCode(ROOT, { except: [UI_TABLE] });
     check(typeof S.dismissEnd === "function"
           && /answer\("studio:end-not-path"[^]*?thread\.call\("dismissEnd"[,)]/.test(main5)
@@ -351,7 +344,7 @@ async function main(argv) {
     id.e = (await S.addCard(dir, shelf, "Card E", PLAIN_EN)).card.id;
     await S.saveCard(dir, id.e, { next: [id.c] });            /* a new way into C brings its row back for the Polish list */
     Object.assign(plp.S, { open: await wire(S.openProject(dir)), screen: "project", section: "lint", lfilter: "all",
-      lang: "en", uiLang: "pl" });
+      lang: "en", uiLang: "pl", lintAs: "list", lsugOpen: true });
     plp.paintLint();
     const plRow = (/<tr(?: [^>]*)?>(?:(?!<\/tr>).)*?data-act="end-dismiss"(?:(?!<\/tr>).)*?<\/tr>/.exec(plh.node("#main").innerHTML) || [""])[0];
     check(plRow && />Pomiń</.test(plRow) && />Pokaż na mapie ścieżek</.test(plRow)
@@ -420,7 +413,7 @@ async function main(argv) {
     const home6 = loadPage({ api: {}, uiLang: "en" }), P6 = home6.page;
     const listed6 = (o) => {
       Object.assign(P6.S, { open: JSON.parse(JSON.stringify(o)), screen: "project", section: "lint", lfilter: "all", lang: "en",
-        sel: null });
+        sel: null, lintAs: "list", lsugOpen: true });
       P6.paintLint();
       let door = null;
       try { door = P6.__get("reviewWaiting")().filter(x => x.kind === "check").length; } catch (e) { door = null; }

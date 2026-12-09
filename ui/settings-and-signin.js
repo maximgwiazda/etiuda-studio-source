@@ -1195,14 +1195,16 @@ let doorButtonsWere = false;
       const when = d ? { DATE: localDay(d.getTime()), TIME: String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") } : null;
       const said = !n ? "" : n.host ? T("{COMPUTER} opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.", Object.assign({ COMPUTER: String(n.host) }, when))
         : T("A new computer opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.", when);
-      const stays = s.stays === true ? '<p class="si-cap" data-store-stays>' + esc(T("Your organisation's policy keeps the teams led from this computer here.")) + "<br>"
+      const stays = s.stays === true ? '<p class="si-cap" data-store-stays>' + esc(T("The organisation's policy keeps the teams led from this computer, and their catalogs, here.")) + "<br>"
         + esc(T("They are not synced to other computers.")) + "</p>" : "";
-      return stays + (line ? '<p class="si-cap" data-store-line>' + esc(line) + "</p>" : "")
+      /* A catalog too large to travel, named in one line (src/catalog-travel.cjs bigNames). */
+      const big = Array.isArray(s.big) && s.big.length ? '<p class="si-cap" data-store-big>' + esc(T("Too large to sync, so on this computer only: {NAMES}.", { NAMES: s.big.map(String).join(", ") })) + "</p>" : "";
+      return stays + big + (line ? '<p class="si-cap" data-store-line>' + esc(line) + "</p>" : "")
         + (n ? '<p class="si-cap" data-store-notice><b>' + esc(T("Your account was signed in on a new computer")) + "</b> " + esc(said) + "</p>" : "");
     };
     if (on) {
       const who = acctWho(off ? signedWith() + " · " + T("service not reached just now") : signedWith());
-      const waiting = waitingOut ? '<p class="si-cap" data-signout-waiting>' + esc(T("Studio signs out once your changes are synced. Remaining: {N}. Keep Studio open.",
+      const waiting = waitingOut ? '<p class="si-cap" data-signout-waiting>' + esc(T("Studio signs out once the teams and catalogs are synced. Remaining: {N}. Keep Studio open.",
         { N: String(Number(waitingOut.owed) || 1) })) + "</p>" : "";
       return top(ident(who[0], managed ? managedSaid() : "", false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : "")) + acts + waiting + unkept + storeHtml(n.store));
     }
@@ -1226,14 +1228,15 @@ let doorButtonsWere = false;
       + doorsLeft + keyLeft + buyRefusedHtml(f) + "<div>" + (shown ? previewLine() : "") + signInButtons(true) + signInCaption() + "</div>", true);
   }
   /* SIGNING OUT (the product designer's sheet 3, one act since the owner's ruling): Sign out signs out at once and asks nothing. The one
-     bubble is off line, with changes not yet on the account: the person stays signed in, the default, unless they choose to lose them.
+     bubble is off line, with changes not yet on the account: the person stays signed in, the default, unless they sign out anyway, the
+     changes staying on this computer.
      `S.so`: the shell's {owed, reach} that brought it. */
   function signOutCoverHtml() {
     onScreen("settings");
     const err = S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + "</span></div>" : "";
     const btn = (act, word, solid, id) => '<button class="btn' + (solid ? " solid" : "") + '" data-act="' + act + '"' + (id ? ' id="' + id + '"' : "") + ">" + esc(word) + "</button>";
-    return "<h2>" + esc(T("Sign out without the latest changes?")) + "</h2>"
-      + '<div class="body"><p>' + esc(T("They have not reached your account, and this computer is offline.")) + "</p>" + err + "</div>"
+    return "<h2>" + esc(T("Sign out before the latest changes reach the account?")) + "</h2>"
+      + '<div class="body"><p>' + esc(T("This computer is offline. The changes stay on it and reach the account at the next sign-in here.")) + "</p>" + err + "</div>"
       + '<div class="foot"><span class="spacer"></span>' + btn("cover-close", T("Cancel"), true, "soDefault") + btn("so-lose", T("Confirm")) + "</div>"; /* plant:so-stay-default */
   }
   /** "today, 14:02", or the day and minute where it was not today. */

@@ -54,7 +54,6 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "publish-screen");
 const NOTES = "Krenesk ondrave: plasule zubynt mirqondo.";
-const NOTES_PL = "Zubynt mirqondo: krenesk ondrave plasule.";
 const WHY = "Norvan ustave brumor: greleth plasib zubess ondrork.";
 
 let asserted = 0, failed = 0;
@@ -188,10 +187,7 @@ async function main(argv) {
           && !/Asks the desks|Ask for statistics|etiuda-request/.test(cover.text),
       "1g the cover keeps nothing of the request for statistics, which is on the Statistics"
       + " screen since 560: fields " + kept.fields + ", button " + kept.button);
-    /* THE ONE NOTE IN BOTH LANGUAGES: it goes into the catalog by language and into the archive, and section 3 gives the
-       command line the same words as --notes-en and --notes-pl, so the compare holds the note too. */
-    await put("#leadNote-en", NOTES);
-    await put("#leadNote-pl", NOTES_PL);
+    await put("#notes", NOTES);
 
     /* THE COVER WRITES THE CATALOG AND NOTHING BESIDE IT: no second output is offered, by its
        control or by the name of a file it would write. */
@@ -202,9 +198,10 @@ async function main(argv) {
     check(!second.box && !second.html,
       "1e the cover offers no second output: box " + second.box + ", an .html name " + second.html);
 
-    /* Warnings ask for nothing, so no tick stands on the cover, here over none and in 2k over some. */
+    /* 2k now sees only a cover with warnings, since the waiting fixture carries one, so the
+       other half of item 35 is held here: the twin has none, and the tick is not offered. */
     const warnTick = await page.evaluate(() => !!document.querySelector('#dlg [data-act="warn"]'));
-    check(!warnTick, "1h no warnings tick is offered: tick "
+    check(!warnTick, "1h the warnings tick is not offered over no warnings (item 35): tick "
       + warnTick + ", " + JSON.stringify((/\d+ errors?[^]{0,40}?\d+ warnings?/.exec(cover.text) || [""])[0]));
 
     await press('[data-act="do-publish"]', 4000);
@@ -286,7 +283,9 @@ async function main(argv) {
       const gate = (n) => (document.querySelector('#dlg .pwc-gate[data-gate="' + n + '"]') || {}).textContent || "";
       return { checked: gate("lint") + " " + gate("langs"),
                asks: !!document.querySelector("#override"),
-               /* Every tick on the cover with the words beside it: none stands, the awaiting state's or the warnings'. */
+               /* Every tick on the cover with the words beside it. The warnings tick stands on
+                  this cover, so the claim is that no tick is about the awaiting state, not that
+                  the cover has no tick at all. */
                ticks: Array.from(document.querySelectorAll("#dlg .cbx"))
                  .map(b => ((b.parentNode || {}).textContent || "").trim()) };
     });
@@ -298,12 +297,41 @@ async function main(argv) {
       "2i and it asks for nothing: no override box, and no tick on the cover is about the"
       + " awaiting state (" + JSON.stringify(wait.ticks) + ")");
     const warnN = +((/(\d+) warnings?/.exec(wait.checked) || [])[1] || 0);
-    check(warnN > 0 && wait.ticks.length === 0,
-      "2k no tick is offered over warnings either, as warnings ask for nothing: " + warnN + " warning(s), ticks "
+    check(wait.ticks.some(w => /warnings unfixed/.test(w)) === warnN > 0,
+      "2k the warnings tick is offered only over warnings (item 35): " + warnN + " warning(s), ticks "
       + JSON.stringify(wait.ticks));
 
-    /* RETIRED: 2l and 2m, "a ticked box differs from an empty one at 4.5:1 or more in both themes" and "the box says its state
-       as a checkbox", measured on the warnings tick, which is gone; warnings ask for nothing. */
+    /* A TICK IS SEEN IN BOTH THEMES (sense pass item 28): the warnings box, ticked and
+       then unticked, its two fills read off the page in each theme and held at 4.5:1 or more,
+       and its state said to a screen reader. Put back unticked, which is how 2j expects it. */
+    const lum = (rgb) => {
+      const c = (rgb.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number).map(v => v / 255)
+        .map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    const ratio = (a, b) => { const x = lum(a), y = lum(b);
+      return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const fills = {};
+    const theme0 = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+    for (const th of ["light", "dark"]) {
+      await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), th);
+      await press('#dlg [data-act="warn"]', 250);
+      await settleOn(page, '(document.querySelector("#dlg [data-act=\\"warn\\"]") || {}).getAttribute("aria-checked") === "true"', { bound: 30000 });
+      const on = await page.evaluate(() => { const b = document.querySelector('#dlg [data-act="warn"]');
+        return { bg: getComputedStyle(b).backgroundColor, aria: b.getAttribute("aria-checked") }; });
+      await press('#dlg [data-act="warn"]', 250);
+      await settleOn(page, '(document.querySelector("#dlg [data-act=\\"warn\\"]") || {}).getAttribute("aria-checked") === "false"', { bound: 30000 });
+      const off = await page.evaluate(() => { const b = document.querySelector('#dlg [data-act="warn"]');
+        return { bg: getComputedStyle(b).backgroundColor, aria: b.getAttribute("aria-checked") }; });
+      fills[th] = { ratio: +ratio(on.bg, off.bg).toFixed(2), on: on.bg, off: off.bg,
+                    aria: on.aria + "/" + off.aria };
+    }
+    await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme0);
+    check(fills.light.ratio >= 4.5 && fills.dark.ratio >= 4.5,
+      "2l a ticked box differs from an empty one at 4.5:1 or more in both themes: "
+      + JSON.stringify(fills));
+    check(fills.light.aria === "true/false" && fills.dark.aria === "true/false",
+      "2m and the box says its state as a checkbox, ticked then not: " + fills.light.aria);
     await press('[data-act="do-publish"]', 2500);
     const ecW = path.join(waiting.dir, "d-waiting.ec");
     const edsW = fs.existsSync(path.join(waiting.dir, ARCHIVE))
@@ -323,7 +351,7 @@ async function main(argv) {
 
   /* ---- 3. THE SAME PROJECT, THROUGH THE COMMAND LINE ----------------------------------------- */
 
-  const cli = spawnSync(process.execPath, ["tools/publish.mjs", b.dir, "--notes-en", NOTES, "--notes-pl", NOTES_PL, "--key", KEY_AT],
+  const cli = spawnSync(process.execPath, ["tools/publish.mjs", b.dir, "--notes", NOTES, "--key", KEY_AT],
     { cwd: ROOT, encoding: "utf8", env: Object.assign({}, process.env, { STUDIO_KEY_PASSPHRASE: KEY_WORDS }) });
   check(cli.status === 0, "3a node tools/publish.mjs published the twin, exit " + cli.status
     + (cli.status === 0 ? "" : ": " + cli.stderr.trim()));
@@ -352,14 +380,6 @@ async function main(argv) {
       "3c " + what + " is the same bytes from the screen and from the command line ("
       + sx.slice(0, 16) + ")");
   }
-  /* Equal bytes with the note lost on both sides would pass 3c, so the note is read off each side's catalog and archive. */
-  const carried = [path.join(a.dir, "twin.ec"), ecTwin].map((f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")).notes : null));
-  const archived = [a.dir, b.dir].map((d, i) => { const f = path.join(d, ARCHIVE, [edA, edB][i][0] || "", NOTES_IN_ARCHIVE);
-    return fs.existsSync(f) ? fs.readFileSync(f, "utf8") : null; });
-  check(carried.every((n) => JSON.stringify(n) === JSON.stringify({ en: NOTES, pl: NOTES_PL }))
-        && archived.every((t) => t === "EN: " + NOTES + "\n\nPL: " + NOTES_PL + "\n"),
-    "3f both doors carry the note into the catalog by language and the same words into the archive: "
-    + JSON.stringify({ carried, archived }));
 
   /* ---- 4. THE CATALOG AND NOTHING BESIDE IT ------------------------------------------------ */
 

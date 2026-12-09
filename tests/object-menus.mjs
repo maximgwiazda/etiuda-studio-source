@@ -368,6 +368,7 @@ const CHECKS = {
     P.S.lfilter = "all";
     P.S.open.lint = { rows: [{ severity: "warning", what: "a line", where: "Wharf lantern", why: "", go: { id: w.card.id, section: "cards", field: "title", lang: "pl" } }],
       errors: 0, warnings: 1, awaiting: 0, suggestions: 0 };
+    P.S.lintAs = "list";
     P.paintLint();
     const lint = w.pg.node("#main").innerHTML;
     P.S.arch = { editions: [{ edition: "2026-10-15-quay", rev: 1, counts: { cards: 1 }, notes: "" }] };
