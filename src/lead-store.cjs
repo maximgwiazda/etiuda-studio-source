@@ -13,6 +13,7 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const Travel = require("./catalog-travel.cjs");
 
 /* The folder's own scope at each provider, the desk's (its shell's SIGNIN_FOLDER_SCOPES; tests/lead-store.mjs holds the two equal).
    Microsoft's is never asked beside the managed path's service scope, since one token answers one resource. */
@@ -195,12 +196,16 @@ function relayCalls(o, me) {
    key to carry; adopt(place, plan) takes a place
    (answers true where it took it); host() this computer's name; told() is called whenever what the page shows changes; forgotten(place)
    is called once where another Studio of the person forgot this one (Forget my other computers), and this Studio then reads nothing
-   more of the store.
-   The state is userData/lead-store.json, the own key userData/lead-store-key.json, the mirror userData/lead-store/<rt>. */
-const STATE_NAME = "lead-store.json", OWN_NAME = "lead-store-key.json", MIRROR_DIR = "lead-store";
+   more of the store; catalogs, where given, what src/catalog-travel.cjs asks of this computer's catalogs folder (its roots, older,
+   stem, sampleId, write, trash and mayLand), and the catalogs then travel beside the place.
+   The state is userData/lead-store.json, the own key userData/lead-store-key.json, the mirror userData/lead-store/<rt>, and the
+   accounts whose catalogs this computer has held userData/catalog-accounts.json, which a sign-out leaves. */
+const STATE_NAME = "lead-store.json", OWN_NAME = "lead-store-key.json", MIRROR_DIR = "lead-store", SEEN_NAME = "catalog-accounts.json";
 function createLeadStore(o) {
   const stateFile = path.join(o.userData, STATE_NAME), mirrorRoot = path.join(o.userData, MIRROR_DIR);
   let st = readState(), ch = null, chRt = "", chRev = -1, certNow = null, keysNow = null, lookNow = null, busy = null, after = Promise.resolve();
+  /* The store this Studio's channel has reached at least once (a first merge of the catalogs waits for it). */
+  let reachedRt = "";
   function readState() {
     try { const s = JSON.parse(fs.readFileSync(stateFile, "utf8")); return plain(s) ? s : {}; } catch { return {}; }
   }
@@ -271,7 +276,7 @@ function createLeadStore(o) {
     fs.mkdirSync(path.join(mirrorRoot, rt), { recursive: true });
     ch = o.C.createChannel(Object.assign(o.SY.storeChannelOptions(got.keys, { id: key.id, pub: key.pub, privateKey: key.privateKey }, () => certNow, mirrorRoot, o.L.pubOf),
       { write: o.writeFile, request: o.request, connect: o.connect, say: (line) => { if (typeof o.say === "function") o.say(line); },
-        onHere: () => { if (chRt === rt) tend().catch(() => {}); } }, o.channelExtra || {}));
+        onHere: () => { if (chRt === rt) { reachedRt = rt; tend().catch(() => {}); } } }, o.channelExtra || {}));
     chRt = rt; chRev = got.keys.rev;
     ch.program.loadTeamFile(o.SY.storeTeamDoc(got.keys, o.L.pubOf, o.C.signedBytes));
     ch.start();
@@ -295,8 +300,47 @@ function createLeadStore(o) {
      changed. One at a time. */
   function tend() {
     if (busy) return busy;
-    busy = tendOnce().finally(() => { busy = null; });
+    busy = tendOnce().then((plan) => catalogsOnce().then(() => plan)).finally(() => { busy = null; });
     return busy;
+  }
+  /* THE CATALOGS (src/catalog-travel.cjs), merged into the mirror after the place, and the channel kicked where this Studio's part of
+     them changed. Their state is kept beside the store's own (st.cat); the accounts seen here (SEEN_NAME) outlast a sign-out, so the
+     next account's Studio knows another's catalogs may be here. */
+  const seenFile = path.join(o.userData, SEEN_NAME);
+  const seen = () => {
+    try { const d = JSON.parse(fs.readFileSync(seenFile, "utf8")); return plain(d) && Array.isArray(d.seen) ? d.seen.filter((m) => typeof m === "string") : []; }
+    catch { return []; }
+  };
+  const travel = o.catalogs ? Travel.createCatalogTravel(Object.assign({}, o.catalogs, { SY: o.SY, now: o.now, host: o.host,
+    me: () => { const k = me(); return k ? k.id : ""; },
+    hostOf: (id) => { const p = places().find((x) => x.by === id); return p ? p.host : ""; },
+    /* A merge still running when the person signs out writes nothing back: the state is the store's it was made for, or none. */
+    load: () => st.cat, save: (s) => { if (!keysNow || !plain(s) || s.rt !== keysNow.rt) return; st.cat = s; save(); }, seen,
+    see: (mark) => {
+      const was = seen();
+      if (was.indexOf(mark) >= 0) return;
+      try { fs.mkdirSync(o.userData, { recursive: true }); o.writeFile(seenFile, JSON.stringify({ seen: was.concat([mark]) })); } catch { /* written at the next merge */ }
+    } })) : null;
+  async function catalogsOnce() {
+    if (!travel || !keysNow || !ch) return false;
+    const changed = await travel.tend(o.C.diskIO(path.join(mirrorRoot, keysNow.rt), o.writeFile), keysNow, reachedRt === keysNow.rt);
+    if (changed && ch) ch.kick();
+    if (changed && typeof o.told === "function") o.told();
+    return changed;
+  }
+  /* The channel's own record of what reached the relay, by a path of the mirror. */
+  function sentOf() {
+    let s = null;
+    try { s = keysNow ? JSON.parse(fs.readFileSync(path.join(mirrorRoot, keysNow.rt) + ".json", "utf8")) : null; } catch { s = null; }
+    const sent = s && plain(s.sent) ? s.sent : {};
+    return (rel) => { const k = o.C.pathKey(rel); return Object.prototype.hasOwnProperty.call(sent, k) ? sent[k] : null; };
+  }
+  /* What the store holds of the catalogs here ({held, owed, big}, src/catalog-travel.cjs holding), by the mirror of the store last
+     reached, whether its channel runs now or not; none held before any store was reached in this run. */
+  function catalogsHeld() {
+    if (!travel) return { held: [], owed: 0, big: 0 };
+    if (!keysNow) { const r = travel.here(); return { held: [], owed: Object.keys(r.items).filter((i) => r.pristine.indexOf(i) < 0).length, big: 0 }; }
+    return travel.holding(o.C.diskIO(path.join(mirrorRoot, keysNow.rt)), keysNow, sentOf());
   }
   async function tendOnce() {
     if (!keysNow || !ch) return null;
@@ -355,8 +399,14 @@ function createLeadStore(o) {
     return tend();
   }
   /* WHETHER THE STORE HOLDS EVERYTHING this Studio carries (for a wipe on a shared computer, which may wipe only once it does): its place
-     written for the rows it holds now, and the relay's acknowledgement of exactly those bytes, as the channel's own record keeps it. */
+     and every catalog here (catalogsHeld). */
   async function heldAll() {
+    if (!(await placeHeld())) return false;
+    return catalogsHeld().owed === 0;
+  }
+  /* Its place written for the rows it holds now, and the relay's acknowledgement of exactly those bytes, as the channel's own record
+     keeps it. */
+  async function placeHeld() {
     if (!keysNow || !st.wrote || st.wrote.rt !== keysNow.rt) return false;
     const rows = await o.rows();
     if (!rows) return false;
@@ -366,13 +416,14 @@ function createLeadStore(o) {
     const key = me(), sent = s && plain(s.sent) && key ? s.sent[o.C.pathKey(placeRel(key.id))] : null;
     return !!sent && !sent.del && sent.sha === st.wrote.sha && sent.owe !== true; /* plant:ls-held-sent */
   }
-  /* How many of this Studio's changes have not reached the person's account: none where the store holds all it carries, or where
-     there is nothing to carry (no signing key here); else its place, the one item it keeps there until projects travel. */
+  /* How many of this Studio's changes have not reached the person's account: its place, where it carries a signing key the store does
+     not hold as it stands, and each catalog the store does not hold as it stands. */
   async function owed() {
-    if (await heldAll()) return 0;
+    let n = catalogsHeld().owed; /* plant:ct-owed */
+    if (await placeHeld()) return n;
     let rows = null;
     try { rows = await o.rows(); } catch { rows = null; }
-    return rows ? 1 : 0;
+    return n + (rows ? 1 : 0);
   }
   function others() {
     const key = me();
@@ -393,15 +444,22 @@ function createLeadStore(o) {
   function forget() {
     stop();
     keysNow = null; certNow = null; lookNow = null;
-    for (const k of ["keys", "made", "removed", "listed", "wrote", "took", "apart", "seenAt", "gen", "opened", "since", "joined", "seen"]) delete st[k];
+    reachedRt = "";
+    for (const k of ["keys", "made", "removed", "listed", "wrote", "took", "apart", "seenAt", "gen", "opened", "since", "joined", "seen", "cat"]) delete st[k];
     save();
   }
   /* A fact of this Studio's own kept beside the store's (the folder's last answer at a sign-in). */
   function note(k, v) { st[k] = v; save(); }
-  return { look, tend, write, freshKey, note, heldAll, owed, others, notices, noticeSeen, forget, stop, places,
+  /* A catalog the person removed with Remove (src/catalog-travel.cjs removed); the id of the catalog a folder here travels as (counted);
+     the names of the catalogs too large to travel (bigNames). */
+  function catalogRemoved(id) { if (travel) travel.removed(id); }
+  function catalogCounted(dir) { return travel ? travel.counted(dir) : ""; }
+  function catalogsBig() { return travel && keysNow ? travel.bigNames() : []; }
+  function catalogsHistory() { return travel && keysNow ? travel.historyHeld() : false; }
+  return { look, tend, write, freshKey, note, heldAll, owed, catalogsHeld, catalogRemoved, catalogCounted, catalogsBig, catalogsHistory, others, notices, noticeSeen, forget, stop, places,
     now: () => lookNow, state: () => st, running: () => !!ch, channel: () => ch, keys: () => keysNow, me };
 }
 
 module.exports = { FOLDER_SCOPES, folderScope, OWN_KIND, ownKey, PLACE_NAME, PLACE_KIND, placeRel, placeText, placeRead, bestOf, planOf, noticesOf, personalStoreFrom,
   othersOf,
-  relayCalls, createLeadStore, STATE_NAME, OWN_NAME, MIRROR_DIR };
+  relayCalls, createLeadStore, STATE_NAME, OWN_NAME, MIRROR_DIR, SEEN_NAME };

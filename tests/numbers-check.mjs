@@ -234,7 +234,7 @@ async function runStudioAndUiChecks(N, ck = check) {
   /* UI rendering on lint screen + publish cover. */
   const { page, node } = loadPage({ uiLang: "en" });
   Object.assign(page.S, {
-    dir, open, screen: "project", section: "lint", lfilter: "all",
+    dir, open, screen: "project", section: "lint", lfilter: "all", lintAs: "list",
     lang: "en", sel: null, stats: null, plan, planDesks: null, coverWarn: false,
   });
   page.paintLint();
@@ -242,7 +242,7 @@ async function runStudioAndUiChecks(N, ck = check) {
   ck(lintHtml.includes("Numbers differ between languages") && lintHtml.includes("Warning") && lintHtml.includes("14") && lintHtml.includes("30"),
     "nc17 paintLint renders numbers mismatch warning with English label and per-language numbers");
   const pl = loadPage({ uiLang: "pl" });
-  Object.assign(pl.page.S, { dir, open, screen: "project", section: "lint", lfilter: "all", lang: "pl", sel: null, stats: null, plan, planDesks: null, coverWarn: false });
+  Object.assign(pl.page.S, { dir, open, screen: "project", section: "lint", lfilter: "all", lintAs: "list", lang: "pl", sel: null, stats: null, plan, planDesks: null, coverWarn: false });
   pl.page.paintLint();
   ck(pl.node("#main").innerHTML.includes("Liczby r\u00f3\u017cni\u0105 si\u0119 w zale\u017cno\u015bci od j\u0119zyka"),
     "nc23 the numbers warning is said in Polish in the copywriter's words");

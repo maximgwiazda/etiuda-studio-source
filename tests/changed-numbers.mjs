@@ -174,7 +174,7 @@ async function runStudioAndUiChecks(ck = check) {
   };
   const { page, node } = loadPage({ api, uiLang: "en" });
   Object.assign(page.S, {
-    dir, open: openNow, screen: "project", section: "lint", lfilter: "all",
+    dir, open: openNow, screen: "project", section: "lint", lfilter: "all", lintAs: "list",
     lang: "en", sel: null, stats: null,
   });
   page.paintLint();
@@ -188,7 +188,7 @@ async function runStudioAndUiChecks(ck = check) {
   for (const r of untitled.lint.rows) if (r.kind === "changed-number") delete r.fromTitle;
   const painted = (uiLang, open) => {
     const p = loadPage({ api, uiLang });
-    Object.assign(p.page.S, { dir, open, screen: "project", section: "lint", lfilter: "all", lang: uiLang, sel: null, stats: null });
+    Object.assign(p.page.S, { dir, open, screen: "project", section: "lint", lfilter: "all", lintAs: "list", lang: uiLang, sel: null, stats: null });
     p.page.paintLint();
     return p.node("#main").innerHTML.replace(NB, " ");
   };
