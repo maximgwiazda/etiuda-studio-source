@@ -557,6 +557,10 @@
   const shelves = () => tags().filter((t) => t.kind === "shelf");
   const intents = () => tags().filter((t) => t.kind === "request");
   const cardById = (id) => cards().find((c) => c.id === id) || null;
+  const isCardPublished = (cOrId) => {
+    const id = cOrId && typeof cOrId === "object" ? cOrId.id : cOrId;
+    return !!(id && S.open && Array.isArray(S.open.publishedCards) && S.open.publishedCards.includes(String(id)));
+  };
 
   /* WHAT THE DRAFT IS AWAITING, as the module answered it at the open or at the last save
      (board 548). One finding per language, carrying the engine's own count and the ids of the
@@ -5483,18 +5487,23 @@
      and above the fields, because under the table a long card left them off the screen. The
      row is absent until a card is picked. */
   function cardActs(c) {
-    /* IN THE WINDOW'S FOOT, Delete, Duplicate and Retire, the sheet's order (board 1018, piece H). */
+    /* IN THE WINDOW'S FOOT, Delete for unpublished, Retire or Restore for published, Duplicate on both. */
     const some = c
-      ? '<button class="btn sm" data-act="card-del">' + I("delete")
-        + esc(T("Delete card")) + "</button>"
-        + '<button class="btn sm" data-act="card-dup">' + I("duplicate")
-        + esc(T("Duplicate")) + "</button>"
-        /* RETIRE BESIDE DUPLICATE AND DELETE, RESTORE IN ITS PLACE ON A RETIRED CARD (C07-1).
-           Retire wears no glyph: tools/icons/index.md names none for it. */
-        + (c.retired
-          ? '<button class="btn sm" data-act="card-restore">' + I("restore") + esc(T("Restore"))
-            + "</button>"
-          : '<button class="btn sm" data-act="card-retire">' + esc(T("Retire")) + "</button>")
+      ? (isCardPublished(c)
+        ? '<button class="btn sm" data-act="card-dup">' + I("duplicate")
+          + esc(T("Duplicate")) + "</button>"
+          + (c.retired
+            ? '<button class="btn sm" data-act="card-restore">' + I("restore") + esc(T("Restore"))
+              + "</button>"
+            : '<button class="btn sm" data-act="card-retire">' + esc(T("Retire")) + "</button>")
+        : '<button class="btn sm" data-act="card-del">' + I("delete")
+          + esc(T("Delete card")) + "</button>"
+          + '<button class="btn sm" data-act="card-dup">' + I("duplicate")
+          + esc(T("Duplicate")) + "</button>"
+          + (c.retired
+            ? '<button class="btn sm" data-act="card-restore">' + I("restore") + esc(T("Restore"))
+              + "</button>"
+            : ""))
       : "";
     /* `acts` IS THE CLASS THE CARDS SCREEN'S WINDOW LEG LOOKS FOR. `ed-acts` is what drops the
        corner's padding: that padding belonged to this row when it shared the table's foot with
@@ -6212,17 +6221,22 @@
     /* THE TRAY (board 862): the bar shows each ticked card by name, in its category's dress, in the order
        ticked, and keeps them through any search; a card's cross unticks it. Shift+click's range is the head's tooltip. */
     const was = bar.hidden, head = esc(C(n, "{N} card ticked", "{N} cards ticked")).replace(String(n), '<span class="tr-n">' + n + "</span>");
+    const tickedIds = Array.from(S.ticks);
+    const allPub = tickedIds.length > 0 && tickedIds.every(isCardPublished);
+    const allUnpub = tickedIds.length > 0 && tickedIds.every((id) => !isCardPublished(id));
+    const showRetire = allPub;
+    const showDelete = allUnpub;
     bar.classList.add("tray");
     bar.innerHTML = '<div class="tr-top"><b title="' + esc(T("Shift+click ticks a range")) + '">' + head + '</b><div class="tr-chips">'
-      + Array.from(S.ticks).map(trayChip).join("") + "</div></div>"
+      + tickedIds.map(trayChip).join("") + "</div></div>"
       + '<div class="tr-acts"><select class="btn sm" id="bulkMove" aria-label="' + esc(T("Move to a category")) + '"><option value="">'
       + esc(T("Move to a category")) + "</option>"
       + shelves().map((t) => '<option value="' + esc(t.id) + '">' + esc(label(t)) + "</option>").join("")
       + "</select>"
       + '<button class="btn sm" data-act="tray-replace">' + I("replace") + esc(T("Replace in these")) + "</button>"
-      + '<button class="btn sm" data-act="bulk-retire">' + esc(T("Retire")) + "</button>"
+      + (showRetire ? '<button class="btn sm" data-act="bulk-retire">' + esc(T("Retire")) + "</button>" : "")
       + '<button class="btn sm" data-act="export-cards">' + I("export") + esc(T("Export cards")) + "</button>"
-      + '<button class="btn sm" data-act="bulk-delete">' + I("delete") + esc(T("Delete")) + "</button>"
+      + (showDelete ? '<button class="btn sm" data-act="bulk-delete">' + I("delete") + esc(T("Delete")) + "</button>" : "")
       + '<span class="spacer"></span>'
       + (S.bulkSent ? pathObject(S.bulkSent)
         : '<span class="n">' + esc(T("Kept through searches")) + "</span>")
@@ -14075,10 +14089,14 @@
       const rename = () => nameStart(where, id);
       const acts = [ctxRow(T("Open"), I("edit"), () => cardOpen(id), where === "node" ? "" : "Enter"),
         ctxRow(T("Rename"), I("rename"), rename, keyLabel("rename", "F2")),
-        ctxRow(T("Duplicate"), I("duplicate"), () => cardDo(id, "card-dup")),
-        c.retired ? ctxRow(T("Restore"), I("restore"), () => cardDo(id, "card-restore"))
-          : ctxRow(T("Retire"), "", () => cardDo(id, "card-retire")),
-        ctxRow(T("Delete card"), I("delete"), () => cardDo(id, "card-del"))];
+        ctxRow(T("Duplicate"), I("duplicate"), () => cardDo(id, "card-dup"))];
+      if (isCardPublished(c)) {
+        acts.push(c.retired ? ctxRow(T("Restore"), I("restore"), () => cardDo(id, "card-restore"))
+          : ctxRow(T("Retire"), "", () => cardDo(id, "card-retire")));
+      } else {
+        if (c.retired) acts.push(ctxRow(T("Restore"), I("restore"), () => cardDo(id, "card-restore")));
+        acts.push(ctxRow(T("Delete card"), I("delete"), () => cardDo(id, "card-del")));
+      }
       if (S.section !== "paths") acts.push(ctxRow(T("Show on the Paths map"), I("paths"), () => pathsOpen(id)));
       return { copy: [[T("Copy the title"), text(c.title, l)], [T("Copy the text"), text(c.body, l)], [T("Copy the id"), id]],
         acts, rename, own: where === "node" };
