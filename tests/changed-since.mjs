@@ -141,7 +141,10 @@ async function main(argv) {
   await S.saveCard(dir, card.Anchor, { body: { en: "The anchor answer, reworded by the author." } });   /* a changed card */
   const dock = (await S.addCard(dir, fees, "Dock", "The dock answer, in full.")).card.id;                  /* a new card */
   await S.retireCard(dir, card.Cleat);                                                                    /* live there, retired here */
-  await S.deleteCard(dir, card.Eaves);                                                                    /* live there, gone from the draft */
+  /* A published card cannot be removed via deleteCard; the draft file is written directly to simulate a card gone from the draft as if edited on another computer or before the rule. */
+  const draftEaves = readJson(file);
+  draftEaves.cards = draftEaves.cards.filter((c) => c.id !== card.Eaves);
+  fs.writeFileSync(file, JSON.stringify(draftEaves, null, 1) + "\n", "utf8");
   await S.renameTag(dir, berth, { en: "asking about a berth change" });                                   /* a changed intent */
   await S.deleteTag(dir, tide);                                                                           /* an intent gone since */
   const wharf = (await S.addTag(dir, "shelf", { en: "Wharf notes", pl: "Uwagi o nabrzeżu" })).tag.id;      /* a new category */
