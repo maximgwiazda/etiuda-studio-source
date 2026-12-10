@@ -86,11 +86,7 @@ async function main(argv) {
     await S.saveCard(dir, id.b, { title: { en: "Card B, changed", pl: "Karta B" } });
     await S.retireCard(dir, id.c, true);
     id.e = (await S.addCard(dir, close, "Card E", "Good morning.")).card.id;
-    /* A published card cannot be removed via deleteCard; the draft file is written directly to simulate a card gone from the draft as if edited on another computer or before the rule. */
-    const draftPath = path.join(dir, "draft.json");
-    const draft = JSON.parse(fs.readFileSync(draftPath, "utf8"));
-    draft.cards = (draft.cards || []).filter((c) => c.id !== id.d);
-    fs.writeFileSync(draftPath, JSON.stringify(draft, null, 2) + "\n", "utf8");
+    await S.deleteCard(dir, id.d);
     const moved = (await S.publishPlan(dir)).strip;
     check(same.first === false && kinds(same).join("|") === "uu|uu" && kinds(moved).join("|") === "uc|rnr",
       "pr1b after a publish every card is as it was; then a changed, a retired, a new and a deleted card read c, r, n and r;"

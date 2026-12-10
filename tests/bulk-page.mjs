@@ -45,19 +45,11 @@ async function main(argv) {
   const shelfB = (await S.addTag(dir, "shelf", { en: "Workshops", pl: "Warsztaty" })).tag.id;
   const ids = [];
   const PRICE = [1, 1, 1, 0, 0, 0];
-  for (let i = 0; i < 3; i++) {
-    const r = await S.addCard(dir, shelfA, "Card " + "ABCDEF"[i], "Courier costs " + (PRICE[i] ? "18 zł" : "20 zł") + " in Poland.");
+  for (let i = 0; i < 6; i++) {
+    const r = await S.addCard(dir, i < 3 ? shelfA : shelfB, "Card " + "ABCDEF"[i], "Courier costs " + (PRICE[i] ? "18 zł" : "20 zł") + " in Poland.");
     ids.push(r.card.id);
     /* the first card also holds a word form, so that Whole words and Match case change what a search for kurier finds */
     await S.saveCard(dir, r.card.id, { body: { pl: "Kurier kosztuje " + (PRICE[i] ? "18 zł" : "20 zł") + " w Polsce" + (i === 0 ? ", a kurierem 25 zł." : ".") } });
-  }
-  const edDir = path.join(dir, "archive", "2026-10-01-a");
-  fs.mkdirSync(edDir, { recursive: true });
-  fs.writeFileSync(path.join(edDir, "catalog.ec"), JSON.stringify({ rev: 1, cards: draftOf(dir).cards }), "utf8");
-  for (let i = 3; i < 6; i++) {
-    const r = await S.addCard(dir, shelfB, "Card " + "ABCDEF"[i], "Courier costs " + (PRICE[i] ? "18 zł" : "20 zł") + " in Poland.");
-    ids.push(r.card.id);
-    await S.saveCard(dir, r.card.id, { body: { pl: "Kurier kosztuje " + (PRICE[i] ? "18 zł" : "20 zł") + " w Polsce." } });
   }
   await S.saveFacts(dir, "Poland: courier 18 zł, locker 14 zł.\nW Polsce kurier kosztuje 18 zł.");
 
@@ -112,11 +104,10 @@ async function main(argv) {
   const bar = barHtml();
   /* Since the tray (board 862, tests/vision-gamma.mjs section 4) the bar names the ticked cards, offers Replace in these, says
      the ticks are kept through searches and unticks all; Shift+click's range is its head's tooltip. */
-  check(home.node("#bulk").hidden === false && text(bar).startsWith("3 cards ticked Card A Card B Card C Move to a category Delivery Workshops Replace in these Retire Export cards Kept through searches")
-        && !/data-act="bulk-delete"/.test(bar)
+  check(home.node("#bulk").hidden === false && text(bar).startsWith("3 cards ticked Card A Card B Card C Move to a category Delivery Workshops Replace in these Retire Export cards Delete Kept through searches")
         && /title="Shift\+click ticks a range"/.test(bar) && /data-act="bulk-untick">Untick all</.test(bar)
         && /<select class="btn sm" id="bulkMove"/.test(bar) && count(bar, "<option") === 3,
-    "bp2b with 3 ticked the bar says so, offers each category to move to, Retire, Export cards (published cards only retire, no Delete) and Untick all: " + text(bar));
+    "bp2b with 3 ticked the bar says so, offers each category to move to, Retire, Export cards, Delete (not Delete card, it acts on every ticked card) and Untick all: " + text(bar));
   P.S.find = { whole: true, matchCase: false, to: "", rows: null, places: 0, off: new Set(), asked: null };
   P.paintBulk();
   check(home.node("#bulk").hidden === true, "bp2c CONTROL: while find and replace is up the bar is not");
@@ -157,7 +148,7 @@ async function main(argv) {
 
   /* ---- 4. MOVE AND DELETE THE TICKED ---------------------------------------------------------- */
 
-  [ids[3], ids[4]].forEach(id => P.ACTS.tick(el({ "data-id": id })));
+  [ids[0], ids[1]].forEach(id => P.ACTS.tick(el({ "data-id": id })));
   await P.ACTS["bulk-delete"]();
   check(draftOf(dir).cards.length === 4 && P.S.open.draft.cards.length === 4 && /Deleted: 2/.test(text(home.node("#undo").innerHTML) || (P.paintUndo(), text(home.node("#undo").innerHTML))),
     "bp4a Delete on 2 ticked cards takes exactly those, and the undo bar says so");
@@ -300,7 +291,7 @@ async function main(argv) {
   [ids[0], ids[1], ids[2]].forEach(id => Q.ACTS.tick(el({ "data-id": id })));
   const pb = text(pl.node("#bulk").innerHTML);
   check(/3 zaznaczone karty Card A Card B Card C Przenieś do kategorii/.test(pb) && /Wycofaj/.test(pb)
-        && /Eksportuj karty Zaznaczenie zostaje przy każdym wyszukiwaniu Odznacz wszystkie/.test(pb) && !/Usuń/.test(pb)
+        && /Eksportuj karty Usuń Zaznaczenie zostaje przy każdym wyszukiwaniu Odznacz wszystkie/.test(pb)
         && /title="Shift\+klik zaznacza zakres"/.test(pl.node("#bulk").innerHTML),
     "bp7a the bar in Polish, in the sheet's words: " + pb);
   Q.S.q = "18 zł";

@@ -606,15 +606,13 @@ async function openProject(dir, o) {
     counts: countsOf(draft),
     langs: langState(draft, home),
     editions: editionsIn(home),
-    publishedCards: Array.from((await historiesOf(home)).have.keys()),
     lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.endsMeant, project.findingsLeft, project.changedNumbers),
     awaiting: awaits.rows,
     tokens: Engine.cardTokens().tokens,
     likely: likelyAll(draft, project.notPromises),
     looks: looksOf(draft),
-    /* The icons and the colours a category's fields offer (board 1018, piece A; src/engine.mjs catLooks), and the forms a
-       card's own address may take (piece B). */
-    offered: Object.assign({}, (LOOKS || (LOOKS = Engine.catLooks())).offered, { address: Engine.addressForms() }),
+    /* The icons and the colours a category's fields offer (board 1018, piece A; src/engine.mjs catLooks). */
+    offered: (LOOKS || (LOOKS = Engine.catLooks())).offered,
     changes: await changesCount(home),
     /* A LINKED COPY'S LINK, null on any other catalog: what the details screen's sign and press read (src/link.mjs). A copy
        taken from a followed team's catalog is read against o.followed, which the shell hands over. */
@@ -1179,42 +1177,17 @@ async function saveCardOnce(dir, id, patch) {
   if (typeof patch.commits === "boolean") {
     if (patch.commits) card.commits = true; else delete card.commits;
   }
-  /* THE CARD'S OWN FLAGS, ADDRESS AND LANGUAGE (board 1018, piece B), every field the format names on a card that had no
-     write path here (catalog-v2.js V2_CARD_NAMED), each by the format's own reading. The three intent and name flags are
-     true or absent, as `commits` is. `paxVoc` and `paxOwn` are 1, 0 or absent, and absent is not off: a desk derives it
-     (card-fields.js paxVocOn, paxOwnOn), so null hands the card back to the derived value. `address` holds a form per
-     grammar language, en and pl alone: a form the desk offers or the one the card already wears, and "" takes that
-     language off, the whole key when none is left. `lockLang` is a language this catalog declares, or "" for none. */
+  /* THE CARD'S OWN FLAGS AND LANGUAGE (board 1018, piece B), every field the format names on a card that had no
+     write path here (catalog-v2.js V2_CARD_NAMED), each by the format's own reading. The two intent flags are
+     true or absent, as `commits` is. `lockLang` is a language this catalog declares, or "" for none. */
   /* A field of these given in a shape the format cannot hold is refused, never skipped (the test architect's F1). */
-  for (const f of ["firstOnly", "allIntents", "intentTop"])
+  for (const f of ["allIntents", "intentTop"])
     if (f in patch && typeof patch[f] !== "boolean") throw refuse("{FIELD} cannot be {VALUE}", { FIELD: f, VALUE: JSON.stringify(patch[f]) }); /* plant:f1-card-types */
-  if ("address" in patch && (!patch.address || typeof patch.address !== "object" || Array.isArray(patch.address)
-      || Object.keys(patch.address).some(k => patch.address[k] != null && typeof patch.address[k] !== "string")))
-    throw refuse("{FIELD} cannot be {VALUE}", { FIELD: "address", VALUE: JSON.stringify(patch.address) }); /* plant:f1-card-address */
   if ("lockLang" in patch && typeof patch.lockLang !== "string")
     throw refuse("{FIELD} cannot be {VALUE}", { FIELD: "lockLang", VALUE: JSON.stringify(patch.lockLang) }); /* plant:f1-card-lock */
-  for (const f of ["firstOnly", "allIntents", "intentTop"]) {
+  for (const f of ["allIntents", "intentTop"]) {
     if (typeof patch[f] !== "boolean") continue;
     if (patch[f]) card[f] = true; else delete card[f]; /* plant:b1018-flags */
-  }
-  for (const f of ["paxVoc", "paxOwn"]) {
-    if (!(f in patch)) continue;
-    const v = patch[f];
-    if (v === null) delete card[f];
-    else if (typeof v === "boolean" || v === 0 || v === 1) card[f] = v ? 1 : 0; /* plant:b1018-pax */
-    else throw refuse("{FIELD} is on, off or left for the desk to work out, not {VALUE}", { FIELD: f, VALUE: JSON.stringify(v) });
-  }
-  if (patch.address && typeof patch.address === "object" && !Array.isArray(patch.address)) {
-    const forms = Engine.addressForms();
-    const ad = Object.assign({}, card.address && typeof card.address === "object" ? card.address : {});
-    for (const L of Object.keys(patch.address)) {
-      const v = String(patch.address[L] == null ? "" : patch.address[L]);
-      if (L !== "en" && L !== "pl") throw refuse("forms of address exist for en and pl only, not {CODE}", { CODE: L });
-      if (!v) delete ad[L];
-      else if (forms[L].indexOf(v) >= 0 || v === ad[L]) ad[L] = v; /* plant:b1018-address */
-      else throw refuse("{FORM} is not a form of address this version of Etiuda offers", { FORM: JSON.stringify(v) });
-    }
-    if (Object.keys(ad).length) card.address = ad; else delete card.address;
   }
   if (typeof patch.lockLang === "string") {
     const l = patch.lockLang.trim();
@@ -3332,15 +3305,6 @@ function dropLinksTo(draft, goneIds) {
 
 async function deleteCard(dir, id) {
   const home = path.resolve(dir);
-  const found = projectAt(home);
-  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
-  const draft = readOrRefuse(path.join(home, found.draftName));
-  const card = (draft.cards || []).find(c => c.id === id);
-  if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
-  const published = (await historiesOf(home)).have;
-  if (published.has(String(id))) {
-    throw refuse("card {ID} has already been published, so it can only be retired, not deleted", { ID: JSON.stringify(id) }); /* plant:del-pub-refuse */
-  }
   let gone = null;
   const out = await withDraft(dir, (draft) => {
     const cards = draft.cards || [];
@@ -3394,19 +3358,7 @@ async function undoDelete(dir) {
 /* ---- retiring a card and restoring it (board 834, step 6, C07) ----
  * A retired card is the card with `retired: true`, and nothing else about it changes. The flag is
  * `true` or absent, never `false`, which the engine's reader refuses (tests/format-pass.mjs fp3b). */
-async function flagCard(dir, id, on) {
-  const home = path.resolve(dir);
-  if (on) {
-    const found = projectAt(home);
-    if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
-    const draft = readOrRefuse(path.join(home, found.draftName));
-    const card = (draft.cards || []).find(c => c.id === id);
-    if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
-    const published = (await historiesOf(home)).have;
-    if (!published.has(String(id))) {
-      throw refuse("card {ID} has never been published, so it can only be deleted, not retired", { ID: JSON.stringify(id) }); /* plant:ret-unpub-refuse */
-    }
-  }
+function flagCard(dir, id, on) {
   return withDraft(dir, (draft) => {
     const card = (draft.cards || []).find(c => c.id === id);
     if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
@@ -3543,20 +3495,10 @@ function replacePlaces(dir, opts, keys) {
   });
 }
 
-async function retireCards(dir, ids) {
-  const home = path.resolve(dir);
-  const found = projectAt(home);
-  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
-  const draft = readOrRefuse(path.join(home, found.draftName));
-  const list = knownCards(draft, ids);
-  const published = (await historiesOf(home)).have;
-  const unpub = list.find(id => !published.has(String(id)));
-  if (unpub !== undefined) {
-    throw refuse("card {ID} has never been published, so it can only be deleted, not retired", { ID: JSON.stringify(unpub) }); /* plant:ret-bulk-unpub */
-  }
-  return changeMany(dir, (d) => {
-    const l = knownCards(d, ids);
-    const n = retireMany(d, l);
+function retireCards(dir, ids) {
+  return changeMany(dir, (draft) => {
+    const list = knownCards(draft, ids);
+    const n = retireMany(draft, list);
     if (!n) return { refused: "no changes" };
     return { did: { kind: "retire", cards: n } };
   });
@@ -3574,21 +3516,11 @@ function moveCards(dir, ids, shelf) {
   });
 }
 
-async function deleteCards(dir, ids) {
-  const home = path.resolve(dir);
-  const found = projectAt(home);
-  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
-  const draft = readOrRefuse(path.join(home, found.draftName));
-  const list = knownCards(draft, ids);
-  const published = (await historiesOf(home)).have;
-  const pub = list.find(id => published.has(String(id)));
-  if (pub !== undefined) {
-    throw refuse("card {ID} has already been published, so it can only be retired, not deleted", { ID: JSON.stringify(pub) }); /* plant:del-bulk-pub */
-  }
-  return changeMany(dir, (d) => {
-    const l = knownCards(d, ids);
-    const n = deleteMany(d, l);
-    dropLinksTo(d, new Set(l));    /* Undo here is the snapshot of the bytes, which holds every link as it was */
+function deleteCards(dir, ids) {
+  return changeMany(dir, (draft) => {
+    const list = knownCards(draft, ids);
+    const n = deleteMany(draft, list);
+    dropLinksTo(draft, new Set(list));    /* Undo here is the snapshot of the bytes, which holds every link as it was */
     return { did: { kind: "delete", cards: n } };
   });
 }
