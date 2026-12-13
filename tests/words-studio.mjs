@@ -108,7 +108,7 @@ function check(cond, line) {
    is drawn inside the language list's row, not by a builder of its own, and is not here.
    wd6b counts them independently: every Confirm press in the page's sources, by the act its button carries, must be some entry's
    act, save the two forms whose Confirm submits a typed name (New team, Rename), the team leader picker's, whose Confirm
-   submits the person chosen, the acts on one person in the Administration tab, and the language row's. */
+   submits the person chosen, and the language row's. */
 {
   const table = (() => {
     const pl = loadPage({ api: {}, uiLang: "pl" });
@@ -159,8 +159,7 @@ function check(cond, line) {
 
   /* wd6b: the Confirm presses of the page's sources, each by the nearest act before it, against the entries' acts. */
   const UI = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "ui");
-  /* adm-act-go: the Administration tab's acts on one person, each bubble titled by its act, not asked as a question. */
-  const NOT_ASKED = ["do-team-new", "do-team-rename", "adm-confirm", "adm-act-go", "lang-go"];
+  const NOT_ASKED = ["do-team-new", "do-team-rename", "adm-confirm", "lang-go"];
   const sourced = [];
   for (const f of fs.readdirSync(UI).filter((n) => n.endsWith(".js"))) {
     const t = fs.readFileSync(path.join(UI, f), "utf8");
