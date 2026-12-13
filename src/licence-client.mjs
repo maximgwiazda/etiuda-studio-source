@@ -601,7 +601,7 @@ async function signIn(ask, open, provider, idToken, now, seed, member, accessTok
 /* THE PLATFORM this Studio names at a sign-in and a renewal (core.mjs PLATFORMS), so the person's list of computers can say which is which;
    none on any other system. Signed, the bytes' last line (requests.mjs platformLine). */
 const PLATFORM = { win32: "windows", darwin: "mac", linux: "linux" }[process.platform];
-const SIGNIN_REFUSED = Object.freeze({ full: "signin-full", "trial-full": "signin-trial-full", "no-licence": "signin-no-licence", token: "signin-token", "other-account": "signin-other-account", "no-role": "signin-no-role" }); /* plant:admin-no-role */
+const SIGNIN_REFUSED = Object.freeze({ full: "signin-full", "no-licence": "signin-no-licence", token: "signin-token", "other-account": "signin-other-account", "no-role": "signin-no-role" }); /* plant:admin-no-role */
 /* A token holding the Agent role and not the Lead's is refused in its own words, "signin-agent-role"; every other no-role is "signin-no-role". */
 const signinRefusal = (a) => (a.reason === "no-role" && a.agent === true ? "signin-agent-role" : SIGNIN_REFUSED[a.reason] || a.reason); /* plant:agent-role-reason */
 const NO_SEAT_ROLE = Object.freeze(["signin-no-role", "signin-agent-role"]);
@@ -1118,13 +1118,12 @@ function keepWho(st, a) {
   if (left.length) next.signinLeft = left; else delete next.signinLeft; /* plant:left-client-keep */
   return next;
 }
-/** The service's `left` as kept: at most LEFT_MAX entries {licence, team, why, at}, each well formed, "own-licence" or "no-seat" (a trial this
- *  account was on whose paid licence had no seat for it). */
+/** The service's `left` as kept: at most LEFT_MAX entries {licence, team, at}, each well formed and "own-licence". */
 const LEFT_MAX = 5;
 function leftKept(list) {
   return (Array.isArray(list) ? list : []).filter((x) => x && typeof x === "object" && /^[0-9a-f]{32}$/.test(String(x.licence))
-    && (x.team === null || /^t-[0-9a-f]{16}$/.test(String(x.team))) && (x.why === "own-licence" || x.why === "no-seat") && Number.isSafeInteger(x.at) && x.at > 0)
-    .slice(0, LEFT_MAX).map((x) => ({ licence: x.licence, team: x.team, why: x.why, at: x.at }));
+    && (x.team === null || /^t-[0-9a-f]{16}$/.test(String(x.team))) && x.why === "own-licence" && Number.isSafeInteger(x.at) && x.at > 0)
+    .slice(0, LEFT_MAX).map((x) => ({ licence: x.licence, team: x.team, at: x.at }));
 }
 
 /**
@@ -1487,11 +1486,9 @@ async function listPeople(ask, open, now) {
     .map((x) => ({ invite: x.invite, team: TEAM_RE.test(String(x.team)) ? x.team : null, until: Number.isSafeInteger(x.until) ? x.until : null, claimed: count(x.claimed) }));
   const moves = parseMoves(a.moves); /* plant:mv-client-moves */
   const movesEnded = parseEnded(a.movesEnded);
-  /* Who left the asker's teams for a licence of their own (core.mjs person/list's `left`): the person, the team or null, and when; and, for the
-     owner, who of the trial's people this licence had no seat for ("no-seat"), each with the name the service keeps. */
+  /* Who left the asker's teams for a licence of their own (core.mjs person/list's `left`): the person, the team or null, and when. */
   const left = (Array.isArray(a.left) ? a.left : []).filter((x) => x && PERSON_RE.test(String(x.person)) && (x.team === null || TEAM_RE.test(String(x.team)))
-    && (x.why === "own-licence" || x.why === "no-seat") && Number.isSafeInteger(x.at) && x.at > 0).slice(0, 200)
-    .map((x) => Object.assign({ person: x.person, team: x.team, at: x.at }, x.why === "no-seat" ? { why: "no-seat", name: textOr(x.name, 200) } : {}));
+    && x.why === "own-licence" && Number.isSafeInteger(x.at) && x.at > 0).slice(0, 100).map((x) => ({ person: x.person, team: x.team, at: x.at }));
   return Object.assign({ ok: true, people, asks, invites }, reduction ? { reduction } : {}, staysKept.length ? { staysKept } : {}, moves.length ? { moves } : {},
     movesEnded.length ? { movesEnded } : {}, left.length ? { left } : {}); /* plant:left-client-list */
 }

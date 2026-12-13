@@ -127,6 +127,7 @@ import { olderFolderTeam } from "./older-folder-team.mjs"; /* a team at a folder
 import { denyBinds, LIST } from "./deny-binds.mjs";
 import { textHolder, uiSources } from "./ui-code.mjs";
 import { markHolder } from "./plant-copy.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -428,9 +429,9 @@ async function loadShell(name, o) {
   const argvWas = process.argv.slice();
   if (opts.argv) process.argv.push(...opts.argv); /* a start with Windows: --hidden (section 24) */
   try {
-    delete require.cache[main];
-    delete require.cache[path.join(path.dirname(main), "..", "engine", "pinned", "shell", "win-proxy.cjs")];
-    delete require.cache[path.join(path.dirname(main), "..", "src", "keyring-bus.cjs")];
+    dropEntry(main);
+    dropEntry(path.join(path.dirname(main), "..", "engine", "pinned", "shell", "win-proxy.cjs"));
+    dropEntry(path.join(path.dirname(main), "..", "src", "keyring-bus.cjs"));
     got.mod = require(main);
     for (let i = 0; i < 1250 && !got.windows.length; i++) await settle();
     opened = true;
@@ -786,7 +787,7 @@ async function main() {
       ipcRenderer: { invoke: async (ch, ...a) => { heard.push([ch].concat(a)); return null; }, send() {}, on() {} } };
     const load = Module._load;
     Module._load = function (req) { return req === "electron" ? stub : load.apply(this, arguments); };
-    try { delete require.cache[PRELOAD]; require(PRELOAD); } finally { Module._load = load; }
+    try { dropEntry(PRELOAD); require(PRELOAD); } finally { Module._load = load; }
     for (const given of [real, "C:/Users/someone/elsewhere.csv", { path: "C:/Users/someone/elsewhere.csv" }])
       await stub.api.importDropped(given);
     check(JSON.stringify(heard) === JSON.stringify([["studio:import-dropped", files.get(real)], ["studio:import-dropped", ""],
@@ -1988,7 +1989,7 @@ async function main() {
                    ipcRenderer: { invoke: (ch, ...a) => s.ask(ch, ...a), send() {}, on() {} } };
     const load = Module._load;
     Module._load = function (req) { return req === "electron" ? stub : load.apply(this, arguments); };
-    try { delete require.cache[PRELOAD]; require(PRELOAD); } finally { Module._load = load; }
+    try { dropEntry(PRELOAD); require(PRELOAD); } finally { Module._load = load; }
     /* A PAGE'S VALUE IS A STRING THAT ALSO ANSWERS AS AN OBJECT, so one value serves a title, a
        name and the import's pair of names alike without this leg knowing which picker takes
        which: String() of it is its word, and .files and .all are two more. */
@@ -2030,7 +2031,7 @@ async function main() {
                      ipcRenderer: { invoke: (ch, ...a) => s.ask(ch, ...a), send() {}, on() {} } };
       const load = Module._load;
       Module._load = function (req) { return req === "electron" ? stub : load.apply(this, arguments); };
-      try { delete require.cache[PRELOAD]; require(PRELOAD); } finally { Module._load = load; }
+      try { dropEntry(PRELOAD); require(PRELOAD); } finally { Module._load = load; }
       for (const m of fs.readFileSync(PRELOAD, "utf8").matchAll(/(\w+):\s*\(([^)]*)\)\s*=>\s*ipcRenderer\.invoke\("([^"]+)"/g)) {
         if (chans.indexOf(m[3]) < 0 || !bridge || typeof bridge[m[1]] !== "function") continue;
         const takes = m[2].split(",").map(x => x.trim()).filter(Boolean).length;
@@ -2565,7 +2566,7 @@ async function main() {
                    ipcRenderer: { invoke() {}, send() {}, on() {} } };
     const load = Module._load;
     Module._load = function (req) { return req === "electron" ? stub : load.apply(this, arguments); };
-    try { delete require.cache[PRELOAD]; require(PRELOAD); } finally { Module._load = load; }
+    try { dropEntry(PRELOAD); require(PRELOAD); } finally { Module._load = load; }
     /* READ WITH ITS COMMENTS TAKEN OUT (board 858, the lead engineer's carve): a call kept only in a
        comment is not a call, and 12e and 12f plant one each. Strings stay, by tests/source-text.mjs. */
     const page = fs.readdirSync(path.join(ROOT, "ui")).filter(f => /\.(js|html)$/.test(f))
@@ -2855,7 +2856,7 @@ async function main() {
       ipcRenderer: { invoke: async (ch, ...a) => { heard.push([ch].concat(a)); return null; }, send() {}, on() {} } };
     const load = Module._load;
     Module._load = function (req) { return req === "electron" ? stub : load.apply(this, arguments); };
-    try { delete require.cache[PRELOAD]; require(PRELOAD); } finally { Module._load = load; }
+    try { dropEntry(PRELOAD); require(PRELOAD); } finally { Module._load = load; }
     await stub.api.addCard("d", "sh", "Widuma", "Sarnesk.", "alts");
     await stub.api.addCard("d", "sh", "Widuma", "Sarnesk.");
     await stub.api.addCard("d", "sh", "Widuma", "Sarnesk.", offered);

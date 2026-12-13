@@ -2638,11 +2638,11 @@ answer("studio:import-plan", async (e, file, override, into) => !chosen.took("im
     importInto(into));
 }));
 
-answer("studio:import-land", async (e, file, override, into, fingerprint, asNew) => !chosen.took("import", file)
+answer("studio:import-land", async (e, file, override, into, fingerprint) => !chosen.took("import", file)
   ? unchosen("studio:import-land", file) : guard(async () => {
   holdCheck(projectsRoot());
   return thread.call("importLand", projectsRoot(), String(file || ""), override || {},
-    importInto(into), fingerprint == null ? "" : String(fingerprint), asNew === true);
+    importInto(into), fingerprint == null ? "" : String(fingerprint));
 }));
 
 answer("studio:save-card", async (e, dir, id, patch) => guard(async () => {
@@ -4967,9 +4967,6 @@ const LICENCE_SAID = {
   "signin-org": "This account's organisation has not allowed Etiuda at its sign-in provider. Its IT department can allow it; another account can be used meanwhile.",
   "signin-no-licence": "No Etiuda licence has a seat for this account. A trial, a purchase, or the licence owner assigning this account as team leader gives it one. Another account can be used instead.",
   "signin-full": "This licence has no free team leader seat. The licence's owner can free one in Studio, from the Menu, under Settings, then Account.",
-  /* The licence service's "trial-full": the trial this account had a seat on has ended and the licence bought after it has no seat free. The
-     designer's words. */
-  "signin-trial-full": "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account. The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.",
   /* The licence service's "other-account" (its keyHeld): the account signed in here is not the one this computer's team licence belongs
      to, which is never named. The copywriter's words. */
   "signin-other-account": "This computer's team licence belongs to another account. Sign in with that account instead. To use this one here, first sign out, from the Menu, under Settings, then Account.",
@@ -6746,7 +6743,7 @@ const ASK_SHOWN_MS = 30 * 86400000;
 function leftNow(st) {
   if (st.by !== "signin" || !Array.isArray(st.signinLeft)) return [];
   return st.signinLeft.filter((x) => x && /^[0-9a-f]{32}$/.test(String(x.licence)) && Number.isSafeInteger(x.at))
-    .map((x) => ({ key: x.licence + ":" + x.at, team: TEAM_PLACE.test(String(x.team)) ? x.team : null, why: x.why === "no-seat" ? "no-seat" : "own-licence" }));
+    .map((x) => ({ key: x.licence + ":" + x.at, team: TEAM_PLACE.test(String(x.team)) ? x.team : null }));
 }
 answer("studio:people-list", async (e, dir) => guard(async () => {
   const st = readServiceState(), project = String(dir == null ? "" : dir);
@@ -6798,14 +6795,10 @@ answer("studio:people-list", async (e, dir) => guard(async () => {
   /* Who left this team for a licence of their own (the service's `left`): each by the name, else the address, the list gives them; one it gives
      neither is not said. */
   const named = new Map(a.people.map((p) => [p.person, p.name || p.address || ""]));
-  const left = (Array.isArray(a.left) ? a.left : []).filter((x) => x.why !== "no-seat" && x.team === teamId && named.get(x.person)) /* plant:left-shell-team */
+  const left = (Array.isArray(a.left) ? a.left : []).filter((x) => x.team === teamId && named.get(x.person)) /* plant:left-shell-team */
     .map((x) => ({ person: x.person, name: named.get(x.person), at: x.at }));
-  /* The trial's people this licence had no seat for when it was bought (the service's `left`, "no-seat", the owner's alone): their names, said
-     once on every team's screen, since the seats are the licence's; one the service names nothing for is not said. */
-  const noSeat = (Array.isArray(a.left) ? a.left : []).filter((x) => x.why === "no-seat" && typeof x.name === "string" && x.name.trim()) /* plant:no-seat-shell */
-    .map((x) => x.name.trim());
   return Object.assign({ people: rows, invites, confirms, relay: !!relayId }, red ? { reduction: red } : {}, staysKept.length ? { staysKept } : {}, /* plant:seat-team-shell-list */
-    left.length ? { left } : {}, noSeat.length ? { noSeat } : {});
+    left.length ? { left } : {});
 }));
 answer("studio:person-admit", async (e, dir, person, from) => guard(async () => {
   const R = await refusal(), C = await licenceClient(), st = readServiceState();
@@ -7169,8 +7162,6 @@ answer("studio:ai-job-send", async (e, dir, job, card, lang, text, shelf, stamp)
   if (AI_JOBS_HERE.indexOf(j) < 0) return { draft: null, failed: { why: "unset", said: null, sent: false } };
   const k = aiLineKey(home, j, c, l0, t0, s0);
   const shownStamp = typeof stamp === "string" && stamp ? stamp : (aiLineStamps.get(k) || "");
-  /* Made before the first wait, so a Cancel pressed while the line and the service are still read reaches this run. */
-  const run = j === "import" ? aiImportRun(home) : null; /* plant:ai-import-run */
   const got = await aiJobLine(home, j, c, l0, t0, s0);
   if (!got.line) {
     aiLineStamps.delete(k);
@@ -7183,7 +7174,7 @@ answer("studio:ai-job-send", async (e, dir, job, card, lang, text, shelf, stamp)
   const C = await customerAi();
   const made = await aiAskNow(j);
   if (!made.ask) return { draft: null, failed: { why: "unset", said: made.refusal.said, sent: false, host: got.line.host } };
-  if (j === "import") return aiImportSend(home, got, made.ask, C, run);
+  if (j === "import") return aiImportSend(home, got, made.ask, C);
   const q = aiJobAsk(j, got.parts);
   const a = await made.ask(q);
   if (!a.ok) return { draft: null, failed: aiFailed(C, a.said, got.line.host) };
@@ -7210,14 +7201,12 @@ function aiFailed(C, said, host) {
 const importTextLib = lazy("import-text.mjs");
 const AI_IMPORT_MAX = 200000;
 const AI_IMPORT_PIECE = 20000;
-/* ONE RECORD FOR THE LATEST IMPORT SEND OF EACH CATALOG: Cancel marks the one it finds, and a Send pressed later starts a record of
-   its own, so a Cancel neither reaches a run begun after it nor is undone by the run it was pressed for. */
-const aiImportRuns = new Map();
-function aiImportRun(home) { const run = { cancelled: false }; aiImportRuns.set(home, run); return run; }
-async function aiImportSend(home, got, ask, C, run) {
+let aiImportCancelled = false;
+async function aiImportSend(home, got, ask, C) {
   if (got.parts && got.parts.chars > AI_IMPORT_MAX) {
     return { draft: null, proposal: null, failed: { why: "ceiling", said: null, sent: false, chars: got.parts.chars, max: AI_IMPORT_MAX, host: got.line.host } };
   }
+  aiImportCancelled = false;
   const I = await importTextLib();
   const total = (got.parts && got.parts.parts) || I.importPieceCount(got.parts.text, AI_IMPORT_PIECE);
   let asked = 0;
@@ -7229,7 +7218,7 @@ async function aiImportSend(home, got, ask, C, run) {
       ask: counted,
       known: got.parts.known,
       chunkChars: AI_IMPORT_PIECE,
-      isCancelled: () => run.cancelled,
+      isCancelled: () => aiImportCancelled,
       onPiece: (p) => { aiImportProgress(p.n, total); },
     });
   }
@@ -7259,8 +7248,7 @@ answer("studio:ai-draft-accept", async (e, dir, id, langs, titles, bodies, shelf
 answer("studio:ai-draft-discard", async (e, dir, id) => guard(async () => thread.call("modelDraftDiscard", projectDir(dir), String(id || ""))));
 /* Cancel: stops the pieces of an import not yet sent (board 992). */
 answer("studio:ai-job-cancel", async (e, dir, job) => guard(async () => {
-  const run = job === "import" ? aiImportRuns.get(projectDir(dir)) : null;
-  if (run) run.cancelled = true;
+  if (job === "import") aiImportCancelled = true;
   return { ok: true };
 }));
 /* Tells the page of an import in parts: one send per piece, inside the AI section after its channels (board 992). */
@@ -7988,8 +7976,6 @@ answer("studio:publish", async (e, dir, o) => guard(async () => {
   const r = await teamAct(await teamKeyFor(projectDir(dir)), async () => { /* plant:publish-team-act */
     const out = await thread.call("publishProject", projectDir(dir), {
       notes: asked.notes, leadNotes: asked.leadNotes, override: asked.override, fileName: asked.fileName,
-      /* The draft's print the cover was painted from (publishPlan's `print`): a draft changed since is refused as "changed". */
-      coverShowed: typeof asked.coverShowed === "string" ? asked.coverShowed : undefined,
       licenceFile: await licenceFileNow(), seen: await seenFor(), seat: await seatFor(), userData: app.getPath("userData"),
       leadKey: key, ...(await teamsNow()), ...(opens ? { key, passphrase: secret } : {}),
     });

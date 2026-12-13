@@ -273,12 +273,6 @@
       "Każde stanowisko, które czyta ten folder, dostanie propozycję tego wydania, a u nikogo nic się nie zmieni, dopóki jej nie przyjmie.",
     "The checks ran a moment ago, on the draft.":
       "Kontrola szkicu odbyła się przed chwilą.",
-    /* Said in the landed bubble only when the edition went out and the catalog's own record could not take it; the designer's words. */
-    "The catalog's own record could not be updated, so Studio still shows the previous revision and date. Desks are offered this one as usual, nothing is lost, and the next publish puts the record right.":
-      "Nie udało się zaktualizować zapisu w katalogu, więc Studio nadal pokazuje poprzednią wersję i datę. Stanowiska dostają propozycję tego wydania jak zwykle, nic nie zginęło, a następna publikacja poprawi zapis.",
-    /* Said with the counts only when Publish found the catalog changed while the cover was open; the designer's words. */
-    "The catalog changed while this was open, so nothing was published. The counts show it as it is now, and Confirm publishes it as it stands.":
-      "Katalog zmienił się, gdy to okno było otwarte, więc nic nie opublikowano. Liczby pokazują jego obecny stan, a Potwierdź opublikuje go w tej postaci.",
     /* WHAT THE DRAFT IS AWAITING, IN ITS TWO SHAPES (board 538, the copywriter's pass).
        `langName()` hands {LANG} over nominative and capitalised - Angielski, Polski, or an
        unknown code in capitals - so it cannot inflect inside a clause: Polish takes it as a
@@ -310,7 +304,7 @@
     "File name": "Nazwa pliku",
     "Every desk will list the catalog under this name.":
       "Pod tą nazwą katalog pojawi się na każdym stanowisku.",
-    "Each desk offers the file to the person at it; none loads it on its own.":
+    "Each one offers the file to the person at it; none loads it on its own.":
       "Każde stanowisko zaproponuje plik osobie, która przy nim pracuje; żadne nie wczyta go samo.",
     "Cancel": "Anuluj",
     "Publish rev {n}": "Opublikuj wersję {n}",
@@ -342,7 +336,8 @@
     /* plant:txrw-rw1-4 stood on the seal's line of the publish window, which is gone; the mark stays until the plant guard has a
        way to retire one. */
     "Where it goes": "Dokąd trafia",
-    "Team members admitted to this folder:\u00a0{N}.": "Osoby z zespołu dopuszczone do tego folderu:\u00a0{N}.",
+    "{N} team member admitted reads this folder.": "Przyjęci członkowie zespołu czytający ten folder:\u00a0{N}.",
+    "{N} team members admitted read this folder.": "Przyjęci członkowie zespołu czytający ten folder:\u00a0{N}.",
     "{N} more is named and not admitted yet.": "{N} kolejne jest nazwane, ale jeszcze nieprzyjęte.",
     "{N} more are named and not admitted yet.": "{N} kolejnych jest nazwanych, ale jeszcze nieprzyjętych.",
     "Enter publishes; Esc goes back to the cards.": "Enter publikuje, Esc wraca do kart.",
@@ -391,7 +386,6 @@
     /* Kept as a pair though the two sides are the same string, so a language wanting another
        order has somewhere to say so. */
     "{ROWS}, {COLS}, {ENC}": "{ROWS}, {COLS}, {ENC}",
-    "{ROWS}, {COLS}": "{ROWS}, {COLS}",
     /* And the same for a file the reader found one column in: the rail says what the READER
        found, not the shape of the table derived from it (642). */
     "{CELLS}, {ENC}": "{CELLS}, {ENC}",
@@ -600,9 +594,6 @@
        Polish; the copywriter read it and rewrote three of the notes (board 744). */
     "Identifier": "Identyfikator",
     "Note": "Notatka",
-    "More than one column is headed \"{NAME}\", so the sheet was not imported. Give each its own name in the file, then import again.":
-      "Więcej niż jedna kolumna ma nagłówek \u201E{NAME}\u201D, więc arkusza nie zaimportowano. Po nadaniu każdej z nich własnej nazwy w"
-      + " pliku można zaimportować go ponownie.",
     "More than one column is headed {NAME}, and only the last of them was read. Once each has a name of its own in the file, a second import reads them all.":
       "Więcej niż jedna kolumna ma nagłówek {NAME}, a wczytano tylko ostatnią z nich. Gdy każda dostanie w pliku własną nazwę, ponowny import wczyta je wszystkie.",
     "Column {NAME} was not imported, as its field could not be recognised. If it holds catalog content, choose its field on its row in \"What is in this file\".":
@@ -778,22 +769,14 @@
       "jej tekstu nie ma w pliku",
     "one of its parts is empty":
       "jeden z jej fragmentów jest pusty",
-    "the AI service reworded the text, which was not asked for":
-      "usługa AI przeredagowała tekst, o co nie proszono",
-    "fewer than 40 characters were quoted to mark where the reply starts or ends":
-      "do oznaczenia początku lub końca odpowiedzi zacytowano mniej niż 40 znaków",
-    "the reply's length was not given":
-      "nie podano długości odpowiedzi",
+    "it reworded the text, which was not asked for":
+      "przeredagowała tekst, o co nie proszono",
     "it has no text":
       "nie ma tekstu",
     "it has no reply text":
       "nie ma treści odpowiedzi",
     "a reply text has no language code":
       "treść odpowiedzi nie ma kodu języka",
-    "it has two reply texts in the same language":
-      "ma dwie treści odpowiedzi w tym samym języku",
-    "None of the proposed cards reached Proposals. Refused: {N}. The first was refused because {WHY}{LANGPART}.":
-      "Żadna z proponowanych kart nie trafiła do Propozycji. Odrzucone: {N}. Pierwszą odrzucono, ponieważ {WHY}{LANGPART}.",
     "proposed bodies made of spans that are each in the file but not as one piece, so they join text from more than one place: {N}. The score counts such a body as invented, and a reader should look at them":
       "proponowane treści złożone z fragmentów, z których każdy jest w pliku, ale nie w jednym kawałku, więc łączą tekst z różnych miejsc: {N}. Wynik liczy taką treść jako wymyśloną i należy się im przyjrzeć",
     "two category keys slug to one id; {KEY} was given {ID} so that {TAKEN} stays with the first":
@@ -2063,18 +2046,13 @@
     "this export could not be read: it has no {FIELD} where one is needed":
       "tego eksportu nie da się odczytać: brakuje w nim pola {FIELD} tam, gdzie jest potrzebne",
     "the CSV has no rows at all": "plik CSV nie ma żadnych wierszy",
-    "A quoted field opened on line {LINE} is not closed by the end of the file, so every row after it would become part of one field. Close the quote in the file, then import again.":
-      "Cudzysłów otwarty w wierszu {LINE} nie zamyka się do końca pliku, więc wszystkie dalsze wiersze stałyby się częścią"
-      + " jednego pola. Po zamknięciu cudzysłowu w pliku można zaimportować go ponownie.",
-    "In {FILE}, a quoted field opened on line {LINE} is not closed by the end of the file, so every row after it would become part of one field. Close the quote in the file, then import again.":
-      "W pliku {FILE} cudzysłów otwarty w wierszu {LINE} nie zamyka się do końca pliku, więc wszystkie dalsze wiersze stałyby"
-      + " się częścią jednego pola. Po zamknięciu cudzysłowu w pliku można zaimportować go ponownie.",
     /* Placeholder, polish 04 item 7: the copywriter's to replace. */
     "No column holds text in the primary language, {CODE}. Choose the column that holds it, or give a column that language, in the table of headings":
       "Żadna kolumna nie zawiera tekstu w języku głównym ({CODE}). W tabeli nagłówków można"
       + " wskazać kolumnę z tym tekstem albo nadać kolumnie ten język",
     "{ROWS} is {PAIRS}, over this check's limit of {N}, so the check was skipped":
-      "{ROWS} daje {PAIRS}, ponad limit tego sprawdzenia: {N}. Sprawdzenie pominięto.",
+      "{ROWS} to {PAIRS}, ponad limit tego sprawdzenia, więc je pominięto. Limit: {N}"
+      + " indeksu blokującego, a nie dłuższego czekania",
 
     /* The proposals. The engine becomes Etiuda: silnik is our word for it, and the person at the
        desk knows the program by its name. */
@@ -2594,8 +2572,6 @@
       "Przeniesiono do kategorii „{CATEGORY}”: {CARDS}.",
     "Taken from the sheet: {CARDS}.":
       "Wprowadzono z arkusza: {CARDS}.",
-    "Accepted cards from Proposals: {N}":
-      "Przyjęto karty z Propozycji: {N}",
     "Row {ROW} waits for a title in the primary language, so it stays out of the draft.":
       "Wiersz {ROW} czeka na tytuł w języku głównym, więc nie wejdzie do szkicu.",
     "Row {ROW} waits for a category, so it stays out of the draft.":
@@ -3533,8 +3509,6 @@
       "Żadna licencja Etiudy nie ma miejsca dla tego konta. Miejsce daje okres próbny, zakup albo przypisanie tego konta jako lidera zespołu przez właściciela licencji. Można też użyć innego konta.",
     "This licence has no free team leader seat. The licence's owner can free one in Studio, from the Menu, under Settings, then Account.":
       "Ta licencja nie ma wolnego miejsca lidera zespołu. Osoba, do której należy licencja, może zwolnić jedno w Studiu, z menu, w Ustawieniach, w części Konto.",
-    "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account. The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.":
-      "Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca. Dodać miejsca albo przyjąć to konto ponownie może osoba, do której należy licencja, albo administrator. Praca zostaje na tym komputerze.",
     "This computer's team licence belongs to another account. Sign in with that account instead. To use this one here, first sign out, from the Menu, under Settings, then Account.":
       "Licencja zespołu na tym komputerze należy do innego konta. Należy zalogować się tamtym kontem. Aby używać tu tego konta, najpierw należy się wylogować, z menu, w Ustawieniach, w części Konto.",
     "Not signed in": "Bez logowania",
@@ -3672,11 +3646,6 @@
     "This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts.": "To konto działa teraz na własnej licencji i opuściło zespół {TEAM}. Zakończenie subskrypcji tej licencji przywraca je do zespołu {TEAM}, dopóki trwa okres próbny zespołu.",
     "This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.": "To konto działa teraz na własnej licencji i opuściło zespół, w którym było. Zakończenie subskrypcji tej licencji przywraca je do tego zespołu, dopóki trwa jego okres próbny.",
     "{PERSON} is no longer on {TEAM}: they bought their own licence.": "{PERSON} nie należy już do zespołu {TEAM}: to konto ma teraz własną licencję.",
-    /* A trial's people the licence bought after it had no seat for (the service's "no-seat" and "trial-full"): the designer's words. */
-    "The licence you bought has fewer seats than the trial had people. Left without a seat: {NAMES}. Adding seats or admitting them again brings them back.": "Kupiona licencja ma mniej miejsc, niż było osób w okresie próbnym. Bez miejsca: {NAMES}. Powrót jest możliwy po dokupieniu miejsc albo po ponownym przyjęciu.",
-    "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.": "Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca.",
-    "The licence's owner or an administrator can add seats or admit you again.": "Dodać miejsca albo przyjąć to konto ponownie może osoba, do której należy licencja, albo administrator.",
-    "Your work stays on this computer.": "Praca zostaje na tym komputerze.",
     /* Account's Seat row for Studio trials (states 4, 5, 6 and 6a). */
     "Trial, day {N} of 14": "Okres próbny, dzień {N} z 14",
     "Trial until {DATE}": "Okres próbny do {DATE}",
@@ -4165,6 +4134,7 @@
     "{N} cards as in rev {REV}": "{N} karty jak w wer. {REV}",
     "{N} cards go out in rev {REV}": "{N} karty wychodzą w wer. {REV}",
     "{N} cards, every one new": "{N} karty, wszystkie nowe",
+    "{N} team members admitted read this folder.": "Przyjęci członkowie zespołu czytający ten folder:\u00a0{N}.",
     "{N} team members": "członkowie:\u00a0{N}",
     "{N} more are named and not admitted yet.": "{N} kolejne są nazwane, ale jeszcze nieprzyjęte.",
   };
@@ -4380,9 +4350,6 @@
 
     /* C(n, "{N} card", "{N} cards") - a counted noun, the engine's signature, its number bound
        to the noun by a no-break space in every language. */
-    /* N(4000206): a number grouped in thousands as the language spoken on this screen groups it, "4,000,206" or "4 000 206". */
-    N(n) { try { return new Intl.NumberFormat(pl() ? "pl-PL" : "en-GB").format(n); } catch (_) { return String(n); } },
-
     C(n, one, many) {
       return String(countForm(n, one, many)).replace("{N} ", String(n) + NB)
         .replace("{N}", String(n));

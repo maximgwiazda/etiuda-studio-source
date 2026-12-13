@@ -67,7 +67,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   saveCard: (dir, id, patch) => ipcRenderer.invoke("studio:save-card", dir, id, patch),
   importPick: (title, kinds) => ipcRenderer.invoke("studio:import-pick", title, kinds),
   importPlan: (file, override, into) => ipcRenderer.invoke("studio:import-plan", file, override, into),
-  importLand: (file, override, into, fingerprint, asNew) => ipcRenderer.invoke("studio:import-land", file, override, into, fingerprint, asNew),
+  importLand: (file, override, into, fingerprint) => ipcRenderer.invoke("studio:import-land", file, override, into, fingerprint),
   /* The paste's plain text and its HTML, as the clipboard offered them. The shell writes the
      CSV. Neither argument is turned into a string here, so a value keeps its shape until the
      shell reads it (tests/ipc-coerce.mjs). */

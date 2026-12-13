@@ -48,6 +48,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { plantText } from "./plant-copy.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import * as L from "../src/licence.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -268,7 +269,7 @@ async function wireLegs(at, ck) {
   const was = process.env.ETIUDA_LICENCE_ORIGIN;
   delete process.env.ETIUDA_LICENCE_ORIGIN;
   try {
-    delete require.cache[require.resolve(at)];
+    dropEntry(require.resolve(at));
     const wire = require(at);
     const got = await wire.licenceNote();
     const one = seen[0] || { init: {} };
@@ -284,7 +285,7 @@ async function wireLegs(at, ck) {
       "un10b an answer over 1024 bytes throws and one of 1024 is read: " + JSON.stringify(threw));
   } finally {
     Module._load = load;
-    try { delete require.cache[require.resolve(at)]; } catch { /* already gone */ }
+    try { dropEntry(require.resolve(at)); } catch { /* already gone */ }
     if (was !== undefined) process.env.ETIUDA_LICENCE_ORIGIN = was;
   }
 }

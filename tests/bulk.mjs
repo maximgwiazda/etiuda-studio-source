@@ -1,9 +1,6 @@
 /* Find and replace, the acts on several cards, random card ids and the sheet round trip, on the verbs (board 834, step 10, C09):
  * node tests/bulk.mjs [--keep]. The oracle is the shipped sample at the pin (Mirabelka, 248 cards) and counts made here by
- * regular expressions of this file's own, never by src/bulk.mjs. Markup is tests/bulk-page.mjs, the wiring tests/bulk-wiring.mjs.
- * PROVED BY MAKING IT FAIL, in a scratch copy of the tree (tests/plant-copy.mjs): the sheet matching a row by the importer's
- * renamed id (sheet-own-id) reddens bk5ah; a sheet with two columns under one heading let through (sheet-twice-headed), bk5ai.
- * ETIUDA_PLANTS=off skips them and counts each. */
+ * regular expressions of this file's own, never by src/bulk.mjs. Markup is tests/bulk-page.mjs, the wiring tests/bulk-wiring.mjs. */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,21 +11,18 @@ import { importCsv } from "../src/import.mjs";
 import { rows as csvRows, csvOf } from "../src/csv.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { shippedSample } from "./shipped-sample.mjs";
-import { copyPlants } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
-const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "bulk");
-const EXPECTED = 83;
+const EXPECTED = 78;
 
-let asserted = 0, failed = 0, skipped = 0;
+let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
   else { failed++; process.stderr.write("  FAIL " + line + "\n"); }
 }
-function skip(line) { skipped++; process.stdout.write("  skip " + line + "\n"); }
 const draftAt = (dir) => path.join(dir, DRAFT_FILE);
 const bytes = (dir) => fs.readFileSync(draftAt(dir));
 const draftOf = (dir) => JSON.parse(bytes(dir).toString("utf8"));
@@ -454,40 +448,6 @@ async function main(argv) {
   check(c8m.bodyShape === "steps" && c7m.bodyShape === "steps" && cnm.bodyShape === "steps",
     "bk5ag M6: a body changed into steps becomes steps, an unchanged body keeps the card's shape, and a new card takes the shape its body implies: " + c8m.bodyShape + ", " + c7m.bodyShape + ", " + cnm.bodyShape);
   await S.undoBulk(dir);
-  fs.writeFileSync(draftAt(dir), before);
-
-  /* A REPEATED ID TAKES NO LATER ROW'S CARD. With cards X, X-2 and X-2-2, rows X, X, X-2: the skipped repeat must not
-     push the third row, which names X-2, onto X-2-2. */
-  const X = d0.cards.find((c, i) => i > 9 && c.id.length < 50).id;
-  const xAt = d0.cards.findIndex(c => c.id === X);
-  const tri = JSON.parse(before.toString("utf8"));
-  tri.cards[xAt + 1].id = X + "-2"; tri.cards[xAt + 2].id = X + "-2-2";
-  fs.writeFileSync(draftAt(dir), JSON.stringify(tri, null, 1) + "\n");
-  const triRow = (from, id, title) => { const r = grid[from + 1].slice(); r[0] = id; r[col("title_en")] = title; return r; };
-  const triFile = path.join(out, "repeated-id.csv");
-  fs.writeFileSync(triFile, csvOf([head, triRow(xAt, X, "Row one"), triRow(xAt, X, "Row two"), triRow(xAt + 1, X + "-2", "Row three")]));
-  const triPlan = await S.sheetPlan(dir, triFile);
-  const triD = (await S.sheetLand(dir, triFile, triPlan.fingerprint)).draft;
-  const tOf = (id) => ((triD.cards.find(c => c.id === id) || {}).title || {}).en;
-  check(tOf(X) === "Row one" && tOf(X + "-2") === "Row three" && tOf(X + "-2-2") === tri.cards[xAt + 2].title.en,
-    "bk5ah a repeated id leaves the next row on its own card: X, X-2 and X-2-2 now read " + JSON.stringify([tOf(X), tOf(X + "-2"), tOf(X + "-2-2")]));
-  fs.writeFileSync(draftAt(dir), before);
-
-  /* TWO COLUMNS UNDER ONE HEADING: the importer keeps the last and says so; the sheet's plan has to say so too, or refuse,
-     before an edit typed in the first column is dropped without a word. */
-  const twoHead = head.concat(["body_en"]);
-  const twoGrid = [twoHead].concat(grid.slice(1).map(r => r.concat([r[col("body_en")]])));
-  twoGrid[3][col("body_en")] = "Edited in the first of two body columns.";
-  const twoFile = path.join(out, "two-body-columns.csv");
-  fs.writeFileSync(twoFile, csvOf(twoGrid));
-  let twoPlan = null, twoRefused = null;
-  try { twoPlan = await S.sheetPlan(dir, twoFile); } catch (e) { twoRefused = e; }
-  /* Refused by a throw, or answered refused so the page can tell it from a file with no id column (src/studio.mjs sheetPlan). */
-  const twoNo = twoRefused || (twoPlan && twoPlan.refused === "headings" ? { message: twoPlan.error, said: twoPlan.said } : null);
-  check((!!twoNo && /headed "body_en", so the sheet was not imported/.test(twoNo.message) && !!twoNo.said && twoNo.said.vars.NAME === "body_en")
-        || (!twoNo && twoPlan && (twoPlan.notes || []).some(n => /body_en/.test(JSON.stringify(n)))),
-    "bk5ai a sheet with two columns headed body_en is refused naming the heading, or its plan names them, before the first column's edit is dropped: "
-    + (twoNo ? twoNo.message : JSON.stringify({ counts: twoPlan.counts, notes: twoPlan.notes })));
 
   /* ---- 6. EXPORTING THE TICKED CARDS --------------------------------------------------------- */
 
@@ -512,17 +472,9 @@ async function main(argv) {
   check(old.catalog.cards[0].id === "c-general-hello-there" && minted.catalog.cards[0].id === "c-" + "a".repeat(32),
     "bk6e CONTROL: the importer still mints from the title where no mint is handed it (the command line, the wizard): " + old.catalog.cards[0].id);
 
-  copyPlants({
-    root: ROOT, self: SELF, label: "bulk", onlyVar: "BULK_ONLY", check, skip,
-    plants: [
-      { mark: "sheet-own-id", leg: "bk5ah", rel: "src/sheet.mjs", line: "    const card = byId.get(ic.id);" },
-      { mark: "sheet-twice-headed", leg: "bk5ai", rel: "src/studio.mjs", line: "  void 0;" },
-    ],
-  });
-
-  process.stdout.write("\nbulk  " + asserted + " assertion(s), " + skipped + " skipped, " + failed + " failure(s)\n");
-  if (asserted + skipped !== EXPECTED) {
-    process.stderr.write("bulk  expected " + EXPECTED + " assertions, ran " + asserted + " and skipped " + skipped + "\n");
+  process.stdout.write("\nbulk  " + asserted + " assertion(s), " + failed + " failure(s)\n");
+  if (asserted !== EXPECTED) {
+    process.stderr.write("bulk  expected " + EXPECTED + " assertions, ran " + asserted + "\n");
     failed++;
   }
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "bulk");

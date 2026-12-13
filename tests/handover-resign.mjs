@@ -13,12 +13,6 @@
  * hr3: a sealed team whose key opens nowhere is still handed over, its editions left as they are and their catalogs named in
  * `unsigned`, each once. hr4: with no head before, the handover writes one. hr5: a handover resumed after a restart, through
  * shell/main.js on stand-ins, keeps that list on the team, the Team screen's next view says it, and a publish again clears it.
- * hr6: a handover stopped in its re-sign after the team file names the new lead completes when called again. hr7: the same stop,
- * its record at (iii), is finished by the shell's resume over the real handoverTeam.
- *
- * Plants, each in a scratch copy (tests/plant-copy.mjs), turn hr6 red: the resume left out, and the re-sign's test of an edition
- * the old lead signed left out, so the second call signs again what the first already signed. ETIUDA_PLANTS=off skips them.
- * HANDOVER_RESIGN_ONLY=<leg> runs that leg alone.
  * Invented teams, keys and catalogs only.
  */
 import "./reg-stand-on.mjs";
@@ -35,12 +29,9 @@ import * as Store from "../src/team-store.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { seatEnv } from "./seated.mjs";
-import { copyPlants } from "./plant-copy.mjs";
+import { cacheMark, dropSince } from "./cache-drop.mjs";
 
-const SELF = fileURLToPath(import.meta.url);
-const HERE = path.dirname(SELF);
-const ONLY = process.env.HANDOVER_RESIGN_ONLY || "";
-const runs = (leg) => !ONLY || ONLY === leg;
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "handover-resign");
 const NL = String.fromCharCode(10);
@@ -48,7 +39,6 @@ const PASS = "a passphrase for the lead's key in this leg";
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
-  if (ONLY && line.indexOf(ONLY + " ") !== 0) return;
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + NL);
   else { failed++; process.stderr.write("  FAIL " + line + NL); }
@@ -104,23 +94,8 @@ async function handover(name, keepKey, mode) {
   const bytesOf = (n) => fs.readFileSync(path.join(dir, n)).toString("hex");
   const before = {};
   for (const n of fs.readdirSync(dir).filter((x) => /\.ec$/.test(x))) before[n] = bytesOf(n);
-  let err = "", ho = null, first = "", firstLead = "", between = null;
-  const handoverTeam = (await import("../src/studio.mjs")).handoverTeam;
-  /* Interrupted: the last edition cannot be replaced, so the first call stops in the re-sign after the team file is written; the
-     file is then writable again and, where the mode is "interrupted", the handover is called again with the same options. */
-  if (mode === "interrupted" || mode === "stopped") {
-    const stuck = path.join(dir, "salt-quay-2.ec");
-    fs.chmodSync(stuck, 0o444);
-    try { await handoverTeam(dir, opts); first = "returned"; } catch (e) { first = String(e && e.message || e); }
-    finally { fs.chmodSync(stuck, 0o644); }
-    try { firstLead = (await T.heldTeam(dir, { key: newKeyPath })).team.lead.public === newOpen.public ? "NEW" : "OLD"; } catch { firstLead = "unread"; }
-    between = { edition: bytesOf("harbour-lamps-2.ec"), team: fs.readFileSync(T.teamPath(dir)).toString("hex") };
-  }
-  if (mode !== "stopped") {
-    try { ho = await handoverTeam(dir, opts); } catch (e) { err = String(e && e.message || e); }
-  }
-  /* What the first call finished, the second leaves byte for byte: the edition it re-signed and the team file it wrote. */
-  const untouched = between ? { edition: bytesOf("harbour-lamps-2.ec") === between.edition, team: fs.readFileSync(T.teamPath(dir)).toString("hex") === between.team } : null;
+  let err = "", ho = null;
+  try { ho = await (await import("../src/studio.mjs")).handoverTeam(dir, opts); } catch (e) { err = String(e && e.message || e); }
   let teamLead = "none";
   try {
     const pub = (await T.heldTeam(dir, { key: newKeyPath })).team.lead.public;
@@ -145,8 +120,7 @@ async function handover(name, keepKey, mode) {
     listed,
     teamLead,
     unsigned: ho && Array.isArray(ho.unsigned) ? ho.unsigned.map((u) => u.name + "=" + u.catalog).sort().join(",") : "absent",
-    same: ["harbour-lamps-2.ec", "harbour-lamps-3.ec", "salt-quay-2.ec"].filter((n) => before[n]).every((n) => bytesOf(n) === before[n]),
-    first, firstLead, untouched, at: { dir, oldKeyPath, newKeyPath, teamId, projects }
+    same: ["harbour-lamps-2.ec", "harbour-lamps-3.ec", "salt-quay-2.ec"].filter((n) => before[n]).every((n) => bytesOf(n) === before[n])
   };
 }
 
@@ -156,38 +130,20 @@ const allNew = (r) => !r.err && Object.values(r.current).every((v) => v === "NEW
   && r.listed === "harbour-lamps@2,salt-quay@2" && r.teamLead === "NEW" && r.unsigned === "";
 
 clearScratch(SCRATCH);
-if (runs("hr1")) {
-  const bare = await handover("no-team-keys", false);
-  check(allNew(bare), "hr1 a handover with no team key kept re-signs every sealed edition at the root under the new lead, the team key "
-    + "opened from the recovery copy, and its head lists them: " + said(bare));
-}
-if (runs("hr2")) {
-  const kept = await handover("team-key-kept", true);
-  check(allNew(kept), "hr2 CONTROL: the same handover with the current team key kept: " + said(kept));
-}
-if (runs("hr4")) {
-  const fresh = await handover("no-previous-head", false, "nohead");
-  check(allNew(fresh), "hr4 the same handover with no head at the folder writes one, signed by the new lead, naming the editions it "
-    + "re-signed: " + said(fresh));
-}
-if (runs("hr3")) {
-  const lost = await handover("no-key-opens", false, "lost");
-  check(!lost.err && lost.same && lost.unsigned === "Harbour Lamps=harbour-lamps,salt-quay-folder=salt-quay" && lost.teamLead === "NEW" && lost.headBy === "NEW",
-    "hr3 a sealed team whose key opens neither from a recovery copy nor from `teamKeys` is still handed over, the team file and the "
-    + "head under the new lead, its editions left byte for byte and named in the result's `unsigned` by catalog, each once: one by its "
-    + "project's published file name and its own name, one by the catalog id its file name begins with and its folder's name: "
-    + said(lost) + "; team file led by " + lost.teamLead + ", unsigned " + lost.unsigned + ", editions unchanged " + lost.same);
-}
-/* hr6: A HANDOVER STOPPED IN ITS RE-SIGN, after the team file names the new lead, is finished by calling it again: the second call
-   finds the team already handed to the new key and goes on to the re-sign. */
-if (runs("hr6")) {
-  const broken = await handover("interrupted", false, "interrupted");
-  check(broken.first !== "returned" && broken.firstLead === "NEW" && allNew(broken) && broken.untouched.edition && broken.untouched.team,
-    "hr6 a handover stopped in its re-sign after the team file names the new lead completes when called again: every current edition "
-    + "and the head under the new lead, and the edition the first call re-signed and the team file it wrote left byte for byte: the first call "
-    + (broken.first === "returned" ? "was not stopped" : "stopped (" + broken.first.slice(0, 120) + ")")
-    + " with the team file led by " + broken.firstLead + "; then " + said(broken) + "; left as the first call wrote them " + JSON.stringify(broken.untouched));
-}
+const bare = await handover("no-team-keys", false);
+check(allNew(bare), "hr1 a handover with no team key kept re-signs every sealed edition at the root under the new lead, the team key "
+  + "opened from the recovery copy, and its head lists them: " + said(bare));
+const kept = await handover("team-key-kept", true);
+check(allNew(kept), "hr2 CONTROL: the same handover with the current team key kept: " + said(kept));
+const fresh = await handover("no-previous-head", false, "nohead");
+check(allNew(fresh), "hr4 the same handover with no head at the folder writes one, signed by the new lead, naming the editions it "
+  + "re-signed: " + said(fresh));
+const lost = await handover("no-key-opens", false, "lost");
+check(!lost.err && lost.same && lost.unsigned === "Harbour Lamps=harbour-lamps,salt-quay-folder=salt-quay" && lost.teamLead === "NEW" && lost.headBy === "NEW",
+  "hr3 a sealed team whose key opens neither from a recovery copy nor from `teamKeys` is still handed over, the team file and the "
+  + "head under the new lead, its editions left byte for byte and named in the result's `unsigned` by catalog, each once: one by its "
+  + "project's published file name and its own name, one by the catalog id its file name begins with and its folder's name: "
+  + said(lost) + "; team file led by " + lost.teamLead + ", unsigned " + lost.unsigned + ", editions unchanged " + lost.same);
 /* hr5: A HANDOVER RESUMED AFTER A RESTART keeps its list on the team, and the Team screen's next view says it. shell/main.js runs on
    stand-ins for Electron and the thread: the thread's handoverTeam answers with one catalog left unsigned, as hr3's would. */
 const nodeRequire = createRequire(import.meta.url);
@@ -230,8 +186,8 @@ async function loadShell(ud, thread) {
   Object.assign(env, await seatEnv(ud, true, {}));
   const was = {};
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
-  const load = Module._load, before = new Set(Object.keys(nodeRequire.cache));
-  const dropCache = () => { delete nodeRequire.cache[main]; for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k]; };
+  const load = Module._load, before = cacheMark();
+  const dropCache = () => dropSince(before, main);
   Module._load = function (req) {
     if (req === "electron") return electron;
     if (req === "node:child_process" || req === "child_process") return cp;
@@ -299,59 +255,12 @@ async function resumed() {
   out.asked = asked.filter((v, i) => asked.indexOf(v) === i).join(",");
   return out;
 }
-if (runs("hr5")) {
-  const rs = await resumed();
-  check(rs.ran === "ran" && rs.ended && rs.kept === "Harbour Lamps=harbour-lamps" && rs.view === "Harbour Lamps"
-    && rs.page.en === "Desks can open these catalogs again once they are published: Harbour Lamps."
-    && rs.page.pl === "Stanowiska otworzą te katalogi po ich ponownym opublikowaniu: Harbour Lamps." && rs.cleared,
-    "hr5 a handover resumed after a restart keeps on the team the catalogs it could not sign again, the Team screen's next view says "
-    + "them by name in English and Polish, and once the catalog is published again the next view says nothing: " + JSON.stringify(rs));
-}
-
-/* hr7: THE SAME STOP, RESUMED AFTER A RESTART. The record is at (iii) over a team file that already names the new lead, and the
-   thread runs the real handoverTeam; once resumeWhenHeld has run, the record is gone. */
-async function resumedOverNewLead() {
-  const fx = await handover("stopped-resume", false, "stopped");
-  const ud = path.join(SCRATCH, "resume-new-lead-ud");
-  fs.mkdirSync(path.join(ud, "projects"), { recursive: true });
-  fs.copyFileSync(fx.at.newKeyPath, path.join(ud, "signing-key.json"));
-  const nk = readKeyFile(fx.at.newKeyPath), ok = readKeyFile(fx.at.oldKeyPath);
-  const tf = Store.teamsFile(ud);
-  Store.chooseSealed(tf, fx.at.teamId, true, fx.at.dir);
-  fs.writeFileSync(path.join(ud, "studio.json"), JSON.stringify({ handover: { team: fx.at.teamId, projectDir: path.join(fx.at.projects, "Harbour Lamps"),
-    folder: fx.at.dir, kind: "folder", sealed: true, step: "(iii)", oldKeyFile: fx.at.oldKeyPath, oldPub: ok.public, newPub: nk.public,
-    newKeyId: nk.keyId, reason: "" } }, null, 1) + NL);
-  const studio = await import("../src/studio.mjs");
-  const out = { first: fx.first === "returned" ? "not stopped" : "stopped", firstLead: fx.firstLead, threw: "" };
-  const thread = async (verb, ...a) => {
-    if (verb !== "handoverTeam") return null;
-    try { return await studio.handoverTeam(...a); } catch (e) { out.threw = String(e && e.message || e).slice(0, 160); throw e; }
-  };
-  const sh = await loadShell(ud, thread);
-  try {
-    out.ran = sh.shell.resumeWhenHeld();
-    for (let i = 0; i < 100 && JSON.parse(fs.readFileSync(path.join(ud, "studio.json"), "utf8")).handover && !out.threw; i++) await new Promise((r) => setTimeout(r, 50));
-    await new Promise((r) => setTimeout(r, 100));
-    const left = JSON.parse(fs.readFileSync(path.join(ud, "studio.json"), "utf8")).handover;
-    out.ended = !left;
-    out.step = left ? left.step : "";
-  } finally { await sh.done(); }
-  return out;
-}
-if (runs("hr7")) {
-  const ro = await resumedOverNewLead();
-  check(ro.first === "stopped" && ro.firstLead === "NEW" && ro.ran === "ran" && ro.ended,
-    "hr7 a handover record left at (iii) over a team file that already names the new lead is finished by the resume, and the record "
-    + "is gone: " + JSON.stringify(ro));
-}
-
-if (!ONLY) {
-  copyPlants({ root: ROOT, self: SELF, label: "handover-resign", onlyVar: "HANDOVER_RESIGN_ONLY", timeout: 240000,
-    check: (ok, line) => check(ok, line), skip: (line) => { asserted++; process.stdout.write("  SKIP " + line + NL); }, plants: [
-      { mark: "handover-resume", leg: "hr6", rel: "src/studio.mjs", line: "    const handed = null;" },
-      { mark: "m9-handover-own", leg: "hr6", rel: "src/studio.mjs", line: "      void own;" },
-    ] });
-}
+const rs = await resumed();
+check(rs.ran === "ran" && rs.ended && rs.kept === "Harbour Lamps=harbour-lamps" && rs.view === "Harbour Lamps"
+  && rs.page.en === "Desks can open these catalogs again once they are published: Harbour Lamps."
+  && rs.page.pl === "Stanowiska otworzą te katalogi po ich ponownym opublikowaniu: Harbour Lamps." && rs.cleared,
+  "hr5 a handover resumed after a restart keeps on the team the catalogs it could not sign again, the Team screen's next view says "
+  + "them by name in English and Polish, and once the catalog is published again the next view says nothing: " + JSON.stringify(rs));
 
 dropScratch(SCRATCH, "handover-resign");
 

@@ -903,8 +903,6 @@ let doorButtonsWere = false;
     /* No code in it (board 1017): the copywriter's line in place of the one that named it. */
     if (f.why === "signin-no-licence") return [T("No Etiuda licence has a seat for this account."),
       T("Signed in. A licence bought by this account, or a team leader's assignment or invitation to its email address, gives it a seat. Another account can be used instead.")];
-    /* A trial this account was on ended and the licence bought after it has no seat free for it (the service's "trial-full"): the designer's words. */
-    if (f.why === "signin-trial-full") return [T("The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account."), T("The licence's owner or an administrator can add seats or admit you again.") + " " + T("Your work stays on this computer.")];
     if (f.why === "signin-full") return [T("This licence has no free team leader seat."),
       T("The licence's owner can free one in Studio, from the Menu, under Settings, then Account.")];
     /* Another account than the one this computer's team licence belongs to, which is not named: the copywriter's words. */
@@ -1047,7 +1045,7 @@ let doorButtonsWere = false;
     if (managed) return managed.filter(Boolean).join(" ");
     if (f.why === "unreached") return T("Cannot reach the licence service."); /* plant:door-unreached */
     if (f.why === "stale") return T("This computer's clock is more than five minutes wrong. Correct it and try again."); /* plant:door-clock */
-    if (["signin-org", "signin-no-licence", "signin-full", "signin-trial-full", "signin-no-role", "signin-agent-role", "signin-other-account"].indexOf(f.why) >= 0) return signInFact(f).filter(Boolean).join(" ");
+    if (["signin-org", "signin-no-licence", "signin-full", "signin-no-role", "signin-agent-role", "signin-other-account"].indexOf(f.why) >= 0) return signInFact(f).filter(Boolean).join(" ");
     return (f.why ? saidText(f.said) : "") || T("{PROVIDER} sign-in did not complete.", { PROVIDER: SIGN_IN_NAMES[f.provider] || "" });
   }
   /** Whether this computer says it is offline: the door's first run then says so in place of the buttons, which come back by themselves. */
@@ -1517,9 +1515,6 @@ let doorButtonsWere = false;
   function leftBubbleHtml() {
     const e = S.leftShown && S.lic && Array.isArray(S.lic.left) ? S.lic.left.find((x) => x && x.key === S.leftShown) : null;
     if (!e) return "";
-    /* A trial this account was on, whose paid licence had no seat for it ("no-seat"): the designer's words, nothing to name. */
-    if (e.why === "no-seat") return "<p>" + esc(T("The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.") + " " + T("The licence's owner or an administrator can add seats or admit you again.") + " " + T("Your work stays on this computer.")) + "</p>" /* plant:left-ui-no-seat */
-      + '<div class="s-proxy-acts"><button type="button" class="btn solid" data-act="left-done">' + esc(T("Done")) + "</button></div>";
     const team = leftTeamName(e.team); /* plant:left-ui-team */
     return "<p>" + esc(team ? T("This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts.", { TEAM: team })
       : T("This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.")) + "</p>"

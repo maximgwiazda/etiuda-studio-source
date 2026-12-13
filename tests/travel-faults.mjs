@@ -40,6 +40,7 @@ import crypto from "node:crypto";
 import os from "node:os";
 import module, { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = fileURLToPath(import.meta.url);
@@ -276,8 +277,8 @@ async function loadShell(ud, svc, relayT, env0, policyText, opts) {
   Object.assign(env, await seatEnv(ud, true, env0, grantKit.ROOT.privateKey), env0);
   const was = {};
   for (const k of Object.keys(env)) { was[k] = process.env[k]; if (env[k] === null) delete process.env[k]; else process.env[k] = env[k]; }
-  delete nodeRequire.cache[nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs"))];
-  const load = Module._load, write = process.stderr.write, before = new Set(Object.keys(nodeRequire.cache));
+  dropEntry(nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs")));
+  const load = Module._load, write = process.stderr.write, before = cacheMark();
   Module._load = function (req) {
     if (req === "electron") return electron;
     if (req === "node:child_process" || req === "child_process") return cp;
@@ -289,12 +290,12 @@ async function loadShell(ud, svc, relayT, env0, policyText, opts) {
     if (restore.did) return;
     restore.did = true;
     Module._load = load; process.stderr.write = write;
-    for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k];
+    dropSince(before);
     for (const k of Object.keys(was)) { if (was[k] === undefined) delete process.env[k]; else process.env[k] = was[k]; }
   };
   let opened = false;
   try {
-    delete nodeRequire.cache[main];
+    dropEntry(main);
     got.mod = nodeRequire(main);
     nodeRequire(path.join(ROOT, "src", "wire.cjs")).relayConnect = relayT.connect;
     for (let i = 0; i < 1250 && !got.windows.length; i++) await wait(20);

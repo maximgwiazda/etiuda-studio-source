@@ -777,31 +777,6 @@ function clauseKey(s) { return String(s == null ? "" : s).trim(); }
  * @param o.placeholders  normalise platform tokens; marked and reversible like a rewording
  * @param o.id, o.primary, o.rev  the draft's own identity, as src/import.mjs takes them
  */
-/* Why a proposal was refused by the check, as the person reads it; a reason with no entry is said as it stands. */
-const REFUSAL_WHY_FRAME = {
-  "no spans": "it points at no part of the file",
-  "invented": "its text is not in the file",
-  "an empty span": "one of its parts is empty",
-  "reworded, which was not asked for": "the AI service reworded the text, which was not asked for",
-  "no text": "it has no text",
-  "no bodies": "it has no reply text",
-  "no language code on a body": "a reply text has no language code",
-  "two bodies in one language": "it has two reply texts in the same language",
-  "anchor shorter than 40": "fewer than 40 characters were quoted to mark where the reply starts or ends", /* plant:why-anchor-short */
-  "anchor without a length": "the reply's length was not given",
-};
-const whyOf = (why) => (REFUSAL_WHY_FRAME[why] ? { frame: REFUSAL_WHY_FRAME[why] } : why);
-
-/* Every proposal refused, so nothing came in: the first refusal's reason is said, as its note in a report would say it. The
-   thrown Error also carries every refusal as `refusedRows`. */
-const NONE_KEPT = "None of the proposed cards reached Proposals. Refused: {N}. The first was refused because {WHY}{LANGPART}.";
-function noneKept(refused) {
-  const r = refused[0];
-  const e = refuse(NONE_KEPT, { N: refused.length, WHY: whyOf(r.why), LANGPART: r.lang ? " (" + r.lang + ")" : "" });
-  e.refusedRows = refused;
-  return e;
-}
-
 async function importText(o) {
   const opts = o || {};
   const file = opts.file ? path.resolve(opts.file) : null;
@@ -967,8 +942,6 @@ async function importText(o) {
     for (const b of bodies) {
       const lang = String((b && b.lang) || "").trim().toLowerCase();
       if (!/^[a-z]{2,3}$/.test(lang)) { bad = { i, why: "no language code on a body" }; break; }
-      /* A card holds one body per language: a second would overwrite the first while both were counted. */
-      if (out.some(o => o.lang === lang)) { bad = { i, lang, why: "two bodies in one language" }; break; } /* plant:text-one-body-per-lang */
       const r = checkSpans(b && b.spans, source, { reword, cursor, opens: !out.length });
       if (!r.ok) { bad = { i, lang, why: r.why, at: r.at == null ? null : r.at,
                            anchor: !!r.anchor }; break; }
@@ -1208,7 +1181,6 @@ async function importText(o) {
              after: after < 0 ? null : cards[after].id };
   });
 
-  if (!cards.length && refused.length) throw noneKept(refused); /* plant:text-none-kept-why */
   if (!cards.length) throw refuse("nothing in the answer survived the check that every proposed"
     + " span is in the file it came from, so no proposal was written");
 
@@ -1238,9 +1210,18 @@ async function importText(o) {
   engineLint.warnings.forEach(w => note("warning", engineNote(w)));
   awaits.rows.forEach(f => findings.push(f));
 
+  const REFUSAL_WHY_FRAME = {
+    "no spans": "it points at no part of the file",
+    "invented": "its text is not in the file",
+    "an empty span": "one of its parts is empty",
+    "reworded, which was not asked for": "it reworded the text, which was not asked for",
+    "no text": "it has no text",
+    "no bodies": "it has no reply text",
+    "no language code on a body": "a reply text has no language code",
+  };
   refused.forEach(r => note("error", noteOf("a proposal was refused before it reached the queue:"
     + " {WHY}{LANGPART}{SPAN}", {
-      WHY: whyOf(r.why),
+      WHY: REFUSAL_WHY_FRAME[r.why] ? { frame: REFUSAL_WHY_FRAME[r.why] } : r.why,
       LANGPART: r.lang ? " (" + r.lang + ")" : "",
       SPAN: r.at == null ? "" : { frame: ", span {AT}", vars: { AT: r.at } },
     })));
@@ -1378,7 +1359,7 @@ function writeTextImport(outDir, proposalName, catalog, report) {
   return { at, lintAt };
 }
 
-export { REFUSAL_WHY_FRAME, importText, writeTextImport, checkSpans, parseProposal, pieceAt, holdBack,
+export { importText, writeTextImport, checkSpans, parseProposal, pieceAt, holdBack,
          importPieceCount,
          markSegments, revertMark, revertBody, promptFor,
          joinCandidates, joinQuestion, parseJoins, mergeRuns, applyJoins, weaveRuns,
