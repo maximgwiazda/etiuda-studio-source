@@ -6714,10 +6714,14 @@
       + (missing(f, l) && missSaid ? tagWinMissHtml(missSaid, missId) : "") /* plant:rq-bubble */
       + "</div>";
     const primary = langs()[0] || "";
+    /* THE COMMENT ACTION SHOWS ONLY WHERE IT CAN BE USED (the desk's own, editors.js): a card in the catalog carries {ACTION} or {TOPIC}, this
+       intent already holds one, or the catalog has no card to say. Once shown in a window it stays, so a field emptied by hand does not leave. */
+    if (req && !w.cmtShown) w.cmtShown = !cards().length || cards().some((c) => /\{(?:ACTION|TOPIC)\}/.test(allText(c.body)))
+      || langs().some((l) => !!v.action(l).trim());
     const panes = langs().map((l) => '<div class="tw-pane" role="group" aria-label="' + esc(winLangWord(l)) + '" data-lp="' + esc(l) + '"'
       + (lt.shown.indexOf(l) < 0 ? " hidden" : "") + ">"
       + (req ? field("topic", l, T("Name"), hint("topic", l), l === lt.shown[0]) + field("text", l, T("Clause"), hint("text", l))
-          + field("action", l, T("Comment action"), hint("action", l))
+          + (w.cmtShown ? field("action", l, T("Comment action"), hint("action", l)) : "")
         /* A category's second name falls back to the first when left empty (the desk's own placeholder). */
         : field("text", l, T("Name"), l === primary ? "" : v.text(primary), l === lt.shown[0]))
       + "</div>").join("");
