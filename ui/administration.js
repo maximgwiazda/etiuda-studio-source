@@ -320,10 +320,10 @@
   }
   /* Remove from licence is offered for anyone but the owner, a co-administrator and the one asking, on a licence of its own seats. */
   const removable = (x) => !companyLic() && !x.owner && !x.coadmin && !x.you; /* plant:adm-removable */
-  /* Sign out everywhere is offered to the owner and a co-administrator of a licence of its own seats, and to the directory's administrator
-     of a licence of the directory's seats, on anyone but the owner and the one asking. */
+  /* Sign out everywhere is offered to the owner and a co-administrator, on anyone but the owner and the one asking, on a licence of its own
+     seats: a licence of the directory's seats signs out by its directory administrator's own sign-in, which this tab does not ask. */
   const seatOf = (person) => (Array.isArray(S.licSeats) ? S.licSeats : []).find((x) => x && x.person === person) || null;
-  const outable = (x) => (companyLic() || adminAs()) && !!x && !!x.person && !x.owner && !x.you; /* plant:adm-signout-who */
+  const outable = (x) => adminAs() && !companyLic() && !!x && !!x.person && !x.owner && !x.you; /* plant:adm-signout-who */
   function foundListHtml() {
     const f = S.admFound, m = model();
     if (!S.admFindOpen || !f || String(S.admFindQ || "").trim().length < FIND_MIN) return "";
@@ -406,11 +406,7 @@
       /* Titled by the person: from a row over their team and role, from a chip over their team alone. */
       const w = outWho(m, a) || { x: {}, name: "", team: "" };
       return head(T("Sign out {PERSON} everywhere", { PERSON: w.name }), w.chip ? w.team : personSub(m, w.x))
-        /* A licence of the directory's seats says the directory keeps access, and, with no sign-in kept to refresh, that Confirm opens one first. */
-        + '<p class="vb-out">' + esc(companyLic() ? T("Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.")
-          : T("Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back. To keep them out, use Remove from licence.")) + "</p>" /* plant:adm-signout-company-words */
-        + (companyLic() && !(S.lic && S.lic.signinKept === true) ? '<p class="vb-out" data-adm-browser>' + esc(T("Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.")) + "</p>" : "") /* plant:adm-signout-browser */
-        + actButtons(true);
+        + '<p class="vb-out">' + esc(T("Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back. To keep them out, use Remove from licence.")) + "</p>" + actButtons(true);
     }
     if (a.kind === "remove") {
       const x = foundOf(a.person) || {}, name = x.name || x.address || "";
@@ -685,9 +681,6 @@
     try { r = await go(); } catch { r = null; } finally { S.admActBusy = false; }
     if (!r || r.error) {
       S.admActSaid = errOf(r) || T("Cannot reach the licence service.");
-      /* A refused Sign out everywhere may have dropped a dead sign-in: whether one is still kept is read again, so the line that a browser
-         sign-in comes first stands from the next press. */
-      if (a.kind === "signout" && API.licence) { const l = await API.licence().catch(() => null); if (l && !l.error && S.lic) S.lic.signinKept = l.signinKept === true; } /* plant:adm-signout-kept-again */
       if (S.screen === "admin") paintAdmin();
       return;
     }

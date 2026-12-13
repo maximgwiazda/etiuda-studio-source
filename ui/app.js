@@ -9389,7 +9389,10 @@
     if (btn) {
       btn.hidden = !shown;
       if (shown) bandBtn(btn, acctAvHtml("s", false), T("Account")); /* plant:st-av-button */
-      btn.classList.toggle("si-ask-dot", signedIn() && switchAsking());
+      /* The same dot where a renewal asks for the sign-in (signinAsk), named for it: the designer's words, no tooltip of its own. */
+      const reask = signedIn() && !!S.lic && S.lic.signinAsk === true; /* plant:acct-reask-dot */
+      btn.classList.toggle("si-ask-dot", signedIn() && (switchAsking() || reask));
+      if (shown && reask) btn.setAttribute("aria-label", T("Sign in again")); /* plant:acct-reask-name */
       btn.setAttribute("aria-expanded", S.acctPop && shown ? "true" : "false");
     }
     if (!box) return;
@@ -14967,6 +14970,7 @@
           key: "flag:" + f.card,
           kind: "flag",
           cardId: f.card,
+          f: Array.isArray(f.f) ? f.f.slice() : [],
           langs: Array.isArray(f.langs) ? f.langs.slice() : [],
           title: c ? titleShown(c) : f.card,
           tag: T("Looks wrong to a desk"),
@@ -15166,7 +15170,7 @@
     const rec = { key: x.key, kind: x.kind, verdict, seq, card: x, refused: null };
     if (x.kind === "team" || x.kind === "import") Object.assign(rec, { file: x.file, row: x.row, open: S.stack.files[x.file] || null, members: x.members || null });
     else if (x.kind === "check") rec.finding = x.finding;
-    else if (x.kind === "flag") rec.cardId = x.cardId;
+    else if (x.kind === "flag") Object.assign(rec, { cardId: x.cardId, f: x.f || [] });
     else if (x.kind === "model") rec.draft = x.draft;
     return rec;
   }
@@ -15464,9 +15468,15 @@
     for (const x of recs.filter((y) => y.kind === "flag")) {
       if (!onDir(dir)) { refuse(x, null, "moved"); continue; }
       if (typeof API.flagKeep !== "function") { refuse(x, null, "refused"); continue; }
-      const r = await call(() => API.flagKeep(dir, x.cardId));
+      /* ONLY THE FLAGS THE LEAD WAS SHOWN ARE SETTLED: one a desk raised on the card since goes back to the pile, marked as sent
+         again, and the answer given to the card is dropped. */
+      const r = await call(() => API.flagKeep(dir, { card: x.cardId, f: x.f || [] })); /* plant:stk-flag-shown */
       if (!r || r.error || !r.ok) { refuse(x, r); continue; }
-      if ((r.settled | 0) > 0) written.add(x.key);
+      if ((r.unseen | 0) > 0) {
+        st.changed[x.key] = { who: r.by || "", at: new Date().toISOString(), dropped: true, own: false };
+        delete st.answers[x.key];
+        if ((r.settled | 0) > 0) written.add(x.key);
+      } else if ((r.settled | 0) > 0) { written.add(x.key); delete st.changed[x.key]; }
       else refuse(x, null, "decided");
     }
     const now = S.stack && S.stack.dir === dir ? S.stack : st;
@@ -19548,7 +19558,7 @@
         cards: T("Cards"), searches: T("Searches that found nothing"), intents: T("Intents"),
         title: T("Title"), category: T("Category"), status: T("Status"), retired: T("Retired"), copies: T("Copies in the period"),
         copiesLang: T("Copies, {LANG}"), count: T("Searches in the period"), intent: T("Intent"),
-        times: T("Times asked"), totals: T("All cards"), lang: S.uiLang,
+        times: T("Times asked"), totals: T("All cards"), unranked: T("Copies not counted by day (not in the ranking)"), lang: S.uiLang,
       }));
       if (!onDir(dir)) return;
       if (!r || r.error) { S.err = errOf(r); S.sent = ""; paintMain(); return; }
@@ -20918,6 +20928,7 @@
     if (API.onRelayLapse) API.onRelayLapse(() => { relayLapseAsk(); });
     if (API.onRelaySyncNote) API.onRelaySyncNote(() => { if (S.screen === "projects" && S.home === "team" && !S.cover) desksLoad(); });
     if (API.onFollowChanged) API.onFollowChanged(followChanged); /* plant:974c1d-heard */
+    if (API.onLicenceChanged) API.onLicenceChanged(licenceChanged); /* plant:licence-heard */
     relayLapseAsk();
   }
 
@@ -20942,7 +20953,7 @@
   const {
     COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, confirmSub, doorFocus, doorHtml,
-    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, licenceCoverHtml, licenceTook,
+    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, licenceChanged, licenceCoverHtml, licenceTook,
     loadMaintenance, makerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     relayLapseSeen, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutCoverHtml, signedIn, studioDoorState, switchAsking,

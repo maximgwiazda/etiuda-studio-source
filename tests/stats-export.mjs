@@ -17,6 +17,9 @@
  * sxe4  a press whose target sits in a folder this computer may not write in: the page
  *       says so, not that the file is held open and not the raw node text, and nothing
  *       is left in the folder.
+ * sxe9  two answers over the same days, one counted by day and one whole: the workbook's
+ *       period total is the Uses the view paints, with and without the day-counted
+ *       answer's languages.
  *
  * Both legs read the file back with src/workbook.mjs and with a second reader this tree did
  * not write: Expand-Archive (System.IO.Compression) unpacks a copy named .zip, then sax, a
@@ -936,6 +939,98 @@ async function legPeriodTotalsAndRetired() {
     "All cards row language total equals period total 4 (not all-time 14): " + JSON.stringify(langCopies));
 }
 
+/* One period, two answers over the same days: one counted by day, one carrying its desk's whole count. The workbook's All cards
+   total is the Uses the Statistics view paints for that period, whether or not the day-counted answer names its languages. */
+async function legPeriodTotalMatchesScreen() {
+  const Studio = await import(pathToFileURL(path.join(ROOT, "src", "studio.mjs")).href);
+  const Engine = await import(pathToFileURL(path.join(ROOT, "src", "engine.mjs")).href);
+  const { makeKeyFile } = await import(pathToFileURL(path.join(ROOT, "src", "sign.mjs")).href);
+  const { newTeam, withDesk, writeTeam } = await import(pathToFileURL(path.join(ROOT, "src", "team.mjs")).href);
+  const { jsonText } = await import(pathToFileURL(path.join(ROOT, "src", "plain-json.mjs")).href);
+  const { loadPage } = await import("./page-stand-in.mjs");
+  const pass = "period-gate-pass";
+  const pkcs8 = Buffer.from("302e020100300506032b657004220420", "hex");
+  const deskOf = (fill) => {
+    const priv = crypto.createPrivateKey({ key: Buffer.concat([pkcs8, Buffer.alloc(32, fill)]), format: "der", type: "pkcs8" });
+    const pub = crypto.createPublicKey(priv).export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
+    return { priv, pub, id: "k-" + crypto.createHash("sha256").update(Buffer.from(pub, "hex")).digest("hex").slice(0, 16) };
+  };
+  const now = new Date(2026, 9, 15, 12, 0, 0);
+  const period = { from: "2026-10-01", to: "2026-10-07" };
+  const words = {
+    cards: "Cards", searches: "Searches", intents: "Intents",
+    title: "Card", category: "Category", status: "Status", retired: "Retired", copies: "Copies in the period",
+    copiesLang: "Copies, {LANG}", count: "Count", intent: "Intent",
+    times: "Times", totals: "All cards", lang: "en",
+  };
+  for (const withLangs of [true, false]) {
+    const label = withLangs ? "with languages" : "without languages";
+    const base = path.join(SCRATCH, "leg9-" + (withLangs ? "langs" : "bare"));
+    clearScratch(base);
+    const projects = path.join(base, "projects");
+    const share = path.join(base, "share");
+    fs.mkdirSync(projects, { recursive: true });
+    fs.mkdirSync(share, { recursive: true });
+    const made = await Studio.newProject(projects, "Inventory", [{ code: "en", name: "English" }]);
+    const shelf = (await Studio.addTag(made.dir, "shelf", { en: "Warehouse" })).tag.id;
+    const first = (await Studio.addCard(made.dir, shelf, "First cargo guide", "First cargo description.")).card.id;
+    await Studio.setPublishFolder(made.dir, share);
+    const keyAt = path.join(base, "lead-key.json");
+    fs.writeFileSync(keyAt, JSON.stringify(await makeKeyFile({ passphrase: pass }), null, 1) + "\n");
+    const lead = JSON.parse(fs.readFileSync(keyAt, "utf8"));
+    const whole = deskOf(0x31), daily = deskOf(0x32);
+    let team = newTeam({ catalogs: ["inventory"], lead: { keyId: lead.keyId, public: lead.public } });
+    team = withDesk(team, { id: whole.id, key: whole.pub, box: crypto.randomBytes(32).toString("hex") }, "Crane");
+    team = withDesk(team, { id: daily.id, key: daily.pub, box: crypto.randomBytes(32).toString("hex") }, "Forklift");
+    const wrote = await writeTeam(share, team, { key: keyAt, passphrase: pass });
+    const sealAs = (who, body) => {
+      const signed = Object.assign({}, body, { sig: { alg: "Ed25519", keyId: who.id } });
+      signed.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(signed), who.priv).toString("hex");
+      const env = Engine.statsRules().sealStatsLead(wrote.team.lead.box, wrote.team.id, wrote.team.lead.keyId, who.id, JSON.stringify(signed));
+      fs.mkdirSync(path.join(share, "desks", who.id), { recursive: true });
+      fs.writeFileSync(path.join(share, "desks", who.id, "stats.estat"), jsonText(env));
+    };
+    /* the whole count: no `since`, ten copies */
+    sealAs(whole, {
+      format: 1, kind: "etiuda-desk-stats", desk: "Crane", engine: "test",
+      period, sync: "2026-10-07 18:00",
+      cards: [{ id: first, n: 10, at: "2026-10-03" }],
+      intents: [], misses: 0, langs: { en: 10 }, pairs: [],
+      catalog: { id: "inventory", rev: 1 }, hash: "h-inventory",
+    });
+    /* counted by day over the same days: four copies, its languages named or not */
+    const dailyBody = {
+      format: 1, kind: "etiuda-desk-stats", desk: "Forklift", engine: "test",
+      period, since: period.from, sync: "2026-10-07 12:00",
+      cards: [{ id: first, n: 4, at: "2026-10-04" }],
+      intents: [], misses: 0, pairs: [],
+      catalog: { id: "inventory", rev: 1 }, hash: "h-inventory",
+    };
+    if (withLangs) dailyBody.langs = { en: 4 };
+    sealAs(daily, dailyBody);
+    await Studio.setStatsSpan(made.dir, "range-2026-10-01-2026-10-07", { key: keyAt, passphrase: pass, now });
+
+    const facts = await Studio.statsFor(made.dir, { key: keyAt, passphrase: pass, now });
+    const home = loadPage({ api: {}, uiLang: "en" });
+    Object.assign(home.page.S, { open: await Studio.openProject(made.dir), stats: facts, screen: "project", section: "stats", err: null });
+    home.page.__get("statsViewOf").set(home.page.S.open.dir, "figures");
+    home.page.paintStats();
+    const tile = /data-tile="uses"><span class="v"><span data-count="(\d+)"/.exec(home.node("#main").innerHTML);
+    const screen = tile ? Number(tile[1]) : NaN;
+
+    const out = path.join(base, "inventory.xlsx");
+    await Studio.exportStatsBook(made.dir, out, words, { key: keyAt, passphrase: pass, now });
+    const indie = readIndependent(out);
+    let row = 0;
+    for (const [ref, c] of indie.sheets.get("Cards")) if (/^A[0-9]+$/.test(ref) && c.value === "All cards") row = Number(ref.slice(1));
+    const total = row ? cell(indie, "Cards", "D" + row) : null;
+    const book = total && total.kind === "number" ? Number(total.value) : NaN;
+    keep("sxe9", Number.isFinite(screen) && screen > 0 && book === screen,
+      "the workbook's period total equals the Uses the screen paints, " + label + ": "
+      + JSON.stringify({ screen, book, rows: facts.views && facts.views.top ? facts.views.top.every : null }));
+  }
+}
+
 function gotTail(shell) {
   return (shell && shell.said ? shell.said.join(" ") : "").replace(/\s+/g, " ").slice(-300);
 }
@@ -995,10 +1090,14 @@ async function main() {
   if (!ONLY || ONLY === "sxw1") await legWriter();
   if (!ONLY || ONLY === "sxe1") await legPage();
   if (!ONLY || ONLY === "sxe8") await legPeriodTotalsAndRetired();
+  if (!ONLY || ONLY === "sxe9") await legPeriodTotalMatchesScreen();
   if (!ONLY && fs.existsSync(path.join(ROOT, "src", "stats-book.mjs"))) {
     copyPlants({
       root: ROOT, self: SELF, label: "stats-export", onlyVar: "STATS_EXPORT_ONLY",
-      plants: [{ mark: "sx-num", leg: "sxw1", rel: "src/stats-book.mjs", line: PLANT_LINE }],
+      plants: [{ mark: "sx-num", leg: "sxw1", rel: "src/stats-book.mjs", line: PLANT_LINE },
+        /* the workbook taking the by-day answers' figures whenever they name languages */
+        { mark: "sxe9-one-total", leg: "sxe9", rel: "src/studio.mjs",
+          line: "  const team = (views.periodTeam && views.periodTeam.langs && views.periodTeam.langs.length) ? views.periodTeam : views.team;" }],
       check: (ok, line) => keep("sxw1", ok, line),
       skip: (line) => keep("sxw1", true, line),
     });

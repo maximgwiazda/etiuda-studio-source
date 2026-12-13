@@ -249,6 +249,18 @@ let doorButtonsWere = false;
     home = S.screen === "projects" && S.home === "overview" && !S.cover; /* plant:cz-repaint */
     if (home) { if (S.places) S.places.repaint = true; else paintOverview(true); }
   }
+  /* A QUIET RENEWAL ASKED FOR THE SIGN-IN (shell/main.js licenceSignal): the licence is read again, and Account, the Licence cover and
+     the band's account button and panel say it at once; on any other screen the next paint shows it. */
+  async function licenceChanged() {
+    if (!API || !API.licence) return;
+    let r = null;
+    try { r = await API.licence(); } catch { r = null; }
+    if (!r || r.error) return;
+    S.lic = r; /* plant:licence-reread */
+    if (S.screen === "settings" && !S.cover) sxPagePaint();
+    else if (S.cover === "licence") paintCover();
+    paintAcctPop();
+  }
   function followedRowHtml() {
     const f = S.follow;
     if (!f) return "";
@@ -1169,9 +1181,10 @@ let doorButtonsWere = false;
    *  needs the person again, the card's own acts, and the providers' buttons, which are Account's to draw. */
   function acctReaskHtml(top, ident, acts, tag) {
     const who = acctWho(signedWith());
-    const said = S.lic && S.lic.signinRemoved === true ? T("An administrator has removed you from this licence. To work on it again, ask them to add you back.")
-      : T("This Studio could not renew its sign-in. Sign in again below.");
-    return top(ident(who[0], said, false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : ""))
+    /* The service's "trial-full" on the renewal: the designer's words in place of the bare re-ask; a person removed from the licence is told so. */
+    const why = S.lic && S.lic.signinRemoved === true ? T("An administrator has removed you from this licence. To work on it again, ask them to add you back.")
+      : S.lic && S.lic.signinTrialFull === true ? [T("The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account."), T("The licence's owner or an administrator can add seats or admit you again."), T("Your work stays on this computer.")].join(" ") : T("This Studio could not renew its sign-in. Sign in again below."); /* plant:reask-trial-full */
+    return top(ident(who[0], why, false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : ""))
       + acts + "<div>" + signInButtons(true) + "</div>", true);
   }
   function acctTopHtml() {
@@ -2236,7 +2249,7 @@ let doorButtonsWere = false;
   return {
     COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, confirmSub, doorFocus, doorHtml,
-    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, licenceCoverHtml, licenceTook,
+    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, licenceChanged, licenceCoverHtml, licenceTook,
     loadMaintenance, makerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     leadSeatsLoad, relayLapseSeen, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutCoverHtml, signedIn, studioDoorState, switchAsking,

@@ -1024,6 +1024,8 @@
     "Searches in the period": "Wyszukiwania w okresie",
     "Times asked": "Ile razy pytano",
     "All cards": "Wszystkie karty",
+    /* The workbook's row for the copies the total holds beyond the cards ranked by day. */
+    "Copies not counted by day (not in the ranking)": "Skopiowania nieliczone według dni (poza rankingiem)",
     "{F} is open in another program. Close it there, then export again.":
       "Plik {F} jest otwarty w innym programie. Należy go tam zamknąć i ponowić eksport."
       + " Po zamknięciu go tam można wyeksportować ponownie.",
@@ -3622,6 +3624,8 @@
     "No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.": "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane: każde odnowienie wymaga ponownego logowania.",
     "Sign in": "Zaloguj się",
     "Account": "Konto",
+    /* The account button's dot where a renewal asks for the sign-in: the designer's words. */
+    "Sign in again": "Zaloguj się ponownie",
     "Who is signed in to this Studio, and the seat it holds.": "Kto jest zalogowany w tym Studiu i jakie miejsce zajmuje.",
     "Signed in with {PROVIDER}": "Zalogowano kontem {PROVIDER}",
     "service not reached just now": "usługa chwilowo nieosiągalna",
@@ -4006,19 +4010,6 @@
        words of an ordinary licence; the title in Polish takes the Remove title's form, since a name is not declined. */
     "Sign out everywhere": "Wyloguj wszędzie",
     "Sign out {PERSON} everywhere": "Wylogowanie wszędzie: {PERSON}",
-    /* On a licence of the directory's seats: the designer's words for its body, the line before a browser sign-in and the refusals. */
-    "Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.":
-      "Komputery tej osoby, które są online, poproszą o ponowne zalogowanie w ciągu godziny, a pozostałe przy najbliższym połączeniu. Zalogowanie przywraca dostęp, dopóki daje go system kont firmy, więc to tam należy go odebrać. Miejsce i praca tej osoby pozostają.",
-    "Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.":
-      "Potwierdź otworzy najpierw logowanie kontem służbowym, ponieważ system kont firmy musi potwierdzić uprawnienia administratora Etiudy.",
-    "This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company directory, so no one was signed out. Whoever manages the directory can give the role.":
-      "To konto służbowe nie ma roli administratora Etiudy (Etiuda.Admin) w systemie kont firmy, więc nikogo nie wylogowano. Rolę może nadać osoba zarządzająca systemem kont.",
-    "The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.":
-      "Logowanie kontem służbowym wygasło i nie udało się go odnowić, więc nikogo nie wylogowano. Należy zalogować się ponownie i powtórzyć tę czynność.",
-    "Your company directory could not be reached, so no one was signed out. Try again in a few minutes.":
-      "Nie udało się połączyć z systemem kont firmy, więc nikogo nie wylogowano. Można spróbować ponownie za kilka minut.",
-    "This work account belongs to a different company's directory from this licence's, so no one was signed out. Sign in with a work account from the company that holds this licence.":
-      "To konto służbowe należy do systemu kont innej firmy niż ta licencja, więc nikogo nie wylogowano. Należy zalogować się kontem służbowym firmy, która ma tę licencję.",
     "Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back. To keep them out, use Remove from licence.":
       "Komputery tej osoby, które są online, poproszą o ponowne zalogowanie w ciągu godziny, a pozostałe przy najbliższym połączeniu. Zalogowanie przywraca dostęp, więc aby go zablokować, należy usunąć tę osobę z licencji.",
     "Add a co-administrator": "Dodaj współadministratora",

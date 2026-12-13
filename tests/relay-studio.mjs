@@ -2876,7 +2876,8 @@ function a4Desk(world, lab, s, name, word, ref, claim, shape) {
     put(path.join(lab, name), "desks/" + who.keyId + "/join.json", JSON.stringify(req, null, 1) + "\n");
   };
   write();
-  const d = deskOf(world, lab, s, name, who, held, { invite: () => door, onDoor: (id) => { door.inv = id; write(); }, onAnswer: (a) => answers.push(a) });
+  /* Its hellos carry the certificate it knocked with, as one signed-in person's desk does: another person's would take the request back. */
+  const d = deskOf(world, lab, s, name, who, held, { seat: () => seat.certificate, invite: () => door, onDoor: (id) => { door.inv = id; write(); }, onAnswer: (a) => answers.push(a) });
   return Object.assign(d, { who, door, answers, held });
 }
 async function a4Lead(name, o) {
@@ -9328,7 +9329,7 @@ const PLANTS = [
   { leg: "rs926e", file: "shell/main.js", mark: "g3-handler", line: "  const no = null;" },
   { leg: "rs935d", file: "shell/main.js", mark: "g3-handler", line: "  const no = null;" },
   { leg: "rs935c", file: "src/relay.mjs", mark: "g3-judge", line: "  const no = null;" },
-  { leg: "rs935b", file: "src/relay.mjs", mark: "g3-create2", line: "    sig: signHex(o.open, C.createBytes(o.rt, o.open.keyId, o.t)) });" },
+  { leg: "rs935b", file: "src/relay.mjs", mark: "g3-create2", line: "    sig: signHex(o.open, C.createBytes(o.rt, o.open.keyId, o.t)) }));" },
   { leg: "rs935a", file: "src/relay.mjs", mark: "g3-ok", line: "  if (true) return null;" },
   { leg: "rs935e", file: "shell/main.js", mark: "g3-roots", line: "    relayRunner = (await relayLib()).relayRunner({ teamsFile: at, vault, keyFile: keyAt, secret: relaySecret," },
   { leg: "rs935f", file: "ui/lang.js", mark: "g3-pl", line: "" },
@@ -9349,7 +9350,7 @@ const PLANTS = [
   { leg: "rsm9a", file: "src/relay.mjs", mark: "m9-named-signed", line: "  ;" },
   { leg: "rsm9b", file: "src/studio.mjs", mark: "m9-handover-own", line: "      ;" },
   { leg: "rs7", file: "src/relay.mjs", mark: "rs-agree", line: "      agree: (peer) => agreeFrom({ secretKey: crypto.generateKeyPairSync(\"x25519\").privateKey })(peer)," },
-  { leg: "rs12", file: "src/relay.mjs", mark: "rs-watch", line: "    request: o.request, connect: o.connect, say: o.say, onTeam: o.onTeam, clock: o.clock, watch: false, pollMs: o.pollMs });" },
+  { leg: "rs12", file: "src/relay.mjs", mark: "rs-watch", line: "    request, connect: o.connect, say: o.say, onTeam: o.onTeam, onHere: o.onHere, clock: o.clock, watch: false, pollMs: o.pollMs," },
   { leg: "rs9k", file: "src/relay.mjs", mark: "rs9-keys", line: "      Store.markRelay(d.teamsFile, t.team, { headAt: call.t, headStamp: stamp + \"|\" + x.open.privateKey.export({ type: \"pkcs8\", format: \"der\" }).toString(\"base64\") });" },
   { leg: "rs9k", file: "src/relay.mjs", mark: "rs9-sent", line: "  const body = { keys, rev, t: o.t, sig: signHex(o.open, C.devicesBytes(o.rt, rev, o.t, keys, f)), pkcs8: o.open.privateKey.export({ type: \"pkcs8\", format: \"der\" }).toString(\"base64\") };" },
   { leg: "rs8", file: "src/removed.mjs", mark: "f2-snapshot", line: "      const was = false;" },
@@ -9393,7 +9394,8 @@ const PLANTS = [
   { leg: "rsro5", file: "shell/main.js", mark: "rmo-row-shown", line: "    ;" },
   { leg: "rsro5", file: "shell/main.js", mark: "rmo-race-null", line: "        Object.assign(r, { pending: who, removalsWaiting: waiting });" },
   { leg: "rse4k", file: "src/team-store.mjs", mark: "rp-forward", line: "  ;" },
-  { leg: "rsA4doorless", file: "src/join.mjs", mark: "a4-served-door", line: "      viaDoor = !!doorId;" },
+  /* A doorless request is handed back by two lines, this one and the sweep after the loop (a4-served-all), so only both lifted reach the leg. */
+  { leg: "rsA4doorless", file: "src/join.mjs", mark: "a4-served-door", line: "      viaDoor = !!doorId;", with: [{ mark: "a4-served-all", line: "      ;" }] },
   { leg: "rsA4doorshapes", file: "src/join.mjs", mark: "a4-served-all", line: "      ;" },
   { leg: "rsA4doorwait", file: "src/join.mjs", mark: "a4-served-filed", line: "      ;" },
   { leg: "rsA4doorsealed", file: "src/join.mjs", mark: "a4-served-grace", line: "      ;" },
