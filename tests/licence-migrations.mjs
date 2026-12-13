@@ -25,6 +25,7 @@
  *   m11  every post-0016 writer of orders (attach.mjs create/raise/explicit-year, pay.mjs first/renewal/rise/refund) records
  *        orders.licence, and 0016 backfills orders.licence where licences.key_hash = orders.tag
  *   m13  0040 keeps every invitation whole under the key per inviting lead, a second lead's beside the first, and its indexes
+ *   m16  0053 starts a key's own certificate end at its seat's only where the seat's last proof was that key's own
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -47,7 +48,7 @@ const SCRATCH = path.join(ROOT, "scratch", "licence-migrations-legs");
 const NL = "\n";
 const DAY = 24 * 3600000;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 12 + 19 + 6 + 6;
+const EXPECTED = 12 + 19 + 6 + 6 + 2;
 /* The last migration applied on the test service (0010 to 0020 were, 2026-11-17): what m12 calls yesterday's database. */
 const APPLIED = "0020";
 /* The one-seat fold, which changes rows by design: m15 holds what it changes, and the legs before it run up to it. */
@@ -262,6 +263,7 @@ async function runLegs(migDir, checkFn, mods) {
   const fold = migs.filter(f => f >= ONE_SEAT);
   const now = Date.now();
   await oneSeatLegs(migDir, checkFn, migs, now);
+  await keyCertLegs(migDir, checkFn, migs, now);
 
   /* ---- Main 0009 -> 0020 database ---- */
   const db = standInD1("");
@@ -649,6 +651,29 @@ async function oneSeatLegs(migDir, checkFn, migs, now) {
     "m15f the fold's second run is refused before it writes and changes nothing: " + JSON.stringify({ refused, same: dump() === firstRun }));
 }
 
+/* m16: EACH KEY'S OWN CERTIFICATE END (0053_key_cert_until.sql) over a database just before it: a key whose own last proof is its person's
+   seat's last proof starts at the seat's cert_until, the end that proof was given; a key of the same person proved before it, a key whose
+   person's desk proved since, and a key bound through nobody start at 0, which the check reads as unknown. */
+async function keyCertLegs(migDir, checkFn, migs, now) {
+  const db = standInD1("");
+  for (const f of migs.filter(x => x < "0053")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const lic = Number(db.raw.prepare("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until) VALUES (?, ?, 'A Co', 5, '2030-01-01', ?)")
+    .run("attach:K", NO_KEY, now + 300 * DAY).lastInsertRowid);
+  const t1 = now - 3 * DAY, t2 = now - DAY, cut = now + 5 * DAY, full = now + 28 * DAY;
+  const seat = db.raw.prepare("INSERT INTO seats (person, licence, provider, org, seated_at, seen_at, proved_at, code, cert_until) VALUES (?, ?, 'microsoft', 'o', ?, ?, ?, ?, ?)");
+  seat.run("pA", lic, t1, t1, t1, "CODEA", cut);
+  seat.run("pB", lic, t1, t2, t2, "CODEB", full);
+  const bind = db.raw.prepare("INSERT INTO bindings (lead, licence, bound_at, seen_at, person, proved_at) VALUES (?, ?, ?, ?, ?, ?)");
+  bind.run("kA", lic, t1, t1, "pA", t1);
+  bind.run("kA0", lic, t1 - DAY, t1 - DAY, "pA", t1 - DAY);
+  bind.run("kB", lic, t1, t1, "pB", t1);
+  bind.run("kN", lic, t1, t1, null, 0);
+  for (const f of migs.filter(x => x >= "0053")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const got = Object.fromEntries(db.raw.prepare("SELECT lead, cert_until FROM bindings ORDER BY lead").all().map(r => [r.lead, r.cert_until]));
+  checkFn(migs.includes("0053_key_cert_until.sql") && got.kA === cut && got.kA0 === 0 && got.kB === 0 && got.kN === 0,
+    "m16 0053 starts a key's own certificate end at its seat's where the seat's last proof was that key's own, and every other key at 0: " + JSON.stringify(got));
+}
+
 const PLANTS = [
   { name: "invoiced-backfill", reds: ["m2"], file: "0010_paddle.sql",
     from: "UPDATE licences SET invoiced_until = paid_until, invoiced_updates_until = updates_until WHERE trial_ends IS NULL;", to: "" },
@@ -707,6 +732,9 @@ const PLANTS = [
     from: "  WHERE NOT EXISTS (SELECT 1 FROM seats s WHERE s.person = r.person AND s.licence = r.licence AND s.proved_at > 0) GROUP BY", to: "  GROUP BY" },
   { name: "one-seat-asks", reds: ["m15e", "m7"], file: "0050_one_seat.sql",
     from: "ALTER TABLE asks DROP COLUMN kind;\n", to: "" },
+  /* Each key's own certificate end (0053): left at 0, a key cut short when it ships is never asked its fresh proof. */
+  { name: "key-cert-seed", reds: ["m16"], file: "0053_key_cert_until.sql",
+    from: "UPDATE bindings SET cert_until = COALESCE((SELECT s.cert_until FROM seats s WHERE s.person = bindings.person AND s.proved_at = bindings.proved_at), 0)\n  WHERE person IS NOT NULL AND proved_at > 0;", to: "" },
   { name: "key-proof-seed", reds: ["m14"], file: "0039_key_proof.sql",
     from: "UPDATE bindings SET proved_at = COALESCE((SELECT s.proved_at FROM seats s WHERE s.kind = 'lead' AND s.person = bindings.person), 0) WHERE person IS NOT NULL;", to: "" },
 ];

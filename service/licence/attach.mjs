@@ -19,7 +19,7 @@
  * `txn`, and binds the subscription to that buyer's code where a provider names its buyer only at checkout (Stripe), the operator's attach
  * standing over a code the checkout carried or dropped, and settles that subscription's held notices (their person cleared); the order is recorded only where the buyer's code is known and the subscription is not known already. The organisation is `org.provider` and `org.org`, SQL for
  * admits' two columns. Nothing here imports core.mjs: the caller hands
- * NO_KEY, PERSON and PERSONAL as `noKey`, `personPrefix` and `personal`.
+ * NO_KEY, PERSON and PERSONAL as `noKey`, `personPrefix` and `personal`. `owned` (a personal order) raises only a licence the owner owns.
  */
 
 /** A statement's values in the order it names them, as core.mjs params(): q(v) is the ?N for v, the same N for the same value. */
@@ -41,8 +41,9 @@ function attachStatements(o) {
   /* One kind of licence is made: one seat serves the desk and Studio alike. */
   if (o.deskOnly) throw new Error("a desk-only licence is no longer made: one seat serves the desk and Studio");
   /* The organisation's paid licence, or the one `o.paid` names (a payment's licence of the buyer's own, pay.mjs). */
+  /* With `owned` (a personal order), the licence must also be the owner's: an admission by name on another's licence is no ownership. */
   const PAID = o.paid ? o.paid : q => "(SELECT a.licence FROM admits a JOIN licences l ON l.id = a.licence WHERE a.provider = " + o.org.provider(q) + " AND a.org = "
-      + o.org.org(q) + " AND l.trial_ends IS NULL AND l.refunded = 0 ORDER BY a.licence LIMIT 1)";
+      + o.org.org(q) + " AND l.trial_ends IS NULL AND l.refunded = 0" + (o.owned ? " AND l.owner = " + OWNER(q) : "") + " ORDER BY a.licence LIMIT 1)"; /* plant:attach-personal-owned */
   /* Then the one this order made. */
   const L = q => "COALESCE(" + PAID(q) + ", (SELECT id FROM licences WHERE key_hash = " + q(o.tag) + "))";
   const expr = { OWNER, PAID, L, G };
