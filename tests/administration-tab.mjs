@@ -1395,7 +1395,7 @@ Object.assign(LEGS, {
         && crypto.verify(null, Buffer.from(Q.personSignoutBytes(b)), keys.publicKey, Buffer.from(String(b.sig), "hex")),
       answered: !!out && out.ok === true,
       nothing: !!bad && bad.ok === false && sent.length === n,
-      shell: /answer\("studio:licence-person-signout", async \(e, person\) => guard\(async \(\) => adminAct\(await refusal\(\), \(C, open\) => C\.signOutPerson\(wire\.licenceRequest, open, PERSON_ARG\(person\)/.test(shell)
+      shell: /answer\("studio:licence-person-signout", async \(e, person\) => guard\(async \(\) => \{[^}]*return adminAct\(R, \(C, open\) => C\.signOutPerson\(wire\.licenceRequest, open, PERSON_ARG\(person\)/.test(shell)
         && shell.includes('"studio:licence-person-signout"') && pre.includes('licencePersonSignout: (person) => ipcRenderer.invoke("studio:licence-person-signout", person)'),
     };
     check(Object.values(f).every(Boolean), "ad41 the client signs Sign out everywhere for one person over requests.mjs's bytes with the licence named and sends nothing malformed;"
@@ -1480,7 +1480,7 @@ Object.assign(LEGS, {
         && /if \(!a \|\| a\.ok !== true\) throw R\.refuse\(licenceSaid\(a && a\.reason && LICENCE_SAID\[a\.reason\] \? a\.reason : "refused"\)\); \/\* plant:directory-said \*\//.test(shell),
       words: Object.keys(NO).every((k) => said(k) === NO[k][0] && lang.includes(JSON.stringify(NO[k][0]) + ":\n      " + JSON.stringify(NO[k][1]))),
       otherLicence: !!said("signout-no-licence"),
-      kept: /signinKept: st\.by === "signin" && typeof st\.refreshSealed === "string" && st\.refreshSealed !== ""/.test(shell),
+      kept: /signinKept: signinKeptHere\(st\),/.test(shell) && /const signinKeptHere = \(st\) => st\.by === "signin" && typeof st\.refreshSealed === "string" && st\.refreshSealed !== "";/.test(shell),
     };
     check(Object.values(f).every(Boolean), "ad43 the shell signs out on a licence of the directory's seats by the kept refresh token, else by a browser sign-in, says"
       + " each of the directory's refusals in the designer's words and another licence's directory in its own, and tells the page whether a sign-in is kept", f);

@@ -5251,8 +5251,8 @@ async function licenceNow() {
     accountName: (st.by === "signin" || st.by === "admin") && typeof st.signinName === "string" ? st.signinName : "", /* plant:st-account-name-handed */
     picture: pictureNow(st),
     signinAsk: st.signinAsk === true,
-    /* Whether a sign-in is kept to refresh, so Sign out everywhere on a licence of the directory's seats asks no browser (directorySignOut). */
-    signinKept: st.by === "signin" && typeof st.refreshSealed === "string" && st.refreshSealed !== "",
+    /* Whether this sign-in is kept here, so Sign out everywhere on a licence of the directory's seats asks no browser (directorySignOut). */
+    signinKept: signinKeptHere(st),
     /* A renewal refused because the person was removed from the licence: Account says so in place of the renewal's line. */
     signinRemoved: st.by === "signin" && st.signinAsk === true && st.signinRemoved === true,
     /* The person's store as Account says it (leadStoreShown). */
@@ -6179,6 +6179,8 @@ answer("studio:licence-person-signout", async (e, person) => guard(async () => {
   if (directoryShown(st)) return directorySignOut(e, R, st, PERSON_ARG(person));
   return adminAct(R, (C, open) => C.signOutPerson(wire.licenceRequest, open, PERSON_ARG(person), Date.now()));
 }));
+/** Whether a sealed refresh token is kept for this sign-in; the page is told the yes or no alone. */
+const signinKeptHere = (st) => st.by === "signin" && typeof st.refreshSealed === "string" && st.refreshSealed !== "";
 /** Whether the licence the tab shows is one this person administers as its directory's administrator. */
 function directoryShown(st) {
   const L = adminLicenceOf(st);
