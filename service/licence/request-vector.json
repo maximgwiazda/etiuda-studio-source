@@ -330,20 +330,6 @@
    "sig": "cfa35b3af9e9be5f3bfccde4668226c577da0f33270b13dd45793d33cabf81c9b4297b0f5da69ba547bbe75d09c35742d425e07d0a4bdf1f97751f905714d309"
   },
   {
-   "route": "team/move",
-   "domain": "etiuda-licence-team-move",
-   "signer": "lead",
-   "text": "etiuda-licence-team-move\nt-9b9b9b9b9b9b9b9b\n3333333333333333333333333333333333333333333333333333333333333333\nt-1d1d1d1d1d1d1d1d\n2\n4444444444444444444444444444444444444444444444444444444444444444\n5555555555555555555555555555555555555555555555555555555555555555\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
-   "sig": "d1cf8ded368a7fc9265f4721ab2adc220458944cfef3123ec9b10396f74c5b2cc8523977c313ebf727fd32ada91ae5793cefc49f00c035e462f76de0948f0b03"
-  },
-  {
-   "route": "team/move",
-   "domain": "etiuda-licence-team-move-admin",
-   "signer": "lead",
-   "text": "etiuda-licence-team-move-admin\nt-9b9b9b9b9b9b9b9b\n3333333333333333333333333333333333333333333333333333333333333333\nt-1d1d1d1d1d1d1d1d\n1\n4444444444444444444444444444444444444444444444444444444444444444\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000\nmicrosoft\n9cd2c40d48941240d78f67c06e195d051f14269007ae3ca874beb996a20b0351\n352628385ab340a5ba0cceef33cb05f542908e099944a7bec7f8689756c5568d\nseed:7777777777777777777777777777777777777777777777777777777777777777",
-   "sig": "be83e9a1782fc2c77bca2a295b900d38fd0bc03bdbb42a332b5111ef1e66f7a39c9850dd7a259b1ee72c495ef6021e352922e3b6abde80a1a4da9e6d1c7b510e"
-  },
-  {
    "route": "team/leader",
    "domain": "etiuda-licence-team-leader",
    "signer": "lead",
@@ -391,6 +377,76 @@
    "signer": "lead",
    "text": "etiuda-licence-team-list\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
    "sig": "c5bfe57b9781f97ee505ad1c66c020705d664b00a2d67823825d0185159145c54e1be4874e88f77e24222f279300086bd23c294da75cf42e711a223cb6608804"
+  },
+  {
+   "route": "coadmin/add",
+   "domain": "etiuda-licence-coadmin-add",
+   "signer": "lead",
+   "text": "etiuda-licence-coadmin-add\n5555555555555555555555555555555555555555555555555555555555555555\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "1928bf740cac81dfa21ac80a5cbb5c55f8af02969aa9cb759b6d482c821ddb31f9d3154c97ddf2508e36e94f26bbbaed599d1ddf751acd209c9246ca185d3000"
+  },
+  {
+   "route": "coadmin/add",
+   "domain": "etiuda-licence-coadmin-add-address",
+   "signer": "lead",
+   "text": "etiuda-licence-coadmin-add-address\nnew.admin@example.com\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "ba21ad6f534593d1e220e408eacbbcbd41bdff48b973e493eef2e627e62f0bfbae55b545359651fcf4473657663269f6fc5dcb108301ef7305e351f3236c750a"
+  },
+  {
+   "route": "coadmin/remove",
+   "domain": "etiuda-licence-coadmin-remove",
+   "signer": "lead",
+   "text": "etiuda-licence-coadmin-remove\n5555555555555555555555555555555555555555555555555555555555555555\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "e40ebf1ecfb881927ba5a46df0e4eea820b1b9c71bb985acabac83f29ce44e8e0337c8892fae2e8738dc41d43d2f0bb6f7d3490ddb710b2869842b2e8d59ff0e"
+  },
+  {
+   "route": "coadmin/remove",
+   "domain": "etiuda-licence-coadmin-remove-handle",
+   "signer": "lead",
+   "text": "etiuda-licence-coadmin-remove-handle\n7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "8801c53146501a2ceaae705641f850f49b83ad1454e7df37256b6abb68fe4b139af8fc1c8d9cd493831edb101b72779f65df55f642460e4278b17af1ba07d409"
+  },
+  {
+   "route": "owner/transfer",
+   "domain": "etiuda-licence-owner-transfer",
+   "signer": "lead",
+   "text": "etiuda-licence-owner-transfer\n5555555555555555555555555555555555555555555555555555555555555555\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "a8ecb8a4dd2cab5bb9b158b184f98b6ac8f602a961df846a52833d600ca20663acde6e9bff10b41b1fd5a3254e2c4a17347f5fbf42e66e6cb28847f40d4d910b"
+  },
+  {
+   "route": "owner/transfer/cancel",
+   "domain": "etiuda-licence-owner-transfer-cancel",
+   "signer": "lead",
+   "text": "etiuda-licence-owner-transfer-cancel\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "0326b743320f79f8677d8eab10f0bc70d09c527c9ff0afcd9c1dc7a252772ee034a1eb0eb1c86af20985d0caa883451aa46056dd7583d7c4b7e787cf07e45202"
+  },
+  {
+   "route": "lapse/dismiss",
+   "domain": "etiuda-licence-lapse-dismiss",
+   "signer": "lead",
+   "text": "etiuda-licence-lapse-dismiss\n7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "f21ae0df8dc3cd8c79116b52f5772177e34d8c3f562085a021e62779402f3f26d385fce15badb7407ec2af6f0dcc2d109d51222dec25e9c8107e6c296d83a50b"
+  },
+  {
+   "route": "seat/list",
+   "domain": "etiuda-licence-seat-list",
+   "signer": "lead",
+   "text": "etiuda-licence-seat-list\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000\nlicence:6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a",
+   "sig": "7a9a1fee10cb66b66967536224d48e97b20e3e04c96191674d987a687a7cd0c1b62f46474fa2d00c5b8a2cb05c720c54fcc1fd0ca8f36a4a34c1773faabb150e"
+  },
+  {
+   "route": "seat/list",
+   "domain": "etiuda-licence-seat-list-find",
+   "signer": "lead",
+   "text": "etiuda-licence-seat-list-find\nWiś\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "22ecfd8bf1ccfe1bb21ee118e2edc6868af931e70759fbf086a0f83104769f98ee93a7f12c1cc295bed7db03c70f28850e925458a0ae46ae82009926a6e0aa02"
+  },
+  {
+   "route": "person/remove",
+   "domain": "etiuda-licence-person-remove",
+   "signer": "lead",
+   "text": "etiuda-licence-person-remove\n5555555555555555555555555555555555555555555555555555555555555555\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "fd7a058ac76eb671cd950d34bbc9523c8b5f57493c16023ea384b5ed4de1ff752e38954d4700881bb3ecbf6869d7228fa2cdc4f665ca849c6defc29a8c19cb05"
   }
  ]
 }

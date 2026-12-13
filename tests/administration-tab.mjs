@@ -62,6 +62,18 @@
  *       leader is "Team"; a team the service names keeps that name
  *   ad26 a press that rejects instead of answering ends as a refusal does: the team's Withdraw the change and Confirm enabled again and the
  *       failure said in the team's bubble, with no uncaught error
+ *   ad27 several licences: the organisation's name in the heading opens the list of every licence administered, each by name (italic
+ *       Organisation not named where none), role and seats; one chosen is asked of the shell once and the heading then names it; with one
+ *       licence no list is offered; English and Polish
+ *   ad28 waiting: the transfer's new owner carries a line until they open Studio, with Cancel transfer for the owner alone, asked of the
+ *       shell once; an address added as co-administrator is a row with the day it lapses and Withdraw, for the owner and a co-administrator;
+ *       a co-administrator seated nowhere is marked Uses no seat; English and Polish
+ *   ad29 lapsed: a note at the head of Administrators for a lapsed transfer, by the person's name, and for a lapsed address, each with
+ *       Dismiss asked of the shell once by its handle; English and Polish
+ *   ad30 no Polish string of these pairs holds a fixed name: every person, address, organisation and day is a slot
+ *   ad31 the client keeps what a person administers, and what an administrator's seat/list adds, only whole; Cancel transfer, Dismiss and
+ *       Withdraw are signed over requests.mjs's bytes with the licence the key was opened on; the shell names the licence last chosen on
+ *       this computer, else the one owned, else the first
  *
  * WHAT IT CANNOT SEE: the real window, the real pointer over the curve or leaving the window, how the blur and the bubble look to the eye,
  * and the real service's answers to the press (tests/licence-service.mjs TL4 holds team/list's waiting team and its put-back).
@@ -88,7 +100,7 @@ function check(ok, line, detail) {
 }
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 /* The legs that run in node alone, with no browser. */
-const NODE_LEGS = new Set(["ad10", "ad19", "ad20"]);
+const NODE_LEGS = new Set(["ad10", "ad19", "ad20", "ad30", "ad31"]);
 
 /* THE LICENCE: Olga owns it and leads a team herself; Ada and Ben lead teams; Cleo and Dan lead none; Eve's seat is not proved and Finn was
    not named by the owner, so neither may be given a team. */
@@ -123,9 +135,10 @@ async function boot(browser, o) {
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 300)));
   const lic = { error: null, licence: { status: "active", org: "Harbour Ltd" }, by: "signin", provider: "microsoft", signIn: ["microsoft", "google"],
     signinOwner: o.owner !== false, checkedAt: Date.now() };
+  if (o.administers) Object.assign(lic, { administers: o.administers, adminLicence: o.adminLicence || o.administers[0].licence });
   /* seat/list and team/list share one rate budget, so the seats may be refused while the teams are read. */
   /* A refusal as the shell hands it on (shell/main.js leadSeatsNow): no seats and the reason. */
-  const seats = o.seatsRefused ? { seats: [], reason: "slow-down" } : { ok: true, seats: SEATS, counts: { desk: { held: 7, of: 10 }, lead: { held: 5, of: 6 } } };
+  const seats = o.seatsRefused ? { seats: [], reason: "slow-down" } : Object.assign({ ok: true, seats: SEATS, counts: { desk: { held: 7, of: 10 }, lead: { held: 5, of: 6 } } }, o.admin || {});
   await page.evaluateOnNewDocument((lic, seats, teams0, more, oldName) => {
     let teams = teams0;
     /* Change team leader as the shell answers it, the teams as they then stand: to the team's own leader while a change waits, the change is
@@ -156,15 +169,20 @@ async function boot(browser, o) {
     window.__asked = [];
     /* window.__holdTeams set, team/list does not answer, so a leg can look at the tab while its teams are being read. */
     window.__holdTeams = false;
+    /* The administrator's acts on what waits and lapsed, and the licence chosen, each kept in window.__adm as [act, value]. */
+    window.__adm = [];
+    const adm = (k) => async (v) => { window.__adm.push([k, v === undefined ? null : v]);
+      return k === "choose" ? { administers: lic.administers, adminLicence: v } : JSON.parse(JSON.stringify(seats)); };
     window.STUDIO = new Proxy({
-      host: async () => ({ version: "0.1.0", tour: { offered: true, taken: true, at: 0 }, signIn: ["microsoft", "google"] }),
+      host: async () => Object.assign({ version: "0.1.0", tour: { offered: true, taken: true, at: 0 }, signIn: ["microsoft", "google"] }, lic.__pl ? { lang: "pl" } : {}),
+      licenceChoose: adm("choose"), licenceTransferCancel: adm("cancel"), licenceLapseDismiss: adm("dismiss"), licenceCoadminWithdraw: adm("withdraw"),
       projects: async () => ({ root: "C:/studio", projects: [], sample: "" }), teams: async () => ({ teams: [] }),
       licence: async () => lic, licenceCheck: async () => lic, licenceSeats: async () => JSON.parse(JSON.stringify(seats)),
       licenceTeams: () => (window.__holdTeams ? new Promise(() => {}) : Promise.resolve({ teams: JSON.parse(JSON.stringify(teams)), more })),
       licenceTeamLeader: leader,
     }, { get: (t, k) => (k in t ? (...a) => { window.__asked.push(k); return t[k](...a); } : typeof k !== "string" || k === "then" ? undefined
       : /^on[A-Z]/.test(k) ? no : async () => { window.__asked.push(k); return { error: null }; }) });
-  }, lic, seats, o.teams || SMALL, o.more === true, "Ada Lark");
+  }, Object.assign({}, lic, o.pl ? { __pl: true } : {}), seats, o.teams || SMALL, o.more === true, "Ada Lark");
   await page.goto("file:///" + HTML_FILE.replace(/\\/g, "/"), { waitUntil: "load" });
   await page.waitForFunction(() => !document.querySelector(".e-launch-veil"), { timeout: 10000 }).catch(() => {});
   await page.evaluate(() => { document.body.classList.remove("e-launch", "e-launch-out"); });
@@ -794,7 +812,159 @@ const LEGS = {
   },
 };
 
+/* SEVERAL LICENCES, AND WHAT WAITS OR LAPSED (screens 11 to 13): three licences, the second unnamed; Ada a co-administrator the transfer
+   waits on, Cleo one seated nowhere, an address pending, and a lapsed transfer and address. The days are the service's. */
+const REF = (c) => c.repeat(16);
+const LICS = [{ licence: REF("1a"), name: "Harbour Ltd", role: "owner", held: 421, of: 450 },
+  { licence: REF("2b"), name: null, role: "directory", held: 12, of: 20 }, { licence: REF("3c"), name: "Quay Freight", role: "coadmin", held: 38, of: 40 }];
+const CLEO_OFF = P("c9");
+const ADMIN = (as) => ({ as, coadmins: [{ person: ADA, name: "Ada Lark", address: "ada@example.test", since: "2026-10-01" },
+  { person: CLEO_OFF, name: "Cleo Vane", address: "cleo.v@example.test", since: "2026-10-02" },
+  { coadmin: REF("5e"), added: "2026-12-09", lapses: "2027-01-08", address: "new.admin@example.test" }],
+  transfer: as === "owner" || as === "coadmin" ? { to: ADA, name: "Ada Lark", address: "ada@example.test", asked: "2026-12-10", lapses: "2027-01-09" } : null,
+  lapsed: [] });
+const LAPSED = { as: "owner", coadmins: [], transfer: null, lapsed: [{ lapse: REF("7a"), at: "2026-12-01", to: BEN, name: "Ben Moss", address: "ben@example.test" },
+  { lapse: REF("7b"), at: "2026-12-02", coadmin: REF("5f"), address: "gone@example.test" }] };
+const NEW_KEYS = ["Co-administrator", "Directory administrator", "Organisation not named", "Uses no seat", "Becomes the owner on opening Studio before {DATE}",
+  "Cancel transfer", "Becomes a co-administrator on signing in before {DATE}", "The transfer to {PERSON} lapsed: they did not open Studio within 30 days.",
+  "{ADDRESS} was not added: nobody signed in with it within 30 days.", "Dismiss ##lapse"];
+const text = (page, sel) => page.evaluate((sel) => Array.from(document.querySelectorAll(sel)).map((e) => e.innerText.replace(/\s+/g, " ").trim()), sel);
+Object.assign(LEGS, {
+  async ad27(browser) {
+    const f = {};
+    for (const pl of [false, true]) {
+      const { page, errors } = await boot(browser, { administers: LICS, pl, admin: ADMIN("owner") });
+      const head = await text(page, "#main .adm-head h2");
+      await press(page, '#main [data-act="adm-lic"]');
+      await W(150);
+      const rows = await text(page, "#admLics li");
+      const unnamed = await page.evaluate(() => { const i = document.querySelector("#admLics [data-adm-unnamed]"); return i ? i.tagName : ""; });
+      await press(page, '#admLics [data-act="adm-lic-pick"][data-v="' + REF("3c") + '"]');
+      await W(400);
+      const asked = await page.evaluate(() => window.__adm.filter((x) => x[0] === "choose").map((x) => x[1]));
+      const after = await text(page, "#main .adm-head h2");
+      await page.close();
+      const L = pl ? "pl" : "en";
+      f[L + "Head"] = head[0] === "Harbour Ltd";
+      f[L + "Rows"] = rows.length === 3 && rows[0] === (pl ? "Harbour Ltd Właściciel 421 z 450" : "Harbour Ltd Owner 421 of 450")
+        && rows[1] === (pl ? "Organizacja bez nazwy Administrator z systemu kont firmy 12 z 20" : "Organisation not named Directory administrator 12 of 20")
+        && rows[2] === (pl ? "Quay Freight Współadministrator 38 z 40" : "Quay Freight Co-administrator 38 of 40");
+      f[L + "Italic"] = unnamed === "I";
+      f[L + "Chosen"] = asked.length === 1 && asked[0] === REF("3c") && after[0] === "Quay Freight";
+      f[L + "Clean"] = errors.length === 0;
+      if (!pl) f.rowsSeen = rows;
+    }
+    const one = await boot(browser, { administers: LICS.slice(0, 1), admin: ADMIN("owner") });
+    f.oneNoList = await one.page.evaluate(() => !document.querySelector('#main [data-act="adm-lic"]'));
+    await one.page.close();
+    const { rowsSeen, ...held } = f;
+    check(Object.values(held).every(Boolean), "ad27 several licences: the heading's name opens every licence administered, by name, role and seats, one unnamed in"
+      + " italics; one chosen is asked once and named in the heading; one licence offers no list; English and Polish", { held, rowsSeen });
+  },
+  async ad28(browser) {
+    const f = {};
+    for (const [pl, as] of [[false, "owner"], [true, "owner"], [false, "coadmin"]]) {
+      const { page, errors } = await boot(browser, { administers: LICS, pl, admin: ADMIN(as), owner: as === "owner" });
+      const L = (pl ? "pl" : "en") + as;
+      const wait = await text(page, '#admRoot [data-adm-coadmin="' + ADA + '"] [data-adm-transfer]');
+      const cancel = await page.evaluate(() => !!document.querySelector('#admRoot [data-act="adm-transfer-cancel"]'));
+      const pending = await text(page, '#admRoot [data-adm-pending="' + REF("5e") + '"]');
+      const noSeat = await text(page, '#admRoot [data-adm-coadmin="' + CLEO_OFF + '"] .adm-tag');
+      const seated = await page.evaluate((a) => !document.querySelector('#admRoot [data-adm-coadmin="' + a + '"] .adm-tag'), ADA);
+      if (cancel) { await press(page, '#admRoot [data-act="adm-transfer-cancel"]'); await W(300); }
+      await press(page, '#admRoot [data-act="adm-co-withdraw"][data-v="' + REF("5e") + '"]');
+      await W(300);
+      const asked = await page.evaluate(() => window.__adm.map((x) => x.join(":")));
+      await page.close();
+      f[L + "Wait"] = wait[0] === (pl ? "Przejmie własność po otwarciu Studia przed 9 stycznia" : "Becomes the owner on opening Studio before 9 January");
+      f[L + "Cancel"] = as === "owner" ? cancel : !cancel;
+      f[L + "Pending"] = pending[0] === (pl ? "@ new.admin@example.test Dołączy do administratorów po zalogowaniu przed 8 stycznia Wycofaj"
+        : "@ new.admin@example.test Becomes a co-administrator on signing in before 8 January Withdraw");
+      f[L + "NoSeat"] = noSeat[0] === (pl ? "Nie zajmuje miejsca" : "Uses no seat") && seated;
+      f[L + "Asked"] = asked.join() === (as === "owner" ? "cancel:,withdraw:" + REF("5e") : "withdraw:" + REF("5e"));
+      f[L + "Clean"] = errors.length === 0;
+    }
+    check(Object.values(f).every(Boolean), "ad28 waiting: the transfer's new owner carries its line, Cancel transfer for the owner alone, asked once; an address pending is a row"
+      + " with its day and Withdraw, asked once by its handle; a co-administrator seated nowhere uses no seat; English and Polish", f);
+  },
+  async ad29(browser) {
+    const f = {};
+    for (const pl of [false, true]) {
+      const { page, errors } = await boot(browser, { administers: LICS, pl, admin: LAPSED });
+      const L = pl ? "pl" : "en";
+      const notes = await text(page, "#admRoot [data-adm-lapsed] p");
+      const first = await page.evaluate(() => { const n = document.querySelector("#admRoot .pc-lbl + [data-adm-lapsed]"); return !!n; });
+      await press(page, '#admRoot [data-act="adm-lapse-dismiss"][data-v="' + REF("7b") + '"]');
+      await W(300);
+      const asked = await page.evaluate(() => window.__adm.map((x) => x.join(":")));
+      const words = await text(page, '#admRoot [data-act="adm-lapse-dismiss"]');
+      await page.close();
+      f[L + "Notes"] = notes.length === 2 && notes[0] === (pl ? "Przeniesienie własności wygasło: Ben Moss. Przez 30 dni ta osoba nie otworzyła Studia."
+        : "The transfer to Ben Moss lapsed: they did not open Studio within 30 days.")
+        && notes[1] === (pl ? "Nie dodano gone@example.test: nikt nie zalogował się tym adresem w ciągu 30 dni." : "gone@example.test was not added: nobody signed in with it within 30 days.");
+      f[L + "Head"] = first;
+      f[L + "Dismiss"] = words.length === 2 && words.every((w) => w === (pl ? "Zamknij" : "Dismiss")) && asked.join() === "dismiss:" + REF("7b");
+      f[L + "Clean"] = errors.length === 0;
+    }
+    check(Object.values(f).every(Boolean), "ad29 lapsed: a note at the head of Administrators for a lapsed transfer, by name, and a lapsed address, each with Dismiss"
+      + " asked once by its handle; English and Polish", f);
+  },
+  async ad31() {
+    const C = await import(pathToFileURL(path.join(ROOT, "src", "licence-client.mjs")).href);
+    const Q = await import(pathToFileURL(path.join(ROOT, "service", "licence", "requests.mjs")).href);
+    const keys = crypto.generateKeyPairSync("ed25519"), REF1 = REF("1a");
+    const open = { privateKey: keys.privateKey, public: keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex"), licence: REF1 };
+    const kept = C.keepWho({}, { ok: true, administers: LICS.concat([{ licence: "short", name: "X", role: "owner", held: 1, of: 1 },
+      { licence: REF("4d"), name: "Y", role: "boss", held: 1, of: 1 }, { licence: REF("4e"), name: "Z", role: "owner", held: -1, of: 1 }]) }).signinAdministers;
+    const gone = C.keepWho({ signinAdministers: LICS }, { ok: true }).signinAdministers;
+    const sent = [];
+    const seatBody = { ok: true, seats: [], counts: { held: 1, of: 2 }, as: "owner", coadmins: [{ person: ADA, name: "Ada", since: "2026-10-01" },
+      { coadmin: REF("5e"), added: "2026-12-09", lapses: "2027-01-08" }, { coadmin: "short", added: "2026-12-09", lapses: "2027-01-08" }, { person: BEN, since: "never" }],
+      transfer: { to: ADA, name: "Ada", address: "ada@example.test", asked: "2026-12-10", lapses: "2027-01-09" },
+      lapsed: [{ lapse: REF("7a"), at: "2026-12-01", to: BEN, name: "Ben" }, { lapse: REF("7b"), at: "2026-12-02", coadmin: REF("5f") }, { lapse: "x", at: "2026-12-02", coadmin: REF("5f") }] };
+    const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) });
+      return { status: 200, bytes: Buffer.from(JSON.stringify(route === "seat/list" ? seatBody : { ok: true })) }; };
+    const list = await C.seatList(ask, open, 1_800_000_000_000);
+    await C.cancelTransfer(ask, open, 1_800_000_000_001); await C.dismissLapse(ask, open, REF("7a"), 1_800_000_000_002); await C.withdrawCoadmin(ask, open, REF("5e"), 1_800_000_000_003);
+    const n = sent.length, bad = [await C.dismissLapse(ask, open, "x", 1), await C.withdrawCoadmin(ask, open, "x", 1)];
+    const v = (i, bytes) => !!sent[i] && sent[i].body.licence === REF1 && crypto.verify(null, Buffer.from(bytes(sent[i].body)), keys.publicKey, Buffer.from(String(sent[i].body.sig), "hex"));
+    const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+    const f = { kept: JSON.stringify(kept) === JSON.stringify(LICS), forgot: gone === undefined,
+      co: list.coadmins.length === 2 && list.coadmins[0].person === ADA && list.coadmins[1].coadmin === REF("5e") && list.as === "owner",
+      transfer: !!list.transfer && list.transfer.to === ADA && list.transfer.lapses === "2027-01-09" && list.transfer.name === "Ada",
+      lapsed: list.lapsed.length === 2 && list.lapsed[0].to === BEN && list.lapsed[1].coadmin === REF("5f"),
+      cancel: sent[1].route === "owner/transfer/cancel" && v(1, (b) => Q.ownerTransferCancelBytes(b)),
+      dismiss: sent[2].route === "lapse/dismiss" && v(2, (b) => Q.lapseDismissBytes(b)),
+      withdraw: sent[3].route === "coadmin/remove" && v(3, (b) => Q.coadminRemoveHandleBytes(b)),
+      nothing: sent.length === n && bad.every((x) => x.ok === false),
+      shellPicks: shell.includes("const pick = list.find((x) => x.licence === chosen) || list.find((x) => x.role === \"owner\") || list[0]; /* plant:admin-chosen */")
+        && /answer\("studio:licence-choose"[\s\S]{0,400}writeStore\(Object\.assign\(\{\}, readStore\(\), \{ adminLicence: r \}\)\); \/\* plant:admin-choose \*\//.test(shell) };
+    check(Object.values(f).every(Boolean), "ad31 the client keeps what a person administers and an administrator's seat list adds only whole, signs Cancel transfer, Dismiss and"
+      + " Withdraw with the licence named, and the shell names the licence chosen here, else owned, else the first", f);
+  },
+  async ad30() {
+    const src = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
+    const bad = [];
+    for (const k of NEW_KEYS) {
+      const m = src.match(new RegExp("^\\s*" + JSON.stringify(k).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ":\\s*(\"(?:[^\"\\\\]|\\\\.)*\")", "m"));
+      if (!m) { bad.push(k + ": no pair"); continue; }
+      const pl = JSON.parse(m[1]).replace(/\{[A-Z]+\}/g, "");
+      /* A capitalised word inside a sentence is a name unless it is the product's own; an address, a digit run but the 30 days, a name. */
+      const inner = pl.split(/[.:]\s+/).flatMap((x) => x.split(/\s+/).slice(1)).filter((w) => /^\p{Lu}/u.test(w) && !/^Studi[oa]\.?$/.test(w));
+      if (inner.length || /@/.test(pl) || /\d/.test(pl.replace(/\b30\b/, ""))) bad.push(k + ": " + JSON.stringify(inner));
+    }
+    check(bad.length === 0, "ad30 no Polish string of the new pairs holds a fixed name: every person, address, organisation and day is a slot", bad);
+  },
+});
+
 const PLANTS = [
+  { mark: "keep-administers", leg: "ad31", rel: "src/licence-client.mjs", line: "  next.signinAdministers = a.administers;" },
+  { mark: "seat-list-client-coadmins", leg: "ad31", rel: "src/licence-client.mjs", line: "      ? { coadmin: x.coadmin, added: x.added, lapses: x.lapses } : x)).filter(Boolean);" },
+  { mark: "adm-chooser", leg: "ad27", rel: "ui/app.js", line: "    return org;" },
+  { mark: "adm-lic-pick", leg: "ad27", rel: "ui/app.js", line: "      const r = null;" },
+  { mark: "adm-transfer", leg: "ad28", rel: "ui/app.js", line: "        + link(\"adm-transfer-cancel\", \"\", T(\"Cancel transfer\")) : \"\") + \"</span></li>\";" },
+  { mark: "adm-pending", leg: "ad28", rel: "ui/app.js", line: "        + esc(T(\"Becomes a co-administrator on signing in before {DATE}\", { DATE: x.lapses })) + \"</small>\" + link(\"adm-co-withdraw\", x.coadmin, T(\"Withdraw\")) + \"</span></li>\";" },
+  { mark: "adm-lapsed", leg: "ad29", rel: "ui/app.js", line: "    }).slice(1).join(\"\");" },
   { mark: "adm-tab", leg: "ad1", rel: "ui/app.js", line: "      + '<span class=\"nm\">' + esc(T(\"Administration\")) + \"</span></span>\" && \"\");" },
   { mark: "adm-members", leg: "ad2", rel: "ui/app.js", line: "      return { team: t.team, label: t.label || T(\"Team\"), lead, size: t.size | 0, members: [] };" },
   { mark: "adm-wrap-line", leg: "ad3", rel: "ui/app.js", line: "      org.querySelectorAll(\".ax-tile\").forEach((k) => { const r = R(k, O), at = Math.round(r.t); if (!rows.size) rows.set(at, r); });" },

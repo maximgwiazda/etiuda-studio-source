@@ -3532,6 +3532,17 @@
     "To ask for access: {CONTACT}.": "W sprawie dostępu: {CONTACT}.",
     "This account has no Etiuda role in its organisation, so it holds no seat.": "To konto nie ma w swojej organizacji żadnej roli w Etiudzie, więc nie zajmuje miejsca w licencji.",
     "Its IT department assigns the roles.": "Role przydziela dział IT organizacji.",
+    "An administrator has removed you from this licence.": "To konto zostało usunięte z licencji przez administratora.",
+    "To work on it again, ask them to add you back.": "Aby znów na niej pracować, należy poprosić go o ponowne dodanie.",
+    "An administrator has removed you from this licence. To work on it again, ask them to add you back.":
+      "To konto zostało usunięte z licencji przez administratora. Aby znów na niej pracować, należy poprosić go o ponowne dodanie.",
+    "An administrator has removed this person from the licence, so only an administrator can add them back.":
+      "Ta osoba została usunięta z licencji przez administratora, więc ponownie dodać ją może tylko administrator.",
+    /* The removal's confirmation, for the bubble that asks it: the designer's words, said by no screen until it is built
+       (tests/lang-reached.mjs KNOWN_UNSAID). */
+    "Their seat is freed at once, and no sign-in, code or invitation lets them in. Each of their computers stops at its next check, within a day. Their work and the team's catalogs stay, and their company store ends. Only the owner or an administrator can add them to the licence again.":
+      "Miejsce tej osoby zostaje od razu zwolnione i żadne logowanie, kod ani zaproszenie nie przywróci jej dostępu. Każdy jej komputer przestaje działać przy najbliższym sprawdzeniu, najpóźniej w ciągu doby. Jej praca i katalogi zespołu pozostają, a jej magazyn firmowy zostaje zamknięty. Ponownie dodać ją może tylko właściciel lub administrator.",
+    "{TEAM} will have no team leader until one is named.": "{TEAM} nie będzie mieć lidera zespołu, dopóki ktoś nie zostanie wyznaczony.",
     "This account has the Agent role in its organisation, and Studio is for team leaders.": "To konto ma w swojej organizacji rolę Agent, a Studio jest przeznaczone dla liderów zespołów.",
     "The organisation's IT department assigns the Team leader role to its Microsoft accounts.": "Rolę Lider zespołu przydziela dział IT organizacji na jej kontach Microsoft.",
     /* The shell's sentences of the same (shell/main.js LICENCE_SAID). */
@@ -3583,8 +3594,6 @@
     "No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.": "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane: każde odnowienie wymaga ponownego logowania.",
     "Sign in": "Zaloguj się",
     "Account": "Konto",
-    /* The account button's dot where a renewal asks for the sign-in: the designer's words. */
-    "Sign in again": "Zaloguj się ponownie",
     "Who is signed in to this Studio, and the seat it holds.": "Kto jest zalogowany w tym Studiu i jakie miejsce zajmuje.",
     "Signed in with {PROVIDER}": "Zalogowano kontem {PROVIDER}",
     "service not reached just now": "usługa chwilowo nieosiągalna",
@@ -3999,6 +4008,17 @@
     "No team leader": "Bez lidera zespołu",
     "{TEAM} has no team leader": "Zespół bez lidera: {TEAM}",
     "Leads no team": "Nie prowadzi zespołu",
+    /* Several licences, a transfer and an address that wait, and what lapsed: the designer's templates. */
+    "Co-administrator": "Współadministrator",
+    "Directory administrator": "Administrator z systemu kont firmy",
+    "Organisation not named": "Organizacja bez nazwy",
+    "Uses no seat": "Nie zajmuje miejsca",
+    "Becomes the owner on opening Studio before {DATE}": "Przejmie własność po otwarciu Studia przed {DATE}",
+    "Cancel transfer": "Anuluj przeniesienie",
+    "Becomes a co-administrator on signing in before {DATE}": "Dołączy do administratorów po zalogowaniu przed {DATE}",
+    "The transfer to {PERSON} lapsed: they did not open Studio within 30 days.": "Przeniesienie własności wygasło: {PERSON}. Przez 30 dni ta osoba nie otworzyła Studia.",
+    "{ADDRESS} was not added: nobody signed in with it within 30 days.": "Nie dodano {ADDRESS}: nikt nie zalogował się tym adresem w ciągu 30 dni.",
+    "Dismiss ##lapse": "Zamknij",
     "Leads {TEAM}": "Prowadzi zespół: {TEAM}",
     "Teams led: {N}": "Prowadzone zespoły: {N}",
     "Team leaders who lead no team": "Liderzy, którzy nie prowadzą zespołu",

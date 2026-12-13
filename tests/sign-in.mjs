@@ -7444,6 +7444,68 @@ await leg("si148", async () => {
     + " " + JSON.stringify(planted));
 });
 
+/* ---- si157, a person removed from the licence (the service's person/remove): its "removed" at a sign-in is the client's own reason,
+   signin-removed, which the shell and the door say in its own words, English and Polish; at a lapsed renewal the client keeps
+   signinRemoved beside the ask, so Account says why in place of the renewal's line. Never a generic refusal. ----------------------------- */
+await leg("si157", async () => {
+  const HEAD = "An administrator has removed you from this licence.", LINE = "To work on it again, ask them to add you back.";
+  const UI = path.join("ui", "settings-and-signin.js");
+  const run = async (root) => {
+    const CC = await import(pathToFileURL(path.join(root, "src", "licence-client.mjs")).href);
+    const refused = async () => ({ status: 403, bytes: Buffer.from(JSON.stringify({ ok: false, reason: "removed" })) });
+    const at = (await CC.signIn(refused, open, "microsoft", jwt({ sub: "x" }), NOW, "ab".repeat(32))).reason;
+    standIn(MS, { renew: { ok: false, reason: "removed" } });
+    const st = { by: "signin", provider: "microsoft", lead: open.public, checked: NOW - 1000, tried: NOW - 1000, refreshSealed: CC.sealRefresh(vaultOn, RAW_REFRESH) };
+    let lapsed = null;
+    try { lapsed = await CC.afterCheck(Object.assign({ tokenAsk: wire.identityRequest, ask: wire.licenceRequest, seal: (t) => CC.sealRefresh(vaultOn, t),
+      unseal: (x) => vaultOn.open(Buffer.from(String(x), "base64")) }), MS, { ok: false, reason: "signin" }, st, open, () => NOW); } catch { lapsed = null; }
+    const mainText = fs.readFileSync(path.join(root, "shell", "main.js"), "utf8");
+    const frame = (/"signin-removed": "([^"]*)"/.exec(mainText) || [])[1] || "";
+    const source = Object.assign({ "ui/app.js": APP }, { "ui/settings-and-signin.js": fs.readFileSync(path.join(root, UI), "utf8") });
+    const door = async (lang) => {
+      const d = await studio(HELD0, { lang, source, api: { licenceSignIn: () => Promise.resolve({ error: "x", said: { frame: frame || "x", vars: {}, why: at } }) } });
+      await d.press("lic-signin", { "data-v": "microsoft" });
+      const m = /<p class="lede" data-signin-fact>([^<]*)<\/p>/.exec(d.main());
+      return m ? plainText(m[1]).trim() : "";
+    };
+    const en = await door("en"), pl = await door("pl");
+    return { client: at === "signin-removed", renewal: !!lapsed && !!lapsed.state && lapsed.state.signinRemoved === true && lapsed.state.signinAsk === true,
+      shell: frame === HEAD + " " + LINE && !!tableSaid(frame).pl, drawn: en === HEAD + " " + LINE, polish: pl === tableSaid(HEAD).pl + " " + tableSaid(LINE).pl && pl !== en };
+  };
+  const real = await run(ROOT);
+  const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
+  const planted = PLANTS_OFF ? { off: "skipped" } : {};
+  if (!PLANTS_OFF) for (const [name, file, from, to, part] of [
+    ["client-removed", path.join("src", "licence-client.mjs"), ' removed: "signin-removed",', "", "client"],
+    ["c1-removed", path.join("src", "licence-client.mjs"), 'if (r.answer && r.answer.reason === "signin-removed") next.signinRemoved = true; /* plant:c1-removed */', "", "renewal"],
+    ["removed-fact", UI, 'if (f.why === "signin-removed") return [T("' + HEAD + '"), T("' + LINE + '")];', "", "drawn"],
+  ]) {
+    const t = plantedTree(name, [[file, from, to]]);
+    planted[name] = !t ? "anchor" : (await run(t))[part] === false ? "red" : "held";
+  }
+  const parts = Object.assign({}, real, { plants: PLANTS_OFF || Object.values(planted).every((v) => v === "red") });
+  check(Object.values(parts).every(Boolean), "si157 the service's \"removed\" at a sign-in is the client's signin-removed, said by the shell and the door in its own"
+    + " words, English and Polish, and at a lapsed renewal kept as signinRemoved beside the ask: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ")
+    + " " + JSON.stringify(planted));
+});
+
+/* ---- si158, the licence an act names: a key the shell opened with `licence` (shell/main.js administered) names it on every act that may
+   name one, the field sent and signed as the bytes' last line; a key opened with none sends none, the bytes as before. ------------------- */
+await leg("si158", async () => {
+  const sent = [];
+  const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) }); return { status: 200, bytes: Buffer.from(JSON.stringify({ ok: true, seats: [] })) }; };
+  const REF = "6a".repeat(16), opened = Object.assign({}, open, { licence: REF });
+  try { await C.seatList(ask, opened, NOW); await C.setOrgDesks(ask, opened, true, NOW + 1); await C.seatList(ask, open, NOW + 2); } catch { /* judged below */ }
+  const pub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(open.public, "hex")]), format: "der", type: "spki" });
+  const holds = (b, bytes) => !!b && !!b.sig && crypto.verify(null, Buffer.from(bytes), pub, Buffer.from(b.sig, "hex"));
+  const [l, s1, l0] = sent.map((x) => x.body);
+  const parts = { listNamed: !!l && l.licence === REF && holds(l, Q.seatListBytes({ lead: open.public, t: NOW, licence: REF })),
+    setNamed: !!s1 && s1.licence === REF && holds(s1, Q.licenceSetBytes({ orgDesks: true, lead: open.public, t: NOW + 1, licence: REF })),
+    noneUnnamed: !!l0 && l0.licence === undefined && holds(l0, Q.seatListBytes({ lead: open.public, t: NOW + 2 })) };
+  check(Object.values(parts).every(Boolean), "si158 a key opened with its licence names it on an act, sent and signed as the last line, and one opened with none"
+    + " sends none: " + JSON.stringify(parts));
+});
+
 dropScratch(A5_SCRATCH, "sign-in");
 console.log("sign-in: " + asserted + " assertion(s), " + failed + " failure(s)");
 process.exit(Math.min(failed, 63));

@@ -249,18 +249,6 @@ let doorButtonsWere = false;
     home = S.screen === "projects" && S.home === "overview" && !S.cover; /* plant:cz-repaint */
     if (home) { if (S.places) S.places.repaint = true; else paintOverview(true); }
   }
-  /* A QUIET RENEWAL ASKED FOR THE SIGN-IN (shell/main.js licenceSignal): the licence is read again, and Account, the Licence cover and
-     the band's account button and panel say it at once; on any other screen the next paint shows it. */
-  async function licenceChanged() {
-    if (!API || !API.licence) return;
-    let r = null;
-    try { r = await API.licence(); } catch { r = null; }
-    if (!r || r.error) return;
-    S.lic = r; /* plant:licence-reread */
-    if (S.screen === "settings" && !S.cover) sxPagePaint();
-    else if (S.cover === "licence") paintCover();
-    paintAcctPop();
-  }
   function followedRowHtml() {
     const f = S.follow;
     if (!f) return "";
@@ -929,6 +917,8 @@ let doorButtonsWere = false;
       T("The licence's owner can free one in Studio, from the Menu, under Settings, then Account.")];
     /* Another account than the one this computer's team licence belongs to, which is not named: the copywriter's words. */
     if (f.why === "signin-other-account") return [T("This computer's team licence belongs to another account."), T("Sign in with that account instead. To use this one here, first sign out, from the Menu, under Settings, then Account.")]; /* plant:other-account-fact */
+    /* Removed from the licence by its owner or a co-administrator (the service's "removed"): the designer's words in their two sentences. */
+    if (f.why === "signin-removed") return [T("An administrator has removed you from this licence."), T("To work on it again, ask them to add you back.")];
     /* Signed in, but the token carries no Etiuda role (decision 49): the copywriter's sentence in its two halves. */
     if (f.why === "signin-no-role") return [T("This account has no Etiuda role in its organisation, so it holds no seat."),
       T("Its IT department assigns the roles.")];
@@ -1067,7 +1057,7 @@ let doorButtonsWere = false;
     if (managed) return managed.filter(Boolean).join(" ");
     if (f.why === "unreached") return T("Cannot reach the licence service."); /* plant:door-unreached */
     if (f.why === "stale") return T("This computer's clock is more than five minutes wrong. Correct it and try again."); /* plant:door-clock */
-    if (["signin-org", "signin-no-licence", "signin-full", "signin-no-role", "signin-agent-role", "signin-other-account"].indexOf(f.why) >= 0) return signInFact(f).filter(Boolean).join(" ");
+    if (["signin-org", "signin-no-licence", "signin-full", "signin-no-role", "signin-agent-role", "signin-other-account", "signin-removed"].indexOf(f.why) >= 0) return signInFact(f).filter(Boolean).join(" ");
     return (f.why ? saidText(f.said) : "") || T("{PROVIDER} sign-in did not complete.", { PROVIDER: SIGN_IN_NAMES[f.provider] || "" });
   }
   /** Whether this computer says it is offline: the door's first run then says so in place of the buttons, which come back by themselves. */
@@ -1177,7 +1167,9 @@ let doorButtonsWere = false;
    *  needs the person again, the card's own acts, and the providers' buttons, which are Account's to draw. */
   function acctReaskHtml(top, ident, acts, tag) {
     const who = acctWho(signedWith());
-    return top(ident(who[0], T("This Studio could not renew its sign-in. Sign in again below."), false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : ""))
+    const said = S.lic && S.lic.signinRemoved === true ? T("An administrator has removed you from this licence. To work on it again, ask them to add you back.")
+      : T("This Studio could not renew its sign-in. Sign in again below.");
+    return top(ident(who[0], said, false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : ""))
       + acts + "<div>" + signInButtons(true) + "</div>", true);
   }
   function acctTopHtml() {
@@ -1859,13 +1851,18 @@ let doorButtonsWere = false;
     }
     S.licKeys = null;
     if (signedIn() && API && API.licenceKeys) { const ks = await API.licenceKeys(); S.licKeys = ks && !ks.error && Array.isArray(ks.keys) ? ks.keys : null; }
-    if (!signedIn() || !ownerOn() || !API || !API.licenceSeats) return;
+    S.licAdmin = null;
+    const admins = S.lic && Array.isArray(S.lic.administers) && S.lic.administers.length > 0;
+    if (!signedIn() || !(ownerOn() || admins) || !API || !API.licenceSeats) return;
     const r = await API.licenceSeats();
     S.licSeats = r && !r.error && Array.isArray(r.seats) ? r.seats : null;
     /* seat/list refused (the shell hands its reason with no seats) or the shell's own fault: the seats were not read, which is not none. */
     S.licSeatsUnread = !r || !!r.error || !!r.reason || !Array.isArray(r.seats);
     S.licSeatsOver = seatsOver(r);
     S.licSeatsCounts = r && r.counts && typeof r.counts === "object" ? r.counts : null;
+    /* What an administrator's seat/list adds (shell/main.js adminSeatsOf): how they were admitted, the co-administrators, the transfer, what lapsed. */
+    S.licAdmin = r && !r.error && (r.as === "owner" || r.as === "coadmin") ? { as: r.as, coadmins: Array.isArray(r.coadmins) ? r.coadmins : [],
+      transfer: r.transfer || null, lapsed: Array.isArray(r.lapsed) ? r.lapsed : [] } : null;
     S.licUnnamed = r && !r.error && Array.isArray(r.unnamed) ? r.unnamed : null;
     S.licNamings = r && !r.error && Array.isArray(r.namings) ? r.namings : null;
     S.licPeople = r && !r.error && Array.isArray(r.people) ? r.people : null;
@@ -2444,7 +2441,7 @@ let doorButtonsWere = false;
   return {
     COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, confirmSub, doorFocus, doorHtml,
-    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, leadSugHtml, licenceChanged, licenceCoverHtml, licenceTook,
+    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, leadSugHtml, licenceCoverHtml, licenceTook,
     loadMaintenance, makerHtml, namingBubbleHtml, namingOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     leadSeatsLoad, relayLapseSeen, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutCoverHtml, signedIn, studioDoorState, switchAsking,

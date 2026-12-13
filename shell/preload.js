@@ -135,6 +135,10 @@ contextBridge.exposeInMainWorld("STUDIO", {
   licenceSeatFree: (person) => ipcRenderer.invoke("studio:licence-seat-free", person),
   /* The owner's teams, each with its team leader and members, for the Administration tab. */
   licenceTeams: () => ipcRenderer.invoke("studio:licence-teams"),
+  licenceChoose: (ref) => ipcRenderer.invoke("studio:licence-choose", ref),
+  licenceTransferCancel: () => ipcRenderer.invoke("studio:licence-transfer-cancel"),
+  licenceLapseDismiss: (lapse) => ipcRenderer.invoke("studio:licence-lapse-dismiss", lapse),
+  licenceCoadminWithdraw: (coadmin) => ipcRenderer.invoke("studio:licence-coadmin-withdraw", coadmin),
   licenceTeamLeader: (team, to) => ipcRenderer.invoke("studio:licence-team-leader", team, to),
   /* The computers this account is signed in on (Account's Signed in on), and another one signed out after a fresh sign-in. */
   licenceKeys: () => ipcRenderer.invoke("studio:licence-keys"),
@@ -239,7 +243,6 @@ contextBridge.exposeInMainWorld("STUDIO", {
   followState: () => ipcRenderer.invoke("studio:follow-state"),
   /* The followed team's state moved (an admission, a refusal, a removal, a move): the page reads followState again. */
   onFollowChanged: (fn) => ipcRenderer.on("studio:follow-changed", (_e, v) => fn(v)),
-  onLicenceChanged: (fn) => ipcRenderer.on("studio:licence-changed", (_e, v) => fn(v)),
   baseTake: (catalog) => ipcRenderer.invoke("studio:base-take", catalog),
   archive: (dir) => ipcRenderer.invoke("studio:archive", dir),
   diffEditions: (dir, a, b) => ipcRenderer.invoke("studio:diff", dir, a, b),
