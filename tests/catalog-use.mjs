@@ -303,7 +303,7 @@ async function checkSa() {
      and the time as Last seen; the statistics block keeps "rev 3, published here" and "as of". */
   /* Moved (a ruling: revision, never edition): was "edition 3". */
   const both = /Harbour tide ?rev 3 in use/.test(page.members) && page.stats.includes(said) && page.members.includes("Last seen") && page.stats.includes("as of");
-  const noBtn = !page.membersHtml.includes("catalog-import") && !page.statsHtml.includes("catalog-import");
+  const noBtn = !page.membersHtml.includes("desk-import") && !page.statsHtml.includes("desk-import");
   const dumped = JSON.stringify(Use.forPage([row]));
   const hidden = !page.members.includes(TITLE) && !page.stats.includes(BODY) && !dumped.includes(TITLE) && !dumped.includes(BODY) && !dumped.includes("sha256");
   if (!(both && noBtn && hidden)) return no("890sa", JSON.stringify({ both, noBtn, hidden, members: page.members.slice(0, 240) }));
@@ -320,7 +320,7 @@ async function checkSb() {
   const page = await paint(Use.forPage([row]), [w.desk], w.team, w.share);
   const said = "changed at the desk, from rev 4";
   const both = /changed copy in use Import/.test(page.members) && page.stats.includes(said); /* Moved: the members' side says "changed copy" */
-  const btn = page.membersHtml.includes('data-act="catalog-import"') && page.statsHtml.includes('data-act="catalog-import"');
+  const btn = page.membersHtml.includes('data-act="desk-import"') && page.statsHtml.includes('data-act="desk-import"');
   const hidden = !page.members.includes(OWN_BODY) && !page.stats.includes(OWN_BODY);
   if (!(both && btn && hidden)) return no("890sb", JSON.stringify({ both, btn, hidden, members: page.members.slice(0, 240) }));
   return true;
@@ -335,7 +335,7 @@ async function checkSc() {
   const page = await paint(Use.forPage([row]), [w.desk], w.team, w.share);
   const said = "another catalog: " + OTHER_TITLE;
   const both = new RegExp(OTHER_TITLE + " ?personal catalog in use Import").test(page.members) && page.stats.includes(said); /* Moved: "personal catalog" on the members' side */
-  const btn = page.membersHtml.includes('data-act="catalog-import"') && page.statsHtml.includes('data-act="catalog-import"');
+  const btn = page.membersHtml.includes('data-act="desk-import"') && page.statsHtml.includes('data-act="desk-import"');
   const hidden = !page.members.includes(OTHER_BODY) && !page.stats.includes(TITLE);
   if (!(both && btn && hidden)) return no("890sc", JSON.stringify({ both, btn, hidden, members: page.members.slice(0, 280) }));
   return true;
@@ -424,7 +424,7 @@ async function checkSh() {
   /* Moved (the copywriter's awaited import's line): the members' side reads "requested {DATE} · arrives when their desk next starts". */
   const wait = /requested.*arrives.when.their.desk.next.starts/.test(page.members) && page.stats.includes("Waiting for this team member since");
   const withdraw = page.membersHtml.includes('data-act="catalog-withdraw"') && page.stats.includes("Withdraw the request");
-  const noImport = !page.membersHtml.includes("catalog-import") && !page.statsHtml.includes("catalog-import");
+  const noImport = !page.membersHtml.includes("desk-import") && !page.statsHtml.includes("desk-import");
   if (!(wait && withdraw && noImport)) return no("890sh", JSON.stringify({ wait, withdraw, noImport, members: page.members.slice(0, 280) }));
   return true;
 }
@@ -671,8 +671,8 @@ async function checkSp() {
   const said = ["en", "pl"].every((l) => SAID[l].every((t) => pages[l].stats.includes(t)) && (pages[l].members.match(new RegExp(NOT[l].source, "g")) || []).length === 2
     && !SAID[l].some((t) => pages[l].members.includes(t)));
   const noWait = !pages.en.members.includes("Waiting for this team member since") && !pages.en.stats.includes("Waiting for this team member since");
-  const presses = [held, late].every((d) => pages.en.membersHtml.includes('data-act="catalog-import" data-id="' + d.id + '"'))
-    && !pages.en.membersHtml.includes('data-act="catalog-import" data-id="' + shut.id + '"');
+  const presses = [held, late].every((d) => pages.en.membersHtml.includes('data-act="desk-import" data-id="' + d.id + '"'))
+    && !pages.en.membersHtml.includes('data-act="desk-import" data-id="' + shut.id + '"');
   const wrong = Object.keys(states).filter((k) => !states[k]);
   if (wrong.length || !said || !noWait || !presses) return no("890sp", JSON.stringify({ wrong, said, noWait, presses, rows: rows.map((x) => ({ id: x.id, unread: x.unread, refused: x.refused, lapsed: x.lapsed, waiting: x.waiting })) }));
   return true;
@@ -1442,7 +1442,7 @@ async function check962c3h() {
       return null;
     },
   };
-  await P.ACTS["copy-import"](btn);
+  await P.ACTS["desk-import"](btn);
 
   const landedOk = P.S.open && P.S.open.dir === mockNewDir && P.S.screen === "project" && P.S.section === "cards";
   const reloadedOk = projectsLoaded;
@@ -1458,7 +1458,7 @@ async function check962c3h() {
   P.paintDesks();
   const mainHtml = home.node("#main").innerHTML;
   P.S.tpOpen = "";
-  const buttonGone = mainHtml.indexOf('data-act="copy-import"') === -1;
+  const buttonGone = mainHtml.indexOf('data-act="desk-import"') === -1;
   const noteShown = /Copy 1 ?personal catalog · working copy · imported/.test(textOf(mainHtml));
 
   if (!landedOk || !reloadedOk || !buttonGone || !noteShown) {
@@ -1490,7 +1490,7 @@ async function check962s6e() {
 /* A CATALOG STUDIO PUBLISHES FROM AN IMPORT STARTS ITS OWN LINEAGE (a ruling).
    The desk judges "listed" by the ROOT of the grew chain, so an imported catalog that kept `grew` naming the desk's file read as
    unlisted on every member's desk: sealed to the lead's box, not travelling as a team proposal, Private offered on the team's own
-   catalog. From each start that makes a new project (copy-import, landCatalog; a teammate's desk file by hand, upgradeLand), the
+   catalog. From each start that makes a new project (a desk copy, landCatalog; a teammate's desk file by hand, upgradeLand), the
    catalog published as the team's own is read on the pinned desk's real shell as a member: no grew, teamListedDoc true, its desk file
    travelling as a team proposal (branchGate names no box), the Private mark not offered, and the in-use catalog is the one a member
    pastes a card from (the text the shell holds and hands the page). The page's own paste (picker and clipboard) is not reached

@@ -208,10 +208,10 @@ const LEGS = {
     const b = seen["Ben Moss"], d = seen["Dan Roe"], e = seen["Eve Pike"], c = seen["Cleo Ng"];
     const f = {
       benList: /catalogs on this desk/i.test(b.t) && /Harbour replies/.test(b.t) && /Night notes ?personal catalog in use Import/.test(b.t) && /Spare words ?personal catalog · working copy Import/.test(b.t),
-      benActs: /data-act="catalog-import" data-id="k-00000000000a0002"/.test(b.h) && /data-act="copy-import" data-id="k-00000000000a0002" data-ref="c1"/.test(b.h)
-        && (b.h.match(/data-act="(catalog|copy)-import"/g) || []).length === 2 && (b.t.match(/in use/g) || []).length === 1,
-      danWait: /Late list ?requested.* · arrives.when.their.desk.next.starts in use Withdraw/.test(d.t) && /data-act="catalog-withdraw"/.test(d.h) && !/catalog-import/.test(d.h),
-      eveNot: /Old list ?personal catalog · not imported in use Import/.test(e.t) && /data-act="catalog-import"/.test(e.h),
+      benActs: /data-act="desk-import" data-id="k-00000000000a0002">/.test(b.h) && /data-act="desk-import" data-id="k-00000000000a0002" data-ref="c1"/.test(b.h)
+        && (b.h.match(/data-act="desk-import"/g) || []).length === 2 && (b.t.match(/in use/g) || []).length === 1,
+      danWait: /Late list ?requested.* · arrives.when.their.desk.next.starts in use Withdraw/.test(d.t) && /data-act="catalog-withdraw"/.test(d.h) && !/desk-import/.test(d.h),
+      eveNot: /Old list ?personal catalog · not imported in use Import/.test(e.t) && /data-act="desk-import"/.test(e.h),
       cleo: !/catalogs on/i.test(c.t) && !/data-tp-line/.test(c.h) && /Remove from team/.test(c.t),
     };
     await page.close();

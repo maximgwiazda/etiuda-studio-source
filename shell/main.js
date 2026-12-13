@@ -2658,7 +2658,7 @@ const FLAGS_WAIT = "Answering flags waits for sign-in.";
 answer("studio:proposals", async (e, dir) => guard(async () => {
   await signInWaits(PROPOSALS_WAIT); /* plant:f5-proposals */
   await notPaused();
-  return thread.call("listProposals", projectDir(dir), withHere({ teamKeys: (await teamsNow()).teamKeys, removed: await removedFor(projectDir(dir)) }));
+  return thread.call("listProposals", projectDir(dir), withHere({ teamKeys: (await teamsNow()).teamKeys, removed: await removedFor(projectDir(dir)), key: await keyFileNow() }));
 }));
 
 /* What waits in a catalog's Review, in parts, for the Overview's cards: the same listing the Review reads and the same wait for sign-in, and
@@ -2675,7 +2675,7 @@ answer("studio:proposal-open", async (e, dir, file, lang) => guard(async () => {
   await notPaused();
   const home = projectDir(dir);
   return thread.call("openProposal", home, proposalFile(home, file, true),
-    { lang: String(lang || ""), teamKeys: (await teamsNow()).teamKeys });
+    { lang: String(lang || ""), teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow() });
 }));
 
 answer("studio:proposal-decide", async (e, dir, file, decisions, from, note) =>
@@ -2684,7 +2684,7 @@ answer("studio:proposal-decide", async (e, dir, file, decisions, from, note) =>
     await notPaused();
     const home = projectDir(dir);
     return thread.call("decideProposal", home, proposalFile(home, file, true), decisions || {},
-      String(from || ""), note == null ? null : String(note), { teamKeys: (await teamsNow()).teamKeys });
+      String(from || ""), note == null ? null : String(note), { teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow() });
   }));
 
 answer("studio:flag-keep", async (e, dir, id) => guard(async () => {
@@ -8730,6 +8730,7 @@ async function runWaitingCheck() {
       return thread.call("listProposals", projectDir(dir), withHere({
         teamKeys: (await teamsNow()).teamKeys,
         removed: await removedFor(projectDir(dir)),
+        key: await keyFileNow(),
       }));
     },
     desksFor: async (dir) => desksNow(projectDir(dir)),
