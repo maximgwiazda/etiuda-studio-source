@@ -7931,6 +7931,96 @@ await leg("si164", async () => {
     + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 
+/* ---- si165, Sign out everywhere by a dead kept sign-in (the directory's licence) ------------------------------------------- */
+/* The kept refresh token the provider refuses is dropped in the press it fails in, and that same press goes the browser's way, once; a
+   second press goes the browser's way at once and never asks the provider of the dead token again. */
+/* A tree whose Microsoft provider names the service's id too, so the directory's route is asked with an access token. */
+const SERVICE_ID165 = "3c2b1a09-8f7e-4d6c-9b5a-0f1e2d3c4b5a";
+const treeWithService = (name) => {
+  const { tree } = treeWithIds(name, MS.clientId, "");
+  const at = path.join(tree, "src", "licence-client.mjs"), text = fs.readFileSync(at, "utf8");
+  fs.writeFileSync(at, text.replace(/(id: "microsoft", issuer: "[^"]*", clientId: "[^"]*", clientSecret: "", service: )""/, (m, head) => head + JSON.stringify(SERVICE_ID165)));
+  return tree;
+};
+const run165 = async (root, providerError = "invalid_grant") => {
+  const tree = treeWithService("tree-dead-seal-" + (++shells));
+  const sh = await shellOn({ root: root === ROOT ? tree : root });
+  const REF = "5e".repeat(16), PERSON = "ab".repeat(32), forms = [], routes = [];
+  const was = answer;
+  let nonce = "";
+  answer = (url, init) => {
+    if (url === MS.token) {
+      const form = new URLSearchParams(Buffer.from(init.body).toString("utf8"));
+      forms.push(form.get("grant_type"));
+      if (form.get("grant_type") === "refresh_token") return { status: 400, body: JSON.stringify({ error: providerError }) };
+      const at = Math.floor(Date.now() / 1000);
+      const claims = { iss: "https://login.microsoftonline.com/" + TID + "/v2.0", aud: MS.clientId, sub: "harbour-lamp-person", tid: TID,
+        oid: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", exp: at + 3600, iat: at, nonce };
+      return { status: 200, body: JSON.stringify({ token_type: "Bearer", id_token: jwt(claims), refresh_token: "rt-fresh-from-browser", access_token: "opaque" }) };
+    }
+    const route = String(url).replace(/^.*\/v1\//, "");
+    routes.push(route);
+    return route === "person/signout" ? { status: 200, body: '{"ok":true}' } : { status: 404, body: "{}" };
+  };
+  const pressOnce = async () => {
+    const seen = sh.opened.length;
+    const press = sh.ask("studio:licence-person-signout", PERSON).catch((e) => ({ threw: String(e && e.message || e) }));
+    for (let i = 0; i < 300 && sh.opened.length === seen; i++) await new Promise((r) => setTimeout(r, 10));
+    if (sh.opened.length > seen) {
+      const q = new URL(sh.opened[seen]).searchParams;
+      nonce = q.get("nonce") || "";
+      const back = await getWhole(q.get("redirect_uri") + "/?code=c0de&state=" + encodeURIComponent(q.get("state") || ""));
+      await getWhole(q.get("redirect_uri") + String(back.headers.location || "/none"));
+    }
+    return press;
+  };
+  const out = {};
+  try {
+    await sh.mod.makeKey();
+    fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1,
+      signinAdministers: [{ licence: REF, name: "Harbour", role: "directory", held: 1, of: 2 }], refreshSealed: Buffer.from("rt-dead-kept").toString("base64") }));
+    const first = await pressOnce();
+    out.firstForms = forms.slice(); out.firstOpened = sh.opened.length; out.firstRoutes = routes.filter((r) => r === "person/signout").length;
+    out.firstError = first && (first.error || first.threw) ? String(first.error || first.threw) : "";
+    forms.length = 0;
+    await pressOnce();
+    out.secondForms = forms.slice(); out.secondOpened = sh.opened.length;
+  } finally { answer = was; sh.done(); }
+  return out;
+};
+await leg("si165", async () => {
+  const o = await run165(ROOT), c = await run165(ROOT, "interaction_required");
+  const parts = {
+    oneBrowser: JSON.stringify(o.firstForms) === JSON.stringify(["refresh_token", "authorization_code"]) && o.firstOpened === 1 && o.firstRoutes === 1 && !o.firstError,
+    noLoop: JSON.stringify(o.secondForms) === JSON.stringify(["authorization_code"]) && o.secondOpened === 2,
+    /* A scope refused for an interaction: the browser this press, the seal kept, so the next press asks the provider again, then the browser. The
+       seal is read by what the shell does with it, as the state file may keep it apart. */
+    consentKept: JSON.stringify(c.firstForms) === JSON.stringify(["refresh_token", "authorization_code"]) && c.firstOpened === 1 && !c.firstError
+      && JSON.stringify(c.secondForms) === JSON.stringify(["refresh_token", "authorization_code"]) && c.secondOpened === 2,
+  };
+  const planted = process.env.ETIUDA_PLANTS === "off" ? { off: "skipped" } : {};
+  if (!planted.off) for (const [name, from, to, part] of [
+    ["directory-dead-browser", "  if (!r) { /* plant:directory-dead-browser */", "  if (!r && !st.refreshSealed) {", "oneBrowser"],
+    ["directory-dead-dropped", "if (sameSignIn(st, now) && now.refreshSealed === st.refreshSealed) {", "if (false) {", "noLoop"],
+    ["directory-browser-kept", "    } else if (r && r.browser === true) r = null; /* plant:directory-browser-kept */", "    } else if (false) r = null;", "consentKept"],
+  ]) {
+    const tree = treeWithService("tree-dead-plant-" + name);
+    const at = path.join(tree, "shell", "main.js"), text = fs.readFileSync(at, "utf8");
+    if (text.split(from).length !== 2) { planted[name] = "anchor"; continue; }
+    fs.writeFileSync(at, text.replace(from, () => to));
+    const p = await run165(tree, part === "consentKept" ? "interaction_required" : "invalid_grant");
+    const held = part === "oneBrowser" ? (JSON.stringify(p.firstForms) === JSON.stringify(["refresh_token", "authorization_code"]) && p.firstOpened === 1)
+      : part === "consentKept" ? (JSON.stringify(p.secondForms) === JSON.stringify(["refresh_token", "authorization_code"]))
+      : (JSON.stringify(p.secondForms) === JSON.stringify(["authorization_code"]));
+    planted[name] = held ? "held" : "red";
+  }
+  parts.plants = !!planted.off || Object.values(planted).every((v) => v === "red");
+  check(Object.values(parts).every(Boolean), "si165 Sign out everywhere by a kept sign-in the provider refuses for good drops it and goes the browser's way in the same"
+    + " press, once, and a second press goes the browser's way at once; a scope refused for an interaction goes the browser's way and keeps the seal, the next press"
+    + " asking the provider again: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ")
+    + " " + JSON.stringify(Object.assign({}, o, { planted })).slice(0, 500));
+});
+
 dropScratch(A5_SCRATCH, "sign-in");
 console.log("sign-in: " + asserted + " assertion(s), " + failed + " failure(s)");
 process.exit(Math.min(failed, 63));

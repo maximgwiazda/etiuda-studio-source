@@ -5226,7 +5226,8 @@ function makeService(o) {
     /* SIGN OUT EVERYWHERE (signOutEverywhere): the owner or a co-administrator of an ordinary licence, as adminOf admits them on the licence the
        request names, or with their tokens a directory administrator, as its directory arm judges them, signs out each person named, by their
        pseudonym on the licence; an administrator themselves included, the owner by no co-administrator. Anyone else is answered as a key with
-       no seat, and nothing is written. */
+       no seat, and nothing is written. A directory administrator's request that names a licence other than the one its tenant's directory
+       follows is answered "no-licence". */
     async "person/signout"(c) {
       const b = c.body, byToken = b.idToken !== undefined, rowOf = admin => P => adminAct(c, admin, "person/signout", { whom: P });
       if (!exactly(b, ["persons", "lead", "t", "sig"].concat(byToken ? ["provider", "idToken", "accessToken"] : []), byToken ? ["seed"] : [])
@@ -5236,8 +5237,9 @@ function makeService(o) {
           || !/^[a-z][a-z0-9-]{1,30}$/.test(b.provider) || typeof b.idToken !== "string" || typeof b.accessToken !== "string"
           || (b.seed !== undefined && !HEX64.test(String(b.seed)))))) return malformed();
       if (byToken) {
-        const g = await adminByToken(c, b, Q.personSignoutAdminBytes({ persons: b.persons, lead: b.lead, t: b.t, provider: b.provider,
-          tokenHash: await Q.tokenHash(b.idToken), accessHash: await Q.tokenHash(b.accessToken), seed: b.seed }));
+        const g = await adminByToken(c, b, namedBytes(c, Q.personSignoutAdminBytes({ persons: b.persons, lead: b.lead, t: b.t, provider: b.provider,
+          tokenHash: await Q.tokenHash(b.idToken), accessHash: await Q.tokenHash(b.accessToken), seed: b.seed })));
+        if (!g.no && c.ref !== null && c.ref !== undefined && await refOf(c.cfg, g.admin.licence) !== c.ref) return noLicence(); /* plant:everywhere-token-named */
         return g.no || signOutEverywhere(c, g.admin, b.persons, rowOf(g.admin)); /* plant:everywhere-by-token */
       }
       const no = await signedOk(c.db, c.cfg, namedBytes(c, Q.personSignoutBytes({ persons: b.persons, lead: b.lead, t: b.t })), b.lead, b.sig, b.t, c.now);
