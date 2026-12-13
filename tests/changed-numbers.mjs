@@ -135,6 +135,9 @@ async function runStudioAndUiChecks(ck = check) {
 
   id.e = (await S.addCard(dir, shelf, "Old policy", "Archived 14 days.")).card.id;
   await S.saveCard(dir, id.e, { body: { en: "Archived 14 days.", pl: "Archiwalne 14 dni." } });
+  const edDir = path.join(dir, "archive", "2026-10-01-a");
+  fs.mkdirSync(edDir, { recursive: true });
+  fs.writeFileSync(path.join(edDir, "catalog.ec"), JSON.stringify({ rev: 1, cards: [{ id: id.e }] }), "utf8");
   await S.retireCard(dir, id.e);
 
   /* Changing Card D (unique 99 -> 100) stays silent. */

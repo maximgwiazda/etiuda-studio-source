@@ -22,10 +22,9 @@ CREATE TABLE IF NOT EXISTS licences (
   paid_until INTEGER NOT NULL,
   refunded INTEGER NOT NULL DEFAULT 0 CHECK (refunded IN (0, 1)),
   -- Sign-in (board 980, stage 1; migrations/0002_signin.sql adds these to a database made before it). `seats` above counts
-  -- every seat, each opening the desk and Studio (migrations/0050_one_seat.sql); trial_ends is a sign-in
+  -- desk seats, and lead_seats the leads with Studio, counted apart (the 99 and 249 zl prices); trial_ends is a sign-in
   -- trial's end (ms), NULL for a paid licence; trial_unit names what the trial was had by (core.mjs TRIAL_ONCE_PER), kept
   -- after an upgrade so it is had once; grace_days is how long a seat unseen still counts.
-  -- DEAD since migrations/0050_one_seat.sql: lead_seats is read and written by nothing and matches nothing; kept for its CHECK.
   lead_seats INTEGER NOT NULL DEFAULT 1 CHECK (lead_seats >= 1),
   trial_ends INTEGER,
   trial_unit TEXT,
@@ -33,7 +32,8 @@ CREATE TABLE IF NOT EXISTS licences (
   -- The licence's owner, a person as seats.person keeps one (migrations/0004_hardening.sql): a sign-in trial's is the person
   -- who started it, a paid licence's the person the attach script's --owner code names. NULL for a purchase-key licence.
   owner TEXT,
-  -- DEAD since migrations/0050_one_seat.sql: read and written by nothing; a licence once desk-only is an ordinary licence of its seats.
+  -- A licence for its owner's desks alone (migrations/0005_desks_own.sql): no lead seat, whatever lead_seats holds (its CHECK
+  -- cannot be altered in place), and it admits its owner only, found by `owner`, never through admits.
   desk_only INTEGER NOT NULL DEFAULT 0 CHECK (desk_only IN (0, 1)),
   -- Pooled desks allowed (migrations/0017_pooled_desks.sql, set by attach-seats.mjs --non-persistent): only here does a desk's
   -- pooled claim hold one place for the person's pooled desks; elsewhere it is an ordinary desk.
@@ -120,32 +120,33 @@ CREATE TABLE IF NOT EXISTS admitted_by (
 );
 CREATE INDEX IF NOT EXISTS admitted_by_lead ON admitted_by (licence, lead, person);
 
--- THE TEAM LEADERS besides the owner (migrations/0013_team_own.sql, 0050_one_seat.sql): each person the owner or an administrator made a
--- team leader on a licence seated by admission (core.mjs lead/make), by whom and when; any number, and the owner leads from the start.
--- Where the seats follow Entra the role is Etiuda.Lead's, read from persons.roles, and no row is kept here.
+-- WHO MAY HOLD A LEAD SEAT besides the owner (migrations/0013_team_own.sql): each person the owner named, by code, through
+-- core.mjs lead/name, at most lead_seats with the owner counted. A tenant's admission seats desks, never leads.
 CREATE TABLE IF NOT EXISTS lead_names (
   licence INTEGER NOT NULL REFERENCES licences (id),
   person TEXT NOT NULL,
   named_by TEXT NOT NULL,
   at INTEGER NOT NULL,
-  -- DEAD since migrations/0050_one_seat.sql: read and written by nothing; making a leader asks no press.
+  -- The named person's own press (migrations/0026_naming_press.sql; core.mjs lead/accept): accepted_at is their Accept, NULL until it;
+  -- blocked_at their Accept that found no lead seat free. A naming moves nobody holding a running trial of their own until accepted.
   accepted_at INTEGER,
   blocked_at INTEGER,
   PRIMARY KEY (licence, person)
 );
 CREATE INDEX IF NOT EXISTS lead_names_by_person ON lead_names (person);
 
--- A person's seat, one per person (the primary key; migrations/0050_one_seat.sql), opening the desk and Studio, on the licence it is on now: the person is
+-- A person's seat, lead or desk, one of each kind per person (the primary key), on the licence it is on now: the person is
 -- the keyed hash of the token's (iss, sub), and Entra's tid and oid sit beside it keyed (NULL for another provider); org is
 -- the organisation that admitted it. A seat unseen for its licence's grace_days, or unproved for core.mjs PROOF_DAYS, stops
 -- counting and stays while its licence lives, deleted with it by the retention purge; one freed or withdrawn goes REMOVAL_DAYS
--- after (removals), and the seat of a person who asks to be erased at once (core.mjs person/erase). proved_at is when the
--- provider last attested the person for this seat, 0 where its lead or the licence's owner freed it; the seat's code is its
+-- after (removals), and every seat of a person who asks to be erased at once (core.mjs person/erase). proved_at is when the
+-- provider last attested the person for this seat, 0 where its lead or the licence's owner freed it; a lead seat's code is its
 -- person's pseudonym, random, one per person, kept as long as the seat. cert_until (migrations/0030_seat_cert_until.sql) is the
 -- end the certificate of the seat's last proof was given: the earlier of PROOF_DAYS after it and its licence's end then; 0 where
 -- none is known.
 CREATE TABLE IF NOT EXISTS seats (
-  person TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('lead', 'desk')),
+  person TEXT NOT NULL,
   licence INTEGER NOT NULL REFERENCES licences (id),
   provider TEXT NOT NULL,
   org TEXT NOT NULL,
@@ -155,9 +156,10 @@ CREATE TABLE IF NOT EXISTS seats (
   seen_at INTEGER NOT NULL,
   proved_at INTEGER NOT NULL DEFAULT 0,
   code TEXT,
-  cert_until INTEGER NOT NULL DEFAULT 0
+  cert_until INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (kind, person)
 );
-CREATE INDEX IF NOT EXISTS seats_by_licence ON seats (licence, seen_at);
+CREATE INDEX IF NOT EXISTS seats_by_licence ON seats (licence, kind, seen_at);
 CREATE UNIQUE INDEX IF NOT EXISTS seats_one_code ON seats (code) WHERE code IS NOT NULL;
 
 -- An invoice the admin script attached (scripts/attach-seats.mjs; migrations/0004_hardening.sql), by its tag, with the run
@@ -176,17 +178,13 @@ CREATE TABLE IF NOT EXISTS orders (
   -- What a provider's payment paid for, so a refund takes back exactly that (migrations/0029_pay_parts.sql; pay.mjs refund): the
   -- subscription, the payment that began the period it is a part of (its own id where it began one), the lead and desk seats it paid for
   -- (a period's payment its whole count, a rise inside a period what it added), the end it paid to, and 1 once its money went back. NULL
-  -- on every order before 0029, on an attach's and on a refund's. desk_added holds every seat paid for since migrations/0050_one_seat.sql;
-  -- DEAD since then: lead_added, read and written by nothing.
+  -- on every order before 0029, on an attach's and on a refund's.
   sub TEXT,
   part_of TEXT,
   lead_added INTEGER,
   desk_added INTEGER,
   ends INTEGER,
-  given_back INTEGER,
-  -- On a rise paid inside a period alone, the whole count it raised the subscription to (migrations/0051_rise_count.sql): a refund
-  -- orders the period's rises by it, so each gives back its own seats whichever arrived first.
-  rose_to INTEGER
+  given_back INTEGER
 );
 
 -- The desks one person's desk seat is held from (board 980, stage 3; migrations/0003_desk_keys.sql): each desk's public key, as
@@ -368,7 +366,7 @@ CREATE TABLE IF NOT EXISTS seen (
 -- PAYMENTS (decision 48, one core for every provider; migrations/0010_paddle.sql, then 0011_pay.sql): each notification a provider
 -- sent, once per provider and event id, with its outcome ("applied", "once", "recorded", "unknown", "refund-one-source",
 -- "zero-total:<discount id>", or "held:<reason>", which writes nothing else; the last three listed for the vendor); and each subscription's
--- contribution to its licence, by provider: the person who pays (as seats.person keeps one), the seats its items hold,
+-- contribution to its licence, by provider: the person who pays (as seats.person keeps one), the lead and desk seats its items hold,
 -- the end of its paid period plus the grace, its status as the provider last said it, and the payment that bought that period,
 -- which alone a full refund ends.
 CREATE TABLE IF NOT EXISTS pay_events (
@@ -393,6 +391,7 @@ CREATE TABLE IF NOT EXISTS pay_subs (
   sub TEXT NOT NULL,
   licence INTEGER NOT NULL REFERENCES licences (id),
   person TEXT NOT NULL,
+  lead_seats INTEGER NOT NULL CHECK (lead_seats >= 0),
   seats INTEGER NOT NULL CHECK (seats >= 0),
   paid_until INTEGER NOT NULL,
   status TEXT NOT NULL,
@@ -414,15 +413,16 @@ CREATE TABLE IF NOT EXISTS pay_binds (
   PRIMARY KEY (provider, sub)
 );
 
--- A PERSON'S RECORDS HAVE A STATED END (section 13; migrations/0016_erase.sql). A person's seat on a licence freed or withdrawn, by
+-- A PERSON'S RECORDS HAVE A STATED END (section 13; migrations/0016_erase.sql). A seat of a kind on a licence freed or withdrawn, by
 -- whom and when (core.mjs removalStamp), its rows there purged REMOVAL_DAYS later; the desks of a person who asked to be erased, by their
 -- public keys alone, named to the licence's leads until `until` (core.mjs person/erase, erasedFor); a purge held by the vendor's own command
 -- (scripts/purge-hold.mjs), scope "orders" holding every order.
 CREATE TABLE IF NOT EXISTS removals (
   licence INTEGER NOT NULL,
   person TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('lead', 'desk')),
   at INTEGER NOT NULL,
-  PRIMARY KEY (licence, person)
+  PRIMARY KEY (licence, person, kind)
 );
 CREATE INDEX IF NOT EXISTS removals_by_at ON removals (at);
 CREATE TABLE IF NOT EXISTS erasures (
@@ -466,6 +466,7 @@ CREATE TABLE IF NOT EXISTS asks (
   person TEXT NOT NULL,
   lead TEXT NOT NULL,
   team TEXT,
+  kind TEXT NOT NULL CHECK (kind IN ('desk', 'studio')),
   key TEXT NOT NULL,
   source TEXT NOT NULL CHECK (source IN ('org', 'unconfirmed')),
   held TEXT NOT NULL DEFAULT '[]',
@@ -494,6 +495,28 @@ CREATE INDEX IF NOT EXISTS invites_by_address ON invites (address, at);
 CREATE INDEX IF NOT EXISTS invites_by_lead ON invites (licence, lead, at);
 CREATE INDEX IF NOT EXISTS invites_by_person ON invites (person, at);
 
+-- A NAMING BY ADDRESS AND ITS CANDIDATES (migrations/0027_naming_by_address.sql, whose header says what each holds; core.mjs lead/invite,
+-- lead/accept, lead/confirm). invites.address holds the same keyed hash of an address since 0027, never the address.
+CREATE TABLE IF NOT EXISTS lead_invites (
+  licence INTEGER NOT NULL REFERENCES licences (id),
+  address TEXT NOT NULL,
+  named_by TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (licence, address)
+);
+CREATE INDEX IF NOT EXISTS lead_invites_by_address ON lead_invites (address, at);
+
+CREATE TABLE IF NOT EXISTS lead_candidates (
+  licence INTEGER NOT NULL REFERENCES licences (id),
+  address TEXT NOT NULL,
+  person TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  account TEXT NOT NULL CHECK (account IN ('work', 'personal')),
+  at INTEGER NOT NULL,
+  PRIMARY KEY (licence, address, person)
+);
+CREATE INDEX IF NOT EXISTS lead_candidates_by_person ON lead_candidates (person);
+
 -- A STUDIO'S MEMBER KEY (migrations/0024_member_keys.sql, whose header says what each holds; core.mjs memberCertificate). was_member
 -- (migrations/0032_member_was.sql) is the key the standing one replaced, named freed while its certificate runs.
 CREATE TABLE IF NOT EXISTS member_keys (
@@ -511,12 +534,13 @@ CREATE INDEX IF NOT EXISTS member_keys_by_person ON member_keys (person, until);
 -- WHO STAYS WHEN SEATS IN FORCE FALL BELOW THE SEATED (migrations/0025_seat_stays.sql; core.mjs stayingPersons).
 CREATE TABLE IF NOT EXISTS seat_stays (
   licence INTEGER NOT NULL REFERENCES licences (id),
+  kind TEXT NOT NULL CHECK (kind IN ('lead', 'desk')),
   person TEXT NOT NULL,
   at INTEGER NOT NULL,
   by TEXT NOT NULL,
-  PRIMARY KEY (licence, person)
+  PRIMARY KEY (licence, kind, person)
 );
-CREATE INDEX IF NOT EXISTS seat_stays_by_licence ON seat_stays (licence, at);
+CREATE INDEX IF NOT EXISTS seat_stays_by_licence ON seat_stays (licence, kind, at);
 
 -- THE TEAMS A FREED KEY MAY STILL KNOCK ON (migrations/0035_team_ties.sql, whose header says what it holds; core.mjs freedLoose): each lead a
 -- person was tied to on a licence by an admission or a press to join, kept after that row goes, written by the triggers below; `ended` 0
@@ -549,6 +573,44 @@ CREATE TRIGGER IF NOT EXISTS team_ties_asked_gone AFTER DELETE ON asks
 BEGIN UPDATE team_ties SET ended = -1 WHERE licence = OLD.licence AND person = OLD.person AND lead = OLD.lead AND ended = 0
 AND NOT EXISTS (SELECT 1 FROM admitted_by a WHERE a.licence = OLD.licence AND a.person = OLD.person AND a.lead = OLD.lead)
 AND NOT EXISTS (SELECT 1 FROM asks s WHERE s.licence = OLD.licence AND s.person = OLD.person AND s.lead = OLD.lead AND s.state IN ('open', 'offered')); END;
+
+-- A STUDIO'S REQUEST TO JOIN A TEAM AS A TEAMMATE (migrations/0041_join_requests.sql; core.mjs join/*): the asking Studio's key and person, the
+-- lead it names on that lead's licence and the team, the member box the lead's Accept seals the team's invitation to, and that sealed
+-- invitation once accepted, which only the asking Studio opens. It lives ASK_DAYS, answered or not; one request per Studio key and one open
+-- request per person, at most JOIN_OPEN_MAX open from others to one lead, a colleague's (the lead's own organisation) not counted.
+CREATE TABLE IF NOT EXISTS join_asks (
+  id TEXT PRIMARY KEY,
+  licence INTEGER NOT NULL,
+  lead TEXT NOT NULL,
+  team TEXT NOT NULL,
+  person TEXT NOT NULL,
+  key TEXT NOT NULL,
+  box TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'accepted', 'refused')),
+  sealed TEXT,
+  answered_at INTEGER NOT NULL DEFAULT 0,
+  colleague INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS join_asks_by_key ON join_asks (key, at);
+CREATE INDEX IF NOT EXISTS join_asks_by_lead ON join_asks (licence, lead, state, at);
+-- A declined person may not ask that lead again until `until` (core.mjs JOIN_COOL_MS); gone at the purge once past, and at erasure.
+CREATE TABLE IF NOT EXISTS join_cools (
+  licence INTEGER NOT NULL,
+  lead TEXT NOT NULL,
+  person TEXT NOT NULL,
+  until INTEGER NOT NULL,
+  PRIMARY KEY (licence, lead, person)
+);
+-- The addresses a Studio finds a team leader by on any licence (core.mjs findsOf: a work tenant's sign-in names, a mail address only where
+-- the provider vouches for it), each keyed as addresses are kept (addressKeyed), replaced whole at each sign-in that writes what is kept of
+-- the person, and gone with their name and address and at erasure.
+CREATE TABLE IF NOT EXISTS person_finds (
+  person TEXT NOT NULL,
+  keyed TEXT NOT NULL,
+  PRIMARY KEY (person, keyed)
+);
+CREATE INDEX IF NOT EXISTS person_finds_by_keyed ON person_finds (keyed);
 
 -- THE ADMINISTRATIVE ACTS (migrations/0042_admins.sql; core.mjs adminOf and adminAct): one row for each act the one authority gate let
 -- through: the licence, the act, who acted (actor, keyed as persons keeps them, never a name or address), how the gate admitted them (via:

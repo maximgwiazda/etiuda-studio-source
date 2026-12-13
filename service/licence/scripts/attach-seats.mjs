@@ -3,12 +3,16 @@
  * gives an organisation its one paid licence, owned by the person the order names, printed first, and run on D1 by wrangler
  * only with --execute.
  *
- *     node service/licence/scripts/attach-seats.mjs --owner <code> --org <name> --seats <n>
+ *     node service/licence/scripts/attach-seats.mjs --owner <code> --org <name> --lead-seats <n> --seats <n>
  *          (--provider <id> (--tenant <tenant id> | --domain <hd domain> | --issuer <url>) | --personal)
  *          (--org-keyed <hex> | --service <https://.../v1/> --root <root key file> [--passphrase-file <f>])
  *          [--renew] [--paid-until YYYY-MM-DD] [--updates-until YYYY-MM-DD] [--order <invoice or order id>] [--revenue-year YYYY]
  *          [--org-desks on|off] [--entra-roles] [--allow-personal] [--database <name>] [--config <wrangler.toml>] [--env <name>] [--production | --staging] [--plan]
  *          [--paddle-sub <sub_...> --paddle-txn <txn_...> [--paddle-buyer <code>] [--pay-period-end YYYY-MM-DD]]
+ *          [--execute (--remote|--local)] [--wrangler <wrangler.js>]
+ *     node service/licence/scripts/attach-seats.mjs --desk-only --owner <code> --org <name> --seats <n>
+ *          [--renew] [--paid-until YYYY-MM-DD] [--updates-until YYYY-MM-DD] [--order <id>]
+ *          [--database <name>] [--config <wrangler.toml>] [--env <name>] [--production | --staging] [--plan]
  *          [--execute (--remote|--local)] [--wrangler <wrangler.js>]
  *     node service/licence/scripts/attach-seats.mjs --who <address> [--database <name>] [--config <wrangler.toml>] [--env <name>]
  *          [--production | --staging] [--execute (--remote|--local)] [--wrangler <wrangler.js>]
@@ -33,14 +37,14 @@
  * ONE ORGANISATION, ONE PAID LICENCE. The organisation is the one the order names: a Microsoft tenant id (a GUID), a Google
  * Workspace domain, or a third provider's issuer, under the provider's id as core.mjs PROVIDERS names it; or, with --personal,
  * the owner's own personal account, under the provider they signed in with. Where it already holds a paid licence, that row
- * is raised in place and keeps its id, so seats follow without moving: --seats are seats bought, added
+ * is raised in place and keeps its id, so desk seats follow without moving: --lead-seats and --seats are seats bought, added
  * to its counts, and its dates become the later of its own and the order's (none named, they stay). With --renew the counts
  * are the new totals and the dates are extended: the later of its own and the order's, or a year past the later of its own
  * and today where the order names none. A renewal also settles, before those totals, a cancelled subscription whose own paid
  * end has passed, its seats to nothing, so they are not subtracted from the new counts. A live subscription, and a cancelled
  * one still inside its paid time, are left as they are. Where the organisation holds no paid licence, a new one admits it, with the order's counts and
- * dates (a year from today where none are named). Either way the licence admits its owner too. --seats counts people: one seat
- * serves a person's desk and Studio alike, and leading a team is a role, not a seat. --allow-personal writes the provider's personal accounts into the licence's admits as
+ * dates (a year from today where none are named). Either way the licence admits its owner too. --seats counts desks and
+ * --lead-seats the leads with Studio. --allow-personal writes the provider's personal accounts into the licence's admits as
  * before, which no route reads since desks sign in themselves: a lead admits a personal account by its code (person/admit).
  *
  * --org-desks (decision 47's addition) is the owner's switch a NEW licence starts with: on, colleagues' desks are seated by the
@@ -49,7 +53,7 @@
  *
  * --entra-roles (decision 49, held for a ruling) sets the licence this order makes or raises to seats that follow Microsoft Entra
  * (core.mjs, seat_source "entra"): the tenant's app roles decide who holds a seat, and nobody admits, names or switches. Only an
- * invoiced licence of a Microsoft tenant takes it: --provider microsoft and --tenant, never --personal, --allow-personal
+ * invoiced licence of a Microsoft tenant takes it: --provider microsoft and --tenant, never --personal, --desk-only, --allow-personal
  * or a payment the route held. Nothing self-serve sets it, and no order turns it back.
  *
  * THE RELAY IS ASKED FIRST (held for a ruling, decision 49). The relay answers no version, so --entra-roles
@@ -64,7 +68,11 @@
  * NonPersistent then holds one place among its person's three for all their pooled desks, its certificate running a day. Without it
  * a pooled claim is an ordinary desk. Raising a licence in place without it leaves the licence as it was.
  *
- * One kind of seat: --lead-seats and --desk-only are refused, as no lead seat and no desk-only licence is sold.
+ * --desk-only (decision 18, choice 2) makes, or raises in place, a licence for its owner's desks alone: no lead seat,
+ * owned by its buyer, admitting nothing through admits, so only the owner's own desks are certified on it (core.mjs
+ * deskLicence). It takes --seats as the owner's desk seats and no organisation, lead seats, --personal or --allow-personal.
+ * The capability is built; whether a desk-only licence is offered for sale, and at what price, is the vendor's and is not decided by
+ * this script or anything that uses it, a checkout included.
  *
  * THE ORGANISATION IS KEYED under the service's HASH_KEY, which this script never holds: --service and --root ask the service's
  * admin/org route for it, signed by the root key (opened with its passphrase as tools/sign.mjs opens it, STUDIO_KEY_PASSPHRASE
@@ -111,14 +119,14 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY = 24 * 3600000, YEAR = 365 * DAY;
 
 function parseArgs(args) {
-  const o = { execute: false, remote: false, local: false, allowPersonal: false, personal: false, renew: false, nonPersistent: false,
+  const o = { execute: false, remote: false, local: false, allowPersonal: false, personal: false, renew: false, deskOnly: false, nonPersistent: false,
     production: false, staging: false, plan: false };
   const value = (i, name) => { if (i + 1 >= args.length) throw new Error(name + " needs a value"); return args[i + 1]; };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     const consumed = consumeTargetArg(args, i, o);
     if (consumed !== -1) { i = consumed; continue; }
-    const named = { "--provider": "provider", "--tenant": "tenant", "--domain": "domain", "--issuer": "issuer", "--org": "org",
+    const named = { "--provider": "provider", "--tenant": "tenant", "--domain": "domain", "--issuer": "issuer", "--org": "org", "--lead-seats": "leadSeats",
       "--seats": "seats", "--paid-until": "paidUntil", "--updates-until": "updatesUntil", "--order": "order", "--wrangler": "wrangler",
       "--owner": "owner", "--org-keyed": "orgKeyed", "--service": "service", "--root": "root", "--passphrase-file": "passphraseFile",
       "--paddle-sub": "paddleSub", "--paddle-txn": "paddleTxn", "--paddle-buyer": "paddleBuyer", "--pay-period-end": "payPeriodEnd",
@@ -130,6 +138,7 @@ function parseArgs(args) {
     else if (a === "--entra-roles") o.entraRoles = true;
     else if (a === "--personal") o.personal = true;
     else if (a === "--renew") o.renew = true;
+    else if (a === "--desk-only") o.deskOnly = true;
     else if (a === "--non-persistent") o.nonPersistent = true;
     else if (a === "--execute") o.execute = true;
     else if (a === "--remote") o.remote = true;
@@ -173,8 +182,10 @@ export function checkArgs(o) {
     if (o.paddleSub !== undefined && o.paddleBuyer === undefined) throw new Error("--pay-sub with --owner-address needs --pay-buyer, the payer's code: a held payment is bound by code");
   } else if (typeof o.owner !== "string" || !SEAT_CODE_RE.test(o.owner)) throw new Error("--owner is the owner's sign-in code, the 16 symbols Studio or the desk shows");
   const named = [o.tenant, o.domain, o.issuer].filter(v => v !== undefined).length;
-  if (o.leadSeats !== undefined || o.deskOnly !== undefined) throw new Error("one kind of seat: --seats alone, no --lead-seats or --desk-only"); /* plant:attach-one-seat */
-  if (o.personal) {
+  if (o.deskOnly) {
+    if (named || o.provider !== undefined || o.orgKeyed !== undefined || o.personal || o.allowPersonal || o.leadSeats !== undefined || o.orgDesks !== undefined)
+      throw new Error("--desk-only is for the owner's own desks: no --provider, --tenant, --domain, --issuer, --org-keyed, --personal, --allow-personal, --lead-seats or --org-desks");
+  } else if (o.personal) {
     if (named || o.provider !== undefined || o.orgKeyed !== undefined) throw new Error("--personal names the owner's own personal account, under the provider they signed in with: no --provider, --tenant, --domain, --issuer or --org-keyed");
   } else {
     if (typeof o.provider !== "string" || !/^[a-z][a-z0-9-]{1,30}$/.test(o.provider)) throw new Error("--provider names a provider's id, such as microsoft or google");
@@ -186,11 +197,12 @@ export function checkArgs(o) {
   }
   if (typeof o.org !== "string" || !o.org.trim() || o.org.length > 200) throw new Error("--org names the organisation as the licence will");
   if (o.orgDesks !== undefined && o.orgDesks !== "on" && o.orgDesks !== "off") throw new Error("--org-desks is on or off");
-  if (o.entraRoles && (o.personal || o.allowPersonal || o.provider !== "microsoft" || o.tenant === undefined
+  if (o.entraRoles && (o.deskOnly || o.personal || o.allowPersonal || o.provider !== "microsoft" || o.tenant === undefined
       || o.paddleSub !== undefined || o.payProvider !== undefined))
-    throw new Error("--entra-roles is for an invoiced licence of a Microsoft tenant: --provider microsoft and --tenant, never --personal, --allow-personal or a held payment");
-  const seats = Number(o.seats);
-  if (!Number.isInteger(seats) || seats < 1) throw new Error("--seats is a whole number, at least 1");
+    throw new Error("--entra-roles is for an invoiced licence of a Microsoft tenant: --provider microsoft and --tenant, never --personal, --desk-only, --allow-personal or a held payment");
+  /* A desk-only licence has no lead seat; lead_seats keeps its CHECK's least, which its desk_only overrides (core.mjs takeSeat). */
+  const leadSeats = o.deskOnly ? 1 : Number(o.leadSeats), seats = Number(o.seats);
+  if (!Number.isInteger(leadSeats) || leadSeats < 1 || !Number.isInteger(seats) || seats < 1) throw new Error("--lead-seats and --seats are whole numbers, at least 1");
   for (const [k, v] of [["--paid-until", o.paidUntil], ["--updates-until", o.updatesUntil], ["--pay-period-end", o.payPeriodEnd]])
     if (v !== undefined && (!DAY_RE.test(v) || isNaN(Date.parse(v + "T00:00:00Z")))) throw new Error(k + " is a day, YYYY-MM-DD");
   if (o.revenueYear !== undefined && !/^20[2-9][0-9]$/.test(o.revenueYear)) throw new Error("--revenue-year is the year the invoice's revenue arose, YYYY");
@@ -205,7 +217,7 @@ export function checkArgs(o) {
     if (o.paddleBuyer !== undefined && (typeof o.paddleBuyer !== "string" || !SEAT_CODE_RE.test(o.paddleBuyer))) throw new Error("--paddle-buyer is the payer's sign-in code, the 16 symbols Studio or the desk shows");
     if (o.renew) throw new Error("--paddle-sub records what this payment bought, so not with --renew, whose counts are totals");
   }
-  return { seats };
+  return { leadSeats, seats };
 }
 
 /** The SQL that attaches an order's seats to its organisation's one paid licence; {sql, tag, org}, org the keyed form admits
@@ -213,8 +225,8 @@ export function checkArgs(o) {
  *  where not given). The statements are attach.mjs's, which the Paddle route shares, rendered as text for wrangler. */
 export async function makeAttachSql(o, now) {
   const at = now === undefined ? Date.now() : now;
-  const { seats } = checkArgs(o);
-  if (!o.personal && o.orgKeyed === undefined) throw new Error("the organisation's keyed form is needed: --org-keyed <hex>, or --service and --root to ask admin/org");
+  const { leadSeats, seats } = checkArgs(o);
+  if (!o.personal && !o.deskOnly && o.orgKeyed === undefined) throw new Error("the organisation's keyed form is needed: --org-keyed <hex>, or --service and --root to ask admin/org");
   /* A released payment makes a licence of the payment provider's kind, keyed `paddle:` or `stripe:` as the route keys the licence of its own first
      purchase, so the subscription-only rules (pay.mjs subOnlyExpr and sole) take it as they take that one (register 47.7). Where the order tag is the key,
      it is also the order's tag, so core.mjs's read of a licence by its order still finds it. */
@@ -227,23 +239,24 @@ export async function makeAttachSql(o, now) {
   /* The provider's own period end, the day's end as --paid-until is: the subscription's paid end, which the licence's dates never decide.
      A held payment's attach requires it (checkArgs), so the licence's end is never copied in its place. */
   const periodNamed = o.payPeriodEnd !== undefined ? Date.parse(o.payPeriodEnd + "T00:00:00Z") + DAY - 1 : null;
-  /* A fresh licence for a released payment ends with the period that payment paid, never a year on, where no --paid-until names its end. */
-  const newPaid = paidNamed !== null ? paidNamed : periodNamed !== null ? periodNamed : at + YEAR; /* plant:attach-fresh-period-end */
+  const newPaid = paidNamed !== null ? paidNamed : at + YEAR;
   const newUpd = updNamed !== null ? updNamed : new Date(at + YEAR).toISOString().slice(0, 10);
   const raisedPaid = q => (paidNamed !== null ? "MAX(paid_until, " + q(paidNamed) + ")" : o.renew ? "MAX(paid_until, " + q(at) + ") + " + q(YEAR) : "paid_until");
   const raisedUpd = q => (updNamed !== null ? "MAX(updates_until, " + q(updNamed) + ")"
     : o.renew ? "date(MAX(updates_until, date(" + q(at) + " / 1000, 'unixepoch')), '+365 days')" : "updates_until");
-  const counts = q => (o.renew ? "seats = " + q(seats) : "seats = seats + " + q(seats));
+  const counts = q => (o.deskOnly ? (o.renew ? "seats = " + q(seats) : "seats = seats + " + q(seats))
+    : o.renew ? "seats = " + q(seats) + ", lead_seats = " + q(leadSeats)
+    : "seats = seats + " + q(seats) + ", lead_seats = lead_seats + " + q(leadSeats));
   const ownerOf = o.ownerAddress !== undefined ? ownerByAddress(o) : q => "(SELECT person FROM persons WHERE code = " + q(o.owner) + ")";
-  const org = o.personal
+  const org = o.deskOnly ? null : o.personal
     ? { provider: q => (o.ownerAddress !== undefined ? "(SELECT provider FROM persons WHERE person = " + ownerOf(q) + ")" : "(SELECT provider FROM persons WHERE code = " + q(o.owner) + ")"), org: q => q(PERSON) + " || " + ownerOf(q) }
     : { provider: q => q(o.provider), org: q => q(o.orgKeyed) };
   const release = o.paddleSub === undefined ? undefined : { provider: o.payProvider === "stripe" ? "stripe" : "paddle", sub: o.paddleSub, txn: o.paddleTxn, buyerCode: o.paddleBuyer !== undefined ? o.paddleBuyer : o.owner,
-    seats, paidUntil: periodNamed }; /* plant:attach-period-end */
+    leadSeats: o.deskOnly ? 0 : leadSeats, seats, paidUntil: periodNamed }; /* plant:attach-period-end */
   /* The year the invoice's revenue arose, which the order is kept by (core.mjs ORDER_RETENTION_YEARS); without it, the later of the
      run's year and the licence's end year (attach.mjs). */
   const revenueYear = o.revenueYear !== undefined ? Number(o.revenueYear) : undefined;
-  const made = attachStatements({ tag, run, now: at, once: true, revenueYear, code: o.owner, owner: o.ownerAddress !== undefined ? ownerOf : undefined, org, allowPersonal: o.allowPersonal, release,
+  const made = attachStatements({ tag, run, now: at, revenueYear, code: o.owner, owner: o.ownerAddress !== undefined ? ownerOf : undefined, deskOnly: o.deskOnly, org, allowPersonal: o.allowPersonal, release,
     noKey: NO_KEY, personPrefix: PERSON, personal: PERSONAL,
     /* An order that names or extends a date is an invoice covering it (invoiced_until); one adding seats alone covers no date, and a
        released Paddle payment (--paddle-sub) is covered by its pay_subs row, never as an invoice. */
@@ -251,20 +264,19 @@ export async function makeAttachSql(o, now) {
       + (!release && (paidNamed !== null || o.renew) ? ", invoiced_until = MAX(COALESCE(invoiced_until, 0), " + raisedPaid(q) + ")" : "")
       + (!release && (updNamed !== null || o.renew) ? ", invoiced_updates_until = MAX(COALESCE(invoiced_updates_until, ''), " + raisedUpd(q) + ")" : "")
       + (o.entraRoles ? ", seat_source = " + q("entra") : "") + (o.nonPersistent ? ", pooled_ok = 1" : ""),
-    fresh: { org: name, seats: q => q(seats), paidUntil: q => q(newPaid), updatesUntil: q => q(newUpd), invoicedUntil: q => q(release ? 0 : newPaid), invoicedUpdatesUntil: q => q(release ? null : newUpd),
-      orgDesks: q => q((o.orgDesks === undefined ? ORG_DESKS_DEFAULT : o.orgDesks === "on") ? 1 : 0),
+    fresh: { org: name, seats: q => q(seats), leadSeats: q => q(leadSeats), paidUntil: q => q(newPaid), updatesUntil: q => q(newUpd), invoicedUntil: q => q(release ? 0 : newPaid), invoicedUpdatesUntil: q => q(release ? null : newUpd),
+      orgDesks: o.deskOnly ? undefined : q => q((o.orgDesks === undefined ? ORG_DESKS_DEFAULT : o.orgDesks === "on") ? 1 : 0),
       seatSource: o.entraRoles ? q => q("entra") : undefined, pooledOk: o.nonPersistent ? q => q(1) : undefined } });
   /* A renewal writes the invoice's totals over the licence. A cancelled subscription past its own paid end would then be subtracted
      from them, so its seats go to nothing first, under the same order guard as the raise. A live one, or one still inside its paid time, stays. */
-  if (o.renew) made.statements.splice(1, 0, statement(q => "UPDATE pay_subs SET seats = 0, updated_at = " + q(at) + " WHERE licence = " + made.expr.L(q) + " AND status = 'canceled' AND paid_until <= " + q(at) + " AND seats > 0 AND " + made.expr.G(q))); /* plant:attach-renew-settle */
-  /* On a licence whose seats follow Entra a seat is the role's alone: the owner's seat this order moved there is freed, so owning
-     the licence seats nobody and the owner's programs prove their role at their next sign-in. */
-  /* Before the last statement, which records the order's licence and so closes the order's guard (attach.mjs `once`). */
-  if (o.entraRoles) made.statements.splice(made.statements.length - 1, 0, statement(q => "UPDATE seats SET seen_at = 0, proved_at = 0 WHERE person = "
+  if (o.renew) made.statements.splice(1, 0, statement(q => "UPDATE pay_subs SET seats = 0, lead_seats = 0, updated_at = " + q(at) + " WHERE licence = " + made.expr.L(q) + " AND status = 'canceled' AND paid_until <= " + q(at) + " AND (seats > 0 OR lead_seats > 0) AND " + made.expr.G(q))); /* plant:attach-renew-settle */
+  /* On a licence whose seats follow Entra a seat is the role's alone: the owner's lead seat this order moved there is freed, so owning
+     the licence seats nobody and the owner's Studio proves its role at its next sign-in. */
+  if (o.entraRoles) made.statements.push(statement(q => "UPDATE seats SET seen_at = 0, proved_at = 0 WHERE kind = 'lead' AND person = "
     + made.expr.OWNER(q) + " AND licence = " + made.expr.L(q) + " AND " + made.expr.G(q)),
     /* When it turned "entra", kept from the first such order: a licence bought on a person's own before it stays theirs (core.mjs ownBefore). */
     statement(q => "UPDATE licences SET entra_at = COALESCE(entra_at, " + q(at) + ") WHERE id = " + made.expr.L(q) + " AND " + made.expr.G(q)));
-  return { sql: renderSql(made.statements), tag, org: o.personal ? null : o.orgKeyed };
+  return { sql: renderSql(made.statements), tag, org: o.deskOnly || o.personal ? null : o.orgKeyed };
 }
 
 /** The organisation as admits keeps it, asked of the service's admin/org route at `o.service` (its API prefix, https), signed
@@ -338,7 +350,7 @@ async function main() {
     const asked = await relaySeats({ relay: o.relay || RELAY_OF[o.production ? "production" : "staging"], rootKey: await openRoot(o), rules: relayRules().core });
     if (!asked.ok) throw new Error("--entra-roles waits for a relay that reads seats: " + asked.said); /* plant:relay-seats-refuse */
   }
-  if (!o.personal && o.orgKeyed === undefined)
+  if (!o.personal && !o.deskOnly && o.orgKeyed === undefined)
     o.orgKeyed = await keyedOrgFrom({ service: o.service, provider: o.provider, value: orgValue(o), rootKey: await openRoot(o) });
   const res = await makeAttachSql(o);
   const cmd = buildWranglerCommand(res.sql, o, target);

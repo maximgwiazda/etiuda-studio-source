@@ -26,7 +26,8 @@
 #   STRIPE_WEBHOOK_SECRET   the event destination's signing secret, whsec_
 #   STRIPE_API_KEY          a RESTRICTED key, rk_test_ or rk_live_, reading Checkout Sessions, Invoices, Invoice Payments, Subscriptions,
 #                           Charges, Payment Intents, Payment Methods and Disputes, and writing nothing
-# and its two variables below: STRIPE_PRICES, each price id (price_...) to "seat" as PADDLE_PRICES; and STRIPE_VERSION, the API version pinned on every read, which the event destination is made on too.
+# and its two variables below: STRIPE_PRICES, each price id (price_...) to "lead", "desk" or
+# "desk-only" as PADDLE_PRICES; and STRIPE_VERSION, the API version pinned on every read, which the event destination is made on too.
 # A payment provider answers only where the variable PAY_PROVIDERS names it (decision 48, by ruling): unset, as here until
 # configured, every POST .../pay/<provider> is "not there" (404) and reads nothing.
 #
@@ -53,8 +54,8 @@ API_PREFIX = "/licence-staging/v1/"
 # is no secret. A provider with no client id is not trusted. A third provider is one more entry stating every field.
 PROVIDERS = '[{"id":"microsoft","clientId":""},{"id":"google","clientId":""}]'
 # Payments through Paddle (pay-paddle.mjs), answered only once PAY_PROVIDERS names "paddle": Paddle's sandbox or live API, which the API key's prefix must match; and each price id to what it buys,
-# "seat" (one person's seat, the desk and Studio in one), monthly and yearly each its own price. While the seat price is unset, none is
-# named here and every payment is held, writing no seat.
+# "lead" (a lead's seat with Studio), "desk" (a desk seat on a team's licence) or "desk-only" (one person's desk licence), monthly
+# and yearly each its own price. A price not named here is held; with none named, every payment is.
 PADDLE_ENV = "sandbox"
 PADDLE_PRICES = '{}'
 # Payments through Stripe (pay-stripe.mjs), answered only once PAY_PROVIDERS names "stripe": 2025-03-31.basil is the version whose

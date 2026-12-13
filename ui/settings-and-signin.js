@@ -249,18 +249,6 @@ let doorButtonsWere = false;
     home = S.screen === "projects" && S.home === "overview" && !S.cover; /* plant:cz-repaint */
     if (home) { if (S.places) S.places.repaint = true; else paintOverview(true); }
   }
-  /* A QUIET RENEWAL ASKED FOR THE SIGN-IN (shell/main.js licenceSignal): the licence is read again, and Account, the Licence cover and
-     the band's account button and panel say it at once; on any other screen the next paint shows it. */
-  async function licenceChanged() {
-    if (!API || !API.licence) return;
-    let r = null;
-    try { r = await API.licence(); } catch { r = null; }
-    if (!r || r.error) return;
-    S.lic = r; /* plant:licence-reread */
-    if (S.screen === "settings" && !S.cover) sxPagePaint();
-    else if (S.cover === "licence") paintCover();
-    paintAcctPop();
-  }
   function followedRowHtml() {
     const f = S.follow;
     if (!f) return "";
@@ -1655,7 +1643,7 @@ let doorButtonsWere = false;
       + esc(T("This Studio will use the licence's paid team leader seat.")) + "</p>"
       + namingShownLater(n)
       + '<div class="s-proxy-acts"><button type="button" class="btn" data-act="naming-notnow">' + esc(T("Not now")) + "</button>"
-      + '<button type="button" class="btn solid" data-act="naming-accept">' + esc(T("Accept")) + "</button></div>";
+      + '<button type="button" class="btn solid" data-act="naming-accept">' + esc(T("Confirm")) + "</button></div>";
   }
   let namingEl = null, namingWired = false;
   function namingUnmount() {
@@ -2444,7 +2432,7 @@ let doorButtonsWere = false;
   return {
     COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, confirmSub, doorFocus, doorHtml,
-    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, leadSugHtml, licenceChanged, licenceCoverHtml, licenceTook,
+    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, leadSugHtml, licenceCoverHtml, licenceTook,
     loadMaintenance, makerHtml, namingBubbleHtml, namingOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     leadSeatsLoad, relayLapseSeen, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutCoverHtml, signedIn, studioDoorState, switchAsking,

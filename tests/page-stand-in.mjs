@@ -64,7 +64,7 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   "resetUnfinishedAsk",
   /* the signing key, its backup disc and Review's ring (K4 to K8, G1; tests/studio-key.mjs) */
   "keyHtml", "signingRowHtml", "keyCoverHtml", "keyLinesHtml", "paintDiscs", "ringDisc",
-  "followedRowHtml", "followChanged", "licenceChanged", "followLeaveCoverHtml", "settingsPageHtml", "sxPageHtml",
+  "followedRowHtml", "followChanged", "followLeaveCoverHtml", "settingsPageHtml", "sxPageHtml",
   /* the commitment mark and the cards that follow (board 814, step 11, S3b) */
   "stampHtml", "nextHtml", "nextFound", "nextFoundHtml", "nextKey", "nextMove", "setNext", "tookLinks", "markOf",
   "likelyFor", "edHead",

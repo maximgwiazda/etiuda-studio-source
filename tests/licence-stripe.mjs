@@ -74,9 +74,9 @@
  *   T1  a direct-link first payment from a billing country other than PL is applied and listed country:<billing>/<card>
  *   T2  a Polish billing address with a foreign card is applied and not listed
  *   T3  a Managed Payments payment is never checked: applied, and no payment method read
- *   U1  to U4, the organisation's name typed on the link (the design's 10.8): it names a team's new licence; none typed gives the
+ *   U1  to U5, the organisation's name typed on the link (the design's 10.8): it names a team's new licence; none typed gives the
  *       copywriter's default by the link (Organizacja direct, Organisation abroad); outside the bound, the default, listed "org-name";
- *       a second subscription's purchase is held and the licence keeps its name
+ *       a second subscription's purchase is held and the licence keeps its name; a one-person licence ignores it
  *   PZ1 to PZ6, seats in force equal seats paid for: a
  *       subscription that stopped paying counts nothing past its paid date, whatever extends the licence (PZ1); a refund removes
  *       exactly the seats its payment bought, a rise's or the period's, after a rise in the same period or one that moved the date (PZ2 to
@@ -107,7 +107,7 @@ const ROOT = path.resolve(HERE, "..");
 const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-stripe-legs");
 const NL = "\n";
-const EXPECTED = 210;
+const EXPECTED = 216;
 
 module.registerHooks({
   load(url, context, next) {
@@ -174,9 +174,8 @@ function googleToken(clock, sub, nonce, hd) {
 const B62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const sid = (prefix, n) => prefix + "_" + Array.from(crypto.randomBytes(n || 24), b => B62[b % 62]).join("");
 const PRICE = { leadMonth: sid("price"), leadYear: sid("price"), deskMonth: sid("price"), deskYear: sid("price"), oneMonth: sid("price"), oneYear: sid("price") };
-/* One kind of seat: every price the service is told of is a seat's. */
-const PRICES = { [PRICE.leadMonth]: "seat", [PRICE.leadYear]: "seat", [PRICE.deskMonth]: "seat", [PRICE.deskYear]: "seat",
-  [PRICE.oneMonth]: "seat", [PRICE.oneYear]: "seat" };
+const PRICES = { [PRICE.leadMonth]: "lead", [PRICE.leadYear]: "lead", [PRICE.deskMonth]: "desk", [PRICE.deskYear]: "desk",
+  [PRICE.oneMonth]: "desk-only", [PRICE.oneYear]: "desk-only" };
 const SECRET = "whsec_" + crypto.randomBytes(24).toString("hex");
 const API_KEY = "rk_test_" + sid("x", 40).slice(2);
 /* The version wrangler.toml pins: 2025-03-31.basil, where invoices gained parent.subscription_details and line items pricing.price_details. */
@@ -424,7 +423,7 @@ async function legs(K, ck) {
     const again = await w.post(e);
     const lic = w.paidOf(buyer.person)[0] || {};
     ck(rb.status === 200 && w.outcome(b) === "bound" && bound.code === buyer.code && bound.managed === 0 && again.status === 200 && w.outcome(e) === "applied"
-      && lic.seats === 4 && lic.paid_until === T0 + 365 * DAY + GRACE,
+      && lic.seats === 3 && lic.lead_seats === 1 && lic.paid_until === T0 + 365 * DAY + GRACE,
       "S3b checkout.session.completed binds the subscription to client_reference_id; Stripe's retry of the invoice then applies it: "
       + JSON.stringify({ bound: w.outcome(b), applied: w.outcome(e), seats: lic.seats }));
     const d = checkout(w, "dropped", [[PRICE.deskYear, 1]], { dropCode: true });
@@ -452,7 +451,7 @@ async function legs(K, ck) {
     const forged = event("invoice.paid", c.inv.id, { lines: { data: [{ pricing: { price_details: { price: PRICE.deskYear } }, quantity: 50, period: { end: Math.floor((T0 + 3650 * DAY) / 1000) } }] } });
     const r = await w.post(forged);
     const lic = w.paidOf(buyer.person)[0] || {};
-    ck(r.status === 200 && lic.seats === 3 && lic.paid_until === T0 + 365 * DAY + GRACE, "S4a the doorbell: a signed body claiming 50 desks and ten years gives the API's 2 desks and year: " + lic.seats);
+    ck(r.status === 200 && lic.seats === 2 && lic.paid_until === T0 + 365 * DAY + GRACE, "S4a the doorbell: a signed body claiming 50 desks and ten years gives the API's 2 desks and year: " + lic.seats);
     const w2 = world(K);
     const b2 = w2.person();
     const c2 = checkout(w2, b2.code, [[PRICE.deskYear, 2]], { invoice: { status: "open" } });
@@ -467,7 +466,7 @@ async function legs(K, ck) {
     const again = await w.post(p.e);
     const other = event("invoice.paid", p.inv.id), second = await w.post(other);
     const lic = w.paidOf(p.buyer.person)[0];
-    ck(again.status === 200 && again.d1 === 1 && again.api === 0 && second.api === 0 && w.outcome(other) === "once" && lic.seats === 5,
+    ck(again.status === 200 && again.d1 === 1 && again.api === 0 && second.api === 0 && w.outcome(other) === "once" && lic.seats === 4,
       "S5a the same event twice reads nothing; a second event for the same invoice is \"once\" and counts no seat twice: " + JSON.stringify({ again, seats: lic.seats }));
   });
 
@@ -491,63 +490,64 @@ async function legs(K, ck) {
     await w.post(event("customer.subscription.updated", p.sub.id));
     const after = w.licence(id).seats;
     const rise = invoice(w, p.sub, T0 + 365 * DAY, "subscription_update"); const r = await w.post(event("invoice.paid", rise.id));
-    ck(after === 6 && r.status === 200 && w.licence(id).seats === 9, "S7a always_invoice: the update alone changes no seat; the subscription_update invoice it bills raises 6 to 9: " + after + " " + w.licence(id).seats);
+    ck(after === 5 && r.status === 200 && w.licence(id).seats === 8, "S7a always_invoice: the update alone changes no seat; the subscription_update invoice it bills raises 5 to 8: " + after + " " + w.licence(id).seats);
     const w2 = world(K);
-    const q = await buy(w2, [[PRICE.deskYear, 6]]);
+    const q = await buy(w2, [[PRICE.leadYear, 1], [PRICE.deskYear, 5]]);
     const qid = w2.paidOf(q.buyer.person)[0].id;
-    q.sub.items = subItems([[PRICE.deskYear, 9]]);
+    q.sub.items = subItems([[PRICE.leadYear, 1], [PRICE.deskYear, 8]]);
     const rise2 = invoice(w2, q.sub, T0 + 365 * DAY, "subscription_update");
     rise2.lines.data = [
-      Object.assign({}, rise2.lines.data[0], { id: sid("il"), quantity: 6, amount: -41000 }),
-      Object.assign({}, rise2.lines.data[0], { id: sid("il"), quantity: 9, amount: 65000 }),
+      Object.assign({}, rise2.lines.data[1], { id: sid("il"), quantity: 5, amount: -41000 }),
+      Object.assign({}, rise2.lines.data[1], { id: sid("il"), quantity: 8, amount: 65000 }),
     ];
     const re2 = event("invoice.paid", rise2.id); await w2.post(re2);
-    const afterRise = w2.licence(qid) || {}, subRise = w2.db.raw.prepare("SELECT seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(q.sub.id) || {};
+    const afterRise = w2.licence(qid) || {}, subRise = w2.db.raw.prepare("SELECT lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(q.sub.id) || {};
     w2.clock.now = T0 + 365 * DAY;
     const ren2 = invoice(w2, q.sub, T0 + 730 * DAY, "subscription_cycle");
     const rne2 = event("invoice.paid", ren2.id); await w2.post(rne2);
-    const afterRen = w2.licence(qid) || {}, subRen = w2.db.raw.prepare("SELECT seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(q.sub.id) || {};
-    ck(w2.outcome(re2) === "applied" && afterRise.seats === 9 && subRise.seats === 9
-      && w2.outcome(rne2) === "applied" && afterRen.seats === 9 && subRen.seats === 9,
-      "S7b 6 seats, subscription_update with its credit (6) and charge (9): licence and pay_subs read 9, and again after renewal billing 9: "
-      + JSON.stringify({ rise: [afterRise.seats, subRise.seats], ren: [afterRen.seats, subRen.seats] }));
+    const afterRen = w2.licence(qid) || {}, subRen = w2.db.raw.prepare("SELECT lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(q.sub.id) || {};
+    ck(w2.outcome(re2) === "applied" && afterRise.lead_seats === 1 && afterRise.seats === 8 && subRise.lead_seats === 1 && subRise.seats === 8
+      && w2.outcome(rne2) === "applied" && afterRen.lead_seats === 1 && afterRen.seats === 8 && subRen.lead_seats === 1 && subRen.seats === 8,
+      "S7b 1 lead and 5 desks, subscription_update with only desk credit (5) and charge (8): licence and pay_subs read 1 and 8, and again after renewal billing 1 and 8: "
+      + JSON.stringify({ rise: [afterRise.lead_seats, afterRise.seats, subRise.lead_seats, subRise.seats], ren: [afterRen.lead_seats, afterRen.seats, subRen.lead_seats, subRen.seats] }));
     const w3 = world(K);
-    const u = await buy(w3, [[PRICE.deskYear, 7]]);
+    const u = await buy(w3, [[PRICE.leadYear, 2], [PRICE.deskYear, 5]]);
     const uid = w3.paidOf(u.buyer.person)[0].id;
-    u.sub.items = subItems([[PRICE.deskYear, 8]]);
+    u.sub.items = subItems([[PRICE.leadYear, 3], [PRICE.deskYear, 5]]);
     const riseLead = invoice(w3, u.sub, T0 + 365 * DAY, "subscription_update");
     riseLead.lines.data = [
-      Object.assign({}, riseLead.lines.data[0], { id: sid("il"), quantity: 7, amount: -41000 }),
-      Object.assign({}, riseLead.lines.data[0], { id: sid("il"), quantity: 8, amount: 65000 }),
+      Object.assign({}, riseLead.lines.data[0], { id: sid("il"), quantity: 2, amount: -41000 }),
+      Object.assign({}, riseLead.lines.data[0], { id: sid("il"), quantity: 3, amount: 65000 }),
     ];
     await w3.post(event("invoice.paid", riseLead.id));
-    const afterLead = w3.licence(uid) || {}, subLead = w3.db.raw.prepare("SELECT seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(u.sub.id) || {};
-    u.sub.items = subItems([[PRICE.deskYear, 6]]);
+    const afterLead = w3.licence(uid) || {}, subLead = w3.db.raw.prepare("SELECT lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(u.sub.id) || {};
+    u.sub.items = subItems([[PRICE.leadYear, 3], [PRICE.deskYear, 3]]);
     const redDesk = invoice(w3, u.sub, T0 + 365 * DAY, "subscription_update");
     redDesk.lines.data = [
-      Object.assign({}, redDesk.lines.data[0], { id: sid("il"), quantity: 8, amount: -41000 }),
-      Object.assign({}, redDesk.lines.data[0], { id: sid("il"), quantity: 6, amount: 24000 }),
+      Object.assign({}, redDesk.lines.data[1], { id: sid("il"), quantity: 5, amount: -41000 }),
+      Object.assign({}, redDesk.lines.data[1], { id: sid("il"), quantity: 3, amount: 24000 }),
     ];
-    u.sub.items = subItems([[PRICE.deskYear, 100]]);
+    u.sub.items = subItems([[PRICE.leadYear, 3], [PRICE.deskYear, 100]]);
     await w3.post(event("invoice.paid", redDesk.id));
-    const afterRed = w3.licence(uid) || {}, subRed = w3.db.raw.prepare("SELECT seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(u.sub.id) || {};
-    /* A rise delivered ahead of the renewal it follows carries the later period's end, where keptSeat writes the notice itself. */
+    const afterRed = w3.licence(uid) || {}, subRed = w3.db.raw.prepare("SELECT lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(u.sub.id) || {};
+    /* A lead-only rise delivered ahead of the renewal it follows carries the later period's end, where keptSeat writes the notice itself:
+       the desks the rise does not bill must come from what is held (pay.mjs keepKind), never from a count the invoice left off. */
     const w3b = world(K);
-    const u3 = await buy(w3b, [[PRICE.deskYear, 7]]);
+    const u3 = await buy(w3b, [[PRICE.leadYear, 2], [PRICE.deskYear, 5]]);
     const u3id = w3b.paidOf(u3.buyer.person)[0].id;
-    u3.sub.items = subItems([[PRICE.deskYear, 8]]);
+    u3.sub.items = subItems([[PRICE.leadYear, 3], [PRICE.deskYear, 5]]);
     const early3 = invoice(w3b, u3.sub, T0 + 730 * DAY, "subscription_update");
     early3.lines.data = [
-      Object.assign({}, early3.lines.data[0], { id: sid("il"), quantity: 7, amount: -41000 }),
-      Object.assign({}, early3.lines.data[0], { id: sid("il"), quantity: 8, amount: 65000 }),
+      Object.assign({}, early3.lines.data[0], { id: sid("il"), quantity: 2, amount: -41000 }),
+      Object.assign({}, early3.lines.data[0], { id: sid("il"), quantity: 3, amount: 65000 }),
     ];
     await w3b.post(event("invoice.paid", early3.id));
-    const afterEarly = w3b.licence(u3id) || {}, subEarly = w3b.db.raw.prepare("SELECT seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(u3.sub.id) || {};
-    ck(afterLead.seats === 8 && subLead.seats === 8
-      && afterRed.seats === 8 && subRed.seats === 8
-      && afterEarly.seats === 8 && subEarly.seats === 8,
-      "S7c a rise (7 -> 8) gives 8, also when it carries the next period's end; a same-period notice of 6, the subscription then raised to 100, keeps the 8 already paid: "
-      + JSON.stringify({ rise: [afterLead.seats, subLead.seats], red: [afterRed.seats, subRed.seats], nextPeriod: [afterEarly.seats, subEarly.seats] }));
+    const afterEarly = w3b.licence(u3id) || {}, subEarly = w3b.db.raw.prepare("SELECT lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(u3.sub.id) || {};
+    ck(afterLead.lead_seats === 3 && afterLead.seats === 5 && subLead.lead_seats === 3 && subLead.seats === 5
+      && afterRed.lead_seats === 3 && afterRed.seats === 5 && subRed.lead_seats === 3 && subRed.seats === 5
+      && afterEarly.lead_seats === 3 && afterEarly.seats === 5 && subEarly.lead_seats === 3 && subEarly.seats === 5,
+      "S7c lead rise (2 -> 3, lead lines only) keeps 5 desks, also when it carries the next period's end; a same-period desk notice of 3, the subscription then raised to 100, keeps 3 leads and the 5 desks already paid: "
+      + JSON.stringify({ leadRise: [afterLead.lead_seats, afterLead.seats, subLead.lead_seats, subLead.seats], deskRed: [afterRed.lead_seats, afterRed.seats, subRed.lead_seats, subRed.seats], nextPeriod: [afterEarly.lead_seats, afterEarly.seats, subEarly.lead_seats, subEarly.seats] }));
   });
 
   await leg("S8", async () => {
@@ -569,11 +569,11 @@ async function legs(K, ck) {
     w.clock.now = T0 + 365 * DAY + GRACE;
     const listAt379 = await callSignedS(w, "seat/list", owner.lead, {}, RQ.seatListBytes);
     const ckAt379 = await quietCheckS(w, owner.lead);
-    ck(both === 9 && early.status === 500 && untouched && r.status === 200
-      && afterCancel.seats === 9 && afterCancel.refunded === 0
-      && listBefore.status === 200 && listBefore.body.counts.of === 9
-      && listAt379.status === 200 && listAt379.body.counts.of === 6
-      && !!ckAt379.body && ckAt379.body.licence && ckAt379.body.licence.seats === 6,
+    ck(both === 7 && early.status === 500 && untouched && r.status === 200
+      && afterCancel.seats === 7 && afterCancel.refunded === 0
+      && listBefore.status === 200 && listBefore.body.counts.desk.of === 7
+      && listAt379.status === 200 && listAt379.body.counts.desk.of === 5
+      && !!ckAt379.body && ckAt379.body.licence && ckAt379.body.licence.seats === 5,
       "S8a customer.subscription.deleted keeps its own 2 desks until q's paid date (+379d), beside the 5 of the subscription bought after it, and drops them then with no payment event (5 desks); one the API still shows active writes nothing, 500: "
       + JSON.stringify({ both, early: early.status, before: afterCancel.seats, at379: [listAt379.body && listAt379.body.counts, ckAt379.body && ckAt379.body.licence && ckAt379.body.licence.seats] }));
   });
@@ -612,13 +612,13 @@ async function legs(K, ck) {
     for (const status of ["won", "warning_closed", "needs_response"]) {
       du.status = status;
       const before = w.state(), e = event("charge.dispute.closed", du.id); await w.post(e);
-      outs.push(status + ":" + w.outcome(e) + ":" + (w.licence(id).refunded === 0 && w.licence(id).seats === 4 ? "unchanged" : "CHANGED") + (before === w.state() ? "" : ""));
+      outs.push(status + ":" + w.outcome(e) + ":" + (w.licence(id).refunded === 0 && w.licence(id).seats === 3 ? "unchanged" : "CHANGED") + (before === w.state() ? "" : ""));
     }
     ck(outs[0] === "won:dispute:won:unchanged" && outs[1] === "warning_closed:dispute:warning_closed:unchanged" && outs[2] === "needs_response:held:dispute:needs_response:unchanged",
       "S10b a dispute closed won or warning_closed is listed and changes nothing; an unexpected status is held: " + outs.join(", "));
     du.status = "lost"; du.amount = Math.floor(w.stripe.charges.get(p.inv._charge).amount / 2);
     const partLost = event("charge.dispute.closed", du.id), beforePart = w.state(); await w.post(partLost);
-    ck(w.outcome(partLost) === "held:dispute:partial" && w.licence(id).refunded === 0 && w.licence(id).seats === 4,
+    ck(w.outcome(partLost) === "held:dispute:partial" && w.licence(id).refunded === 0 && w.licence(id).seats === 3,
       "S10d a dispute closed lost for part of the charge is held \"dispute:partial\", the licence untouched (a refund must be whole, a dispute can be partial): "
       + w.outcome(partLost) + (beforePart === w.state() ? "" : ""));
     du.amount = w.stripe.charges.get(p.inv._charge).amount;
@@ -638,6 +638,7 @@ async function legs(K, ck) {
       ["one-time line", c => { c.inv.lines.data.push({ parent: { type: "invoice_item_details" }, pricing: { price_details: { price: PRICE.deskYear } }, period: { end: 1 }, quantity: 1 }); }, "held:price"],
       ["price not mapped", c => { c.inv.lines.data[0].pricing.price_details.price = stray; }, "held:price"],
       ["subscription paused", c => { c.sub.status = "paused"; }, "held:subscription-status"],
+      ["mixed kinds", c => { c.sub.items = subItems([[PRICE.oneYear, 1], [PRICE.deskYear, 1]]); }, "held:mixed"],
     ];
     for (const [label, bend, want] of cases) {
       const c = checkout(w, buyer.code, [[PRICE.deskYear, 1]]);
@@ -709,14 +710,14 @@ async function legs(K, ck) {
     const c = checkout(w, buyer.code, [[PRICE.deskYear, 3]], { dropCode: true });
     await w.post(event("checkout.session.completed", c.session.id));
     const e = event("invoice.paid", c.inv.id); await w.post(e);
-    const made = await w.AT.makeAttachSql({ owner: buyer.code, org: "Bought through Stripe", personal: true, seats: 4, order: "INV-S16",
+    const made = await w.AT.makeAttachSql({ owner: buyer.code, org: "Bought through Stripe", personal: true, leadSeats: 1, seats: 3, order: "INV-S16",
       payPeriodEnd: new Date(T0 + 365 * DAY).toISOString().slice(0, 10), payProvider: "stripe", paddleSub: c.sub.id, paddleTxn: c.inv.id, paddleBuyer: buyer.code }, w.clock.now);
     w.db.raw.exec(made.sql);
     const row = w.db.raw.prepare("SELECT * FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(c.sub.id) || {};
     const ren = invoice(w, c.sub, T0 + 730 * DAY, "subscription_cycle"), re = event("invoice.paid", ren.id), rr = await w.post(re);
     const lic = w.licence(row.licence) || {};
     let refused = "taken";
-    try { w.AT.checkArgs({ owner: buyer.code, org: "X", personal: true, seats: 2, payProvider: "stripe", payPeriodEnd: "2027-11-14", paddleSub: c.sub.id, paddleTxn: "txn_" + "a".repeat(26) }); } catch { refused = "refused"; }
+    try { w.AT.checkArgs({ owner: buyer.code, org: "X", personal: true, leadSeats: 1, seats: 1, payProvider: "stripe", payPeriodEnd: "2027-11-14", paddleSub: c.sub.id, paddleTxn: "txn_" + "a".repeat(26) }); } catch { refused = "refused"; }
     ck(w.outcome(e) === "held:code" && row.person === buyer.person && rr.status === 200 && w.outcome(re) === "applied" && lic.paid_until === T0 + 730 * DAY + GRACE && refused === "refused",
       "S16a a Stripe payment held for a dropped code, attached by hand with --pay-provider stripe and the buyer's code, is a known subscription bound to that buyer, and its renewal then applies; a Paddle-shaped payment id is refused: "
       + JSON.stringify({ held: w.outcome(e), renewal: w.outcome(re), paid: lic.paid_until && (lic.paid_until - T0) / DAY, refused }));
@@ -728,7 +729,7 @@ async function legs(K, ck) {
     const state2 = w2.state();
     const ask2 = async extra => {
       try {
-        return (await w2.AT.makeAttachSql(Object.assign({ owner: b2.code, org: "Bought through Stripe", personal: true, seats: 4, order: "INV-S16b-" + extra.n,
+        return (await w2.AT.makeAttachSql(Object.assign({ owner: b2.code, org: "Bought through Stripe", personal: true, leadSeats: 1, seats: 3, order: "INV-S16b-" + extra.n,
           payProvider: "stripe", paddleSub: c2.sub.id, paddleTxn: c2.inv.id, paddleBuyer: b2.code }, extra.o), w2.clock.now)).sql;
       } catch (e) { return /--pay-period-end/.test(e.message) ? "refused" : "other: " + e.message.slice(0, 80); }
     };
@@ -745,7 +746,7 @@ async function legs(K, ck) {
       const p = w.person();
       const lic = Number(w.db.raw.prepare("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until, refunded, lead_seats, trial_ends, trial_unit, owner) "
         + "VALUES (?, 'signin:', 'Trial', 30, '2026-11-30', 0, 0, 1, ?, ?, ?)").run("signin:" + p.code, T0 + 14 * DAY, "person:" + p.person, p.person).lastInsertRowid);
-      w.db.raw.prepare("INSERT INTO seats (person, licence, provider, org, seated_at, seen_at, proved_at, code) VALUES (?, ?, 'google', 'org-s17', ?, ?, ?, ?)")
+      w.db.raw.prepare("INSERT INTO seats (kind, person, licence, provider, org, seated_at, seen_at, proved_at, code) VALUES ('lead', ?, ?, 'google', 'org-s17', ?, ?, ?, ?)")
         .run(p.person, lic, T0, T0, T0, p.code);
       return p;
     };
@@ -757,8 +758,8 @@ async function legs(K, ck) {
     const admitsOf = id => (id === undefined ? "" : w.db.raw.prepare("SELECT org FROM admits WHERE licence = ? ORDER BY org").all(id).map(x => x.org).join());
     const subRow = w.db.raw.prepare("SELECT licence FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(b.sub.id) || {};
     ck(w.outcome(a.e) === "applied" && admitsOf(first.id).indexOf("org-s17") >= 0 && w.outcome(b.e) === "applied" && mine.id !== undefined && mine.id !== first.id
-      && mine.owner === B.person && mine.seats === 11 && admitsOf(mine.id) === "person:" + B.person && subRow.licence === mine.id
-      && after.owner === A.person && after.seats === 4,
+      && mine.owner === B.person && mine.seats === 10 && admitsOf(mine.id) === "person:" + B.person && subRow.licence === mine.id
+      && after.owner === A.person && after.seats === 3,
       "S19a through Stripe, a second buyer in an organisation whose paid licence another owns buys a licence of their own, by name and no"
       + " organisation, the first as it was: " + JSON.stringify({ first: w.outcome(a.e), second: w.outcome(b.e), own: mine.id !== first.id,
         admits: admitsOf(mine.id).replace(B.person, "<b>"), firstSeats: after.seats }));
@@ -771,7 +772,7 @@ async function legs(K, ck) {
       const p = w2.person();
       const lic = Number(w2.db.raw.prepare("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until, refunded, lead_seats, trial_ends, trial_unit, owner) "
         + "VALUES (?, 'signin:', 'Trial', 30, '2026-11-30', 0, 0, 1, ?, ?, ?)").run("signin:" + p.code, T0 + 14 * DAY, "person:" + p.person, p.person).lastInsertRowid);
-      w2.db.raw.prepare("INSERT INTO seats (person, licence, provider, org, seated_at, seen_at, proved_at, code) VALUES (?, ?, 'google', 'org-s19c', ?, ?, ?, ?)")
+      w2.db.raw.prepare("INSERT INTO seats (kind, person, licence, provider, org, seated_at, seen_at, proved_at, code) VALUES ('lead', ?, ?, 'google', 'org-s19c', ?, ?, ?, ?)")
         .run(p.person, lic, T0, T0, T0, p.code);
       return p;
     };
@@ -787,7 +788,7 @@ async function legs(K, ck) {
     const b2b = await buy(w2, [[PRICE.deskMonth, 2]], { buyer: B2, ends: T0 + 30 * DAY });
     const afterB2 = w2.licence(l2.id) || {};
     ck(w2.outcome(ref2) === "applied" && w2.outcome(b2b.e) === "applied" && w2.paidOf(B2.person).length === 1
-      && afterB2.seats === 6 && afterB2.paid_until === T0 + 365 * DAY + GRACE,
+      && afterB2.lead_seats === 1 && afterB2.seats === 5 && afterB2.paid_until === T0 + 365 * DAY + GRACE,
       "S19c through Stripe, after the organisation's first licence is refunded, the second buyer's later purchase, their first subscription cancelled, raises their own team licence (1 lead, 3 -> 5 desks, +379d) instead of making a new one: "
       + JSON.stringify({ refund: w2.outcome(ref2), outcome: w2.outcome(b2b.e), licences: w2.paidOf(B2.person).length, seats: afterB2.seats, paid: afterB2.paid_until && (afterB2.paid_until - T0) / DAY }));
   });
@@ -801,7 +802,7 @@ async function legs(K, ck) {
     const lic = Number(w.db.raw.prepare("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until, seat_source, entra_at) "
       + "VALUES ('attach:s20', 'signin:', 'Acme Tools', 5, '2027-11-30', ?, 'entra', ?)").run(T0 + 365 * DAY, T0 - DAY).lastInsertRowid);
     w.db.raw.prepare("INSERT INTO admits (licence, provider, org) VALUES (?, 'google', ?)").run(lic, org);
-    w.db.raw.prepare("INSERT INTO seats (person, licence, provider, org, seated_at, seen_at, proved_at) VALUES (?, ?, 'google', ?, ?, ?, ?)")
+    w.db.raw.prepare("INSERT INTO seats (kind, person, licence, provider, org, seated_at, seen_at, proved_at) VALUES ('desk', ?, ?, 'google', ?, ?, ?, ?)")
       .run(buyer.person, lic, org, T0, T0, T0);
     const held = await buy(w, [[PRICE.leadYear, 1], [PRICE.deskYear, 2]], { buyer });
     const other = await buy(w, [[PRICE.oneYear, 1]]);
@@ -848,9 +849,9 @@ async function legs(K, ck) {
     c.sub.items = subItems([[PRICE.leadYear, 1], [PRICE.deskYear, 100]]);
     const e = event("invoice.paid", c.inv.id); await w.post(e);
     const lic = w.paidOf(buyer.person)[0] || {};
-    const row = w.db.raw.prepare("SELECT seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(c.sub.id) || {};
-    ck(w.outcome(e) === "applied" && lic.seats === 2 && row.seats === 2,
-      "S22a a first invoice paid for 2 seats, the subscription raised to 101 before its event is handled: 2 seats, the 99 unpaid: "
+    const row = w.db.raw.prepare("SELECT seats, lead_seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(c.sub.id) || {};
+    ck(w.outcome(e) === "applied" && lic.seats === 1 && lic.lead_seats === 1 && row.seats === 1,
+      "S22a a first invoice paid for 1 desk, the subscription raised to 100 before its event is handled: 1 desk, the 99 unpaid: "
       + JSON.stringify({ outcome: w.outcome(e), seats: lic.seats, row: row.seats }));
     const p = await buy(w, [[PRICE.leadYear, 1], [PRICE.deskYear, 5]]);
     const id = (w.paidOf(p.buyer.person)[0] || {}).id;
@@ -861,8 +862,8 @@ async function legs(K, ck) {
     rise.lines.data[1].amount = 65000;
     p.sub.items = subItems([[PRICE.leadYear, 1], [PRICE.deskYear, 100]]);
     const re = event("invoice.paid", rise.id); await w.post(re);
-    ck(w.outcome(re) === "applied" && (w.licence(id) || {}).seats === 9,
-      "S22b a rise invoice billing 9 (1 and 8, its credit for the old 5 left out), the subscription at 101 when its event is handled: 9 seats: " + (w.licence(id) || {}).seats);
+    ck(w.outcome(re) === "applied" && (w.licence(id) || {}).seats === 8,
+      "S22b a rise invoice billing 8 (its credit for the old 5 left out), the subscription at 100 when its event is handled: 8 desks: " + (w.licence(id) || {}).seats);
   });
 
   /* A CANCEL OF A SOLE SUBSCRIPTION (review 6, the design's section 3: paid_until "unchanged: lapses at its own date"):
@@ -874,12 +875,12 @@ async function legs(K, ck) {
     p.sub.status = "canceled";
     const ce = event("customer.subscription.deleted", p.sub.id), cr = await w.post(ce);
     const kept = w.licence(id) || {};
-    ck(cr.status === 200 && w.outcome(ce) === "applied" && kept.seats === 5 && kept.paid_until === was.paid_until && kept.refunded === 0,
+    ck(cr.status === 200 && w.outcome(ce) === "applied" && kept.seats === 4 && kept.lead_seats === 1 && kept.paid_until === was.paid_until && kept.refunded === 0,
       "S23a a sole subscription canceled keeps its 4 desks and its lead to its own paid date: " + JSON.stringify({ seats: kept.seats, lead: kept.lead_seats, same: kept.paid_until === was.paid_until }));
     w.clock.now = was.paid_until + DAY;
     const again = await buy(w, [[PRICE.leadYear, 1], [PRICE.deskYear, 2]], { buyer: p.buyer, ends: w.clock.now + 365 * DAY });
     const back = w.licence(id) || {};
-    ck(w.outcome(again.e) === "applied" && w.paidOf(p.buyer.person).length === 1 && back.seats === 3 && back.paid_until === w.clock.now + 365 * DAY + GRACE,
+    ck(w.outcome(again.e) === "applied" && w.paidOf(p.buyer.person).length === 1 && back.seats === 2 && back.lead_seats === 1 && back.paid_until === w.clock.now + 365 * DAY + GRACE,
       "S23b bought again after it lapsed, the licence is raised in place to the new 2 desks, nothing carried from the lapsed subscription: "
       + JSON.stringify({ seats: back.seats, lead: back.lead_seats }));
     const w2 = world(K);
@@ -906,50 +907,63 @@ async function legs(K, ck) {
       await renewOwnerS(w3, tag + "-lead1", "acme.example", owner.lead);
       const ckMid = await quietCheckS(w3, owner.lead);
       const listMid = await callSignedS(w3, "seat/list", owner.lead, {}, RQ.seatListBytes);
+      const l2 = await signinS(w3, tag + "-l2", "acme.example"), l3 = await signinS(w3, tag + "-l3", "acme.example");
+      const nameL2 = await callSignedS(w3, "lead/name", owner.lead, { code: l2.me }, RQ.leadNameBytes);
+      await callSignedS(w3, "lead/accept", l2.lead, {}, RQ.leadAcceptBytes); /* the named person presses Accept: their own trial of 14 days is set aside only by that press */
+      const ckL2 = await quietCheckS(w3, l2.lead);
+      const nameL3 = await callSignedS(w3, "lead/name", owner.lead, { code: l3.me }, RQ.leadNameBytes);
       const desksMid = [];
-      for (let i = 1; i <= 7; i++) desksMid.push(await deskSigninS(w3, tag + "-d" + i, "acme.example", edKey()));
-      deskTrialHad(w3, tag + "-d8");
-      const d8 = await deskSigninS(w3, tag + "-d8", "acme.example", edKey());
+      for (let i = 1; i <= 6; i++) desksMid.push(await deskSigninS(w3, tag + "-d" + i, "acme.example", edKey()));
+      deskTrialHad(w3, tag + "-d7");
+      const d7 = await deskSigninS(w3, tag + "-d7", "acme.example", edKey());
       w3.clock.now = T0 + 44 * DAY;
       const ck44 = await quietCheckS(w3, owner.lead);
       const list44 = await callSignedS(w3, "seat/list", owner.lead, {}, RQ.seatListBytes);
-      for (let i = 2; i < 7; i++) if (desksMid[i].body && desksMid[i].body.certificate)
-        await callSignedS(w3, "seat/free", owner.lead, { person: desksMid[i].body.certificate.person }, RQ.seatFreeBytes);
-      deskTrialHad(w3, tag + "-d9");
-      const d9 = await deskSigninS(w3, tag + "-d9", "acme.example", edKey());
+      const l2Drop44 = await quietCheckS(w3, l2.lead);
+      /* The named lead signed in at +(at + 1)d, pressed lead/accept at their naming, and their trial runs 14 days: where it still runs at +44d the mend of review 4 (findings 3 and 4)
+         they are handed that trial; where it has ended they are released, as before. */
+      const l2TrialRuns44 = at + 1 + 14 > 44;
+      await callSignedS(w3, "seat/free", owner.lead, { kind: "lead", person: l2.me }, RQ.seatFreeBytes);
+      const nameL3At44 = await callSignedS(w3, "lead/name", owner.lead, { code: l3.me }, RQ.leadNameBytes);
+      for (let i = 2; i < 6; i++) if (desksMid[i].body && desksMid[i].body.certificate)
+        await callSignedS(w3, "seat/free", owner.lead, { kind: "desk", person: desksMid[i].body.certificate.person }, RQ.seatFreeBytes);
+      deskTrialHad(w3, tag + "-d8");
+      const d8 = await deskSigninS(w3, tag + "-d8", "acme.example", edKey());
       w3.clock.now = T0 + (at + 365) * DAY;
       w3.env.DELEGATION = JSON.stringify(delegation({ from: w3.clock.now - 10 * DAY, until: w3.clock.now + 300 * DAY }));
       const ren = invoice(w3, y.sub, T0 + (at + 730) * DAY, "subscription_cycle");
       await w3.post(event("invoice.paid", ren.id));
       await renewOwnerS(w3, tag + "-lead1", "acme.example", owner.lead);
       const afterRen = w3.licence(mid) || {};
-      const oldSub = w3.db.raw.prepare("SELECT seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(m.sub.id) || {};
+      const oldSub = w3.db.raw.prepare("SELECT lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(m.sub.id) || {};
       const ckRen = await quietCheckS(w3, owner.lead);
       const listRen = await callSignedS(w3, "seat/list", owner.lead, {}, RQ.seatListBytes);
       const ch3 = w3.stripe.charges.get(ren._charge); ch3.refunded = true; ch3.amount_refunded = ch3.amount;
       const rf = event("charge.refunded", ch3.id); await w3.post(rf);
       const afterRef = w3.licence(mid) || {};
       const wantRenEnd = T0 + (at + 730) * DAY + GRACE;
-      /* Moved: old "2 leads and 6 desks to +44d, a lead named past the lead count refused"; new "one count of 8 to +44d, then 3, the
-         owner's seat among them; a leader takes no count of their own". */
-      const midOk = !!ckMid.body && await licenceHolds(ckMid.body.licence) && ckMid.body.licence.seats === 8
-        && listMid.status === 200 && listMid.body.counts.of === 8
+      const midOk = !!ckMid.body && await licenceHolds(ckMid.body.licence) && ckMid.body.licence.seats === 6
+        && listMid.status === 200 && listMid.body.counts.lead.of === 2 && listMid.body.counts.desk.of === 6
+        && nameL2.status === 200 && ckL2.body && ckL2.body.ref === ckMid.body.ref && ckL2.body.licence && ckL2.body.licence.seats === 6
+        && nameL3.status === 409 && nameL3.body.reason === "full"
         && desksMid.every(d => d.status === 200 && d.body && d.body.certificate)
+        && d7.status === 200 && d7.body && !d7.body.certificate && d7.body.reason === "waiting";
+      const at44Ok = !!ck44.body && await licenceHolds(ck44.body.licence) && ck44.body.licence.seats === 2
+        && list44.status === 200 && list44.body.counts.lead.of === 1 && list44.body.counts.desk.of === 2
+        && l2Drop44.status === 200 && l2Drop44.body && (l2TrialRuns44 ? (l2Drop44.body.released !== true && !!l2Drop44.body.licence && l2Drop44.body.licence.kind === "etiuda-studio-trial-license" && !!l2Drop44.body.grant) : (l2Drop44.body.licence === null && l2Drop44.body.released === true))
+        && nameL3At44.status === 409 && nameL3At44.body.reason === "full"
         && d8.status === 200 && d8.body && !d8.body.certificate && d8.body.reason === "waiting";
-      const at44Ok = !!ck44.body && await licenceHolds(ck44.body.licence) && ck44.body.licence.seats === 3
-        && list44.status === 200 && list44.body.counts.of === 3
-        && d9.status === 200 && d9.body && !d9.body.certificate && d9.body.reason === "waiting";
-      const renOk = afterRen.seats === 3 && afterRen.paid_until === wantRenEnd
-        && oldSub.seats === 0
-        && !!ckRen.body && ckRen.body.licence && ckRen.body.licence.seats === 3
-        && listRen.status === 200 && listRen.body.counts.of === 3;
+      const renOk = afterRen.lead_seats === 1 && afterRen.seats === 2 && afterRen.paid_until === wantRenEnd
+        && oldSub.lead_seats === 0 && oldSub.seats === 0
+        && !!ckRen.body && ckRen.body.licence && ckRen.body.licence.seats === 2
+        && listRen.status === 200 && listRen.body.counts.lead.of === 1 && listRen.body.counts.desk.of === 2;
       ck(w3.outcome(y.e) === "applied" && w3.paidOf(m.buyer.person).length === 1
         && midOk && at44Ok && renOk
         && w3.outcome(rf) === "applied" && afterRef.refunded === 1,
-        tag + " 5 seats monthly (paid_until +44d), cancelled, 3 seats yearly bought at +" + at + "d: 8 in force to +44d, 3 at +44d with no payment in between, 3 after renewal, and the renewal's refund ends the licence: "
-        + JSON.stringify({ mid: [ckMid.body && ckMid.body.licence && ckMid.body.licence.seats, listMid.body && listMid.body.counts, d8.body && d8.body.reason],
-          at44: [ck44.body && ck44.body.licence && ck44.body.licence.seats, list44.body && list44.body.counts, d9.body && d9.body.reason],
-          ren: [afterRen.seats, (afterRen.paid_until - T0) / DAY, oldSub], refund: [w3.outcome(rf), afterRef.refunded] }));
+        tag + " 1 lead and 4 desks monthly (paid_until +44d), cancelled, 1 lead and 2 desks yearly bought at +" + at + "d: sum (2 leads, 6 desks) to +44d, 1 and 2 at +44d with no payment in between (the named lead is handed their own trial where it still runs, released where it has ended), 1 and 2 after renewal (paid_until +" + (at + 730 + 14) + "d), and full refund ends the licence: "
+        + JSON.stringify({ mid: [ckMid.body && ckMid.body.licence && ckMid.body.licence.seats, listMid.body && listMid.body.counts, nameL3.status, d7.body && d7.body.reason],
+          at44: [ck44.body && ck44.body.licence && ck44.body.licence.seats, list44.body && list44.body.counts, l2Drop44.body && (l2Drop44.body.released === true ? "released" : l2Drop44.body.licence && l2Drop44.body.licence.kind), nameL3At44.status, d8.body && d8.body.reason],
+          ren: [afterRen.lead_seats, afterRen.seats, (afterRen.paid_until - T0) / DAY, oldSub], refund: [w3.outcome(rf), afterRef.refunded] }));
     }
     const w4 = world(K);
     const m4 = await buy(w4, [[PRICE.leadMonth, 1], [PRICE.deskMonth, 4]], { ends: T0 + 30 * DAY });
@@ -960,7 +974,7 @@ async function legs(K, ck) {
     w4.clock.now = T0 + 50 * DAY;
     await buy(w4, [[PRICE.leadYear, 1], [PRICE.deskYear, 2]], { buyer: m4.buyer, ends: T0 + 415 * DAY });
     const after4 = w4.licence(mid4) || {};
-    const m4Sub = w4.db.raw.prepare("SELECT seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(m4.sub.id) || {};
+    const m4Sub = w4.db.raw.prepare("SELECT lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(m4.sub.id) || {};
     const w5 = world(K);
     const m5 = await buy(w5, [[PRICE.leadMonth, 1], [PRICE.deskMonth, 4]], { ends: T0 + 30 * DAY });
     const mid5 = (w5.paidOf(m5.buyer.person)[0] || {}).id;
@@ -973,7 +987,7 @@ async function legs(K, ck) {
     const ch5 = w5.stripe.charges.get(y5.inv._charge); ch5.refunded = true; ch5.amount_refunded = ch5.amount;
     const rf5 = event("charge.refunded", ch5.id); await w5.post(rf5);
     const after5 = w5.licence(mid5) || {};
-    const m5Sub = w5.db.raw.prepare("SELECT seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(m5.sub.id) || {};
+    const m5Sub = w5.db.raw.prepare("SELECT lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(m5.sub.id) || {};
     /* The same, the later subscription cancelled at +50d: the licence's own counts are settled there, where a refund ends the licence instead. */
     const w5c = world(K);
     const m5c = await buy(w5c, [[PRICE.leadMonth, 1], [PRICE.deskMonth, 4]], { ends: T0 + 30 * DAY });
@@ -987,11 +1001,11 @@ async function legs(K, ck) {
     y5c.sub.status = "canceled";
     await w5c.post(event("customer.subscription.deleted", y5c.sub.id));
     const after5c = w5c.licence(mid5c) || {};
-    const m5cSub = w5c.db.raw.prepare("SELECT seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(m5c.sub.id) || {};
-    const y5cSub = w5c.db.raw.prepare("SELECT seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(y5c.sub.id) || {};
-    ck(after4.seats === 3 && m4Sub.seats === 0
-      && w5.outcome(rf5) === "applied" && after5.refunded === 1 && m5Sub.seats === 0
-      && after5c.seats === 3 && m5cSub.seats === 0 && y5cSub.seats === 3,
+    const m5cSub = w5c.db.raw.prepare("SELECT lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(m5c.sub.id) || {};
+    const y5cSub = w5c.db.raw.prepare("SELECT lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(y5c.sub.id) || {};
+    ck(after4.lead_seats === 1 && after4.seats === 2 && m4Sub.lead_seats === 0 && m4Sub.seats === 0
+      && w5.outcome(rf5) === "applied" && after5.refunded === 1 && m5Sub.lead_seats === 0 && m5Sub.seats === 0
+      && after5c.lead_seats === 1 && after5c.seats === 2 && m5cSub.lead_seats === 0 && m5cSub.seats === 0 && y5cSub.lead_seats === 1 && y5cSub.seats === 2,
       "S23f settling passed cancelled rows at a later purchase (+50d), refund (+50d) or cancel (+50d): "
       + JSON.stringify({ buy: [after4.lead_seats, after4.seats, m4Sub], refund: [w5.outcome(rf5), after5.refunded, m5Sub], cancel: [after5c.lead_seats, after5c.seats, m5cSub, y5cSub] }));
     const w6 = world(K, { env: { PROVIDERS: JSON.stringify([{ id: "google", clientId: GOOGLE_CLIENT }]) } });
@@ -1007,43 +1021,54 @@ async function legs(K, ck) {
     await renewOwnerS(w6, "S23g-lead1", "acme.example", owner6.lead);
     const ckMid6 = await quietCheckS(w6, owner6.lead);
     const listMid6 = await callSignedS(w6, "seat/list", owner6.lead, {}, RQ.seatListBytes);
+    const l2_6 = await signinS(w6, "S23g-l2", "acme.example"), l3_6 = await signinS(w6, "S23g-l3", "acme.example");
+    const nameL2_6 = await callSignedS(w6, "lead/name", owner6.lead, { code: l2_6.me }, RQ.leadNameBytes);
+    await callSignedS(w6, "lead/accept", l2_6.lead, {}, RQ.leadAcceptBytes); /* the named person presses Accept: their own trial of 14 days is set aside only by that press */
+    const ckL2_6 = await quietCheckS(w6, l2_6.lead);
+    const nameL3_6 = await callSignedS(w6, "lead/name", owner6.lead, { code: l3_6.me }, RQ.leadNameBytes);
     const desksMid6 = [];
-    for (let i = 1; i <= 7; i++) desksMid6.push(await deskSigninS(w6, "S23g-d" + i, "acme.example", edKey()));
-    deskTrialHad(w6, "S23g-d8");
-    const d8_6 = await deskSigninS(w6, "S23g-d8", "acme.example", edKey());
+    for (let i = 1; i <= 6; i++) desksMid6.push(await deskSigninS(w6, "S23g-d" + i, "acme.example", edKey()));
+    deskTrialHad(w6, "S23g-d7");
+    const d7_6 = await deskSigninS(w6, "S23g-d7", "acme.example", edKey());
     w6.clock.now = T0 + 44 * DAY;
     const ck44_6 = await quietCheckS(w6, owner6.lead);
     const list44_6 = await callSignedS(w6, "seat/list", owner6.lead, {}, RQ.seatListBytes);
-    for (let i = 2; i < 7; i++) if (desksMid6[i].body && desksMid6[i].body.certificate)
-      await callSignedS(w6, "seat/free", owner6.lead, { person: desksMid6[i].body.certificate.person }, RQ.seatFreeBytes);
-    deskTrialHad(w6, "S23g-d9");
-    const d9_6 = await deskSigninS(w6, "S23g-d9", "acme.example", edKey());
+    const l2Drop44_6 = await quietCheckS(w6, l2_6.lead);
+    await callSignedS(w6, "seat/free", owner6.lead, { kind: "lead", person: l2_6.me }, RQ.seatFreeBytes);
+    const nameL3At44_6 = await callSignedS(w6, "lead/name", owner6.lead, { code: l3_6.me }, RQ.leadNameBytes);
+    for (let i = 2; i < 6; i++) if (desksMid6[i].body && desksMid6[i].body.certificate)
+      await callSignedS(w6, "seat/free", owner6.lead, { kind: "desk", person: desksMid6[i].body.certificate.person }, RQ.seatFreeBytes);
+    deskTrialHad(w6, "S23g-d8");
+    const d8_6 = await deskSigninS(w6, "S23g-d8", "acme.example", edKey());
     w6.clock.now = T0 + 365 * DAY;
     w6.env.DELEGATION = JSON.stringify(delegation({ from: w6.clock.now - 10 * DAY, until: w6.clock.now + 300 * DAY }));
     const ren6 = invoice(w6, y6.sub, T0 + 730 * DAY, "subscription_cycle");
     await w6.post(event("invoice.paid", ren6.id));
     await renewOwnerS(w6, "S23g-lead1", "acme.example", owner6.lead);
     const afterRen6 = w6.licence(mid6) || {};
-    const m6Sub = w6.db.raw.prepare("SELECT seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(m6.sub.id) || {};
+    const m6Sub = w6.db.raw.prepare("SELECT lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(m6.sub.id) || {};
     const ckRen6 = await quietCheckS(w6, owner6.lead);
     const listRen6 = await callSignedS(w6, "seat/list", owner6.lead, {}, RQ.seatListBytes);
-    /* Moved as S23d: one count, the owner's seat among it. */
-    const mid6Ok = !!ckMid6.body && await licenceHolds(ckMid6.body.licence) && ckMid6.body.licence.seats === 8
-      && listMid6.status === 200 && listMid6.body.counts.of === 8
+    const mid6Ok = !!ckMid6.body && await licenceHolds(ckMid6.body.licence) && ckMid6.body.licence.seats === 6
+      && listMid6.status === 200 && listMid6.body.counts.lead.of === 2 && listMid6.body.counts.desk.of === 6
+      && nameL2_6.status === 200 && ckL2_6.body && ckL2_6.body.ref === ckMid6.body.ref && ckL2_6.body.licence && ckL2_6.body.licence.seats === 6
+      && nameL3_6.status === 409 && nameL3_6.body.reason === "full"
       && desksMid6.every(d => d.status === 200 && d.body && d.body.certificate)
+      && d7_6.status === 200 && d7_6.body && !d7_6.body.certificate && d7_6.body.reason === "waiting";
+    const at44_6Ok = !!ck44_6.body && await licenceHolds(ck44_6.body.licence) && ck44_6.body.licence.seats === 2
+      && list44_6.status === 200 && list44_6.body.counts.lead.of === 1 && list44_6.body.counts.desk.of === 2
+      && l2Drop44_6.status === 200 && l2Drop44_6.body && l2Drop44_6.body.licence === null && l2Drop44_6.body.released === true
+      && nameL3At44_6.status === 409 && nameL3At44_6.body.reason === "full"
       && d8_6.status === 200 && d8_6.body && !d8_6.body.certificate && d8_6.body.reason === "waiting";
-    const at44_6Ok = !!ck44_6.body && await licenceHolds(ck44_6.body.licence) && ck44_6.body.licence.seats === 3
-      && list44_6.status === 200 && list44_6.body.counts.of === 3
-      && d9_6.status === 200 && d9_6.body && !d9_6.body.certificate && d9_6.body.reason === "waiting";
-    const ren6Ok = afterRen6.seats === 3 && afterRen6.paid_until === T0 + 744 * DAY
-      && m6Sub.seats === 0
-      && !!ckRen6.body && ckRen6.body.licence && ckRen6.body.licence.seats === 3
-      && listRen6.status === 200 && listRen6.body.counts.of === 3;
+    const ren6Ok = afterRen6.lead_seats === 1 && afterRen6.seats === 2 && afterRen6.paid_until === T0 + 744 * DAY
+      && m6Sub.lead_seats === 0 && m6Sub.seats === 0
+      && !!ckRen6.body && ckRen6.body.licence && ckRen6.body.licence.seats === 2
+      && listRen6.status === 200 && listRen6.body.counts.lead.of === 1 && listRen6.body.counts.desk.of === 2;
     ck(w6.paidOf(m6.buyer.person).length === 1 && mid6Ok && at44_6Ok && ren6Ok,
-      "S23g two subscriptions (5 seats monthly +44d, then 3 yearly +379d bought after the first was cancelled): 8 in force to +44d, 3 at +44d with no payment in between, and 3 after renewal (+744d): "
-      + JSON.stringify({ mid: [ckMid6.body && ckMid6.body.licence && ckMid6.body.licence.seats, listMid6.body && listMid6.body.counts, d8_6.body && d8_6.body.reason],
-        at44: [ck44_6.body && ck44_6.body.licence && ck44_6.body.licence.seats, list44_6.body && list44_6.body.counts, d9_6.body && d9_6.body.reason],
-        ren: [afterRen6.seats, (afterRen6.paid_until - T0) / DAY, m6Sub] }));
+      "S23g two subscriptions (1+4 monthly +44d, then 1+2 yearly +379d bought after the first was cancelled): sum (2 leads, 6 desks) to +44d, 1 and 2 at +44d with no payment in between, and 1 and 2 after renewal (+744d): "
+      + JSON.stringify({ mid: [ckMid6.body && ckMid6.body.licence && ckMid6.body.licence.seats, listMid6.body && listMid6.body.counts, nameL3_6.status, d7_6.body && d7_6.body.reason],
+        at44: [ck44_6.body && ck44_6.body.licence && ck44_6.body.licence.seats, list44_6.body && list44_6.body.counts, l2Drop44_6.body && l2Drop44_6.body.released, nameL3At44_6.status, d8_6.body && d8_6.body.reason],
+        ren: [afterRen6.lead_seats, afterRen6.seats, (afterRen6.paid_until - T0) / DAY, m6Sub] }));
     const w7 = world(K);
     const m7 = await buy(w7, [[PRICE.leadMonth, 1], [PRICE.deskMonth, 4]], { ends: T0 + 30 * DAY });
     const mid7 = (w7.paidOf(m7.buyer.person)[0] || {}).id;
@@ -1055,9 +1080,9 @@ async function legs(K, ck) {
     const ch7 = w7.stripe.charges.get(m7.inv._charge); ch7.refunded = true; ch7.amount_refunded = ch7.amount;
     const rf7 = event("charge.refunded", ch7.id); await w7.post(rf7);
     const after7 = w7.licence(mid7) || {};
-    const m7Sub = w7.db.raw.prepare("SELECT status, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(m7.sub.id) || {};
-    ck(w7.outcome(rf7) === "refund-one-source" && after7.refunded === 0 && after7.seats === 3 && after7.paid_until === T0 + 379 * DAY
-      && m7Sub.status === "refunded" && m7Sub.seats === 0,
+    const m7Sub = w7.db.raw.prepare("SELECT status, lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(m7.sub.id) || {};
+    ck(w7.outcome(rf7) === "refund-one-source" && after7.refunded === 0 && after7.lead_seats === 1 && after7.seats === 2 && after7.paid_until === T0 + 379 * DAY
+      && m7Sub.status === "refunded" && m7Sub.lead_seats === 0 && m7Sub.seats === 0,
       "S23h refunding the cancelled subscription before +44d takes its 1 lead and 4 desks at once, leaving the other's 1 lead and 2 desks to +379d: "
       + JSON.stringify({ outcome: w7.outcome(rf7), lead: after7.lead_seats, seats: after7.seats, paidDay: (after7.paid_until - T0) / DAY, m7Sub }));
     const w8 = world(K, { env: { PROVIDERS: JSON.stringify([{ id: "google", clientId: GOOGLE_CLIENT }]) } });
@@ -1073,8 +1098,8 @@ async function legs(K, ck) {
     const after8 = w8.licence(mid8) || {};
     const list8 = await callSignedS(w8, "seat/list", owner8.lead, {}, RQ.seatListBytes);
     const ck8 = await quietCheckS(w8, owner8.lead);
-    ck(w8.outcome(rf8) === "refund-one-source" && after8.refunded === 0 && after8.seats === 5 && after8.paid_until === T0 + 44 * DAY
-      && list8.status === 200 && list8.body.counts.of === 5 && !!ck8.body && ck8.body.licence && ck8.body.licence.kind === "etiuda-studio-license" && ck8.body.licence.seats === 5,
+    ck(w8.outcome(rf8) === "refund-one-source" && after8.refunded === 0 && after8.lead_seats === 1 && after8.seats === 4 && after8.paid_until === T0 + 44 * DAY
+      && list8.status === 200 && list8.body.counts.lead.of === 1 && list8.body.counts.desk.of === 4 && !!ck8.body && ck8.body.licence && ck8.body.licence.kind === "etiuda-studio-license" && ck8.body.licence.seats === 4,
       "S23i refunding the other live subscription while the cancelled one's paid time runs is a refund of one source, the licence live on the cancelled one's 1 lead and 4 desks to its paid_until (+44d): "
       + JSON.stringify({ outcome: w8.outcome(rf8), refunded: after8.refunded, lead: after8.lead_seats, seats: after8.seats, paid_until: after8.paid_until, paidDay: (after8.paid_until - T0) / DAY, counts: list8.body && list8.body.counts }));
     const w9 = world(K, { env: { PROVIDERS: JSON.stringify([{ id: "google", clientId: GOOGLE_CLIENT }]) } });
@@ -1096,11 +1121,11 @@ async function legs(K, ck) {
     w9.clock.now = T0 + 44 * DAY;
     const listAtDate9 = await callSignedS(w9, "seat/list", owner9.lead, {}, RQ.seatListBytes);
     const ckAtDate9 = await quietCheckS(w9, owner9.lead);
-    ck(afterRef9.seats === 3
-      && listAfterRef9.status === 200 && listAfterRef9.body.counts.of === 3
-      && listBeforeDate9.status === 200 && listBeforeDate9.body.counts.of === 3
-      && listAtDate9.status === 200 && listAtDate9.body.counts.of === 3
-      && !!ckAtDate9.body && ckAtDate9.body.licence && ckAtDate9.body.licence.seats === 3,
+    ck(afterRef9.lead_seats === 1 && afterRef9.seats === 2
+      && listAfterRef9.status === 200 && listAfterRef9.body.counts.lead.of === 1 && listAfterRef9.body.counts.desk.of === 2
+      && listBeforeDate9.status === 200 && listBeforeDate9.body.counts.lead.of === 1 && listBeforeDate9.body.counts.desk.of === 2
+      && listAtDate9.status === 200 && listAtDate9.body.counts.lead.of === 1 && listAtDate9.body.counts.desk.of === 2
+      && !!ckAtDate9.body && ckAtDate9.body.licence && ckAtDate9.body.licence.seats === 2,
       "S23j a cancelled subscription refunded before its own paid date loses its seats at once, and at that date nothing more comes off: "
       + JSON.stringify({ afterRefund: [afterRef9.lead_seats, afterRef9.seats, listAfterRef9.body && listAfterRef9.body.counts],
         justBefore: listBeforeDate9.body && listBeforeDate9.body.counts,
@@ -1116,14 +1141,14 @@ async function legs(K, ck) {
     y10.sub.items = subItems([[PRICE.leadYear, 1], [PRICE.deskYear, 3]]);
     await w10.post(event("invoice.paid", invoice(w10, y10.sub, T0 + 365 * DAY, "subscription_update").id));
     const settled10 = w10.licence(mid10) || {};
-    const m10Settled = w10.db.raw.prepare("SELECT seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(m10.sub.id) || {};
+    const m10Settled = w10.db.raw.prepare("SELECT lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(m10.sub.id) || {};
     w10.clock.now = T0 + 51 * DAY;
     const ch10 = w10.stripe.charges.get(m10.inv._charge); ch10.refunded = true; ch10.amount_refunded = ch10.amount;
     const rf10 = event("charge.refunded", ch10.id); await w10.post(rf10);
     const after10 = w10.licence(mid10) || {};
-    const m10After = w10.db.raw.prepare("SELECT status, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(m10.sub.id) || {};
-    ck(settled10.seats === 4 && m10Settled.seats === 0
-      && w10.outcome(rf10) === "refund-one-source" && after10.seats === 4 && m10After.status === "refunded",
+    const m10After = w10.db.raw.prepare("SELECT status, lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(m10.sub.id) || {};
+    ck(settled10.lead_seats === 1 && settled10.seats === 3 && m10Settled.lead_seats === 0 && m10Settled.seats === 0
+      && w10.outcome(rf10) === "refund-one-source" && after10.lead_seats === 1 && after10.seats === 3 && m10After.status === "refunded",
       "S23k a cancelled subscription whose date has passed and been settled, then refunded late, changes no count: "
       + JSON.stringify({ settled: [settled10.lead_seats, settled10.seats, m10Settled], after: [w10.outcome(rf10), after10.lead_seats, after10.seats, m10After] }));
     const w11 = world(K, { env: { PROVIDERS: JSON.stringify([{ id: "google", clientId: GOOGLE_CLIENT }]) } });
@@ -1149,23 +1174,23 @@ async function legs(K, ck) {
     w11.clock.now = T0 + 380 * DAY;
     const listLapsed11 = await callSignedS(w11, "seat/list", owner11.lead, {}, RQ.seatListBytes);
     /* In force as the service counts it (pay.mjs inForceCol, its base): stored less passed cancelled subscriptions, never below one. */
-    const inForceLapsed11 = w11.db.raw.prepare("SELECT "
-      + "MAX(1, l.seats - COALESCE((SELECT SUM(seats) FROM pay_subs WHERE licence = l.id AND status = 'canceled' AND paid_until <= ?), 0)) AS desk FROM licences l WHERE l.id = ?").get(w11.clock.now, mid11) || {};
+    const inForceLapsed11 = w11.db.raw.prepare("SELECT MAX(1, l.lead_seats - COALESCE((SELECT SUM(lead_seats) FROM pay_subs WHERE licence = l.id AND status = 'canceled' AND paid_until <= ?), 0)) AS lead, "
+      + "MAX(1, l.seats - COALESCE((SELECT SUM(seats) FROM pay_subs WHERE licence = l.id AND status = 'canceled' AND paid_until <= ?), 0)) AS desk FROM licences l WHERE l.id = ?").get(w11.clock.now, w11.clock.now, mid11) || {};
     const ckLapsed11 = await quietCheckS(w11, owner11.lead);
     const lapsedLic11 = w11.licence(mid11) || {};
     await buy(w11, [[PRICE.leadYear, 1], [PRICE.deskYear, 3]], { buyer: owner11, ends: w11.clock.now + 365 * DAY });
     const reBought11 = w11.licence(mid11) || {};
-    ck(listBefore11.status === 200 && listBefore11.body.counts.of === 8
-      && listBetween11.status === 200 && listBetween11.body.counts.of === 3
-      && !!ckBetween11.body && ckBetween11.body.licence && ckBetween11.body.licence.seats === 3
+    ck(listBefore11.status === 200 && listBefore11.body.counts.lead.of === 2 && listBefore11.body.counts.desk.of === 6
+      && listBetween11.status === 200 && listBetween11.body.counts.lead.of === 1 && listBetween11.body.counts.desk.of === 2
+      && !!ckBetween11.body && ckBetween11.body.licence && ckBetween11.body.licence.seats === 2
       /* Past its paid end the seat list, a lead's act, is (REVIEW 48)
-         refused as no lead's; until then it answered the count, 1, which is read in force here instead. */
-      && listLapsed11.status === 404 && inForceLapsed11.desk === 1
+         refused as no lead's; until then it answered the counts, 1 and 1, which are read in force here instead. */
+      && listLapsed11.status === 404 && inForceLapsed11.lead === 1 && inForceLapsed11.desk === 1
       /* Reversed by ruling (a paid licence that ends stops Studio as it
          stops the desk): past its paid end the check hands no licence, answered ended "expired"; until then it handed the licence, its seats 1. */
       && !!ckLapsed11.body && ckLapsed11.body.grant === null && ckLapsed11.body.licence === null && ckLapsed11.body.ended === "expired"
       && lapsedLic11.paid_until <= T0 + 380 * DAY
-      && reBought11.seats === 4,
+      && reBought11.lead_seats === 1 && reBought11.seats === 3,
       "S23l one cancelled, a second bought, then the second cancelled too before the first's date: each keeps its seats to its own date, and after the later date the licence has lapsed, its seat list refused, with nothing subtracted twice: "
       + JSON.stringify({ before44: listBefore11.body && listBefore11.body.counts, between: listBetween11.body && listBetween11.body.counts,
         lapsed: [listLapsed11.status, inForceLapsed11, ckLapsed11.body && ckLapsed11.body.grant, ckLapsed11.body && ckLapsed11.body.ended], reBought: [reBought11.lead_seats, reBought11.seats] }));
@@ -1183,7 +1208,7 @@ async function legs(K, ck) {
     c.sub.status = "active";
     const again = await w.post(e);
     const lic = w.paidOf(buyer.person)[0] || {};
-    ck(early.status === 500 && unchanged && again.status === 200 && w.outcome(e) === "applied" && lic.seats === 3,
+    ck(early.status === 500 && unchanged && again.status === 200 && w.outcome(e) === "applied" && lic.seats === 2,
       "S24a a first invoice paid while its subscription reads past_due answers 500 and writes nothing; Stripe's retry, once it is active, applies it: "
       + JSON.stringify({ early: early.status, again: again.status, outcome: w.outcome(e), seats: lic.seats }));
     const outs = [];
@@ -1207,7 +1232,7 @@ async function legs(K, ck) {
     const c = checkout(w, buyer.code, [[PRICE.leadMonth, 1], [PRICE.deskMonth, 2]], { dropCode: true, ends: e1 });
     await w.post(event("checkout.session.completed", c.session.id));
     const held = event("invoice.paid", c.inv.id); await w.post(held);
-    const made = await w.AT.makeAttachSql({ owner: buyer.code, org: "Bought through Stripe", personal: true, seats: 3, order: "INV-S16c",
+    const made = await w.AT.makeAttachSql({ owner: buyer.code, org: "Bought through Stripe", personal: true, leadSeats: 1, seats: 2, order: "INV-S16c",
       payPeriodEnd: new Date(e1).toISOString().slice(0, 10), payProvider: "stripe", paddleSub: c.sub.id, paddleTxn: c.inv.id, paddleBuyer: buyer.code }, w.clock.now);
     w.db.raw.exec(made.sql);
     const row = w.db.raw.prepare("SELECT * FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(c.sub.id) || {};
@@ -1217,7 +1242,7 @@ async function legs(K, ck) {
     const ended = (w.licence(row.licence) || {}).refunded;
     const ren = invoice(w, c.sub, T0 + 60 * DAY, "subscription_cycle"), re = event("invoice.paid", ren.id); await w.post(re);
     const back = w.licence(row.licence) || {};
-    ck(/^stripe:/.test(keyed) && w.outcome(fe) === "applied" && ended === 1 && w.outcome(re) === "restored" && back.refunded === 0 && back.seats === 3,
+    ck(/^stripe:/.test(keyed) && w.outcome(fe) === "applied" && ended === 1 && w.outcome(re) === "restored" && back.refunded === 0 && back.seats === 2 && back.lead_seats === 1,
       "S16c a held Stripe purchase released through the attach tool is keyed stripe: and the subscription-only rules take it: its full refund ends the licence, its next period gives it back on 1 lead and 2 desks: "
       + JSON.stringify({ held: w.outcome(held), key: keyed.slice(0, 7), refund: w.outcome(fe), refunded: ended, renewal: w.outcome(re), seats: back.seats, lead: back.lead_seats }));
   });
@@ -1234,7 +1259,7 @@ async function legs(K, ck) {
     const ren = invoice(w, p.sub, T0 + 60 * DAY, "subscription_cycle"), re = event("invoice.paid", ren.id), rr = await w.post(re);
     const back = w.licence(id) || {};
     ck(w.outcome(fe) === "applied" && ended === 1 && w.outcome(se) === "held:licence-ended" && rr.status === 200 && w.outcome(re) === "restored"
-      && back.refunded === 0 && back.refunded_at === null && back.seats === 4 && back.paid_until === T0 + 60 * DAY + GRACE,
+      && back.refunded === 0 && back.refunded_at === null && back.seats === 3 && back.lead_seats === 1 && back.paid_until === T0 + 60 * DAY + GRACE,
       "S25a a licence its subscription's refund ended: another payment for the refunded period stays held \"licence-ended\"; the renewal of the next"
       + " period gives it back with its own 3 desks, listed \"restored\": " + JSON.stringify({ same: w.outcome(se), renewal: w.outcome(re), refunded: back.refunded, seats: back.seats }));
     const w2 = world(K);
@@ -1260,13 +1285,13 @@ async function legs(K, ck) {
     const a = await setup();
     const ra = await refund(a.w, a.p.inv);
     const la = a.w.licence(a.id) || {};
-    ck(a.applied === "applied" && a.risen === 9 && ra === "refund-part" && la.refunded === 0 && la.seats === 3,
+    ck(a.applied === "applied" && a.risen === 8 && ra === "refund-part" && la.refunded === 0 && la.seats === 3,
       "S26a after a rise in the same period (5 to 8), a full refund of the period's own payment takes off the period's 5 and keeps the 3 the rise paid for, listed \"refund-part\": "
       + JSON.stringify({ rise: a.risen, refund: ra, seats: la.seats, refunded: la.refunded }));
     const b = await setup();
     const rb = await refund(b.w, b.rise);
     const lb = b.w.licence(b.id) || {};
-    ck(rb === "refund-part" && lb.refunded === 0 && lb.seats === 6,
+    ck(rb === "refund-part" && lb.refunded === 0 && lb.seats === 5,
       "S26b a full refund of the rise alone, the period's payment intact, never ends the licence and takes off the rise's 3: " + JSON.stringify({ refund: rb, refunded: lb.refunded, seats: lb.seats }));
   });
 
@@ -1320,33 +1345,33 @@ async function legs(K, ck) {
   await leg("S33", async () => {
     const w = world(K);
     const e1 = T0 + 30 * DAY;
-    const p = await buy(w, [[PRICE.deskMonth, 3]], { ends: e1 });
+    const p = await buy(w, [[PRICE.leadMonth, 1], [PRICE.deskMonth, 2]], { ends: e1 });
     const id = w.paidOf(p.buyer.person)[0].id;
-    p.sub.items = subItems([[PRICE.deskMonth, 6]]);
+    p.sub.items = subItems([[PRICE.leadMonth, 1], [PRICE.deskMonth, 5]]);
     const up = invoice(w, p.sub, e1, "subscription_update");
     const desk = up.lines.data.find(l => l.pricing.price_details.price === PRICE.deskMonth);
     up.lines.data = [
-      Object.assign({}, desk, { id: sid("il"), quantity: 4, amount: -400 }),
-      Object.assign({}, desk, { id: sid("il"), quantity: 6, amount: 600 }),
+      Object.assign({}, desk, { id: sid("il"), quantity: 3, amount: -300 }),
+      Object.assign({}, desk, { id: sid("il"), quantity: 5, amount: 500 }),
     ];
     const evUp = event("invoice.paid", up.id);
     const rUp = await w.post(evUp);
     const risen = w.licence(id);
     const late = invoice(w, p.sub, e1, "subscription_update");
     late.lines.data = [
-      Object.assign({}, desk, { id: sid("il"), quantity: 3, amount: -300 }),
-      Object.assign({}, desk, { id: sid("il"), quantity: 4, amount: 400 }),
+      Object.assign({}, desk, { id: sid("il"), quantity: 2, amount: -200 }),
+      Object.assign({}, desk, { id: sid("il"), quantity: 3, amount: 300 }),
     ];
     const evLate = event("invoice.paid", late.id);
     const rLate = await w.post(evLate);
     const after = w.licence(id);
-    const row = w.db.raw.prepare("SELECT seats, paid_until FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(p.sub.id);
-    ck(rUp.status === 200 && w.outcome(evUp) === "applied" && risen.seats === 6
+    const row = w.db.raw.prepare("SELECT lead_seats, seats, paid_until FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(p.sub.id);
+    ck(rUp.status === 200 && w.outcome(evUp) === "applied" && risen.lead_seats === 1 && risen.seats === 5
       && rLate.status === 200 && w.outcome(evLate) === "applied"
-      && after.seats === 6 && after.paid_until === e1 + GRACE
-      && row.seats === 6 && row.paid_until === e1 + GRACE,
-      "S33a an earlier rise delivered after a later one has raised the seats writes no seat and shortens no date: "
-      + JSON.stringify({ later: [w.outcome(evUp), risen.seats], early: [w.outcome(evLate), after.seats, row.seats, (after.paid_until - T0) / DAY] }));
+      && after.lead_seats === 1 && after.seats === 5 && after.paid_until === e1 + GRACE
+      && row.lead_seats === 1 && row.seats === 5 && row.paid_until === e1 + GRACE,
+      "S33a an earlier rise delivered after a later one has raised the desks writes no seat and shortens no date: "
+      + JSON.stringify({ later: [w.outcome(evUp), risen.lead_seats, risen.seats], early: [w.outcome(evLate), after.lead_seats, after.seats, row.lead_seats, row.seats, (after.paid_until - T0) / DAY] }));
   });
 
   /* Review 4, finding 6: a same-period invoice that bills fewer desks than the period already holds writes no seat. The next
@@ -1366,16 +1391,16 @@ async function legs(K, ck) {
     const evRed = event("invoice.paid", red.id);
     const rRed = await w.post(evRed);
     const kept = w.licence(id);
-    const row = w.db.raw.prepare("SELECT seats, paid_until FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(p.sub.id);
+    const row = w.db.raw.prepare("SELECT lead_seats, seats, paid_until FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(p.sub.id);
     const ren = invoice(w, p.sub, e2, "subscription_cycle");
     const evRen = event("invoice.paid", ren.id);
     const rRen = await w.post(evRen);
     const after = w.licence(id);
-    const rowRen = w.db.raw.prepare("SELECT seats, paid_until FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(p.sub.id);
-    ck(rRed.status === 200 && w.outcome(evRed) === "applied" && kept.seats === 6 && kept.paid_until === e1 + GRACE
-      && row.seats === 6 && row.paid_until === e1 + GRACE
-      && rRen.status === 200 && w.outcome(evRen) === "applied" && after.seats === 2 && after.paid_until === e2 + GRACE
-      && rowRen.seats === 2 && rowRen.paid_until === e2 + GRACE,
+    const rowRen = w.db.raw.prepare("SELECT lead_seats, seats, paid_until FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(p.sub.id);
+    ck(rRed.status === 200 && w.outcome(evRed) === "applied" && kept.lead_seats === 1 && kept.seats === 5 && kept.paid_until === e1 + GRACE
+      && row.lead_seats === 1 && row.seats === 5 && row.paid_until === e1 + GRACE
+      && rRen.status === 200 && w.outcome(evRen) === "applied" && after.lead_seats === 1 && after.seats === 1 && after.paid_until === e2 + GRACE
+      && rowRen.lead_seats === 1 && rowRen.seats === 1 && rowRen.paid_until === e2 + GRACE,
       "S34a a same-period reduction from 5 desks to 1 keeps the desks already paid, and the next period's invoice takes the lower count: "
       + JSON.stringify({ mid: [w.outcome(evRed), kept.lead_seats, kept.seats, row.lead_seats, row.seats], ren: [w.outcome(evRen), after.lead_seats, after.seats, rowRen.lead_seats, rowRen.seats] }));
   });
@@ -1396,7 +1421,7 @@ async function legs(K, ck) {
     const evRef = event("charge.refunded", ch.id);
     const rRef = await w.post(evRef);
     const afterRef = w.licence(id);
-    const rowRef = w.db.raw.prepare("SELECT status, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(s1.sub.id);
+    const rowRef = w.db.raw.prepare("SELECT status, lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(s1.sub.id);
     s1.sub.items = subItems([[PRICE.leadMonth, 1], [PRICE.deskMonth, 3]]);
     const rise = invoice(w, s1.sub, T0 + 30 * DAY, "subscription_update");
     const desk = rise.lines.data.find(l => l.pricing.price_details.price === PRICE.deskMonth);
@@ -1404,12 +1429,12 @@ async function legs(K, ck) {
     const evRise = event("invoice.paid", rise.id);
     const rRise = await w.post(evRise);
     const after = w.licence(id);
-    const row = w.db.raw.prepare("SELECT status, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(s1.sub.id);
-    ck(rRef.status === 200 && w.outcome(evRef) === "refund-one-source" && afterRef.refunded === 0 && afterRef.seats === 2
-      && rowRef.status === "refunded" && rowRef.seats === 0
+    const row = w.db.raw.prepare("SELECT status, lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(s1.sub.id);
+    ck(rRef.status === 200 && w.outcome(evRef) === "refund-one-source" && afterRef.refunded === 0 && afterRef.lead_seats === 1 && afterRef.seats === 1
+      && rowRef.status === "refunded" && rowRef.lead_seats === 0 && rowRef.seats === 0
       && rRise.status === 200 && w.outcome(evRise) === "held:refunded-subscription"
-      && after.refunded === 0 && after.seats === 2 && after.paid_until === afterRef.paid_until
-      && row.status === "refunded" && row.seats === 0,
+      && after.refunded === 0 && after.lead_seats === 1 && after.seats === 1 && after.paid_until === afterRef.paid_until
+      && row.status === "refunded" && row.lead_seats === 0 && row.seats === 0,
       "S35a a rise for a subscription already refunded, beside one still paying, restores nothing and leaves that row refunded: "
       + JSON.stringify({ ref: [w.outcome(evRef), afterRef.lead_seats, afterRef.seats, rowRef], rise: [w.outcome(evRise), after.lead_seats, after.seats, row] }));
   });
@@ -1425,7 +1450,7 @@ async function legs(K, ck) {
     const orders = w.count("orders"), paidUntil = w.licence(id).paid_until;
     const s2 = await buy(w, [[PRICE.deskYear, 3]], { buyer, ends: T0 + 400 * DAY });
     const held = w.licence(id);
-    ck(s2.b.status === 200 && s2.r.status === 200 && w.outcome(s2.e) === "held:second-subscription" && held.seats === 3 && held.paid_until === paidUntil
+    ck(s2.b.status === 200 && s2.r.status === 200 && w.outcome(s2.e) === "held:second-subscription" && held.seats === 2 && held.lead_seats === 1 && held.paid_until === paidUntil
       && w.count("pay_subs") === 1 && w.count("orders") === orders && w.paidOf(buyer.person).length === 1,
       "S32a a second subscription's first invoice for a licence with a live one is held \"second-subscription\": the seats, the date, the orders and pay_subs as they were: "
       + JSON.stringify({ outcome: w.outcome(s2.e), seats: held.seats, subs: w.count("pay_subs"), orders: w.count("orders") - orders }));
@@ -1434,7 +1459,7 @@ async function legs(K, ck) {
     const eR = event("invoice.paid", rise.id);
     const rR = await w.post(eR);
     const risen = w.licence(id);
-    ck(rR.status === 200 && w.outcome(eR) === "applied" && risen.seats === 6 && w.count("pay_subs") === 1,
+    ck(rR.status === 200 && w.outcome(eR) === "applied" && risen.seats === 5 && risen.lead_seats === 1 && w.count("pay_subs") === 1,
       "S32b control: more desks as a change of quantity on the one subscription apply, and the licence still has one subscription: "
       + JSON.stringify({ outcome: w.outcome(eR), seats: risen.seats, subs: w.count("pay_subs") }));
   });
@@ -1454,7 +1479,7 @@ async function legs(K, ck) {
       const recorded = statusOf(w, s1.sub.id), orders = w.count("orders");
       const s2 = await buy(w, [[PRICE.deskYear, 3]], { buyer, ends: T0 + 400 * DAY });
       const bought = w.licence(id);
-      ck(recorded === st && w.outcome(s2.e) === "applied" && bought.seats === 6 && w.count("pay_subs") === 2 && w.count("orders") === orders + 1,
+      ck(recorded === st && w.outcome(s2.e) === "applied" && bought.seats === 5 && bought.lead_seats === 1 && w.count("pay_subs") === 2 && w.count("orders") === orders + 1,
         tag + " a first invoice for a licence whose only other subscription is " + st + " is applied, the seats paid for added: "
         + JSON.stringify({ recorded, outcome: w.outcome(s2.e), seats: bought.seats, subs: w.count("pay_subs"), orders: w.count("orders") - orders }));
     }
@@ -1466,7 +1491,7 @@ async function legs(K, ck) {
     s1.sub.status = "past_due";
     await w.post(event("customer.subscription.updated", s1.sub.id));
     const s2 = await buy(w, [[PRICE.deskYear, 3]], { buyer, ends: T0 + 400 * DAY });
-    const live = w.licence(id), rowOld = () => w.db.raw.prepare("SELECT seats, paid_until, status FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(s1.sub.id) || {};
+    const live = w.licence(id), rowOld = () => w.db.raw.prepare("SELECT lead_seats, seats, paid_until, status FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(s1.sub.id) || {};
     const rowBefore = rowOld(), orders = w.count("orders");
     s1.sub.status = "active";
     const back = invoice(w, s1.sub, T0 + 730 * DAY, "subscription_cycle");
@@ -1522,7 +1547,7 @@ async function legs(K, ck) {
     await w.post(eR);
     const risen = w.licence(id), own = w.paidOf(buyer.person);
     const subsOn = w.db.raw.prepare("SELECT COUNT(*) AS n FROM pay_subs WHERE licence = ?").get(id).n;
-    ck(w.outcome(eR) === "applied" && own.length === 1 && own[0].id === id && risen.seats === 7 && risen.paid_until === lic0.paid_until && subsOn === 1 && w.count("seats") === seatRows,
+    ck(w.outcome(eR) === "applied" && own.length === 1 && own[0].id === id && risen.seats === 6 && risen.lead_seats === 1 && risen.paid_until === lic0.paid_until && subsOn === 1 && w.count("seats") === seatRows,
       "BY5 a paid change of quantity on the one subscription (what the portal raises when it invoices prorations at once; here an invoice made by hand, not the portal), lands on the same licence as a renewal's seats do, its date as it was, and seats nobody: "
       + JSON.stringify({ outcome: w.outcome(eR), licences: own.map(l => l.id), seats: [lic0.seats, risen.seats], subsOn, seatRows: [seatRows, w.count("seats")] }));
     const ch = w.stripe.charges.get(again.inv._charge);
@@ -1539,21 +1564,30 @@ async function legs(K, ck) {
     await w.db.batch(list.map(s => w.db.prepare(s.sql).bind(...s.values)));
     ck(before === 1 && named() === 0, "BY7 the held payment named its buyer, and erasing them leaves no payment event naming them: " + JSON.stringify([before, named()]));
 
-    /* A hold of any other kind is "review". */
+    /* A hold of any other kind is "review"; a one-person licence is told apart from a team's. */
     const w2 = world(K, { env: { PROVIDERS: google, STRIPE_PORTAL: PORTAL } });
     const mixedBy = await signinS(w2, "BY-lead2", "acme.example");
-    const mixed = await buy(w2, [[PRICE.oneYear, 1], [PRICE.leadMonth, 1]], { buyer: mixedBy });
+    const mixed = await buy(w2, [[PRICE.oneYear, 1], [PRICE.leadYear, 1]], { buyer: mixedBy });
     const m1 = await quietCheckS(w2, mixedBy.lead);
-    ck(w2.outcome(mixed.e) === "held:intervals" && kinds(m1.body) === "review:stripe" && !keysOf(m1.body).includes("pays"),
-      "BY8 a held payment of a kind the buyer cannot act on (here \"intervals\") is one entry of kind \"review\", and no \"already pays\": " + JSON.stringify([w2.outcome(mixed.e), m1.body && m1.body.held]));
+    ck(w2.outcome(mixed.e) === "held:mixed" && kinds(m1.body) === "review:stripe" && !keysOf(m1.body).includes("pays"),
+      "BY8 a held payment of a kind the buyer cannot act on (here \"mixed\") is one entry of kind \"review\", and no \"already pays\": " + JSON.stringify([w2.outcome(mixed.e), m1.body && m1.body.held]));
     /* Applying that hold by hand (attach-seats.mjs --pay-provider stripe) settles it as a refund does. */
     w2.clock.now += HOUR;
-    const madeBy = await w2.AT.makeAttachSql({ owner: mixedBy.code, org: "Bought through Stripe", personal: true, seats: 2, order: "INV-BY11",
+    const madeBy = await w2.AT.makeAttachSql({ owner: mixedBy.code, org: "Bought through Stripe", personal: true, leadSeats: 1, seats: 1, order: "INV-BY11",
       payPeriodEnd: new Date(T0 + 365 * DAY).toISOString().slice(0, 10), payProvider: "stripe", paddleSub: mixed.sub.id, paddleTxn: mixed.inv.id, paddleBuyer: mixedBy.code }, w2.clock.now);
     w2.db.raw.exec(madeBy.sql);
     const m2 = await quietCheckS(w2, mixedBy.lead);
     ck(!keysOf(m2.body).includes("held") && !!m2.body.pays && !!m2.body.pays.team,
       "BY11 the vendor's attach of the held payment by hand takes its entry off, and the buyer is then told they pay: " + JSON.stringify(m2.body && { held: m2.body.held, pays: m2.body.pays }));
+    const oneDesk = edKey();
+    const oneD0 = await deskSigninS(w2, "BY-one", undefined, oneDesk);
+    const oneCode = oneD0.body && oneD0.body.code;
+    const onePerson = oneCode ? (w2.db.raw.prepare("SELECT person FROM persons WHERE code = ?").get(oneCode) || {}).person : null;
+    const one = await buy(w2, [[PRICE.oneYear, 1]], { buyer: { code: oneCode, person: onePerson } });
+    const oneD1 = await deskSigninS(w2, "BY-one", undefined, oneDesk);
+    ck(w2.outcome(one.e) === "applied" && !!oneD1.body && !!oneD1.body.pays && !!oneD1.body.pays.deskOnly && oneD1.body.pays.deskOnly.provider === "stripe"
+      && oneD1.body.pays.deskOnly.portal === PORTAL && !oneD1.body.pays.team,
+      "BY9 the owner of a one-person licence a subscription pays is told so as \"deskOnly\", not \"team\": " + JSON.stringify([w2.outcome(one.e), oneD1.body && oneD1.body.pays]));
 
     /* The portal is the configured address only where it is Stripe's own login link of this deployment's mode. */
     const portals = [];
@@ -1570,7 +1604,7 @@ async function legs(K, ck) {
        (Moved, board 1020's mend: a world of its own, since attach in w2 now clears the name it attaches, BY11.) */
     const w12 = world(K, { env: { PROVIDERS: google } });
     const by12 = await signinS(w12, "BY-lead12", "acme.example");
-    await buy(w12, [[PRICE.oneYear, 1], [PRICE.leadMonth, 1]], { buyer: by12 });
+    await buy(w12, [[PRICE.oneYear, 1], [PRICE.leadYear, 1]], { buyer: by12 });
     const namedW12 = () => w12.db.raw.prepare("SELECT COUNT(*) AS n FROM pay_events WHERE person IS NOT NULL").get().n;
     const n0 = namedW12();
     await K.core.purgeRetention(w12.db, w12.clock.now + DAY);
@@ -1667,28 +1701,28 @@ async function legs(K, ck) {
       "BY17 a held second purchase whose subscription is then cancelled, no refund, is still one entry of kind \"already-pays\": "
       + JSON.stringify({ held: wd.outcome(dup.e), cancel: wd.outcome(eCan), entries: kd.body && kd.body.held }));
     /* F3 (b): an attach on the licence that did not record the held subscription (here an invoice's seats) settles nothing. A renewal held
-       "price" is a hold on a subscription already known, which no attach records. */
+       "kind-changed" is a hold on a subscription already known, which no attach records. */
     const we = world(K, { env: { PROVIDERS: google } });
     const oe = await signinS(we, "BY-e-owner", "acme.example");
     const boughtE = await buy(we, [[PRICE.leadYear, 1], [PRICE.deskYear, 2]], { buyer: oe });
     const licE = (we.paidOf(oe.person)[0] || {}).id;
-    boughtE.sub.items = subItems([[STRAY, 1]]);
+    boughtE.sub.items = subItems([[PRICE.oneYear, 1]]);
     we.clock.now += HOUR;
     const renE = invoice(we, boughtE.sub, T0 + 730 * DAY, "subscription_cycle"), eRenE = event("invoice.paid", renE.id);
     await we.post(eRenE);
     const ke0 = await quietCheckS(we, oe.lead);
     we.clock.now += HOUR;
-    const madeE = await we.AT.makeAttachSql({ owner: oe.code, org: "Bought through Stripe", personal: true, seats: 3, order: "INV-BY18" }, we.clock.now);
+    const madeE = await we.AT.makeAttachSql({ owner: oe.code, org: "Bought through Stripe", personal: true, leadSeats: 1, seats: 2, order: "INV-BY18" }, we.clock.now);
     we.db.raw.exec(madeE.sql);
     const orderE = we.db.raw.prepare("SELECT licence FROM orders WHERE tag LIKE 'attach:%' ORDER BY at DESC LIMIT 1").get() || {};
     const ke1 = await quietCheckS(we, oe.lead);
-    ck(we.outcome(eRenE) === "held:price" && kinds(ke0.body) === "review:stripe" && orderE.licence === licE && kinds(ke1.body) === "review:stripe",
+    ck(we.outcome(eRenE) === "held:kind-changed" && kinds(ke0.body) === "review:stripe" && orderE.licence === licE && kinds(ke1.body) === "review:stripe",
       "BY18 an attach on the same licence that did not record the held subscription (an invoice's seats) leaves the entry where it was: "
       + JSON.stringify({ renewal: we.outcome(eRenE), before: kinds(ke0.body), order: orderE.licence === licE, after: kinds(ke1.body) }));
     /* F5: the retention's other branch, a person no longer kept (gone by the orphan rule, here taken by hand), named on a held notice a day old. */
     const wg = world(K, { env: { PROVIDERS: google } });
     const og = await signinS(wg, "BY-g", "acme.example");
-    await buy(wg, [[PRICE.oneYear, 1], [PRICE.leadMonth, 1]], { buyer: og });
+    await buy(wg, [[PRICE.oneYear, 1], [PRICE.leadYear, 1]], { buyer: og });
     const namedG = () => wg.db.raw.prepare("SELECT COUNT(*) AS n FROM pay_events WHERE person IS NOT NULL").get().n;
     const g0 = namedG();
     wg.db.raw.prepare("DELETE FROM persons WHERE person = ?").run(og.person);
@@ -1741,6 +1775,9 @@ async function legs(K, ck) {
     const second = await buy(w, [[PRICE.deskYear, 1]], { buyer: u1.buyer, org: "Another Name Ltd" });
     ck(w.outcome(second.e) === "held:second-subscription" && nameOf(u1) === typed && w.paidOf(u1.buyer.person).length === 1,
       "U4 a second subscription for a licence with a live one is held, and the licence keeps its name, whatever the second purchase typed: " + nameOf(u1));
+    const one = await buy(w, [[PRICE.oneYear, 1]], { org: "Typed For One" });
+    const oneLic = w.db.raw.prepare("SELECT org, desk_only FROM licences WHERE owner = ? AND desk_only = 1").get(one.buyer.person) || {};
+    ck(oneLic.desk_only === 1 && oneLic.org === "Organizacja", "U5 a one-person licence ignores the field: " + JSON.stringify(oneLic));
   });
 
   /* Review 4, finding 9: a Stripe rise that arrives before the checkout is bound (probe H1). The rise, then the bind, then the
@@ -1762,8 +1799,8 @@ async function legs(K, ck) {
     };
     const seatsOf = (w, buyer, sub) => {
       const lic = w.paidOf(buyer.person)[0] || {};
-      const row = w.db.raw.prepare("SELECT seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(sub.id) || {};
-      return { seats: lic.seats, paid: lic.paid_until, subSeats: row.seats };
+      const row = w.db.raw.prepare("SELECT lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(sub.id) || {};
+      return { lead: lic.lead_seats, desk: lic.seats, paid: lic.paid_until, subLead: row.lead_seats, subDesk: row.seats };
     };
     const wN = world(K);
     const bN = wN.person();
@@ -1783,9 +1820,10 @@ async function legs(K, ck) {
     await w.post(event("invoice.paid", c.first.id));
     const again = await w.post(eRise, { noAudit: true });
     const got = seatsOf(w, b, c.sub);
-    ck(after.seats === 7 && wN.outcome(eRiseN) === "applied"
+    ck(after.lead === 2 && after.desk === 5 && wN.outcome(eRiseN) === "applied"
       && again.status === 200 && w.outcome(eRise) === "applied"
-      && got.seats === after.seats && got.paid === after.paid && got.subSeats === after.subSeats,
+      && got.lead === after.lead && got.desk === after.desk && got.paid === after.paid
+      && got.subLead === after.subLead && got.subDesk === after.subDesk,
       "S29a a rise posted before its checkout is bound, then the bind, the first payment and the rise again, leaves the seats a rise"
       + " that arrived after would have left: " + JSON.stringify({ early: [early.status, earlyOut === undefined ? null : earlyOut], again: [again.status, w.outcome(eRise)], after, got }));
 
@@ -1869,54 +1907,54 @@ async function legs(K, ck) {
     const mid = w.paidOf(p.buyer.person)[0] || {};
     const late = await w.post(e1);
     const lic = w.paidOf(p.buyer.person)[0] || {};
-    const row = w.db.raw.prepare("SELECT seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(p.sub.id) || {};
-    ck(mid.seats === 6 && late.status === 200 && lic.seats === 6 && row.seats === 6,
+    const row = w.db.raw.prepare("SELECT lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(p.sub.id) || {};
+    ck(mid.seats === 5 && late.status === 200 && lic.seats === 5 && lic.lead_seats === 1 && row.seats === 5,
       "S38a a delayed earlier rise (3 desks), arriving after a later one that made it 5, leaves 5 desks on the licence and the subscription: "
       + JSON.stringify({ mid: mid.seats, late: [late.status, w.outcome(e1)], desks: lic.seats, sub: row.seats }));
   });
 
-  /* An (review 48) in-period update never lowers the count below what the paid period holds; the reduction lands at the renewal. */
+  /* An (review 48) in-period update never lowers either kind below what the paid period holds;
+     the reduction lands at the renewal, a rise of the other kind in the same update at once. */
   await leg("S48", async () => {
     const w = world(K);
     const e1 = T0 + 30 * DAY, e2 = T0 + 60 * DAY;
-    const p = await buy(w, [[PRICE.deskMonth, 3]], { ends: e1 });
+    const p = await buy(w, [[PRICE.leadMonth, 1], [PRICE.deskMonth, 2]], { ends: e1 });
     const id = w.paidOf(p.buyer.person)[0].id;
-    const row = () => w.db.raw.prepare("SELECT seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(p.sub.id);
+    const row = () => w.db.raw.prepare("SELECT lead_seats, seats FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(p.sub.id);
     const lines = (inv, parts) => { inv.lines.data = parts.map(([price, quantity, amount]) => Object.assign({}, inv.lines.data[0], { id: sid("il"), quantity, amount,
       pricing: { price_details: { price } } })); };
-    p.sub.items = subItems([[PRICE.deskMonth, 6]]);
+    p.sub.items = subItems([[PRICE.leadMonth, 1], [PRICE.deskMonth, 5]]);
     const up = invoice(w, p.sub, e1, "subscription_update");
-    lines(up, [[PRICE.deskMonth, 3, -300], [PRICE.deskMonth, 6, 600]]);
+    lines(up, [[PRICE.deskMonth, 2, -200], [PRICE.deskMonth, 5, 500]]);
     await w.post(event("invoice.paid", up.id));
-    p.sub.items = subItems([[PRICE.deskMonth, 2]]);
+    p.sub.items = subItems([[PRICE.leadMonth, 1], [PRICE.deskMonth, 1]]);
     const red = invoice(w, p.sub, e1, "subscription_update");
-    lines(red, [[PRICE.deskMonth, 4, -400], [PRICE.deskMonth, 2, 200]]);
+    lines(red, [[PRICE.deskMonth, 3, -300], [PRICE.deskMonth, 1, 100]]);
     const evRed = event("invoice.paid", red.id);
     const rRed = await w.post(evRed);
     const kept = w.licence(id), keptRow = row();
-    ck(rRed.status === 200 && w.outcome(evRed) === "applied" && kept.seats === 6 && keptRow.seats === 6,
-      "S48a a pure reduction (credit 4, bill 2) after a rise to 6 keeps the 6 seats on the licence and the subscription: "
-      + JSON.stringify({ lic: kept.seats, sub: keptRow.seats }));
-    /* Moved: old "one update raising the leads and lowering the desks adds the lead at once"; new "one count: a second reduction in
-       the period keeps the 6 too, and the renewal takes the lower count". */
-    p.sub.items = subItems([[PRICE.deskMonth, 3]]);
+    ck(rRed.status === 200 && w.outcome(evRed) === "applied" && kept.lead_seats === 1 && kept.seats === 5 && keptRow.lead_seats === 1 && keptRow.seats === 5,
+      "S48a a pure desk reduction (credit 3, bill 1) after a rise to 5 keeps the 5 desks on the licence and the subscription: "
+      + JSON.stringify({ lic: [kept.lead_seats, kept.seats], sub: [keptRow.lead_seats, keptRow.seats] }));
+    p.sub.items = subItems([[PRICE.leadMonth, 2], [PRICE.deskMonth, 1]]);
     const mix = invoice(w, p.sub, e1, "subscription_update");
-    lines(mix, [[PRICE.deskMonth, 2, -200], [PRICE.deskMonth, 3, 300]]);
+    lines(mix, [[PRICE.leadMonth, 1, -500], [PRICE.leadMonth, 2, 1000], [PRICE.deskMonth, 5, -500], [PRICE.deskMonth, 1, 100]]);
     const evMix = event("invoice.paid", mix.id);
     await w.post(evMix);
     const mixed = w.licence(id), mixedRow = row();
     const ren = invoice(w, p.sub, e2, "subscription_cycle");
     const rRen = await w.post(event("invoice.paid", ren.id));
     const after = w.licence(id), afterRow = row();
-    ck(w.outcome(evMix) === "applied" && mixed.seats === 6 && mixedRow.seats === 6
-      && rRen.status === 200 && after.seats === 3 && afterRow.seats === 3,
-      "S48b a second update in the period, to 3, keeps the 6 seats paid, and the renewal takes the 3: "
-      + JSON.stringify({ mid: [mixed.seats, mixedRow.seats], ren: [after.seats, afterRow.seats] }));
+    ck(w.outcome(evMix) === "applied" && mixed.lead_seats === 2 && mixed.seats === 5 && mixedRow.lead_seats === 2 && mixedRow.seats === 5
+      && rRen.status === 200 && after.lead_seats === 2 && after.seats === 1 && afterRow.lead_seats === 2 && afterRow.seats === 1,
+      "S48b one update raising the leads 1 to 2 and lowering the desks 5 to 1 adds the lead at once and keeps the 5 desks, and the renewal takes the 1: "
+      + JSON.stringify({ mid: [mixed.lead_seats, mixed.seats, mixedRow.lead_seats, mixedRow.seats], ren: [after.lead_seats, after.seats, afterRow.lead_seats, afterRow.seats] }));
   });
 
   /* ---- seats in force equal seats paid for, at every instant (board 1020). No customer keeps seats nobody paid for, and none loses seats they did pay for. ---- */
-  const subRow = (w, sub) => w.db.raw.prepare("SELECT seats, paid_until, status, txn FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(sub) || {};
-  const inForceAt = (w, id, at) => w.db.raw.prepare("SELECT " + K.pay.inForceCol("seats", "id", String(at)) + " AS seats FROM licences WHERE id = ?").get(id) || {};
+  const subRow = (w, sub) => w.db.raw.prepare("SELECT lead_seats, seats, paid_until, status, txn FROM pay_subs WHERE provider = 'stripe' AND sub = ?").get(sub) || {};
+  const inForceAt = (w, id, at) => w.db.raw.prepare("SELECT " + K.pay.inForceCol("seats", "id", String(at)) + " AS seats, "
+    + K.pay.inForceCol("lead_seats", "id", String(at)) + " AS lead FROM licences WHERE id = ?").get(id) || {};
   const refundOf = async (w, inv) => {
     const ch = w.stripe.charges.get(inv._charge); ch.refunded = true; ch.amount_refunded = ch.amount;
     const e = event("charge.refunded", ch.id); await w.post(e); return w.outcome(e);
@@ -1939,11 +1977,11 @@ async function legs(K, ck) {
     const rise = invoice(w, s2.sub, T0 + 400 * DAY, "subscription_update"), re = event("invoice.paid", rise.id);
     await w.post(re);
     const stored = w.licence(id) || {}, oldRow = subRow(w, s1.sub.id);
-    ck(w.outcome(s2.e) === "applied" && inside.seats === 14 && past.seats === 7
-      && w.outcome(re) === "applied" && stored.seats === 7 && oldRow.seats === 0,
-      "PZ1a a past_due subscription (7 seats, paid to +44d) beside a new one of 7 that carries the licence to +414d: 14 in force"
-      + " while both are paid, 7 once the old one's paid date passes, and the next payment writes the record so: "
-      + JSON.stringify({ second: w.outcome(s2.e), inside, past, settle: w.outcome(re), stored: stored.seats, oldRow: oldRow.seats }));
+    ck(w.outcome(s2.e) === "applied" && inside.seats === 10 && inside.lead === 4 && past.seats === 5 && past.lead === 2
+      && w.outcome(re) === "applied" && stored.seats === 5 && stored.lead_seats === 2 && oldRow.seats === 0 && oldRow.lead_seats === 0,
+      "PZ1a a past_due subscription (5 desks, 2 leads, paid to +44d) beside a new one of 5 and 2 that carries the licence to +414d: 10 and 4 in force"
+      + " while both are paid, 5 and 2 once the old one's paid date passes, and the next payment writes the record so: "
+      + JSON.stringify({ second: w.outcome(s2.e), inside, past, settle: w.outcome(re), stored: [stored.seats, stored.lead_seats], oldRow: [oldRow.seats, oldRow.lead_seats] }));
     const outs = [];
     for (const st of ["unpaid", "paused", "incomplete_expired"]) {
       const v = world(K);
@@ -1954,11 +1992,11 @@ async function legs(K, ck) {
       await v.post(event("customer.subscription.updated", t1.sub.id));
       await buy(v, [[PRICE.deskYear, 2]], { buyer: b, ends: T0 + 400 * DAY });
       const f = inForceAt(v, vid, T0 + 50 * DAY);
-      outs.push(st + ":" + f.seats);
+      outs.push(st + ":" + f.seats + "/" + f.lead);
     }
-    ck(outs.join() === "unpaid:2,paused:2,incomplete_expired:2",
-      "PZ1b the same for an old subscription (4 seats) unpaid, paused or incomplete_expired beside a paying one of 2: past the old one's paid date"
-      + " only the paying one's 2 seats are in force: " + outs.join());
+    ck(outs.join() === "unpaid:2/0,paused:2/0,incomplete_expired:2/0",
+      "PZ1b the same for an old subscription (1 lead, 3 desks) unpaid, paused or incomplete_expired beside a paying one of 2 desks and no lead: past the old one's paid date"
+      + " only the paying one's 2 desks are in force, and no lead, as no live subscription holds one: " + outs.join());
   });
 
   /* A2: a refund removes exactly the seats it paid for, a rise's inside the period paid as well as the period's own after a rise that moved the date. */
@@ -1971,8 +2009,8 @@ async function legs(K, ck) {
     await w.post(re);
     const r1 = await refundOf(w, rise);
     const a = w.licence(id) || {}, rowA = subRow(w, p.sub.id);
-    ck(w.outcome(re) === "applied" && r1 === "refund-part" && a.refunded === 0 && a.seats === 6 && a.paid_until === was.paid_until
-      && rowA.seats === 6 && rowA.status === "active",
+    ck(w.outcome(re) === "applied" && r1 === "refund-part" && a.refunded === 0 && a.seats === 5 && a.lead_seats === 1 && a.paid_until === was.paid_until
+      && rowA.seats === 5 && rowA.lead_seats === 1 && rowA.status === "active",
       "PZ2a a full refund of a rise inside the period paid (5 to 8 desks) takes off exactly the 3 it bought, the licence live on the period's 5 and its date, listed \"refund-part\": "
       + JSON.stringify({ rise: w.outcome(re), refund: r1, licence: [a.seats, a.lead_seats, a.refunded, a.paid_until === was.paid_until], row: rowA }));
     const again = event("charge.refunded", rise._charge);
@@ -1999,15 +2037,15 @@ async function legs(K, ck) {
     /* Moved (a refund takes back exactly what the refunded payment bought
        and nothing another payment bought): old "a full refund of the first month's payment takes off its 5, the rise's 3 kept to the rise's
        date"; new: the yearly payment bought all 8 for the year, so the month's refund takes none of them. */
-    ck(a.applied === "applied" && a.risen.seats === 9 && a.risen.paid_until === T0 + 365 * DAY + GRACE && ra === "refund-part" && la.refunded === 0 && la.seats === 9
+    ck(a.applied === "applied" && a.risen.seats === 8 && a.risen.paid_until === T0 + 365 * DAY + GRACE && ra === "refund-part" && la.refunded === 0 && la.seats === 8
       && la.paid_until === T0 + 365 * DAY + GRACE,
-      "PZ3a after a rise that moved the date (6 seats monthly to 9 yearly), a full refund of the first month's payment takes none of the 9 the yearly payment bought: "
+      "PZ3a after a rise that moved the date (5 desks monthly to 8 yearly), a full refund of the first month's payment takes none of the 8 the yearly payment bought: "
       + JSON.stringify({ rise: a.applied, risen: a.risen.seats, refund: ra, licence: [la.seats, la.refunded, (la.paid_until - T0) / DAY] }));
     const b = await setup();
     const rb = await refundOf(b.w, b.rise);
     const lb = b.w.licence(b.id) || {};
-    ck(rb === "refund-part" && lb.refunded === 0 && lb.seats === 6 && lb.paid_until === T0 + 30 * DAY + GRACE,
-      "PZ3b a full refund of that rise takes off its 3 and its date: the licence keeps the month's 6 seats to the month's paid date: "
+    ck(rb === "refund-part" && lb.refunded === 0 && lb.seats === 5 && lb.paid_until === T0 + 30 * DAY + GRACE,
+      "PZ3b a full refund of that rise takes off its 3 and its date: the licence keeps the month's 5 desks to the month's paid date: "
       + JSON.stringify({ refund: rb, licence: [lb.seats, lb.refunded, (lb.paid_until - T0) / DAY] }));
   });
 
@@ -2021,7 +2059,7 @@ async function legs(K, ck) {
     await w.post(se);
     const r = await refundOf(w, p.inv);
     const l = w.licence(id) || {};
-    ck(w.outcome(se) === "applied" && r === "refund-part" && l.refunded === 0 && l.seats === 6 && l.paid_until === T0 + 365 * DAY + GRACE,
+    ck(w.outcome(se) === "applied" && r === "refund-part" && l.refunded === 0 && l.seats === 5 && l.lead_seats === 1 && l.paid_until === T0 + 365 * DAY + GRACE,
       "PZ3c a switch from 5 desks monthly to 5 yearly, then a full refund of the first month: the licence stays on the year's 5 desks and 1 lead to the year's date: "
       + JSON.stringify({ sw: w.outcome(se), refund: r, licence: [l.seats, l.lead_seats, l.refunded, (l.paid_until - T0) / DAY] }));
   });
@@ -2100,15 +2138,15 @@ async function legs(K, ck) {
     const ra = await rise(a);
     a.w.clock.now = T0 + 35 * DAY;
     const oa = await refundOf(a.w, ra), la = a.w.licence(a.id) || {};
-    ck(oa === "refund-part" && la.refunded === 0 && la.seats === 6 && la.paid_until === T0 + 44 * DAY,
-      "PZ10a on day 35, in the grace before a late renewal, a refund of the month's rise from 6 to 9 keeps the month's 6 to day 44: "
+    ck(oa === "refund-part" && la.refunded === 0 && la.seats === 5 && la.paid_until === T0 + 44 * DAY,
+      "PZ10a on day 35, in the grace before a late renewal, a refund of the month's rise from 5 to 8 keeps the month's 5 to day 44: "
       + JSON.stringify({ refund: oa, licence: [la.seats, la.refunded, (la.paid_until - T0) / DAY] }));
     const b = await setup();
     const ren = invoice(b.w, b.p.sub, T0 + 60 * DAY, "subscription_cycle"); await b.w.post(event("invoice.paid", ren.id));
     b.w.clock.now = T0 + 65 * DAY;
     const ob = await refundOf(b.w, b.p.inv), lb = b.w.licence(b.id) || {};
-    ck(ob !== "applied" && lb.refunded === 0 && lb.seats === 6 && lb.paid_until === T0 + 74 * DAY,
-      "PZ10b on day 65, the current month in its grace, a refund of last month's payment takes nothing the current month bought: 6 seats to day 74: "
+    ck(ob !== "applied" && lb.refunded === 0 && lb.seats === 5 && lb.paid_until === T0 + 74 * DAY,
+      "PZ10b on day 65, the current month in its grace, a refund of last month's payment takes nothing the current month bought: 5 desks to day 74: "
       + JSON.stringify({ refund: ob, licence: [lb.seats, lb.refunded, (lb.paid_until - T0) / DAY] }));
     const c = await setup();
     await rise(c);
@@ -2133,8 +2171,8 @@ async function legs(K, ck) {
     const r2 = invoice(w, p.sub, T0 + 365 * DAY, "subscription_update"); await w.post(event("invoice.paid", r2.id));
     const mid = (w.licence(id) || {}).seats;
     const o2 = await refundOf(w, r2), l2 = w.licence(id) || {};
-    ck(o1 === "refund-part" && l1.seats === 6 && mid === 8 && o2 === "refund-part" && l2.seats === 6 && l2.refunded === 0,
-      "PZ11 a period paid before the record kept its parts (6 seats): a rise to 9 refunded leaves 6, a later rise to 8 refunded leaves 6 again: "
+    ck(o1 === "refund-part" && l1.seats === 5 && mid === 7 && o2 === "refund-part" && l2.seats === 5 && l2.refunded === 0,
+      "PZ11 a period paid before the record kept its parts (5 desks): a rise to 8 refunded leaves 5, a later rise to 7 refunded leaves 5 again: "
       + JSON.stringify({ first: [o1, l1.seats], mid, second: [o2, l2.seats, l2.refunded] }));
   });
 
@@ -2153,8 +2191,8 @@ async function legs(K, ck) {
     const risen = w.licence(id) || {};
     const r = await refundOf(w, s2.inv);
     const l = w.licence(id) || {}, row = subRow(w, s2.sub.id);
-    ck(w.outcome(s2.e) === "applied" && risen.seats === 15 && r === "refund-part" && l.refunded === 0 && l.seats === 9
-      && row.seats === 5,
+    ck(w.outcome(s2.e) === "applied" && risen.seats === 13 && risen.lead_seats === 2 && r === "refund-part" && l.refunded === 0 && l.seats === 8 && l.lead_seats === 1
+      && row.seats === 5 && row.lead_seats === 0,
       "PZ4a a cancelled subscription's 3 desks and 1 lead with time left, beside one of 5 risen to 10 in its period: a full refund of the second's period payment"
       + " takes off its 5 desks and 1 lead and keeps the rise's 5, so 8 desks and 1 lead: "
       + JSON.stringify({ risen: [risen.seats, risen.lead_seats], refund: r, licence: [l.seats, l.lead_seats, l.refunded], row: [row.seats, row.lead_seats] }));
@@ -2269,26 +2307,29 @@ const PLANTS = [
   { name: "stripe-refunded-payment", reds: ["S21a", "S21b"], marks: [["pay-stripe.mjs", "/* plant:stripe-refunded-payment */", ""]] },
   { name: "pay-refund-unknown", reds: ["S21a"], subs: [["pay.mjs", "return held(c, await unknown() ? \"payment-unknown\" : a.origin === \"rise\" ? \"refund-rise\" : \"not-current-period\");", "return held(c, a.origin === \"rise\" ? \"refund-rise\" : \"not-current-period\");"]] },
   /* (review 6) seats are what the paid invoice billed */
-  { name: "pay-billed-cap", reds: ["S22a", "S22b"], marks: [["pay.mjs", "/* plant:pay-billed-cap */", "    const capped = n.seats;"]] },
+  { name: "pay-billed-cap", reds: ["S22a", "S22b"], marks: [["pay.mjs", "/* plant:pay-billed-cap */", "    const capped = kind => n[kind];"]] },
   /* Review 4, finding 5: an earlier period's notice, and an older notice below the items still held, writes no seat. */
   { name: "pay-seat-kept", reds: ["S33a"], marks: [["pay.mjs", "/* plant:pay-seat-kept */", "      return noticeSql;"]] },
   /* Review 4, finding 6: in the period already paid, the higher of the held count and the notice is what is written. S7c judged the old immediate drop. */
   { name: "pay-seat-carry", reds: ["S34a", "S7c", "S48a", "S48b"], marks: [["pay.mjs", "/* plant:pay-seat-carry */", "      const carried = noticeSql;"]] },
   /* Review 4, finding 8: a rise for a subscription already refunded is held. */
   { name: "pay-refunded-rise", reds: ["S35a"], marks: [["pay.mjs", "/* plant:pay-refunded-rise */", "    if (false) return held(c, \"refunded-subscription\");"]] },
-  /* pay-rise-keep-unbilled retired: since the one seat every billed line is a seat and an invoice with no lines is held ("lines"), so a whole
-     rise always bills seats and pay.mjs keepUnbilled is never true. */
+  { name: "pay-rise-keep-unbilled", reds: ["S7c"], marks: [["pay.mjs", "/* plant:pay-rise-keep-unbilled */", "    const keepKind = () => false;"]] },
   { name: "stripe-billed-lines", reds: ["S22b"], marks: [["pay-stripe.mjs", "/* plant:stripe-billed-lines */", "    const billed = lines.map(l => ({ price: priceOf(l), quantity: l.amount < 0 ? 100 : l.quantity }));"]] },
   /* (review 6) a sole subscription's cancel keeps its seats to its own date */
   { name: "pay-cancel-sole", reds: ["S23a"], marks: [["pay.mjs", "/* plant:paddle-cancel-own */", "      db.prepare(\"UPDATE licences SET seats = MAX(1, seats - (SELECT seats FROM pay_subs WHERE provider = ?1 AND sub = ?2)), lead_seats = MAX(1, lead_seats - (SELECT lead_seats FROM pay_subs WHERE provider = ?1 AND sub = ?2)) WHERE id = (SELECT licence FROM pay_subs WHERE provider = ?1 AND sub = ?2)\").bind(p.name, id),"]] },
-  { name: "pay-raise-lapsed", reds: ["S23b"], marks: [["pay.mjs", "/* plant:pay-raise-lapsed */", "      raise: q => \"seats = seats + \" + q(seats) + \", \""]] },
-  { name: "pay-in-force", reds: ["S23d", "S23e"], subs: [["pay.mjs", "  return \"MAX(1, \" + p + \" - COALESCE((SELECT SUM(\" + col + \") FROM \" + passedWhere(licExpr, nowExpr) + \"), 0) - \" + invoicedPassed(col, licExpr, nowExpr, rowPrefix) + \")\"; /* plant:pay-in-force */",
+  { name: "pay-raise-lapsed", reds: ["S23b"], marks: [["pay.mjs", "/* plant:pay-raise-lapsed */", "      raise: q => (deskOnly ? \"\" : \"lead_seats = lead_seats + \" + q(lead) + \", \") + \"seats = seats + \" + q(desk) + \", \""]] },
+  { name: "pay-in-force", reds: ["S23d", "S23e"], subs: [["pay.mjs", "  return \"MAX(1, \" + p + \" - COALESCE((SELECT SUM(\" + col + \") FROM \" + passedWhere(licExpr, nowExpr) + \"), 0))\"; /* plant:pay-in-force */",
     "  return p;"]] },
-  { name: "pay-settle-lic", reds: ["S23f"], marks: [["pay.mjs", "/* plant:pay-settle-lic */", "    statement(q => \"UPDATE licences SET seats = seats\""]] },
-  { name: "pay-settle-zero", reds: ["S23d", "S23e", "S23f"], subs: [["pay.mjs", "    statement(q => \"UPDATE pay_subs SET seats = 0, updated_at = \" + q(now) /* plant:pay-settle-zero */", "    statement(q => \"UPDATE pay_subs SET seats = seats, updated_at = \" + q(now) /* plant:pay-settle-zero */"]] },
-  { name: "in-force-desk", reds: ["S23d", "S23e"], subs: [["core.mjs", "\"< (SELECT \" + inForceCol(\"seats\", \"licences.id\", NOW, \"\") + \" FROM licences WHERE id = \" + L + \") \"; /* plant:seat-room */", "\"< (SELECT seats FROM licences WHERE id = \" + L + \") \"; /* plant:seat-room */"]] },
+  { name: "pay-settle-lic", reds: ["S23f"], marks: [["pay.mjs", "/* plant:pay-settle-lic */", "    statement(q => \"UPDATE licences SET seats = seats, \""]] },
+  { name: "pay-settle-zero", reds: ["S23d", "S23e", "S23f"], subs: [["pay.mjs", "    statement(q => \"UPDATE pay_subs SET seats = 0, lead_seats = 0, updated_at = \" + q(now) /* plant:pay-settle-zero */\n      + \" WHERE licence = \" + L(q) + \" AND paid_until <= \" + q(now) + \" AND (seats > 0 OR lead_seats > 0)\" + s(q)),",
+    "    statement(q => \"UPDATE pay_subs SET seats = seats WHERE 0 AND \" + q(now) + s(q)),"]] },
+  { name: "in-force-desk", reds: ["S23d", "S23e"], subs: [["core.mjs", "ELSE \" + inForceCol(\"seats\", \"licences.id\", NOW, \"\") + \" END", "ELSE seats END"]] },
+  { name: "in-force-lead", reds: ["S23e", "S23g"], subs: [["core.mjs", "THEN \" + inForceCol(\"lead_seats\", \"licences.id\", NOW, \"\") + \" * (1 - desk_only)", "THEN lead_seats * (1 - desk_only)"]] },
+  { name: "in-force-lead-name", reds: ["S23d", "S23e"], subs: [["core.mjs", "+ \"AND (SELECT COUNT(*) FROM lead_names WHERE licence = ?1 AND person <> ?3) + 1 < (SELECT \" + inForceCol(\"lead_seats\", \"licences.id\", \"?4\") + \" FROM licences WHERE id = ?1) \" /* plant:name-count */",
+    "+ \"AND (SELECT COUNT(*) FROM lead_names WHERE licence = ?1 AND person <> ?3) + 1 < (SELECT lead_seats FROM licences WHERE id = ?1) \""]] },
   { name: "licence-in-force", reds: ["S23d", "S23e"], marks: [["core.mjs", "/* plant:licence-in-force */", "    const seats = row.seats;"]] },
-  { name: "counts-in-force", reds: ["S23d", "S23e"], marks: [["core.mjs", "/* plant:counts-in-force */", "    const cap = { seats: row.seats };"]] },
+  { name: "counts-in-force", reds: ["S23d", "S23e"], marks: [["core.mjs", "/* plant:counts-in-force */", "    const cap = { seats: row.seats, lead_seats: row.lead_seats };"]] },
   /* (review 6) a paid invoice whose subscription is past due is retried, not held */
   { name: "stripe-late-retry", reds: ["S24a"], marks: [["pay-stripe.mjs", "/* plant:stripe-late-retry */", ""]] },
   /* (review 6) a new period paid after a refund gives the licence back */
@@ -2317,7 +2358,7 @@ const PLANTS = [
   /* Board 1020: what a buyer's own programs are told of their payments. */
   { name: "pay-event-person", reds: ["BY4", "BY7"], marks: [["pay.mjs", "/* plant:pay-event-person */", "      + \", NULL\""]] },
   { name: "pay-refund-sub", reds: ["BY6"], marks: [["pay.mjs", "/* plant:pay-refund-sub */", "    void 0;"]] },
-  { name: "buyer-pays", reds: ["BY3"], marks: [["pay.mjs", "/* plant:buyer-pays */", "    + ownedPayingWhere(\"s\", \"l\", \"?1\") + \" AND 0 LIMIT 8\").bind(person).all()).results || [];"]] },
+  { name: "buyer-pays", reds: ["BY3", "BY9"], marks: [["pay.mjs", "/* plant:buyer-pays */", "    + ownedPayingWhere(\"s\", \"l\", \"?1\") + \" AND 0 LIMIT 8\").bind(person).all()).results || [];"]] },
   { name: "buyer-held", reds: ["BY4", "BY8"], marks: [["pay.mjs", "/* plant:buyer-held */", "    + \"WHERE e.person = ?1 AND e.act = 'payment' AND e.outcome LIKE 'applied%' AND e.at > ?2 \""]] },
   { name: "buyer-settled", reds: ["BY6"], marks: [["pay.mjs", "/* plant:buyer-settled */", "    + \"AND f.act IN ('none')) \""]] },
   { name: "attach-release-settles", reds: ["BY11"], marks: [["attach.mjs", "/* plant:attach-release-settles */", "    statement(q => \"SELECT 1\")] : []);"]] },
@@ -2325,7 +2366,7 @@ const PLANTS = [
   { name: "buyer-kind", reds: ["BY4"], marks: [["pay.mjs", "/* plant:buyer-kind */", "    held.push({ kind: \"review\", provider: h.provider, at: h.at });"]] },
   { name: "stripe-portal-mode", reds: ["BY10"], marks: [["pay-stripe.mjs", "/* plant:stripe-portal-mode */", "  return v;"]] },
   { name: "studio-buyer", reds: ["BY3"], marks: [["core.mjs", "/* plant:studio-buyer */", "    void 0;"]] },
-  { name: "desk-buyer", reds: ["BY3"], marks: [["core.mjs", "/* plant:desk-buyer */", "      const { pays: bPays, held: bHeld } = {};"]] },
+  { name: "desk-buyer", reds: ["BY3", "BY9"], marks: [["core.mjs", "/* plant:desk-buyer */", "      const { pays: bPays, held: bHeld } = {};"]] },
   { name: "check-buyer", reds: ["BY2", "BY3", "BY4"], marks: [["core.mjs", "/* plant:check-buyer */", "      void 0;"]] },
   { name: "erase-pay-events", reds: ["BY7"], marks: [["erase.mjs", "/* plant:erase-pay-events */", "    statement(q => \"SELECT 1\"),"]] },
   { name: "buyer-pays-owner", reds: ["BY13",  "BY16"], marks: [["pay.mjs", "/* plant:buyer-pays */", "    + \"s.person = ?1 AND \" + payingWhere(\"s\") + \" AND l.refunded = 0 AND l.trial_ends IS NULL ORDER BY l.paid_until DESC, l.id DESC LIMIT 8\").bind(person).all()).results || [];"]] },
@@ -2339,8 +2380,7 @@ const PLANTS = [
      pay-settle-zero (old the cancelled rows' predicate, new any row past its paid date), pay-rise-txn (old a rise took txn past paid_until, new
      never; the plant lets it as a renewal does), pay-refund-unknown (old its hold line, new the same with "a rise not kept"). */
   { name: "pay-passed-any", reds: ["PZ1a", "PZ1b"], marks: [["pay.mjs", "/* plant:pay-passed-any */", "const passedWhere = (licExpr, nowExpr, exceptSql) => \"pay_subs WHERE licence = \" + licExpr + \" AND status = 'canceled' AND paid_until <= \" + nowExpr"]] },
-  /* pay-live-paid retired: since the one seat the seats in force no longer read liveSubsWhere, and every read left runs after settleStatements has
-     zeroed each passed subscription's seats (pay-settle-zero), so a passed one counted live adds nothing. */
+  { name: "pay-live-paid", reds: ["PZ1b"], marks: [["pay.mjs", "/* plant:pay-live-paid */", "  + \" AND status <> 'refunded' AND (status <> 'canceled' OR paid_until > \" + nowExpr + \")\" + (exceptSql ? \" AND NOT \" + exceptSql : \"\");"]] },
   { name: "pay-status-not-paying", reds: ["PZ6a", "PZ6b"], marks: [["pay.mjs", "/* plant:pay-status-not-paying */", "      db.prepare(\"UPDATE pay_subs SET status = ?1, \""]] },
   /* Moved: pay-rise-txn and pay-refund-unknown back to their lines before (a rise
      takes txn past the period's end again; the hold's line is as it was); pay-refund-rise-part and pay-refund-period-part retired with the

@@ -837,9 +837,12 @@ async function legPeriodTotalsAndRetired() {
   const first = (await Studio.addCard(made.dir, shelf, "First cargo guide", "First cargo description.")).card.id;
   const second = (await Studio.addCard(made.dir, shelf, "Second cargo guide", "Second cargo description.")).card.id;
   const retired = (await Studio.addCard(made.dir, shelf, "Retired cargo guide", "Retired cargo description.")).card.id;
-  await Studio.retireCard(made.dir, retired);
   /* A card retired since the period began but copied in it: it keeps its row, marked retired in Status. */
   const withdrawn = (await Studio.addCard(made.dir, shelf, "Withdrawn cargo guide", "Withdrawn cargo description.")).card.id;
+  const edDir = path.join(made.dir, "archive", "2026-10-01-a");
+  fs.mkdirSync(edDir, { recursive: true });
+  fs.writeFileSync(path.join(edDir, "catalog.ec"), JSON.stringify({ rev: 1, cards: [{ id: first }, { id: second }, { id: retired }, { id: withdrawn }] }), "utf8");
+  await Studio.retireCard(made.dir, retired);
   await Studio.retireCard(made.dir, withdrawn);
   await Studio.setPublishFolder(made.dir, share);
 
