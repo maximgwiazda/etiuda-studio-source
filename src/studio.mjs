@@ -3668,12 +3668,15 @@ async function sheetOver(dir, file) {
 async function sheetPlan(dir, file) {
   const { draft, F, inc, r, fingerprint } = await sheetOver(dir, file);
   const d = sheetDiff(draft, r.patched, F);
+  const known = new Set((draft.cards || []).map(c => c.id));
+  const ambiguous = r.changed.length + r.unchanged.length > 0
+    && inc.ownIds.some(id => id && !known.has(id.replace(/_/g, "-")));
   return { file: path.basename(String(file)), fingerprint, rows: inc.catalog.cards.length,
     counts: { changed: r.changed.length, added: r.added.length, unchanged: r.unchanged.length,
       missing: r.missing.length },
     same: d.same && !r.added.length, diff: { same: d.same, rows: d.rows }, added: r.added,
     notRead: inc.report.columns.some(c => c.field === "requests" || c.field === "role"),
-    missing: r.missing.slice(0, SHEET_SHOWN), notes: r.notes, skippedLangs: r.skippedLangs };
+     missing: r.missing.slice(0, SHEET_SHOWN), notes: r.notes, skippedLangs: r.skippedLangs, ambiguous };
 }
 
 /** The same, put into the draft as one change, and only if the sheet and the catalog are those the fingerprint was made of. */
@@ -4958,6 +4961,13 @@ async function handoverTeam(dir, o) {
 
   const heldOld = await heldTeam(folder, { key: opts.oldKey });
   if (!heldOld.team) throw new Error("old team leader does not hold team at " + folder + (heldOld.reason ? ": " + heldOld.reason : ""));
+  /* The team key at the held epoch, opened once here and used again by the re-sign below. A sealed edition of this team at
+     that epoch with no key to open it would stay signed by the old lead, which desks pinning the new lead refuse: nothing is
+     written then. */
+  const tk = openRecovery(heldOld.team, recoverySecret(oldOpen))
+    || teamKeyFor(heldOld.team, opts.oldKey, opts.oldPassphrase, "", opts.teamKeys);
+  if (!tk && sealedAtEpoch(folder, heldOld.team).length)
+    throw new Error("the team key for epoch " + heldOld.team.epoch + " does not open here, so the sealed editions could not be signed by the new lead; nothing was written");
 
   const newLead = { keyId: newOpen.keyId, public: newOpen.public };
   const oldBox = openLeadBox(oldRead, oldOpen);
@@ -5005,8 +5015,6 @@ async function handoverTeam(dir, o) {
   if (true) {
     const oldRec = recoverySecret(oldOpen);
     const newRec = recoverySecret(newOpen);
-    const tk = openRecovery(heldOld.team, oldRec)
-      || teamKeyFor(heldOld.team, opts.oldKey, opts.oldPassphrase, "", opts.teamKeys);
     if (tk && heldOld.team.recovery) {
       teamDoc = withRecovery(teamDoc, tk, newRec);
     }
@@ -5057,7 +5065,6 @@ async function handoverTeam(dir, o) {
   /* plant:handover-resign */
   if (true) {
     const seal = Engine.sealRules();
-    const tk = teamKeyFor(heldOld.team, oldRead, opts.oldPassphrase, "", opts.teamKeys);
     let ecFiles = [];
     try { ecFiles = fs.readdirSync(folder).filter((n) => /\.ec$/i.test(n)).sort(); } catch { ecFiles = []; }
     for (const ecFile of ecFiles) {
@@ -5096,7 +5103,8 @@ async function handoverTeam(dir, o) {
       }
     }
 
-    /* Re-sign etiuda-head.json if head exists or led editions present */
+    /* Re-sign etiuda-head.json if head exists or led editions present. The editions re-signed above open under `tk`, so the head
+       names them from the files themselves; the old lead's head is read only for a file that does not open (editionsLed). */
     const headPath = path.join(folder, HEAD_NAME);
     const keys = tk ? { [written.epoch]: tk } : null;
     const editions = editionsLed(folder, written, keys, { leads: [oldRead.public, newOpen.public] });
@@ -6005,6 +6013,8 @@ async function heldAtFolder(folder, keyFile) {
 function teamKeyFor(team, keyFile, secret, recovery, teamKeys) {
   const kept = teamKeyOf(teamKeys, team.id, team.epoch);
   if (kept) return kept;
+  /* A path, never the opened key: recoveryOf would read the object as a file name and the catch below would hide it as no key. */
+  if (typeof keyFile !== "string") throw new TypeError("teamKeyFor wants the signing key's file path");
   let own = null;
   try { own = openRecovery(team, recoveryOf(keyFile, secret)); } catch { own = null; }
   return own || (recovery ? openRecovery(team, recovery) : null);
@@ -6357,6 +6367,19 @@ function seatsOfRoster(folder, team, o) {
 /* checkSeat for one desk's file, a throw read as shape, so one file never faults the judgement of the team's others. */
 function seatHeld(doc, o) {
   try { return checkSeat(doc, o); } catch { return { ok: false, why: "shape" }; }
+}
+
+/* The names of the files at the root of `folder` sealed for `team` at its own epoch, unopened. */
+function sealedAtEpoch(folder, team) {
+  const S = Engine.sealRules(), out = [];
+  let names = [];
+  try { names = fs.readdirSync(folder).filter((n) => /\.ec$/i.test(n)); } catch { names = []; }
+  for (const n of names) {
+    let doc = null;
+    try { doc = JSON.parse(fs.readFileSync(path.join(folder, n), "utf8").replace(/^\uFEFF/, "")); } catch { doc = null; }
+    if (doc && doc.kind === S.SEALED_KIND && String(doc.team) === String(team.id) && Number(doc.epoch) === Number(team.epoch)) out.push(n);
+  }
+  return out.sort();
 }
 
 /* THE SEALED EDITIONS AT THE EPOCH JUST CLOSING. Only *.ec in the publish folder itself: the archive stays in the clear,

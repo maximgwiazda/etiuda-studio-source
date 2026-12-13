@@ -231,8 +231,8 @@
         l.wc ? T("working copy") : "", l.st === "in" ? T("imported") : l.st === "not" ? T("not imported") : ""].filter(Boolean).join(" · ");
     const act = l.act === "withdraw" ? tpBtn("undo", T("Withdraw"), "catalog-withdraw", ' data-id="' + esc(l.desk) + '"')
       : l.act === "open" ? tpBtn("open-project", T("Open"), "open", ' data-dir="' + esc(l.dir) + '"')
-      : l.act === "copy" ? tpBtn("import", T("Import ##catalog"), "copy-import", ' data-id="' + esc(l.desk) + '" data-ref="' + esc(l.ref) + '"')
-      : l.act === "import" ? tpBtn("import", T("Import ##catalog"), "catalog-import", ' data-id="' + esc(l.desk) + '"') : "";
+      : l.act === "copy" || l.act === "import" ? tpBtn("import", T("Import ##catalog"), "desk-import", ' data-id="' + esc(l.desk)
+        + '"' + (l.act === "copy" ? ' data-ref="' + esc(l.ref) + '"' : "")) : "";
     return '<div class="cline' + (l.k === "team" ? "" : l.k === "old" ? " ring" : " own") + (l.st === "wait" ? " wait" : "") + '" data-tp-line>' + I("catalog")
       + '<span class="ct"><b>' + esc(l.name) + "</b>" + (what ? "<small>" + esc(what) + "</small>" : "") + "</span>"
       + '<span class="ba">' + (l.pc ? '<span class="pcn">' + l.pc + "</span>" : "") + (l.loaded ? tpBadge(T("in use")) : "") + act + "</span></div>";
