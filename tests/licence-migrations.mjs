@@ -25,8 +25,6 @@
  *   m11  every post-0016 writer of orders (attach.mjs create/raise/explicit-year, pay.mjs first/renewal/rise/refund) records
  *        orders.licence, and 0016 backfills orders.licence where licences.key_hash = orders.tag
  *   m13  0040 keeps every invitation whole under the key per inviting lead, a second lead's beside the first, and its indexes
- *   m16  0053 keeps every administrative act whole across admin_acts' rebuild, its row count the same, takes a co-administrator's, still refuses any other
- *        via, makes its two indexes again, and its undo drops the five new tables and keeps every act
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -49,7 +47,7 @@ const SCRATCH = path.join(ROOT, "scratch", "licence-migrations-legs");
 const NL = "\n";
 const DAY = 24 * 3600000;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 12 + 19 + 6 + 6 + 2;
+const EXPECTED = 12 + 19 + 6 + 6;
 /* The last migration applied on the test service (0010 to 0020 were, 2026-11-17): what m12 calls yesterday's database. */
 const APPLIED = "0020";
 /* The one-seat fold, which changes rows by design: m15 holds what it changes, and the legs before it run up to it. */
@@ -544,30 +542,6 @@ async function runLegs(migDir, checkFn, mods) {
   checkFn(migs.includes("0040_invites_per_lead.sql") && keptI && besideI && ownI && idxI === "invites_by_address,invites_by_lead,invites_by_person",
     "m13 0040 keeps every invitation whole, lets a second lead's invitation to an address stand beside the first, still refuses a lead's second"
     + " to the same address, and makes the three indexes again: " + JSON.stringify({ keptI, besideI, ownI, idxI }));
-  /* m16: CO-ADMINISTRATORS (0053_co_admins.sql). A database before 0053 holding an owner's and a directory administrator's acts takes 0053: every
-     row is kept with every value, its id included, a co-administrator's act may then be written, another via is still refused, and the two
-     indexes are made again; its undo then drops the three new tables and keeps every act, the co-administrator's included. */
-  const dbC = standInD1("");
-  for (const f of migs.filter(x => x < "0053")) dbC.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
-  const addC = dbC.raw.prepare("INSERT INTO admin_acts (id, licence, act, actor, via, whom, team, what, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-  addC.run(7, 1, "seat/free", "actor-o", "owner", "whom-1", null, null, now - DAY);
-  addC.run(9, 2, "person/withdraw:team", "actor-a", "admin", "whom-2", "t-00000000000000a1", "x", now - 2 * DAY);
-  const actRows = () => JSON.stringify(dbC.raw.prepare("SELECT id, licence, act, actor, via, whom, team, what, at FROM admin_acts WHERE via <> 'coadmin' ORDER BY id").all());
-  const countC = () => dbC.raw.prepare("SELECT COUNT(*) AS n FROM admin_acts").get().n;
-  const beforeC = actRows(), nBeforeC = countC();
-  for (const f of migs.filter(x => x >= "0053" && x <= "0053~")) dbC.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
-  const nAfterC = countC(), keptC = actRows() === beforeC && nBeforeC === 2 && nAfterC === nBeforeC;
-  let coC = false, otherC = false;
-  try { dbC.raw.prepare("INSERT INTO admin_acts (licence, act, actor, via, at) VALUES (1, 'coadmin/add', 'actor-c', 'coadmin', ?)").run(now); coC = true; } catch { coC = false; }
-  try { dbC.raw.prepare("INSERT INTO admin_acts (licence, act, actor, via, at) VALUES (1, 'coadmin/add', 'actor-c', 'lead', ?)").run(now); otherC = false; } catch { otherC = true; }
-  const idxC = dbC.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'admin_acts' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(r => r.name).join();
-  const undoC = path.join(SERVICE, "undo", "0053_co_admins.sql");
-  if (fs.existsSync(undoC)) dbC.raw.exec(fs.readFileSync(undoC, "utf8"));
-  const leftC = dbC.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('co_admins', 'ownership_moves', 'admin_proofs', 'licence_exclusions', 'admin_lapses')").all().length;
-  const allC = dbC.raw.prepare("SELECT COUNT(*) AS n FROM admin_acts").get().n;
-  checkFn(migs.includes("0053_co_admins.sql") && keptC && coC && otherC && idxC === "admin_acts_by_licence,admin_acts_by_whom" && fs.existsSync(undoC) && leftC === 0 && allC === 3,
-    "m16 0053 keeps every administrative act whole, takes a co-administrator's, still refuses any other via, makes the two indexes again, and"
-    + " its undo drops the five new tables and keeps every act: " + JSON.stringify({ nBeforeC, nAfterC, keptC, coC, otherC, idxC, leftC, allC }));
 }
 
 /* m15: THE ONE-SEAT FOLD (0050_one_seat.sql) over a database just before it, filled with every combination the split could hold: a lead seat
@@ -713,8 +687,6 @@ const PLANTS = [
     from: "ALTER TABLE persons ADD COLUMN name TEXT;", to: "DELETE FROM persons; ALTER TABLE persons ADD COLUMN name TEXT;" },
   { name: "names-vouched-null", reds: ["m12"], file: "0021_person_names.sql",
     from: "ALTER TABLE persons ADD COLUMN vouched INTEGER CHECK (vouched IN (0, 1));", to: "ALTER TABLE persons ADD COLUMN vouched INTEGER DEFAULT 1 CHECK (vouched IN (0, 1)); UPDATE persons SET vouched = 1;" },
-  { name: "co-admins-acts-rows", reds: ["m16"], file: "0053_co_admins.sql",
-    from: "INSERT INTO admin_acts_via (id, licence, act, actor, via, whom, team, what, at) SELECT id, licence, act, actor, via, whom, team, what, at FROM admin_acts;", to: "" },
   { name: "invites-per-lead-rows", reds: ["m13"], file: "0040_invites_per_lead.sql",
     from: "INSERT INTO invites_per_lead (licence, address, lead, team, at, person) SELECT licence, address, lead, team, at, person FROM invites;", to: "" },
   { name: "pay-refund-orders-licence", reds: ["m11"], file: "pay.mjs",

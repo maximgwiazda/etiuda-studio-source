@@ -369,8 +369,8 @@ async function runSuite(source, langSource, ck) {
         r6: s6.txt.indexOf(WORDS.seat6.val[lang]) >= 0 && s6.txt.indexOf(want6Line) >= 0,
         r6a: s6a.txt.indexOf(WORDS.seat6a.val[lang]) >= 0 && s6a.txt.indexOf(want6aLine) >= 0,
         // MOVED (wording): paid: lang === "en" ? (paid.txt.indexOf("Held by this account, on up to three computers.") >= 0 && paid.txt.indexOf("Etiuda Studio, team leader seat") >= 0)
-        paid: lang === "en" ? (paid.txt.indexOf("Held by this account.") < 0 && paid.txt.indexOf("on up to three computers") < 0 && paid.txt.indexOf("Etiuda Studio, team leader seat") >= 0)
-          : (paid.txt.indexOf("Przypisane do tego konta.") < 0 && paid.txt.indexOf("najwyżej trzech komputerach") < 0 && paid.txt.indexOf("Etiuda Studio, miejsce lidera") >= 0),
+        paid: lang === "en" ? (paid.txt.indexOf("Held by this account.") < 0 && paid.txt.indexOf("on up to three computers") < 0 && paid.txt.indexOf("Seat on this licence") >= 0)
+          : (paid.txt.indexOf("Przypisane do tego konta.") < 0 && paid.txt.indexOf("najwyżej trzech komputerach") < 0 && paid.txt.indexOf("Miejsce na tej licencji") >= 0),
         admin: lang === "en" ? (adm.txt.indexOf("No seat") >= 0 && adm.txt.indexOf("This account administers the licence") >= 0)
           : (adm.txt.indexOf("Bez miejsca w licencji") >= 0 && adm.txt.indexOf("To konto administruje licencją") >= 0),
       };

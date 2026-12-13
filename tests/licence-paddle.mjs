@@ -332,15 +332,9 @@ const GRACE = 14 * DAY;
 async function legs(K, ck) {
   AUDIT = [];
   const leg = async (name, fn) => { try { await fn(); } catch (e) { ck(false, name + " threw: " + (e && e.stack || e).toString().split(NL).slice(0, 3).join(" | ")); } };
-  /* An act on a route that names its licence names the asking key's own, by its public reference (the service's NAMES_LICENCE). */
-  const NAMES_LICENCE = new Set(["person/admit", "person/list", "seat/list", "person/search", "team/list", "coadmin/add", "coadmin/remove", "person/remove",
-    "owner/transfer", "owner/transfer/cancel", "lapse/dismiss", "seat/free", "seat/stay", "lead/make", "lead/stop", "licence/set", "ask/refuse",
-    "invite", "invite/withdraw", "team/leader", "move/team"]);
-  const refOfKey = (w, lead) => { const r = w.db.raw.prepare("SELECT licence FROM bindings WHERE lead = ?").get(lead.pub);
-    return r && r.licence !== null ? hmacHex(HASHK, "etiuda-licence-ref", String(r.licence)).slice(0, 32) : undefined; };
   const callSigned = (w, route, lead, fields, bytesFn) => {
-    const t = w.clock.now + (++tick), licence = NAMES_LICENCE.has(route) ? refOfKey(w, lead) : undefined;
-    const body = Object.assign({ lead: lead.pub, t }, fields, licence === undefined ? {} : { licence });
+    const t = w.clock.now + (++tick);
+    const body = Object.assign({ lead: lead.pub, t }, fields);
     return w.call(route, Object.assign(body, { sig: lead.sign(bytesFn(body)) }));
   };
   const renewOwner = async (w, sub, hd, lead) => {
@@ -507,7 +501,8 @@ async function legs(K, ck) {
     const l1 = w3.paidOf(pPerson)[0] || {};
     const admits1 = l1.id ? w3.db.raw.prepare("SELECT org FROM admits WHERE licence = ? ORDER BY org").all(l1.id).map(x => x.org) : [];
     const ps = await signin(w3, "p6d-p", "acme.example");
-    await callSigned(w3, "licence/set", ps.lead, { orgDesks: true }, RQ.licenceSetBytes);
+    const st = w3.clock.now + (++tick);
+    await w3.call("licence/set", { orgDesks: true, lead: ps.lead.pub, t: st, sig: ps.lead.sign(RQ.licenceSetBytes({ orgDesks: true, lead: ps.lead.pub, t: st })) });
     const pCk = await quietCheck(w3, ps.lead);
     const col = await deskSignin(w3, "p6d-c", "acme.example", cd);
     /* More desks are a change of quantity on the one subscription (one subscription per licence). */
