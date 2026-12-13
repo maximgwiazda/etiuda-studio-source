@@ -4967,6 +4967,9 @@ const LICENCE_SAID = {
   "signin-org": "This account's organisation has not allowed Etiuda at its sign-in provider. Its IT department can allow it; another account can be used meanwhile.",
   "signin-no-licence": "No Etiuda licence has a seat for this account. A trial, a purchase, or the licence owner assigning this account as team leader gives it one. Another account can be used instead.",
   "signin-full": "This licence has no free team leader seat. The licence's owner can free one in Studio, from the Menu, under Settings, then Account.",
+  /* The licence service's "trial-full": the trial this account had a seat on has ended and the licence bought after it has no seat free. The
+     designer's words. */
+  "signin-trial-full": "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account. The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.",
   /* The licence service's "other-account" (its keyHeld): the account signed in here is not the one this computer's team licence belongs
      to, which is never named. The copywriter's words. */
   "signin-other-account": "This computer's team licence belongs to another account. Sign in with that account instead. To use this one here, first sign out, from the Menu, under Settings, then Account.",
@@ -6743,7 +6746,7 @@ const ASK_SHOWN_MS = 30 * 86400000;
 function leftNow(st) {
   if (st.by !== "signin" || !Array.isArray(st.signinLeft)) return [];
   return st.signinLeft.filter((x) => x && /^[0-9a-f]{32}$/.test(String(x.licence)) && Number.isSafeInteger(x.at))
-    .map((x) => ({ key: x.licence + ":" + x.at, team: TEAM_PLACE.test(String(x.team)) ? x.team : null }));
+    .map((x) => ({ key: x.licence + ":" + x.at, team: TEAM_PLACE.test(String(x.team)) ? x.team : null, why: x.why === "no-seat" ? "no-seat" : "own-licence" }));
 }
 answer("studio:people-list", async (e, dir) => guard(async () => {
   const st = readServiceState(), project = String(dir == null ? "" : dir);
@@ -6795,10 +6798,14 @@ answer("studio:people-list", async (e, dir) => guard(async () => {
   /* Who left this team for a licence of their own (the service's `left`): each by the name, else the address, the list gives them; one it gives
      neither is not said. */
   const named = new Map(a.people.map((p) => [p.person, p.name || p.address || ""]));
-  const left = (Array.isArray(a.left) ? a.left : []).filter((x) => x.team === teamId && named.get(x.person)) /* plant:left-shell-team */
+  const left = (Array.isArray(a.left) ? a.left : []).filter((x) => x.why !== "no-seat" && x.team === teamId && named.get(x.person)) /* plant:left-shell-team */
     .map((x) => ({ person: x.person, name: named.get(x.person), at: x.at }));
+  /* The trial's people this licence had no seat for when it was bought (the service's `left`, "no-seat", the owner's alone): their names, said
+     once on every team's screen, since the seats are the licence's; one the service names nothing for is not said. */
+  const noSeat = (Array.isArray(a.left) ? a.left : []).filter((x) => x.why === "no-seat" && typeof x.name === "string" && x.name.trim()) /* plant:no-seat-shell */
+    .map((x) => x.name.trim());
   return Object.assign({ people: rows, invites, confirms, relay: !!relayId }, red ? { reduction: red } : {}, staysKept.length ? { staysKept } : {}, /* plant:seat-team-shell-list */
-    left.length ? { left } : {});
+    left.length ? { left } : {}, noSeat.length ? { noSeat } : {});
 }));
 answer("studio:person-admit", async (e, dir, person, from) => guard(async () => {
   const R = await refusal(), C = await licenceClient(), st = readServiceState();

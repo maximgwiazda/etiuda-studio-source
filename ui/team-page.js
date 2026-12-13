@@ -432,6 +432,9 @@
     /* A person who left this team for a licence of their own: one line each under the members (the designer's words). */
     const leftLines = team && P && Array.isArray(P.left) ? P.left.map((x) => '<p class="n" data-person-left>'
       + esc(T("{PERSON} is no longer on {TEAM}: they bought their own licence.", { PERSON: x.name, TEAM: teamName(team) })) + "</p>").join("") : "";
+    /* The trial's people the licence bought had no seat for: one line under the members, naming them all (the designer's words). */
+    const noSeatLine = P && Array.isArray(P.noSeat) && P.noSeat.length ? '<p class="n" data-trial-no-seat>'
+      + esc(T("The licence you bought has fewer seats than the trial had people. Left without a seat: {NAMES}. Adding seats or admitting them again brings them back.", { NAMES: P.noSeat.join(", ") })) + "</p>" : ""; /* plant:tp-no-seat */
     const side = (unread ? '<div class="gcard o1" data-tp-waiting><div class="ch">' + I("clock") + esc(T("Waiting ##team")) + "</div>"
         + '<p class="n" data-people-unread>' + esc(T("The list of team members could not be loaded in full.")) + "</p></div>"
       : waits.length ? '<div class="gcard o1" data-tp-waiting><div class="ch">' + I("clock") + esc(T("Waiting ##team")) + '<span class="count">' + waits.length + "</span></div>" + waits.join("") + full + "</div>" : "")
@@ -439,7 +442,7 @@
     return '<div class="tp" data-team-page data-team="' + esc((team && team.id) || "") + '">' + tpHeadHtml(S.teams || [], Math.max(0, (S.teams || []).indexOf(team)), team) + moveLinesHtml(team) + (banners || "")
       + '<div class="tp-two"><div class="tp-col"><div class="gcard o3" data-tp-members><div class="ch">' + I("desks") + esc(T("Team members"))
       + (f ? '<span class="count">' + esc(T("{K} of {N}", { K: shown.length, N: people.length })) + '</span><span class="cchip tp-flt" data-act="tp-filter" data-v="" role="button" tabindex="0" title="' + esc(fWord) + '">' + esc(fWord) + I("close") + "</span>" : "")
-      + '</div><div class="cb">' + invite + "</div>" + rows + leftLines + "</div></div>"
+      + '</div><div class="cb">' + invite + "</div>" + rows + leftLines + noSeatLine + "</div></div>"
       + '<div class="tp-col tp-side">' + side + "</div></div></div>";
   }
   /* THE PEOPLE WHO SIGNED IN, until the colleague search lands (its service half is its own piece): one row that opens in place, as Team
@@ -701,7 +704,7 @@
   /** The list read once a visit of the Team screen, for a signed-in lead: each person by pseudonym, the invitations and Joins waiting. */
   async function peopleLoad(dir) {
     if (!signedIn() || !API || !API.peopleList || !S.desks || !S.desks.team) return;
-    S.people = { dir, list: [], rows: {}, reduction: null, stayOrder: null, staysKept: [], staySaved: false, staySaid: null, invites: [], confirms: [], said: {}, left: [] };
+    S.people = { dir, list: [], rows: {}, reduction: null, stayOrder: null, staysKept: [], staySaved: false, staySaid: null, invites: [], confirms: [], said: {}, left: [], noSeat: [] };
     const r = await API.peopleList(dir);
     if (!onTeamDir(dir) || !S.people || !samePath(S.people.dir, dir)) return;
     /* A list the shell could not read whole (the service refused a page, or the read failed) is said as such, never drawn as an empty team. */
@@ -714,6 +717,8 @@
     S.people.confirms = whole && Array.isArray(r.confirms) ? r.confirms : [];
     /* Who left this team for a licence of their own, each by the name the shell gives (studio:people-list's `left`). */
     S.people.left = whole && Array.isArray(r.left) ? r.left.filter((x) => x && typeof x.name === "string" && x.name) : []; /* plant:left-tp-load */
+    /* The trial's people the licence bought had no seat for, by name (studio:people-list's `noSeat`, the owner's alone). */
+    S.people.noSeat = whole && Array.isArray(r.noSeat) ? r.noSeat.filter((x) => typeof x === "string" && x) : [];
     S.people.relay = r && !r.error && typeof r.relay === "boolean" ? r.relay : null;
     S.people.stayOrder = S.people.reduction ? S.people.list.filter((p) => p.stays === true && p.owner !== true).map((p) => p.person) : null;
     if (S.screen === "projects" && S.home === "team") paint();

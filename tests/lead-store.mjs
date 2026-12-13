@@ -1107,14 +1107,9 @@ async function computers() {
     const tIn = await lookUntil(T, async () => keyPub(T) === freshPub && ((await T.shell.mod.leadStoreShown()) || {}).held === true, 20);
     T.relayT.down = true;
     const tRoot = path.join(lab, "t-projects"), tHad = Object.keys(catalogsIn(tRoot));
-    /* PROBE: each catalog's mark as T holds it, what T's sign-in reads, and what the open of a fresh catalog answers. */
-    const marksIn = () => Object.values(catalogsIn(tRoot)).map((d) => [path.basename(d), (projectOf(d) || {}).account || ""]);
-    const probe = { hadMarks: marksIn(), by: svcState(T).by, person: svcState(T).signinPerson === labPerson("quill-lead"), holds: (() => { try { return T.shell.mod.holdBlocks(tRoot); } catch (e) { return "threw " + String(e && e.message).slice(0, 80); } })() };
     const tMade = await Studio.newProject(tRoot, "Quillmoor Offline", [{ code: "en", name: "English" }]);
     const tOffline = tMade && tMade.dir ? tMade.dir : tMade, tOfflineId = (projectOf(tOffline) || {}).id;
-    const tOpened = await T.shell.ask("studio:open", tOffline);
-    probe.open = tOpened && tOpened.error ? "error " + String(tOpened.error).slice(0, 160) : tOpened ? { account: tOpened.account || "", keys: Object.keys(tOpened).slice(0, 12).join(",") } : String(tOpened);
-    probe.offlineMark = (projectOf(tOffline) || {}).account || "";
+    await T.shell.ask("studio:open", tOffline);
     K.keepTeamKey(T.teamsFile, T.vault, A.teamId, nextEpoch(T), crypto.randomBytes(32));
     const tState = await T.shell.ask("studio:licence-signout", "state");
     const tOut = await T.shell.ask("studio:licence-signout");
@@ -1168,8 +1163,6 @@ async function computers() {
       + "and never reach the second account's store, nor does one made while nobody was signed in; one the second account makes and opens travels as theirs: "
       + short({ in: oIn, travels: oTravels, keptOut, theirs: quillIds.length, listed: oListed.length, seen: quillIds.filter((id) => oListed.indexOf(id) >= 0),
         opened: theirsOpen && (theirsOpen.error ? "refused" : "opened"), marked: oMark === otherMark }));
-    console.log("  probe lc8 " + JSON.stringify(Object.assign({}, probe, { quill: quillMark.slice(0, 8), other: otherMark.slice(0, 8),
-      hadMarks: probe.hadMarks.map(([n, m]) => n + "=" + m.slice(0, 8)), offlineMark: probe.offlineMark.slice(0, 8), now: marksIn().map(([n, m]) => n + "=" + m.slice(0, 8)) })));
     if (ONLY === "lc8") return;
 
     /* lc15: a catalog marked to no account (made while nobody was signed in) is listed, and its first open marks it to the account that opens it. */
