@@ -139,6 +139,12 @@ contextBridge.exposeInMainWorld("STUDIO", {
   licenceTransferCancel: () => ipcRenderer.invoke("studio:licence-transfer-cancel"),
   licenceLapseDismiss: (lapse) => ipcRenderer.invoke("studio:licence-lapse-dismiss", lapse),
   licenceCoadminWithdraw: (coadmin) => ipcRenderer.invoke("studio:licence-coadmin-withdraw", coadmin),
+  /* The acts on one person: found by name or address; a co-administrator added ({person} or {address}) or removed; ownership transferred; removed. */
+  licenceSeatFind: (q) => ipcRenderer.invoke("studio:licence-seat-find", q),
+  licenceCoadminAdd: (who) => ipcRenderer.invoke("studio:licence-coadmin-add", who),
+  licenceCoadminRemove: (person) => ipcRenderer.invoke("studio:licence-coadmin-remove", person),
+  licenceTransfer: (to) => ipcRenderer.invoke("studio:licence-transfer", to),
+  licencePersonRemove: (person) => ipcRenderer.invoke("studio:licence-person-remove", person),
   licenceTeamLeader: (team, to) => ipcRenderer.invoke("studio:licence-team-leader", team, to),
   /* The computers this account is signed in on (Account's Signed in on), and another one signed out after a fresh sign-in. */
   licenceKeys: () => ipcRenderer.invoke("studio:licence-keys"),

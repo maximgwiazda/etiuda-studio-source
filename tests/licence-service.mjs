@@ -383,7 +383,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2210; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2211; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -19409,6 +19409,57 @@ async function legs(K, ck) {
       && JSON.parse(coL[0])[0].role === "coadmin" && JSON.parse(coL[0])[0].licence === L && plain.status === 200 && plain.body.administers === undefined,
       "CA13 a sign-in, a renewal and a check list what the person administers, by reference, name, role and seats; a member is told none: "
       + JSON.stringify({ own: own.body.administers, co: coL, plain: plain.body.administers }));
+  });
+  await leg("CA14", async () => {
+    /* THE ACTS ON ONE PERSON AS STUDIO'S ADMINISTRATION TAB READS THEM (tests/fixtures/admin-person-answers.json, which its page legs are
+       built from): the owner's seat list with a co-administrator the transfer waits on and an address pending, the search by name, a
+       co-administrator added by pseudonym and by address and one removed, the transfer, a person removed, the refusals the tab says, and
+       the teams the tab draws beside them; and a co-administrator with no seat signing in, and their Studio's check.
+       Each case is held to the file in status and shape; LICENCE_ONLY=CA14 with --write-admin-answers writes the file afresh. */
+    const T = await coOf("ca14"), { w, ko, tn, ola, nik, ida } = T;
+    const R = {};
+    const rec = (name, r) => { R[name] = { status: r.status, body: r.body }; return r; };
+    rec("coadminAdd", await addCo(w, ko, ola.out));
+    rec("coadminAddAddress", await addCoAt(w, ko, "new.ca14@contoso.example"));
+    rec("transfer", await transferTo(w, ko, ola.out));
+    rec("seatList", await listSeats(w, ko, { t: tn() }));
+    /* Ida on Jan's team, so the search names a team, and Jan, a team leader, found by his own name. */
+    w.db.raw.prepare("UPDATE admitted_by SET team = ?, lead = ? WHERE licence = ? AND person = ?").run(T.door.team, T.pl, T.lic.id, ida.p);
+    rec("seatFind", await coSigned(w, ko, "seat/list", RQ.seatListFindBytes, { q: "colleague" }));
+    rec("seatFindLeader", await coSigned(w, ko, "seat/list", RQ.seatListFindBytes, { q: "jan" }));
+    rec("seatFindNone", await coSigned(w, ko, "seat/list", RQ.seatListFindBytes, { q: "nobody" }));
+    rec("teamList", await listTeams(w, ko, { t: tn() }));
+    rec("personRemoveCoadmin", await removePerson(w, ko, ola.out, { t: tn() }));
+    rec("personRemoveOwner", await removePerson(w, ola.k, T.ownerOut, { t: tn() }));
+    rec("personRemove", await removePerson(w, ko, ida.out, { t: tn() }));
+    await addCo(w, ko, nik.out);
+    rec("coadminRemove", await removeCo(w, ko, nik.out));
+    rec("transferNotCoadmin", await transferTo(w, ko, nik.out));
+    /* A co-administrator added by address with no seat anywhere: their sign-in and their Studio's quiet check (core.mjs seatlessAdmin). */
+    const vera = "vera.ca14@contoso.example";
+    await addCoAt(w, ko, vera);
+    const kv = newKey();
+    rec("signinSeatless", await signin(w, kv, MS, msToken(w, { sub: "ca14-vera", claims: { name: "Vera Ames", email: vera, xms_edov: true } }), { t: tn() }));
+    rec("checkSeatless", await check_(w, kv, { t: tn() }));
+    /* An array's shape is the set of its rows' shapes, so rows the service orders by a random code compare alike. */
+    const shape = v => Array.isArray(v) ? [...new Set(v.map(x => JSON.stringify(shape(x))))].sort() : v && typeof v === "object"
+      ? Object.fromEntries(Object.keys(v).sort().map(k => [k, shape(v[k])])) : v === null ? "null" : typeof v;
+    const FILE = path.join(HERE, "fixtures", "admin-person-answers.json");
+    if (process.argv.includes("--write-admin-answers")) fs.writeFileSync(FILE, JSON.stringify({ note: "The licence service's answers to the acts on one person in"
+      + " Studio's Administration tab, driven from service/licence/core.mjs in node over test keys and invented people (tests/licence-service.mjs CA14);"
+      + " tests/administration-tab.mjs builds its page fixtures from them through Studio's own client.", cases: R }, null, 1) + NL);
+    const held = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, "utf8")).cases : {};
+    const off = Object.keys(R).filter(k => !held[k] || held[k].status !== R[k].status || JSON.stringify(shape(held[k].body)) !== JSON.stringify(shape(R[k].body)));
+    const found = (R.seatFind.body.seats || []).map(x => x.name);
+    ck(off.length === 0 && Object.keys(held).length === Object.keys(R).length && R.coadminAdd.status === 200 && R.personRemove.status === 200
+      && R.personRemoveCoadmin.body.reason === "coadmin" && R.personRemoveOwner.body.reason === "owner" && R.transferNotCoadmin.body.reason === "not-coadmin"
+      && R.seatList.body.transfer && R.seatList.body.coadmins.length === 2 && found.length >= 3 && R.seatFind.body.seats.some(x => x.team && x.team.label === "Support north")
+      && R.seatFindLeader.body.seats.length === 1 && R.seatFindLeader.body.seats[0].leader === true && R.seatFindNone.body.seats.length === 0
+      && R.teamList.body.teams.some(t => t.lead === R.seatFindLeader.body.seats[0].person)
+      && R.signinSeatless.body.licence === null && R.signinSeatless.body.grant === null && (R.signinSeatless.body.administers || []).length === 1
+      && R.checkSeatless.status === 200,
+      "CA14 the acts on one person answer as tests/fixtures/admin-person-answers.json records them, case by case in status and shape: "
+      + JSON.stringify({ off, found, statuses: Object.fromEntries(Object.keys(R).map(k => [k, R[k].status + " " + (R[k].body && R[k].body.reason || "")])) }));
   });
 
   await leg("VAV2", async () => {

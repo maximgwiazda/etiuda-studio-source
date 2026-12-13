@@ -3538,10 +3538,6 @@
       "To konto zostało usunięte z licencji przez administratora. Aby znów na niej pracować, należy poprosić go o ponowne dodanie.",
     "An administrator has removed this person from the licence, so only an administrator can add them back.":
       "Ta osoba została usunięta z licencji przez administratora, więc ponownie dodać ją może tylko administrator.",
-    /* The removal's confirmation, for the bubble that asks it: the designer's words, said by no screen until it is built
-       (tests/lang-reached.mjs KNOWN_UNSAID). */
-    "Their seat is freed at once, and no sign-in, code or invitation lets them in. Each of their computers stops at its next check, within a day. Their work and the team's catalogs stay, and their company store ends. Only the owner or an administrator can add them to the licence again.":
-      "Miejsce tej osoby zostaje od razu zwolnione i żadne logowanie, kod ani zaproszenie nie przywróci jej dostępu. Każdy jej komputer przestaje działać przy najbliższym sprawdzeniu, najpóźniej w ciągu doby. Jej praca i katalogi zespołu pozostają, a jej magazyn firmowy zostaje zamknięty. Ponownie dodać ją może tylko właściciel lub administrator.",
     "{TEAM} will have no team leader until one is named.": "{TEAM} nie będzie mieć lidera zespołu, dopóki ktoś nie zostanie wyznaczony.",
     "This account has the Agent role in its organisation, and Studio is for team leaders.": "To konto ma w swojej organizacji rolę Agent, a Studio jest przeznaczone dla liderów zespołów.",
     "The organisation's IT department assigns the Team leader role to its Microsoft accounts.": "Rolę Lider zespołu przydziela dział IT organizacji na jej kontach Microsoft.",
@@ -4018,7 +4014,28 @@
     "Becomes a co-administrator on signing in before {DATE}": "Dołączy do administratorów po zalogowaniu przed {DATE}",
     "The transfer to {PERSON} lapsed: they did not open Studio within 30 days.": "Przeniesienie własności wygasło: {PERSON}. Przez 30 dni ta osoba nie otworzyła Studia.",
     "{ADDRESS} was not added: nobody signed in with it within 30 days.": "Nie dodano {ADDRESS}: nikt nie zalogował się tym adresem w ciągu 30 dni.",
-    "Dismiss ##lapse": "Zamknij",
+    "Address added on another computer": "Adres dodany na innym komputerze",
+    "A co-administrator address added on {DATE} lapsed: nobody signed in with it within 30 days.": "Adres współadministratora dodany {DATE} wygasł: nikt nie zalogował się nim w ciągu 30 dni.",
+    /* The acts on one person: the designer's templates; the matches' empty line is the lead engineer's, for the copywriter. */
+    "Find a person": "Znajdź osobę",
+    "No one on the licence matches this.": "Nikt z tej licencji nie pasuje do tego wyszukiwania.",
+    "{TEAM} · team member": "{TEAM} · członek zespołu",
+    "{TEAM} · team leader": "{TEAM} · lider zespołu",
+    "Remove from licence": "Usuń z licencji",
+    "Remove {PERSON} from the licence": "Usunięcie z licencji: {PERSON}",
+    "Their seat is freed at once, and no sign-in, code or invitation lets them in. Their computers online on a team stop within a minute, and the rest at their next check, within a day. Their work stays on each of their computers, and the team's catalogs are unchanged. Only the owner or an administrator can add them back to this licence, by name or address.":
+      "Miejsce tej osoby zostaje od razu zwolnione i żadne logowanie, kod ani zaproszenie nie przywróci jej dostępu. Jej komputery online w zespole przestają działać w ciągu minuty, a pozostałe przy najbliższym sprawdzeniu, najpóźniej w ciągu doby. Jej praca zostaje na jej komputerach, a katalogi zespołu się nie zmieniają. Ponownie dodać ją do tej licencji może tylko właściciel lub administrator.",
+    "Add a co-administrator": "Dodaj współadministratora",
+    "takes effect at once · uses no seat": "od razu · nie zajmuje miejsca",
+    "{PERSON} can then change team leaders, and add or remove co-administrators.": "{PERSON} może wtedy zmieniać liderów zespołów, dodawać i usuwać współadministratorów.",
+    "co-administrator since {DATE}": "współadministrator od {DATE}",
+    "{PERSON} loses access to this tab at once. Their teams and work are unchanged.": "{PERSON} od razu traci dostęp do tej karty. Zespoły i praca pozostają bez zmian.",
+    "Remove co-administrator": "Usuń współadministratora",
+    "Transfer ownership of {ORG}": "Przeniesienie własności licencji: {ORG}",
+    "Co-administrator · teams led: {N}": "Współadministrator · lider zespołów: {N}",
+    "Co-administrator · uses no seat": "Współadministrator · nie zajmuje miejsca",
+    "{PERSON} becomes the owner when they next open Studio. Until then you remain the owner and can cancel; afterwards, a co-administrator.":
+      "{PERSON} przejmuje własność przy następnym uruchomieniu Studia. Do tego czasu właściciel się nie zmienia i może przeniesienie anulować, a potem zostaje współadministratorem.",
     "Leads {TEAM}": "Prowadzi zespół: {TEAM}",
     "Teams led: {N}": "Prowadzone zespoły: {N}",
     "Team leaders who lead no team": "Liderzy, którzy nie prowadzą zespołu",

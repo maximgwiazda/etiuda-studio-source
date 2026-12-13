@@ -1095,6 +1095,7 @@ const OPEN_STOPPED = new Set([
   "studio:signin-door", "studio:licence-check", "studio:licence-team", "studio:licence-accept",
   "studio:licence-switch", "studio:licence-seats", "studio:licence-teams", "studio:licence-team-leader", "studio:licence-choose",
   "studio:licence-transfer-cancel", "studio:licence-lapse-dismiss", "studio:licence-coadmin-withdraw", "studio:licence-seat-free",
+  "studio:licence-coadmin-add", "studio:licence-coadmin-remove", "studio:licence-transfer", "studio:licence-person-remove", "studio:licence-seat-find",
   /* The computers this account is signed in on, and one of them signed out. */
   "studio:licence-keys", "studio:licence-key-end",
   /* Board 1017: the owner names a lead by address or from the licence's people, withdraws a naming, and confirms a candidate. */
@@ -5356,7 +5357,9 @@ async function licenceAct(way, act, sealed, provider) {
   /* A sign-in answered that the paid licence has ended is taken: the sign-in, the person and what they pay for are kept, and the door says
      the licence ended, with Buy or the portal (src/licence-client.mjs keepWho, signinEnded). Nothing else is taken without a licence or a grant. */
   const ended = way === "signin" && got.licence === "ended" && a.ended === C.PAID_ENDED; /* plant:signin-ended-taken */
-  if (!ended && got.licence !== "kept" && got.grant !== "kept" && got.grant !== "older") throw R.refuse(licenceSaid("untrusted"));
+  /* A co-administrator with no seat signs in to no licence and no grant: the sign-in and what they administer are kept, nothing else. */
+  const seatless = way === "signin" && C.keepWho({}, a).signinSeatless === true; /* plant:signin-seatless-taken */
+  if (!ended && !seatless && got.licence !== "kept" && got.grant !== "kept" && got.grant !== "older") throw R.refuse(licenceSaid("untrusted"));
   const next = Object.assign({}, readServiceState(), { by: way, lead: open.public, checked: now, tried: now });
   /* A purchase key sealed by an activation before sign-in is forgotten at a sign-in (the test architect's note 7 on S6); a
      sign-in's refresh token is kept only sealed and only for a sign-in (board 980). */
@@ -5588,7 +5591,9 @@ async function signInAsked(e, id) {
     if (r.folder) kept.folder = r.folder;
     return r.answer;
   }, () => kept, provider.id).then(async (v) => {
-    land(v && v.by === "admin" ? "back" : kept && kept.folder && kept.folder.landing === "folderorg" ? "folderorg" : "seat");
+    /* A co-administrator with no seat lands as an administrator does: the sign-in received, no seat claimed. */
+    land(v && (v.by === "admin" || readServiceState().signinSeatless === true) ? "back" /* plant:signin-seatless-land */
+      : kept && kept.folder && kept.folder.landing === "folderorg" ? "folderorg" : "seat");
     /* The folder's answer at this sign-in, and the person's store looked at under it (THE PERSON'S STORE). */
     if (kept && kept.folder) leadStoreFolderTake(provider.id, kept.folder);
     if (v && v.by === "signin") leadStoreLook(true);
@@ -6067,7 +6072,7 @@ function readTyped() {
     const s = JSON.parse(fs.readFileSync(typedAt(), "utf8"));
     const part = (o) => (o && typeof o === "object" && !Array.isArray(o) ? o : {});
     return { lead: part(s && s.lead), desk: part(s && s.desk), coadmin: part(s && s.coadmin) };
-  } catch { return { lead: {}, desk: {} }; }
+  } catch { return { lead: {}, desk: {}, coadmin: {} }; }
 }
 function writeTyped(next) {
   fs.mkdirSync(path.dirname(typedAt()), { recursive: true });
@@ -6145,6 +6150,32 @@ answer("studio:licence-choose", async (e, ref) => guard(async () => {
 answer("studio:licence-transfer-cancel", async () => guard(async () => adminAct(await refusal(), (C, open) => C.cancelTransfer(wire.licenceRequest, open, Date.now()))));
 answer("studio:licence-lapse-dismiss", async (e, lapse) => guard(async () => adminAct(await refusal(), (C, open) => C.dismissLapse(wire.licenceRequest, open, String(lapse == null ? "" : lapse), Date.now()))));
 answer("studio:licence-coadmin-withdraw", async (e, coadmin) => guard(async () => adminAct(await refusal(), (C, open) => C.withdrawCoadmin(wire.licenceRequest, open, String(coadmin == null ? "" : coadmin), Date.now()))));
+/* THE ACTS ON ONE PERSON, each on the licence the tab shows and each answered with the seats read again: a co-administrator added by the
+   pseudonym seat/list gave or by an address, which this Studio then keeps for the handle the service answers; one removed; ownership
+   transferred to one; a person removed from the licence. The page hands over a pseudonym or an address; the shell signs. */
+const PERSON_ARG = (v) => { const p = String(v == null ? "" : v); return /^[0-9a-f]{64}$/.test(p) ? p : ""; };
+answer("studio:licence-coadmin-add", async (e, who) => guard(async () => {
+  const w = who && typeof who === "object" ? who : {}, person = PERSON_ARG(w.person), address = person ? "" : String(w.address == null ? "" : w.address).trim().slice(0, 254);
+  return adminAct(await refusal(), async (C, open) => {
+    const a = await C.addCoadmin(wire.licenceRequest, open, person ? { person } : { address }, Date.now());
+    if (a && a.ok === true && !person && /^[0-9a-f]{32}$/.test(String(a.coadmin))) keepTyped("coadmin", a.coadmin, { address, at: Date.now() }); /* plant:coadmin-add-typed */
+    return a;
+  });
+}));
+answer("studio:licence-coadmin-remove", async (e, person) => guard(async () => adminAct(await refusal(), (C, open) => C.removeCoadmin(wire.licenceRequest, open, PERSON_ARG(person), Date.now()))));
+answer("studio:licence-transfer", async (e, to) => guard(async () => adminAct(await refusal(), (C, open) => C.transferOwner(wire.licenceRequest, open, PERSON_ARG(to), Date.now()))));
+answer("studio:licence-person-remove", async (e, person) => guard(async () => adminAct(await refusal(), (C, open) => C.removePerson(wire.licenceRequest, open, PERSON_ARG(person), Date.now()))));
+/* FIND A PERSON: the licence's people by a word of their name or the start of their address, for anyone who administers it; anyone else is
+   answered none and nothing is sent. A refusal is said. */
+answer("studio:licence-seat-find", async (e, q) => guard(async () => {
+  const st = readServiceState();
+  if (st.by !== "signin" || !administersView(st).administers.length) return { people: [] };
+  const open = await leadOpen();
+  if (!open) return { people: [] };
+  const a = await (await licenceClient()).seatFind(wire.licenceRequest, open, String(q == null ? "" : q).slice(0, 254), Date.now());
+  if (a.ok !== true) throw (await refusal()).refuse(licenceSaid(a.reason && LICENCE_SAID[a.reason] ? a.reason : "refused"));
+  return { people: a.people, more: a.more };
+}));
 /* A NAMED LEAD'S OWN TEAM (a team is its lead's own; decision 47): for a signed-in lead who does not own the licence, from seat/list,
    whether the owner holds a lead seat, this lead's team's seated desks and the licence's desk seats in use; the owner, and a
    Studio not signed in, are answered nothing and nothing is sent for them. */

@@ -1291,6 +1291,49 @@ async function withdrawCoadmin(ask, open, coadmin, now) {
   return call(ask, "coadmin/remove", Object.assign({ coadmin: h, lead, t, sig: signHex(open, Q.coadminRemoveHandleBytes(Object.assign({ coadmin: h, lead, t }, namedLicence(open)))) }, namedLicence(open)));
 }
 
+/* ---- THE ACTS ON ONE PERSON, from the Administration tab: each signed by the lead's key with the licence it acts on named. ---- */
+/** The licence's people whose name has a word, or whose address, starts with `q` (seat/list with q), for an administrator: {ok, people:
+ *  [{person, name, address, team: {team, label} | null, leader, coadmin, owner, you}], more} or a refusal. The code it sends is kept nowhere. */
+async function seatFind(ask, open, q, now) {
+  const text = String(q == null ? "" : q).replace(/[\x00-\x1f\x7f]/g, " ").trim().slice(0, 254);
+  const lead = open.public, t = Math.floor(now);
+  const a = await call(ask, "seat/list", Object.assign({ q: text, lead, t, sig: signHex(open, Q.seatListFindBytes(Object.assign({ q: text, lead, t }, namedLicence(open)))) }, namedLicence(open)));
+  if (a.ok !== true) return a;
+  const people = (Array.isArray(a.seats) ? a.seats : []).filter((x) => x && PERSON_RE.test(String(x.person))).slice(0, 10)
+    .map((x) => Object.assign(whoOfRow(x), { team: x.team && TEAM_RE.test(String(x.team.team)) ? { team: x.team.team, label: textOr(x.team.label, 128) } : null,
+      leader: x.leader === true, coadmin: x.coadmin === true, owner: x.owner === true, you: x.you === true })); /* plant:seat-find-client */
+  return { ok: true, people, more: a.more === true };
+}
+/** A co-administrator added (coadmin/add): a person seated on the licence by the pseudonym seat/list gave, or an address not yet on it. */
+async function addCoadmin(ask, open, who, now) {
+  const lead = open.public, t = Math.floor(now), w = who || {};
+  if (PERSON_RE.test(String(w.person))) {
+    const person = String(w.person);
+    return call(ask, "coadmin/add", Object.assign({ person, lead, t, sig: signHex(open, Q.coadminAddBytes(Object.assign({ person, lead, t }, namedLicence(open)))) }, namedLicence(open)));
+  }
+  const address = addressForm(w.address);
+  if (!address) return { ok: false, reason: "malformed" };
+  return call(ask, "coadmin/add", Object.assign({ address, lead, t, sig: signHex(open, Q.coadminAddAddressBytes(Object.assign({ address, lead, t }, namedLicence(open)))) }, namedLicence(open)));
+}
+/** A co-administrator removed (coadmin/remove), by the pseudonym seat/list gave. */
+async function removeCoadmin(ask, open, person, now) {
+  const p = String(person || ""), lead = open.public, t = Math.floor(now);
+  if (!PERSON_RE.test(p)) return { ok: false, reason: "malformed" };
+  return call(ask, "coadmin/remove", Object.assign({ person: p, lead, t, sig: signHex(open, Q.coadminRemoveBytes(Object.assign({ person: p, lead, t }, namedLicence(open)))) }, namedLicence(open)));
+}
+/** The owner's transfer of ownership to a co-administrator (owner/transfer), by the pseudonym seat/list gave; no fresh sign-in. */
+async function transferOwner(ask, open, to, now) {
+  const p = String(to || ""), lead = open.public, t = Math.floor(now);
+  if (!PERSON_RE.test(p)) return { ok: false, reason: "malformed" };
+  return call(ask, "owner/transfer", Object.assign({ to: p, lead, t, sig: signHex(open, Q.ownerTransferBytes(Object.assign({ to: p, lead, t }, namedLicence(open)))) }, namedLicence(open)));
+}
+/** A person removed from the licence (person/remove), by the pseudonym seat/list gave. */
+async function removePerson(ask, open, person, now) {
+  const p = String(person || ""), lead = open.public, t = Math.floor(now);
+  if (!PERSON_RE.test(p)) return { ok: false, reason: "malformed" };
+  return call(ask, "person/remove", Object.assign({ person: p, lead, t, sig: signHex(open, Q.personRemoveBytes(Object.assign({ person: p, lead, t }, namedLicence(open)))) }, namedLicence(open)));
+}
+
 /** The owner's teams (team/list), signed by the lead's key: {ok, teams: [{team, label, lead, size, members: [{person, name, address}],
  *  waiting?: {order, to, name, at}}], more} or a refusal. A team of no team id's shape is dropped, a leader or member of no pseudonym's shape
  *  is none, and no code is kept. `waiting` is a Change team leader the team still waits on, kept only whole: the order by its 32-hex id, the
@@ -1662,4 +1705,5 @@ export { quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS, ENDED, PAID_E
   listPeople, LIST_PAGES, admitPerson, withdrawPerson, setDoors, moveTeam, moveTaken, moveState, storeStudio, folderAsk, folderQuiet, folderTokenOf, licenceAdmin, adminCard, adminCheck, SIGNIN_SECRET_FILE, SIGNIN_SECRET_SHAPE, signinSecretRead, setSigninPacked, signinSecretPart, traceLine,
   setSigninPolicy, pinnedProviders, pinRefuses, whoOf, serviceScopeOf, ACCESS_MAX,
   PICTURE_SCOPE, PICTURE_OFF_MS, PICTURE_MAX, accountOf, accountKept, pictureRefused, pictureTokenOf, pictureType, pictureFetch,
-  PLATFORM, keysList, keyEnd, keyEndFlow, administersOf, cancelTransfer, dismissLapse, withdrawCoadmin };
+  PLATFORM, keysList, keyEnd, keyEndFlow, administersOf, cancelTransfer, dismissLapse, withdrawCoadmin,
+  seatFind, addCoadmin, removeCoadmin, transferOwner, removePerson };

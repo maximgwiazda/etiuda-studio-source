@@ -3712,7 +3712,9 @@ await leg("si81", async () => {
     /* Moved for the person's store (tests/lead-store.mjs): old, a taken sign-in landed the seat; new, the seat, or the folder's own page
        where the organisation refused the person's folder, then the folder's answer is kept and the store looked at; the window is now up to
        1300 characters (was 900). */
-    seat: /\}, \(\) => kept, provider\.id\)\.then\(async \(v\) => \{\s*land\(v && v\.by === "admin" \? "back" : kept && kept\.folder && kept\.folder\.landing === "folderorg" \? "folderorg" : "seat"\);[\s\S]{0,1300}?return Object\.assign\(v, \{ picture: pictureNow\(readServiceState\(\)\) \}\);\s*\}, \(err\) => \{ land\(signInLanding\(flowed, managedHere\(\)\)\); throw err; \}\)/.test(mainText) };
+    /* Moved for a co-administrator with no seat (si160): old, "back" for an administrator's card alone; new, also for a seatless sign-in, under
+       a comment saying so. */
+    seat: /\}, \(\) => kept, provider\.id\)\.then\(async \(v\) => \{\s*\/\*[^*]*\*\/\s*land\(v && \(v\.by === "admin" \|\| readServiceState\(\)\.signinSeatless === true\) \? "back" \/\* plant:signin-seatless-land \*\/\s*: kept && kept\.folder && kept\.folder\.landing === "folderorg" \? "folderorg" : "seat"\);[\s\S]{0,1300}?return Object\.assign\(v, \{ picture: pictureNow\(readServiceState\(\)\) \}\);\s*\}, \(err\) => \{ land\(signInLanding\(flowed, managedHere\(\)\)\); throw err; \}\)/.test(mainText) };
   check(Object.values(parts).every(Boolean),
     "si81 the shell's press lands the loopback with how the sign-in ended: the service's refusal could-not-finish, the person's Cancel and the organisation's"
     + " refusal at the provider each their own page, under the page's policy, after a 303 to the loopback's own path; a sign-in taken lands the seat: "
@@ -6441,6 +6443,50 @@ const run129 = async (root, service) => {
   } finally { sh.done(); }
   return { said, st };
 };
+/* A sign-in run as run129 runs it, then Sign out on the same shell: the browser's landing page, and the keys/end the sign-out sent. */
+const run160 = async (root, service) => {
+  const sh = await shellOn({ root, stopped: true, env: { STUDIO_VENDOR_KEY: null, STUDIO_TEST_RELAY_SYNC: "none" } });
+  let said = null, st = {}, landed = "", out = null, ended = null, waited = null;
+  try {
+    const setNonce = standIn(MS, { service, claims: { iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 } });
+    const seen = sh.opened.length;
+    const press = sh.ask("studio:licence-signin", "microsoft").catch((e) => ({ threw: String(e && e.message || e) }));
+    for (let i = 0; i < 200 && sh.opened.length === seen; i++) await new Promise((r) => setTimeout(r, 10));
+    let q = new URL(sh.opened[seen] || "https://x.invalid/").searchParams;
+    const redirect = q.get("redirect_uri") || "http://127.0.0.1:1";
+    setNonce(q.get("nonce"));
+    let back = await getWhole(redirect + "/?code=c0de&state=" + encodeURIComponent(q.get("state") || ""));
+    let page = await getWhole(redirect + String(back.headers.location || "/none"));
+    if (page.status === 303 && /^https:\/\/login\.microsoftonline\.com\//.test(String(page.headers.location || ""))) {
+      q = new URL(String(page.headers.location)).searchParams;
+      back = await getWhole(redirect + "/?code=c0de&state=" + encodeURIComponent(q.get("state") || ""));
+      page = await getWhole(redirect + String(back.headers.location || "/none"));
+    }
+    landed = page.body;
+    said = await press;
+    try { st = JSON.parse(fs.readFileSync(sh.file("licence-service.json"), "utf8")); } catch { st = {}; }
+    if (st.by === "signin") {
+      const was = answer;
+      let pub = "";
+      try { pub = JSON.parse(fs.readFileSync(sh.file("signing-key.json"), "utf8")).public || ""; } catch { pub = ""; }
+      answer = (url, init) => {
+        if (/\/v1\/keys\/end$/.test(String(url))) {
+          const b = init && init.body ? JSON.parse(Buffer.from(init.body).toString("utf8")) : {};
+          ended = b.key === pub && b.lead === pub;
+          return { status: 200, body: '{"ok":true,"ended":true}' };
+        }
+        return { status: 503, body: '{"ok":false,"reason":"unreached"}' };
+      };
+      /* This harness reaches no person's store, so the key made at the sign-in is owed to it and the first press waits; the person's
+         Sign out anyway ("lose") then ends the key. */
+      try {
+        waited = await sh.ask("studio:licence-signout");
+        out = await sh.ask("studio:licence-signout", "lose");
+      } finally { answer = was; }
+    }
+  } finally { sh.done(); }
+  return { said, st, landed, out, ended, waited };
+};
 await leg("si129", async () => {
   const { tree, planted: once } = treeWithIds("tree-ended", MS.clientId, "");
   const B = require(path.join(ROOT, "src", "buy-path.cjs"));
@@ -7541,6 +7587,95 @@ await leg("si159", async () => {
   };
   check(Object.values(parts).every(Boolean), "si159 an administrator with no seat is marked so at sign-in, and their Sign out ends the key at the service and"
     + " keeps nothing here, where a seated sign-out that keeps clears nothing: " + JSON.stringify({ parts, bare, seated }));
+});
+
+/* ---- si160, a co-administrator with no seat signs in (service/licence/core.mjs seatlessAdmin) -----------------------------------------
+   Added by address, they hold no seat anywhere: the service answers their sign-in ok with no licence and no grant, only their code and what
+   they administer, as tests/fixtures/admin-person-answers.json records it. The shell keeps the sign-in and what they administer (was: refused
+   as untrusted, nothing kept); the door and Account say the account manages the licence and has no seat, offer no Buy and no trial and claim
+   no seat, and the door's Administration opens the tab on the licence they administer; their quiet check keeps it all. English and Polish. */
+await leg("si160", async () => {
+  const REC = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "admin-person-answers.json"), "utf8")).cases;
+  const SIGNIN = REC.signinSeatless.body, CHECK = REC.checkSeatless.body, ref = SIGNIN.administers[0].licence;
+  const UI = path.join("ui", "settings-and-signin.js");
+  const MANAGES = tableSaid("This account manages the licence but has no seat on it.");
+  const look = async (said, lang, source) => {
+    const s = await studio(said, { lang, source: source ? Object.assign({ "ui/app.js": APP }, { [UI.replace(/\\/g, "/")]: source }) : undefined });
+    const door = s.main(), acct = s.sx();
+    s.P.S.screen = "projects"; s.P.paint();
+    await s.press("to-admin");
+    return { door, acct, screen: s.P.S.screen, lic: s.P.S.lic && s.P.S.lic.adminLicence };
+  };
+  const pageOk = (v, w) => {
+    const d = plainText(v.door), a = plainText(v.acct), both = d + " " + a;
+    return /data-signin-door/.test(v.door) && d.indexOf(w.manages) >= 0 && /data-act="to-admin"/.test(v.door) && a.indexOf(w.noSeat) >= 0
+      && a.indexOf(w.manages) >= 0 && !/data-act="buy-open"/.test(v.door + v.acct) && !w.trial.test(both) && both.indexOf(w.seat) < 0
+      && v.screen === "admin" && v.lic === ref;
+  };
+  const WORDS = { en: { manages: MANAGES.en, noSeat: tableSaid("No seat").en, seat: tableSaid("Etiuda Studio, team leader seat").en, trial: /trial/i },
+    pl: { manages: MANAGES.pl, noSeat: tableSaid("No seat").pl, seat: tableSaid("Etiuda Studio, team leader seat").pl, trial: /próbn/i } };
+  const { tree } = treeWithIds("tree-seatless", MS.clientId, "");
+  const { said, st, landed, out, ended, waited } = await run160(tree, SIGNIN);
+  const parts = {
+    taken: !!said && !said.error && !said.threw && st.by === "signin" && st.signinCode === SIGNIN.me && st.signinOwner === false
+      && Array.isArray(st.signinAdministers) && st.signinAdministers.length === 1 && st.signinAdministers[0].licence === ref && st.signinEnded === undefined,
+    shown: !!said && said.licence && said.licence.status === "none" && said.works === false && said.adminLicence === ref && said.administers.length === 1,
+    /* The browser's landing says the sign-in was received, as an administrator's does, never that a seat is held. */
+    landed: landIs(landed, "back", "en"),
+    /* Stored as a seatless administrator's, so Sign out ends the key at the service and leaves the sign-in nowhere (si159). */
+    stored: st.signinSeatless === true,
+    signedOut: !!waited && waited.by === "signin" && ended === true && !!out && !out.error && out.by === null,
+  };
+  /* Their Studio's quiet check: the answer recorded for that same key, kept as a signed-in check keeps one, nobody asked to sign in. */
+  const after = await C.afterCheck(null, MS, CHECK, st, open, () => NOW);
+  parts.check = !!after && after.answer === CHECK && after.state.by === "signin" && after.state.signinAsk === undefined
+    && Array.isArray(after.state.signinAdministers) && after.state.signinAdministers[0].licence === ref;
+  /* The page is drawn from what the shell handed it, less the licence file an earlier leg's root signed, which this shell trusts no root for,
+     and with Buy offered, as a build with an order page offers it to anyone signed in. */
+  const handed = said && !said.error ? Object.assign({}, said, { licence: Object.assign({}, said.licence, { unusable: null }),
+    buy: Object.assign({}, said.buy, { offer: true }) }) : null;
+  const en = handed ? await look(handed, "en") : null, pl = handed ? await look(handed, "pl") : null;
+  parts.page = !!en && pageOk(en, WORDS.en);
+  parts.polish = !!pl && pageOk(pl, WORDS.pl);
+  /* The control: a sign-in answered with no licence and nothing administered is still refused, nothing kept. */
+  const none = await run160(tree, Object.assign({}, SIGNIN, { administers: [] }));
+  parts.control = !!none.said && (!!none.said.error || !!none.said.threw) && none.st.by === undefined;
+  const planted = {};
+  if (process.env.ETIUDA_PLANTS !== "off") {
+    const mainAt = path.join(tree, "shell", "main.js"), mainText = fs.readFileSync(mainAt, "utf8");
+    const from = '  const seatless = way === "signin" && C.keepWho({}, a).signinSeatless === true; /* plant:signin-seatless-taken */';
+    if (mainText.split(from).length !== 2) planted["signin-seatless-taken"] = "anchor";
+    else {
+      fs.writeFileSync(mainAt, mainText.replace(from, () => "  const seatless = false;"));
+      const p = await run160(tree, SIGNIN);
+      fs.writeFileSync(mainAt, mainText);
+      planted["signin-seatless-taken"] = p.st.by === undefined ? "red" : "held";
+    }
+    const landFrom = '    land(v && (v.by === "admin" || readServiceState().signinSeatless === true) ? "back" /* plant:signin-seatless-land */';
+    if (mainText.split(landFrom).length !== 2) planted["signin-seatless-land"] = "anchor";
+    else {
+      fs.writeFileSync(mainAt, mainText.replace(landFrom, () => '    land(v && v.by === "admin" ? "back"'));
+      const p = await run160(tree, SIGNIN);
+      fs.writeFileSync(mainAt, mainText);
+      planted["signin-seatless-land"] = landIs(p.landed, "back", "en") ? "held" : "red";
+    }
+    const uiText = fs.readFileSync(path.join(ROOT, UI), "utf8");
+    for (const [mark, from, to] of [
+      ["seatless-state", "    const seatless = isSignedIn && !works && status === \"none\" && !(l && l.unusable) && !(l && l.unseated) && adminsHeld > 0; /* plant:seatless-state */", "    const seatless = false;"],
+      ["seatless-buy", "    return !!b && !seatlessOn() && (!!b.pays || (b.offer === true && ds.status !== \"active\")); /* plant:seatless-buy */", "    return !!b && (!!b.pays || (b.offer === true && ds.status !== \"active\"));"],
+      ["seatless-door-tab", "      const tab = ds.seatless ? '<button class=\"btn sm solid\" data-act=\"to-admin\">' + esc(T(\"Administration\")) + \"</button>\" : \"\"; /* plant:seatless-door-tab */", "      const tab = \"\";"],
+    ]) {
+      if (uiText.split(from).length !== 2) { planted[mark] = "anchor"; continue; }
+      planted[mark] = handed && pageOk(await look(handed, "en", uiText.replace(from, () => to)), WORDS.en) ? "held" : "red";
+    }
+  }
+  parts.plants = process.env.ETIUDA_PLANTS === "off" || (Object.keys(planted).length === 5 && Object.values(planted).every((v) => v === "red"));
+  check(Object.values(parts).every(Boolean),
+    "si160 a co-administrator with no seat signs in: the sign-in, their code and what they administer kept, the licence none and Studio not working"
+    + " (was: refused as untrusted, nothing kept); the door and Account say the account manages the licence and has no seat, with no Buy, no trial and"
+    + " no seat claimed, and the door's Administration opens the tab on their licence; the quiet check keeps it; one administering nothing is still"
+    + " refused; the browser's landing says the sign-in was received, and Sign out ends the key at the service; English and Polish: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(planted)
+    + " " + JSON.stringify({ waited: waited && waited.signOut, ended, by: out && out.by }));
 });
 
 dropScratch(A5_SCRATCH, "sign-in");
