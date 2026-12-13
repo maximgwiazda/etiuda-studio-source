@@ -574,12 +574,15 @@
      this computer lacks, the desks a hand-over left behind, an invitation used twice, the publishing states of the team file, and the
      note an act left. The removal's own waiting is said by its row ("Removal pending"), not here. */
   /* The shell keeps each refused removal's line until the page says it was painted: told once per Desks answer, after this paint. */
-  let adminRefusedAcked = null;
-  function adminRefusedAck(list) {
-    if (!list.length || list === adminRefusedAcked) return "";
-    adminRefusedAcked = list;
-    Promise.resolve().then(() => API.adminRefusedSeen(list.length)); /* plant:tp-admin-ack */
-    return "";
+  /* The ids of the lines this paint draws, told to the shell once the Desks screen holds them (adminRefusedAck), each id once. */
+  let adminRefusedDrawn = [];
+  const adminRefusedAcked = new Set();
+  function adminRefusedAck() {
+    const ids = adminRefusedDrawn.filter((id) => !adminRefusedAcked.has(id));
+    adminRefusedDrawn = [];
+    if (!ids.length || !API.adminRefusedSeen) return;
+    ids.forEach((id) => adminRefusedAcked.add(id));
+    API.adminRefusedSeen(ids); /* plant:tp-admin-ack */
   }
   function teamBannersHtml(d, dir) {
     const t = d.team, asks = d.requests || [];
@@ -607,9 +610,9 @@
       + (d.lapse && d.lapse.step ? '<p class="lede" data-lapse="' + esc(d.lapse.step) + '">' + esc(lapseSaid(d.lapse, true)) + "</p>" : "") /* plant:g2s-page-desks */
       + (d.syncNote ? '<p class="lede" data-sync-note="' + esc(d.syncNote) + '">' + esc(syncNoteSaid(d.syncNote)) + "</p>" : "") /* plant:rs932-page */
       /* A Remove whose withdrawal the service refused as a co-administrator's (MU5): said by the person's name, or without one where none was
-         kept, until this screen has painted it once (adminRefusedAck). */
-      + (Array.isArray(d.adminRefused) ? d.adminRefused.map((n) => '<p class="lede" data-admin-refused>' + esc(n ? T("{NAME} is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.", { NAME: n }) /* plant:tp-admin-unnamed */
-        : T("A removal was refused because that person is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.")) + "</p>").join("") + adminRefusedAck(d.adminRefused) : "") /* plant:tp-admin-refused */
+         kept, until this screen has painted it (adminRefusedAck, by its id). */
+      + (Array.isArray(d.adminRefused) ? d.adminRefused.map((x) => (adminRefusedDrawn.push(x.id), x.name)).map((n) => '<p class="lede" data-admin-refused>' + esc(n ? T("{NAME} is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.", { NAME: n }) /* plant:tp-admin-unnamed */
+        : T("A removal was refused because that person is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.")) + "</p>").join("") : "") /* plant:tp-admin-refused */
       /* The relay refused a trial's grant over the team's running paid licence: the team stays on it until that grant runs out. */
       + (d.licenceHeld === true ? '<p class="lede" data-licence-held>' + esc(T("The team keeps working on its paid licence until the paid time it already holds runs out, within 45 days.")) + "</p>" : "") /* plant:trial-held-page */
       /* The members the standing list lacks (the ruling), the one line that names the people to admit again. */
@@ -635,6 +638,7 @@
      teams to put it on (teamlessHtml). */
   function paintTeams() {
     onScreen("desks");
+    adminRefusedDrawn = [];
     /* An address typed in the invitation field outlives the repaint the folder's watch makes. */
     const pc = document.querySelector ? document.querySelector("#main input[data-person-invite]") : null;
     if (pc) S.piTyped = pc.value;
@@ -673,6 +677,7 @@
       + sentLine(S.sent)
       + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
       + "</div>");
+    adminRefusedAck(); /* plant:tp-admin-ack-painted */
     const menu = document.querySelector ? document.querySelector("#main [data-tp-menu]") : null, at = document.querySelector ? document.querySelector('#main [data-act="tp-team-menu"]') : null;
     if (menu && at && at.getBoundingClientRect) { const r = at.getBoundingClientRect(); menu.style.top = Math.round(r.bottom + 6) + "px"; menu.style.left = Math.round(r.left) + "px"; }
     if (hadFocus) { const f = document.querySelector("#main input[data-person-invite]"); if (f) { f.focus(); try { f.setSelectionRange(caret, caret); } catch (_) {} } }

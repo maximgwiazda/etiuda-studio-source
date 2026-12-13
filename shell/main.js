@@ -6648,30 +6648,36 @@ function withdrawOwed() {
 /* A WITHDRAWAL THE SERVICE WILL NEVER TAKE is settled as an answered one, so it never holds the ones behind it: "administrator" (MU5: the
    person is a co-administrator, which a team leader does not act on) and "malformed" (the request itself). Everything else is asked again. */
 const NEVER_TAKEN = Object.freeze(["administrator", "malformed"]);
-/** The lead told, on the next Desks screen it opens, that the withdrawal of person `p` was refused: by the name kept with it, at most 20 kept. */
+const ADMIN_REFUSED_ID = /^[0-9a-f]{16}$/;
+/** The lead told, on the next Desks screen it opens, that the withdrawal of person `p` was refused: by the name kept with it, under an id of
+ *  its own, at most 20 kept. */
 function adminRefusedTell(p) {
   const all = readTeamPeople();
   let name = "";
   for (const id of Object.keys(all)) { const e = all[id] && all[id][p]; if (e && typeof e.name === "string" && e.name) { name = e.name; break; } }
   const cur = readStore(), list = Array.isArray(cur.adminRefused) ? cur.adminRefused : [];
-  writeStore(Object.assign({}, cur, { adminRefused: list.concat([name]).slice(-20) }));
+  writeStore(Object.assign({}, cur, { adminRefused: list.concat([{ id: crypto.randomBytes(8).toString("hex"), name }]).slice(-20) }));
 }
-/** The names adminRefusedTell kept ("" where none was), oldest first. A read does not forget them: a Desks answer may never be painted, so
- *  they stay until the page says it painted them (adminRefusedSeen). */
+/** What adminRefusedTell kept, each {id, name} (name "" where none was), oldest first. A read does not forget them: a Desks answer may never
+ *  be painted, so they stay until the page says which it painted (adminRefusedSeen). */
 function adminRefusedShown() {
   const cur = readStore();
-  return Array.isArray(cur.adminRefused) ? cur.adminRefused.map((n) => String(n || "")) : [];
+  return (Array.isArray(cur.adminRefused) ? cur.adminRefused : []).filter((x) => x && ADMIN_REFUSED_ID.test(String(x.id)))
+    .map((x) => ({ id: x.id, name: String(x.name || "") }));
 }
-/** The page painted the oldest `n` of them on the Desks screen: those are forgotten, and any told since stays. */
-function adminRefusedSeen(n) {
-  const k = Math.max(0, Math.floor(Number(n) || 0));
+/** The page painted the lines of these ids on the Desks screen: those are forgotten, and any other stays, painted or told since or not. */
+function adminRefusedSeen(ids) {
+  const seen = new Set(ids);
   const cur = readStore();
-  if (!k || !Array.isArray(cur.adminRefused)) return;
-  const rest = cur.adminRefused.slice(k); /* plant:admin-refused-seen */
+  if (!seen.size || !Array.isArray(cur.adminRefused)) return;
+  const rest = cur.adminRefused.filter((x) => !(x && seen.has(x.id))); /* plant:admin-refused-seen */
   if (rest.length) cur.adminRefused = rest; else delete cur.adminRefused;
   writeStore(cur);
 }
-answer("studio:admin-refused-seen", async (e, n) => guard(async () => { adminRefusedSeen(Number(n)); return {}; }));
+answer("studio:admin-refused-seen", async (e, ids) => guard(async () => {
+  adminRefusedSeen((Array.isArray(ids) ? ids : []).slice(0, 20).filter((x) => typeof x === "string" && ADMIN_REFUSED_ID.test(x)));
+  return {};
+}));
 async function withdrawPass() {
   if (readServiceState().by !== "signin") return;
   const owedOf = (e) => !!e && typeof e === "object" && e.withdraw === true && Number.isFinite(e.removed);
@@ -9539,6 +9545,7 @@ if (typeof module !== "undefined" && module.exports) {
     waitingBusyNow: () => waitingBusy,
     withdrawNow: () => withdrawRun,
     adminRefusedShown,
+    adminRefusedTell,
     serviceDoorsSet,
     signInLandingHtml,
     signInLanding,

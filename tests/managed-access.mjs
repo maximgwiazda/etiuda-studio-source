@@ -363,6 +363,15 @@ async function directoryHolds(K) {
   const grant = await kept({ refresh: () => json(400, { error: "invalid_grant" }), service: () => ok });
   /* The scope refused for want of consent or an interaction: the token still renews, so it is kept, and this act goes the browser's way. */
   const consent = await kept({ refresh: () => json(400, { error: "interaction_required" }), service: () => ok });
+  /* Microsoft's consent and second-factor codes under "invalid_grant", in error_codes or the description alone: kept, the browser's way. */
+  const asked65001 = await kept({ refresh: () => json(400, { error: "invalid_grant", error_description: "AADSTS65001: consent is needed.", error_codes: [65001] }), service: () => ok });
+  const asked50076 = await kept({ refresh: () => json(400, { error: "invalid_grant", error_description: "AADSTS50076: a second factor is needed." }), service: () => ok });
+  /* A 200 whose ID token the claims refuse (another audience), and one the organisation's pin refuses: dead, as a renewal forgets them. */
+  const badClaims = await kept({ refresh: () => json(200, { token_type: "Bearer", id_token: idToken(Object.assign({}, MS, { clientId: "99998888-7777-4666-8555-444433332222" })),
+    refresh_token: "rt-x", access_token: accessToken("bc") }), service: () => ok });
+  const pinned = K.signOutDirectory ? await (async () => { const s = stand({ refresh: fresh, service: () => ok });
+    const r = await K.signOutDirectory(s.io, Object.assign({}, MS, { pin: { tid: "0e0e0e0e-1111-4222-8333-444455556666" } }), named, "S:rt-old", P, () => NOW);
+    return { r, rec: s.rec }; })() : null;
   const down = await kept({ refresh: () => { throw new TypeError("fetch failed"); }, service: () => ok });
   const busy = await kept({ refresh: () => json(503, {}), service: () => ok });
   const other = await kept({ refresh: fresh, service: () => json(403, { ok: false, reason: "no-licence" }) });
@@ -390,6 +399,8 @@ async function directoryHolds(K) {
     /* A token the provider refuses, or a seal that does not open, is dead: no seal handed back, so the shell drops it and goes the browser's way. */
     refusedDead: !!grant.r && grant.r.dead === true && grant.r.refreshSealed === "",
     consentKept: !!consent.r && consent.r.dead !== true && consent.r.browser === true && consent.r.refreshSealed === "S:rt-old" && consent.rec.asks.length === 0,
+    grantAsksKept: [asked65001, asked50076].every((x) => !!x.r && x.r.dead !== true && x.r.browser === true && x.r.refreshSealed === "S:rt-old" && x.rec.asks.length === 0),
+    refusedClaimsDead: [badClaims, pinned].every((x) => !!x && !!x.r && x.r.dead === true && x.r.refreshSealed === "" && x.rec.asks.length === 0),
     unopenedDead: !!unopened && unopened.r.dead === true && unopened.r.refreshSealed === "" && unopened.r.answer.reason !== "signin-ask"
       && unopened.rec.forms.length === 0 && unopened.rec.asks.length === 0,
     flowHides: echo.rec.asks.length === 1 && echo.rec.traces.length > 0 && !echo.rec.traces.join("\n").includes(OPAQUE),
@@ -419,7 +430,7 @@ const LEGS = [
   ["ma9", directoryHolds, "Sign out everywhere on a licence of the directory's seats: a kept token refreshed for the service's scope with no browser, the route"
     + " asked once with both tokens and the licence named, signed over the bytes rebuilt here, the rotation sealed; none kept asks nothing and says the browser's"
     + " way; no role, a token too old or refused, the directory not reached and another licence's directory each said as itself, the seal kept or its rotation;"
-    + " a token refused for good or a seal that does not open handed back dead, a scope refused for consent kept and sent the browser's way; the browser's way posts its seed and access token, keeps nothing and hides its tokens from the trace"],
+    + " a token refused for good, one the pin or the claims refuse or a seal that does not open handed back dead, a scope refused for consent or an interaction, under invalid_grant too, kept and sent the browser's way; the browser's way posts its seed and access token, keeps nothing and hides its tokens from the trace"],
 ];
 for (const [id, holds, line] of LEGS) {
   let o = null;
@@ -461,6 +472,9 @@ const PLANTS = [
   ["signout-refresh-said", 'if (got.reason === "unreached" || got.reason === "stale") return', 'if (true) return', [directoryHolds]],
   /* a refused token or an unopened seal handed back as if alive; the provider's tokens left off a sign-in's hide list (traceSaid adds them) */
   ["signout-refresh-dead", "return dead;", "return { answer: dead.answer, refreshSealed: sealed };", [directoryHolds]],
+  /* Microsoft's consent or interaction codes under invalid_grant not read; a token the pin or the claims refuse kept */
+  ["signout-refresh-asks", "const asks = CONSENT_CODES.test(", "const asks = false && CONSENT_CODES.test(", [directoryHolds]],
+  ["signout-refresh-forgot", "return dead;", "return { answer: { ok: false, reason: \"signout-token\" }, refreshSealed: sealed, browser: true };", [directoryHolds]],
   ["signout-refresh-browser", 'return { answer: { ok: false, reason: "signout-token" }, refreshSealed: sealed, browser: true };', "return dead;", [directoryHolds]],
   ["signout-unseal-dead", "if (!token) return dead;", 'if (!token) return { answer: { ok: false, reason: "signin-ask" }, refreshSealed: sealed };', [directoryHolds]],
   ["trace-said-hides", 'if (typeof o[k] === "string") hide.push(o[k]);', "", [directoryHolds]],

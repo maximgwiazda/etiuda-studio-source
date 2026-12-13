@@ -6152,11 +6152,13 @@ const removeKit = async (root, people, o = {}) => {
     }
     after = (JSON.parse(fs.readFileSync(sh.file("team-people.json"), "utf8"))[TEAM_ID] || {})[PERSON_KIT] || null;
     o.people = JSON.parse(fs.readFileSync(sh.file("team-people.json"), "utf8"))[TEAM_ID] || {};
-    /* Two Desks reads that are never painted, then, with `o.ack`, the page's paint and its acknowledgement (si164). */
+    /* Two Desks reads that are never painted; then, with `o.ack`, a refusal told after both (o.newer's), and the page's paints of the
+       two answers and its acknowledgements (si164). */
     o.told = sh.mod.adminRefusedShown ? sh.mod.adminRefusedShown() : null;
     o.toldAgain = sh.mod.adminRefusedShown ? sh.mod.adminRefusedShown() : null;
     if (o.ack) {
-      for (const n of await o.ack(o.toldAgain)) await sh.ask("studio:admin-refused-seen", n);
+      if (o.newer && sh.mod.adminRefusedTell) sh.mod.adminRefusedTell(o.newer);
+      for (const ids of await o.ack([o.told, o.toldAgain])) await sh.ask("studio:admin-refused-seen", ids);
       o.toldAfter = sh.mod.adminRefusedShown ? sh.mod.adminRefusedShown() : null;
     }
   } finally { answer = was; sh.done(); }
@@ -7812,8 +7814,8 @@ const run162 = async (source) => {
     const pressed = s.calls.filter((c) => /^memberRemove/.test(c)).length;
     const b = s.get("desksBodyHtml");
     /* The lines above a team page, which the Desks body draws alone where no team is read. */
-    const banner = b ? b({ lead: true, signing: true, file: "ours", adminRefused: ["Kit"] }, TEAM_DIR) : "";
-    const bareBanner = b ? b({ lead: true, signing: true, file: "ours", adminRefused: [""] }, TEAM_DIR) : "";
+    const banner = b ? b({ lead: true, signing: true, file: "ours", adminRefused: [{ id: "0123456789abcdef", name: "Kit" }] }, TEAM_DIR) : "";
+    const bareBanner = b ? b({ lead: true, signing: true, file: "ours", adminRefused: [{ id: "fedcba9876543210", name: "" }] }, TEAM_DIR) : "";
     return { html, pressed, banner, bareBanner };
   };
   const co = await drawn(SIGNED), own = await drawn(Object.assign({}, SIGNED, { signinOwner: true }));
@@ -7832,7 +7834,7 @@ await leg("si162", async () => {
   if (!planted.off) for (const [name, from, to, part] of [
     ["tp-admin-stays", "return !!rm && rm.admin === true && !ownerOn(); /* plant:tp-admin-stays */", "return false;", "cover"],
     ["tp-admin-no-send", "if (!t || !id || leadStaysOf(id) || adminStaysOf(id)) return; /* plant:tp-admin-no-send */", "if (!t || !id || leadStaysOf(id)) return;", "noSend"],
-    ["tp-admin-refused", '+ adminRefusedAck(d.adminRefused) : "") /* plant:tp-admin-refused */', '&& "" : "")', "told"],
+    ["tp-admin-refused", '.join("") : "") /* plant:tp-admin-refused */', '.join("") && "" : "")', "told"],
     ["tp-admin-unnamed", 'esc(n ? T(', 'esc(true ? T(', "toldUnnamed"],
   ]) {
     const text = teamPage.split(from).length !== 2 ? null : teamPage.replace(from, () => to);
@@ -7849,10 +7851,10 @@ await leg("si162", async () => {
    name the removed desk had; one refused "malformed" is settled too; one the service may take later ("no-seat", the lead's own seat
    missing) stays owed, and the one owed after it is not sent. */
 const PERSON_D4 = "d4".repeat(32), PERSON_E5 = "e5".repeat(32), PERSON_F6 = "f6".repeat(32);
-const run163 = async (root, ack) => {
+const run163 = async (root, ack, newer) => {
   const owedEntry = { via: "admit", at: 1, removed: 1, withdraw: true };
   const people = () => ({ [TEAM_ID]: { [PERSON_KIT]: { code: KIT, at: 1 }, [PERSON_ADA]: owedEntry, [PERSON_D4]: owedEntry, [PERSON_E5]: owedEntry, [PERSON_F6]: owedEntry } });
-  const o = { refusedFor: { [PERSON_KIT]: "administrator", [PERSON_D4]: "malformed", [PERSON_E5]: "no-seat" }, name: "Kit", ack };
+  const o = { refusedFor: { [PERSON_KIT]: "administrator", [PERSON_D4]: "malformed", [PERSON_E5]: "no-seat" }, name: "Kit", ack, newer };
   const r = await removeKit(root, people, o);
   const at = (p) => r.sent.findIndex((x) => x.team === undefined && x.person === p);
   const entry = (p) => (o.people && o.people[p]) || null;
@@ -7864,7 +7866,7 @@ const run163 = async (root, ack) => {
     malformed: at(PERSON_D4) > at(PERSON_ADA) && settledOf(PERSON_D4),
     retryHolds: at(PERSON_E5) > at(PERSON_D4) && !!entry(PERSON_E5) && entry(PERSON_E5).withdraw === true && at(PERSON_F6) < 0
       && !!entry(PERSON_F6) && entry(PERSON_F6).withdraw === true,
-    told: JSON.stringify(o.told) === JSON.stringify(["Kit"]),
+    told: JSON.stringify((o.told || []).map((x) => x.name)) === JSON.stringify(["Kit"]) && /^[0-9a-f]{16}$/.test(o.told[0].id),
     said: JSON.stringify([r.sent.map((x) => x.person && x.person.slice(0, 4) + ":" + (x.team ? "t" : "")), o.told]).slice(0, 300),
   };
 };
@@ -7889,23 +7891,38 @@ await leg("si163", async () => {
     "si163 a queued withdrawal refused \"administrator\" is settled, the next owed one is sent after it, and the lead is told by the person's"
     + " name; \"malformed\" is settled too; \"no-seat\" stays owed and holds the one after it: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
-/* si164: the line of a refused removal outlives Desks reads that are never painted; the Desks screen paints it once and says so, once, and
-   after that acknowledgement it is gone. */
+/* si164: the line of a refused removal outlives Desks reads that are never painted. Two such answers overlap (both hold it), and a refusal
+   is told after both; the Desks screen paints each answer, the first twice, and acknowledges by the ids it painted, once each and only
+   after the screen holds them: the painted line is gone after, and the newer, never painted, stays. */
 const run164 = async (root, source) => {
-  const page = { drawn: [], acks: [] };
-  const ack = async (names) => {
-    const s = await studio(SIGNED, { source, api: { adminRefusedSeen: (n) => { page.acks.push(n); return Promise.resolve({}); } } });
-    const b = s.get("desksBodyHtml"), d = { lead: true, signing: true, file: "ours", adminRefused: names };
-    for (let i = 0; i < 2; i++) { page.drawn.push(plainText(b ? b(d, TEAM_DIR) : "")); await tick(); }
+  const page = { drawn: [], acks: [], early: 0 };
+  const ack = async (answers) => {
+    let s = null;
+    s = await studio(SIGNED, { source, api: { adminRefusedSeen: (ids) => {
+      if (plainText(s.main()).indexOf(ADMIN_LINE("Kit")) < 0) page.early++;
+      page.acks.push(ids); return Promise.resolve({});
+    } } });
+    const paint = s.P.paintDesks || s.get("paintDesks");
+    for (const [i, list] of [answers[0], answers[0], answers[1]].entries()) {
+      Object.assign(s.P.S, { teams: [], teamPickDir: TEAM_DIR, desksLoadedFor: null, desks: { lead: true, signing: true, file: "ours", adminRefused: list } });
+      if (paint) paint();
+      page.drawn.push(plainText(s.main()));
+      await tick();
+      if (i === 0) page.firstAcks = page.acks.length;
+    }
     return page.acks.slice();
   };
-  const { o } = await run163(root, ack);
-  const line = ADMIN_LINE("Kit");
+  const { o } = await run163(root, ack, "p-0b1c2d3e4f5a6b7c");
+  const line = ADMIN_LINE("Kit"), names = (l) => JSON.stringify((l || []).map((x) => x && x.name));
+  const kitId = o.told && o.told[0] && o.told[0].id;
   return {
-    kept: JSON.stringify(o.told) === JSON.stringify(["Kit"]) && JSON.stringify(o.toldAgain) === JSON.stringify(["Kit"]),
-    paintedOnce: page.drawn.length === 2 && page.drawn.every((t) => t.split(line).length === 2) && JSON.stringify(page.acks) === "[1]",
-    goneAfter: JSON.stringify(o.toldAfter) === "[]",
-    said: JSON.stringify([o.told, o.toldAgain, page.acks, o.toldAfter]),
+    kept: names(o.told) === '["Kit"]' && JSON.stringify(o.toldAgain) === JSON.stringify(o.told),
+    paintedOnce: page.drawn.length === 3 && page.drawn.every((t) => t.split(line).length === 2)
+      && JSON.stringify(page.acks) === JSON.stringify([[kitId]]) && page.firstAcks === 1,
+    afterPaint: page.acks.length > 0 && page.early === 0,
+    goneAfter: Array.isArray(o.toldAfter) && !o.toldAfter.some((x) => x.id === kitId),
+    newerStays: Array.isArray(o.toldAfter) && o.toldAfter.length === 1 && o.toldAfter[0].id !== kitId && /^[0-9a-f]{16}$/.test(o.toldAfter[0].id),
+    said: JSON.stringify([o.told, page.acks, page.early, o.toldAfter]),
   };
 };
 await leg("si164", async () => {
@@ -7913,16 +7930,22 @@ await leg("si164", async () => {
   const planted = process.env.ETIUDA_PLANTS === "off" ? { off: "skipped" } : {};
   if (!planted.off) {
     for (const [name, from, to, part] of [
-      ["admin-refused-shown-taken", "  return Array.isArray(cur.adminRefused) ? cur.adminRefused.map((n) => String(n || \"\")) : [];",
-        "  const was = Array.isArray(cur.adminRefused) ? cur.adminRefused.map((n) => String(n || \"\")) : []; delete cur.adminRefused; writeStore(cur); return was;", "kept"],
-      ["admin-refused-seen", "  const rest = cur.adminRefused.slice(k); /* plant:admin-refused-seen */", "  const rest = cur.adminRefused;", "goneAfter"],
+      ["admin-refused-shown-taken", "  const cur = readStore();\n  return (Array.isArray(cur.adminRefused)",
+        "  const cur = readStore(), was = cur.adminRefused; delete cur.adminRefused; writeStore(cur); cur.adminRefused = was;\n  return (Array.isArray(cur.adminRefused)", "kept"],
+      ["admin-refused-seen", "  const rest = cur.adminRefused.filter((x) => !(x && seen.has(x.id))); /* plant:admin-refused-seen */", "  const rest = cur.adminRefused;", "goneAfter"],
     ]) {
       const t = plantedTree(name, [[path.join("shell", "main.js"), from, to]]);
       planted[name] = !t ? "anchor" : (await run164(t))[part] === false ? "red" : "held";
     }
     const teamPage = fs.readFileSync(path.join(ROOT, "ui", "team-page.js"), "utf8");
-    const from = "    if (!list.length || list === adminRefusedAcked) return \"\";", to = "    if (!list.length) return \"\";";
-    planted["tp-admin-ack"] = teamPage.split(from).length !== 2 ? "anchor" : (await run164(ROOT, { "ui/team-page.js": teamPage.replace(from, () => to) })).paintedOnce === false ? "red" : "held";
+    for (const [name, edits, part] of [
+      ["tp-admin-ack-once", [["    const ids = adminRefusedDrawn.filter((id) => !adminRefusedAcked.has(id));", "    const ids = adminRefusedDrawn.slice();"]], "paintedOnce"],
+      ["tp-admin-ack-painted", [["    adminRefusedAck(); /* plant:tp-admin-ack-painted */", ""],
+        ['    $("#main").innerHTML = newerOut(\'<div class="pad desks-screen">\'', '    adminRefusedAck(); $("#main").innerHTML = newerOut(\'<div class="pad desks-screen">\'']], "afterPaint"],
+    ]) {
+      const text = edits.every(([a]) => teamPage.split(a).length === 2) ? edits.reduce((t, [a, b]) => t.replace(a, () => b), teamPage) : null;
+      planted[name] = !text ? "anchor" : (await run164(ROOT, { "ui/team-page.js": text }))[part] === false ? "red" : "held";
+    }
   }
   out.plants = !!planted.off || Object.values(planted).every((v) => v === "red");
   out.planted = JSON.stringify(planted);

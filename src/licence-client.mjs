@@ -485,6 +485,12 @@ async function authorizeRequest(provider, port, lead, rand = crypto.randomBytes,
 
 const ORG_REFUSED = new Set(["consent_required", "admin_policy_enforced"]);
 const CONSENT_CODES = /\bAADSTS(?:65001|90094|90095)\b/;
+/* Microsoft's codes for an interaction the person must give in the browser (a second factor or its enrolment, a device check). With
+   CONSENT_CODES they may come under "invalid_grant", and then the token is not refused for good. */
+const INTERACTION_CODES = /\bAADSTS(?:50072|50074|50076|50079|50158|53000|53001)\b/;
+/** The AADSTS codes a provider's refusal `said` names, in its error_codes and its description, as one line for the codes' patterns. */
+const codesSaid = (said) => (Array.isArray(said.error_codes) ? said.error_codes.filter((n) => Number.isSafeInteger(n)).slice(0, 8).map((n) => "AADSTS" + n) : [])
+  .concat(typeof said.error_description === "string" ? said.error_description.slice(0, 2000).match(/AADSTS\d{1,8}/g) || [] : []).join(" ");
 /* AADSTS65004 is the person declining the consent page: their own Cancel, read before the organisation's codes. */
 const DECLINED_CODE = /\bAADSTS65004\b/;
 /* AADSTS50105: the account is not assigned to the application in its organisation's directory. */
@@ -1039,7 +1045,7 @@ async function refreshed(io, provider, token, clock, hide, extra) {
     if (said.status === 200 && !said.error && !said.detail) said.detail = traceClaims(res, "", clock());
     trace(io, provider.id, "refresh", got.reason, said, hide);
     /* The provider's own error code, so a caller can tell a token it refuses for good (invalid_grant) from a scope it will not give silently. */
-    return typeof said.error === "string" ? Object.assign({}, got, { providerError: said.error.slice(0, 64) }) : got;
+    return typeof said.error === "string" ? Object.assign({}, got, { providerError: said.error.slice(0, 64), providerCodes: codesSaid(said) }) : got;
   }
   trace(io, provider.id, "refresh", "ok", { status: said.status, detail: traceClaims(res, "", clock()).replace(/^.*, nonce /, "nonce ")
     + ", refresh token " + (got.refreshToken ? "replaced" : "kept") }, hide);
@@ -1369,10 +1375,10 @@ async function signOutPersonByToken(ask, open, person, now, fresh) {
   return a.ok === true ? a : Object.assign({}, a, { reason: DIRECTORY_SAID[a.reason] || a.reason }); /* plant:signout-token-said */
 }
 /** By the sealed refresh token: {answer, refreshSealed, dead?, browser?}, the seal a rotation brought or the one given. None kept answers
- *  "signin-ask" and asks nothing; a provider not reached or busy is the directory not reached, the seal kept. A seal that does not open, or a
- *  token the provider refuses for good (invalid_grant), is `dead`: no seal is handed back, and the caller drops it and goes the browser's
- *  way. Any other refusal of the scope (consent or an interaction it asks) is `browser`: the seal kept for the ordinary renewal, and this one
- *  act goes the browser's way. */
+ *  "signin-ask" and asks nothing; a provider not reached or busy is the directory not reached, the seal kept. A seal that does not open, a
+ *  token the provider refuses for good (invalid_grant naming no consent or interaction), or one whose ID token the pin or the claims
+ *  refuse, is `dead`: no seal is handed back, and the caller drops it and goes the browser's way. Any other refusal of the scope (consent
+ *  or an interaction it asks) is `browser`: the seal kept for the ordinary renewal, and this one act goes the browser's way. */
 async function signOutDirectory(io, provider, open, sealed, person, clock) {
   if (!sealed || !provider) return { answer: { ok: false, reason: "signin-ask" }, refreshSealed: sealed || "" }; /* plant:signout-kept-only */
   let token = "";
@@ -1384,7 +1390,10 @@ async function signOutDirectory(io, provider, open, sealed, person, clock) {
   if (!got.ok || !got.accessToken) {
     /* This computer's clock out ("stale") leaves the token as good as it was, as a renewal keeps it; only a refusal of the token is dead. */
     if (got.reason === "unreached" || got.reason === "stale") return { answer: { ok: false, reason: got.reason === "stale" ? "stale" : "signout-unreached" }, refreshSealed: sealed }; /* plant:signout-refresh-said */
-    if (got.ok !== true && got.providerError === "invalid_grant") return dead; /* plant:signout-refresh-dead */
+    /* A token the pin or the claims refuse is refused for good, as a renewal forgets it (renewSignIn). */
+    if (got.reason === "signin-tenant" || got.reason === "signin-token") return dead; /* plant:signout-refresh-forgot */
+    const asks = CONSENT_CODES.test(got.providerCodes || "") || INTERACTION_CODES.test(got.providerCodes || ""); /* plant:signout-refresh-asks */
+    if (got.ok !== true && got.providerError === "invalid_grant" && !asks) return dead; /* plant:signout-refresh-dead */
     return { answer: { ok: false, reason: "signout-token" }, refreshSealed: sealed, browser: true }; /* plant:signout-refresh-browser */
   }
   const answer = await signOutPersonByToken(io.ask, open, person, clock(), { provider: provider.id, idToken: got.idToken, accessToken: got.accessToken });
