@@ -192,11 +192,11 @@ const personWithdrawAdminBytes = ({ person, team, lead, t, provider, tokenHash, 
   : lines(DOMAINS.personWithdrawAdmin, [person, team, lead, t, provider, tokenHash, accessHash].concat(seedLine(seed))));
 /** The owner signing persons out everywhere on their licence (person/signout): the number of persons, each one's pseudonym on the licence in
  *  the order sent, the Studio key that signs, t. With the directory administrator's tokens (personSignoutAdmin), then the provider, the ID
- *  token's hash, the access token's hash and the seed where the ID token is a first sign-in's. Signed by that key. The owner's or a
- *  co-administrator's names its licence last (licenceLine). */
+ *  token's hash, the access token's hash and the seed where the ID token is a first sign-in's. Signed by that key. Either names its
+ *  licence last (licenceLine). */
 const personSignoutBytes = ({ persons, lead, t, licence }) => lines(DOMAINS.personSignout, [persons.length].concat(persons, [lead, t], licenceLine(licence)));
-const personSignoutAdminBytes = ({ persons, lead, t, provider, tokenHash, accessHash, seed }) => lines(DOMAINS.personSignoutAdmin,
-  [persons.length].concat(persons, [lead, t, provider, tokenHash, accessHash], seedLine(seed)));
+const personSignoutAdminBytes = ({ persons, lead, t, provider, tokenHash, accessHash, seed, licence }) => lines(DOMAINS.personSignoutAdmin,
+  [persons.length].concat(persons, [lead, t, provider, tokenHash, accessHash], seedLine(seed), licenceLine(licence)));
 export { personSignoutBytes, personSignoutAdminBytes };
 /** A lead setting the doors of the relay teams it leads (board 980, the door-finding; the yeses):
  *  the lead, t, the number of doors, then each door's team id, relay team id, relay address, the lead key's id and the lead's box,

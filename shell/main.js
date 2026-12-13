@@ -4994,6 +4994,12 @@ const LICENCE_SAID = {
   /* A desk seat this lead may not free (decision 46: "a press the service refused must read
      as refused, with the owner named as the one to ask"): the copywriter's words. */
   "seat-owner": "This Studio may not free this seat, so nothing was changed. The licence's owner can free it.",
+  /* Sign out everywhere on a licence of the directory's seats, refused: the designer's words for the role, the sign-in and the directory;
+     the work account of another company's directory a placeholder for the designer. */
+  "signout-no-role": "This work account does not hold Etiuda's administrator role in your company directory, so no one was signed out. Whoever manages the directory can give the role.",
+  "signout-token": "The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.",
+  "signout-unreached": "Your company directory could not be reached, so no one was signed out. Try again in a few minutes.",
+  "signout-no-licence": "This work account belongs to another company directory than this licence's, so no one was signed out. Sign in with a work account of this licence's company.",
   /* A co-lead's desk seat, which only the licence's owner frees (the owner's decision 29 (b); the service's 403 lead-seat). Words: a placeholder for the copywriter. */
   /* A team leader's act on a co-administrator (a withdrawal, a seat freed), refused "administrator": the designer's words, {NAME} the person. */
   "administrator": "{NAME} is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.", /* plant:said-administrator */
@@ -5245,6 +5251,8 @@ async function licenceNow() {
     accountName: (st.by === "signin" || st.by === "admin") && typeof st.signinName === "string" ? st.signinName : "", /* plant:st-account-name-handed */
     picture: pictureNow(st),
     signinAsk: st.signinAsk === true,
+    /* Whether a sign-in is kept to refresh, so Sign out everywhere on a licence of the directory's seats asks no browser (directorySignOut). */
+    signinKept: st.by === "signin" && typeof st.refreshSealed === "string" && st.refreshSealed !== "",
     /* A renewal refused because the person was removed from the licence: Account says so in place of the renewal's line. */
     signinRemoved: st.by === "signin" && st.signinAsk === true && st.signinRemoved === true,
     /* The person's store as Account says it (leadStoreShown). */
@@ -6164,8 +6172,38 @@ answer("studio:licence-coadmin-add", async (e, who) => guard(async () => {
 answer("studio:licence-coadmin-remove", async (e, person) => guard(async () => adminAct(await refusal(), (C, open) => C.removeCoadmin(wire.licenceRequest, open, PERSON_ARG(person), Date.now()))));
 answer("studio:licence-transfer", async (e, to) => guard(async () => adminAct(await refusal(), (C, open) => C.transferOwner(wire.licenceRequest, open, PERSON_ARG(to), Date.now()))));
 answer("studio:licence-person-remove", async (e, person) => guard(async () => adminAct(await refusal(), (C, open) => C.removePerson(wire.licenceRequest, open, PERSON_ARG(person), Date.now()))));
-/* Sign out everywhere: one person, on the licence the tab shows; this computer's own sign-in is untouched. */
-answer("studio:licence-person-signout", async (e, person) => guard(async () => adminAct(await refusal(), (C, open) => C.signOutPerson(wire.licenceRequest, open, PERSON_ARG(person), Date.now()))));
+/* Sign out everywhere: one person, on the licence the tab shows; this computer's own sign-in is untouched. On a licence of the directory's
+   seats, by its directory administrator's tokens (directorySignOut); on any other, by this Studio's key. */
+answer("studio:licence-person-signout", async (e, person) => guard(async () => {
+  const R = await refusal(), st = readServiceState();
+  if (directoryShown(st)) return directorySignOut(e, R, st, PERSON_ARG(person));
+  return adminAct(R, (C, open) => C.signOutPerson(wire.licenceRequest, open, PERSON_ARG(person), Date.now()));
+}));
+/** Whether the licence the tab shows is one this person administers as its directory's administrator. */
+function directoryShown(st) {
+  const L = adminLicenceOf(st);
+  return administersView(st).administers.some((x) => x.licence === L && x.role === "directory");
+}
+/* By the kept refresh token, with no browser, the rotation kept; else one browser sign-in, one at a time as every sign-in, nothing of it kept. */
+async function directorySignOut(e, R, st, person) {
+  const C = await licenceClient(), provider = C.providerOf(String(st.provider || ""));
+  if (!provider || !person) throw R.refuse(licenceSaid("refused"));
+  const open = await leadReady(R);
+  let r = null;
+  if (st.refreshSealed) {
+    r = await C.signOutDirectory(await signInIo(), provider, open, st.refreshSealed, person, Date.now);
+    const now = readServiceState();
+    if (r && r.refreshSealed && r.refreshSealed !== st.refreshSealed && sameSignIn(st, now)) writeServiceState(Object.assign({}, now, { refreshSealed: r.refreshSealed }));
+  } else {
+    if (signInRun) throw R.refuse(licenceSaid("refused"));
+    const io = await signInIo(e.sender);
+    try { signInRun = C.signOutDirectoryFlow(io, provider, open, person, Date.now); r = await signInRun; }
+    finally { signInRun = null; signInLoop = null; signInOpened = ""; }
+  }
+  const a = r && r.answer;
+  if (!a || a.ok !== true) throw R.refuse(licenceSaid(a && a.reason && LICENCE_SAID[a.reason] ? a.reason : "refused")); /* plant:directory-said */
+  return leadSeatsNow();
+}
 /* FIND A PERSON: the licence's people by a word of their name or the start of their address, for anyone who administers it; anyone else is
    answered none and nothing is sent. A refusal is said. */
 answer("studio:licence-seat-find", async (e, q) => guard(async () => {

@@ -86,12 +86,17 @@
  *   ad39 the Seats heading only over the seats: none where the answer carries no count, drawn with its bar at 0 of 0; English and Polish
  *   ad38 the Administrators card's pending lines (a co-administrator's address, a transfer waiting) wrap under the name, never cut; English and Polish
  *   ad40 Sign out everywhere: on the chosen person's row and from a member's chip on a team card, for the owner and a co-administrator, never on
- *        the owner or the one asking, nor on a licence of the directory's seats; its bubble, the ordinary licence's words, a refusal said, and
+ *        the owner or the one asking; its bubble, the ordinary licence's words, a refusal said, and
  *        Confirm asks the shell once for the person; English and Polish
  *   ad44 a team leader's act on a co-administrator, refused "administrator" by the service, is said in the designer's words with the person's
  *        name, English and Polish
  *   ad41 the client signs Sign out everywhere (person/signout) for one person with the licence named, sends nothing malformed, and the shell
  *        answers it through the administrator's one act
+ *   ad42 Sign out everywhere on a licence of the directory's seats: offered its directory administrator on the row and a member's chip, never
+ *        Remove; the company licence's words; with a sign-in kept no more, with none the line that a browser sign-in comes first; Confirm asks
+ *        the shell once; a refusal said as itself; English and Polish
+ *   ad43 the shell signs out on a licence of the directory's seats by the kept refresh token, else by a browser sign-in, and says each of
+ *        the directory's refusals in its own words; the page is told whether a sign-in is kept
  *       (ad33 to ad37 are drawn from tests/fixtures/admin-person-answers.json, read through Studio's own client)
  *   ad31 the client keeps what a person administers, and what an administrator's seat/list adds, only whole; Cancel transfer, Dismiss and
  *       Withdraw are signed over requests.mjs's bytes with the licence the key was opened on; the shell names the licence last chosen on
@@ -122,7 +127,7 @@ function check(ok, line, detail) {
 }
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 /* The legs that run in node alone, with no browser. */
-const NODE_LEGS = new Set(["ad10", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41", "ad44"]);
+const NODE_LEGS = new Set(["ad10", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41", "ad43", "ad44"]);
 
 /* THE LICENCE: Olga owns it and leads a team herself; Ada and Ben lead teams; Cleo and Dan lead none; Eve's seat is not proved and Finn was
    not named by the owner, so neither may be given a team. */
@@ -156,7 +161,7 @@ async function boot(browser, o) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 300)));
   const lic = { error: null, licence: { status: "active", org: "Harbour Ltd" }, by: "signin", provider: "microsoft", signIn: ["microsoft", "google"],
-    signinOwner: o.owner !== false, checkedAt: Date.now() };
+    signinOwner: o.owner !== false, signinKept: o.kept !== false, checkedAt: Date.now() };
   if (o.administers) Object.assign(lic, { administers: o.administers, adminLicence: o.adminLicence || o.administers[0].licence });
   /* seat/list and team/list share one rate budget, so the seats may be refused while the teams are read. */
   /* A refusal as the shell hands it on (shell/main.js leadSeatsNow): no seats and the reason. */
@@ -195,7 +200,7 @@ async function boot(browser, o) {
     window.__adm = [];
     /* window.__admRefuse refuses an act as the shell does, with its sentence; window.__finds keeps each search asked. */
     const adm = (k) => async (v) => { window.__adm.push([k, v === undefined ? null : v && typeof v === "object" ? JSON.stringify(v) : v]);
-      if (window.__admRefuse && k !== "choose") return { error: "The licence service did not accept this, so nothing was changed." };
+      if (window.__admRefuse && k !== "choose") return window.__admRefuse === true ? { error: "The licence service did not accept this, so nothing was changed." } : { error: window.__admRefuse, said: { frame: window.__admRefuse, vars: {} } };
       return k === "choose" ? { administers: lic.administers, adminLicence: v } : JSON.parse(JSON.stringify(seats)); };
     window.__finds = [];
     const find = async (q) => { window.__finds.push(q); return JSON.parse(JSON.stringify(found[String(q).toLowerCase()] || found.nobody || { people: [], more: false })); };
@@ -1119,7 +1124,9 @@ Object.assign(LEGS, {
     await typeIn(co.page, "#main [data-adm-find]", "colleague");
     await press(co.page, '#admFound [data-act="adm-find-pick"][data-v="' + PEOPLE.ida.person + '"]');
     await W(150);
-    f.companyNoRemove = await co.page.evaluate(() => document.querySelectorAll("#admFound li").length === 3 && !document.querySelector("#admFound .adm-acts"));
+    /* Sign out everywhere alone: removal on such a licence is the directory's (ad42). */
+    f.companyNoRemove = await co.page.evaluate(() => document.querySelectorAll("#admFound li").length === 3
+      && Array.from(document.querySelectorAll("#admFound .adm-acts button")).map((b) => b.getAttribute("data-v")).join() === "signout");
     await co.page.close();
     const { enSeen, plSeen, ...held } = f;
     check(Object.values(held).every(Boolean), "ad33 Find a person stands in the heading before Needs a decision; typing asks the shell once the typing rests and lists the"
@@ -1349,19 +1356,13 @@ Object.assign(LEGS, {
       f[L + "Clean"] = errors.length === 0;
       if (!f[L + "Offered"] || !f[L + "Row"] || !f[L + "Chip"] || !f[L + "Asked"]) f[L + "Seen"] = { chips, acts, row, chip, asked };
     }
-    /* A co-administrator is offered it too; a licence of the directory's seats offers it nowhere here. */
+    /* A co-administrator is offered it too (a licence of the directory's seats: ad42). */
     const co = await bootPeople(browser, { seats: PEOPLE.asCo, owner: false });
     f.coadmin = (await co.page.evaluate((sel) => document.querySelectorAll(sel).length, chipSel)) === 1;
     await co.page.close();
-    const dir = await bootPeople(browser, { administers: [Object.assign({}, OWNED[0], { role: "directory" })] });
-    await typeIn(dir.page, "#main [data-adm-find]", "colleague");
-    await press(dir.page, '#admFound [data-act="adm-find-pick"][data-v="' + ida + '"]');
-    await W(150);
-    f.company = await dir.page.evaluate((sel) => !document.querySelector(sel) && !document.querySelector('#admFound [data-v="signout"]'), chipSel);
-    await dir.page.close();
     const { enSeen, plSeen, ...held } = f;
-    check(Object.values(held).every(Boolean), "ad40 Sign out everywhere on the chosen person's row and from a member's chip, for the owner and a co-administrator, never on the owner"
-      + " nor on a licence of the directory's seats; titled by the person, over their team and role on the row and their team on the chip, the ordinary"
+    check(Object.values(held).every(Boolean), "ad40 Sign out everywhere on the chosen person's row and from a member's chip, for the owner and a co-administrator, never on the owner;"
+      + " titled by the person, over their team and role on the row and their team on the chip, the ordinary"
       + " licence's words balanced, Cancel and Confirm, a refusal said, and Confirm asks the shell once for the person; English and Polish", f);
   },
   async ad44() {
@@ -1399,6 +1400,90 @@ Object.assign(LEGS, {
     };
     check(Object.values(f).every(Boolean), "ad41 the client signs Sign out everywhere for one person over requests.mjs's bytes with the licence named and sends nothing malformed;"
       + " the shell answers it through the administrator's one act", f);
+  },
+  async ad42(browser) {
+    const f = {};
+    const ida = PEOPLE.ida.person, owner = PEOPLE.seats.seats.find((x) => x.owner);
+    const BODY = { en: "Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.",
+      pl: "Komputery tej osoby, które są online, poproszą o ponowne zalogowanie w ciągu godziny, a pozostałe przy najbliższym połączeniu. Zalogowanie przywraca dostęp, dopóki daje go system kont firmy, więc to tam należy go odebrać. Miejsce i praca tej osoby pozostają." };
+    const PRE = { en: "Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.",
+      pl: "Potwierdź otworzy najpierw logowanie kontem służbowym, ponieważ system kont firmy musi potwierdzić uprawnienia administratora Etiudy." };
+    const NO = { role: { en: "This work account does not hold Etiuda's administrator role in your company directory, so no one was signed out. Whoever manages the directory can give the role.",
+        pl: "To konto służbowe nie ma roli administratora Etiudy w systemie kont firmy, więc nikogo nie wylogowano. Rolę może nadać osoba zarządzająca systemem kont." },
+      old: { en: "The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.",
+        pl: "Logowanie kontem służbowym wygasło i nie udało się go odnowić, więc nikogo nie wylogowano. Należy zalogować się ponownie i powtórzyć tę czynność." },
+      down: { en: "Your company directory could not be reached, so no one was signed out. Try again in a few minutes.",
+        pl: "Nie udało się połączyć z systemem kont firmy, więc nikogo nie wylogowano. Można spróbować ponownie za kilka minut." } };
+    const DIR = [Object.assign({}, OWNED[0], { role: "directory" })];
+    const chipSel = '#main .ax-pchip[data-act="adm-act-open"][data-v="signout"]';
+    const teamsWithOwner = PEOPLE.teams.map((t, i) => (i ? t : Object.assign({}, t, { members: t.members.concat([{ person: owner.person, name: owner.name, address: null }]) })));
+    for (const pl of [false, true]) {
+      const L = pl ? "pl" : "en";
+      /* A sign-in kept: the company licence's words and nothing more; Confirm asks the shell once; each refusal said in the bubble as itself. */
+      const { page, errors } = await bootPeople(browser, { pl, administers: DIR, teams: teamsWithOwner });
+      const chips = await page.evaluate((sel) => Array.from(document.querySelectorAll(sel)).map((x) => x.getAttribute("data-p")), chipSel);
+      await typeIn(page, "#main [data-adm-find]", "colleague");
+      await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + ida + '"]');
+      await W(150);
+      const acts = await text(page, "#admFound li.on .adm-acts button");
+      await press(page, '#admFound [data-act="adm-act-open"][data-v="signout"]');
+      await hung(page);
+      const kept = await actBub(page);
+      const said = {};
+      for (const k of Object.keys(NO)) {
+        await page.evaluate((t) => { window.__admRefuse = t; }, NO[k].en);
+        await press(page, '#admActBub [data-act="adm-act-go"]');
+        await W(250);
+        said[k] = (await actBub(page) || {}).said;
+      }
+      await page.evaluate(() => { window.__admRefuse = false; window.__adm.length = 0; });
+      await press(page, '#admActBub [data-act="adm-act-go"]');
+      await W(400);
+      const asked = await page.evaluate(() => window.__adm.map((x) => x.join(":")));
+      await page.close();
+      /* None kept: the line that the browser's sign-in comes first, after the words. */
+      const none = await bootPeople(browser, { pl, administers: DIR, kept: false });
+      await press(none.page, chipSel + '[data-p="' + ida + '"]');
+      await hung(none.page);
+      const nb = await actBub(none.page);
+      await press(none.page, '#admActBub [data-act="adm-act-go"]');
+      await W(400);
+      const nAsked = await none.page.evaluate(() => window.__adm.map((x) => x.join(":")));
+      await none.page.close();
+      f[L + "Offered"] = chips.join() === ida && acts.join() === (pl ? "Wyloguj wszędzie" : "Sign out everywhere");
+      f[L + "Kept"] = doneAct(kept, "signout") && kept.out.join("|") === BODY[L] && kept.balanced
+        && JSON.stringify(kept.presses.map((x) => x[0])) === JSON.stringify(pl ? ["Anuluj", "Potwierdź"] : ["Cancel", "Confirm"]);
+      f[L + "Said"] = Object.keys(NO).every((k) => said[k] === NO[k][L]);
+      f[L + "Asked"] = asked.join() === "signout:" + ida;
+      f[L + "Browser"] = doneAct(nb, "signout") && nb.out.join("|") === BODY[L] + "|" + PRE[L] && nAsked.join() === "signout:" + ida;
+      f[L + "Clean"] = errors.length === 0 && none.errors.length === 0;
+      if (!f[L + "Offered"] || !f[L + "Kept"] || !f[L + "Said"] || !f[L + "Browser"]) f[L + "Seen"] = { chips, acts, kept, said, nb, nAsked };
+    }
+    const { enSeen, plSeen, ...held } = f;
+    check(Object.values(held).every(Boolean), "ad42 Sign out everywhere on a licence of the directory's seats: offered its directory administrator on the row and a member's"
+      + " chip, never on the owner, and Remove not offered; the company licence's words, balanced; with a sign-in kept nothing more, with none the line"
+      + " that a sign-in with the work account comes first; Confirm asks the shell once; no role, a sign-in too old and the directory not reached each said"
+      + " as itself; English and Polish", f);
+  },
+  async ad43() {
+    const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+    const lang = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
+    const NO = { "signout-no-role": ["This work account does not hold Etiuda's administrator role in your company directory, so no one was signed out. Whoever manages the directory can give the role.", "To konto służbowe nie ma roli administratora Etiudy w systemie kont firmy, więc nikogo nie wylogowano. Rolę może nadać osoba zarządzająca systemem kont."],
+      "signout-token": ["The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.", "Logowanie kontem służbowym wygasło i nie udało się go odnowić, więc nikogo nie wylogowano. Należy zalogować się ponownie i powtórzyć tę czynność."],
+      "signout-unreached": ["Your company directory could not be reached, so no one was signed out. Try again in a few minutes.", "Nie udało się połączyć z systemem kont firmy, więc nikogo nie wylogowano. Można spróbować ponownie za kilka minut."] };
+    const said = (k) => { const m = shell.match(new RegExp('\\n  "' + k + '": "([^"]+)",')); return m ? m[1] : null; };
+    const f = {
+      /* The directory's licence chooses the token's way; a kept seal goes first, else the browser's sign-in, one at a time as every sign-in. */
+      way: /if \(directoryShown\(st\)\) return directorySignOut\(e, R, st, PERSON_ARG\(person\)\);/.test(shell)
+        && /if \(st\.refreshSealed\) \{\n    r = await C\.signOutDirectory\(await signInIo\(\), provider, open, st\.refreshSealed, person, Date\.now\);/.test(shell)
+        && /signInRun = C\.signOutDirectoryFlow\(io, provider, open, person, Date\.now\)/.test(shell)
+        && /if \(!a \|\| a\.ok !== true\) throw R\.refuse\(licenceSaid\(a && a\.reason && LICENCE_SAID\[a\.reason\] \? a\.reason : "refused"\)\); \/\* plant:directory-said \*\//.test(shell),
+      words: Object.keys(NO).every((k) => said(k) === NO[k][0] && lang.includes(JSON.stringify(NO[k][0]) + ":\n      " + JSON.stringify(NO[k][1]))),
+      otherLicence: !!said("signout-no-licence"),
+      kept: /signinKept: st\.by === "signin" && typeof st\.refreshSealed === "string" && st\.refreshSealed !== ""/.test(shell),
+    };
+    check(Object.values(f).every(Boolean), "ad43 the shell signs out on a licence of the directory's seats by the kept refresh token, else by a browser sign-in, says"
+      + " each of the directory's refusals in the designer's words and another licence's directory in its own, and tells the page whether a sign-in is kept", f);
   },
   async ad39(browser) {
     const f = {};
@@ -1438,6 +1523,9 @@ const PLANTS = [
   { mark: "adm-signout-who", leg: "ad40", rel: "ui/app.js", line: "  const outable = (x) => !!x && !!x.person;" },
   { mark: "adm-signout-chip", leg: "ad40", rel: "ui/app.js", line: "    const shown = t.members.map((p) => '<span class=\"ax-pchip\"'" },
   { mark: "adm-signout-run", leg: "ad40", rel: "ui/app.js", line: "    const out = null;" },
+  { mark: "adm-signout-company-words", leg: "ad42", rel: "ui/app.js", line: "        + '<p class=\"vb-out\">' + esc(T(\"Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back. To keep them out, use Remove from licence.\")) + \"</p>\"" },
+  { mark: "adm-signout-browser", leg: "ad42", rel: "ui/app.js", line: "        + \"\"" },
+  { mark: "directory-said", leg: "ad43", rel: "shell/main.js", line: "  if (!a || a.ok !== true) throw R.refuse(licenceSaid(\"refused\"));" },
   { mark: "signout-client-named", leg: "ad41", rel: "src/licence-client.mjs", line: "  return call(ask, \"person/signout\", { persons, lead, t, sig: signHex(open, Q.personSignoutBytes({ persons, lead, t })) });" },
   { mark: "adm-seats-head", leg: "ad39", rel: "ui/app.js", line: "    const seats = unread + bar || \" \";" },
   { mark: "adm-day-bound", leg: "ad38", rel: "ui/app.js", line: "    void i; return T(frame, { DATE: dayOf(d) });" },

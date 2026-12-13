@@ -396,7 +396,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2323; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2325; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -1178,13 +1178,15 @@ function signOut(w, lead, persons, o) {
   const t = (o && o.t) || w.clock.now + 1 + (++seatOpTick);
   return signedCall(w, lead, "person/signout", RQ.personSignoutBytes, { persons, t }, o);
 }
-/** The same by a directory administrator's tokens, signed by `key`: a first sign-in's ID token bound to it, or with o.renew one taken as given. */
+/** The same by a directory administrator's tokens, signed by `key`: a first sign-in's ID token bound to it, or with o.renew one taken as given;
+ *  o.licence names the licence, signed as the bytes' last line. */
 function adminSignOut(w, key, persons, idToken0, o) {
   const opts = o || {}, t = opts.t || w.clock.now + 1 + (++seatOpTick);
   const { idToken, seed } = opts.renew ? { idToken: idToken0, seed: undefined } : boundFor(w, key, idToken0, {});
   const body = { persons, lead: key.pub, t, provider: MS, idToken, accessToken: opts.access };
   if (seed !== undefined) body.seed = seed;
-  body.sig = key.sign(RQ.personSignoutAdminBytes({ persons, lead: key.pub, t, provider: MS, tokenHash: sha(idToken), accessHash: sha(opts.access), seed }));
+  body.sig = key.sign(RQ.personSignoutAdminBytes({ persons, lead: key.pub, t, provider: MS, tokenHash: sha(idToken), accessHash: sha(opts.access), seed, licence: opts.licence }));
+  if (opts.licence !== undefined) body.licence = opts.licence;
   return w.call("person/signout", body);
 }
 /** Every row of every table, as text, to look for a value kept in the clear. */
@@ -17264,6 +17266,16 @@ async function legs(K, ck) {
     ck(back.status === 200 && leadBack === "open" && dBack.status === 200 && certHolds(dBack.body.certificate) && deskBack === "open" && seatOn(w, "desk", "so3-agent", lic.id),
       "SO3c the lead's and the agent's fresh sign-ins, their roles still held, open their relay team again: "
       + JSON.stringify({ back: reason(back), leadBack, dBack: reason(dBack), deskBack }));
+    /* Studio names the licence its tab shows: the one this tenant's directory follows is answered; another is refused, nothing written. */
+    w.clock.now += 1000;
+    const n1 = actsOf(w).length;
+    const elsewhere = await adminSignOut(w, newKey(), persons, idt(w, "so3-admin"), { access: acc(w, "so3-admin", ["Etiuda.Admin"]), licence: refFor(w, "so3-elsewhere") });
+    const n2 = actsOf(w).length;
+    w.clock.now += 1000;
+    const named = await adminSignOut(w, newKey(), persons, idt(w, "so3-admin"), { access: acc(w, "so3-admin", ["Etiuda.Admin"]), licence: refFor(w, lic.id) });
+    ck(reason(elsewhere) === "403 no-licence" && n2 === n1 && named.status === 200 && actsOf(w).length === n1 + 2,
+      "SO3d a directory administrator's request naming a licence is answered on the one its tenant's directory follows, and one naming"
+      + " another is refused \"no-licence\" with nothing written: " + JSON.stringify({ elsewhere: reason(elsewhere), named: reason(named), acts: actsOf(w).length - n1 }));
   });
 
   await leg("SO4", async () => {
@@ -21985,6 +21997,7 @@ const PLANTS = [
   { name: "freed-notices-later", reds: ["FN4"], subs: [["schema.sql", "AFTER UPDATE OF at ON freed_desks WHEN NEW.at > OLD.at\n", "AFTER UPDATE OF at ON freed_desks WHEN 0\n"]] },
   /* Sign out everywhere (person/signout). */
   { name: "everywhere-persons-max", reds: ["SO2"], subs: [["core.mjs", "b.persons.length > SIGNOUT_PERSONS_MAX /* plant:everywhere-persons-max */", "b.persons.length > SIGNOUT_PERSONS_MAX + 1"]] },
+  { name: "everywhere-token-named", reds: ["SO3d"], subs: [["core.mjs", "if (!g.no && c.ref !== null && c.ref !== undefined && await refOf(c.cfg, g.admin.licence) !== c.ref) return noLicence(); /* plant:everywhere-token-named */", ""]] },
   { name: "everywhere-by-token", reds: ["SO3a"], subs: [["core.mjs", "return g.no || signOutEverywhere(c, g.admin, b.persons, rowOf(g.admin)); /* plant:everywhere-by-token */", "return signOutEverywhere(c, g.admin || { licence: 0, person: null, via: \"admin\" }, b.persons, rowOf(g.admin || { licence: 0, person: null, via: \"admin\" }));"]] },
   { name: "everywhere-gate", reds: ["SO2"], subs: [["core.mjs", "const admin = await adminOf(c, b.lead); /* plant:everywhere-gate */",
     "const mine = await leadOf(c.db, b.lead, c.now), admin = mine ? { licence: mine.licence, person: mine.person, via: \"owner\" } : null;"]] },

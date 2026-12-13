@@ -4004,6 +4004,20 @@
        words of an ordinary licence; the title in Polish takes the Remove title's form, since a name is not declined. */
     "Sign out everywhere": "Wyloguj wszędzie",
     "Sign out {PERSON} everywhere": "Wylogowanie wszędzie: {PERSON}",
+    /* On a licence of the directory's seats: the designer's words for its body, the line before a browser sign-in and the refusals; the
+       work account of another company's directory a placeholder for the designer. */
+    "Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.":
+      "Komputery tej osoby, które są online, poproszą o ponowne zalogowanie w ciągu godziny, a pozostałe przy najbliższym połączeniu. Zalogowanie przywraca dostęp, dopóki daje go system kont firmy, więc to tam należy go odebrać. Miejsce i praca tej osoby pozostają.",
+    "Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.":
+      "Potwierdź otworzy najpierw logowanie kontem służbowym, ponieważ system kont firmy musi potwierdzić uprawnienia administratora Etiudy.",
+    "This work account does not hold Etiuda's administrator role in your company directory, so no one was signed out. Whoever manages the directory can give the role.":
+      "To konto służbowe nie ma roli administratora Etiudy w systemie kont firmy, więc nikogo nie wylogowano. Rolę może nadać osoba zarządzająca systemem kont.",
+    "The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.":
+      "Logowanie kontem służbowym wygasło i nie udało się go odnowić, więc nikogo nie wylogowano. Należy zalogować się ponownie i powtórzyć tę czynność.",
+    "Your company directory could not be reached, so no one was signed out. Try again in a few minutes.":
+      "Nie udało się połączyć z systemem kont firmy, więc nikogo nie wylogowano. Można spróbować ponownie za kilka minut.",
+    "This work account belongs to another company directory than this licence's, so no one was signed out. Sign in with a work account of this licence's company.":
+      "To konto służbowe należy do systemu kont innej firmy niż ta, do której należy licencja, więc nikogo nie wylogowano. Należy zalogować się kontem służbowym tej firmy.",
     "Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back. To keep them out, use Remove from licence.":
       "Komputery tej osoby, które są online, poproszą o ponowne zalogowanie w ciągu godziny, a pozostałe przy najbliższym połączeniu. Zalogowanie przywraca dostęp, więc aby go zablokować, należy usunąć tę osobę z licencji.",
     "Add a co-administrator": "Dodaj współadministratora",
