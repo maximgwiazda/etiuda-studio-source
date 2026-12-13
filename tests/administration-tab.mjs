@@ -11,7 +11,7 @@
  *
  *   ad1 the tab stands beside Repertoire with its own glyph for a signed-in owner of an ordinary licence, and is absent for anyone else;
  *       Repertoire stays the first tab
- *   ad2 the small organisation: the licence with its owner under Administrators and both seat pools, each team as a card with its team
+ *   ad2 the small organisation: the licence with its owner under Administrators and its one seat count as one bar, each team as a card with its team
  *       leader, its people by name and its count, a team with no team leader dashed with "No team leader", the heading's Needs a decision strip
  *       naming it, and the team leaders who lead no team on their own shelf
  *   ad3 the large organisation: more teams than the small drawing holds are tiles with a count, they wrap onto a second line, and every
@@ -125,7 +125,7 @@ async function boot(browser, o) {
     signinOwner: o.owner !== false, checkedAt: Date.now() };
   /* seat/list and team/list share one rate budget, so the seats may be refused while the teams are read. */
   /* A refusal as the shell hands it on (shell/main.js leadSeatsNow): no seats and the reason. */
-  const seats = o.seatsRefused ? { seats: [], reason: "slow-down" } : { ok: true, seats: SEATS, counts: { desk: { held: 7, of: 10 }, lead: { held: 5, of: 6 } } };
+  const seats = o.seatsRefused ? { seats: [], reason: "slow-down" } : { ok: true, seats: SEATS, counts: { held: 7, of: 10 } }; /* one seat: the licence's one count */
   await page.evaluateOnNewDocument((lic, seats, teams0, more, oldName) => {
     let teams = teams0;
     /* Change team leader as the shell answers it, the teams as they then stand: to the team's own leader while a change waits, the change is
@@ -219,7 +219,7 @@ const LEGS = {
         head: document.querySelector("#main .adm-head h2").textContent, lede: document.querySelector("#main .adm-head .lede").textContent.replace(/ /g, " ") };
     });
     await page.close();
-    const f = { root: /Harbour Ltd/.test(out.root) && /Administrators Olga Nowak Owner/.test(out.root) && /Desk seats 7 of 10/.test(out.root) && /Team leader seats 5 of 6/.test(out.root) && out.bars === 2,
+    const f = { root: /Harbour Ltd/.test(out.root) && /Administrators Olga Nowak Owner/.test(out.root) && /Seats 7 of 10/.test(out.root) && !/Desk seats|Team leader seats/.test(out.root) && out.bars === 1,
       night: /Ada Lark/.test(out.night) && /Greta Ilves/.test(out.night) && /Lena Sokol/.test(out.night) && /members: 5/.test(out.night) && /more: 2/.test(out.night) && out.chips === 3,
       day: out.dayGap && /No team leader/.test(out.day) && /Mira Wrona/.test(out.day), needs: /Needs a decision/.test(out.needs) && /Day shift has no team leader/.test(out.needs),
       bench: /Cleo Ng/.test(out.bench) && /Dan Roe/.test(out.bench) && !/Ada Lark|Eve Pike|Finn Hart/.test(out.bench),
@@ -815,6 +815,7 @@ const PLANTS = [
   { mark: "adm-withdraw", leg: "ad15", rel: "ui/app.js", line: "      await admPress(t.team, t.waiting.to);" },
   { mark: "adm-ended", leg: "ad16", rel: "ui/app.js", line: "    const what = T(\"The change of team leader was withdrawn.\");" },
   { mark: "adm-seats-unread", leg: "ad17", rel: "ui/app.js", line: "    const unread = \"\";" },
+  { mark: "adm-seats-one", leg: "ad2", rel: "ui/app.js", line: "    const bar = seatLine(T(\"Desk seats\"), c.desk);" },
   { mark: "adm-leave", leg: "ad18", rel: "ui/app.js", line: "  document.addEventListener(\"mouseleave\", () => { if (hovered) { hovered = null; near(null); } });" },
   { mark: "adm-shell-teams-refused", leg: "ad19", rel: "shell/main.js", line: "  if (a.ok !== true) return { teams: [] };" },
   { mark: "adm-shell-ended", leg: "ad19", rel: "shell/main.js", line: "  const teams = a.teams;" },
