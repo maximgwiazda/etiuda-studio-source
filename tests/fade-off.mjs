@@ -221,7 +221,7 @@ const KEPT = {
     /* Forget my other computers… left this list with its Account row button (B1b). */
     /* The key's backup presses and their lines (Restore it from a backup copy…, Restore a backup…, Make a backup copy…, Make another…,
        Save the copy…, Choose…, Choose the backup copy…, Open the folder…) left this list with the key's backup copy (B1b). */
-    /* Accept…, the button of a naming's row under Seat in Account, left this list with the naming (one seat per person). */
+    "Accept…": "the button of the row a naming waits as under Seat in Account: it opens the bubble that asks, and moves nothing itself (board 1011)",
     "saving the draft…": "the status bar while a save is on its way: in progress, not cut",
     "Press keys…": "a shortcut row while it waits for the keys to record: in progress, not cut (board 965, S4b)",
     "...": "the dots src/diff.mjs and src/commitment.mjs put in their text, which the screen takes off and fades (diffSide, phraseHtml)",
@@ -265,7 +265,7 @@ const KEPT = {
     "Save the template…": "the key", "Zapisz szablon…": "its Polish",
     "Restore to the draft…": "the key", "Przywróć do szkicu…": "its Polish",
     "Move to another team…": "the key of the English above", "Przenieś do innego zespołu…": "its Polish",
-    /* Accept… and Przyjmij… left with the naming, as above. */
+    "Accept…": "the key", "Przyjmij…": "its Polish",
     // Moved (wording): "Aby przywrócić klucz podpisu, wystarczy wybrać plik zapisany przez Studio przyciskiem Utwórz kopię zapasową…; jeśli nie zmieniono mu nazwy, zaczyna się od etiuda-studio-key-. Plik {FILE} nie jest taką kopią.": "its Polish, naming Utwórz kopię zapasową…",
   },
   /* src/studio.mjs's one, readBackup's refusal naming Make a backup copy…, went with readBackup (B1b). */

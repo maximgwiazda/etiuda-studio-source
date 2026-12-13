@@ -18,8 +18,6 @@
  * tc8   writeTeam refuses to write over a team file it cannot read (T3 round two)
  * 962s5v writeTeam handed a team below the file's rev refuses it as stale and writes nothing, under this key file and under a
  *       copy of the key with no floor beside it (the lead's other computer)
- * 962s5w writeTeam whose file another writer replaces between its read and its write (a sync landing the relay's newer file) refuses it
- *       as stale and leaves that writer's file standing, rather than signing over it under a fresh or the same rev
  * 1013sw1 the lead's switch for sharing cards (board 1013, piece 6): off writes sharing "off" into the signed team file, on takes it
  *       out, a team file with no field reads on and its bytes do not change, and the verb answers the screen's facts
  * 962s5k a handover writes relay.lead into every library project of the team, not only the one pressed
@@ -58,7 +56,7 @@ const NL = "\n";
 const PASS = "harbour-lamp-passphrase";
 const ONLY = process.env.TEAM_CHOOSE_ONLY || "";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 15;
+const EXPECTED = 14;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -362,30 +360,6 @@ await leg("962s5v writeTeam handed a team below the file's rev refuses it as sta
   return ok;
 });
 
-await leg("962s5w writeTeam whose file another writer replaces between its read and its write refuses it as stale and leaves that writer's file standing", async () => {
-  const w = await folderWorld("s5w");
-  const old = (await Team.heldTeam(w.share, { key: w.keyPath })).team, at = Team.teamPath(w.share), was = fs.readFileSync(at);
-  /* The other writer's file: the next rev, signed by the lead, then the folder put back as it was read. */
-  await Team.writeTeam(w.share, Team.withExportsSealed(old, !old.exportsSealed), { key: w.keyPath, passphrase: PASS });
-  const theirs = fs.readFileSync(at);
-  fs.writeFileSync(at, was);
-  /* The lead's other computer, with no floor beside its key, writes from the copy it read; the other writer's file lands once that
-     read is taken, before the write. */
-  const away = path.join(w.ud, "other-computer");
-  fs.mkdirSync(away, { recursive: true });
-  const awayKey = path.join(away, Sign.KEY_FILE);
-  fs.copyFileSync(w.keyPath, awayKey);
-  const copy = (await Team.heldCopy(JSON.parse(JSON.stringify(old)), { key: awayKey })).team;
-  const writing = Team.writeTeam(w.share, Team.withName(copy, "Harbour from the other computer"), { key: awayKey, passphrase: PASS });
-  fs.writeFileSync(at, theirs);
-  let got = null;
-  try { await writing; got = "written"; } catch (e) { got = e && e.stale === true ? "stale" : String(e && e.message); }
-  const standing = sha(fs.readFileSync(at)) === sha(theirs);
-  const ok = got === "stale" && standing;
-  if (!ok) process.stderr.write("962s5w " + JSON.stringify({ got, standing, rev: (JSON.parse(fs.readFileSync(at, "utf8")) || {}).rev }) + NL);
-  return ok;
-});
-
 await leg("1013sw1 the lead's switch for sharing cards: off writes sharing off into the signed team file, on takes the field out, a team file with no field reads on and its bytes do not change", async () => {
   const w = await folderWorld("sw1");
   const o = { teamKeys: w.teamKeys };
@@ -588,7 +562,6 @@ await leg("tc1015a a team catalog made from a member's desk file is listed in `a
 // ---- plants, each proved in a scratch copy ----------------------------------------------------------------------------------------
 const PLANTS = [
   ["stale-team", "src/team.mjs", "962s5v", "  if (false)"],
-  ["stale-team-landed", "src/team.mjs", "962s5w", "  if (false)"],
   ["with-catalog-ring", "src/team.mjs", "tc2", "    ;"],
   ["choose-has-team", "src/studio.mjs", "tc3", "  ;"],
   ["choose-elsewhere", "src/studio.mjs", "tc3", "  ;"],

@@ -110,8 +110,7 @@ const WORDS = {
   managedDoor: said("The organisation holds the Etiuda licence for this account."),
   /* The copywriter's line (addendum). Moved 2026-11-22: old the desk line adapted as a placeholder
      ("... who names this account by its email address; the naming then appears here, ..."), new hers. */
-  none: { en: "Buying is not available in this build of Etiuda Studio. A licence owner can give this account a seat, which then appears under Account.",
-    pl: "Zakup nie jest dostępny w tej wersji Etiudy Studio. Właściciel licencji może przydzielić temu kontu miejsce, które pojawi się wtedy w sekcji Konto." },
+  none: said("Buying is not available in this build of Etiuda Studio."),
   noPortal: { en: "This account already pays for its licence, and a licence holds one subscription, so no second order is taken.",
     pl: "To konto już płaci za licencję, a jedna licencja ma jedną subskrypcję, więc drugiego zamówienia nie ma." },
   "already-pays": { en: "A second payment from this account, of {DATE}, is held: the licence it already pays for takes more seats at {PROVIDER} instead, and the second payment is refunded.",

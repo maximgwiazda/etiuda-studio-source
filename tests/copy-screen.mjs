@@ -131,18 +131,18 @@ function shown(lang) {
     "962s3a " + lang + " no heading and no mark: each copy is a catalog line of the member's opened row (MOVED: was the heading on each row with copies)");
   check(flat(quay).includes("North quay " + LINE[lang]) && flat(quay).includes("South shed " + LINE[lang]) && times(flat(quay), LINE[lang]) === 2,
     "962s3a " + lang + " each copy is one line, named, marked a working copy");
-  check(times(quay, 'data-act="copy-import"') === 2
-    && quay.includes('data-act="copy-import" data-id="' + COPIES + '" data-ref="north-a1b2c3d4"')
-    && quay.includes('data-act="copy-import" data-id="' + COPIES + '" data-ref="south-b2c3d4e5"')
+  check(times(quay, 'data-act="desk-import"') === 2
+    && quay.includes('data-act="desk-import" data-id="' + COPIES + '" data-ref="north-a1b2c3d4"')
+    && quay.includes('data-act="desk-import" data-id="' + COPIES + '" data-ref="south-b2c3d4e5"')
     && times(flat(quay), IMPORT[lang]) === 2 && !quay.includes(BUTTON[lang]),
     "962s3a " + lang + " each line has Import for that desk and that ref (MOVED: was \"Import as a new catalog\" with its tooltip)");
   check(flat(bent).includes("Bent copy " + LINE[lang]) && bent.includes('data-ref="bent-d4e5f6a7"'),
     "962s3a " + lang + " a row whose catalog file did not open still shows its copy");
-  check(flat(lock).includes(LOCKED_LINE[lang]) && !lock.includes("Hidden quay") && !lock.includes("copy-import") && !flat(lock).includes(LINE[lang]),
+  check(flat(lock).includes(LOCKED_LINE[lang]) && !lock.includes("Hidden quay") && !lock.includes("desk-import") && !flat(lock).includes(LINE[lang]),
     "962s3b " + lang + " a locked box shows the locked line and no copy");
-  check(!quiet.includes(LOCKED_LINE[lang]) && !quiet.includes("copy-import") && !flat(quiet).includes(LINE[lang]),
+  check(!quiet.includes(LOCKED_LINE[lang]) && !quiet.includes("desk-import") && !flat(quiet).includes(LINE[lang]),
     "962s3c " + lang + " a row that carries no copies and no locked mark shows neither the copies nor the locked line");
-  check(!page.stats.includes(HEAD[lang]) && !page.stats.includes(MARK[lang]) && !page.stats.includes("copy-import")
+  check(!page.stats.includes(HEAD[lang]) && !page.stats.includes(MARK[lang]) && !page.stats.includes("desk-import")
     && !page.stats.includes(LOCKED_LINE[lang]),
     "962s3c " + lang + " the statistics block shows none of the copy lines");
   return page;
@@ -164,7 +164,7 @@ async function press(lang, answer) {
   P.S.home = "team";
   P.S.teamDir = DIR;
   P.S.desks = desksOf(roster());
-  const act = P.ACTS["copy-import"];
+  const act = P.ACTS["desk-import"];
   if (typeof act !== "function") return { calls, missing: true, html: "", text: "", note: null };
   await act(el({ "data-id": COPIES, "data-ref": "north-a1b2c3d4" }));
   const html = home.node("#main").innerHTML;
@@ -175,7 +175,7 @@ async function main() {
   shown("en");
   shown("pl");
   const off = paint("en", [member(QUIET, "Quiet", { kind: "edition", n: "2026-04-02", rev: 3, title: "Harbour" })]);
-  check(!off.text.includes(LINE.en) && !off.text.includes(LOCKED_LINE.en) && !off.text.includes("copy-import") && !off.html.includes(HEAD.en),
+  check(!off.text.includes(LINE.en) && !off.text.includes(LOCKED_LINE.en) && !off.text.includes("desk-import") && !off.html.includes(HEAD.en),
     "962s3c with no copies the Desks screen shows neither heading, line, mark nor locked line");
 
   const ok = await press("en", { landed: "North quay", error: null });
