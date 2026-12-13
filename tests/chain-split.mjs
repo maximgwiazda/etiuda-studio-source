@@ -44,7 +44,6 @@ const TESTS = path.join(ROOT, "tests");
 
 /* Not gates of either chain. A name that a chain reaches, or a name with no file, is stale. */
 const HELPERS = {
-  "tests/cache-drop.mjs": "the one require.cache drop the shell-loading harnesses share, not a gate (its leg is tests/esm-link-drop.mjs)",
   "tests/card-life-fixture.mjs": "the project the card-life legs build, not a gate",
   "tests/crash-guard.cjs": "the uncaught exception guard loaded into Electron main process, not a gate",
   "tests/debug-port.mjs": "the port the door connects on, not a gate",
