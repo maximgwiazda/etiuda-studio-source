@@ -16678,9 +16678,10 @@ async function legs(K, ck) {
     const leadOfSql = (src.match(/const leadOf = \(db, lead, now\) => db\.prepare\("([^"]*)"/) || [])[1] || "";
     /* An owner comparison inside these routes is an authority decision made beside the gate unless it is one of those counted here, three that
        decide no authority (which leads stand, whether the person withdrawn is the owner, which door comes first), and a transfer's batch
-       writing only while the asker still owns the licence. A new one changes a count and fails. */
+       writing only while the asker still owns the licence; and the gate's own, with adminProved beside it choosing the licences whose
+       administrator proof a sign-in writes. A new one changes a count and fails. */
     const OWNER_TEST = /\.owner ===|\bowner = \?\d|= l\.owner\b|\bl\.owner = \?\d/g;
-    const LEFT = { "person/withdraw": 1, "person/list": 1, acceptAsk: 1, adminOf: 1, "owner/transfer": 1 };
+    const LEFT = { "person/withdraw": 1, "person/list": 1, acceptAsk: 1, adminOf: 2, "owner/transfer": 1 };
     const owners = {};
     for (const r of GATED.concat(["person/list", "seat/list"])) owners[r] = (body(r).match(OWNER_TEST) || []).length;
     owners.acceptAsk = (accept.match(OWNER_TEST) || []).length;
