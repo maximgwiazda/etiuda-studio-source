@@ -9,12 +9,13 @@ import { DRAFT_FILE } from "../src/publish.mjs";
 import { rows as csvRows, csvOf } from "../src/csv.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
-import { pageLine } from "./plant-copy.mjs";
+import { pageLine, copyPlants } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
+const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "bulk-page");
-const EXPECTED = 64;
+const EXPECTED = 69;
 const NB = String.fromCharCode(160);
 
 let asserted = 0, skipped = 0, failed = 0;
@@ -345,6 +346,15 @@ async function main(argv) {
   await pickSheet();
   check(!P.S.wiz?.patch && P.S.wiz?.plan?.columns && calls.includes("importPlan") && !calls.includes("sheetLand"),
     "bp7f a new-cards sheet with an id column still opens the mapping wizard");
+  /* Land, held by the leg before anything is written: what the page asks importLand for (bp7l). */
+  const landAsked = async () => {
+    delete lastArgs.importLand;
+    const A = P.__get("API"), was = A.importLand;
+    A.importLand = (...a) => { lastArgs.importLand = a; return Promise.resolve({ error: "held by the leg" }); };
+    try { await P.ACTS["wiz-land"](); } finally { A.importLand = was; }
+    return lastArgs.importLand || null;
+  };
+  const plainLand = await landAsked();
   P.ACTS["wiz-cancel"]();
 
   fs.writeFileSync(pickedSheet, csvOf([head, edit[2], other]));
@@ -355,6 +365,10 @@ async function main(argv) {
   const add = el({ "data-v": "new" });
   await P.ACTS["wiz-sheet-route"]?.(add);
   await P.ACTS["wiz-sheet-route"]?.(add);
+  const newLand = await landAsked();
+  check(!!plainLand && plainLand[4] !== true && !!newLand && newLand[4] === true,
+    "bp7l Land after Add every row as a new card asks importLand for new cards only, and Land from the plain wizard does not: "
+    + JSON.stringify({ plain: plainLand ? String(plainLand[4]) : "not asked", asNew: newLand ? String(newLand[4]) : "not asked" }));
   const asNew = !mainHtml().includes(choice) && P.S.wiz?.plan?.columns && P.S.wiz.target === "into" && P.S.wiz.into === true
     && P.S.wiz.intoDir === dir && lastArgs.importPlan?.[2] === dir && calls.filter(k => k === "importPlan").length === 1
     && /Catalog: Bulk page/.test(text(mainHtml())) && !/is not touched/.test(text(mainHtml()));
@@ -366,6 +380,28 @@ async function main(argv) {
   check(asked && asNew && !mainHtml().includes(choice) && P.S.wiz?.patch?.counts.changed === 1 && !calls.includes("importPlan"),
     "bp7g a sheet with matching and foreign ids asks once; Add every row as a new card maps the rows into the open catalog, and the other choice shows the patch preview");
   P.ACTS["wiz-cancel"]();
+
+  /* Add every row as a new card, landed and accepted in the queue: a row whose id is a card's makes a new card too, and that card stays. */
+  {
+    const nw = await S.newProject(root, "All new", [{ code: "en", name: "English" }]);
+    const nShelf = (await S.addTag(nw.dir, "shelf", { en: "General" })).tag.id;
+    const kept = (await S.addCard(nw.dir, nShelf, "Card already here", "Body already here.")).card.id;
+    const was = JSON.stringify(draftOf(nw.dir).cards.find(c => c.id === kept));
+    const allNew = path.join(SCRATCH, "all-new.csv");
+    fs.writeFileSync(allNew, csvOf([["id", "category", "title_en", "body_en"], [kept, "general", "Row with a card's id", "First row's body."],
+      ["c-external-two", "general", "Row with a foreign id", "Second row's body."]]));
+    const landed = await S.importLand(root, allNew, {}, nw.dir, "", true);
+    const queue = await S.openProposal(nw.dir, landed.file);
+    const ticks = {};
+    (queue.changes || []).forEach(c => { if (!c.decided) ticks[c.key] = "accept"; });
+    await S.decideProposal(nw.dir, landed.file, ticks, "The lead", null);
+    const after = draftOf(nw.dir).cards;
+    const titles = after.map(c => c.title.en);
+    check(JSON.stringify(after.find(c => c.id === kept)) === was && titles.includes("Row with a card's id") && titles.includes("Row with a foreign id")
+          && after.length === 3,
+      "bp7h every row of a sheet added as new cards and accepted is a new card, and the card whose id a row carried is as it was: "
+      + JSON.stringify({ titles, kept: (after.find(c => c.id === kept) || {}).title }));
+  }
 
   /* Cancel on the choice screen leaves the draft, the page and the calls as they were. */
   fs.writeFileSync(pickedSheet, csvOf([head, edit[2], other]));
@@ -461,6 +497,17 @@ async function main(argv) {
     const r = src ? await exportRun(src) : null;
     check(!!r && r[leg] === false, what + ": " + JSON.stringify(r));
   }
+
+  /* The deciding lines of Add every row as a new card, each made void in a scratch copy of the tree: its leg turns red. */
+  copyPlants({
+    root: ROOT, self: SELF, label: "bulk-page", onlyVar: "BULK_PAGE_ONLY", timeout: 240000, check,
+    skip: (line) => { skipped++; process.stdout.write("  SKIP  " + line + "\n"); },
+    plants: [
+      { mark: "bp-route-new", leg: "bp7l", rel: "ui/app.js", line: "      void 0;" },
+      { mark: "bp-as-new", leg: "bp7h every row", rel: "src/studio.mjs",
+        line: "  const { catalog, report, stem } = await importCsv({ file: at, override: override || {}," },
+    ],
+  });
 
   process.stdout.write("\nbulk-page  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   if (asserted + skipped !== EXPECTED) {

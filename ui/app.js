@@ -8973,6 +8973,8 @@
     if (d && d.kind === "retire") return { line: T("Retired: {CARDS}.", { CARDS: cards(d.cards) }), size: "" };
     if (d && d.kind === "delete") return { line: T("Deleted: {CARDS}.", { CARDS: cards(d.cards) }), size: "" };
     if (d && d.kind === "sheet") return { line: T("Taken from the sheet: {CARDS}.", { CARDS: cards(d.cards) }), size: "" };
+    /* An acceptance from Proposals of one card is said as that card's own change, below. */
+    if (d && d.kind === "accept" && cs.length > 1) return { line: T("Accepted cards from Proposals: {N}", { N: cs.length }), size: "" }; /* plant:chg-accept-many */
     if (d && d.kind === "rollback") return { line: rollSaid(d), size: cs.length ? cards(cs.length) : "" };
     if (!one && e.facts) return { line: T("Edited the quick facts"), size: "" };
     if (!one && e.other) return { line: chgOtherLine(e.other), size: "" };
@@ -19106,6 +19108,7 @@
       wiz.sheetChoice = false;
       if (el.getAttribute("data-v") === "patch") { paint(); return; }
       wiz.patch = null;
+      wiz.asNew = true; /* plant:bp-route-new */
       wiz.target = "into";
       wiz.into = !!wiz.intoDir;
       paint();
@@ -19166,7 +19169,8 @@
       const wiz = S.wiz;
       if (!wiz) return;
       const into = wizLandDir(wiz);
-      const r = await API.importLand(wiz.file, wiz.override, into, wiz.plan && wiz.plan.fingerprint);
+      /* Add every row as a new card (wiz-sheet-route) lands each row as a new card, one carrying an existing card's id too. */
+      const r = await API.importLand(wiz.file, wiz.override, into, wiz.plan && wiz.plan.fingerprint, wiz.asNew === true);
       if (!r || r.error) { if (S.wiz === wiz) { S.err = errOf(r); paint(); } else wiz.said = errOf(r); return; }
       /* INTO THIS PROJECT ENDS AT THE QUEUE AND NOT AT A LANDING COVER. The wizard's second step
          reports a draft that was written, and an import into this project writes no draft: it
@@ -19363,7 +19367,9 @@
           if (!S.open || !samePath(S.open.dir, dir)) return;
         }
       }
-      await flush(); await flushTag(); await flushFacts();
+      /* Every waiting save lands first: a save refused leaves Publish shut and its refusal on the screen, never a cover over a
+         draft without the edit. */
+      if (!(await flush()) || !(await flushTag()) || !(await flushFacts()) || !(await flushVars())) return; /* plant:esv-publish-flush */
       /* PUBLISH EXPLAINS ITSELF WHEN A CATALOG HAS NO TEAM (the owner's ruling, first-hour finding 10): the step stays the
          publish step, names the catalog, and offers to put it on a team or make one; once it is on a team, publishing comes back here
          (prBackTo). Was: the press threw the team leader onto that catalog's Team page, which did not name it. */

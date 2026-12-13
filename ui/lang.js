@@ -594,9 +594,6 @@
        Polish; the copywriter read it and rewrote three of the notes (board 744). */
     "Identifier": "Identyfikator",
     "Note": "Notatka",
-    "More than one column is headed {NAME}, so the sheet was not imported. Give each its own name in the file, then import again.":
-      "Więcej niż jedna kolumna ma nagłówek {NAME}, więc arkusza nie zaimportowano. Po nadaniu każdej z nich własnej nazwy w"
-      + " pliku można zaimportować go ponownie.",
     "More than one column is headed {NAME}, and only the last of them was read. Once each has a name of its own in the file, a second import reads them all.":
       "Więcej niż jedna kolumna ma nagłówek {NAME}, a wczytano tylko ostatnią z nich. Gdy każda dostanie w pliku własną nazwę, ponowny import wczyta je wszystkie.",
     "Column {NAME} was not imported, as its field could not be recognised. If it holds catalog content, choose its field on its row in \"What is in this file\".":
@@ -780,11 +777,6 @@
       "nie ma treści odpowiedzi",
     "a reply text has no language code":
       "treść odpowiedzi nie ma kodu języka",
-    "it has two reply texts in the same language":
-      "ma dwie treści odpowiedzi w tym samym języku",
-    /* Placeholder, the designer's to word: every proposal in a model's answer refused, so nothing reached the queue. */
-    "Nothing in the answer reached the queue. Proposals refused: {N}. The first was refused because {WHY}{LANGPART}.":
-      "Nic z odpowiedzi nie trafiło do kolejki. Odrzucone propozycje: {N}. Pierwszą odrzucono, ponieważ {WHY}{LANGPART}.",
     "proposed bodies made of spans that are each in the file but not as one piece, so they join text from more than one place: {N}. The score counts such a body as invented, and a reader should look at them":
       "proponowane treści złożone z fragmentów, z których każdy jest w pliku, ale nie w jednym kawałku, więc łączą tekst z różnych miejsc: {N}. Wynik liczy taką treść jako wymyśloną i należy się im przyjrzeć",
     "two category keys slug to one id; {KEY} was given {ID} so that {TAKEN} stays with the first":
@@ -2054,18 +2046,13 @@
     "this export could not be read: it has no {FIELD} where one is needed":
       "tego eksportu nie da się odczytać: brakuje w nim pola {FIELD} tam, gdzie jest potrzebne",
     "the CSV has no rows at all": "plik CSV nie ma żadnych wierszy",
-    "A quoted field opened on line {LINE} is not closed by the end of the file, so every row after it would become part of one field. Close the quote in the file, then import again.":
-      "Cudzysłów otwarty w wierszu {LINE} nie zamyka się do końca pliku, więc wszystkie dalsze wiersze stałyby się częścią"
-      + " jednego pola. Po zamknięciu cudzysłowu w pliku można zaimportować go ponownie.",
-    "In {FILE}, a quoted field opened on line {LINE} is not closed by the end of the file, so every row after it would become part of one field. Close the quote in the file, then import again.":
-      "W pliku {FILE} cudzysłów otwarty w wierszu {LINE} nie zamyka się do końca pliku, więc wszystkie dalsze wiersze stałyby"
-      + " się częścią jednego pola. Po zamknięciu cudzysłowu w pliku można zaimportować go ponownie.",
     /* Placeholder, polish 04 item 7: the copywriter's to replace. */
     "No column holds text in the primary language, {CODE}. Choose the column that holds it, or give a column that language, in the table of headings":
       "Żadna kolumna nie zawiera tekstu w języku głównym ({CODE}). W tabeli nagłówków można"
       + " wskazać kolumnę z tym tekstem albo nadać kolumnie ten język",
     "{ROWS} is {PAIRS}, over this check's limit of {N}, so the check was skipped":
-      "{ROWS} daje {PAIRS}, ponad limit tego sprawdzenia: {N}. Sprawdzenie pominięto.",
+      "{ROWS} to {PAIRS}, ponad limit tego sprawdzenia, więc je pominięto. Limit: {N}"
+      + " indeksu blokującego, a nie dłuższego czekania",
 
     /* The proposals. The engine becomes Etiuda: silnik is our word for it, and the person at the
        desk knows the program by its name. */
@@ -2585,6 +2572,8 @@
       "Przeniesiono do kategorii „{CATEGORY}”: {CARDS}.",
     "Taken from the sheet: {CARDS}.":
       "Wprowadzono z arkusza: {CARDS}.",
+    "Accepted cards from Proposals: {N}":
+      "Przyjęto karty z Propozycji: {N}",
     "Row {ROW} waits for a title in the primary language, so it stays out of the draft.":
       "Wiersz {ROW} czeka na tytuł w języku głównym, więc nie wejdzie do szkicu.",
     "Row {ROW} waits for a category, so it stays out of the draft.":

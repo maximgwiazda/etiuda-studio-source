@@ -1552,12 +1552,14 @@ async function importPlan(root, file, override, into) {
 }
 
 /* A paste is the customer's own text, so its file goes once it has landed; a refused landing leaves it for the next try. */
-async function importLand(root, file, override, into, fingerprint) {
-  const landed = await landImport(root, file, override, into, fingerprint);
+/* `asNew`, "Add every row as a new card": a row carrying the id of a card the catalog already holds lands as a new card under a
+   fresh id. Without it such a row is a change to that card, the default of an import into a catalog. */
+async function importLand(root, file, override, into, fingerprint, asNew) {
+  const landed = await landImport(root, file, override, into, fingerprint, asNew === true);
   if (isPasteFile(path.resolve(String(file || "")))) fs.rmSync(path.resolve(String(file || "")), { force: true }); /* plant:paste-gone */
   return landed;
 }
-async function landImport(root, file, override, into, fingerprint) {
+async function landImport(root, file, override, into, fingerprint, asNew) {
   const at = path.resolve(String(file || ""));
   if (!fs.existsSync(at)) throw refuse("no file at {P}", { P: at });
   const seen = shaOf(fs.readFileSync(at));
@@ -1566,7 +1568,8 @@ async function landImport(root, file, override, into, fingerprint) {
   if (shown && shown !== seen) throw refuse(FILE_CHANGED); /* plant:file-changed */
   const target = intoProject(into);
   const F = await Engine.format();
-  const { catalog, report, stem } = await importCsv({ file: at, override: override || {},
+  const taken = target && asNew ? new Set((target.draft.cards || []).map(c => c && c.id)) : null;
+  const { catalog, report, stem } = await importCsv({ file: at, override: override || {}, taken, fresh: newCardId, /* plant:bp-as-new */
                                                 id: target ? undefined : newCatalogId(F) });
   if (shaOf(fs.readFileSync(at)) !== seen) throw refuse(FILE_CHANGED);
 
@@ -2404,10 +2407,15 @@ async function decideProposal(dir, file, decisions, from, note, o) {
           const dk = deskOf(doc, file, Engine.deskRules());
           return dk ? deskLabel(dk, rosterName(await rosterTeam(readProject(home).project, o), dk.id)) : null; } catch { return null; }
   })();
-  const r = await reviewProposal({ project: home, file: path.resolve(file), rules,
+  const head = readProject(home);
+  const r = await reviewProposal({ project: home, file: path.resolve(file), rules, head,
     from: typeof from === "string" ? from : null, deskName, teamKeys, inbox: path.join(home, INBOX),
     note: typeof note === "string" ? note : null, write: true });
   if (!r.ok) return { ok: false, refusal: r.refusal, said: r.said || null };
+  /* What was accepted into the draft is a change on the Changes list like any edit, so a rollback's Undo counts it and asks
+     before dropping it. The draft before is the one the review read and applied over. */
+  const did = { kind: "accept" }, when = r.entry && r.entry.at;
+  if (r.catalog) journal(home, did, head.draft, r.catalog, await Engine.format(), null, when); /* plant:cl-accept-journal */
   /* A FILE WITH NOTHING LEFT WAITING LEAVES THE INBOX (item 19), and only a file in this
      project's inbox: a review of a file somewhere else moves nothing that is not the project's. */
   const at = path.resolve(file);
@@ -3114,7 +3122,8 @@ function fieldsMoved(was, now, same) {
   const keys = new Set(Object.keys(was || {}).concat(Object.keys(now || {})));
   return Array.from(keys).filter(k => k !== DATE_KEY && !same((was || {})[k], (now || {})[k])).sort();
 }
-function journal(home, did, before, after, F, at) {
+/* `when`, where given, is the entry's time: an acceptance's is the review log's, so the publish dates its cards by the acceptance. */
+function journal(home, did, before, after, F, at, when) {
   const same = sameOf(F);
   const was = new Map((before.cards || []).map((c, i) => [c && c.id, { c, i }]));
   const now = new Map((after.cards || []).map((c, i) => [c && c.id, { c, i }]));
@@ -3127,7 +3136,7 @@ function journal(home, did, before, after, F, at) {
   const other = otherMoved(before, after, same);
   if (!cards.length && !facts && !other) return;
   changesEdit(home, (j) => {
-    const last = j.list[j.list.length - 1], stamp = new Date().toISOString();
+    const last = j.list[j.list.length - 1], stamp = when || new Date().toISOString();
     if (!did && !facts && !other && last && !last.did && !last.facts && !last.other && cards.length === 1 && last.cards.length === 1
         && last.cards[0].id === cards[0].id && last.hash === before.hash && Date.parse(stamp) - Date.parse(last.at) < COALESCE_MS
         && fieldsMoved(last.cards[0].was, last.cards[0].now, same).join() === fieldsMoved(cards[0].was, cards[0].now, same).join()) {
@@ -3290,7 +3299,9 @@ async function undoChange(dir, n, spot) {
       s.forEach((x) => { if (x !== s[+spot] && !x.undone && x.id === one.id && x.field === one.field && x.lang === one.lang && x.at > one.at)
         x.at += String(one.was).length - to.length; });
       const c = one.id ? kept.cards.find(x => x.id === one.id) : null;
-      if (c) c.now = copyOf(after);
+      /* Only the field this place is in: the card's other fields as they stand now are not what the replace left, and the whole
+         replace's undo would put them back. */
+      if (c) c.now = Object.assign({}, c.now, { [one.field]: copyOf(after[one.field]) }); /* plant:esv-spot-field */
       if (!one.id && kept.facts) kept.facts.now = after;
       kept.hash = out.hash;
     } else j.list.splice(k, 1);
@@ -3654,9 +3665,6 @@ async function exportCards(dir, ids, folder) {
 
 const SHEET_NO_ID = "Rows are matched to cards by an id column, and this sheet has none; every sheet exported from Studio"
   + " has one, headed id";
-/* A heading two columns carry: on a sheet the first column's edits would be dropped unseen, so the sheet is refused. */
-const SHEET_TWICE_HEADED = "More than one column is headed {NAME}, so the sheet was not imported. Give each its own name in the file,"
-  + " then import again.";
 const SHEET_SHOWN = 20;
 const SHEET_CHANGED = "the sheet has changed since it was shown, so nothing from it has gone into the draft; chosen again, it shows"
   + " what it holds now";
@@ -3682,7 +3690,6 @@ async function sheetOver(dir, file) {
   /* a sheet saved again while it was being read is not the one this answers for */
   if (shaOf(fs.readFileSync(file)) !== sheet) throw refuse(SHEET_CHANGED);
   if (!inc.report.columns.some(c => c.field === "id")) throw refuse(SHEET_NO_ID);
-  if (inc.twiceHeaded.length) throw refuse(SHEET_TWICE_HEADED, { NAME: JSON.stringify(inc.twiceHeaded[0]) }); /* plant:sheet-twice-headed */
   const r = patchFromSheet(draft, inc, { minted, mint });
   return { draft, F, inc, r, minted, fingerprint: sheet + ":" + draft.hash, sheet };
 }
