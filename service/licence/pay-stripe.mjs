@@ -45,7 +45,7 @@ const STRIPE_VERSION_RE = /^20[0-9]{2}-[0-9]{2}-[0-9]{2}\.[a-z]{3,20}$/;
    removing the old top-level fields (docs.stripe.com/changelog/basil/2025-03-31/adds-new-parent-field-to-invoicing-objects and
    .../invoice-pricing-configurations), and Managed Payments needs it too; an older pin answers 500 rather than misread. */
 const STRIPE_VERSION_FLOOR = "2025-03-31";
-const STRIPE_KINDS = Object.freeze(["lead", "desk", "desk-only"]);
+const STRIPE_KINDS = Object.freeze(["seat"]);
 const STRIPE_ORIGINS = Object.freeze({ subscription_create: "first", subscription_cycle: "renewal", subscription_update: "rise" });
 /* A SUBSCRIPTION WHOSE MONEY IS LATE (review 6): a paid invoice moves it to active, so a payment that reads it in
    one of these is retried until it has, where a hold would strand the buyer for good (no later renewal makes a subscription known);
@@ -172,10 +172,16 @@ function stripeProvider() {
   /* A PAYMENT ALREADY GIVEN BACK (review 6): a refund can reach the route before the invoice it refunds, and is then
      held, the payment not stored here yet; Stripe leaves the invoice "paid" and the subscription active after a refund, so the payment
      reads the charges of its own intents and grants nothing where one was refunded whole. */
+  /* A DISPUTE LOST WHOLE before its invoice (the cold review's finding 2) leaves the charge's refunded flag false, so a charge Stripe marks
+     disputed is read for its disputes too, and one lost for the whole charge is money given back, as Paddle's payment reads a chargeback. */
   async function refundedWhole(io, cfg, intents) {
     for (const pi of intents) {
       const chs = await list(io, cfg, "/charges?payment_intent=" + encodeURIComponent(pi));
       if (chs && chs.data.some(ch => plain(ch) && ch.refunded === true)) return true;
+      for (const ch of chs ? chs.data.filter(ch => plain(ch) && ch.disputed === true && typeof ch.id === "string" && SID.ch.test(ch.id)) : []) {
+        const dus = await list(io, cfg, "/disputes?charge=" + encodeURIComponent(ch.id));
+        if (dus && dus.data.some(d => plain(d) && d.status === "lost" && d.amount === ch.amount)) return true; /* plant:stripe-dispute-lost-payment */
+      }
     }
     return false;
   }
@@ -310,7 +316,7 @@ function stripeProvider() {
    THE PORTAL'S OWN SETTINGS, set in Stripe's Dashboard before this link is handed (not checked against an account): it must invoice
    prorations at once, so that a change of quantity raises a paid subscription_update invoice and the seats land then (readPayment's
    "seats are what this payment billed" gives nothing until a payment bills them, so under any other setting bought seats wait for the
-   renewal, perhaps a year); and it must not offer a switch between the desk-only and the team prices, which the route holds "kind-changed". */
+   renewal, perhaps a year). */
 const STRIPE_PORTAL_RE = /^https:\/\/billing\.stripe\.com\/p\/login\/(test_)?[A-Za-z0-9]{8,64}$/;
 function stripePortal(env) {
   const v = env ? env.STRIPE_PORTAL : undefined;

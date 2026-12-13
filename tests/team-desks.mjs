@@ -1806,8 +1806,8 @@ async function main(argv) {
     answer = facts();
     await P.desksLoad();
     /* MOVED 2026-12-02 (the owner's ruling: revision, never edition): was "edition 2". */
-    const f = { team: /North Quay rev 2 in use/.test(t) && !/another catalog/.test(t) && !/data-act="desk-import"/.test(h),
-      other: /Borrowed Atlas personal catalog in use Import/.test(t2), oneImport: (h2.match(/data-act="desk-import"/g) || []).length === 1 };
+    const f = { team: /North Quay rev 2 in use/.test(t) && !/another catalog/.test(t) && !/data-act="catalog-import"/.test(h),
+      other: /Borrowed Atlas personal catalog in use Import/.test(t2), oneImport: (h2.match(/data-act="catalog-import"/g) || []).length === 1 };
     if (!Object.keys(f).every((k) => f[k])) process.stderr.write("  962t5e " + JSON.stringify(f) + "\n");
     return Object.keys(f).every((k) => f[k]);
   });
@@ -1915,7 +1915,7 @@ async function main(argv) {
     P.S.tpOpen = "d:k-e5c80a17b2e4d856";
     await P.desksLoad();
     P.paintDesks();
-    const libTeamEn = /North Quay/.test(text(mainHtml())) && !/data-act="desk-import"/.test(mainHtml()) && /in use/.test(text(mainHtml()));
+    const libTeamEn = /North Quay/.test(text(mainHtml())) && !/data-act="catalog-import"/.test(mainHtml()) && /in use/.test(text(mainHtml()));
 
     P.setLang("pl");
     P.paintDesks();
@@ -1926,11 +1926,11 @@ async function main(argv) {
     P.S.teams = [team1, team2]; // team2 does not have North Quay
     await P.desksLoad();
     P.paintDesks();
-    const libNoTeamEn = /North Quay/.test(text(mainHtml())) && !/data-act="desk-import"/.test(mainHtml());
+    const libNoTeamEn = /North Quay/.test(text(mainHtml())) && !/data-act="catalog-import"/.test(mainHtml());
 
     P.setLang("pl");
     P.paintDesks();
-    const libNoTeamPl = /North Quay/.test(text(mainHtml())) && !/data-act="desk-import"/.test(mainHtml());
+    const libNoTeamPl = /North Quay/.test(text(mainHtml())) && !/data-act="catalog-import"/.test(mainHtml());
     P.setLang("en");
     P.S.tpOpen = "";
 

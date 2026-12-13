@@ -606,14 +606,14 @@ async function openProject(dir, o) {
     counts: countsOf(draft),
     langs: langState(draft, home),
     editions: editionsIn(home),
-    publishedCards: Array.from((await historiesOf(home)).have.keys()),
     lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.endsMeant, project.findingsLeft, project.changedNumbers),
     awaiting: awaits.rows,
     tokens: Engine.cardTokens().tokens,
     likely: likelyAll(draft, project.notPromises),
     looks: looksOf(draft),
-    /* The icons and the colours a category's fields offer (board 1018, piece A; src/engine.mjs catLooks). */
-    offered: (LOOKS || (LOOKS = Engine.catLooks())).offered,
+    /* The icons and the colours a category's fields offer (board 1018, piece A; src/engine.mjs catLooks), and the forms a
+       card's own address may take (piece B). */
+    offered: Object.assign({}, (LOOKS || (LOOKS = Engine.catLooks())).offered, { address: Engine.addressForms() }),
     changes: await changesCount(home),
     /* A LINKED COPY'S LINK, null on any other catalog: what the details screen's sign and press read (src/link.mjs). A copy
        taken from a followed team's catalog is read against o.followed, which the shell hands over. */
@@ -1178,17 +1178,42 @@ async function saveCardOnce(dir, id, patch) {
   if (typeof patch.commits === "boolean") {
     if (patch.commits) card.commits = true; else delete card.commits;
   }
-  /* THE CARD'S OWN FLAGS AND LANGUAGE (board 1018, piece B), every field the format names on a card that had no
-     write path here (catalog-v2.js V2_CARD_NAMED), each by the format's own reading. The two intent flags are
-     true or absent, as `commits` is. `lockLang` is a language this catalog declares, or "" for none. */
+  /* THE CARD'S OWN FLAGS, ADDRESS AND LANGUAGE (board 1018, piece B), every field the format names on a card that had no
+     write path here (catalog-v2.js V2_CARD_NAMED), each by the format's own reading. The three intent and name flags are
+     true or absent, as `commits` is. `paxVoc` and `paxOwn` are 1, 0 or absent, and absent is not off: a desk derives it
+     (card-fields.js paxVocOn, paxOwnOn), so null hands the card back to the derived value. `address` holds a form per
+     grammar language, en and pl alone: a form the desk offers or the one the card already wears, and "" takes that
+     language off, the whole key when none is left. `lockLang` is a language this catalog declares, or "" for none. */
   /* A field of these given in a shape the format cannot hold is refused, never skipped (the test architect's F1). */
-  for (const f of ["allIntents", "intentTop"])
+  for (const f of ["firstOnly", "allIntents", "intentTop"])
     if (f in patch && typeof patch[f] !== "boolean") throw refuse("{FIELD} cannot be {VALUE}", { FIELD: f, VALUE: JSON.stringify(patch[f]) }); /* plant:f1-card-types */
+  if ("address" in patch && (!patch.address || typeof patch.address !== "object" || Array.isArray(patch.address)
+      || Object.keys(patch.address).some(k => patch.address[k] != null && typeof patch.address[k] !== "string")))
+    throw refuse("{FIELD} cannot be {VALUE}", { FIELD: "address", VALUE: JSON.stringify(patch.address) }); /* plant:f1-card-address */
   if ("lockLang" in patch && typeof patch.lockLang !== "string")
     throw refuse("{FIELD} cannot be {VALUE}", { FIELD: "lockLang", VALUE: JSON.stringify(patch.lockLang) }); /* plant:f1-card-lock */
-  for (const f of ["allIntents", "intentTop"]) {
+  for (const f of ["firstOnly", "allIntents", "intentTop"]) {
     if (typeof patch[f] !== "boolean") continue;
     if (patch[f]) card[f] = true; else delete card[f]; /* plant:b1018-flags */
+  }
+  for (const f of ["paxVoc", "paxOwn"]) {
+    if (!(f in patch)) continue;
+    const v = patch[f];
+    if (v === null) delete card[f];
+    else if (typeof v === "boolean" || v === 0 || v === 1) card[f] = v ? 1 : 0; /* plant:b1018-pax */
+    else throw refuse("{FIELD} is on, off or left for the desk to work out, not {VALUE}", { FIELD: f, VALUE: JSON.stringify(v) });
+  }
+  if (patch.address && typeof patch.address === "object" && !Array.isArray(patch.address)) {
+    const forms = Engine.addressForms();
+    const ad = Object.assign({}, card.address && typeof card.address === "object" ? card.address : {});
+    for (const L of Object.keys(patch.address)) {
+      const v = String(patch.address[L] == null ? "" : patch.address[L]);
+      if (L !== "en" && L !== "pl") throw refuse("forms of address exist for en and pl only, not {CODE}", { CODE: L });
+      if (!v) delete ad[L];
+      else if (forms[L].indexOf(v) >= 0 || v === ad[L]) ad[L] = v; /* plant:b1018-address */
+      else throw refuse("{FORM} is not a form of address this version of Etiuda offers", { FORM: JSON.stringify(v) });
+    }
+    if (Object.keys(ad).length) card.address = ad; else delete card.address;
   }
   if (typeof patch.lockLang === "string") {
     const l = patch.lockLang.trim();
@@ -1552,14 +1577,12 @@ async function importPlan(root, file, override, into) {
 }
 
 /* A paste is the customer's own text, so its file goes once it has landed; a refused landing leaves it for the next try. */
-/* `asNew`, "Add every row as a new card": a row carrying the id of a card the catalog already holds lands as a new card under a
-   fresh id. Without it such a row is a change to that card, the default of an import into a catalog. */
-async function importLand(root, file, override, into, fingerprint, asNew) {
-  const landed = await landImport(root, file, override, into, fingerprint, asNew === true);
+async function importLand(root, file, override, into, fingerprint) {
+  const landed = await landImport(root, file, override, into, fingerprint);
   if (isPasteFile(path.resolve(String(file || "")))) fs.rmSync(path.resolve(String(file || "")), { force: true }); /* plant:paste-gone */
   return landed;
 }
-async function landImport(root, file, override, into, fingerprint, asNew) {
+async function landImport(root, file, override, into, fingerprint) {
   const at = path.resolve(String(file || ""));
   if (!fs.existsSync(at)) throw refuse("no file at {P}", { P: at });
   const seen = shaOf(fs.readFileSync(at));
@@ -1568,8 +1591,7 @@ async function landImport(root, file, override, into, fingerprint, asNew) {
   if (shown && shown !== seen) throw refuse(FILE_CHANGED); /* plant:file-changed */
   const target = intoProject(into);
   const F = await Engine.format();
-  const taken = target && asNew ? new Set((target.draft.cards || []).map(c => c && c.id)) : null;
-  const { catalog, report, stem } = await importCsv({ file: at, override: override || {}, taken, fresh: newCardId, /* plant:bp-as-new */
+  const { catalog, report, stem } = await importCsv({ file: at, override: override || {},
                                                 id: target ? undefined : newCatalogId(F) });
   if (shaOf(fs.readFileSync(at)) !== seen) throw refuse(FILE_CHANGED);
 
@@ -1875,7 +1897,7 @@ async function readInbox(home, teamKeys, removed, o) {
   const countFlags = flagsInReviewCount();
   /* THE PROJECT, THE LOG AND THE CANONICAL FORM ONCE FOR THE WHOLE LISTING. Where the project
      will not read, every file is reviewed on its own as before and says why. */
-  let look = null, headStamp = null, desks = [], formerly = {}, teamRoster = null, team = null, cardsById = new Map(), cardIds = new Set(), settled = new Set();
+  let look = null, headStamp = null, desks = [], formerly = {}, teamRoster = null, cardsById = new Map(), cardIds = new Set(), settled = new Set();
   try {
     const head = readProject(home);
     head.draft = held(kept, head.draft);
@@ -1889,7 +1911,6 @@ async function readInbox(home, teamKeys, removed, o) {
     const teamRead = folder ? await readTeam(folder) : null;
     if (teamRead && teamRead.team && Array.isArray(teamRead.team.roster)) {
       teamRoster = new Set(teamRead.team.roster.map(e => e && e.desk && e.desk.id).filter(Boolean).map(String));
-      team = ownTeam(teamRead, o);
     }
     headStamp = [stampOf(head.draftAt), head.draft.hash, head.project.id, head.project.rev,
       stampOf(path.join(home, REVIEW_LOG)), stampOf(path.join(home, FLAGS_FILE)),
@@ -1962,7 +1983,7 @@ async function readInbox(home, teamKeys, removed, o) {
     try {
       r = await reviewProposal(Object.assign({ project: home, file, rules: [], write: false },
         look || {}, doc ? { proposal: doc } : {}, stamps[i][1] === "-" ? { beside: false } : {},
-        desk ? { deskName: deskLabel(desk, rosterName(team, desk.id)) } : {}));
+        desk ? { deskName: deskLabel(desk) } : {}));
     }
     catch (e) { refusal = e && e.message ? e.message : String(e); said = (e && e.said) || null; }
     if (r && !r.ok) { refusal = r.refusal; said = r.said || null; }
@@ -2000,13 +2021,13 @@ async function readInbox(home, teamKeys, removed, o) {
       /* A FILE THE IMPORTER WROTE, a sheet's or a paste's (its report beside it): the review door's "Imported" with `foreign`. */
       imported: !!(r && r.ok && (r.importedFrom || r.paste)),
       /* WHOSE OWN FILE IT IS, where it is a desk's: the name it goes by here and its id. */
-      desk: r && r.ok && r.desk ? { id: r.desk.id, name: deskLabel(r.desk, rosterName(team, r.desk.id)) } : null,
+      desk: r && r.ok && r.desk ? { id: r.desk.id, name: deskLabel(r.desk) } : null,
       /* THE ORIGINAL'S ID, where this is the file a linked copy's press brought (src/link.mjs). */
       linked: (r && r.ok && r.linked) || null,
     };
     if (gone) row.removed = true; /* plant:f2-queue-mark */
     const identity = desk && doc && typeof doc.id === "string" && doc.id ? desk.id + "\n" + doc.id : null;
-    const flagEntry = desk && deskFlags.length ? { deskId: desk.id, deskLabel: deskLabel(desk, rosterName(team, desk.id)) || desk.id, deskName: desk.name || "", flags: deskFlags } : null;
+    const flagEntry = desk && deskFlags.length ? { deskId: desk.id, deskLabel: deskLabel(desk), deskName: desk.name || "", flags: deskFlags } : null;
     proposals.push(row);
     identities.push(identity);
     flagEntries.push(flagEntry);
@@ -2146,23 +2167,6 @@ function alsoOf(c, lang, head, proposal, named) {
 
 /** One proposal as rows a person decides, each carrying the key the command line prints.
  *  `o.lang` is the screen's reading language, where it names one the catalog declares. */
-/** A team file read from a share, where it is this Studio's own team: it verifies and names the lead key this Studio signs with
- *  (`o.key`, the signing key file). A file any other key signed, or none where no key is given, is no one's roster. */
-function ownTeam(read, o) {
-  try {
-    const key = o && o.key ? readKeyFile(o.key) : null, t = read && read.valid ? read.team : null;
-    return key && t && t.lead && t.lead.keyId === key.keyId && t.lead.public === key.public ? t : null;
-  } catch { return null; }
-}
-/** The roster of the team file in the folder a project is published to, where ownTeam takes it: what names a desk that
- *  names none itself. Null otherwise. */
-async function rosterTeam(project, o) {
-  try {
-    const folder = folderHere(project, o);
-    return ownTeam(folder ? await readTeam(folder) : null, o);
-  } catch { return null; }
-}
-
 async function openProposal(dir, file, o) {
   const home = path.resolve(dir);
   const at = path.resolve(file);
@@ -2170,7 +2174,6 @@ async function openProposal(dir, file, o) {
   const r = await reviewProposal({ project: home, file: at, rules: [], write: false, teamKeys: (o && o.teamKeys) || null,
     inbox: path.join(home, INBOX) });
   const name = path.basename(at);
-  const team = r.ok && r.desk ? await rosterTeam(p.project, o) : null;
   if (!r.ok) return { ok: false, refusal: r.refusal, said: r.said || null, file: at, name };
   const known = new Set(r.known.map(k => k.c.key));
   const head = p.draft;
@@ -2191,8 +2194,8 @@ async function openProposal(dir, file, o) {
     /* A paste, so the queue can say so beside the file's own name. Absent is not a paste. */
     paste: !!r.paste,
     /* A DESK'S OWN FILE: the name it goes by, which the attribution field starts from. */
-    desk: r.desk ? { id: r.desk.id, name: deskLabel(r.desk, rosterName(team, r.desk.id)) } : null,
-    deskName: r.desk ? deskLabel(r.desk, rosterName(team, r.desk.id)) : null,
+    desk: r.desk ? { id: r.desk.id, name: deskLabel(r.desk) } : null,
+    deskName: r.desk ? deskLabel(r.desk) : null,
     /* The head pane's four facts. `fromCatalog` is null where the file is this project's own
        catalog come back from a desk, and the pane says so in its own words rather than showing
        an empty cell. */
@@ -2401,21 +2404,16 @@ async function decideProposal(dir, file, decisions, from, note, o) {
   const rules = Object.keys(d).sort()
     .filter(k => d[k] === "accept" || d[k] === "reject")
     .map(k => ({ verb: d[k], pattern: k }));
-  const deskName = await (async () => {
+  const deskName = (() => {
     try { let doc = readCatalogDocument(path.resolve(file));
           if (teamKeys) doc = openedDeskFile(doc, file, teamKeys, Engine.sealRules(), path.join(home, INBOX));
           const dk = deskOf(doc, file, Engine.deskRules());
-          return dk ? deskLabel(dk, rosterName(await rosterTeam(readProject(home).project, o), dk.id)) : null; } catch { return null; }
+          return dk ? deskLabel(dk) : null; } catch { return null; }
   })();
-  const head = readProject(home);
-  const r = await reviewProposal({ project: home, file: path.resolve(file), rules, head,
+  const r = await reviewProposal({ project: home, file: path.resolve(file), rules,
     from: typeof from === "string" ? from : null, deskName, teamKeys, inbox: path.join(home, INBOX),
     note: typeof note === "string" ? note : null, write: true });
   if (!r.ok) return { ok: false, refusal: r.refusal, said: r.said || null };
-  /* What was accepted into the draft is a change on the Changes list like any edit, so a rollback's Undo counts it and asks
-     before dropping it. The draft before is the one the review read and applied over. */
-  const did = { kind: "accept" }, when = r.entry && r.entry.at;
-  if (r.catalog) journal(home, did, head.draft, r.catalog, await Engine.format(), null, when); /* plant:cl-accept-journal */
   /* A FILE WITH NOTHING LEFT WAITING LEAVES THE INBOX (item 19), and only a file in this
      project's inbox: a review of a file somewhere else moves nothing that is not the project's. */
   const at = path.resolve(file);
@@ -3122,8 +3120,7 @@ function fieldsMoved(was, now, same) {
   const keys = new Set(Object.keys(was || {}).concat(Object.keys(now || {})));
   return Array.from(keys).filter(k => k !== DATE_KEY && !same((was || {})[k], (now || {})[k])).sort();
 }
-/* `when`, where given, is the entry's time: an acceptance's is the review log's, so the publish dates its cards by the acceptance. */
-function journal(home, did, before, after, F, at, when) {
+function journal(home, did, before, after, F, at) {
   const same = sameOf(F);
   const was = new Map((before.cards || []).map((c, i) => [c && c.id, { c, i }]));
   const now = new Map((after.cards || []).map((c, i) => [c && c.id, { c, i }]));
@@ -3136,7 +3133,7 @@ function journal(home, did, before, after, F, at, when) {
   const other = otherMoved(before, after, same);
   if (!cards.length && !facts && !other) return;
   changesEdit(home, (j) => {
-    const last = j.list[j.list.length - 1], stamp = when || new Date().toISOString();
+    const last = j.list[j.list.length - 1], stamp = new Date().toISOString();
     if (!did && !facts && !other && last && !last.did && !last.facts && !last.other && cards.length === 1 && last.cards.length === 1
         && last.cards[0].id === cards[0].id && last.hash === before.hash && Date.parse(stamp) - Date.parse(last.at) < COALESCE_MS
         && fieldsMoved(last.cards[0].was, last.cards[0].now, same).join() === fieldsMoved(cards[0].was, cards[0].now, same).join()) {
@@ -3299,9 +3296,7 @@ async function undoChange(dir, n, spot) {
       s.forEach((x) => { if (x !== s[+spot] && !x.undone && x.id === one.id && x.field === one.field && x.lang === one.lang && x.at > one.at)
         x.at += String(one.was).length - to.length; });
       const c = one.id ? kept.cards.find(x => x.id === one.id) : null;
-      /* Only the field this place is in: the card's other fields as they stand now are not what the replace left, and the whole
-         replace's undo would put them back. */
-      if (c) c.now = Object.assign({}, c.now, { [one.field]: copyOf(after[one.field]) }); /* plant:esv-spot-field */
+      if (c) c.now = copyOf(after);
       if (!one.id && kept.facts) kept.facts.now = after;
       kept.hash = out.hash;
     } else j.list.splice(k, 1);
@@ -3336,15 +3331,6 @@ function dropLinksTo(draft, goneIds) {
 
 async function deleteCard(dir, id) {
   const home = path.resolve(dir);
-  const found = projectAt(home);
-  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
-  const draft = readOrRefuse(path.join(home, found.draftName));
-  const card = (draft.cards || []).find(c => c.id === id);
-  if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
-  const published = (await historiesOf(home)).have;
-  if (published.has(String(id))) {
-    throw refuse("card {ID} has already been published, so it can only be retired, not deleted", { ID: JSON.stringify(id) }); /* plant:del-pub-refuse */
-  }
   let gone = null;
   const out = await withDraft(dir, (draft) => {
     const cards = draft.cards || [];
@@ -3398,19 +3384,7 @@ async function undoDelete(dir) {
 /* ---- retiring a card and restoring it (board 834, step 6, C07) ----
  * A retired card is the card with `retired: true`, and nothing else about it changes. The flag is
  * `true` or absent, never `false`, which the engine's reader refuses (tests/format-pass.mjs fp3b). */
-async function flagCard(dir, id, on) {
-  const home = path.resolve(dir);
-  if (on) {
-    const found = projectAt(home);
-    if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
-    const draft = readOrRefuse(path.join(home, found.draftName));
-    const card = (draft.cards || []).find(c => c.id === id);
-    if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
-    const published = (await historiesOf(home)).have;
-    if (!published.has(String(id))) {
-      throw refuse("card {ID} has never been published, so it can only be deleted, not retired", { ID: JSON.stringify(id) }); /* plant:ret-unpub-refuse */
-    }
-  }
+function flagCard(dir, id, on) {
   return withDraft(dir, (draft) => {
     const card = (draft.cards || []).find(c => c.id === id);
     if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
@@ -3547,20 +3521,10 @@ function replacePlaces(dir, opts, keys) {
   });
 }
 
-async function retireCards(dir, ids) {
-  const home = path.resolve(dir);
-  const found = projectAt(home);
-  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
-  const draft = readOrRefuse(path.join(home, found.draftName));
-  const list = knownCards(draft, ids);
-  const published = (await historiesOf(home)).have;
-  const unpub = list.find(id => !published.has(String(id)));
-  if (unpub !== undefined) {
-    throw refuse("card {ID} has never been published, so it can only be deleted, not retired", { ID: JSON.stringify(unpub) }); /* plant:ret-bulk-unpub */
-  }
-  return changeMany(dir, (d) => {
-    const l = knownCards(d, ids);
-    const n = retireMany(d, l);
+function retireCards(dir, ids) {
+  return changeMany(dir, (draft) => {
+    const list = knownCards(draft, ids);
+    const n = retireMany(draft, list);
     if (!n) return { refused: "no changes" };
     return { did: { kind: "retire", cards: n } };
   });
@@ -3578,21 +3542,11 @@ function moveCards(dir, ids, shelf) {
   });
 }
 
-async function deleteCards(dir, ids) {
-  const home = path.resolve(dir);
-  const found = projectAt(home);
-  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
-  const draft = readOrRefuse(path.join(home, found.draftName));
-  const list = knownCards(draft, ids);
-  const published = (await historiesOf(home)).have;
-  const pub = list.find(id => published.has(String(id)));
-  if (pub !== undefined) {
-    throw refuse("card {ID} has already been published, so it can only be retired, not deleted", { ID: JSON.stringify(pub) }); /* plant:del-bulk-pub */
-  }
-  return changeMany(dir, (d) => {
-    const l = knownCards(d, ids);
-    const n = deleteMany(d, l);
-    dropLinksTo(d, new Set(l));    /* Undo here is the snapshot of the bytes, which holds every link as it was */
+function deleteCards(dir, ids) {
+  return changeMany(dir, (draft) => {
+    const list = knownCards(draft, ids);
+    const n = deleteMany(draft, list);
+    dropLinksTo(draft, new Set(list));    /* Undo here is the snapshot of the bytes, which holds every link as it was */
     return { did: { kind: "delete", cards: n } };
   });
 }
@@ -3698,15 +3652,12 @@ async function sheetOver(dir, file) {
 async function sheetPlan(dir, file) {
   const { draft, F, inc, r, fingerprint } = await sheetOver(dir, file);
   const d = sheetDiff(draft, r.patched, F);
-  const known = new Set((draft.cards || []).map(c => c.id));
-  const ambiguous = r.changed.length + r.unchanged.length > 0
-    && inc.ownIds.some(id => id && !known.has(id.replace(/_/g, "-")));
   return { file: path.basename(String(file)), fingerprint, rows: inc.catalog.cards.length,
     counts: { changed: r.changed.length, added: r.added.length, unchanged: r.unchanged.length,
       missing: r.missing.length },
     same: d.same && !r.added.length, diff: { same: d.same, rows: d.rows }, added: r.added,
     notRead: inc.report.columns.some(c => c.field === "requests" || c.field === "role"),
-     missing: r.missing.slice(0, SHEET_SHOWN), notes: r.notes, skippedLangs: r.skippedLangs, ambiguous };
+    missing: r.missing.slice(0, SHEET_SHOWN), notes: r.notes, skippedLangs: r.skippedLangs };
 }
 
 /** The same, put into the draft as one change, and only if the sheet and the catalog are those the fingerprint was made of. */
@@ -4956,44 +4907,6 @@ async function undoRelayTeam(dir, o) {
  *  "other-hands", or no reason (the behaviour before the ruling), gives the new key a box of its own, so once the team's keys
  *  next change the old key opens nothing published after that. Returns { team, written, box: "kept" or "fresh", desks }, where
  *  `desks` are the admitted desks on the roster at the handover, whom a fresh box may leave behind. */
-/* The folders under `root`, and the absolute ones in `placed`, where a project may be. */
-function projectDirsUnder(root, placed) {
-  let names = [];
-  if (root) { try { names = fs.readdirSync(path.resolve(String(root)), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { names = []; } }
-  return names.map((n) => path.join(path.resolve(String(root)), n))
-    .concat((Array.isArray(placed) ? placed : []).filter((d) => typeof d === "string" && path.isAbsolute(d)).map((d) => path.resolve(d)));
-}
-
-/* THE CATALOGS BEHIND THE SEALED FILES A HANDOVER COULD NOT OPEN, each once: [{catalog, name}]. A sealed file cannot be read, so
-   it is matched to a project in `dirs` by the name a publish of that project writes (fixedName), else to the team catalog id its
-   file name begins with (`<id>.ec`, `<id>-2.ec`). The name is the project's (projectName: its displayName, else its folder's);
-   with no project, the catalog id, else the file's own stem. */
-function unsignedCatalogs(files, catalogs, dirs) {
-  if (!files.length) return [];
-  const projects = [];
-  for (const dir of dirs) {
-    let f = null;
-    try { f = projectAt(dir); } catch { f = null; }
-    if (f && f.project && !projects.some((x) => path.resolve(x.dir) === path.resolve(dir))) projects.push({ dir, project: f.project });
-  }
-  const out = [], seen = new Set();
-  for (const file of files) {
-    const stem = file.replace(/\.ec$/i, "");
-    let p = projects.find((x) => { try { return fixedName(x.dir, x.project, String(x.project.id || "")) === file; } catch { return false; } }) || null;
-    let id = p ? String(p.project.id || "") : "";
-    if (!p) {
-      id = catalogs.map(String).filter((c) => stem === c || stem.startsWith(c + "-")).sort((a, b) => b.length - a.length)[0] || "";
-      p = id ? projects.find((x) => String(x.project.id || "") === id) || null : null;
-    }
-    const name = p ? projectName(p.dir, p.project) : (id || stem);
-    const key = id ? "id:" + id : "name:" + name;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({ catalog: id, name });
-  }
-  return out;
-}
-
 /* The projects under `root` whose project.json names team `teamId` as sealed: [{dir, project}], the project as projectAt reads it
    with its draft's name, so writeProject keeps it whole. None where no root is given. */
 function teamProjects(root, teamId, placed) {
@@ -5029,11 +4942,6 @@ async function handoverTeam(dir, o) {
 
   const heldOld = await heldTeam(folder, { key: opts.oldKey });
   if (!heldOld.team) throw new Error("old team leader does not hold team at " + folder + (heldOld.reason ? ": " + heldOld.reason : ""));
-  /* The team key at the held epoch, opened once here and used again by the re-sign below. Where none opens, the handover still
-     completes (it is how a lead recovers from a lost computer): those editions are left as they are and named in `unsigned`. */
-  const tk = openRecovery(heldOld.team, recoverySecret(oldOpen))
-    || teamKeyFor(heldOld.team, opts.oldKey, opts.oldPassphrase, "", opts.teamKeys);
-  const unsigned = [];
 
   const newLead = { keyId: newOpen.keyId, public: newOpen.public };
   const oldBox = openLeadBox(oldRead, oldOpen);
@@ -5081,6 +4989,8 @@ async function handoverTeam(dir, o) {
   if (true) {
     const oldRec = recoverySecret(oldOpen);
     const newRec = recoverySecret(newOpen);
+    const tk = openRecovery(heldOld.team, oldRec)
+      || teamKeyFor(heldOld.team, opts.oldKey, opts.oldPassphrase, "", opts.teamKeys);
     if (tk && heldOld.team.recovery) {
       teamDoc = withRecovery(teamDoc, tk, newRec);
     }
@@ -5131,6 +5041,7 @@ async function handoverTeam(dir, o) {
   /* plant:handover-resign */
   if (true) {
     const seal = Engine.sealRules();
+    const tk = teamKeyFor(heldOld.team, oldRead, opts.oldPassphrase, "", opts.teamKeys);
     let ecFiles = [];
     try { ecFiles = fs.readdirSync(folder).filter((n) => /\.ec$/i.test(n)).sort(); } catch { ecFiles = []; }
     for (const ecFile of ecFiles) {
@@ -5145,11 +5056,10 @@ async function handoverTeam(dir, o) {
       let catDoc = parsed;
       if (parsed.kind === seal.SEALED_KIND) {
         wasSealed = true;
-        /* Sealed for this team at its epoch and not opened: still the old lead's, which desks pinning the new lead refuse. */
-        const ours = String(parsed.team) === String(heldOld.team.id) && Number(parsed.epoch) === Number(heldOld.team.epoch);
+        if (!tk) continue;
         let text = null;
-        if (tk) { try { text = seal.openSealed(tk, parsed); } catch { text = null; } }
-        if (typeof text !== "string") { if (ours) unsigned.push(ecFile); continue; }
+        try { text = seal.openSealed(tk, parsed); } catch { text = null; }
+        if (typeof text !== "string") continue;
         try { catDoc = JSON.parse(text); } catch { continue; }
       }
       if (!catDoc || typeof catDoc !== "object" || Array.isArray(catDoc)) continue;
@@ -5170,8 +5080,7 @@ async function handoverTeam(dir, o) {
       }
     }
 
-    /* Re-sign etiuda-head.json if head exists or led editions present. The editions re-signed above open under `tk`, so the head
-       names them from the files themselves; the old lead's head is read only for a file that does not open (editionsLed). */
+    /* Re-sign etiuda-head.json if head exists or led editions present */
     const headPath = path.join(folder, HEAD_NAME);
     const keys = tk ? { [written.epoch]: tk } : null;
     const editions = editionsLed(folder, written, keys, { leads: [oldRead.public, newOpen.public] });
@@ -5205,9 +5114,7 @@ async function handoverTeam(dir, o) {
     other.project.relay.lead = newOpen.public; /* plant:handover-every-lead */
     writeProject(other.dir, other.project);
   }
-  const dirs = [home].concat(projectDirsUnder(opts.projectsRoot, opts.placed));
-  return { team: teamSummary(written, String(catalogs[0] || "")), written, box: boxSaid, desks: atHandover,
-    unsigned: unsignedCatalogs(unsigned, catalogs, dirs) };
+  return { team: teamSummary(written, String(catalogs[0] || "")), written, box: boxSaid, desks: atHandover };
 }
 
 /* A DESK'S stats.estat ENVELOPE, ITS FIELDS TAKEN BY NAME (updates 4). The pinned engine's openStatsSealed asks for exactly
@@ -6082,8 +5989,6 @@ async function heldAtFolder(folder, keyFile) {
 function teamKeyFor(team, keyFile, secret, recovery, teamKeys) {
   const kept = teamKeyOf(teamKeys, team.id, team.epoch);
   if (kept) return kept;
-  /* A path, never the opened key: recoveryOf would read the object as a file name and the catch below would hide it as no key. */
-  if (typeof keyFile !== "string") throw new TypeError("teamKeyFor wants the signing key's file path");
   let own = null;
   try { own = openRecovery(team, recoveryOf(keyFile, secret)); } catch { own = null; }
   return own || (recovery ? openRecovery(team, recovery) : null);

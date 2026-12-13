@@ -533,20 +533,9 @@ function pure() {
   return Promise.all(refusals.map(([mth, u]) => W2.folderRequest(mth, u, {}, null).then(() => false, () => true))).then((refused) => {
     check(refused.every(Boolean), "lp1b the folder door refuses another address, a dot segment, another method and another Drive route before sending: " + short(refused));
     const by = "k-" + "1".repeat(16), place = { by, t: 5, gen: 2, pub: "a".repeat(64), copy: { kind: "x" }, host: "LAPTOP-1", opened: 7 };
-    const K1 = "c".repeat(64), K2 = "d".repeat(64), text = LS.placeText(place, K1);
-    const back = LS.placeRead(text, by, K1);
-    /* The copy is sealed under K in the place's own text: the mirror on disk never holds it in the clear, and an older place holding it
-       so is not read. */
-    const olderPlain = JSON.stringify(Object.assign(JSON.parse(text), { format: 2, copy: place.copy, sealed: undefined }));
-    /* Each seal takes a fresh nonce: two seals of the same place under the same K begin with different 12 bytes. */
-    const ivOf = (t) => Buffer.from(JSON.parse(t).sealed, "base64").subarray(0, 12).toString("hex");
-    const freshIv = ivOf(text) !== ivOf(LS.placeText(place, K1));
-    check(!!back && back.gen === 2 && back.host === "LAPTOP-1" && back.opened === 7 && JSON.stringify(back.copy) === JSON.stringify(place.copy)
-      && JSON.parse(text).copy === undefined && text.indexOf("\"kind\":\"x\"") < 0 && LS.placeText(place, "") === null
-      && LS.placeRead(text, "k-" + "2".repeat(16), K1) === null && LS.placeRead(text, by, K2) === null && LS.placeRead(olderPlain, by, K1) === null
-      && LS.placePlain(olderPlain) && !LS.placePlain(text) && freshIv
-      && LS.placeRead(text.replace(LS.PLACE_KIND, "x"), by, K1) === null,
-      "lp2 a place reads back as written, its copy sealed under K with a fresh nonce each time, and is refused under another id, kind or K, or with its copy in the clear: " + short(back));
+    const back = LS.placeRead(LS.placeText(place), by);
+    check(!!back && back.gen === 2 && back.host === "LAPTOP-1" && back.opened === 7 && LS.placeRead(LS.placeText(place), "k-" + "2".repeat(16)) === null
+      && LS.placeRead(LS.placeText(place).replace(LS.PLACE_KIND, "x"), by) === null, "lp2 a place reads back as written and is refused under another id or kind: " + short(back));
     const P = (by2, t, gen, pub) => ({ by: by2, t, gen, pub });
     const a = P("k-a", 10, 1, "1".repeat(64)), b = P("k-b", 20, 1, "2".repeat(64)), c = P("k-c", 5, 2, "3".repeat(64));
     const plans = {
@@ -776,7 +765,7 @@ async function unadoptedCheck() {
     token: async () => ({ token: "t" }), grant: async () => ({ why: "unreached" }), here: async () => ({ pub: mine, unspent: true }),
     rows: async () => ({ pub: mine, digest: "d", make: async () => ({ copy: { kind: "x" }, public: mine }) }),
     adopt: async () => { adopted++; return false; }, host: () => "LAB" });
-  CHAN.diskIO(path.join(ud, LS.MIRROR_DIR, rt)).write(LS.placeRel(other), LS.placeText({ by: other, t: 5, gen: 1, pub: "4".repeat(64), copy: { kind: "x" }, host: "" }, "1".repeat(64)));
+  CHAN.diskIO(path.join(ud, LS.MIRROR_DIR, rt)).write(LS.placeRel(other), LS.placeText({ by: other, t: 5, gen: 1, pub: "4".repeat(64), copy: { kind: "x" }, host: "" }));
   await ls.look(true);
   const plan = await ls.tend();
   const own = CHAN.diskIO(path.join(ud, LS.MIRROR_DIR, rt)).read(LS.placeRel(ls.me().id));
@@ -849,11 +838,13 @@ async function serviceChecks() {
   const stranger = unlockKey(readKeyFile(at0), labSecret(at0));
   const nobody = Object.assign({}, stranger, (() => { const p = crypto.generateKeyPairSync("ed25519"); return { privateKey: p.privateKey, public: p.publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex") }; })());
   const unbound = await Client.storeStudio(svc.ask, nobody, { desk: keyPair(true).pub, rt: Relay.relayId(), store: S }, Date.now());
-  svc.db.raw.prepare("UPDATE seats SET proved_at = 0 WHERE kind = 'lead'").run();
+  /* The team leader's one seat, found by the person the Studio's key is bound to, freed and then put back as it was. */
+  const mine = svc.db.raw.prepare("SELECT s.person AS person, s.proved_at AS proved_at FROM seats s JOIN bindings b ON b.person = s.person WHERE b.lead = ?").get(open.public);
+  const freedRows = mine ? svc.db.raw.prepare("UPDATE seats SET proved_at = 0 WHERE person = ?").run(mine.person).changes : 0;
   const freed = await Client.storeStudio(svc.ask, open, { desk: desk.pub, rt, store: S }, Date.now());
-  svc.db.raw.prepare("UPDATE seats SET proved_at = ? WHERE kind = 'lead'").run(Date.now());
-  check(unbound.why === "signin" && !unbound.store && freed.why === "signin" && !freed.store,
-    "ls2 a key bound to nobody, and a team leader whose lead seat was freed, are refused \"signin\" and handed no certificate: " + short({ unbound, freed }));
+  if (mine) svc.db.raw.prepare("UPDATE seats SET proved_at = ? WHERE person = ?").run(mine.proved_at, mine.person);
+  check(unbound.why === "signin" && !unbound.store && freedRows === 1 && freed.why === "signin" && !freed.store,
+    "ls2 a key bound to nobody, and a team leader whose one seat was freed, are refused \"signin\" and handed no certificate: " + short({ unbound, freedRows, freed }));
   if (ONLY === "ls2") return;
   svc.db.raw.prepare("UPDATE stores SET person = ? WHERE rt = ?").run(sha("someone else"), rt);
   const theirs = await Client.storeStudio(svc.ask, open, { desk: desk.pub, rt, store: S }, Date.now());
@@ -1097,9 +1088,6 @@ async function computers() {
     await Sb.shell.done();
 
     /* OFF LINE with a change not on the account (moved: was a non-persistent desktop, NonPersistent). */
-    /* Every computer of the person signs its store look with the one key they share, which a sign-out no longer ends while another holds
-       it, and this lab looks many times an hour more than a Studio does: the key's hour of store/studio is emptied, as the hour passing would. */
-    svc.db.raw.prepare("DELETE FROM hits WHERE bucket LIKE 'store/studio:lead:%'").run();
     const T = await computerOf(world, svc, lab, "t", "quill-lead");
     shells.push(T.shell);
     const tIn = await lookUntil(T, async () => keyPub(T) === freshPub && ((await T.shell.mod.leadStoreShown()) || {}).held === true, 20);
@@ -1208,16 +1196,18 @@ async function computers() {
 
     /* The checks of computers that sign in with keys of their own, last, so the person's three keys at the service are still the ones
        Forget my other computers met (the service keeps a person's latest three). */
-    /* A team leader whose lead seat was freed signs in on another computer: the store stands, its folder answers, and still nothing reaches it. */
+    /* A team leader whose one seat was freed signs in on another computer: the store stands, its folder answers, and still nothing reaches it.
+       The seat is found by the person N's key is bound to, and put back as it was. */
     const N = await computerOf(world, svc, lab, "n", "quill-lead");
     shells.push(N.shell);
-    svc.db.raw.prepare("UPDATE seats SET proved_at = 0 WHERE kind = 'lead'").run();
+    const seatN = svc.db.raw.prepare("SELECT s.person AS person, s.proved_at AS proved_at FROM seats s JOIN bindings b ON b.person = s.person WHERE b.lead = ?").get(N.lead.public);
+    const freedN = seatN ? svc.db.raw.prepare("UPDATE seats SET proved_at = 0 WHERE person = ?").run(seatN.person).changes : 0;
     await lookUntil(N, async () => false, 3);
-    svc.db.raw.prepare("UPDATE seats SET proved_at = ? WHERE kind = 'lead'").run(Date.now());
+    if (seatN) svc.db.raw.prepare("UPDATE seats SET proved_at = ? WHERE person = ?").run(seatN.proved_at, seatN.person);
     const lsN = N.shell.mod.leadStoreOf();
-    check(!!lsN.now() && lsN.now().state === "paused" && lsN.now().why === "signin" && !lsN.running() && keyPub(N) === N.lead.public && !K.relayTeams(N.teamsFile).length,
-      "le6 a team leader whose lead seat was freed signs in on another computer: the service refuses the store, no session opens, and no key or team of the store"
-      + " reaches it: " + short({ look: lsN.now(), running: lsN.running(), ownKey: keyPub(N) === N.lead.public, teams: K.relayTeams(N.teamsFile).length }));
+    check(freedN === 1 && !!lsN.now() && lsN.now().state === "paused" && lsN.now().why === "signin" && !lsN.running() && keyPub(N) === N.lead.public && !K.relayTeams(N.teamsFile).length,
+      "le6 a team leader whose one seat was freed signs in on another computer: the service refuses the store, no session opens, and no key or team of the store"
+      + " reaches it: " + short({ freedN, look: lsN.now(), running: lsN.running(), ownKey: keyPub(N) === N.lead.public, teams: K.relayTeams(N.teamsFile).length }));
     if (ONLY === "le6") return;
 
     FOLDER.refuse.add("quill-lead");

@@ -695,10 +695,7 @@ async function importCsv(opts) {
        minted as c-imported-<title>, freezing the fallback shelf's word into every identity. */
     /* A CALLER THAT MEANS THE ROW AS A NEW CARD IN A CATALOG IN USE hands a mint of its own (a
        sheet brought back by id, C09); the command line and the wizard mint from the title as ever. */
-    /* A ROW WHOSE OWN ID IS A CARD THE CATALOG IT LANDS IN ALREADY HOLDS (o.taken) takes a fresh id (o.fresh) where the caller
-       means every row as a new card: kept, the id would make the row a change to that card. */
-    const wanted = F.idOk(ownOk) && o.taken && o.taken.has(ownOk) && typeof o.fresh === "function" ? o.fresh()
-      : F.idOk(ownOk) ? ownOk
+    const wanted = F.idOk(ownOk) ? ownOk
       : (typeof o.mintId === "function" ? o.mintId() : F.cardId((shelfCol ? shelfKey + "-" : "") + titleRaw));
     const c = claim(wanted, "card at row " + r.__row);
     if (c.collided) note("error", noteOf("row {ROW} claims the id {TAKEN}, which is taken; it was"

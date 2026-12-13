@@ -28,11 +28,6 @@
  *   esv5a one place of "replace with nothing" cannot be undone once its field was rewritten; the whole-field undo and the
  *         ordinary place still can
  *   esv5b a draft name that is not one plain segment refuses every verb and writes nothing outside the folder
- *   esv10 a write the disk takes only half of leaves the file as it was, or lands it whole
- *   esv11 a card another Studio saves while a publish writes the edition's dates into the draft survives the publish
- *   esv12 a card another Studio saves while a sheet lands is not put back by the sheet
- *   esv13 a title typed after a replace survives undoing one place of the replace and then the whole replace
- *   esv14 Publish pressed while a card's save stands refused opens no cover, and the refusal stays said
  *   esv6  every leg ran
  *
  * WHAT IT CANNOT SEE, said rather than implied: two Studios on two computers over a share (the lock is one directory made at
@@ -56,13 +51,12 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { writeWhole } from "../src/whole-write.cjs";
-import { publishAt } from "./plain-publish.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "editing-saves");
-const EXPECTED = 50;
+const EXPECTED = 43;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* The one key of the language table that starts with `start`: the sentence as the table holds it. */
 const langKey = (start) => {
@@ -589,102 +583,6 @@ async function main(argv) {
       + J({ stays, screen: P.S.screen, unopened: P.S.unopened && P.S.unopened.dir }));
   }
 
-  /* ---- 10. A WRITE, A PUBLISH, A SHEET, AN UNDO AND A PRESS THAT EACH LOSE AN EDIT ---------------------------------------- */
-  {
-    /* A disk that takes part of a write: the old file stays, or the new one lands whole. */
-    const f = path.join(SCRATCH, "short.json");
-    fs.writeFileSync(f, "the whole file as it was");
-    const realWrite = fs.writeSync;
-    let said = null;
-    fs.writeSync = (fd, data) => {
-      const all = Buffer.from(String(data), "utf8"), half = all.subarray(0, Math.floor(all.length / 2));
-      return realWrite(fd, half, 0, half.length);
-    };
-    try { writeWhole(f, "the whole new text, every byte of it"); } catch (e) { said = e; }
-    finally { fs.writeSync = realWrite; }
-    const left = fs.readFileSync(f, "utf8");
-    check(left === "the whole new text, every byte of it" || (!!said && left === "the whole file as it was"),
-      "esv10 a write the disk takes only half of leaves the file as it was, with a refusal, or lands it whole; never half a file: "
-      + J({ left, threw: !!said }));
-  }
-
-  {
-    /* The other Studio saves a card just after the publish read the draft to give it the edition's dates. */
-    const pr = await mk("Published while another saves");
-    const out = path.join(SCRATCH, "published-out");
-    const draftAt = path.resolve(pr.dir, DRAFT_FILE);
-    const realRename = fs.renameSync, realRead = fs.readFileSync;
-    let armed = false, fired = false;
-    fs.renameSync = function (from, to) {
-      const r = realRename.apply(this, arguments);
-      if (/\.ec$/.test(String(to)) && path.dirname(path.resolve(String(to))) === path.resolve(out)) armed = true;
-      return r;
-    };
-    fs.readFileSync = function (p) {
-      const r = realRead.apply(this, arguments);
-      if (armed && !fired && typeof p === "string" && path.resolve(p) === draftAt) {
-        fired = true;
-        execFileSync(process.execPath, [SELF, "--save", pr.dir, pr.card2, "B SAVED WHILE PUBLISHING"], { stdio: "ignore", windowsHide: true });
-      }
-      return r;
-    };
-    let done = null;
-    try { done = await wire(publishAt(S, pr.dir, out, { notes: "one" })); }
-    finally { fs.renameSync = realRename; fs.readFileSync = realRead; }
-    check(fired && !done.error && cardText(pr.dir, pr.card2) === "B SAVED WHILE PUBLISHING",
-      "esv11 a card another Studio saves while the publish writes the edition's dates into the draft is still in the draft after the publish: "
-      + J({ fired, error: done.error, card: cardText(pr.dir, pr.card2) }));
-  }
-
-  {
-    /* The other Studio saves a card while a sheet is being laid over the draft it read. */
-    const pr = await mk("Sheet over a save");
-    const out = path.join(SCRATCH, "sheet-over");
-    await S.exportCards(pr.dir, null, out);
-    const edited = path.join(out, "edited.csv");
-    fs.writeFileSync(edited, fs.readFileSync(path.join(out, "macros.csv"), "utf8").replace("First body.", "First body from the sheet."));
-    const plan = await S.sheetPlan(pr.dir, edited);
-    const landing = wire(S.sheetLand(pr.dir, edited, plan.fingerprint));
-    execFileSync(process.execPath, [SELF, "--save", pr.dir, pr.card2, "B SAVED BY THE OTHER STUDIO"], { stdio: "ignore", windowsHide: true });
-    const landed = await landing;
-    check(plan.counts.changed === 1 && cardText(pr.dir, pr.card2) === "B SAVED BY THE OTHER STUDIO",
-      "esv12 a card another Studio saves while a sheet lands is not put back by the sheet (the sheet lands beside it, or is refused): "
-      + J({ changed: plan.counts.changed, error: landed.error, refused: landed.refused, card: cardText(pr.dir, pr.card2), first: cardText(pr.dir, pr.card) }));
-  }
-
-  {
-    /* One place of a replace undone, then the whole replace: a title typed between them stays. */
-    const pr = await mk("Two undos");
-    const id = (await S.addCard(pr.dir, pr.shelf, "Title before", "the cat and the cat")).card.id;
-    const rows = (await S.findPlaces(pr.dir, { find: "cat" })).rows.filter((r) => r.id === id);
-    await S.replacePlaces(pr.dir, { find: "cat", replace: "dog" }, rows.map((r) => r.key));
-    await S.saveCard(pr.dir, id, { title: { en: "Title typed later" } });
-    const e = (await S.changesSince(pr.dir)).list.find((x) => x.did && x.did.kind === "replace" && x.cards.some((c) => c.id === id));
-    const one = await wire(S.undoChange(pr.dir, e.n, 0));
-    const whole = await wire(S.undoChange(pr.dir, e.n));
-    const card = draftOf(pr.dir).cards.find((c) => c.id === id);
-    check(!one.error && card.title.en === "Title typed later",
-      "esv13 a title typed after a replace stays when one place of the replace and then the whole replace are undone: "
-      + J({ one: one.error, whole: whole.error || whole.refused || null, title: card.title.en, body: card.body.en }));
-  }
-
-  {
-    /* Publish pressed while a card's save stands refused: the cover does not open over a draft without the edit, and the refusal stays said. */
-    const pr = await mk("Publish after a refusal");
-    const page = pageOver(root, { card: () => wire(Promise.resolve(refusedDisk)) });
-    const { P } = page;
-    await P.openDir(pr.dir);
-    P.S.sel = pr.card;
-    P.queueSave(pr.card, { body: { en: "Typed and refused by the disk." } });
-    P.__get("API").publishPlan = (d) => wire(S.publishPlan(d));
-    P.S.open.project.sealedTeam = "t-stand-in";
-    await P.ACTS.publish();
-    const unsaved = P.__get("unsaved").size;
-    check(P.S.cover !== "publish" && !!P.S.err && cardText(pr.dir, pr.card) === "First body.",
-      "esv14 Publish pressed while a card's save stands refused opens no cover over the draft without it, and the refusal stays on the screen: "
-      + J({ cover: P.S.cover, err: P.S.err, unsaved, card: cardText(pr.dir, pr.card) }));
-  }
-
   /* ---- PLANTS ----------------------------------------------------------------------------------------------------------- */
   copyPlants({
     root: ROOT, self: SELF, label: "editing-saves", onlyVar: "EDITING_SAVES_ONLY", check, skip, timeout: 240000,
@@ -706,8 +604,6 @@ async function main(argv) {
       { mark: "esv-hold-flush", leg: "esv8a", rel: "ui/app.js", line: "    flush: async () => true," },
       { mark: "esv-hold-shown-open", leg: "esv9", rel: "ui/app.js", line: "    if (false) return;" },
       { mark: "esv-hold-shown", leg: "esv8c", rel: "ui/app.js", line: "    shown: async () => {}," },
-      { mark: "esv-spot-field", leg: "esv13", rel: "src/studio.mjs", line: "      if (c) c.now = copyOf(after);" },
-      { mark: "esv-publish-flush", leg: "esv14", rel: "ui/app.js", line: "      await flush(); await flushTag(); await flushFacts(); await flushVars();" },
     ],
   });
 

@@ -643,6 +643,8 @@ async function writeTeam(folder, team, o) {
      moved it on since the caller read it, and signing the caller's copy would undo that writer's change under a fresh rev. So it
      is refused before the floor is asked, with `stale` set and nothing written, and the caller reads the file again. A writer
      outside the lock is what this catches: another computer of the lead, or a sync landing the relay's newer file. */
+  /* The bytes the check below judges, taken in the same turn as readTeam takes them: the write replaces only these. */
+  const seen = bytesHere(teamPath(folder));
   let there = null;
   try { const r = await readTeam(folder); if (r.team && r.valid && r.team.id === team.id && r.team.lead && r.team.lead.public === team.lead.public) there = r.team; }
   catch (e) {
@@ -681,9 +683,21 @@ async function writeTeam(folder, team, o) {
     throw new Error("the engine does not read this team file whole, so nothing was written: "
       + JSON.stringify(back.problems));
   const at = teamPath(folder);
+  /* ANOTHER WRITER LANDED ACROSS AN AWAIT ABOVE (a sync taking the relay's newer file in): signing over it would undo that change
+     under a fresh rev, or fork the team at the same rev. Nothing awaits between this read and the write. */
+  if (!sameBytes(bytesHere(at), seen)) /* plant:stale-team-landed */
+    throw Object.assign(new Error("the team file at " + path.resolve(String(folder || ".")) + " moved on since it was read, so this copy was not signed over it; nothing was written"), { stale: true });
   writeWhole(at, json(signed));
   try { raiseRevFloor(opts.key, signed); } catch { /* the file is written; heldTeam raises the floor at its next read */ }
   return { at, team: hold(signed) };
+}
+
+/* The team file's bytes as they stand, null where there is none, or "unread". */
+function bytesHere(at) {
+  try { return fs.readFileSync(at); } catch (e) { return e && e.code === "ENOENT" ? null : "unread"; }
+}
+function sameBytes(a, b) {
+  return Buffer.isBuffer(a) && Buffer.isBuffer(b) ? a.equals(b) : a === b && a !== "unread";
 }
 
 /* One higher than the team file at the folder where it is this team's under this lead key, than the team handed in, and

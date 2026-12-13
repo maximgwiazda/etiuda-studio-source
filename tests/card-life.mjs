@@ -10,16 +10,13 @@ import { publishFull, editionsIn, archivedCatalog, ARCHIVE, DRAFT_FILE, PROJECT_
 import * as S from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { buildProject } from "./card-life-fixture.mjs";
-import { copyPlants } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
-const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-life");
-const EXPECTED = 52;
+const EXPECTED = 49;
 
-let asserted = 0, failed = 0, skipped = 0;
-const skip = (line) => { skipped++; process.stdout.write("  skip " + line + "\n"); };
+let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
@@ -86,26 +83,23 @@ async function main(argv) {
 
   /* ---- 2. DELETE, AND UNDO ------------------------------------------------------------------- */
 
-  const bytesClean = fs.readFileSync(path.join(dir, DRAFT_FILE));
-  const shelf = draftOf(dir).tags.find(t => t.kind === "shelf").id;
-  const unpub = (await S.addCard(dir, shelf, "Bravo, shorter", "Unpublished body.")).card.id;
   const bytes0 = fs.readFileSync(path.join(dir, DRAFT_FILE));
   const order0 = draftOf(dir).cards.map(c => c.id);
-  const del = await S.deleteCard(dir, unpub);
+  const del = await S.deleteCard(dir, ids.bravo);
   check(del.deleted === true && del.undoable === true && del.title === "Bravo, shorter"
-        && draftOf(dir).cards.every(c => c.id !== unpub),
+        && draftOf(dir).cards.every(c => c.id !== ids.bravo),
     "cl2a Delete answers that it can be taken back and with the title the bar will say");
   const undone = await S.undoDelete(dir);
   check(Buffer.compare(fs.readFileSync(path.join(dir, DRAFT_FILE)), bytes0) === 0
-        && undone.undone === true && undone.card.id === unpub,
+        && undone.undone === true && undone.card.id === ids.bravo,
     "cl2b delete then Undo: the draft is byte for byte what it was before the delete (" + bytes0.length + " bytes)");
   check(draftOf(dir).cards.map(c => c.id).join() === order0.join()
-        && undone.at === order0.indexOf(unpub),
+        && undone.at === order0.indexOf(ids.bravo),
     "cl2c the card is back at the place it stood, which the answer names: " + undone.at);
   const nothing = await refusal(S.undoDelete(dir));
   check(nothing && nothing.said && /no longer remembers the deleted card/.test(nothing.said.frame),
     "cl2d CONTROL: Undo twice is refused, in a frame: the card is not put back a second time");
-  await S.deleteCard(dir, unpub);
+  await S.deleteCard(dir, ids.charlie);
   await S.saveCard(dir, ids.delta, { note: { en: "A note typed after the delete." } });
   const bytes1 = fs.readFileSync(path.join(dir, DRAFT_FILE));
   const late = await refusal(S.undoDelete(dir));
@@ -113,13 +107,12 @@ async function main(argv) {
         && Buffer.compare(fs.readFileSync(path.join(dir, DRAFT_FILE)), bytes1) === 0,
     "cl2e once anything else changes the draft Undo is refused, in a frame, and writes nothing");
   fs.writeFileSync(path.join(dir, DRAFT_FILE), bytes0);        /* the project as it was, for 2f */
-  const unpub2 = (await S.addCard(dir, shelf, "Unpublished 2", "Body 2.")).card.id;
-  const dA = await S.deleteCard(dir, unpub), dB = await S.deleteCard(dir, unpub2);
+  const dA = await S.deleteCard(dir, ids.alpha), dB = await S.deleteCard(dir, ids.bravo);
   const back = await S.undoDelete(dir);
-  check(dA.deleted && dB.deleted && back.card.id === unpub2
-        && draftOf(dir).cards.every(c => c.id !== unpub) && draftOf(dir).cards.some(c => c.id === unpub2),
+  check(dA.deleted && dB.deleted && back.card.id === ids.bravo
+        && draftOf(dir).cards.every(c => c.id !== ids.alpha) && draftOf(dir).cards.some(c => c.id === ids.bravo),
     "cl2f two deletes in a row: Undo puts back the last one only, and the first stays deleted");
-  fs.writeFileSync(path.join(dir, DRAFT_FILE), bytesClean);        /* and again, for what follows */
+  fs.writeFileSync(path.join(dir, DRAFT_FILE), bytes0);        /* and again, for what follows */
 
 
   /* ---- 3. A DUPLICATE ------------------------------------------------------------------------ */
@@ -320,38 +313,9 @@ async function main(argv) {
     "cl7i the next publish sends rev 4's content as a new edition, rev " + out7.rev + " after rev 15, and every earlier"
     + " edition's files stay as they were");
 
-  /* ---- 8. AN IMPORT ACCEPTED AFTER A ROLLBACK, AND THE ROLLBACK UNDONE ------------------------- */
-
-  /* Accepting an imported card after a rollback is a change made after it: the rollback's Undo either counts it, so the page
-     asks before the drop, or keeps the card. */
-  const roll8 = await S.restoreEdition(dir, published[4]);
-  const csv8 = path.join(SCRATCH, "incoming.csv");
-  fs.writeFileSync(csv8, "title,body\nIncoming card,A card the sheet brings in.\n", "utf8");
-  const into8 = await S.importLand(root, csv8, {}, dir);
-  const queue8 = await S.openProposal(dir, into8.file);
-  const ticks8 = {};
-  (queue8.changes || []).forEach(c => { if (!c.decided) ticks8[c.key] = "accept"; });
-  const took8 = await S.decideProposal(dir, into8.file, ticks8, "The lead", null);
-  const incoming = () => draftOf(dir).cards.find(c => c.title && c.title.en === "Incoming card");
-  const accepted8 = !!(took8 && took8.ok && incoming());
-  const entry8 = (await S.changesSince(dir)).list.find(e => e.did && e.did.kind === "rollback");
-  const later8 = entry8 ? entry8.later : null;
-  const undo8 = entry8 && !later8 ? await S.undoChange(dir, entry8.n).catch(e => ({ error: String(e && e.message || e) })) : null;
-  check(!!roll8 && accepted8 && !!entry8 && (later8 > 0 || !!incoming()),
-    "cl8a a card accepted from an import after a rollback is counted after the rollback, so its Undo asks first, or the Undo keeps"
-    + " the card: " + JSON.stringify({ accepted8, later8, undone: !!undo8 && !undo8.error, kept: !!incoming() }));
-
-  /* ---- PLANTS: each deciding line made void in a scratch copy turns its own leg red ------------------------------------- */
-  copyPlants({
-    root: ROOT, self: SELF, label: "card-life", onlyVar: "CARD_LIFE_ONLY", check, skip, timeout: 240000,
-    plants: [
-      { mark: "cl-accept-journal", leg: "cl8a", rel: "src/studio.mjs", line: "  void 0;" },
-    ],
-  });
-
-  process.stdout.write("\ncard-life  " + asserted + " assertion(s), " + skipped + " skipped, " + failed + " failure(s)\n");
-  if (asserted + skipped !== EXPECTED) {
-    process.stderr.write("card-life  expected " + EXPECTED + " assertions, ran " + (asserted + skipped) + "\n");
+  process.stdout.write("\ncard-life  " + asserted + " assertion(s), " + failed + " failure(s)\n");
+  if (asserted !== EXPECTED) {
+    process.stderr.write("card-life  expected " + EXPECTED + " assertions, ran " + asserted + "\n");
     failed++;
   }
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "card-life");

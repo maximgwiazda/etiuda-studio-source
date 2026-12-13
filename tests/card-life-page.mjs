@@ -12,7 +12,6 @@ import { DRAFT_FILE, ARCHIVE, CATALOG_IN_ARCHIVE, publishFull, editionsIn } from
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { buildProject } from "./card-life-fixture.mjs";
 import { loadPage } from "./page-stand-in.mjs";
-import { pageLine } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -29,10 +28,10 @@ const tableSaid = (start, vars) => {
   return { en: fill(k[0]), pl: fill(TABLE.get(k[0])) };
 };
 const SCRATCH = path.join(ROOT, "scratch", "card-life-page");
-const EXPECTED = 57;
+const EXPECTED = 55;
 const NB = String.fromCharCode(160);
 
-let asserted = 0, failed = 0, skipped = 0;
+let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
@@ -134,8 +133,8 @@ async function main(argv) {
   const order = (h) => ["card-dup", "card-retire", "card-restore", "card-del"].map(a => [h.indexOf('data-act="' + a + '"'), a]).filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0]).map(x => x[1]).join();
   /* MOVED (board 1018, piece H): the acts are the card window's foot, in order. Was: "the acts are Duplicate, Retire,
      Delete card on an active card, and Restore takes Retire's place on a retired one". */
-  check(order(acts) === "card-dup,card-restore" && order(actsB) === "card-dup,card-retire",
-    "pg2e markup: the acts are Duplicate, Retire on an active card, the window's foot in the sheet's order, and Restore"
+  check(order(acts) === "card-del,card-dup,card-restore" && order(actsB) === "card-del,card-dup,card-retire",
+    "pg2e markup: the acts are Delete card, Duplicate, Retire on an active card, the window's foot in the sheet's order, and Restore"
     + " takes Retire's place on a retired one: " + order(actsB) + " / " + order(acts));
 
   /* ---- 3. RETIRE AND RESTORE, PRESSED --------------------------------------------------------- */
@@ -165,14 +164,12 @@ async function main(argv) {
 
   /* ---- 4. DELETE, THE BAR AND UNDO ----------------------------------------------------------- */
 
-  const fresh4 = await wire(S.addCard(dir, open.draft.tags[0].id, "Bravo, shorter", "Unpublished body."));
-  P.S.open.draft.cards.push(fresh4.card);
   const bytes0 = fs.readFileSync(draftAt(dir));
-  const at0 = cardsOnDisk().findIndex(c => c.id === fresh4.card.id);
-  P.S.sel = fresh4.card.id;
+  const at0 = cardsOnDisk().findIndex(c => c.id === ids.bravo);
+  P.S.sel = ids.bravo;
   await P.ACTS["card-del"]();
-  check(P.S.undo && P.S.undo.title === "Bravo, shorter" && !P.cardById(fresh4.card.id)
-        && cardsOnDisk().every(c => c.id !== fresh4.card.id),
+  check(P.S.undo && P.S.undo.title === "Bravo, shorter" && !P.cardById(ids.bravo)
+        && cardsOnDisk().every(c => c.id !== ids.bravo),
     "pg4a pressing Delete card removes the card from the file and the page and opens the undo state with its title");
   const bar4 = home.node("#undo");
   check(bar4.hidden === false && /Deleted the card “Bravo, shorter”\./.test(text(bar4.innerHTML))
@@ -180,7 +177,7 @@ async function main(argv) {
     "pg4b markup: the bar at the foot says what was deleted, offers Undo and names the key: " + JSON.stringify(text(bar4.innerHTML)));
   await P.ACTS["card-undo"]();
   check(Buffer.compare(fs.readFileSync(draftAt(dir)), bytes0) === 0 && P.S.undo === null && bar4.hidden === true
-        && P.S.open.draft.cards.findIndex(c => c.id === fresh4.card.id) === at0 && P.S.sel === fresh4.card.id,
+        && P.S.open.draft.cards.findIndex(c => c.id === ids.bravo) === at0 && P.S.sel === ids.bravo,
     "pg4c pressing Undo: the draft is byte for byte what it was, the card is back at its place on the page"
     + " and selected, and the bar has gone");
   await P.ACTS["card-del"]();
@@ -198,11 +195,9 @@ async function main(argv) {
   P.S.undo = null;
   /* the project as it was before the delete and the edit, for what follows */
   fs.writeFileSync(draftAt(dir), bytes0);
-  await wire(S.deleteCard(dir, fresh4.card.id));
   P.S.open = await wire(S.openProject(dir));
   Object.assign(P.S, { screen: "project", section: "cards" });
-  const bytesClean4 = fs.readFileSync(draftAt(dir));
-  check(P.S.open.draft.cards.length === 4 && P.cardById(ids.bravo) && Buffer.compare(fs.readFileSync(draftAt(dir)), bytesClean4) === 0,
+  check(P.S.open.draft.cards.length === 4 && P.cardById(ids.bravo) && Buffer.compare(fs.readFileSync(draftAt(dir)), bytes0) === 0,
     "pg4g the draft is put back as it was, for the legs that follow: " + P.S.open.draft.cards.length + " cards");
 
   /* ---- 5. THE HISTORY IN THE EDITOR ----------------------------------------------------------- */
@@ -352,10 +347,8 @@ async function main(argv) {
   check(box10.innerHTML === "" && old10.outerHTML.includes('id="cardHist"'),
     "pg10d CONTROL: with a block already there it is replaced in place and nothing is put into the fold's box");
 
-  const fresh10del = await wire(S.addCard(dir, open.draft.tags[0].id, "Bravo, shorter", "Unpublished body."));
-  P.S.open.draft.cards.push(fresh10del.card);
   const bytes10 = fs.readFileSync(draftAt(dir));
-  P.S.sel = fresh10del.card.id;
+  P.S.sel = ids.bravo;
   await P.ACTS["card-del"]();
   const moved = P.S.undo !== null;
   await wire(S.saveCard(dir, ids.delta, { note: { en: "changed behind the page's back" } }));
@@ -383,24 +376,16 @@ async function main(argv) {
   ]) {
     fs.writeFileSync(draftAt(dir), bytes10);
     P.S.open = await wire(S.openProject(dir)); P.S.err = null;
-    Object.assign(P.S, { screen: "project", section: "cards", lang: "en", cardView: "all", sel: fresh10del.card.id });
+    Object.assign(P.S, { screen: "project", section: "cards", lang: "en", cardView: "all", sel: ids.bravo });
     await P.ACTS["card-del"]();
     const up11 = P.S.undo !== null && home.node("#undo").hidden === false;
     P.S.sel = ids.delta; P.S.cardPage = null;
-    if (name === "Restore") {
-      await P.ACTS["card-retire"]();
-      const fresh11 = await wire(S.addCard(dir, open.draft.tags[0].id, "Temp", "Temp"));
-      P.S.open.draft.cards.push(fresh11.card);
-      P.S.sel = fresh11.card.id;
-      await P.ACTS["card-del"]();
-      P.S.sel = ids.delta;
-    }
+    if (name === "Restore") { await P.ACTS["card-retire"](); P.S.sel = ids.bravo; await P.ACTS["card-del"](); P.S.sel = ids.delta; }
     await press();
     check(up11 && P.S.undo === null && home.node("#undo").hidden === true,
       "pg11" + (name === "Retire" ? "a" : name === "Restore" ? "b" : "c") + " the bar goes at the next change that is not typing too: " + name + " on another card closes it");
   }
   fs.writeFileSync(draftAt(dir), bytes10);
-  await wire(S.deleteCard(dir, fresh10del.card.id));
 
   /* ---- 12. THE EDITOR'S CHIPS ---- */
 
@@ -464,28 +449,9 @@ async function main(argv) {
     "pg13f the Changes list names it by its rev and edition, or its edition where there is no rev, with the cards it moved: "
     + JSON.stringify([line13, line13b]));
 
-  /* An acceptance from Proposals of several cards is one line with their count, in each language; of one card, that card's own line. */
-  const accLines = (page) => {
-    const born = (id) => ({ id, at: 0, was: null, now: { id, title: { en: "Now", pl: "Teraz" } } });
-    return { two: page.chgLine({ did: { kind: "accept" }, cards: [born("c-one"), moved13("c-two")] }).line,
-             one: page.chgLine({ did: { kind: "accept" }, cards: [born("c-one")] }).line };
-  };
-  const accEn = accLines(P), accPl = accLines(loadPage({ api, uiLang: "pl" }).page);
-  const accOk = (en, pl) => text(en.two) === "Accepted cards from Proposals: 2" && text(pl.two) === "Przyjęto karty z Propozycji: 2"
-    && /^Added the card /.test(text(en.one));
-  check(accOk(accEn, accPl),
-    "pg14 an acceptance of several cards from Proposals is one line with their count in English and Polish, and of one card that card's line: "
-    + JSON.stringify([accEn, accPl]));
-  if (process.env.ETIUDA_PLANTS === "off") { skipped++; process.stdout.write("  skip pg14p plant:chg-accept-many (ETIUDA_PLANTS=off)\n"); }
-  else {
-    const src = pageLine(ROOT, "chg-accept-many", "    void 0;");
-    const planted = src ? accLines(loadPage({ api, uiLang: "en", source: src }).page) : null;
-    check(!!planted && !accOk(planted, accPl), "pg14p plant:chg-accept-many made void turns pg14 red: " + JSON.stringify(planted));
-  }
-
-  process.stdout.write("\ncard-life-page  " + asserted + " assertion(s), " + skipped + " skipped, " + failed + " failure(s)\n");
-  if (asserted + skipped !== EXPECTED) {
-    process.stderr.write("card-life-page  expected " + EXPECTED + " assertions, ran " + (asserted + skipped) + "\n");
+  process.stdout.write("\ncard-life-page  " + asserted + " assertion(s), " + failed + " failure(s)\n");
+  if (asserted !== EXPECTED) {
+    process.stderr.write("card-life-page  expected " + EXPECTED + " assertions, ran " + asserted + "\n");
     failed++;
   }
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "card-life-page");

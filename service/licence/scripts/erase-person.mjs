@@ -7,10 +7,10 @@
  * EVERY ASK IS ERASED (the test architect's read of the held integration, erasure part, finding 1): the person is named where their row's
  * erased_at is earlier than this run, so a payer erased before (their row kept for the subscription, erased_at its run's stamp) and back
  * since is erased again by a later run, while this run's own text, printed and run again after it finished, names nobody (legs d28, d25).
- * THE INVITATIONS TO THE PERSON'S ADDRESS: invites and lead_invites hold the address keyed under the
+ * THE INVITATIONS TO THE PERSON'S ADDRESS: invites hold the address keyed under the
  * service's HASH_KEY, which this script never holds, and the keyed form never leaves the service: with --execute, --address with --service and
  * --root asks the service's admin/address route, signed by the root key (opened as attach-seats opens it, STUDIO_KEY_PASSPHRASE or
- * --passphrase-file), to remove the invitations, namings and candidacies to that address, and it answers their counts and nothing else; with
+ * --passphrase-file), to remove the invitations to that address, and it answers their count and nothing else; with
  * --plan nothing is asked. Without --address, the fallback below:
  * ITS ADDRESS FOLD IS SQL'S lower, which folds A to Z alone, where the service folds with JavaScript's toLowerCase (core.mjs keyOfAddress): for an address with a capital outside A to Z the two differ, so this script misses the invitation to it, which waits out INVITE_DAYS (accepted as written down by the test architect).
  *
@@ -55,8 +55,8 @@ export function makeEraseSql(code, now) {
   return renderSql(eraseStatements({ person: q => "(SELECT person FROM persons WHERE code = " + q(code) + " AND erased_at < " + q(now) + ")", until: now + ERASURE_MS, keyUntil: now + KEY_FREED_MS, now })); /* plant:erase-marker-read */
 }
 
-/** The invitations, namings and candidacies to `o.address` removed by the service's admin/address route at `o.service` (its API prefix,
- *  https), signed by the root's private half `o.rootKey`: their counts, {invites, namings, candidates}. `o.fetch` stands in for the network in a leg. */
+/** The invitations to `o.address` removed by the service's admin/address route at `o.service` (its API prefix,
+ *  https), signed by the root's private half `o.rootKey`: their count, {invites}. `o.fetch` stands in for the network in a leg. */
 export async function removeByAddress(o) {
   if (typeof o.service !== "string" || !/^https:\/\/[a-z0-9.-]+(?::\d{1,5})?\/[a-z][a-z0-9-]{0,40}\/v1\/$/.test(o.service))
     throw new Error("--service is the licence service's address, https, ending in its /v1/ path");
@@ -67,9 +67,9 @@ export async function removeByAddress(o) {
   let got = null;
   try { got = await res.json(); } catch { got = null; }
   const n = v => Number.isSafeInteger(v) && v >= 0;
-  if (!res.ok || !got || got.ok !== true || !n(got.invites) || !n(got.namings) || !n(got.candidates))
-    throw new Error("admin/address did not answer with the counts it removed (" + res.status + ")");
-  return { invites: got.invites, namings: got.namings, candidates: got.candidates };
+  if (!res.ok || !got || got.ok !== true || !n(got.invites))
+    throw new Error("admin/address did not answer with the count it removed (" + res.status + ")");
+  return { invites: got.invites };
 }
 
 /** Whether this run asks admin/address: --address, with --execute and without --plan (the test architect's F9: a dry run never writes). */
@@ -86,7 +86,7 @@ async function main() {
   if (addressAsked(o)) {
     const { openRoot } = await import("./attach-seats.mjs");
     const got = await removeByAddress({ service: o.service, address: o.address, rootKey: await openRoot(o) });
-    console.log("admin/address removed " + got.invites + " invitation(s), " + got.namings + " naming(s), " + got.candidates + " candidacy(ies)");
+    console.log("admin/address removed " + got.invites + " invitation(s)");
   } else if (o.address !== undefined) console.log("admin/address not asked (no --execute, or --plan)");
 }
 
