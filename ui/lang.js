@@ -273,6 +273,9 @@
       "Każde stanowisko, które czyta ten folder, dostanie propozycję tego wydania, a u nikogo nic się nie zmieni, dopóki jej nie przyjmie.",
     "The checks ran a moment ago, on the draft.":
       "Kontrola szkicu odbyła się przed chwilą.",
+    /* Said with the counts only when Publish found the catalog changed while the cover was open; the designer's words. */
+    "The catalog changed while this was open, so nothing was published. The counts show it as it is now, and Confirm publishes it as it stands.":
+      "Katalog zmienił się, gdy to okno było otwarte, więc nic nie opublikowano. Liczby pokazują jego obecny stan, a Potwierdź opublikuje go w tej postaci.",
     /* WHAT THE DRAFT IS AWAITING, IN ITS TWO SHAPES (board 538, the copywriter's pass).
        `langName()` hands {LANG} over nominative and capitalised - Angielski, Polski, or an
        unknown code in capitals - so it cannot inflect inside a clause: Polish takes it as a

@@ -13112,7 +13112,9 @@
     const team = prTeam();
     const lintGate = prGate("lint", "lint", errs ? "stop" : "ok", esc(checked),
       esc(T("The checks ran a moment ago, on the draft.")),
-      (errs
+      (p.reopened ? '<span class="n" data-pr-changed><b>' + esc(T("The catalog changed while this was open, so nothing was published."
+        + " The counts show it as it is now, and Confirm publishes it as it stands.")) + "</b></span>" : "")
+      + (errs
         /* WHAT THE NOTE IS BEING WRITTEN OVER, on the screen where it is written: the note goes into the archive and the
            release notes beside these exact sentences (src/publish.mjs), the engine's own words, unedited. */
         ? '<span class="n">' + esc(T("Publishing with them needs a note saying why, and the note is kept in the"
@@ -13558,6 +13560,20 @@
       if (big) big.destroy();
       made.forEach((x) => { if (x && x.remove) x.remove(); });
     }
+  }
+  /** THE CATALOG CHANGED WHILE THE COVER WAS OPEN (src/publish.mjs coverOutdated): nothing went out, so the cover is read again
+   *  over the draft as it is now, its counts fresh and one line saying why, with the notes already typed kept in their boxes. */
+  async function prAgain() {
+    const dir = S.plan && S.plan.dir;
+    if (!dir) return;
+    const kept = {};
+    document.querySelectorAll("#dlg textarea[id]").forEach((b) => { kept[b.id] = b.value; });
+    const [r, desks] = await Promise.all([API.publishPlan(dir), prDesksRead(dir)]);
+    if (!S.plan || !samePath(S.plan.dir, dir) || S.cover !== "publish") return;
+    if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
+    S.plan = Object.assign({}, r, { reopened: true }); S.planDesks = desks; S.err = null;
+    paintCover();
+    Object.keys(kept).forEach((id) => { const b = document.getElementById(id); if (b) b.value = kept[id]; });
   }
   /** After the press has closed: its motions let go, so the next cover is not born faded. */
   function prClean() {
@@ -19556,11 +19572,12 @@
       let r = null;
       try {
         prPressing(S.plan.next);
-        r = await API.publish(S.plan.dir, { override: over || null, leadNotes: sent });
+        r = await API.publish(S.plan.dir, { override: over || null, leadNotes: sent, coverShowed: S.plan.print || null });
       } finally { if (!r || r.error || r.refused) { prBusy = false; prSkipped = false; } }
       /* A key the press made (the sense pass's finding 9) reaches every screen that shows it, landed or refused. */
       if (r && r.signing && S.host) S.host.signing = r.signing;
       if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
+      if (r.refused === "changed") { await prAgain(); return; } /* plant:pl1-cover-again */
       if (r.refused) { S.err = r.said || r.message; paintCover(); return; }
       /* THE DRAWING IS NOT THE PUBLISH: the file is written by now, and whatever the drawing meets, the window lands */
       try { await prGo(r); } catch (_) { /* nothing to undo: the edition is out */ }

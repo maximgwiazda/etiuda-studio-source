@@ -393,10 +393,94 @@ async function legP1(cleanCsv, PASS) {
     + " version, and not above it (red where the edition keeps the raised stamp): " + JSON.stringify(archived.minEngine));
 }
 
+/* ---- LATE. WHAT THE COVER SHOWED, AND A WRITE AFTER THE EDITION WENT OUT ----------------------------------------------------
+   pl1 the press publishes what the cover showed: an error that reached the draft after the cover counted its errors does not go
+   out under the note written over the errors it showed; pl1b on the page, the cover is shown again with the counts as they are
+   now. pl2 a publish that tells the lead it failed has not put the edition in the folder: a fault on the project's record, the
+   last write, either leaves the folder as it was or is not a failure. */
+async function legLate(cleanCsv, F) {
+  const rehash = (at, hand) => {
+    const doc = JSON.parse(fs.readFileSync(at, "utf8"));
+    hand(doc);
+    delete doc.hash; delete doc.sig;
+    doc.hash = F.contentHash(doc);
+    fs.writeFileSync(at, JSON.stringify(doc, null, 1) + "\n");
+  };
+  const ecsIn = (folder) => (fs.existsSync(folder) ? fs.readdirSync(folder).filter((n) => /\.ec$/.test(n)) : []);
+
+  const bound = await project("late-bound", cleanCsv, "late-bound", null, (c) => { c.cards[2].title.en = ""; });
+  const boundOut = path.join(bound.dir, "out");
+  Studio.setPublishFolder(bound.dir, boundOut);
+  const plan = await Studio.publishPlan(bound.dir);
+  const shown = plan.lint ? plan.lint.errors : null;
+  rehash(path.join(bound.dir, DRAFT_FILE), (doc) => { doc.cards[5].body.en = ""; });
+  let pressed = null;
+  try { pressed = await Studio.publishProject(bound.dir, { now: CLOCK, override: "Over the one error the cover showed.", coverShowed: plan.print }); }
+  catch (e) { pressed = { threw: String(e && e.message || e) }; }
+  const outErrors = pressed && pressed.lint ? pressed.lint.errors : null;
+  check(shown === 1 && (ecsIn(boundOut).length === 0 || outErrors === shown),
+    "pl1 an error that reached the draft after the cover counted one goes out under no note written over that one: "
+    + JSON.stringify({ shown, published: ecsIn(boundOut).length, outErrors, refused: pressed && (pressed.refused || pressed.threw) || null }));
+
+  /* pl1b the page: Confirm answered "changed" leaves the cover open over a fresh plan, its counts the draft's as it is now, with the line. */
+  const seen = await project("late-cover", cleanCsv, "late-cover", null, (c) => { c.cards[2].title.en = ""; });
+  const seenOut = path.join(seen.dir, "out");
+  Studio.setPublishFolder(seen.dir, seenOut);
+  const pg = loadPage({ api: {
+    publishPlan: (d) => Studio.publishPlan(d).then((x) => JSON.parse(JSON.stringify(x))),
+    publish: (d, o) => Studio.publishProject(d, Object.assign({ now: CLOCK }, o)).then((x) => JSON.parse(JSON.stringify(x))),
+  }, uiLang: "en" });
+  const coverPlan = JSON.parse(JSON.stringify(await Studio.publishPlan(seen.dir)));
+  Object.assign(pg.page.S, { open: JSON.parse(JSON.stringify(await Studio.openProject(seen.dir))), plan: coverPlan, cover: "publish",
+    screen: "project", section: "cards", lang: "en" });
+  pg.page.paint();
+  rehash(path.join(seen.dir, DRAFT_FILE), (doc) => { doc.cards[5].body.en = ""; });
+  pg.node("#override").value = "Over the one error the cover showed.";
+  await pg.page.ACTS["do-publish"]({ getAttribute: () => null });
+  const again = pg.page.S.plan;
+  const dlgNow = pg.node("#dlg").innerHTML;
+  const counted = (dlgNow.match(/data-gate="lint"[\s\S]*?class="t">([^<]*)/) || ["", ""])[1];
+  check(coverPlan.lint.errors === 1 && ecsIn(seenOut).length === 0 && pg.page.S.cover === "publish" && !!again && again.reopened === true
+        && again.lint.errors === 2 && dlgNow.indexOf("data-pr-changed") >= 0 && /^2\D/.test(counted),
+    "pl1b Confirm over a draft changed since the cover opened publishes nothing and shows the cover again, its counts the draft's now and"
+    + " the line saying why: " + JSON.stringify({ shown: coverPlan.lint.errors, published: ecsIn(seenOut).length, cover: pg.page.S.cover,
+      now: again && again.lint ? again.lint.errors : null, line: dlgNow.indexOf("data-pr-changed") >= 0, counted }));
+
+  const late = await project("late-record", cleanCsv, "late-record");
+  const lateOut = path.join(late.dir, "out");
+  Studio.setPublishFolder(late.dir, lateOut);
+  const record = path.resolve(late.dir, PROJECT_FILE);
+  const realRename = fs.renameSync;
+  let armed = false, faulted = false;
+  fs.renameSync = function (from, to) {
+    if (/\.ec$/.test(String(to)) && path.dirname(path.resolve(String(to))) === path.resolve(lateOut)) armed = true;
+    else if (armed && !faulted && path.resolve(String(to)) === record) {
+      faulted = true;
+      throw Object.assign(new Error("EIO: i/o error, rename"), { code: "EIO" });
+    }
+    return realRename.apply(this, arguments);
+  };
+  let told = null;
+  try { told = await Studio.publishProject(late.dir, { now: CLOCK }); told = { ok: true, rev: told.rev }; }
+  catch (e) { told = { failed: String(e && e.message || e) }; }
+  finally { fs.renameSync = realRename; }
+  check(faulted && (told.ok === true || ecsIn(lateOut).length === 0),
+    "pl2 a publish whose project record could not be written either says it published, or leaves the folder without the edition: "
+    + JSON.stringify({ faulted, told, inFolder: ecsIn(lateOut) }));
+}
+
 async function main(argv) {
   clearScratch(SCRATCH);
   fs.mkdirSync(SCRATCH, { recursive: true });
   const F = await Engine.format();
+
+  /* PUBLISH_ONLY=late runs the two late legs alone. */
+  if (process.env.PUBLISH_ONLY === "late") {
+    await legLate(pile("clean", 7, 40, []), F);
+    if (!argv.includes("--keep")) dropScratch(SCRATCH, "publish");
+    process.stdout.write("publish-legs: " + asserted + " assertion(s), " + failed + " failure(s)\n");
+    process.exit(failed ? 1 : 0);
+  }
 
   /* PUBLISH_ONLY=p1 runs section p1 alone, for p1p's scratch copy. */
   if (process.env.PUBLISH_ONLY === "p1") {
@@ -1128,6 +1212,41 @@ async function main(argv) {
     } finally { dropPlantsTree(copy, ROOT); }
     check(hits === 1 && red && back && sha() === want && treeSha(ROOT) === before,
       "p1p removing the floor's stamp turns p1e red and only p1e, the copy's sha256 is put back, and this checkout is unchanged " + detail);
+  }
+
+  await legLate(cleanCsv, F);
+
+  /* The plants of the late legs, in a scratch copy and never in this checkout: each turns its own leg red and only it. */
+  const LATE_PLANTS = [
+    ["src/publish.mjs", "/* plant:pl1-cover-showed */", "  void 0;", "pl1", "pl2"],
+    ["ui/app.js", "/* plant:pl1-cover-again */", "      if (false) return;", "pl1b", "pl2"],
+    ["src/publish.mjs", "/* plant:pl2-record-after */", "    writeWhole(path.join(home, PROJECT_FILE), json(next));", "pl2", "pl1"],
+  ];
+  if (PLANTS_OFF) {
+    skip("latep the plants of pl1 and pl2 (plants off)");
+  } else {
+    const { plantsTree, treeSha, dropPlantsTree } = await import("./plants-tree.mjs");
+    const files = Array.from(new Set(LATE_PLANTS.map((x) => x[0])));
+    const shaOf = () => files.map((f) => crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT, f))).digest("hex")).join(",");
+    const before = treeSha(ROOT), want = shaOf(), copy = plantsTree(ROOT, "publish-late");
+    const got = {};
+    try {
+      for (const [file, mark, swap, red, green] of LATE_PLANTS) {
+        const at = path.join(copy, file), buf = fs.readFileSync(at), text = buf.toString("utf8");
+        const nl = text.indexOf("\r\n") >= 0 ? "\r\n" : "\n", lines = text.split(nl);
+        const hits = lines.filter((l) => l.indexOf(mark) >= 0).length;
+        if (hits !== 1) { got[red] = "mark on " + hits + " lines"; continue; }
+        fs.writeFileSync(at, lines.map((l) => (l.indexOf(mark) >= 0 ? swap : l)).join(nl));
+        const child = spawnSync(process.execPath, [path.join(copy, "tests", "publish.mjs")], { cwd: copy, encoding: "utf8", timeout: 240000,
+          env: Object.assign({}, process.env, { PUBLISH_NO_PLANTS: "1", PUBLISH_ONLY: "late" }) });
+        const said = String(child.stdout || "") + String(child.stderr || "");
+        got[red] = new RegExp("FAIL " + red).test(said) && !new RegExp("FAIL " + green).test(said) ? "red" : "not red alone: " + said.slice(0, 300);
+        fs.writeFileSync(at, buf);
+      }
+    } finally { dropPlantsTree(copy, ROOT); }
+    check(Object.keys(got).length === LATE_PLANTS.length && Object.values(got).every((v) => v === "red") && shaOf() === want
+      && treeSha(ROOT) === before,
+      "latep each late leg's plant turns that leg red and only it, and this checkout is unchanged: " + JSON.stringify(got));
   }
 
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "publish");

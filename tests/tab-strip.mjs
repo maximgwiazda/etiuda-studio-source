@@ -50,9 +50,6 @@ const READ = `JSON.stringify((() => {
 async function openCatalog(page, dir) {
   await pressWhen(page, '[data-act="to-projects"]', { who: WHO });
   await sleep(300);
-  /* The Overview lists a catalog only once it has been opened, so an unopened one is opened from the Library. */
-  await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who: WHO });
-  await sleep(300);
   await pressWhen(page, '[data-act="open"]', { who: WHO, attr: ["data-dir", dir] });
   await settleOn(page, '(window.STUDIO_READY || {}).screen === "cards"', { bound: 30000 });
   await sleep(300);

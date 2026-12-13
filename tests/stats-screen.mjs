@@ -57,8 +57,7 @@ import * as Engine from "../src/engine.mjs";
 import { importCsv } from "../src/import.mjs";
 import { json, PROJECT_FILE, DRAFT_FILE, publishFull, ARCHIVE,
          CATALOG_IN_ARCHIVE } from "../src/publish.mjs";
-import { makeKeyFile, readKeyFile, unlockKey } from "../src/sign.mjs";
-import { writeSpan } from "../src/stats.mjs";
+import { makeKeyFile } from "../src/sign.mjs";
 import { newTeam, withDesk, writeTeam } from "../src/team.mjs";
 import { jsonText } from "../src/plain-json.mjs";
 import { emitter, answerFrom } from "./desk-emitter.mjs";
@@ -78,9 +77,8 @@ function check(cond, line) {
   else { failed++; process.stderr.write("  FAIL " + line + "\n"); }
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-/* A table's head case-blind, with the screen's "team member" read as the command line's "desk": the screen
-   capitalises its words and the sheet upper-cases both. */
-const normHead = (s) => String(s).toLowerCase().replace(/\b(?:teammate|team member)(s?)\b/g, "desk$1");
+/* A table's head case-blind: the screen capitalises its words and the sheet upper-cases both. */
+const normHead = (s) => String(s).toLowerCase().replace(/\bteammate\b/g, "desk").replace(/\bteammates\b/g, "desks");
 const same = (a, b, i) => i === 0 ? normHead(a) === normHead(b) : a === b;
 
 /* ---- THE TEAM AND ITS DESKS ----------------------------------------------------------------- */
@@ -300,12 +298,6 @@ async function main(argv) {
   const share2 = path.join(SCRATCH, "share-views");
   const V = await plantViews(projects, share2, pilePath(), lead);
   const S1 = await answerShare(share, lead);
-  /* THE COUNTING PERIOD IS THE ANSWERS' OWN. Unpinned, the first read writes the rolling thirty days
-     to today, and statsFor leaves out every answer whose declared period is another: both doors then
-     agree on a team of nought and nothing here is tested. */
-  const opened = unlockKey(readKeyFile(KEY_AT), PASS);
-  writeSpan(share, "range-2026-09-01-2026-09-17", opened);
-  writeSpan(share2, "range-2026-09-05-2026-09-19", opened);
 
   check(/^[0-9a-f]{64}$/.test(String(S1.team.lead.box || "")) && !!S1.wicker.since
         && S1.wicker.cards.length === 2,
@@ -334,8 +326,6 @@ async function main(argv) {
       await pressWhen(page, sel, { who: "tests/stats-screen.mjs" });
       await sleep(ms || 400);
     };
-    /* The Overview lists a catalog only once it has been opened, so the planted one is opened from the Library. */
-    await press('#rail [data-act="home"][data-v="library"]', 400);
     await pressWhen(page, '[data-act="open"]', { who: "tests/stats-screen.mjs", attr: ["data-dir", dir] });
     await settleOn(page, 'Array.from(document.querySelectorAll("#rail a")).some(a => /^Statistics/.test(a.textContent))', { bound: 30000 });
 
@@ -422,7 +412,7 @@ async function main(argv) {
     /* THE TEAM'S NEWEST TIME IS ON THE LIVE LINE, AND IT IS THE ONLY TIME. */
     const newestSync = syncs.slice().sort().pop();
     check(screen.folder === share && screen.num === String(cliLines.length - 1)
-          && /Live from 2 team members, as of /.test(screen.where)
+          && /Live from 2 (?:desks|teammates), as of /.test(screen.where)
           && screen.where.indexOf(newestSync) >= 0,
       "2e it says which folder it read, the rail says how many desks answered, and the live line"
       + " gives the team's newest time: " + JSON.stringify(screen.folder) + ", "

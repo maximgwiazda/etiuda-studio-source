@@ -14,7 +14,7 @@ import { buildProject } from "./card-life-fixture.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "card-life");
-const EXPECTED = 49;
+const EXPECTED = 50;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -316,6 +316,27 @@ async function main(argv) {
         && tree7.split("\n").every(l => tree7i.indexOf(l) >= 0),
     "cl7i the next publish sends rev 4's content as a new edition, rev " + out7.rev + " after rev 15, and every earlier"
     + " edition's files stay as they were");
+
+  /* ---- 8. AN IMPORT ACCEPTED AFTER A ROLLBACK, AND THE ROLLBACK UNDONE ------------------------- */
+
+  /* Accepting an imported card after a rollback is a change made after it: the rollback's Undo either counts it, so the page
+     asks before the drop, or keeps the card. */
+  const roll8 = await S.restoreEdition(dir, published[4]);
+  const csv8 = path.join(SCRATCH, "incoming.csv");
+  fs.writeFileSync(csv8, "title,body\nIncoming card,A card the sheet brings in.\n", "utf8");
+  const into8 = await S.importLand(root, csv8, {}, dir);
+  const queue8 = await S.openProposal(dir, into8.file);
+  const ticks8 = {};
+  (queue8.changes || []).forEach(c => { if (!c.decided) ticks8[c.key] = "accept"; });
+  const took8 = await S.decideProposal(dir, into8.file, ticks8, "The lead", null);
+  const incoming = () => draftOf(dir).cards.find(c => c.title && c.title.en === "Incoming card");
+  const accepted8 = !!(took8 && took8.ok && incoming());
+  const entry8 = (await S.changesSince(dir)).list.find(e => e.did && e.did.kind === "rollback");
+  const later8 = entry8 ? entry8.later : null;
+  const undo8 = entry8 && !later8 ? await S.undoChange(dir, entry8.n).catch(e => ({ error: String(e && e.message || e) })) : null;
+  check(!!roll8 && accepted8 && !!entry8 && (later8 > 0 || !!incoming()),
+    "cl8a a card accepted from an import after a rollback is counted after the rollback, so its Undo asks first, or the Undo keeps"
+    + " the card: " + JSON.stringify({ accepted8, later8, undone: !!undo8 && !undo8.error, kept: !!incoming() }));
 
   process.stdout.write("\ncard-life  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   if (asserted !== EXPECTED) {

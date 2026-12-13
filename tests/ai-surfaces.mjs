@@ -961,6 +961,17 @@ await block(async () => {
   "as43 Cancel after piece 2 of 4 makes no third ask, its line says 2 of 4, and the two answered pieces' proposals are in the queue");
 });
 
+/* Cancel pressed while Send is still reading the line and the service, before the first piece is asked: nothing is asked. */
+await block(async () => {
+  let asked = 0;
+  sh.answer((b) => { asked++; return answerPieceCards(b); });
+  const sending = call(sh, "studio:ai-job-send", dir, "import", "", "", T61300, "");
+  await call(sh, "studio:ai-job-cancel", dir, "import");
+  const r = await sending;
+  check(asked === 0 && !(r && r.proposal),
+  "as43b Cancel pressed before the first piece is asked sends nothing and keeps no proposal: " + JSON.stringify({ asked, proposal: !!(r && r.proposal), cancelled: !!(r && r.cancelled) }));
+});
+
 await block(async () => {
   const was = sh.sent.length;
   const line = await call(sh, "studio:ai-job-line", dir, "import", "", "", T200001, "");

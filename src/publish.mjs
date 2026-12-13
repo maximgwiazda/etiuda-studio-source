@@ -67,6 +67,7 @@ import { CHANGES_FILE, datesFor, datesIntoDraft } from "./dated.mjs";
 import { readJson, jsonText as json } from "./plain-json.mjs";
 import { answeredForCatalog, commitPublishedFlags } from "./flags.mjs";
 import { writeWhole, renamePatiently } from "./whole-write.cjs";
+import { redoOnStale } from "./stale-redo.cjs";
 import { licenceState, readLicenceFile, defaultLicenceFile, packagedAt, TRIAL_PAUSED, clockFor } from "./licence.mjs";
 import { checkOwnSeat } from "./desk-seat.mjs";
 /* An installed Studio takes its licence file from the caller or its own folder, never the environment. */
@@ -249,8 +250,8 @@ function primaryOf(draft) { return ((((draft || {}).langs || [])[0] || {}).code)
 /* READ, AND A FILE THAT IS NOT THERE IS SAID SO, rather than asked about first: on a share every
    question is a round trip (sense pass 3, item 20). */
 const ABSENT = ["ENOENT", "ENOTDIR"];
-function readOr(at, absent) {
-  try { return readJson(at); }
+function readOr(at, absent, read) {
+  try { return read ? read() : readJson(at); }
   catch (e) { if (e && ABSENT.indexOf(e.code) >= 0) throw absent(); throw e; }
 }
 
@@ -264,9 +265,12 @@ function readProject(dir) {
   if (project.draft && !plainName(project.draft)) throw refuse("the catalog names its draft as {NAME} and there is nothing"
     + " at {P}", { NAME: project.draft, P: dir });
   const draftAt = path.join(dir, project.draft || DRAFT_FILE);
+  /* The bytes the draft was parsed from, `draftRaw`, for a writer that changes it to compare against (whole-write.cjs, `was`). */
+  let draftRaw = null;
   const draft = readOr(draftAt, () => refuse("the catalog names its draft as {NAME} and there is nothing"
-    + " at {P}", { NAME: project.draft || DRAFT_FILE, P: draftAt }));
-  return { dir, project, draft, draftAt };
+    + " at {P}", { NAME: project.draft || DRAFT_FILE, P: draftAt }),
+    () => { draftRaw = fs.readFileSync(draftAt); return JSON.parse(draftRaw.toString("utf8").replace(/^\uFEFF/, "")); });
+  return { dir, project, draft, draftAt, draftRaw };
 }
 
 /* THE ENGINE'S ORDER OF TWO EDITIONS, read once: the letters after a date run like spreadsheet columns, by length and then
@@ -842,6 +846,17 @@ async function catalogAsItStands(dir) {
  *   o.unsealed  the team ids the lead has turned to Plain in this Studio: a project that published sealed for one of
  *               them may publish in the clear again, and forgets that it sealed.
  */
+/* WHAT THE COVER SHOWED IS WHAT GOES OUT. The lead confirms over the counts the cover showed, and a note over an error is written
+   over the errors it listed; a draft changed after the cover read it (`shown`, its print then, which the cover hands back with
+   Confirm) is not published, and the page shows the cover again with the counts as they are now. No print, no cover: a caller
+   with none (the command line) publishes as before. */
+function draftPrint(draft, F) {
+  const c = Object.assign({}, draft);
+  delete c.hash; delete c.sig;
+  return F.contentHash(c);
+}
+function coverOutdated(shown, draft, F) { return typeof shown === "string" && !!shown && draftPrint(draft, F) !== shown; }
+
 async function publishFull(o) {
   const opts = o || {};
   if (!opts.project && !opts.csv)
@@ -890,6 +905,8 @@ async function publishFull(o) {
   /* ---- bump, stamp, hash --------------------------------------------------------------- */
 
   const F = await Engine.format();
+  if (opts.project && coverOutdated(opts.coverShowed, draft, F))
+    throw Object.assign(new Error("the catalog changed while the cover was open, so nothing was published"), { refusal: "changed" }); /* plant:pl1-cover-showed */
   const rules = editionRules(opts.now == null ? null : opts.now);
   const taken = editionsIn(archiveHome);
   const previous = taken.length ? taken[taken.length - 1] : null;
@@ -1111,33 +1128,40 @@ async function publishFull(o) {
 
   /* THE DRAFT TAKES THE EDITION'S DATES, so it holds what the edition holds and the next publish finds them where the
      desks have them. Read again rather than taken from the start of the publish; its own hash is written over what it now
-     holds, as every write of the draft does. A draft that cannot be written loses nothing: no comparison reads a date. */
+     holds, as every write of the draft does. Written only over the bytes it read, and redone from a fresh read where another
+     Studio saved between, so a card saved meanwhile stays. A draft that cannot be written loses nothing: no comparison reads a date. */
   let draftHash = null;
   if (draftAt) {
     try {
-      const was = readJson(draftAt);
-      const next = was && typeof was === "object" ? datesIntoDraft(was, published, F) : null;
-      if (next) {
+      draftHash = await redoOnStale(() => {
+        const raw = fs.readFileSync(draftAt);
+        const was = JSON.parse(raw.toString("utf8").replace(/^\uFEFF/, ""));
+        const next = was && typeof was === "object" ? datesIntoDraft(was, published, F) : null;
+        if (!next) return null;
         delete next.hash; delete next.sig;
         next.hash = F.contentHash(next);
-        writeWhole(draftAt, json(next));
-        draftHash = { was: was.hash == null ? null : was.hash, now: next.hash };
-      }
+        writeWhole(draftAt, json(next), { was: raw }); /* plant:esv-dates-compare */
+        return { was: was.hash == null ? null : was.hash, now: next.hash };
+      });
     } catch (e) { process.stderr.write("studio  the draft could not take the edition's dates: " + String(e && e.message || e) + "\n"); }
   }
 
   /* The project's own record moves last, so a crash between the archive and here leaves an
      archive with an edition the project has not claimed rather than the other way round: the
-     first is visible and recoverable, the second silently skips an edition. */
+     first is visible and recoverable, the second silently skips an edition. The edition is in the folder by now, so a record
+     that cannot be written is no failure of the publish: it is answered as published, with `recordFault` saying the record
+     lags, and the next rev counts past the archive. */
+  let recordFault = null;
   if (opts.project) {
     const next = Object.assign({}, project, { rev, edition, id: catalog.id, fileName: ecName });
     if (sealing) next.sealedTeam = sealing.team; else delete next.sealedTeam;
-    writeWhole(path.join(home, PROJECT_FILE), json(next));
+    try { writeWhole(path.join(home, PROJECT_FILE), json(next)); } catch (e) { recordFault = String(e && e.message || e); } /* plant:pl2-record-after */
+    if (recordFault) process.stderr.write("studio  the edition is out, but the project's record could not take it: " + recordFault + "\n");
   }
 
   return { ec: ecAt, fileName: ecName, edition, rev, folderNewer, archive: archiveAt, counts, lint, awaiting, report, sig,
            sealed: report.sealed, ring, releaseNotes: path.join(archiveAt, RELEASE_IN_ARCHIVE),
-           draftHash };
+           draftHash, recordFault };
 }
 
 /**
@@ -1216,7 +1240,7 @@ function latestEdition(home) {
  */
 async function publish(o) { return (await publishFull(o)).ec; }
 
-export { publish, publishFull, catalogAsItStands, signedEarlier, carryEdition, latestEdition, licenceFileFor, readProject, editionsIn, archivedCatalog, stampEdition, editionRules, lintOf, primaryOf,
+export { publish, publishFull, draftPrint, catalogAsItStands, signedEarlier, carryEdition, latestEdition, licenceFileFor, readProject, editionsIn, archivedCatalog, stampEdition, editionRules, lintOf, primaryOf,
          fileSlug, suggestFileName, fixedName, projectName, holdsId, idHeld, EMPTY_SLUG_REFUSAL, CARRY_TAKEN_REFUSAL, DEVICE_NAME,
          awaitingOf, releaseNotes, leadNoteText, acceptanceRecord, json, viewInput,
          PROJECT_FILE, DRAFT_FILE, plainName, ARCHIVE, CATALOG_IN_ARCHIVE, RELEASE_IN_ARCHIVE,
