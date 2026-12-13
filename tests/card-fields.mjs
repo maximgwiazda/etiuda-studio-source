@@ -2,14 +2,20 @@
  *
  *     node tests/card-fields.mjs [--keep]
  *
- * The format names on a card the two intent flags (allIntents, intentTop) and the language pin (lockLang); Studio
- * carried them and wrote none. saveCard now writes each by the format's own reading, and the card pane holds a tick
- * or a select for each. The page runs on tests/page-stand-in.mjs with its bridge answered by the real module.
+ * The format names on a card the three intent and name flags (firstOnly, allIntents, intentTop), the vocative (paxVoc),
+ * the manual override of {PAX} (paxOwn) with its form of address per grammar language (address), and the language pin
+ * (lockLang); Studio carried them and wrote none. saveCard now writes each by the format's own reading, and the card pane
+ * holds a tick or a select for each. The page runs on tests/page-stand-in.mjs with its bridge answered by the real module.
  *
- *   cfl1  the intent flags are written as true and taken off by false
+ *   cfl1  the three flags are written as true and taken off by false
+ *   cfl2  paxVoc and paxOwn are written as 1 and 0, null hands them back to the derived value, and a value the format
+ *         would refuse is refused with the file left byte for byte
+ *   cfl3  a form of address is written per language, "" takes that language off and the key when none is left; a form
+ *         not offered and a language with no grammar for it are refused, byte for byte
  *   cfl4  the language pin is written for a declared language, taken off by "", and refused for one not declared
- *   cfl5  a pin on a third language survives saves of other fields, a reopen and a publish
- *   cfl6  reopened, the draft carries every field
+ *   cfl5  a field the desk cannot show yet still round-trips: a form this build does not know and a pin on a third
+ *         language survive saves of other fields, a reopen and a publish
+ *   cfl6  reopened, the draft carries every field, and the open answer the forms a card may take
  *   cfl7  published, the edition carries every field, and the pinned reader loads it with each in its runtime field
  *   cfl8  the window's Advanced holds the two intent ticks and the pin, each showing what the card holds, and no control for the
  *         retired forms of the name, the pin's segment out of the Tab order while its tick is off; a catalog of one language has no
@@ -23,11 +29,12 @@
  * WHAT IT CANNOT SEE, said rather than implied: how the block looks in the pane, which is judged by eye against the sheet.
  *
  * PROVED BY MAKING IT FAIL, in a scratch copy of the tree (tests/plant-copy.mjs): the flags' write taken out
- * (b1018-flags) reddens cfl1; the pin (b1018-lock), cfl4; the pin's segment kept out of the Tab order while off
- * (pin-off-keys), cfl8a; the page's tick save (b1018-flag-act), cfl9a; the pin's segment (pin-seg) and tick (pin-tick)
- * actions, cfl9b; a flag that is not true or false (f1-card-types), cfl11; a pin that is not a string (f1-card-lock),
- * cfl11; the clearing of a pin on the removed language (f2-pin), cfl12; the confirmation's count of those cards
- * (f2-pins), cfl13. ETIUDA_PLANTS=off skips them and counts each.
+ * (b1018-flags) reddens cfl1; the vocative and override (b1018-pax), cfl2; the form of address (b1018-address), cfl3;
+ * the pin (b1018-lock), cfl4; the pin's segment kept out of the Tab order while off (pin-off-keys), cfl8a; the page's tick
+ * save (b1018-flag-act), cfl9a; a flag that is not true or false
+ * (f1-card-types), cfl11; an address that is not words by language (f1-card-address), cfl11; a pin that is not a
+ * string (f1-card-lock), cfl11; the clearing of a pin on the removed language (f2-pin), cfl12; the confirmation's
+ * count of those cards (f2-pins), cfl13. ETIUDA_PLANTS=off skips them and counts each.
  *
  * Node only, no window, no Electron. Exit 0 when every check holds, 1 when any fails.
  */
@@ -46,7 +53,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-fields");
-const EXPECTED = 27;
+const EXPECTED = 32;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -62,7 +69,7 @@ const wire = (p) => Promise.resolve(p)
   .then((v) => JSON.parse(JSON.stringify(Object.assign({ error: null }, v))))
   .catch((e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null, disk: !!(e && e.disk) }));
 const settle = () => new Promise((r) => setTimeout(r, 0));
-const pick = (c) => { const o = {}; ["allIntents", "intentTop", "lockLang"].forEach((k) => { if (k in c) o[k] = c[k]; }); return o; };
+const pick = (c) => { const o = {}; ["firstOnly", "allIntents", "intentTop", "paxVoc", "paxOwn", "address", "lockLang"].forEach((k) => { if (k in c) o[k] = c[k]; }); return o; };
 
 async function main(argv) {
   clearScratch(SCRATCH);
@@ -80,12 +87,35 @@ async function main(argv) {
   const ca = (await S.addCard(dir, shelf, "Greeting", "Good morning, {NAME_VOCATIVE}.")).card.id;
   const cb = (await S.addCard(dir, shelf, "Internal note", "Customer asked about the tide.")).card.id;
 
-  await S.saveCard(dir, ca, { allIntents: true, intentTop: true });
+  await S.saveCard(dir, ca, { firstOnly: true, allIntents: true, intentTop: true });
   const c1a = pick(cardIn(ca));
   await S.saveCard(dir, ca, { allIntents: false, intentTop: false });
   const c1b = pick(cardIn(ca));
-  check(J(c1a) === J({ allIntents: true, intentTop: true }) && J(c1b) === J({}),
-    "cfl1 the intent flags are written as true, and false takes each off: " + J([c1a, c1b]));
+  check(J(c1a) === J({ firstOnly: true, allIntents: true, intentTop: true }) && J(c1b) === J({ firstOnly: true }),
+    "cfl1 the three flags are written as true, and false takes each off: " + J([c1a, c1b]));
+
+  await S.saveCard(dir, ca, { paxVoc: false, paxOwn: true });
+  const c2a = pick(cardIn(ca));
+  await S.saveCard(dir, ca, { paxVoc: null });
+  const c2b = pick(cardIn(ca));
+  const b2 = bytes();
+  const bad = await wire(S.saveCard(dir, ca, { paxOwn: "yes" }));
+  check(c2a.paxVoc === 0 && c2a.paxOwn === 1 && !("paxVoc" in c2b) && c2b.paxOwn === 1 && bad.error && Buffer.compare(bytes(), b2) === 0,
+    "cfl2 paxVoc and paxOwn are written as 0 and 1, null takes paxVoc back to the derived value, and \"yes\" is refused"
+    + " byte for byte: " + J([c2a, c2b, bad.error]));
+
+  await S.saveCard(dir, ca, { address: { pl: "titleFirst", en: "titleSurname" } });
+  const c3a = pick(cardIn(ca));
+  await S.saveCard(dir, ca, { address: { en: "" } });
+  const c3b = pick(cardIn(ca));
+  await S.saveCard(dir, ca, { address: { pl: "" } });
+  const c3c = pick(cardIn(ca));
+  const b3 = bytes();
+  const r3 = [await wire(S.saveCard(dir, ca, { address: { pl: "madam" } })), await wire(S.saveCard(dir, ca, { address: { de: "none" } }))];
+  check(J(c3a.address) === J({ pl: "titleFirst", en: "titleSurname" }) && J(c3b.address) === J({ pl: "titleFirst" }) && !("address" in c3c)
+        && r3.every((r) => r.error) && Buffer.compare(bytes(), b3) === 0,
+    "cfl3 a form is written per language, \"\" takes that language off and the key when none is left, and a form not"
+    + " offered or a language with no grammar for it is refused byte for byte: " + J([c3a.address, c3b.address, "address" in c3c, r3.map((r) => r.error)]));
 
   await S.saveCard(dir, cb, { lockLang: "en" });
   const c4a = pick(cardIn(cb));
@@ -96,35 +126,42 @@ async function main(argv) {
   check(c4a.lockLang === "en" && !("lockLang" in c4b) && r4.error && Buffer.compare(bytes(), b4) === 0,
     "cfl4 the pin is written for a declared language, \"\" takes it off, and an undeclared one is refused byte for byte: " + J([c4a, c4b, r4.error]));
 
-  /* A pin on the catalog's third language surviving saves of other fields. */
+  /* A form this build does not offer, written as a newer desk might, and a pin on the catalog's third language. */
+  const F = await Engine.format();
+  const d5 = readJson(file);
+  d5.cards.find((c) => c.id === cb).address = { pl: "formalPlural" };
+  delete d5.hash; d5.hash = F.contentHash(d5);
+  fs.writeFileSync(file, JSON.stringify(d5, null, 1) + "\n");
   await S.saveCard(dir, cb, { lockLang: "de" });
   await S.saveCard(dir, cb, { title: { en: "Internal note, tide" } });
+  await S.saveCard(dir, cb, { address: { pl: "formalPlural" } });
   const c5 = pick(cardIn(cb));
-  check(J(c5) === J({ lockLang: "de" }),
-    "cfl5a a pin on a third language survives saves of other fields: " + J(c5));
+  check(J(c5) === J({ address: { pl: "formalPlural" }, lockLang: "de" }),
+    "cfl5a a form this build does not know and a pin on a third language survive saves of other fields: " + J(c5));
 
-  await S.saveCard(dir, ca, { intentTop: true });
+  await S.saveCard(dir, ca, { paxVoc: true, address: { pl: "none" }, intentTop: true });
   const wantA = pick(cardIn(ca)), wantB = pick(cardIn(cb));
   const opened = await S.openProject(dir);
   const oc = (id) => pick(opened.draft.cards.find((c) => c.id === id));
-  check(J(oc(ca)) === J(wantA) && J(oc(cb)) === J(wantB),
-    "cfl6 reopened, the draft carries every field: " + J([oc(ca), oc(cb)]));
+  check(J(oc(ca)) === J(wantA) && J(oc(cb)) === J(wantB) && opened.offered && J(opened.offered.address) === J(Engine.addressForms()),
+    "cfl6 reopened, the draft carries every field, and the answer the forms a card may take: " + J([oc(ca), oc(cb), opened.offered && opened.offered.address]));
 
   const pub = await publishAt(S, dir, share, { notes: "card fields" });
   const ed = pub && pub.ec ? readJson(pub.ec) : { cards: [] };
   const ec = (id) => pick(ed.cards.find((c) => c.id === id) || {});
   check(J(ec(ca)) === J(wantA) && J(ec(cb)) === J(wantB),
-    "cfl7a published, the edition carries every field, the third language's pin included: " + J([ec(ca), ec(cb)]));
-  check(J(ec(cb)) === J({ lockLang: "de" }),
-    "cfl5b and so the pin on the third language round-trips through a publish: " + J(ec(cb)));
+    "cfl7a published, the edition carries every field, the unknown form and the third language's pin included: " + J([ec(ca), ec(cb)]));
+  check(J(ec(cb)) === J({ address: { pl: "formalPlural" }, lockLang: "de" }),
+    "cfl5b and so the field the desk cannot show yet round-trips through a publish: " + J(ec(cb)));
   const { loadCatalog, lintCatalog } = Engine.lint();
   let read = null, why = "";
   try { read = loadCatalog(pub.ec); } catch (e) { why = String(e && e.message || e); }
   const errs = read ? lintCatalog(read).errors : ["unread"];
   const ra = read ? read.cards.find((m) => m.id === ca) || {} : {};
   const rb = read ? read.cards.find((m) => m.id === cb) || {} : {};
-  check(!why && errs.length === 0 && ra.intentTop === 1 && rb.lockLang === "de",
-    "cfl7b and the pinned reader loads it, no lint error, each field in its runtime field: " + J({ why, errs, ra: pick(ra), rb: { lockLang: rb.lockLang } }));
+  check(!why && errs.length === 0 && ra.firstOnly === 1 && ra.intentTop === 1 && ra.paxVoc === 1 && ra.paxOwn === 1 && ra.addressPl === "none"
+        && rb.lockLang === "de" && rb.addressPl === "formalPlural",
+    "cfl7b and the pinned reader loads it, no lint error, each field in its runtime field: " + J({ why, errs, ra: pick(ra), rb: { lockLang: rb.lockLang, addressPl: rb.addressPl } }));
 
   /* ---- the page --------------------------------------------------------------------------------- */
   const calls = [], calls0 = calls;
@@ -159,7 +196,7 @@ async function main(argv) {
   const solo = await S.newProject(root, "Solo", [{ code: "en", name: "English" }]);
   const soloShelf = (await S.addTag(solo.dir, "shelf", { en: "Moorings" })).tag.id;
   const cs = (await wire(S.addCard(solo.dir, soloShelf, "Greeting", "Good morning, {NAME_VOCATIVE}."))).card.id;
-  await S.saveCard(solo.dir, cs, { allIntents: true, lockLang: "en" });
+  await S.saveCard(solo.dir, cs, { firstOnly: true, paxVoc: 1, lockLang: "en" });
   const keep8 = P.S.open, so = await wire(S.openProject(solo.dir));
   P.S.open = Object.assign({}, so, { lint: so.lint || { errors: 0, warnings: 0, rows: [] }, awaiting: so.awaiting || [] });
   const hS = own(cs), soloWhole = P.editorHtml(P.cardById(cs));
@@ -206,12 +243,13 @@ async function main(argv) {
   /* ---- additional type and pin checks --------------------------------------------------------------- */
   const b11 = bytes();
   const types = [];
-  for (const patch of [{ allIntents: "yes" }, { intentTop: 1 }, { lockLang: 5 }]) {
+  for (const patch of [{ firstOnly: "yes" }, { intentTop: 1 }, { address: "pl" }, { address: null }, { address: { pl: 5 } }, { lockLang: 5 }]) {
     const r = await wire(S.saveCard(dir, ca, patch));
     types.push(r.error ? "refused" : "answered");
   }
   check(types.every((x) => x === "refused") && Buffer.compare(bytes(), b11) === 0,
-    "cfl11 a flag that is not true or false and a pin that is not a code are refused, never skipped, and the file is left byte for byte: " + J(types));
+    "cfl11 a flag that is not true or false, an address that is not words by language and a pin that is not a code are"
+    + " refused, never skipped, and the file is left byte for byte: " + J(types));
 
   await S.saveCard(dir, ca, { lockLang: "pl" });
   await S.saveCard(dir, cb, { lockLang: "de" });
@@ -247,12 +285,15 @@ async function main(argv) {
     root: ROOT, self: SELF, label: "card-fields", onlyVar: "CARD_FIELDS_ONLY", check, skip,
     plants: [
       { mark: "b1018-flags", leg: "cfl1", rel: "src/studio.mjs", line: "    void 0;" },
+      { mark: "b1018-pax", leg: "cfl2", rel: "src/studio.mjs", line: "    else if (typeof v === \"boolean\" || v === 0 || v === 1) void 0;" },
+      { mark: "b1018-address", leg: "cfl3", rel: "src/studio.mjs", line: "      else if (forms[L].indexOf(v) >= 0 || v === ad[L]) void 0;" },
       { mark: "b1018-lock", leg: "cfl4", rel: "src/studio.mjs", line: "    else if (codes.indexOf(l) >= 0) void 0;" },
       { mark: "b1018-flag-act", leg: "cfl9a", rel: "ui/app.js", line: "      void on;" },
       { mark: "pin-seg", leg: "cfl9b", rel: "ui/app.js", line: "      if (!c || langs().indexOf(v) < 0 || v === c.lockLang) return;" },
       { mark: "pin-tick", leg: "cfl9b", rel: "ui/app.js", line: "      const v = langs()[0];" },
       { mark: "pin-off-keys", leg: "cfl8a", rel: "ui/app.js", line: "      + pinSeg + \"</div>\";" },
       { mark: "f1-card-types", leg: "cfl11", rel: "src/studio.mjs", line: "    void 0;" },
+      { mark: "f1-card-address", leg: "cfl11", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "f1-card-lock", leg: "cfl11", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "f2-pin", leg: "cfl12", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "f2-pins", leg: "cfl13", rel: "src/studio.mjs", line: "  const pins = 0;" },

@@ -1719,30 +1719,7 @@ async function answerDoors(runner, o) {
   return refused;
 }
 
-/** WHAT THE TEAMS' OUTBOXES STILL OWE THE RELAY: the count of writes in each relay team's mirror that its relay has not taken, as the
- *  pinned channel's own program counts them (owed) over the mirror and the channel's record beside it, read only; the lead's key is
- *  `leadPub` where the record names none. A team whose place another key holds sends nothing and owes nothing. */
-function relayOwed(teamsFile, leadPub) {
-  const C = Engine.relayRules().channel;
-  let n = 0;
-  for (const t of Store.relayTeams(teamsFile)) {
-    if (t.taken || t.revoked) continue;
-    const disk = C.diskIO(t.folder), io = { root: disk.root, read: (rel) => disk.read(rel), list: () => disk.list(),
-      write() { throw new Error("read only"); }, remove() { throw new Error("read only"); } };
-    if (!io.list().length) continue;
-    let saved = null;
-    try { saved = JSON.parse(fs.readFileSync(t.folder + ".json", "utf8")); } catch { saved = null; }
-    const pub = t.lead || String(leadPub || "");
-    const pin = /^[0-9a-f]{64}$/.test(pub) ? { teamId: t.team, rt: t.rt, lead: { keyId: keyIdFor(pub), public: pub } } : null;
-    const prog = C.createProgram({ io, load: () => saved, pin, say: () => {}, save: () => {} });
-    /* A mirror no channel ever pinned has sent nothing: each of its files is owed. */
-    if (!prog.pinned()) { n += io.list().length; continue; }
-    n += prog.owed({ place: "root" }, null).length;
-  }
-  return n;
-}
-
-export { relayOwed, postDoor, answerDoors, RELAY_URL, NEW_TEAMS_URL, HEAD_NAME, HEAD_MS, RING_FILE, GRANT_FILE, NO_GRANT_SAID, GRANT_SAID, relayId, agreeFrom, leadOpened, relaySpace, grantFileOf, readGrant,
+export { postDoor, answerDoors, RELAY_URL, NEW_TEAMS_URL, HEAD_NAME, HEAD_MS, RING_FILE, GRANT_FILE, NO_GRANT_SAID, GRANT_SAID, relayId, agreeFrom, leadOpened, relaySpace, grantFileOf, readGrant,
   grantRefusal, devicesOf, enrol, headOf, headGone, leadChannel, listedMetas, ringIn, editionsLed,
   relayRunner, catchUpBeforeMove, invites as leadInvites, invitesSignedBytes,
   lapseRead, lapseOfHeader, owesGrant, renewGrant, handoverLead, leadSession, isDefiniteRefusal,

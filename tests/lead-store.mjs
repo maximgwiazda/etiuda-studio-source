@@ -533,17 +533,9 @@ function pure() {
   return Promise.all(refusals.map(([mth, u]) => W2.folderRequest(mth, u, {}, null).then(() => false, () => true))).then((refused) => {
     check(refused.every(Boolean), "lp1b the folder door refuses another address, a dot segment, another method and another Drive route before sending: " + short(refused));
     const by = "k-" + "1".repeat(16), place = { by, t: 5, gen: 2, pub: "a".repeat(64), copy: { kind: "x" }, host: "LAPTOP-1", opened: 7 };
-    const K1 = "c".repeat(64), K2 = "d".repeat(64), text = LS.placeText(place, K1);
-    const back = LS.placeRead(text, by, K1);
-    /* The copy is sealed under K in the place's own text: the mirror on disk never holds it in the clear, and an older place holding it
-       so is not read. */
-    const olderPlain = JSON.stringify(Object.assign(JSON.parse(text), { format: 2, copy: place.copy, sealed: undefined }));
-    check(!!back && back.gen === 2 && back.host === "LAPTOP-1" && back.opened === 7 && JSON.stringify(back.copy) === JSON.stringify(place.copy)
-      && JSON.parse(text).copy === undefined && text.indexOf("\"kind\":\"x\"") < 0 && LS.placeText(place, "") === null
-      && LS.placeRead(text, "k-" + "2".repeat(16), K1) === null && LS.placeRead(text, by, K2) === null && LS.placeRead(olderPlain, by, K1) === null
-      && LS.placePlain(olderPlain) && !LS.placePlain(text)
-      && LS.placeRead(text.replace(LS.PLACE_KIND, "x"), by, K1) === null,
-      "lp2 a place reads back as written, its copy sealed under K, and is refused under another id, kind or K, or with its copy in the clear: " + short(back));
+    const back = LS.placeRead(LS.placeText(place), by);
+    check(!!back && back.gen === 2 && back.host === "LAPTOP-1" && back.opened === 7 && LS.placeRead(LS.placeText(place), "k-" + "2".repeat(16)) === null
+      && LS.placeRead(LS.placeText(place).replace(LS.PLACE_KIND, "x"), by) === null, "lp2 a place reads back as written and is refused under another id or kind: " + short(back));
     const P = (by2, t, gen, pub) => ({ by: by2, t, gen, pub });
     const a = P("k-a", 10, 1, "1".repeat(64)), b = P("k-b", 20, 1, "2".repeat(64)), c = P("k-c", 5, 2, "3".repeat(64));
     const plans = {
@@ -773,7 +765,7 @@ async function unadoptedCheck() {
     token: async () => ({ token: "t" }), grant: async () => ({ why: "unreached" }), here: async () => ({ pub: mine, unspent: true }),
     rows: async () => ({ pub: mine, digest: "d", make: async () => ({ copy: { kind: "x" }, public: mine }) }),
     adopt: async () => { adopted++; return false; }, host: () => "LAB" });
-  CHAN.diskIO(path.join(ud, LS.MIRROR_DIR, rt)).write(LS.placeRel(other), LS.placeText({ by: other, t: 5, gen: 1, pub: "4".repeat(64), copy: { kind: "x" }, host: "" }, "1".repeat(64)));
+  CHAN.diskIO(path.join(ud, LS.MIRROR_DIR, rt)).write(LS.placeRel(other), LS.placeText({ by: other, t: 5, gen: 1, pub: "4".repeat(64), copy: { kind: "x" }, host: "" }));
   await ls.look(true);
   const plan = await ls.tend();
   const own = CHAN.diskIO(path.join(ud, LS.MIRROR_DIR, rt)).read(LS.placeRel(ls.me().id));

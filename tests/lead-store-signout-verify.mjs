@@ -86,10 +86,10 @@ function makeHarness(tag) {
   });
   const statePath = path.join(ud, LS.STATE_NAME);
   const readSaved = () => JSON.parse(fs.readFileSync(statePath, "utf8"));
-  const writePlace = (rt, p) => CHAN.diskIO(path.join(ud, LS.MIRROR_DIR, rt)).write(LS.placeRel(p.by), LS.placeText(p, "1".repeat(64)));
+  const writePlace = (rt, p) => CHAN.diskIO(path.join(ud, LS.MIRROR_DIR, rt)).write(LS.placeRel(p.by), LS.placeText(p));
   const readPlace = (rt, id) => {
     const b = CHAN.diskIO(path.join(ud, LS.MIRROR_DIR, rt)).read(LS.placeRel(id));
-    return b ? LS.placeRead(b.toString("utf8"), id, "1".repeat(64)) : null;
+    return b ? LS.placeRead(b.toString("utf8"), id) : null;
   };
   return {
     ud, ls, tick, readSaved, writePlace, readPlace,
