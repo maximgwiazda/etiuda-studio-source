@@ -919,8 +919,6 @@ const doorLines = (doors, lead) => doors.map(d => [d.team, d.rt, lead.pub.slice(
 /** A licence's public reference and a person's pseudonym on it, restated with node's own HMAC under the world's HASH_KEY. */
 const refFor = (w, id) => hmac(w.hashKey, "etiuda-licence-ref", String(id)).slice(0, 32);
 const personOn = (w, id, person) => hmac(w.hashKey, "etiuda-licence-person-out", id + NL + person);
-/** The person's mark a seat certificate on licence row `id` names in place of their code `code`: the service's keyed hash of both. */
-const seatMarkOn = (w, id, code) => hmac(w.hashKey, "etiuda-licence-seat-mark", id + NL + code);
 /** An address as an invitation or a naming keeps it (core.mjs addressKeyed, board 1017's rule 5), restated with node's own HMAC: under the
  *  world's HASH_KEY, "etiuda-licence-address", a newline, the address in JavaScript's lower case. */
 const addrKey = (w, a) => hmac(w.hashKey, "etiuda-licence-address", String(a).toLowerCase());
@@ -943,7 +941,7 @@ const certHolds = cert => !!cert && JSON.stringify(cert.via) === JSON.stringify(
 /* EVERY SEAT CERTIFICATE A WORLD'S CALL IS ANSWERED, under the path certificateFor took for it (each mark it carries, "entra" for a
    licence whose seats follow Entra, "plain" for none of these), and each carrying a field outside the ten fixed and the four marks, or
    a mark other than true: CK1 reads them once every leg has run, so no path issues a further field before every build reads one. */
-const CERT_TEN = ["desk", "format", "issued", "kind", "licence", "mark", "person", "sig", "until", "via"];
+const CERT_TEN = ["code", "desk", "format", "issued", "kind", "licence", "person", "sig", "until", "via"];
 const CERT_MARKS = ["pooled", "deskOnly", "member", "lead"];
 const CERTS_SEEN = new WeakMap();
 function certsSeenIn(K, db, hashKey, body) {
@@ -3599,7 +3597,7 @@ async function legs(K, ck) {
 
   /* ---- the person's own sign-in (board 980; decision 18; the interface of 2026-11-12): the desk signs in itself -------- */
   /* The plain certificate's keys; every other path's, the marks and the Entra span, CK1 at the end. */
-  const CERT_KEYS = "desk,format,issued,kind,licence,mark,person,sig,until,via";
+  const CERT_KEYS = "code,desk,format,issued,kind,licence,person,sig,until,via";
   await leg("s71", async () => {
     const w = world(K);
     const lic = await attach(w, { tenant: TENANT_A, leadSeats: 1, seats: 5, order: "INV-71" });
@@ -3612,7 +3610,7 @@ async function legs(K, ck) {
     const kept = w.db.raw.prepare("SELECT code FROM persons WHERE person = ?").get(person);
     ck(r.status === 200 && Object.keys(r.body).sort().join() === "certificate,code,computers,doors,doorsSig,ok,seat" + (PIN_OFFERS ? ",storeOffer" : "") && Array.isArray(r.body.doors) && r.body.doors.length === 0 && !!cert && Object.keys(cert).sort().join() === CERT_KEYS
       && cert.kind === "etiuda-seat-certificate" && cert.format === 1 && cert.desk === desk.pub && cert.licence === refFor(w, lic.id)
-      && cert.person === personOn(w, lic.id, person) && cert.mark === seatMarkOn(w, lic.id, r.body.code) && !("code" in cert) && CODE_RE.test(r.body.code) && !!kept && kept.code === r.body.code
+      && cert.person === personOn(w, lic.id, person) && cert.code === r.body.code && CODE_RE.test(r.body.code) && !!kept && kept.code === r.body.code
       && cert.issued === w.clock.now && deskCount(w, lic.id) === 1,
       "s71a a desk's first sign-in, signed by its own key with the token bound to it, takes a desk seat and answers a seat certificate and the"
       + " person's code (and the licence's doors, none here): the licence's public reference, the desk key, the person's per-licence pseudonym, issued now: " + r.status + " " + r.text.slice(0, 60));
@@ -5517,7 +5515,7 @@ async function legs(K, ck) {
     const solo = await deskSignin(w, googleToken(w, { sub: "s107-solo" }), { desk: "s107-s" });
     const member = await deskSignin(w, msToken(w, { sub: "s107-member" }), { desk: "s107-m" });
     const own = solo.body && solo.body.certificate, org = member.body && member.body.certificate;
-    const here = (c, deskOnly) => Buffer.from("etiuda-seat-certificate" + NL + [c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig.keyId]
+    const here = (c, deskOnly) => Buffer.from("etiuda-seat-certificate" + NL + [c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig.keyId]
       .concat(deskOnly ? ["desk-only"] : []).join(NL), "utf8");
     const holds = (c, bytes) => { try { return crypto.verify(null, bytes, crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"),
       Buffer.from(c.via.key.pub, "hex")]), format: "der", type: "spki" }), Buffer.from(String(c.sig.value), "hex")); } catch { return false; } };
@@ -5813,7 +5811,7 @@ async function legs(K, ck) {
     /* An organisation member a co-lead also admitted by code, as from the Team list: the organisation still seats them. */
     const j0 = await deskSignin(w, msToken(w, { sub: "s109-listed" }), { desk: "s109-j", t: tn() });
     const listed = personHash(w, msIss(TENANT_A), "s109-listed"), jOut = j0.body.certificate && j0.body.certificate.person;
-    const jAdmit = await admitPerson(w, k2, j0.body && j0.body.code);
+    const jAdmit = await admitPerson(w, k2, j0.body.certificate && j0.body.certificate.code);
     const unknown = await freeSeat(w, k1, "desk", "ee".repeat(32));
     const held = deskCount(w, lic.id);
     /* (a) a co-lead frees nobody another lead admitted, nor anyone the organisation seats, whoever admitted them by code too. */
@@ -6508,44 +6506,12 @@ async function legs(K, ck) {
   await leg("E6", async () => {
     const base = await e6Base();
     if (!base) { ck(false, "E6 the base's service files (" + E6_BASE + ") could not be read from tests/fixtures/e6-base, so nothing was compared"); return; }
-    /* AND THE PERSON'S MARK (the privacy clause): each seat certificate names the person by the service's keyed mark where the base's
-       named their code, which the answer itself carries (`code` to a desk, `me` to a Studio); compared with the code put back in the mark's
-       place and signed again under the world's service key, and the doors' signature over it signed again, so the rest of each
-       certificate and answer is the base's byte for byte, the base naming the code. Counted; a certificate carrying the code beside its mark counts as bad. */
-    let markN = 0, markBad = 0;
-    const unMark = m => {
-      const at = m.indexOf(" ", m.indexOf(" ") + 1) + 1;
-      let body;
-      try { body = JSON.parse(m.slice(at)); } catch { return m; }
-      const code = body && (typeof body.code === "string" ? body.code : typeof body.me === "string" ? body.me : null);
-      if (!code) return m;
-      let changed = false;
-      const back = c => {
-        if (!c || c.kind !== "etiuda-seat-certificate" || typeof c.mark !== "string" || !c.sig) return c;
-        if ("code" in c || !/^[0-9a-f]{64}$/.test(c.mark)) markBad++;
-        const out = {};
-        for (const k of Object.keys(c)) if (k === "mark") out.code = code; else if (k !== "code") out[k] = c[k];
-        out.sig = { alg: c.sig.alg, keyId: c.sig.keyId };
-        const laid = Object.assign({}, out, { mark: code });
-        delete laid.code;
-        out.sig.value = crypto.sign(null, Buffer.from(RQ.seatCertBytes(laid)), SERVICEK.privateKey).toString("hex");
-        markN++;
-        changed = true;
-        return out;
-      };
-      if (body.certificate) body.certificate = back(body.certificate);
-      if (body.certificates && typeof body.certificates === "object") for (const k of Object.keys(body.certificates)) body.certificates[k] = back(body.certificates[k]);
-      if (!changed) return m;
-      if (typeof body.doorsSig === "string" && body.certificate && Array.isArray(body.doors))
-        body.doorsSig = crypto.sign(null, Buffer.from(RQ.seatDoorsBytes({ certificate: body.certificate, doors: body.doors })), SERVICEK.privateKey).toString("hex");
-      return m.slice(0, at) + JSON.stringify(body);
-    };
-    const mine = (await admitScript(Object.assign({}, K, { rules: RULES_OFFER }))).map(unMark);
+    const mine = await admitScript(Object.assign({}, K, { rules: RULES_OFFER }));
     const theirs = base.transcript || (base.transcript = await admitScript(Object.assign({}, base.K, { rules: RULES_OFFER })));
     const okDesk = m => m.startsWith("signin/desk 200 ") && m.indexOf('"ok":true') >= 0;
     const diff = mine.findIndex((m, i) => m !== theirs[i]);
-    ck(mine.length === theirs.length && diff < 0 && markN > 0 && markBad === 0 && mine.length >= 20 && mine.some(okDesk) && mine.some(m => m.startsWith("seat/list 200 ")),
-      "E6 an \"admit\" licence's answers, " + mine.length + " routes' worth over a whole team's life, are the base's (" + E6_BASE + ") byte for byte, the person's mark put back as the code on " + markN + " certificates (" + markBad + " carrying the code)"
+    ck(mine.length === theirs.length && diff < 0 && mine.length >= 20 && mine.some(okDesk) && mine.some(m => m.startsWith("seat/list 200 ")),
+      "E6 an \"admit\" licence's answers, " + mine.length + " routes' worth over a whole team's life, are the base's (" + E6_BASE + ") byte for byte"
       + (diff >= 0 ? ": first differs at " + diff + ": " + String(mine[diff]).slice(0, 160) + " | base: " + String(theirs[diff]).slice(0, 160) : ""));
   });
 
@@ -7825,9 +7791,9 @@ async function legs(K, ck) {
   });
 
   /* THE BYTES A SEAT CERTIFICATE'S SIGNATURE COVERS, written here from the interface (the addendum on the member certificate, point 1), not
-     taken from requests.mjs: the kind's line, format, licence, desk, person, mark, issued, until and the key id, then "pooled", "desk-only",
+     taken from requests.mjs: the kind's line, format, licence, desk, person, code, issued, until and the key id, then "pooled", "desk-only",
      "member" and "lead", each only where its field is true. signedHere: the delegated key's signature holds over them. */
-  const certBytesHere = c => Buffer.from(["etiuda-seat-certificate", c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig && c.sig.keyId]
+  const certBytesHere = c => Buffer.from(["etiuda-seat-certificate", c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig && c.sig.keyId]
     .concat(c.pooled === true ? ["pooled"] : [], c.deskOnly === true ? ["desk-only"] : [], c.member === true ? ["member"] : [], c.lead === true ? ["lead"] : [])
     .map(String).join(NL), "utf8");
   const signedHere = c => { try { return crypto.verify(null, certBytesHere(c), crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"),
@@ -7899,7 +7865,7 @@ async function legs(K, ck) {
      marked member and no other mark, its signature holding over the bytes written here (signedHere), the mark's line among them. Whether
      the pinned relay takes it is RS7m's. */
   const memberHolds = (w, cert, pub, id, person, code, at, until) => !!cert && certHolds(cert) && signedHere(cert) && cert.desk === pub && cert.licence === refFor(w, id)
-    && cert.person === personOn(w, id, person) && cert.mark === seatMarkOn(w, id, code) && !("code" in cert) && cert.issued === at && cert.until === until
+    && cert.person === personOn(w, id, person) && cert.code === code && cert.issued === at && cert.until === until
     && cert.member === true && cert.deskOnly === undefined && cert.pooled === undefined && cert.lead === undefined;
   const MEMBER_MS = C.MEMBER_DAYS * DAY;
   const certsSaid = r => (r && r.body && r.body.certificates ? Object.keys(r.body.certificates).join("+") : "none");
@@ -8108,7 +8074,7 @@ async function legs(K, ck) {
     const D = await import("../src/desk-seat.mjs");
     const desk = newKey(), deskId = Engine.deskRules().branchIdOf(desk.pub), ref = "ab".repeat(16), now = T0;
     const signed = o => {
-      const c = Object.assign({ kind: "etiuda-seat-certificate", format: 1, licence: ref, desk: desk.pub, person: "cd".repeat(32), mark: "ef".repeat(32),
+      const c = Object.assign({ kind: "etiuda-seat-certificate", format: 1, licence: ref, desk: desk.pub, person: "cd".repeat(32), code: "ABCDEFGHJKMNPQRS",
         issued: now, until: now + DAY, via: DELEGATION, sig: { alg: "Ed25519", keyId: DELEGATION.key.id, value: "" } }, o || {});
       c.sig.value = SERVICEK.sign(K.Q.seatCertBytes(c));
       return c;
@@ -9354,11 +9320,8 @@ async function legs(K, ck) {
       };
       const endOf = (desk, rtv, signer) => { const t = tn(); return w.call("store/end", { desk: desk.pub, rt: rtv, t, sig: (signer || desk).sign(RQ.storeEndBytes({ desk: desk.pub, rt: rtv, t })) }); };
       const rows = () => w.db.raw.prepare("SELECT rt, ended_at FROM stores ORDER BY rt").all().map(r => r.rt.slice(0, 6) + (r.ended_at ? "-ended" : ""));
-      /* The grant and certificate name the person by the service's keyed mark of their code, and never the code itself. */
-      const markOf = code => hmac(w.hashKey, "etiuda-licence-store-mark", code);
-      const holds = (r, desk, S, code) => r.status === 200 && !!r.body && !!r.body.grant && r.body.grant.kind === "etiuda-store-grant"
-        && r.body.grant.mark === markOf(code) && !("code" in r.body.grant) && !!r.body.store && r.body.store.mark === markOf(code) && !("code" in r.body.store)
-        && RELAY.grantWhy(r.body.grant, S.pub, w.clock.now, [ROOTK.pub]) === null
+      const holds = (r, desk, S, code) => r.status === 200 && !!r.body && !!r.body.grant && r.body.grant.kind === "etiuda-store-grant" && r.body.grant.code === code
+        && RELAY.grantWhy(r.body.grant, S.pub, w.clock.now, [ROOTK.pub]) === null && !!r.body.store
         && RELAY.storeCertWhy(r.body.store, desk.pub, w.clock.now, [ROOTK.pub]) === null && r.body.store.until - r.body.store.issued === DAY;
 
       /* S1: g1 and g2, just signed in on the licence, each make a company store; g3, on the second licence, a store of its own. */
@@ -9371,7 +9334,7 @@ async function legs(K, ck) {
       const c = await grantOf(T.g3.desk, rt(3), S3);
       const made3 = holds(c, T.g3.desk, S3, T.g3.code) && await relay.make(rt(3), S3, c.body.grant, T.g3.desk, w.clock.now, c.body.store);
       ck(made1 && open1 === "open" && made2 && made3,
-        "S1a a desk its sign-in just seated is handed its person's store grant for S, naming the keyed mark of their code, and its store certificate for a day; the"
+        "S1a a desk its sign-in just seated is handed its person's store grant for S, naming their code, and its store certificate for a day; the"
         + " relay makes the store and opens the desk's session with it: " + JSON.stringify([a.status, open1, b.status, c.status]));
 
       /* Only a desk its own sign-in seated within the hour: two hours on, refused; renewed, handed again. Another person's store, another

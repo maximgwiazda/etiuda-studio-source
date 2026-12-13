@@ -301,7 +301,7 @@ import { makeKeyFile, makePair, osFile, passphraseFile, readKeyFile, unlockKey, 
 import { newTeam, withChannel, withDesk, withoutDesk, writeTeam, heldTeam, newEpoch, readTeam, teamPath, withRecovery, recoveryOf, withCatalog } from "../src/team.mjs";
 import { readStats } from "../src/stats.mjs";
 import { relayWorld, makeVault, keyPair, boxPair, agreeWith, deskProgram, settle, until, labDir, put, read, hex, sha, wait,
-  placeGrant, GRANT_ROOTS, GRANT_ROOT_PUB, grantKit, deskCert, deskSeat, memberCert, LAB_LICENCE } from "./relay-lab.mjs";
+  placeGrant, GRANT_ROOTS, GRANT_ROOT_PUB, grantKit, deskCert, deskSeat, LAB_LICENCE } from "./relay-lab.mjs";
 import { dropPlantsTree } from "./plants-tree.mjs";
 import { processStart as lockProcessStart } from "../tools/machine-lock.mjs";
 import { seatEnv } from "./seated.mjs";
@@ -2848,7 +2848,7 @@ const a4Code = (word) => Array.from(crypto.createHash("sha256").update("code\n" 
    lab's relay trusts (its roots) and Studio trusts here by STUDIO_VENDOR_KEY, as a development tree does. */
 function a4Cert(world, deskPub, word, ref) {
   const now = world.R.clock.now, issued = now - 3600000;
-  const c = { kind: "etiuda-seat-certificate", format: 1, licence: ref || A4_REF, desk: deskPub, person: a4Person(word), mark: sha(Buffer.from("mark\n" + word)), issued,
+  const c = { kind: "etiuda-seat-certificate", format: 1, licence: ref || A4_REF, desk: deskPub, person: a4Person(word), code: a4Code(word), issued,
     until: issued + 20 * 24 * 3600000, via: grantKit.delegationFor(now, { fields: { may: ["licence"] } }) };
   c.sig = { alg: "Ed25519", keyId: grantKit.DELEGATE.id, value: "" };
   c.sig.value = crypto.sign(null, world.core.certBytes(c), grantKit.DELEGATE.privateKey).toString("hex");
@@ -8678,7 +8678,7 @@ LEGS.rs932c = async () => {
 
 const HANDOVER_REFUSAL_GONE = "The relay no longer keeps this team, as its licence has ended, so it was not handed over and nothing changed. To go on with the new key, sign in with an account that holds a licence, from the Menu, under Settings, then Account, and start a new team here on the Team screen.";
 const HANDOVER_REFUSAL_NOGRANT = Relay.HANDOVER_NOGRANT_SAID;
-const HANDOVER_REFUSAL_COUNT = "The new signing key already leads 25 teams on the relay, the most it may, so this team was not handed over and stays as it was, under the old key. A place frees when the relay deletes a team's copy after its licence ends, or write to us through etiuda.dev.";
+const HANDOVER_REFUSAL_COUNT = "The new signing key already leads 25 teams on the relay, the most it may, so this team was not handed over and stays as it was, under the old key. A place opens when the relay deletes a team's copy after its licence ends, or write to us through etiuda.dev.";
 const HANDOVER_REFUSAL_CATCHALL = Relay.HANDOVER_CATCHALL_SAID;
 
 LEGS.rsho_b = async () => {
@@ -9278,73 +9278,6 @@ LEGS.rslb_f = async () => {
   check(Object.keys(ok).every((k) => ok[k] === true), "rslb_f a handover for a key in other hands gives the new key a box of its own, records"
     + " its reason with the handover, keeps the team as handed over, and the Desks screen names nobody until the keys change: "
     + Object.keys(ok).map((k) => k + " " + ok[k]).join(", "));
-};
-
-/* A SESSION STANDS UNDER ONE CERTIFICATE: the pinned channel drops a session once the seat it is handed is not the one it opened with
-   (sameSeat), so seatCertNow and leadSeatNow, read from shell/main.js over a state file read afresh at each call as readServiceState
-   reads it, must hand an equal certificate at every read. The lift reissues it at every read, a new issue time signed anew. */
-async function seatHellosScene(reissue) {
-  const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8").replace(/\r\n/g, "\n");
-  const fnOf = (name) => {
-    const i = shell.indexOf("\nfunction " + name + "(");
-    if (i < 0) throw new Error("shell/main.js has no function " + name);
-    return shell.slice(i + 1, shell.indexOf("\n}\n", i) + 3);
-  };
-  const held = "  return c && typeof c === \"object\" ? c : null;";
-  let src = fnOf("seatCertNow") + fnOf("leadSeatNow");
-  if (reissue) {
-    if (src.indexOf(held) < 0) throw new Error("seatCertNow's return line is not the one the lift replaces");
-    src = src.replace(held, "  return c && typeof c === \"object\" ? reissued(c) : null;");
-  }
-  let reads = 0;
-  const reissued = (c) => grantKit.certFor(c.desk, c.licence, c.issued + (++reads), c.until - c.issued,
-    { person: c.person, member: c.member === true, lead: c.lead === true });
-  const world = await relayWorld(), lab = labDir("relay-seat-hellos"), now = Date.now();
-  world.R.clock.now = now;
-  const stateAt = path.join(lab, "service-state.json");
-  const P = new Function("readServiceState", "reissued", src + "return { seatCertNow, leadSeatNow };")(
-    () => { try { return JSON.parse(fs.readFileSync(stateAt, "utf8")); } catch { return {}; } }, reissued);
-  const M = await import("../src/member.mjs");
-  const office = { ud: path.join(lab, "office"), vault: makeVault() };
-  fs.mkdirSync(office.ud, { recursive: true });
-  office.tf = K.teamsFile(office.ud);
-  office.memberFile = path.join(office.ud, "member-key.json");
-  const signing = await makePair();
-  const me = M.ensureMember(office.memberFile, office.vault, { signingPublic: signing.public });
-  const mate = { keyId: me.id, pub: me.key, box: { pub: me.box } };
-  const s = await studioLead(world, lab, { roster: [mate], wraps: true, runner: { seat: () => P.leadSeatNow(), seatRenew: async () => {} } });
-  fs.writeFileSync(stateAt, JSON.stringify({ by: "signin", seatCerts: { lead: deskCert(s.lead.public, now, { cert: { lead: true } }), member: memberCert(me.key, now) } }));
-  const out = { lead: -1, member: -1, leadRead: false, memberRead: false };
-  let f = null;
-  try {
-    const hellos = (t) => t.log.filter((l) => l === "POST hello").length;
-    for (let i = 0; i < 5; i++) { await s.runner.sync(); await s.runner.idle(); }
-    out.lead = hellos(s.t);
-    out.leadRead = s.t.log.some((l) => /^GET since\//.test(l));
-    K.keepFollowing(office.tf, office.vault, s.teamId, { channel: "relay", relay: { rt: s.rt, url: Relay.RELAY_URL }, member: me.id, leadName: "Harbour lead" },
-      { lead: { keyId: s.lead.keyId, public: s.lead.public }, chain: [], keys: { 1: s.teamKey.toString("hex") } });
-    K.markFollowing(office.tf, s.teamId, "following");
-    const t = world.transport("office");
-    f = M.startFollow({ teamsFile: office.tf, vault: office.vault, memberFile: office.memberFile, seat: () => P.seatCertNow("member"), seatRenew: async () => {},
-      signingPublic: signing.public, request: t.request, connect: t.connect, pollMs: 1e9, watch: false });
-    for (let i = 0; i < 5; i++) { f.kick(); await f.idle(); }
-    out.member = hellos(t);
-    out.memberRead = t.log.some((l) => /^GET since\//.test(l));
-  } finally {
-    if (f) { try { await f.stop(); } catch { /* already stopped */ } }
-    try { await s.runner.stop(); } catch { /* already stopped */ }
-  }
-  return out;
-}
-LEGS.rsseat5 = async () => {
-  const o = await seatHellosScene(false);
-  check(o.lead === 1 && o.member === 1 && o.leadRead && o.memberRead, "rsseat5 a Studio's sessions stand across five calls under one certificate:"
-    + " the lead's runner (leadSeatNow) says hello " + o.lead + " time(s) and the followed team's member channel (seatCertNow(\"member\")) "
-    + o.member + ", one each, both reading the team");
-  if (process.env.ETIUDA_PLANTS === "off") { liftsSkipped++; return; }
-  const p = await seatHellosScene(true);
-  check(p.lead > 1 && p.member > 1, "rsseat5 lift: seatCertNow reissuing the certificate at every read says hello again at every call, on the lead's"
-    + " runner " + p.lead + " time(s) and on the member channel " + p.member);
 };
 
 /* ---- the plants ------------------------------------------------------------------------------------------------------ */

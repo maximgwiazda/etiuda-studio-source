@@ -495,11 +495,12 @@ await leg("ap9", "a sign-in keeps the account's name and hash, fetches its pictu
     const out = await sh.ask("studio:licence-signout");
     const stOut = readJson(sh.file("licence-service.json")) || {};
     /* A lead's sign-in keeps the account the same way, through the same accountKept the administrator's does (ap8 drives it); the stand-in
-       service cannot seat a lead without a licence the root signed, so that branch is held by its text: in licenceAct, after keepWho. */
+       service cannot seat a lead without a licence the root signed, so that branch is held by its text: in licenceAct, after keepWho.
+       The sign-in's own marks are cleared first, a seatless administrator's among them. */
     const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
     const actAt = mainText.indexOf("async function licenceAct("), actEnd = mainText.indexOf("\n}\n", actAt), act = actAt < 0 ? "" : mainText.slice(actAt, actEnd);
     const leadKept = /Object\.assign\(next, C\.keepWho\(\{\}, a\)\);[\s\S]{0,300}if \(keep && keep\.account\) Object\.assign\(next, C\.accountKept\(\{\}, keep\.account\)\);/.test(act)
-      && /delete next\.signinName;\s*delete next\.signinPerson;\s*delete next\.signinNoLicence;\s*if \(way === "signin"\) \{/.test(act);
+      && /delete next\.signinName;\s*delete next\.signinPerson;\s*delete next\.signinNoLicence;\s*delete next\.signinSeatless;\s*if \(way === "signin"\) \{/.test(act);
     const parts = { leadKept, scope: pages.length === 1 && scopeOf(pages[0]).endsWith(" User.Read"), taken: !!said && said.by === "admin" && said.accountName === NAME,
       answered: !!said && typeof said.picture === "string" && /^data:image\/png;base64,/.test(said.picture), graphOnce: graph === 1,
       kept: st.signinName === NAME && /^[0-9a-f]{32}$/.test(st.signinPerson || "") && !JSON.stringify(st).includes(EMAIL),

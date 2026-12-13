@@ -1080,11 +1080,17 @@ const actBub = (page) => page.evaluate(() => {
   if (!b) return null;
   const br = b.getBoundingClientRect(), ar = at ? at.getBoundingClientRect() : null;
   const gap = ar ? Math.max(ar.left - br.right, br.left - ar.right, ar.top - br.bottom, br.top - ar.bottom) : null;
-  return { kind: b.getAttribute("data-adm-act"), side: b.getAttribute("data-side"), title: b.querySelector("h3").textContent, sub: (b.querySelector(".vb-sub") || {}).textContent || "",
-    out: Array.from(b.querySelectorAll(".vb-out")).map((x) => x.textContent),
+  return { kind: b.getAttribute("data-adm-act"), side: b.getAttribute("data-side"), title: b.querySelector("h3").textContent.replace(/\u00a0/g, " "), sub: ((b.querySelector(".vb-sub") || {}).textContent || "").replace(/\u00a0/g, " "),
+    /* Polish binds a one-letter word to the next with U+00A0 (ui/administration.js); the words are read as the table has them, and \`bound\` as drawn. */
+    bound: Array.from(b.querySelectorAll("h3, .vb-sub, .vb-out, .vb-said")).map((x) => x.textContent),
+    out: Array.from(b.querySelectorAll(".vb-out")).map((x) => x.textContent.replace(/\u00a0/g, " ")),
+    /* The last line of each body as drawn, and the measure it was set in. */
+    last: Array.from(b.querySelectorAll(".vb-out")).map((x) => { const r = document.createRange(); r.selectNodeContents(x); const rs = Array.from(r.getClientRects()).filter((q) => q.width > 0);
+      const bot = Math.max(...rs.map((q) => q.bottom)), ln = rs.filter((q) => Math.abs(q.bottom - bot) < 2);
+      return { last: Math.max(...ln.map((q) => q.right)) - Math.min(...ln.map((q) => q.left)), measure: x.clientWidth, lines: new Set(rs.map((q) => Math.round(q.bottom))).size }; }),
     balanced: Array.from(b.querySelectorAll(".vb-out")).every((x) => { const cs = getComputedStyle(x); return cs.getPropertyValue("text-wrap-style") === "balance" || cs.getPropertyValue("text-wrap") === "balance"; }), rows: Array.from(b.querySelectorAll(".vb-list li")).map((x) => x.innerText.replace(/\s+/g, " ").trim()),
     presses: Array.from(b.querySelectorAll(".tour-actions button")).map((x) => [x.textContent, x.getAttribute("data-act"), x.disabled]),
-    said: (b.querySelector("[data-adm-act-said]") || {}).textContent || "",
+    said: ((b.querySelector("[data-adm-act-said]") || {}).textContent || "").replace(/\u00a0/g, " "),
     saidBalanced: Array.from(b.querySelectorAll("[data-adm-act-said]")).every((x) => { const cs = getComputedStyle(x); return cs.getPropertyValue("text-wrap-style") === "balance" || cs.getPropertyValue("text-wrap") === "balance"; }),
     pressed: at ? at.getAttribute("data-adm-act-anchor") : null,
     expanded: at ? at.getAttribute("aria-expanded") : null, near: gap !== null && gap < 40, count: document.querySelectorAll("#main .bub").length };
@@ -1160,13 +1166,17 @@ Object.assign(LEGS, {
       f[L + "Hung"] = doneAct(b, "remove") && b.pressed === "rm:" + PEOPLE.ida.person;
       f[L + "Words"] = !!b && b.title === (pl ? "Usunięcie z licencji: Colleague ca14-ida" : "Remove Colleague ca14-ida from the licence")
         && b.sub === (pl ? "Support north · członek zespołu" : "Support north · team member") && b.out.length === 1
-        && b.out[0].startsWith(pl ? "Miejsce tej osoby zostaje od razu zwolnione" : "Their seat is freed at once")
+        && b.out[0].startsWith(pl ? "Ta osoba straci dostęp do Etiudy" : "This person loses access to Etiuda")
         /* The designer's timing: online computers within an hour, any other at its next connection. */
-        && b.out[0].indexOf(pl ? "Jej komputery, które są online, przestają działać w ciągu godziny, a pozostałe przy najbliższym połączeniu."
-          : "Their computers that are online stop within an hour, and any other when it next connects.") > 0
+        && b.out[0].indexOf(pl ? "Na jej komputerach Etiuda przestanie działać w ciągu godziny albo przy najbliższym połączeniu z internetem."
+          : "Etiuda stops working on their computers within the hour, or the next time they go online.") > 0
         && JSON.stringify(b.presses.map((x) => x[0])) === JSON.stringify(pl ? ["Anuluj", "Potwierdź"] : ["Cancel", "Confirm"]);
-      /* Balanced, so a short last line never stands alone, as in Sign out everywhere's bubble (ad40). */
-      f[L + "Balanced"] = !!b && b.balanced;
+      /* Chromium balances up to six lines and this body ran to seven at 340, so the bubble is 380 wide; its last line is at least half the measure. */
+      f[L + "Balanced"] = !!b && b.last.length === 1 && b.last[0].last >= b.last[0].measure / 2;
+      if (!f[L + "Balanced"]) f[L + "LastSeen"] = b && b.last;
+      /* Polish: no one-letter word stands before a breakable space, and the bubble does bind some (w licencji, z licencji, w ciągu). */
+      f[L + "Bound"] = !!b && (pl ? b.bound.every((x) => !/(^|[\s(])[wziaouWZIAOU] \S/.test(x)) && b.bound.some((x) => /(^|[\s(])[wziaouWZIAOU]\u00a0\S/.test(x))
+        : b.bound.every((x) => x.indexOf("\u00a0") < 0));
       f[L + "Refused"] = !!refused && /did not accept/.test(refused.said);
       f[L + "Asked"] = after.adm.join() === "remove:" + PEOPLE.ida.person + ",remove:" + PEOPLE.ida.person && !after.bub && after.reread === "licenceSeats,licenceTeams";
       f[L + "Clean"] = errors.length === 0;
@@ -1311,8 +1321,8 @@ Object.assign(LEGS, {
   async ad40(browser) {
     const f = {};
     const ida = PEOPLE.ida.person, owner = PEOPLE.seats.seats.find((x) => x.owner);
-    const BODY = { en: "Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back. To keep them out, use Remove from licence.",
-      pl: "Komputery tej osoby, które są online, poproszą o ponowne zalogowanie w ciągu godziny, a pozostałe przy najbliższym połączeniu. Zalogowanie przywraca dostęp, więc aby go zablokować, należy usunąć tę osobę z licencji." };
+    const BODY = { en: "Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back. To keep them out, use Remove from licence.",
+      pl: "Etiuda poprosi tę osobę o ponowne zalogowanie w ciągu godziny albo przy najbliższym połączeniu z internetem. Zalogowanie przywraca dostęp, więc aby go zablokować, należy usunąć tę osobę z licencji." };
     /* The owner's own chip on a team, and the owner found by name: neither offers it. */
     const ownerFound = { people: [{ person: owner.person, name: owner.name, address: null, team: null, leader: false, owner: true, you: true }], more: false };
     const teamsWithOwner = PEOPLE.teams.map((t, i) => (i ? t : Object.assign({}, t, { members: t.members.concat([{ person: owner.person, name: owner.name, address: null }]) })));
@@ -1407,8 +1417,8 @@ Object.assign(LEGS, {
   async ad42(browser) {
     const f = {};
     const ida = PEOPLE.ida.person, owner = PEOPLE.seats.seats.find((x) => x.owner);
-    const BODY = { en: "Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.",
-      pl: "Komputery tej osoby, które są online, poproszą o ponowne zalogowanie w ciągu godziny, a pozostałe przy najbliższym połączeniu. Zalogowanie przywraca dostęp, dopóki daje go system kont firmy, więc to tam należy go odebrać. Miejsce i praca tej osoby pozostają." };
+    const BODY = { en: "Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.",
+      pl: "Etiuda poprosi tę osobę o ponowne zalogowanie w ciągu godziny albo przy najbliższym połączeniu z internetem. Zalogowanie przywraca dostęp, dopóki daje go system kont firmy, więc to tam należy go odebrać. Miejsce i praca tej osoby pozostają." };
     const PRE = { en: "Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.",
       pl: "Potwierdź otworzy najpierw logowanie kontem służbowym, ponieważ system kont firmy musi potwierdzić uprawnienia administratora Etiudy." };
     const NO = { role: { en: "This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company directory, so no one was signed out. Whoever manages the directory can give the role.",
@@ -1538,15 +1548,17 @@ const PLANTS = [
   { mark: "adm-signout-who", leg: "ad40", rel: "ui/app.js", line: "  const outable = (x) => !!x && !!x.person;" },
   { mark: "adm-signout-chip", leg: "ad40", rel: "ui/app.js", line: "    const shown = t.members.map((p) => '<span class=\"ax-pchip\"'" },
   { mark: "adm-signout-run", leg: "ad40", rel: "ui/app.js", line: "    const out = null;" },
-  { mark: "adm-signout-company-words", leg: "ad42", rel: "ui/app.js", line: "        + '<p class=\"vb-out\">' + esc(T(\"Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back. To keep them out, use Remove from licence.\")) + \"</p>\"" },
+  { mark: "adm-signout-company-words", leg: "ad42", rel: "ui/app.js", line: "        + '<p class=\"vb-out\">' + esc(T(\"Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back. To keep them out, use Remove from licence.\")) + \"</p>\"" },
   { mark: "adm-signout-kept-again", leg: "ad42", rel: "ui/app.js", line: "" },
   { mark: "directory-kept-same", leg: "ad43", rel: "shell/main.js", line: "  if (st.refreshSealed) {" },
+  { mark: "adm-short-bound", leg: "ad34", rel: "ui/administration.js", line: "    : html);" },
+  { mark: "adm-remove-wide", leg: "ad34", rel: "ui/administration.js", line: "    const wide = 340;" },
   { mark: "adm-said-balanced", leg: "ad42", rel: "ui/index.html", line: "#admActBub:is([data-adm-act=\"remove\"],[data-adm-act=\"signout\"]) .vb-out{text-wrap:balance}" },
   { mark: "adm-signout-browser", leg: "ad42", rel: "ui/app.js", line: "        + \"\"" },
   { mark: "directory-said", leg: "ad43", rel: "shell/main.js", line: "  if (!a || a.ok !== true) throw R.refuse(licenceSaid(\"refused\"));" },
   { mark: "signout-client-named", leg: "ad41", rel: "src/licence-client.mjs", line: "  return call(ask, \"person/signout\", { persons, lead, t, sig: signHex(open, Q.personSignoutBytes({ persons, lead, t })) });" },
   { mark: "adm-seats-head", leg: "ad39", rel: "ui/app.js", line: "    const seats = unread + bar || \" \";" },
-  { mark: "adm-day-bound", leg: "ad38", rel: "ui/app.js", line: "    void i; return T(frame, { DATE: dayOf(d) });" },
+  { mark: "adm-day-bound", leg: "ad38", rel: "ui/app.js", line: "    void i; return say(dayOf(d));" },
   { mark: "adm-wait-wraps", leg: "ad38", rel: "ui/index.html", line: "#main.adm .ax-tt small.adm-wait{white-space:nowrap;overflow:hidden}" },
   { mark: "adm-owner-press", leg: "ad37", rel: "ui/app.js", line: "      + (owner ? '<li data-adm-owner' + (coadminsOn().length ? pressable(\"transfer\", \"owner\", \"\") : \"\") + '><span class=\"si-av s\">' + esc(initials(owner.name))" },
   { mark: "keep-administers", leg: "ad31", rel: "src/licence-client.mjs", line: "  next.signinAdministers = a.administers;" },

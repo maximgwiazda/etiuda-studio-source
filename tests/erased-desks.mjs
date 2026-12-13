@@ -63,7 +63,13 @@ const EXPECTED = 4 + 7;
 /* Moved again: on a relay team, a removal the thread refuses as stale (another computer moved the team to its key number) now waits
    for keysAndRemovals, as a caught-up wait does, in place of showing the error. Nothing of erasing reaches the block.
    WAS: 2fcdbaeeace109531c717d85e272ed1b46c62381ab3a6d10d96dcd9692e497d4 */
-const REMOVE_SHA = "d25ad4f92c2d5fd026b57a92e6b51d00145fa119c84010611fcd4e9d847c6e11";
+/* Moved again: Remove of a co-administrator by a Studio that is not the owner is refused before anything is sent (an administrator stays),
+   naming the person from the team's roster where it can; removeDeskOnce reads the desk's roster row before the relay branch and keeps its
+   name with a withdrawal owed. Nothing of erasing reaches the block.
+   WAS: d25ad4f92c2d5fd026b57a92e6b51d00145fa119c84010611fcd4e9d847c6e11 */
+/* Moved again: the administrator-stays refusal reads its sentence through licenceSaid, so the language scan reads no reason as a frame.
+   Nothing of erasing reaches the block. WAS: 8797f1158f62443e4bb53c709dd153fceb353a3e5d09e1c648e7d3e2c0c130d3 */
+const REMOVE_SHA = "34d9ff21b5d464de26e535973d2539c2221a8d4934c0adb327ff261cd02a6d16";
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {

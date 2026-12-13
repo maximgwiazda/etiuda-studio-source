@@ -300,10 +300,10 @@ const seatCertWithin = v => {
   };
   return !!v && typeof v === "object" && !Array.isArray(v) && walk(v);
 };
-const SEAT_CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "mark", "issued", "until", "via", "sig", "pooled", "deskOnly", "member", "lead"];
+const SEAT_CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "code", "issued", "until", "via", "sig", "pooled", "deskOnly", "member", "lead"];
 const canonJson = v => (v === null || typeof v !== "object" ? JSON.stringify(v) : Array.isArray(v) ? "[" + v.map(canonJson).join(",") + "]"
   : "{" + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ":" + canonJson(v[k])).join(",") + "}");
-const seatCertBytes = c => (seatCertWithin(c) || null) && lines(DOMAINS.seatCert, [c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig && c.sig.keyId] /* plant:seat-cert-size */
+const seatCertBytes = c => (seatCertWithin(c) || null) && lines(DOMAINS.seatCert, [c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig && c.sig.keyId] /* plant:seat-cert-size */
   .concat(c.pooled === true ? ["pooled"] : []) /* plant:seat-cert-pooled */
   .concat(c.deskOnly === true ? ["desk-only"] : []) /* plant:seat-cert-desk-only */
   .concat(c.member === true ? ["member"] : []) /* plant:seat-cert-member */
