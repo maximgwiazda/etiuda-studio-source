@@ -552,7 +552,7 @@ AND NOT EXISTS (SELECT 1 FROM asks s WHERE s.licence = OLD.licence AND s.person 
 
 -- THE ADMINISTRATIVE ACTS (migrations/0042_admins.sql; core.mjs adminOf and adminAct): one row for each act the one authority gate let
 -- through: the licence, the act, who acted (actor, keyed as persons keeps them, never a name or address), how the gate admitted them (via:
--- 'owner', or 'admin' for a directory administrator), whom it touched where that is a person, the team where one is named, what else it named
+-- 'owner', 'coadmin' for a co-administrator (migrations/0053_co_admins.sql), or 'admin' for a directory administrator), whom it touched where that is a person, the team where one is named, what else it named
 -- where that is no person (an address keyed as invites keep it, an ask's id, a kind or a switch), and when. A refused act writes none; at erasure the rows touching the person go and their own acts'
 -- actor is written 'erased' (erase.mjs).
 CREATE TABLE IF NOT EXISTS admin_acts (
@@ -560,7 +560,7 @@ CREATE TABLE IF NOT EXISTS admin_acts (
   licence INTEGER NOT NULL,
   act TEXT NOT NULL,
   actor TEXT NOT NULL,
-  via TEXT NOT NULL CHECK (via IN ('owner', 'admin')),
+  via TEXT NOT NULL CHECK (via IN ('owner', 'admin', 'coadmin')),
   whom TEXT,
   team TEXT,
   what TEXT,
@@ -700,14 +700,61 @@ CREATE TABLE IF NOT EXISTS move_ended (
   at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS move_ended_by_licence ON move_ended (licence, at);
--- A SEAT THAT LEFT ANOTHER OWNER'S LICENCE AT ITS PERSON'S OWN PURCHASE (migrations/0052_departures.sql, whose header says what each row holds;
--- attach.mjs step 4, core.mjs leftOf and person/list's `left`).
-CREATE TABLE IF NOT EXISTS departures (
+-- CO-ADMINISTRATORS, A LICENCE'S OWNERSHIP MOVING AND AN ADMINISTRATOR'S OWN PROOF (migrations/0053_co_admins.sql, whose header says what
+-- each holds; core.mjs adminOf, coadmin/add, coadmin/remove, owner/transfer and ownerMoved).
+CREATE TABLE IF NOT EXISTS co_admins (
+  licence INTEGER NOT NULL,
+  person TEXT,
+  address TEXT,
+  added_by TEXT NOT NULL,
+  added_at INTEGER NOT NULL,
+  became_at INTEGER,
+  CHECK ((person IS NULL) = (became_at IS NULL) AND (person IS NULL) <> (address IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS co_admins_by_person ON co_admins (licence, person);
+CREATE UNIQUE INDEX IF NOT EXISTS co_admins_by_address ON co_admins (licence, address);
+CREATE INDEX IF NOT EXISTS co_admins_by_who ON co_admins (person);
+CREATE INDEX IF NOT EXISTS co_admins_by_pending ON co_admins (address);
+CREATE TABLE IF NOT EXISTS ownership_moves (
+  id INTEGER PRIMARY KEY,
+  licence INTEGER NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('transfer', 'request')),
+  from_person TEXT,
+  to_person TEXT,
+  asked_at INTEGER NOT NULL,
+  done_at INTEGER,
+  refused_at INTEGER,
+  void_at INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ownership_moves_open ON ownership_moves (licence) WHERE done_at IS NULL AND refused_at IS NULL AND void_at IS NULL;
+CREATE INDEX IF NOT EXISTS ownership_moves_by_to ON ownership_moves (to_person);
+CREATE TABLE IF NOT EXISTS admin_lapses (
+  id INTEGER PRIMARY KEY,
+  licence INTEGER NOT NULL,
+  person TEXT,
+  address TEXT,
+  at INTEGER NOT NULL,
+  CHECK ((person IS NULL) <> (address IS NULL))
+);
+CREATE INDEX IF NOT EXISTS admin_lapses_by_licence ON admin_lapses (licence, at);
+CREATE INDEX IF NOT EXISTS admin_lapses_by_person ON admin_lapses (person);
+CREATE TABLE IF NOT EXISTS admin_proofs (
+  lead TEXT NOT NULL,
   licence INTEGER NOT NULL,
   person TEXT NOT NULL,
-  to_licence INTEGER NOT NULL,
-  why TEXT NOT NULL CHECK (why IN ('own-licence')),
+  proved_at INTEGER NOT NULL,
+  PRIMARY KEY (lead, licence)
+);
+CREATE INDEX IF NOT EXISTS admin_proofs_by_person ON admin_proofs (person);
+-- A person removed from an ordinary licence (core.mjs person/remove), their address keyed as invites keep it: no admission seats them there
+-- until the owner or a co-administrator adds them again by name or address.
+CREATE TABLE IF NOT EXISTS licence_exclusions (
+  licence INTEGER NOT NULL,
+  person TEXT NOT NULL,
+  address TEXT,
+  by TEXT NOT NULL,
   at INTEGER NOT NULL,
   PRIMARY KEY (licence, person)
 );
-CREATE INDEX IF NOT EXISTS departures_by_person ON departures (person, at);
+CREATE INDEX IF NOT EXISTS licence_exclusions_by_person ON licence_exclusions (person);
+CREATE INDEX IF NOT EXISTS licence_exclusions_by_address ON licence_exclusions (licence, address);

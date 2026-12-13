@@ -47,6 +47,9 @@ const ROOT = path.resolve(HERE, "..");
 /* Keys in ui/lang.js that no screen says yet, each named here until one does. */
 const KNOWN_UNSAID = [
   "A name and a role. It is kept in the team file and shown to every team member.",
+  /* The removal's confirmation from the licence, until its bubble is built. */
+  "Their seat is freed at once, and no sign-in, code or invitation lets them in. Each of their computers stops at its next check, within a day. Their work and the team's catalogs stay, and their company store ends. Only the owner or an administrator can add them to the licence again.",
+  "{TEAM} will have no team leader until one is named.",
 ];
 /* "Card" is written at two lines of PL, both "Karta" today; a change to the first would be lost to
    the second without a word. Also ui/lang.js's to take out, and a ratchet as above. */

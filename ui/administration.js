@@ -9,8 +9,11 @@
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).admin = function (core) {
   const { $, API, I, S, T, bubbleModule, errOf, esc, firstNameOf, leadSeatsLoad, onScreen, ownerOn, paint, saidOn, saidText, signedIn, teamDefaultName } = core;
 
-  /** Whether the tab is offered: a signed-in owner of an ordinary licence. */
-  const adminOn = () => signedIn() && ownerOn();
+  /** The licences this person administers, as the shell hands them ({licence, name, role, held, of}), and the one the tab shows. */
+  const adminsOf = () => (S.lic && Array.isArray(S.lic.administers) ? S.lic.administers : []);
+  const shownLic = () => adminsOf().find((x) => x.licence === (S.lic && S.lic.adminLicence)) || null;
+  /** Whether the tab is offered: a signed-in owner of an ordinary licence, or anyone who administers one. */
+  const adminOn = () => signedIn() && (ownerOn() || adminsOf().length > 0); /* plant:adm-tab-coadmin */
   /* A licence with more teams than this is drawn as tiles with a count, as the large organisation is; up to it, each team shows its people. */
   const SMALL_TEAMS = 6;
   /* The rows the bubble offers before anything is typed, and the matches it shows once something is. */
@@ -57,12 +60,26 @@
   const leaderRole = (l) => (l && l.owner ? T("Owner, team leader") : T("Team leader"));
 
   /* ---- THE PAGE ------------------------------------------------------------------------------------------------------------------- */
+  /* THE LICENCE CHOOSER: with more than one licence administered, the organisation's name in the heading opens the list of them, each with
+     its name (or "Organisation not named"), the person's role there and its seats; the one chosen is the one the tab shows on this computer. */
+  const ROLE_WORDS = { owner: "Owner", coadmin: "Co-administrator", directory: "Directory administrator" };
+  const licName = (x) => (x && x.name ? esc(x.name) : '<i data-adm-unnamed>' + esc(T("Organisation not named")) + "</i>");
+  function chooserHtml() {
+    const all = adminsOf(), on = shownLic();
+    if (all.length < 2 || !S.admLics) return "";
+    return '<ul class="adm-lics" id="admLics" role="listbox" data-adm-lics>' + all.map((x) => '<li' + saidOn("option", on && on.licence === x.licence)
+      + ' tabindex="0" data-act="adm-lic-pick" data-v="' + esc(x.licence) + '"><span class="ax-tt"><b>' + licName(x) + "</b><small>" + esc(T(ROLE_WORDS[x.role] || "Owner"))
+      + '</small></span><span class="mono dim">' + esc(T("{K} of {N}", { K: String(x.held), N: String(x.of) })) + "</span></li>").join("") + "</ul>";
+  }
+  function orgTitle() {
+    const on = shownLic(), org = on ? licName(on) : esc((S.lic && S.lic.licence && S.lic.licence.org) || T("Organisation"));
+    return adminsOf().length > 1 ? '<button type="button" class="adm-org" aria-expanded="' + !!S.admLics + '" data-act="adm-lic" data-adm-chooser>' + org + I("chevron-down") + "</button>" : org; /* plant:adm-chooser */
+  }
   function headHtml(m) {
-    const org = (S.lic && S.lic.licence && S.lic.licence.org) || T("Organisation");
     const needs = m.needs.length ? '<div class="adm-flags" data-adm-needs><span class="pc-lbl">' + esc(T("Needs a decision")) + "</span>"
       + m.needs.map((t) => '<button type="button"' + saidOn("open", S.admOpen === t.team, "gapchip") + ' data-act="adm-open" data-v="' + esc(t.team) + '">'
         + '<span class="ax-ring sm"></span>' + esc(T("{TEAM} has no team leader", { TEAM: t.label })) + "</button>").join("") + "</div>" : "";
-    return '<header class="adm-head"><div><h2>' + esc(org) + '</h2><p class="lede">'
+    return '<header class="adm-head"><div><h2>' + orgTitle() + "</h2>" + chooserHtml() + '<p class="lede">'
       + esc(T("people: {N} · teams: {TEAMS}", { N: m.people + (m.more ? "+" : ""), TEAMS: m.teams.length + (m.more ? "+" : "") })) + "</p></div>" + needs + "</header>";
   }
   function seatLine(label, pool) {
@@ -71,18 +88,55 @@
     return '<div class="seatline"><div class="sl-h"><span>' + esc(label) + '</span><span class="mono">' + esc(T("{K} of {N}", { K: String(held), N: String(of) }))
       + '</span></div><div class="ax-bar"><i style="width:' + pc.toFixed(1) + '%"></i></div></div>';
   }
+  /* ---- WHAT WAITS AND WHAT LAPSED, under Administrators (seat/list's coadmins, transfer and lapsed, as the shell hands them) ----------
+     A waiting transfer is a line under its new owner's row, with Cancel transfer for the owner alone; an address added as co-administrator is
+     its own row until someone signs in with it, with Withdraw; each lapse is a note at the head of the list until Dismiss, which holds on
+     every computer. A day is the service's, said in this Studio's language. */
+  const dayOf = (d) => {
+    try { return new Intl.DateTimeFormat(window.STUDIO_T.lang() === "pl" ? "pl" : "en-GB", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(d + "T00:00:00Z")); }
+    catch { return String(d); }
+  };
+  const isOwner = () => !!(S.licAdmin && S.licAdmin.as === "owner");
+  const link = (act, v, words) => '<button type="button" class="adm-link" data-act="' + act + '"' + (v ? ' data-v="' + esc(v) + '"' : "")
+    + (S.admActBusy ? " disabled" : "") + ">" + esc(words) + "</button>";
+  function lapsedHtml() {
+    const a = S.licAdmin;
+    if (!a || !Array.isArray(a.lapsed)) return "";
+    return a.lapsed.map((x) => {
+      const said = x.to ? T("The transfer to {PERSON} lapsed: they did not open Studio within 30 days.", { PERSON: x.name || x.address || T("Co-administrator") })
+        : x.address ? T("{ADDRESS} was not added: nobody signed in with it within 30 days.", { ADDRESS: x.address }) : "";
+      return said ? '<div class="adm-note" data-adm-lapsed="' + esc(x.lapse) + '"><p>' + esc(said) + "</p>" + link("adm-lapse-dismiss", x.lapse, T("Dismiss ##lapse")) + "</div>" : "";
+    }).join(""); /* plant:adm-lapsed */
+  }
+  function coadminRows(m) {
+    const a = S.licAdmin;
+    if (!a || !Array.isArray(a.coadmins)) return "";
+    const seated = new Set((Array.isArray(S.licSeats) ? S.licSeats : []).map((x) => x && x.person));
+    const tr = a.transfer;
+    return a.coadmins.map((x) => {
+      if (x.coadmin) return '<li data-adm-pending="' + esc(x.coadmin) + '"><span class="si-av s">@</span><span class="ax-tt"><b>' + esc(x.address || "") + "</b><small>"
+        + esc(T("Becomes a co-administrator on signing in before {DATE}", { DATE: dayOf(x.lapses) })) + "</small>" + link("adm-co-withdraw", x.coadmin, T("Withdraw")) + "</span></li>"; /* plant:adm-pending */
+      const waits = tr && tr.to === x.person;
+      return '<li data-adm-coadmin="' + esc(x.person) + '"><span class="si-av s">' + esc(initials(x.name || x.address)) + '</span><span class="ax-tt"><b>' + esc(x.name || x.address || "")
+        + "</b><small>" + esc(T("Co-administrator")) + "</small>" + (seated.has(x.person) ? "" : '<span class="adm-tag">' + esc(T("Uses no seat")) + "</span>")
+        + (waits ? '<small class="adm-wait" data-adm-transfer>' + esc(T("Becomes the owner on opening Studio before {DATE}", { DATE: dayOf(tr.lapses) })) + "</small>"
+          + (isOwner() ? link("adm-transfer-cancel", "", T("Cancel transfer")) : "") : "") + "</span></li>"; /* plant:adm-transfer */
+    }).join("");
+  }
+  /* A refusal of one of these acts, said under Administrators; nothing changed. */
+  const adminSaidHtml = () => (S.admAdminSaid ? '<p class="vb-said" data-adm-admin-said>' + esc(saidText(S.admAdminSaid)) + "</p>" : "");
   function rootHtml(m) {
-    const org = (S.lic && S.lic.licence && S.lic.licence.org) || T("Organisation");
+    const on = shownLic();
+    const org = on ? on.name || T("Organisation not named") : (S.lic && S.lic.licence && S.lic.licence.org) || T("Organisation");
     const owner = m.leaders.find((l) => l.owner);
     const c = S.licSeatsCounts || {};
     /* seat/list refused: no owner and no seat bars can be drawn, and the panel says why rather than standing empty. */
     const unread = S.licSeatsUnread ? '<p class="n" data-adm-seats-unread>' + esc(T("The licence's seats could not be read.")) + "</p>" : ""; /* plant:adm-seats-unread */
-    /* One seat: one bar from the licence's one count {held, of}. */
-    const bar = seatLine(T("Seats"), c); /* plant:adm-seats-one */
     return '<div class="ax-root" id="admRoot"><div class="rt-h"><b>' + esc(org) + "</b></div>"
-      + (owner ? '<div class="pc-lbl">' + esc(T("Administrators")) + '</div><ul class="rt-people"><li><span class="si-av s">' + esc(initials(owner.name))
-        + '</span><span class="ax-tt"><b>' + esc(leaderName(owner)) + "</b><small>" + esc(T("Owner")) + "</small></span></li></ul>" : "")
-      + '<div class="pc-lbl">' + esc(T("Seats")) + "</div>" + unread + bar + "</div>";
+      + '<div class="pc-lbl">' + esc(T("Administrators")) + "</div>" + lapsedHtml() + adminSaidHtml() + '<ul class="rt-people">'
+      + (owner ? '<li><span class="si-av s">' + esc(initials(owner.name)) + '</span><span class="ax-tt"><b>' + esc(leaderName(owner)) + "</b><small>" + esc(T("Owner")) + "</small></span></li>" : "")
+      + coadminRows(m) + "</ul>"
+      + '<div class="pc-lbl">' + esc(T("Seats")) + "</div>" + unread + seatLine(T("Desk seats"), c.desk) + seatLine(T("Team leader seats"), c.lead) + "</div>";
   }
   function benchHtml(m) {
     if (!m.bench.length) return "";
@@ -418,7 +472,33 @@
     return r;
   }
 
+  /* ONE ACT ON WHAT WAITS OR LAPSED at a time: the shell's answer is the seats read again, a refusal said under Administrators. */
+  async function adminPress(run) {
+    if (S.admActBusy) return;
+    S.admActBusy = true; S.admAdminSaid = null;
+    if (S.screen === "admin") paintAdmin();
+    let r = null;
+    try { r = await run(); } catch { r = null; } finally { S.admActBusy = false; } /* plant:adm-act-busy */
+    if (!r || r.error) S.admAdminSaid = errOf(r) || T("Cannot reach the licence service.");
+    await leadSeatsLoad();
+    if (S.screen === "admin") paint();
+  }
+
   const ADMIN_ACTS = {
+    "adm-lic": () => { S.admLics = !S.admLics; paintAdmin(); },
+    /* A licence chosen: kept on this computer by the shell, and the tab read afresh for it. */
+    "adm-lic-pick": async (el) => {
+      const v = el.getAttribute("data-v");
+      S.admLics = false;
+      const r = API && API.licenceChoose ? await API.licenceChoose(v) : null; /* plant:adm-lic-pick */
+      if (r && !r.error && S.lic) { S.lic.administers = r.administers; S.lic.adminLicence = r.adminLicence; }
+      S.admTeams = null; S.admOpen = null; S.admPick = null;
+      paint();
+      await admLoad();
+    },
+    "adm-transfer-cancel": () => (isOwner() && API && API.licenceTransferCancel ? adminPress(() => API.licenceTransferCancel()) : null),
+    "adm-lapse-dismiss": (el) => (API && API.licenceLapseDismiss ? adminPress(() => API.licenceLapseDismiss(el.getAttribute("data-v"))) : null),
+    "adm-co-withdraw": (el) => (API && API.licenceCoadminWithdraw ? adminPress(() => API.licenceCoadminWithdraw(el.getAttribute("data-v"))) : null),
     "to-admin": async () => {
       if (!adminOn()) return;
       core.leave();
