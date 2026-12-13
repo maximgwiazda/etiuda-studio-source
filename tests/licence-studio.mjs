@@ -221,11 +221,8 @@ function service() {
           Date.now() + 365 * DAY, k.leadSeats || 3, owner).lastInsertRowid);
       const org = crypto.createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).update("etiuda-licence-org\nmicrosoft\n" + TENANT).digest("hex");
       db.raw.prepare("INSERT INTO admits (licence, provider, org) VALUES (?, ?, ?)").run(id, "microsoft", org);
-      /* Further leads, each admitted as a person (one seat: the tenant admits nobody unless the licence takes its desks) and named leader. */
-      for (const sub of k.leads || []) {
-        db.raw.prepare("INSERT INTO admits (licence, provider, org) VALUES (?, ?, ?)").run(id, "microsoft", "person:" + personOf(sub));
-        db.raw.prepare("INSERT INTO lead_names (licence, person, named_by, at) VALUES (?, ?, ?, ?)").run(id, personOf(sub), owner, Date.now());
-      }
+      /* Further leads, named by the owner (lead/name), each seated as the owner is. */
+      for (const sub of k.leads || []) db.raw.prepare("INSERT INTO lead_names (licence, person, named_by, at) VALUES (?, ?, ?, ?)").run(id, personOf(sub), owner, Date.now());
       return { id };
     },
   };
@@ -422,13 +419,12 @@ async function signedIn(sh, svc, o) {
   const opt = o || {};
   /* A Studio the gate lets work (world's seat) makes its key with Make a signing key. One that does not, until its sign-in lands, makes
      it as a sign-in does (leadReady, reached through a customer owner's act: moved for board 1017 from Free seat, which now names a seat by the seat
-     list's pseudonym, to a naming from the licence's people, and with one seat to the owner's switch), for Make a signing key is project
-     work and closed to it. */
+     list's pseudonym, to a naming from the licence's people), for Make a signing key is project work and closed to it. */
   if (!sh.lead() && sh.seated) await sh.mod.makeKey();
   else if (!sh.lead()) {
     const was = sh.state();
     sh.setState(Object.assign({}, was, { by: "signin", signinOwner: true }));
-    await sh.ask("studio:licence-switch", true);
+    await sh.ask("studio:licence-name-person", "0".repeat(64));
     sh.setState(was);
   }
   const open = sh.open(), seed = crypto.randomBytes(32).toString("hex");
@@ -599,7 +595,7 @@ LEGS.ls7 = async () => {
        another key does not work, and Make a signing key is project work it closes. It was: Make a signing key. */
     const was7 = sh.state();
     sh.setState(Object.assign({}, was7, { by: "signin", signinOwner: true }));
-    await sh.ask("studio:licence-switch", true);
+    await sh.ask("studio:licence-name-person", "0".repeat(64));
     sh.setState(was7);
     const second = sh.lead(), n0 = await sh.ask("studio:licence");
     check(second && second !== first && n0.keyChanged === true && n0.grant === null,

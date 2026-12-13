@@ -481,12 +481,11 @@ async function main() {
     const sent = [];
     const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) }); return { status: 200, bytes: Buffer.from("{\"ok\":true}") }; };
     const person = certFor("cd".repeat(32), { person: "p" }).person;
-    /* One seat: the freeing names the person alone, no kind. */
-    await C.freeSeat(ask, open, person, 1793610000001);
+    await C.freeSeat(ask, open, "desk", person, 1793610000001);
     const [b] = sent.map((x) => x.body);
     const verify = (bytes, sig) => crypto.verify(null, Buffer.from(bytes), lead.publicKey, Buffer.from(sig, "hex"));
-    return sent.length === 1 && sent[0].route === "seat/free" && Object.keys(b).sort().join() === "lead,person,sig,t" && b.person === person && b.t === 1793610000001
-      && verify(Q.seatFreeBytes({ person, lead: open.public, t: b.t }), b.sig);
+    return sent.length === 1 && sent[0].route === "seat/free" && Object.keys(b).sort().join() === "kind,lead,person,sig,t" && b.person === person
+      && verify(Q.seatFreeBytes({ kind: "desk", person, lead: open.public, t: b.t }), b.sig);
   });
 
   await leg("ds7b the watch wakes on a desk's new seat: the folder's stamp moves when a seat.json is written", async () => {

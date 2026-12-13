@@ -1033,6 +1033,29 @@ async function main(argv) {
     "11h two keyword columns are an ambiguity the override table has to settle, not two"
     + " languages' bags merged behind the author [" + JSON.stringify(kwAmbig.errors) + "]");
 
+  /* ---- 12. A FILE THE PARSER CANNOT CLOSE, AND A FILE PAST THE DUPLICATE CHECK'S CEILING --------- */
+
+  const openAt = path.join(SCRATCH, "unclosed-quote.csv");
+  fs.writeFileSync(openAt, "id,category,title_en,body_en\nc-one,general,First,\"An unclosed body\n"
+    + "c-two,general,Second,The second body\n", "utf8");
+  let openRead = null, openRefused = null;
+  try { openRead = await importCsv({ file: openAt, id: "unclosed-quote" }); } catch (e) { openRefused = e; }
+  check(!!openRefused || openRead.catalog.cards.length === 2,
+    "12a a quoted body left open does not swallow the next row: refused, or both rows are cards ("
+    + (openRefused ? "refused: " + openRefused.message
+      : openRead.catalog.cards.length + " card(s), the first body " + JSON.stringify(openRead.catalog.cards[0].body.en)) + ")");
+
+  const manyAt = path.join(SCRATCH, "many-rows.csv");
+  const MANY = 2829;
+  const manyLines = ["id,category,title_en,body_en"];
+  for (let i = 0; i < MANY; i++) manyLines.push("c-row-" + i + ",general,Question number " + i + ",Answer number " + i + " in full.");
+  fs.writeFileSync(manyAt, manyLines.join("\n") + "\n", "utf8");
+  let manyRead = null, manyRefused = null;
+  try { manyRead = await importCsv({ file: manyAt, id: "many-rows" }); } catch (e) { manyRefused = e; }
+  check(!manyRefused && manyRead.catalog.cards.length === MANY,
+    "12b " + MANY + " distinct rows import whole, the duplicate check skipped with a warning rather than the import thrown out ("
+    + (manyRefused ? "refused: " + manyRefused.message : manyRead.catalog.cards.length + " card(s)") + ")");
+
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "import");
   process.stdout.write("import-legs: " + asserted + " assertion(s), " + failed + " failure(s)\n");
   process.exit(failed ? 1 : 0);

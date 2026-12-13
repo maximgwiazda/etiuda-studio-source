@@ -467,7 +467,7 @@ async function pageHolds(source) {
     /* Moved for board 1017: old "no code in the band's panel managed, the code there unmanaged"; new: no code in it either way. */
     noCode: !/data-signin-code|data-act="lic-code-copy"/.test(ma + m.pop) && m.pop.replace(/\s+/g, "").indexOf(CODE_A) < 0 && u.pop.replace(/\s+/g, "").indexOf(CODE_A) < 0,
     // Moved (wording): seat: mt.indexOf("Seat Given to this account by your organisation. Etiuda Studio, lead seat") >= 0,
-    seat: mt.indexOf("Seat Given to this account by your organisation. Seat on this licence") >= 0,
+    seat: mt.indexOf("Seat Given to this account by your organisation. Etiuda Studio, team leader seat") >= 0,
     /* Moved (Account's acts): Last checked is shown with no Check now (was: `/data-act="acct-check"/.test(ma)`). */
     lastChecked: /data-row="checked"/.test(ma) && !/data-act="acct-check"/.test(ma),
     noOwner: !/data-lead-seats|data-act="lic-seat-free"|data-seat-name/.test(ma) && /data-lead-seats/.test(u.account),
@@ -669,7 +669,7 @@ const PLANTS = [
   /* Re-anchored for the account's picture, the same fault: old, ', "signinAccess"]' to "]", signinAccess the list's last; new, signinName and
      signinPerson after it, so the anchor names them. Re-anchored again for the paid end, the same fault: signinEnded now stands last, so the
      anchor names it too (was: ', "signinAccess", "signinName", "signinPerson"]', which no longer matched, the plant reading "anchor"). */
-  ["main", "ma-signout", ', "signinAccess", "signinName", "signinPerson", "signinEnded", "signinLeft"]', ', "signinName", "signinPerson", "signinEnded", "signinLeft"]', async (t) => all(await shellHolds(t))],
+  ["main", "ma-signout", ', "signinAccess", "signinName", "signinPerson", "signinEnded"]', ', "signinName", "signinPerson", "signinEnded"]', async (t) => all(await shellHolds(t))],
   /* the page */
   ["app", "mp-page-owner", " && !managedOn()", "", async (t) => all(await pageHolds(t))],
   /* the door's Use another account, held back on a managed computer that is not shared */

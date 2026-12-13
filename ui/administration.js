@@ -77,12 +77,10 @@
     const c = S.licSeatsCounts || {};
     /* seat/list refused: no owner and no seat bars can be drawn, and the panel says why rather than standing empty. */
     const unread = S.licSeatsUnread ? '<p class="n" data-adm-seats-unread>' + esc(T("The licence's seats could not be read.")) + "</p>" : ""; /* plant:adm-seats-unread */
-    /* One seat: one bar from the licence's one count {held, of}. */
-    const bar = seatLine(T("Seats"), c); /* plant:adm-seats-one */
     return '<div class="ax-root" id="admRoot"><div class="rt-h"><b>' + esc(org) + "</b></div>"
       + (owner ? '<div class="pc-lbl">' + esc(T("Administrators")) + '</div><ul class="rt-people"><li><span class="si-av s">' + esc(initials(owner.name))
         + '</span><span class="ax-tt"><b>' + esc(leaderName(owner)) + "</b><small>" + esc(T("Owner")) + "</small></span></li></ul>" : "")
-      + '<div class="pc-lbl">' + esc(T("Seats")) + "</div>" + unread + bar + "</div>";
+      + '<div class="pc-lbl">' + esc(T("Seats")) + "</div>" + unread + seatLine(T("Desk seats"), c.desk) + seatLine(T("Team leader seats"), c.lead) + "</div>";
   }
   function benchHtml(m) {
     if (!m.bench.length) return "";

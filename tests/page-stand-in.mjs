@@ -124,7 +124,7 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   /* the published file name's edit in Settings (board 960, item 4, tests/open-tabs.mjs ot10) */
   "fileNameKey", "fileNameTyping",
   /* the screen tabs and Settings in one (board 965, S1, tests/screen-tabs.mjs) */
-  "settingsPageHtml", "sxPageHtml", "screenOpen", "screenClose", "bandTabs",
+  "settingsPageHtml", "sxPageHtml", "namingBubbleHtml", "namingOffer", "screenOpen", "screenClose", "bandTabs",
   /* the keyboard shortcuts registry (board 965, S4, tests/keyboard-shortcuts.mjs) */
   "StudioKeys",
   /* two findings of the mended window legs (tests/windowleg-finds.mjs) */

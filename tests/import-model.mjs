@@ -1171,6 +1171,25 @@ async function main(argv) {
     + owned.report.counts.catsSuppressed + ", and the key is among the "
     + shelfKeys(owned.catalog.tags).length + " shelves");
 
+  /* ---- 9. TWO BODIES IN ONE LANGUAGE ON ONE CARD ---------------------------------------------- */
+
+  /* Both are sourced, so both pass the check; the card can hold one per language, so the answer is refused or reconciled,
+     and the report's body count is the count of bodies stored. */
+  const twiceSource = "First reply here, in full.\n\nSecond reply here, in full.\n";
+  const twiceAnswer = JSON.stringify({ cards: [{ title: { en: "One card" }, category: "general",
+    bodies: [{ lang: "en", spans: [{ text: "First reply here, in full." }] },
+             { lang: "en", spans: [{ text: "Second reply here, in full." }] }] }] });
+  const twiceAsk = () => Promise.resolve({ ok: true, text: twiceAnswer, provider: "stub", model: "stub" });
+  twiceAsk.provider = "stub"; twiceAsk.model = "stub"; twiceAsk.ready = true;
+  const twice = await importText({ text: twiceSource, ask: twiceAsk, id: "stub-twice", name: "stub twice", join: false });
+  const stored = twice.catalog.cards.reduce((n, c) => n + Object.keys(c.body || {}).length, 0);
+  const storedText = twice.catalog.cards.map(c => Object.values(c.body || {}).join("\n")).join("\n");
+  check(stored === twice.report.counts.bodies
+        && (twice.report.counts.refused === 1 || (/First reply/.test(storedText) && /Second reply/.test(storedText))),
+    "9a  two sourced bodies in one language on one card are refused or both kept, and the count is what was stored: "
+    + twice.report.counts.bodies + " counted, " + stored + " stored, " + twice.report.counts.refused + " refused, the text "
+    + JSON.stringify(storedText));
+
   if (argv.indexOf("--keep") < 0) dropScratch(SCRATCH, "import-model");
   globalThis.fetch = REAL_FETCH;
   process.stdout.write("import-model: " + asserted + " assertion(s), " + failed

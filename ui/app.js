@@ -15907,7 +15907,7 @@
     paintUndo(); paintBulk();
     paintDiscs();
     paintStatus();
-    leftOffer();
+    namingOffer();
     /* THE INVITE IS PART OF EVERY PAINT, and so is a standing tour. The invite hangs off a band
        button whose position a paint can move, and whether it should be offered at all depends on
        there being a project, which a paint can change; the tour's page stays usable, so a paint
@@ -20095,7 +20095,16 @@
     const b = document.querySelector('[data-ai-job="' + CSS.escape(aiKey("situation")) + '"] [data-act="ai-ask"]');
     if (b) b.hidden = !S.aiSituation.trim();
   }
-  document.addEventListener("input", (e) => { aiHold(e.target); aiSituationTyped(e.target); });
+  document.addEventListener("input", (e) => { aiHold(e.target); aiSituationTyped(e.target); leadNameTyped(e.target); });
+  /* The owner's naming field (board 1017): what is typed is kept, a pick is forgotten once the text leaves it, and the matches under the
+     field follow the typing in place, the field keeping its focus. */
+  function leadNameTyped(t) {
+    if (!t || !t.hasAttribute || !t.hasAttribute("data-lead-name-field")) return;
+    S.licNameTyped = String(t.value || "");
+    if (S.licNamePick && S.licNamePick.name !== S.licNameTyped) S.licNamePick = null;
+    const at = t.parentElement && t.parentElement.querySelector ? t.parentElement.querySelector("[data-lead-sug]") : null;
+    if (at) at.innerHTML = leadSugHtml(S.licNameTyped);
+  }
   /* Escape in a job's line is its Cancel, before a cover's Escape can close the cover under it. AND WHILE A JOB WORKS, Escape
      is its Cancel wherever the focus is: Drafting… takes the Send button's place, so
      the focus is no longer in the job, and Escape closed the New card cover with the job still running, its draft landing
@@ -20906,8 +20915,8 @@
   const {
     COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, confirmSub, doorFocus, doorHtml,
-    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, licenceCoverHtml, licenceTook,
-    loadMaintenance, makerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
+    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, leadSugHtml, licenceCoverHtml, licenceTook,
+    loadMaintenance, makerHtml, namingBubbleHtml, namingOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     relayLapseSeen, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutCoverHtml, signedIn, studioDoorState, switchAsking,
     sxAiRows, sxKeysRows, sxListed, sxPageHtml, sxPagePaint

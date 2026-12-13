@@ -174,6 +174,18 @@ function revHeld(at, id, teamKeys) {
   return !!doc && doc.id === id && Number.isSafeInteger(doc.rev) && doc.rev > 0 ? doc.rev : 0;
 }
 
+/* THE NEXT REV, COUNTED ONE WAY FOR THE PUBLISH AND FOR ITS COVER: past the project's record and the archive's last edition
+   (`before`), since an archived rev may already be on the desks though the record never moved (a publish cut off at its last
+   write), and past the file at `ecAt` it is about to replace, so a newer edition of this catalog there, another Studio's of the
+   same team or one this project's record never claimed, is never written over by a lower rev. `folderNewer` is that file's rev
+   where it is ahead of the project's own, else 0. */
+function revAhead(project, before, ecAt, id, teamKeys) {
+  const revOf = (v) => (Number.isFinite(+v) ? +v : 0);
+  const ownRev = Math.max(revOf(project && project.rev), before ? revOf(before.rev) : 0);
+  const atRev = ecAt ? revHeld(ecAt, id, teamKeys) : 0; /* plant:r2-dest-rev */
+  return { rev: Math.max(ownRev, atRev) + 1, folderNewer: atRev > ownRev ? atRev : 0 };
+}
+
 /** Whether the file at `at` is a catalog carrying `id`, read as idHeld reads it. */
 function holdsId(at, id, teamKeys) {
   return !!id && idHeld(at, teamKeys) === id;
@@ -894,16 +906,8 @@ async function publishFull(o) {
   const taken = editionsIn(archiveHome);
   const previous = taken.length ? taken[taken.length - 1] : null;
   const before = previous ? archivedCatalog(archiveHome, previous) : null;
-  /* An archived rev may already be on the desks though the project's record never moved (a
-     publish cut off at its last write), so the next rev counts past both. */
-  const revOf = (v) => (Number.isFinite(+v) ? +v : 0);
-  /* And past the file it is about to replace: a newer edition of this catalog at that name, another
-     Studio's of the same team or one this project's record never claimed, is never written over by a lower rev. The lead is not
-     stopped by it: the edition goes above it, and the press says the folder held a newer one. */
-  const ownRev = Math.max(revOf(project.rev), before ? revOf(before.rev) : 0);
-  const atRev = revHeld(path.join(folder, ecName), String(draft.id || project.id || ""), opts.teamKeys); /* plant:r2-dest-rev */
-  const rev = Math.max(ownRev, atRev) + 1;
-  const folderNewer = atRev > ownRev ? atRev : 0;
+  /* The lead is not stopped by a newer edition at the destination: this one goes above it, and the press says the folder held it. */
+  const { rev, folderNewer } = revAhead(project, before, path.join(folder, ecName), String(draft.id || project.id || ""), opts.teamKeys);
   const edition = stampEdition(rules, project.edition || draft.date || "", taken);
 
   /* The published document, made by editionContent above; the flag plan is kept for the commit at the end of the publish. */
@@ -1216,7 +1220,7 @@ function latestEdition(home) {
  */
 async function publish(o) { return (await publishFull(o)).ec; }
 
-export { publish, publishFull, catalogAsItStands, signedEarlier, carryEdition, latestEdition, licenceFileFor, readProject, editionsIn, archivedCatalog, stampEdition, editionRules, lintOf, primaryOf,
+export { publish, publishFull, catalogAsItStands, signedEarlier, revAhead, carryEdition, latestEdition, licenceFileFor, readProject, editionsIn, archivedCatalog, stampEdition, editionRules, lintOf, primaryOf,
          fileSlug, suggestFileName, fixedName, projectName, holdsId, idHeld, EMPTY_SLUG_REFUSAL, CARRY_TAKEN_REFUSAL, DEVICE_NAME,
          awaitingOf, releaseNotes, leadNoteText, acceptanceRecord, json, viewInput,
          PROJECT_FILE, DRAFT_FILE, plainName, ARCHIVE, CATALOG_IN_ARCHIVE, RELEASE_IN_ARCHIVE,

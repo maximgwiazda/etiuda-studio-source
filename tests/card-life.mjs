@@ -10,13 +10,21 @@ import { publishFull, editionsIn, archivedCatalog, ARCHIVE, DRAFT_FILE, PROJECT_
 import * as S from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { buildProject } from "./card-life-fixture.mjs";
+import { copyPlants } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "card-life");
-const EXPECTED = 49;
+const SELF = fileURLToPath(import.meta.url);
+const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
+/* The plants' three checks are skipped with plants off (a merge's area run, and each plant's own child). */
+const EXPECTED = 51 + (PLANTS_OFF ? 0 : 3);
 
-let asserted = 0, failed = 0;
+let asserted = 0, failed = 0, skipped = 0;
+function skip(line) {
+  skipped++;
+  process.stdout.write("  NOT RUN " + line + "\n");
+}
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
@@ -317,7 +325,44 @@ async function main(argv) {
     "cl7i the next publish sends rev 4's content as a new edition, rev " + out7.rev + " after rev 15, and every earlier"
     + " edition's files stay as they were");
 
-  process.stdout.write("\ncard-life  " + asserted + " assertion(s), " + failed + " failure(s)\n");
+  /* ---- 8. WHAT CHANGES AND THE ARCHIVE SAY AFTER A PUBLISH ---------------------------------------- */
+
+  /* The note for the desks is the edition's own, never a change of the draft that Changes could offer to undo. */
+  const share8 = path.join(SCRATCH, "share");
+  fs.mkdirSync(share8, { recursive: true });
+  const lang8 = draftOf(dir).langs[0].code;
+  S.setPublishFolder(dir, share8);
+  await S.publishProject(dir, { notes: "With a note for the desks.", leadNotes: { [lang8]: "A note for the desks." },
+    now: "2026-09-27T10:00:00.000Z" });
+  const listed8 = (await S.changesSince(dir)).list;
+  check(listed8.length === 0,
+    "cl8c right after a publish with a note for the desks, Changes lists nothing: "
+    + JSON.stringify(listed8.map(e => (e.other ? e.other.keys : []).concat(e.cards.map(c => c.id)))));
+
+  /* Intent order is content (the desk links an intent by position), so two editions that differ only in it differ. */
+  const r1 = (await S.addTag(dir, "request", { [lang8]: "Where is my order" })).tag.id;
+  const r2 = (await S.addTag(dir, "request", { [lang8]: "How do I pay" })).tag.id;
+  const ordered = await S.publishProject(dir, { notes: "Two intents.", now: "2026-09-28T10:00:00.000Z" });
+  await S.moveTag(dir, r2, -1);
+  const reordered = await S.publishProject(dir, { notes: "The intents swapped.", now: "2026-09-29T10:00:00.000Z" });
+  const swapped = archivedCatalog(dir, reordered.edition).tags.filter(t => t.kind === "request").map(t => t.id);
+  const cmp8 = await S.diffEditions(dir, ordered.edition, reordered.edition);
+  check(swapped.indexOf(r2) < swapped.indexOf(r1) && cmp8.lines.some(l => !/^header +(date|rev) /.test(l)),
+    "cl8d two editions whose only difference is the order of two intents show a line for it beside their rev and date: "
+    + JSON.stringify({ order: swapped.filter(id => id === r1 || id === r2), same: cmp8.same, lines: cmp8.lines }));
+
+  /* The plants, in a scratch copy of the tree: the whole suite runs there, since each leg stands on the editions before it. */
+  copyPlants({
+    root: ROOT, self: SELF, label: "card-life", onlyVar: "CARD_LIFE_ONLY", check, skip, timeout: 240000,
+    plants: [
+      { mark: "not-other-notes", leg: "cl8c", rel: "src/studio.mjs",
+        line: 'const NOT_OTHER = new Set(["cards", "facts", "hash", "sig", "rev", "date", "evaluation"]);' },
+      { mark: "diff-request-order", leg: "cl8d", rel: "src/diff.mjs",
+        line: "  const order = null;" },
+    ],
+  });
+
+  process.stdout.write("\ncard-life  " + asserted + " assertion(s), " + skipped + " skipped, " + failed + " failure(s)\n");
   if (asserted !== EXPECTED) {
     process.stderr.write("card-life  expected " + EXPECTED + " assertions, ran " + asserted + "\n");
     failed++;

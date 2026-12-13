@@ -125,6 +125,10 @@ function bagOnly(card, catalog, splitWords) {
   return { bag, only: bag.filter(w => !text.has(w)) };
 }
 
+/* THE TABLES READ BESIDE THE SHEET, by the names the readers below use; what a plan's fingerprint covers besides the sheet. */
+const CATEGORIES_TABLE = "categories.csv", INTENTS_TABLE = "intents.csv";
+const BESIDE_TABLES = [CATEGORIES_TABLE, INTENTS_TABLE];
+
 /** A sibling table of two columns, read where it is there and ignored where it is not. */
 function sibling(dir, name, keyCol, valCol) {
   const p = path.join(dir, name);
@@ -589,8 +593,8 @@ async function importCsv(opts) {
   if (!shelfCol) note("warning", noteOf("no column names a category, so every card lands on"
     + " one shelf"));
 
-  const catLabels = sibling(dir, "categories.csv", "key", "label");
-  const declaredClauses = sibling(dir, "intents.csv", "clause_" + primary, "clause_" + primary);
+  const catLabels = sibling(dir, CATEGORIES_TABLE, "key", "label");
+  const declaredClauses = sibling(dir, INTENTS_TABLE, "clause_" + primary, "clause_" + primary);
   /* THE OTHER LANGUAGES' LABELS AND CLAUSES, where the two tables carry them: a `label_<code>`
      column beside `label`, keyed by the category key, and a `clause_<code>` column beside the
      primary clause, keyed by it, for each language the file speaks besides the primary. That is
@@ -598,9 +602,9 @@ async function importCsv(opts) {
      and intents in both; a table without such a column gives nothing, as before. */
   const others = spoken.filter(code => code !== primary);
   const otherLabels = catLabels
-    ? others.map(code => [code, sibling(dir, "categories.csv", "key", "label_" + code)]) : [];
+    ? others.map(code => [code, sibling(dir, CATEGORIES_TABLE, "key", "label_" + code)]) : [];
   const otherClauses = declaredClauses
-    ? others.map(code => [code, sibling(dir, "intents.csv", "clause_" + primary, "clause_" + code)]) : [];
+    ? others.map(code => [code, sibling(dir, INTENTS_TABLE, "clause_" + primary, "clause_" + code)]) : [];
 
   const seenIds = new Map();
   /* The engine's own rule for a taken id, and the engine's own reason: handing the second
@@ -946,5 +950,5 @@ function writeImport(outDir, catalog, report, stem) {
 }
 
 export { importCsv, writeImport, NO_PRIMARY, REPORT_KIND, splitClauses, absentLanguages, awaitingOver, awaitingCards,
-         lintBlock, bagOnly,
+         lintBlock, bagOnly, BESIDE_TABLES,
          SCHEMA };

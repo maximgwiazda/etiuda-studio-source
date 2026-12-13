@@ -308,16 +308,13 @@ try {
     "sm4b control: the data removed by default, a silent uninstall then taking it, reads red");
 
   /* ---- sm5: ".." resolved before the Program Files prefix ---- */
-  /* The reading is etiudaFolderJudge, which the page calls once the product's name is on the path and a silent run calls with its
-     folder (allusers-folder af8). */
   const resolvesFirst = text => {
     const leave = code((/Function etiudaFolderLeave\n([\s\S]*?)FunctionEnd/.exec(text) || [])[1] || "");
-    const judge = code((/Function etiudaFolderJudge\n([\s\S]*?)FunctionEnd/.exec(text) || [])[1] || "");
-    const full = judge.indexOf("System::Call 'kernel32::GetFullPathNameW(w r0, i ${NSIS_MAX_STRLEN}, w .r1, i 0) i .r2'");
-    const take = judge.indexOf("StrCpy $0 $1", full), prefix = judge.indexOf("StrLen $3 $PROGRAMFILES64");
-    const guard = full > -1 && judge[full + 1] === "${If} $2 > 0" && judge[full + 2] === "${AndIf} $2 < ${NSIS_MAX_STRLEN}" && judge[full + 3] === "StrCpy $0 $1";
-    const named = leave.indexOf("StrCpy $0 \"$0\\${APP_FILENAME}\""), call = leave.indexOf("Call etiudaFolderJudge");
-    return { ok: call > named && named > -1 && judge[0] === "Exch $0" && guard && take > full && prefix > take, full, take, prefix, guard, call };
+    const full = leave.indexOf("System::Call 'kernel32::GetFullPathNameW(w r0, i ${NSIS_MAX_STRLEN}, w .r1, i 0) i .r2'");
+    const take = leave.indexOf("StrCpy $0 $1", full), prefix = leave.indexOf("StrLen $3 $PROGRAMFILES64");
+    const guard = full > -1 && leave[full + 1] === "${If} $2 > 0" && leave[full + 2] === "${AndIf} $2 < ${NSIS_MAX_STRLEN}" && leave[full + 3] === "StrCpy $0 $1";
+    const named = leave.indexOf("StrCpy $0 \"$0\\${APP_FILENAME}\"");
+    return { ok: full > named && named > -1 && guard && take > full && prefix > take, full, take, prefix, guard };
   };
   const pf = "C:\\Program Files", given = "C:\\Program Files\\..\\Users\\Public\\Etiuda Studio", resolved = path.win32.resolve(given);
   const why = given.startsWith(pf + "\\") && !resolved.startsWith(pf + "\\");

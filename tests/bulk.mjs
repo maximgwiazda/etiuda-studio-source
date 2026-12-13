@@ -15,7 +15,7 @@ import { shippedSample } from "./shipped-sample.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "bulk");
-const EXPECTED = 78;
+const EXPECTED = 80;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -448,6 +448,37 @@ async function main(argv) {
   check(c8m.bodyShape === "steps" && c7m.bodyShape === "steps" && cnm.bodyShape === "steps",
     "bk5ag M6: a body changed into steps becomes steps, an unchanged body keeps the card's shape, and a new card takes the shape its body implies: " + c8m.bodyShape + ", " + c7m.bodyShape + ", " + cnm.bodyShape);
   await S.undoBulk(dir);
+  fs.writeFileSync(draftAt(dir), before);
+
+  /* A REPEATED ID TAKES NO LATER ROW'S CARD. With cards X, X-2 and X-2-2, rows X, X, X-2: the skipped repeat must not
+     push the third row, which names X-2, onto X-2-2. */
+  const X = d0.cards.find((c, i) => i > 9 && c.id.length < 50).id;
+  const xAt = d0.cards.findIndex(c => c.id === X);
+  const tri = JSON.parse(before.toString("utf8"));
+  tri.cards[xAt + 1].id = X + "-2"; tri.cards[xAt + 2].id = X + "-2-2";
+  fs.writeFileSync(draftAt(dir), JSON.stringify(tri, null, 1) + "\n");
+  const triRow = (from, id, title) => { const r = grid[from + 1].slice(); r[0] = id; r[col("title_en")] = title; return r; };
+  const triFile = path.join(out, "repeated-id.csv");
+  fs.writeFileSync(triFile, csvOf([head, triRow(xAt, X, "Row one"), triRow(xAt, X, "Row two"), triRow(xAt + 1, X + "-2", "Row three")]));
+  const triPlan = await S.sheetPlan(dir, triFile);
+  const triD = (await S.sheetLand(dir, triFile, triPlan.fingerprint)).draft;
+  const tOf = (id) => ((triD.cards.find(c => c.id === id) || {}).title || {}).en;
+  check(tOf(X) === "Row one" && tOf(X + "-2") === "Row three" && tOf(X + "-2-2") === tri.cards[xAt + 2].title.en,
+    "bk5ah a repeated id leaves the next row on its own card: X, X-2 and X-2-2 now read " + JSON.stringify([tOf(X), tOf(X + "-2"), tOf(X + "-2-2")]));
+  fs.writeFileSync(draftAt(dir), before);
+
+  /* TWO COLUMNS UNDER ONE HEADING: the importer keeps the last and says so; the sheet's plan has to say so too, or refuse,
+     before an edit typed in the first column is dropped without a word. */
+  const twoHead = head.concat(["body_en"]);
+  const twoGrid = [twoHead].concat(grid.slice(1).map(r => r.concat([r[col("body_en")]])));
+  twoGrid[3][col("body_en")] = "Edited in the first of two body columns.";
+  const twoFile = path.join(out, "two-body-columns.csv");
+  fs.writeFileSync(twoFile, csvOf(twoGrid));
+  let twoPlan = null, twoRefused = null;
+  try { twoPlan = await S.sheetPlan(dir, twoFile); } catch (e) { twoRefused = e; }
+  check(!!twoRefused || (twoPlan && twoPlan.notes.some(n => /body_en/.test(JSON.stringify(n)))),
+    "bk5ai a sheet with two columns headed body_en is refused or its plan names them, before the first column's edit is dropped: "
+    + (twoRefused ? twoRefused.message : JSON.stringify({ counts: twoPlan.counts, notes: twoPlan.notes })));
 
   /* ---- 6. EXPORTING THE TICKED CARDS --------------------------------------------------------- */
 
