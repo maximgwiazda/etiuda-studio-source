@@ -31,7 +31,6 @@ import Module, { createRequire, syncBuiltinESMExports } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PROXY_STATES, plantedProxySwitches } from "./win-proxy-oracle.mjs";
 import { copyPlants } from "./plant-copy.mjs";
-import { dropEntry } from "./cache-drop.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -173,7 +172,7 @@ async function loadShellProxy(name, opts) {
       path.join(path.dirname(main), "..", "engine", "pinned", "shell", "win-proxy.cjs"),
       path.join(path.dirname(main), "..", "src", "keyring-bus.cjs"),
     ]) {
-      try { dropEntry(require.resolve(rel)); } catch { /* not cached */ }
+      try { delete require.cache[require.resolve(rel)]; } catch { /* not cached */ }
     }
   };
   try {

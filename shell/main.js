@@ -2638,11 +2638,11 @@ answer("studio:import-plan", async (e, file, override, into) => !chosen.took("im
     importInto(into));
 }));
 
-answer("studio:import-land", async (e, file, override, into, fingerprint) => !chosen.took("import", file)
+answer("studio:import-land", async (e, file, override, into, fingerprint, asNew) => !chosen.took("import", file)
   ? unchosen("studio:import-land", file) : guard(async () => {
   holdCheck(projectsRoot());
   return thread.call("importLand", projectsRoot(), String(file || ""), override || {},
-    importInto(into), fingerprint == null ? "" : String(fingerprint));
+    importInto(into), fingerprint == null ? "" : String(fingerprint), asNew === true);
 }));
 
 answer("studio:save-card", async (e, dir, id, patch) => guard(async () => {
@@ -7162,6 +7162,8 @@ answer("studio:ai-job-send", async (e, dir, job, card, lang, text, shelf, stamp)
   if (AI_JOBS_HERE.indexOf(j) < 0) return { draft: null, failed: { why: "unset", said: null, sent: false } };
   const k = aiLineKey(home, j, c, l0, t0, s0);
   const shownStamp = typeof stamp === "string" && stamp ? stamp : (aiLineStamps.get(k) || "");
+  /* Made before the first wait, so a Cancel pressed while the line and the service are still read reaches this run. */
+  const run = j === "import" ? aiImportRun(home) : null; /* plant:ai-import-run */
   const got = await aiJobLine(home, j, c, l0, t0, s0);
   if (!got.line) {
     aiLineStamps.delete(k);
@@ -7174,7 +7176,7 @@ answer("studio:ai-job-send", async (e, dir, job, card, lang, text, shelf, stamp)
   const C = await customerAi();
   const made = await aiAskNow(j);
   if (!made.ask) return { draft: null, failed: { why: "unset", said: made.refusal.said, sent: false, host: got.line.host } };
-  if (j === "import") return aiImportSend(home, got, made.ask, C);
+  if (j === "import") return aiImportSend(home, got, made.ask, C, run);
   const q = aiJobAsk(j, got.parts);
   const a = await made.ask(q);
   if (!a.ok) return { draft: null, failed: aiFailed(C, a.said, got.line.host) };
@@ -7201,12 +7203,14 @@ function aiFailed(C, said, host) {
 const importTextLib = lazy("import-text.mjs");
 const AI_IMPORT_MAX = 200000;
 const AI_IMPORT_PIECE = 20000;
-let aiImportCancelled = false;
-async function aiImportSend(home, got, ask, C) {
+/* ONE RECORD FOR THE LATEST IMPORT SEND OF EACH CATALOG: Cancel marks the one it finds, and a Send pressed later starts a record of
+   its own, so a Cancel neither reaches a run begun after it nor is undone by the run it was pressed for. */
+const aiImportRuns = new Map();
+function aiImportRun(home) { const run = { cancelled: false }; aiImportRuns.set(home, run); return run; }
+async function aiImportSend(home, got, ask, C, run) {
   if (got.parts && got.parts.chars > AI_IMPORT_MAX) {
     return { draft: null, proposal: null, failed: { why: "ceiling", said: null, sent: false, chars: got.parts.chars, max: AI_IMPORT_MAX, host: got.line.host } };
   }
-  aiImportCancelled = false;
   const I = await importTextLib();
   const total = (got.parts && got.parts.parts) || I.importPieceCount(got.parts.text, AI_IMPORT_PIECE);
   let asked = 0;
@@ -7218,7 +7222,7 @@ async function aiImportSend(home, got, ask, C) {
       ask: counted,
       known: got.parts.known,
       chunkChars: AI_IMPORT_PIECE,
-      isCancelled: () => aiImportCancelled,
+      isCancelled: () => run.cancelled,
       onPiece: (p) => { aiImportProgress(p.n, total); },
     });
   }
@@ -7248,7 +7252,8 @@ answer("studio:ai-draft-accept", async (e, dir, id, langs, titles, bodies, shelf
 answer("studio:ai-draft-discard", async (e, dir, id) => guard(async () => thread.call("modelDraftDiscard", projectDir(dir), String(id || ""))));
 /* Cancel: stops the pieces of an import not yet sent (board 992). */
 answer("studio:ai-job-cancel", async (e, dir, job) => guard(async () => {
-  if (job === "import") aiImportCancelled = true;
+  const run = job === "import" ? aiImportRuns.get(projectDir(dir)) : null;
+  if (run) run.cancelled = true;
   return { ok: true };
 }));
 /* Tells the page of an import in parts: one send per piece, inside the AI section after its channels (board 992). */
@@ -7976,6 +7981,8 @@ answer("studio:publish", async (e, dir, o) => guard(async () => {
   const r = await teamAct(await teamKeyFor(projectDir(dir)), async () => { /* plant:publish-team-act */
     const out = await thread.call("publishProject", projectDir(dir), {
       notes: asked.notes, leadNotes: asked.leadNotes, override: asked.override, fileName: asked.fileName,
+      /* The draft's print the cover was painted from (publishPlan's `print`): a draft changed since is refused as "changed". */
+      coverShowed: typeof asked.coverShowed === "string" ? asked.coverShowed : undefined,
       licenceFile: await licenceFileNow(), seen: await seenFor(), seat: await seatFor(), userData: app.getPath("userData"),
       leadKey: key, ...(await teamsNow()), ...(opens ? { key, passphrase: secret } : {}),
     });

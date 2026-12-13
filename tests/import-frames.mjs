@@ -32,6 +32,9 @@
  *   r3  Nothing is lost: note count, severities and order match base fixtures.
  *   r4  Completeness scan of src/ finds no unframed joined note() call, proved with a planted line.
  *   r5  Unframed engine lines stay verbatim inside "Etiuda's checks: {LINE}" in EN and PL.
+ *   r6  The duplicate check's ceiling note groups its numbers as each language does: "4,000,206", "4 000 206".
+ *   r7  The wizard's rail leaves out an encoding the reader never reached, rather than joining an empty part.
+ *   r8  Every reason the model import's check can refuse a proposal for has a sentence in the table, in EN and PL.
  *
  * Rule 4 blind spots (named rather than silent):
  *   - A message joined into a variable before calling note(), noteOf(), engineNote() or
@@ -48,9 +51,10 @@ import { zip } from "../tools/fixtures/workbook.mjs";
 import { examine } from "../src/source.mjs";
 import { mapHeaders } from "../src/mapping.mjs";
 import { importCsv, awaitingOver } from "../src/import.mjs";
-import { importText } from "../src/import-text.mjs";
+import { importText, REFUSAL_WHY_FRAME } from "../src/import-text.mjs";
 import * as LintSaid from "../src/lint-said.mjs";
 import { noteOf } from "../src/refusal.mjs";
+import { findDuplicates } from "../src/dedupe.mjs";
 import * as Engine from "../src/engine.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { withoutComments } from "./source-text.mjs";
@@ -294,7 +298,7 @@ const WORDS_LIST2 = {
   "116": { en: "its text is not in the file", pl: "jej tekstu nie ma w pliku" },
   "117": { en: "one of its parts is empty", pl: "jeden z jej fragmentów jest pusty" },
   "118": { en: "its text is not in the file", pl: "jej tekstu nie ma w pliku" },
-  "119": { en: "it reworded the text, which was not asked for", pl: "przeredagowała tekst, o co nie proszono" },
+  "119": { en: "the AI service reworded the text, which was not asked for", pl: "usługa AI przeredagowała tekst, o co nie proszono" },
   "120": { en: "it has no text", pl: "nie ma tekstu" },
   "121": { en: "it has no reply text", pl: "nie ma treści odpowiedzi" },
   "122": { en: "a reply text has no language code", pl: "treść odpowiedzi nie ma kodu języka" },
@@ -1006,12 +1010,65 @@ function rule5(enPage, plPage) {
   }
 }
 
+/* ---- Rule 6: the ceiling's numbers grouped, Rule 7: the rail's facts with no empty part -------- */
+
+function rule6(enPage, plPage) {
+  const f = findDuplicates(new Array(2829).fill({}), (x) => x).skipped;
+  const sp = (x) => String(x).replace(/[\s\u00a0\u202f]/g, " ");
+  const en = sp(enPage.noteText(f)), pl = sp(plPage.noteText(f));
+  check(!!f && en === "2,829 rows is 4,000,206 pairs, over this check's limit of 4,000,000, so the check was skipped"
+        && pl === "2829 wierszy daje 4 000 206 par, ponad limit tego sprawdzenia: 4 000 000. Sprawdzenie pominięto."
+        && sp(f.message) === en,
+    "r6 the ceiling note groups its numbers in EN and PL, and the command line's English as EN: " + JSON.stringify([en, pl, f && f.message]));
+}
+
+function rule7() {
+  const rail = (uiLang) => {
+    const h = loadPage({ api: {}, uiLang }), P = h.page;
+    P.S.screen = "import"; P.S.section = "import";
+    P.S.wiz = { file: "C:/x/macros.csv", base: "macros.csv", plan: null, step: 0, override: {},
+      no: { rows: 0, cols: 0, encoding: "", read: { source: "csv" } } };
+    P.__get("wizRail")();
+    const all = String(h.node("#rail").innerHTML);
+    const at = all.indexOf('<div class="num"');
+    return all.slice(at).replace(/<[^>]*>/g, "").replace(/[\s\u00a0]+/g, " ").trim();
+  };
+  const en = rail("en"), pl = rail("pl");
+  check(en === "0 rows, 0 columns" && pl === "0 wierszy, 0 kolumn",
+    "r7 the rail's facts leave out an encoding never read, with no trailing separator, in EN and PL: " + JSON.stringify([en, pl]));
+}
+
+/* ---- Rule 8: every refusal reason the check can emit is said from the table --------------------- */
+
+/* The reasons are read from the source: each `why: "..."` of the check, and each literal of a `return { refused: ... }` the anchor
+   resolver gives, which reaches the check's `why`. The joining pass's own reason (its line names `pieces:`) is only counted, never said. */
+function rule8(enPage, plPage) {
+  const src = withoutComments(fs.readFileSync(path.join(ROOT, "src", "import-text.mjs"), "utf8"));
+  const reasons = new Set();
+  src.split("\n").forEach((line) => {
+    if (/pieces:/.test(line)) return;
+    for (const m of line.matchAll(/why: "([^"]+)"/g)) reasons.add(m[1]);
+    if (/return \{ refused: /.test(line)) for (const m of line.matchAll(/"([^"]+)"/g)) reasons.add(m[1]);
+  });
+  const T = (page) => page.__get("T");
+  const bad = Array.from(reasons).filter((r) => {
+    const frame = REFUSAL_WHY_FRAME[r];
+    return !frame || T(plPage)(frame) === frame || T(enPage)(frame) !== frame;
+  });
+  check(reasons.size >= 10 && bad.length === 0,
+    "r8 every reason the check can refuse for (" + reasons.size + ") has a sentence in the table, in EN and PL; without one: " + JSON.stringify(bad));
+}
+
 const PLANTS = [
   { mark: "hidden-read", leg: "r1", rel: "src/source.mjs", line: "    void sheet;" },
   { mark: "frames-count", leg: "r2", rel: "ui/lang.js", line: '      if (vars && vars.N === 1) return s + " (one)";' },
   { mark: "sibling-label", leg: "r3", rel: "src/import.mjs", line: "    void shelfOrder;" },
   { mark: "frames-scan", leg: "r4", rel: "src/import-text.mjs", line: '  if (false) note("warning", "rows: " + n);' },
   { mark: "frames-unframed", leg: "r5", rel: "src/lint-said.mjs", line: '  if (!said) return { frame: "other", vars: {} };' },
+  { mark: "why-anchor-short", leg: "r8", rel: "src/import-text.mjs", line: "" },
+  { mark: "said-grouped", leg: "r6", rel: "ui/app.js", line: "        ? C(v.n, v.one, v.many)" },
+  { mark: "rail-no-enc", leg: "r7", rel: "ui/app.js",
+    line: '            : T("{ROWS}, {COLS}, {ENC}", { ROWS: C(p.rows, "{N} row", "{N} rows"), COLS: C(p.cols, "{N} column", "{N} columns"), ENC: "" }))' },
 ];
 
 async function main() {
@@ -1024,6 +1081,9 @@ async function main() {
   if (want("r3")) await rule3();
   if (want("r4")) rule4();
   if (want("r5")) rule5(enPage, plPage);
+  if (want("r6")) rule6(enPage, plPage);
+  if (want("r7")) rule7();
+  if (want("r8")) rule8(enPage, plPage);
   if (!ONLY) {
     copyPlants({ root: ROOT, self: SELF, label: "import-frames", onlyVar: "IMPORT_FRAMES_ONLY", plants: PLANTS, check, skip });
   }

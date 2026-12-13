@@ -48,7 +48,6 @@ import { plantText } from "./plant-copy.mjs";
 import * as Sign from "../src/sign.mjs";
 import * as Store from "../src/team-store.mjs";
 import { seatEnv } from "./seated.mjs";
-import { dropEntry, dropWhere } from "./cache-drop.mjs";
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -260,9 +259,11 @@ async function loadShell(label, watch) {
   if (unc) {
     const srcRoot = path.join(ROOT, "src") + path.sep;
     const shellRoot = path.join(ROOT, "shell") + path.sep;
-    dropWhere((key) => key.startsWith(srcRoot) || key.startsWith(shellRoot));
+    for (const key of Object.keys(require.cache)) {
+      if (key.startsWith(srcRoot) || key.startsWith(shellRoot)) delete require.cache[key];
+    }
   }
-  dropEntry(mainPath);
+  delete require.cache[mainPath];
   require(mainPath);
   for (let i = 0; i < 1000 && !windows.length; i++) await new Promise((r) => setTimeout(r, 25));
   const event = () => ({
@@ -275,7 +276,7 @@ async function loadShell(label, watch) {
   };
   const done = () => {
     Module._load = load;
-    dropEntry(mainPath);
+    delete require.cache[mainPath];
     /* The junction goes by rmdir, which removes the link and never what it points at. */
     if (through) { try { realFs.rmdirSync(jump); } catch { /* left for the temp sweep */ } }
     for (const k of Object.keys(was)) {

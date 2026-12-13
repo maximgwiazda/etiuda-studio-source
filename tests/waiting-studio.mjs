@@ -15,7 +15,6 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { uiCode } from "./ui-code.mjs";
-import { cacheMark, dropSince } from "./cache-drop.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(import.meta.url);
@@ -132,13 +131,16 @@ function loadWaitingShell(ud, projectsDir) {
   const was = {};
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
   const load = Module._load;
-  const before = cacheMark();
+  const before = new Set(Object.keys(nodeRequire.cache));
   Module._load = function (req) {
     if (req === "electron") return electron;
     if (req === "node:child_process" || req === "child_process") return cp;
     return load.apply(this, arguments);
   };
-  const dropCache = () => dropSince(before, main);
+  const dropCache = () => {
+    delete nodeRequire.cache[main];
+    for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k];
+  };
   const restore = () => {
     Module._load = load;
     dropCache();

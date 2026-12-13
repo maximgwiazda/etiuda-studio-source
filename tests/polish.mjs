@@ -499,7 +499,7 @@ function screensHeld(plScreens, enScreens) {
   if ((plScreens || []).length < SCREEN_KEYS.length) missing.push("screens under " + SCREEN_KEYS.length);
   return { ok: missing.length === 0 && untranslated.length === 0, missing, untranslated };
 }
-const FEW_KEYS = ["{N} days ago","{N} weeks ago","{N} months ago","{N} years ago","{N} revs","{N} files","{N} cards","{N} places","{N} cards ticked","{N} findings","{N} errors","{N} warnings","{N} suggestions","{N} rows","{N} columns","{N} uses","{N} categories","{N} intents","{N} changes","{N} problems","{N} unexpected differences","{N} pairs","{N} cells","{N} times","{N} more cards","{N} asks","{N} characters","{N} revisions kept","{N} new cards","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} more paths on the map","{N} findings","{N} kinds","{N} words","{N} cards changed","{N} cards retired","{N} cards as in rev {REV}","{N} cards go out in rev {REV}","{N} cards, every one new","{N} team members admitted read this folder.","{N} team members","{N} more are named and not admitted yet."];
+const FEW_KEYS = ["{N} days ago","{N} weeks ago","{N} months ago","{N} years ago","{N} revs","{N} files","{N} cards","{N} places","{N} cards ticked","{N} findings","{N} errors","{N} warnings","{N} suggestions","{N} rows","{N} columns","{N} uses","{N} categories","{N} intents","{N} changes","{N} problems","{N} unexpected differences","{N} pairs","{N} cells","{N} times","{N} more cards","{N} asks","{N} characters","{N} revisions kept","{N} new cards","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} more paths on the map","{N} findings","{N} kinds","{N} words","{N} cards changed","{N} cards retired","{N} cards as in rev {REV}","{N} cards go out in rev {REV}","{N} cards, every one new","{N} team members","{N} more are named and not admitted yet."];
 function fewFormsHeld(few, plainLen) {
   const missing = missingMembers(few, FEW_KEYS, false);
   if ((few || []).length < FEW_KEYS.length) missing.push("few-forms under " + FEW_KEYS.length);
@@ -793,7 +793,10 @@ async function main(argv) {
     "d.handoverEnded", "r.catchUpSaid", "r.catchUpSaid",
     /* The shortcut registry's rows in Settings: each label and hint is written in ui/keys.js, and 5b holds every one of
        them to the table. */
-    "d.label", "d.hint"];
+    "d.label", "d.hint",
+    /* A count the node half marks grouped takes its noun through the same C() as a plain count, in a branch of its own
+       (ui/app.js saidText), so the refusal's two forms are named twice; section 7 holds them as before. */
+    "v.one", "v.many"];
   /* THE PROJECT'S SETTINGS SCREEN ADDED NONE OF ITS OWN and that was a deliberate rewrite
      (board 579): its four helpers - the row's arrows, the counts, the kv labels and the little
      buttons - first took the English word and called T() inside, which put six more names on

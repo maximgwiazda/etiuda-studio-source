@@ -18,6 +18,11 @@
  * syllabary with no Polish letter and no function word of either language in it, so every
  * column of every pile is correctly undetermined. Those legs are driven by a hand-written CSV
  * below, whose sentences are ordinary Polish and English of this seat's own writing.
+ *
+ * PROVED BY MAKING IT FAIL, in a scratch copy of the tree (tests/plant-copy.mjs), each child running section 12 alone
+ * under IMPORT_LEGS_ONLY: a quoted field left open read as a table (csv-open-quote) reddens 12a; the duplicate check's
+ * ceiling refusing the import again (dup-ceiling-skip), 12b; a table beside the file refused without its name
+ * (csv-open-quote-in), 12c. ETIUDA_PLANTS=off skips them and counts each.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -33,17 +38,21 @@ import { upgradePlan, upgradeLand, openProject, importPlan } from "../src/studio
 import * as Engine from "../src/engine.mjs";
 import { shippedSample, sampleIsShipped } from "./shipped-sample.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { copyPlants } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "import-legs");
 
-let asserted = 0, failed = 0;
+let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
   else { failed++; process.stderr.write("  FAIL " + line + "\n"); }
 }
+function skip(line) { skipped++; process.stdout.write("  skip " + line + "\n"); }
+const SELF = fileURLToPath(import.meta.url);
+const ONLY = process.env.IMPORT_LEGS_ONLY || "";
 
 /** A pile, made by the committed generator so that nothing here invents test content. */
 function pile(name, seed, rows, faults) {
@@ -69,9 +78,53 @@ const CRLF = String.fromCharCode(13, 10);
    on none. */
 const CLASSES_AWAITING = Array.isArray(Engine.lint().lintCatalog(null).awaiting);
 
+/* Section 12, and the one part IMPORT_LEGS_ONLY runs alone, for the plants. */
+async function parserAndCeiling() {
+  const openAt = path.join(SCRATCH, "unclosed-quote.csv");
+  fs.writeFileSync(openAt, "id,category,title_en,body_en\nc-one,general,First,\"An unclosed body\n"
+    + "c-two,general,Second,The second body\n", "utf8");
+  let openRead = null, openRefused = null;
+  try { openRead = await importCsv({ file: openAt, id: "unclosed-quote" }); } catch (e) { openRefused = e; }
+  check(!!openRefused || openRead.catalog.cards.length === 2,
+    "12a a quoted body left open does not swallow the next row: refused, or both rows are cards ("
+    + (openRefused ? "refused: " + openRefused.message
+      : openRead.catalog.cards.length + " card(s), the first body " + JSON.stringify(openRead.catalog.cards[0].body.en)) + ")");
+
+  /* A categories table beside the file with a quote left open: refused, the line naming that table. */
+  const besideAt = path.join(SCRATCH, "open-beside");
+  fs.mkdirSync(besideAt, { recursive: true });
+  fs.writeFileSync(path.join(besideAt, "macros.csv"), "id,category,title_en,body_en\nc-one,general,First,The first body\n", "utf8");
+  fs.writeFileSync(path.join(besideAt, "categories.csv"), "key,label\ngeneral,\"General questions\nother,Other\n", "utf8");
+  let besideRefused = null;
+  try { await importCsv({ file: path.join(besideAt, "macros.csv"), id: "open-beside" }); } catch (e) { besideRefused = e; }
+  check(!!besideRefused && /^In categories\.csv, a quoted field opened on line 2 is not closed/.test(besideRefused.message)
+        && !!besideRefused.said && besideRefused.said.vars.FILE === "categories.csv",
+    "12c a categories table beside the file with a quote left open is refused, naming that table and the line ("
+    + (besideRefused ? besideRefused.message : "not refused") + ")");
+
+  const manyAt = path.join(SCRATCH, "many-rows.csv");
+  const MANY = 2829;
+  const manyLines = ["id,category,title_en,body_en"];
+  for (let i = 0; i < MANY; i++) manyLines.push("c-row-" + i + ",general,Question number " + i + ",Answer number " + i + " in full.");
+  fs.writeFileSync(manyAt, manyLines.join("\n") + "\n", "utf8");
+  let manyRead = null, manyRefused = null;
+  try { manyRead = await importCsv({ file: manyAt, id: "many-rows" }); } catch (e) { manyRefused = e; }
+  const manyWarned = !!manyRead && manyRead.report.findings.some(f => f.severity === "warning"
+    && /^2,829 rows is 4,000,206 pairs, over this check's limit of 4,000,000, so the check was skipped$/.test(f.what));
+  check(!manyRefused && manyRead.catalog.cards.length === MANY && manyWarned,
+    "12b " + MANY + " distinct rows import whole, the duplicate check skipped with a warning rather than the import thrown out ("
+    + (manyRefused ? "refused: " + manyRefused.message : manyRead.catalog.cards.length + " card(s), warned " + manyWarned) + ")");
+}
+
 async function main(argv) {
   clearScratch(SCRATCH);
   fs.mkdirSync(SCRATCH, { recursive: true });
+  if (ONLY) {
+    await parserAndCeiling();
+    process.stdout.write("import-legs: " + asserted + " assertion(s), " + failed + " failure(s), " + ONLY + " alone\n");
+    if (!argv.includes("--keep")) dropScratch(SCRATCH, "import");
+    process.exit(failed ? 1 : 0);
+  }
 
   /* ---- 1. A HEADER MAPPED ----------------------------------------------------------------- */
 
@@ -1033,8 +1086,22 @@ async function main(argv) {
     "11h two keyword columns are an ambiguity the override table has to settle, not two"
     + " languages' bags merged behind the author [" + JSON.stringify(kwAmbig.errors) + "]");
 
+  /* ---- 12. A FILE THE PARSER CANNOT CLOSE, AND A FILE PAST THE DUPLICATE CHECK'S CEILING --------- */
+
+  await parserAndCeiling();
+
+  copyPlants({
+    root: ROOT, self: SELF, label: "import-legs", onlyVar: "IMPORT_LEGS_ONLY", check, skip,
+    plants: [
+      { mark: "csv-open-quote", leg: "12a", rel: "src/csv.mjs", line: "  void 0;" },
+      { mark: "csv-open-quote-in", leg: "12c", rel: "src/csv.mjs", line: "  void 0;" },
+      { mark: "dup-ceiling-skip", leg: "12b", rel: "src/dedupe.mjs",
+        line: "  if ((n * (n - 1)) / 2 > PAIR_CEILING) throw new Error(\"planted: the ceiling refuses\");" },
+    ],
+  });
+
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "import");
-  process.stdout.write("import-legs: " + asserted + " assertion(s), " + failed + " failure(s)\n");
+  process.stdout.write("import-legs: " + asserted + " assertion(s), " + skipped + " skipped, " + failed + " failure(s)\n");
   process.exit(failed ? 1 : 0);
 }
 

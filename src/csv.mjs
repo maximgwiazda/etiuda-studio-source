@@ -115,10 +115,16 @@ function decode(buf) {
 /** Rows of fields, as they stand: no header handling, no trimming, nothing dropped. The
  *  separator is a comma unless the caller says otherwise; `delimiterOf` is how it knows. */
 function rows(text, delim) {
+  return scan(text, delim).out;
+}
+
+/* The rows, and the line a quoted field opened on where it is still open at the end of the file (0 where none is):
+   such a field has swallowed every row after it, which a table refuses rather than reads. */
+function scan(text, delim) {
   const sep = delim || ",";
   const s = text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
   const out = [];
-  let row = [], field = "", quoted = false, i = 0;
+  let row = [], field = "", quoted = false, i = 0, openAt = -1;
   while (i < s.length) {
     const c = s[i];
     if (quoted) {
@@ -128,14 +134,15 @@ function rows(text, delim) {
       }
       field += c; i++; continue;
     }
-    if (c === '"' && field === "") { quoted = true; i++; continue; }
+    if (c === '"' && field === "") { quoted = true; openAt = i; i++; continue; }
     if (c === sep) { row.push(field); field = ""; i++; continue; }
     if (c === "\r" && s[i + 1] === "\n") { row.push(field); out.push(row); row = []; field = ""; i += 2; continue; }
     if (c === "\n" || c === "\r") { row.push(field); out.push(row); row = []; field = ""; i++; continue; }
     field += c; i++;
   }
   if (field !== "" || row.length) { row.push(field); out.push(row); }
-  return out;
+  const open = quoted ? s.slice(0, openAt).split(/\r\n|\n|\r/).length : 0;
+  return { out, open };
 }
 
 /** The field count the rows agree on, or 0 if they do not. A majority of at least
@@ -172,11 +179,19 @@ function delimiterOf(text) {
   return best;
 }
 
+/* The main file's line, and a table beside it, named by `name`, the same line under its file name. */
+const OPEN_QUOTE = "A quoted field opened on line {LINE} is not closed by the end of the file, so every row after it would become"
+  + " part of one field. Close the quote in the file, then import again.";
+const OPEN_QUOTE_IN = "In {FILE}, a quoted field opened on line {LINE} is not closed by the end of the file, so every row after it"
+  + " would become part of one field. Close the quote in the file, then import again.";
+
 /** The table a spreadsheet meant: the first row names the columns, a row of nothing but
  *  whitespace is not a row, and a short row's missing cells are empty rather than undefined. */
-function table(text, delim) {
-  const all = rows(text, delim);
+function table(text, delim, name) {
+  const { out: all, open } = scan(text, delim);
   if (!all.length) throw refuse("the CSV has no rows at all");
+  if (open && name) throw refuse(OPEN_QUOTE_IN, { FILE: name, LINE: open }); /* plant:csv-open-quote-in */
+  if (open) throw refuse(OPEN_QUOTE, { LINE: open }); /* plant:csv-open-quote */
   const used = (r) => r && r.some(v => String(v).trim());
   let top = 0;
   while (top < all.length && !used(all[top])) top++;
