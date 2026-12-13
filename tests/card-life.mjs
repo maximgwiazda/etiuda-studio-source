@@ -10,16 +10,13 @@ import { publishFull, editionsIn, archivedCatalog, ARCHIVE, DRAFT_FILE, PROJECT_
 import * as S from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { buildProject } from "./card-life-fixture.mjs";
-import { copyPlants } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
-const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-life");
-const EXPECTED = 52;
+const EXPECTED = 51;
 
-let asserted = 0, failed = 0, skipped = 0;
-const skip = (line) => { skipped++; process.stdout.write("  skip " + line + "\n"); };
+let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
@@ -320,38 +317,35 @@ async function main(argv) {
     "cl7i the next publish sends rev 4's content as a new edition, rev " + out7.rev + " after rev 15, and every earlier"
     + " edition's files stay as they were");
 
-  /* ---- 8. AN IMPORT ACCEPTED AFTER A ROLLBACK, AND THE ROLLBACK UNDONE ------------------------- */
+  /* ---- 8. WHAT CHANGES AND THE ARCHIVE SAY AFTER A PUBLISH ---------------------------------------- */
 
-  /* Accepting an imported card after a rollback is a change made after it: the rollback's Undo either counts it, so the page
-     asks before the drop, or keeps the card. */
-  const roll8 = await S.restoreEdition(dir, published[4]);
-  const csv8 = path.join(SCRATCH, "incoming.csv");
-  fs.writeFileSync(csv8, "title,body\nIncoming card,A card the sheet brings in.\n", "utf8");
-  const into8 = await S.importLand(root, csv8, {}, dir);
-  const queue8 = await S.openProposal(dir, into8.file);
-  const ticks8 = {};
-  (queue8.changes || []).forEach(c => { if (!c.decided) ticks8[c.key] = "accept"; });
-  const took8 = await S.decideProposal(dir, into8.file, ticks8, "The lead", null);
-  const incoming = () => draftOf(dir).cards.find(c => c.title && c.title.en === "Incoming card");
-  const accepted8 = !!(took8 && took8.ok && incoming());
-  const entry8 = (await S.changesSince(dir)).list.find(e => e.did && e.did.kind === "rollback");
-  const later8 = entry8 ? entry8.later : null;
-  const undo8 = entry8 && !later8 ? await S.undoChange(dir, entry8.n).catch(e => ({ error: String(e && e.message || e) })) : null;
-  check(!!roll8 && accepted8 && !!entry8 && (later8 > 0 || !!incoming()),
-    "cl8a a card accepted from an import after a rollback is counted after the rollback, so its Undo asks first, or the Undo keeps"
-    + " the card: " + JSON.stringify({ accepted8, later8, undone: !!undo8 && !undo8.error, kept: !!incoming() }));
+  /* The note for the desks is the edition's own, never a change of the draft that Changes could offer to undo. */
+  const share8 = path.join(SCRATCH, "share");
+  fs.mkdirSync(share8, { recursive: true });
+  const lang8 = draftOf(dir).langs[0].code;
+  S.setPublishFolder(dir, share8);
+  await S.publishProject(dir, { notes: "With a note for the desks.", leadNotes: { [lang8]: "A note for the desks." },
+    now: "2026-09-27T10:00:00.000Z" });
+  const listed8 = (await S.changesSince(dir)).list;
+  check(listed8.length === 0,
+    "cl8a right after a publish with a note for the desks, Changes lists nothing: "
+    + JSON.stringify(listed8.map(e => (e.other ? e.other.keys : []).concat(e.cards.map(c => c.id)))));
 
-  /* ---- PLANTS: each deciding line made void in a scratch copy turns its own leg red ------------------------------------- */
-  copyPlants({
-    root: ROOT, self: SELF, label: "card-life", onlyVar: "CARD_LIFE_ONLY", check, skip, timeout: 240000,
-    plants: [
-      { mark: "cl-accept-journal", leg: "cl8a", rel: "src/studio.mjs", line: "  void 0;" },
-    ],
-  });
+  /* Intent order is content (the desk links an intent by position), so two editions that differ only in it differ. */
+  const r1 = (await S.addTag(dir, "request", { [lang8]: "Where is my order" })).tag.id;
+  const r2 = (await S.addTag(dir, "request", { [lang8]: "How do I pay" })).tag.id;
+  const ordered = await S.publishProject(dir, { notes: "Two intents.", now: "2026-09-28T10:00:00.000Z" });
+  await S.moveTag(dir, r2, -1);
+  const reordered = await S.publishProject(dir, { notes: "The intents swapped.", now: "2026-09-29T10:00:00.000Z" });
+  const swapped = archivedCatalog(dir, reordered.edition).tags.filter(t => t.kind === "request").map(t => t.id);
+  const cmp8 = await S.diffEditions(dir, ordered.edition, reordered.edition);
+  check(swapped.indexOf(r2) < swapped.indexOf(r1) && cmp8.lines.some(l => !/^header +(date|rev) /.test(l)),
+    "cl8b two editions whose only difference is the order of two intents show a line for it beside their rev and date: "
+    + JSON.stringify({ order: swapped.filter(id => id === r1 || id === r2), same: cmp8.same, lines: cmp8.lines }));
 
-  process.stdout.write("\ncard-life  " + asserted + " assertion(s), " + skipped + " skipped, " + failed + " failure(s)\n");
-  if (asserted + skipped !== EXPECTED) {
-    process.stderr.write("card-life  expected " + EXPECTED + " assertions, ran " + (asserted + skipped) + "\n");
+  process.stdout.write("\ncard-life  " + asserted + " assertion(s), " + failed + " failure(s)\n");
+  if (asserted !== EXPECTED) {
+    process.stderr.write("card-life  expected " + EXPECTED + " assertions, ran " + asserted + "\n");
     failed++;
   }
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "card-life");

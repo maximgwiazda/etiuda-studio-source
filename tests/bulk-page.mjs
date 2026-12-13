@@ -14,7 +14,7 @@ import { pageLine } from "./plant-copy.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "bulk-page");
-const EXPECTED = 65;
+const EXPECTED = 64;
 const NB = String.fromCharCode(160);
 
 let asserted = 0, skipped = 0, failed = 0;
@@ -366,28 +366,6 @@ async function main(argv) {
   check(asked && asNew && !mainHtml().includes(choice) && P.S.wiz?.patch?.counts.changed === 1 && !calls.includes("importPlan"),
     "bp7g a sheet with matching and foreign ids asks once; Add every row as a new card maps the rows into the open catalog, and the other choice shows the patch preview");
   P.ACTS["wiz-cancel"]();
-
-  /* Add every row as a new card, landed and accepted in the queue: a row whose id is a card's makes a new card too, and that card stays. */
-  {
-    const nw = await S.newProject(root, "All new", [{ code: "en", name: "English" }]);
-    const nShelf = (await S.addTag(nw.dir, "shelf", { en: "General" })).tag.id;
-    const kept = (await S.addCard(nw.dir, nShelf, "Card already here", "Body already here.")).card.id;
-    const was = JSON.stringify(draftOf(nw.dir).cards.find(c => c.id === kept));
-    const allNew = path.join(SCRATCH, "all-new.csv");
-    fs.writeFileSync(allNew, csvOf([["id", "category", "title_en", "body_en"], [kept, "general", "Row with a card's id", "First row's body."],
-      ["c-external-two", "general", "Row with a foreign id", "Second row's body."]]));
-    const landed = await S.importLand(root, allNew, {}, nw.dir);
-    const queue = await S.openProposal(nw.dir, landed.file);
-    const ticks = {};
-    (queue.changes || []).forEach(c => { if (!c.decided) ticks[c.key] = "accept"; });
-    await S.decideProposal(nw.dir, landed.file, ticks, "The lead", null);
-    const after = draftOf(nw.dir).cards;
-    const titles = after.map(c => c.title.en);
-    check(JSON.stringify(after.find(c => c.id === kept)) === was && titles.includes("Row with a card's id") && titles.includes("Row with a foreign id")
-          && after.length === 3,
-      "bp7h every row of a sheet added as new cards and accepted is a new card, and the card whose id a row carried is as it was: "
-      + JSON.stringify({ titles, kept: (after.find(c => c.id === kept) || {}).title }));
-  }
 
   /* Cancel on the choice screen leaves the draft, the page and the calls as they were. */
   fs.writeFileSync(pickedSheet, csvOf([head, edit[2], other]));

@@ -136,7 +136,7 @@ function sibling(dir, name, keyCol, valCol) {
   if (!all.length || !all.some(used))
     throw refuse("{FILE}, beside the imported file, is empty. Fill it in or move it to another folder, then import again. Without it, the imported file is read on its own.",
       { FILE: name });
-  const t = table(text, delim);
+  const t = table(text, delim, name);
   const out = new Map();
   t.rows.forEach(r => {
     const k = cellText(r[keyCol] || "");
@@ -759,6 +759,7 @@ async function importCsv(opts) {
     ref: c.id, shelf: c.shelf,
     title: (c.title || {})[primary] || "", body: (c.body || {})[primary] || "",
   })), F.slug);
+  if (dups.skipped) note("warning", dups.skipped);
   dups.exact.forEach(d => note("error", d.on === "body"
     ? noteOf("card {TWIN} has the same text as {OF}, ignoring letter case, accents and punctuation. Both are "
       + "imported as separate cards. If they are one answer, they can be merged", { TWIN: d.twin, OF: d.of })
@@ -917,8 +918,9 @@ async function importCsv(opts) {
     pin: Engine.pin().commit,
   };
   /* `rowNumbers` are the sheet's own row numbers, `ownIds` the ids it wrote and `ownShelves` the category
-     keys it wrote (blank where it wrote none), one per card in the draft's order. */
-  return { catalog, report, stem, rowNumbers: t.rows.map(r => r.__row),
+     keys it wrote (blank where it wrote none), one per card in the draft's order; `twiceHeaded` the headings
+     more than one column carries, of which only the last column was read. */
+  return { catalog, report, stem, rowNumbers: t.rows.map(r => r.__row), twiceHeaded: t.duplicateHeaders.slice(),
            ownIds: t.rows.map(r => String(idCol ? (r[idCol] || "") : "").trim()),
            ownShelves: t.rows.map(r => String(shelfCol ? (r[shelfCol] || "") : "").trim()) };
 }

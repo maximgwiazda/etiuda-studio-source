@@ -7228,8 +7228,6 @@ answer("studio:ai-job-send", async (e, dir, job, card, lang, text, shelf, stamp)
   if (AI_JOBS_HERE.indexOf(j) < 0) return { draft: null, failed: { why: "unset", said: null, sent: false } };
   const k = aiLineKey(home, j, c, l0, t0, s0);
   const shownStamp = typeof stamp === "string" && stamp ? stamp : (aiLineStamps.get(k) || "");
-  /* Made before the first wait, so a Cancel pressed while the line and the service are still read reaches this run. */
-  const run = j === "import" ? aiImportRun(home) : null; /* plant:ai-import-run */
   const got = await aiJobLine(home, j, c, l0, t0, s0);
   if (!got.line) {
     aiLineStamps.delete(k);
@@ -7242,7 +7240,7 @@ answer("studio:ai-job-send", async (e, dir, job, card, lang, text, shelf, stamp)
   const C = await customerAi();
   const made = await aiAskNow(j);
   if (!made.ask) return { draft: null, failed: { why: "unset", said: made.refusal.said, sent: false, host: got.line.host } };
-  if (j === "import") return aiImportSend(home, got, made.ask, C, run);
+  if (j === "import") return aiImportSend(home, got, made.ask, C);
   const q = aiJobAsk(j, got.parts);
   const a = await made.ask(q);
   if (!a.ok) return { draft: null, failed: aiFailed(C, a.said, got.line.host) };
@@ -7269,14 +7267,12 @@ function aiFailed(C, said, host) {
 const importTextLib = lazy("import-text.mjs");
 const AI_IMPORT_MAX = 200000;
 const AI_IMPORT_PIECE = 20000;
-/* ONE RECORD FOR THE LATEST IMPORT SEND OF EACH CATALOG: Cancel marks the one it finds, and a Send pressed later starts a record of
-   its own, so a Cancel neither reaches a run begun after it nor is undone by the run it was pressed for. */
-const aiImportRuns = new Map();
-function aiImportRun(home) { const run = { cancelled: false }; aiImportRuns.set(home, run); return run; }
-async function aiImportSend(home, got, ask, C, run) {
+let aiImportCancelled = false;
+async function aiImportSend(home, got, ask, C) {
   if (got.parts && got.parts.chars > AI_IMPORT_MAX) {
     return { draft: null, proposal: null, failed: { why: "ceiling", said: null, sent: false, chars: got.parts.chars, max: AI_IMPORT_MAX, host: got.line.host } };
   }
+  aiImportCancelled = false;
   const I = await importTextLib();
   const total = (got.parts && got.parts.parts) || I.importPieceCount(got.parts.text, AI_IMPORT_PIECE);
   let asked = 0;
@@ -7288,7 +7284,7 @@ async function aiImportSend(home, got, ask, C, run) {
       ask: counted,
       known: got.parts.known,
       chunkChars: AI_IMPORT_PIECE,
-      isCancelled: () => run.cancelled,
+      isCancelled: () => aiImportCancelled,
       onPiece: (p) => { aiImportProgress(p.n, total); },
     });
   }
@@ -7318,8 +7314,7 @@ answer("studio:ai-draft-accept", async (e, dir, id, langs, titles, bodies, shelf
 answer("studio:ai-draft-discard", async (e, dir, id) => guard(async () => thread.call("modelDraftDiscard", projectDir(dir), String(id || ""))));
 /* Cancel: stops the pieces of an import not yet sent (board 992). */
 answer("studio:ai-job-cancel", async (e, dir, job) => guard(async () => {
-  const run = job === "import" ? aiImportRuns.get(projectDir(dir)) : null;
-  if (run) run.cancelled = true;
+  if (job === "import") aiImportCancelled = true;
   return { ok: true };
 }));
 /* Tells the page of an import in parts: one send per piece, inside the AI section after its channels (board 992). */

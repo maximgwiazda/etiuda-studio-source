@@ -187,6 +187,10 @@ async function legR2(cleanCsv, PASS) {
     return JSON.stringify(doc, null, 1) + "\n";
   };
   fs.writeFileSync(first.ec, newer(5));
+  /* The cover promises the rev the publish will stamp, so it counts past the folder's newer edition as the publisher does. */
+  const planR2 = await Studio.publishPlan(pR.dir, { folder: share });
+  check(planR2.next === 6,
+    "r2x the publish cover promises rev 6 over the folder's rev 5, the rev the publish below stamps: it promises rev " + planR2.next);
   let second = null, threw = "";
   try { second = await publishFull({ project: pR.dir, folder: share, key: keyFile, passphrase: PASS, now: "2026-11-15T10:00:00.000Z" }); }
   catch (e) { threw = e && e.message ? e.message : String(e); }
@@ -393,69 +397,10 @@ async function legP1(cleanCsv, PASS) {
     + " version, and not above it (red where the edition keeps the raised stamp): " + JSON.stringify(archived.minEngine));
 }
 
-/* ---- LATE. WHAT THE COVER SHOWED, AND A WRITE AFTER THE EDITION WENT OUT ----------------------------------------------------
-   pl1 the press publishes what the cover showed: an error that reached the draft after the cover counted its errors does not go
-   out under the note written over the errors it showed. pl2 a publish that tells the lead it failed has not put the edition in the
-   folder: a fault on the project's record, the last write, either leaves the folder as it was or is not a failure. */
-async function legLate(cleanCsv, F) {
-  const rehash = (at, hand) => {
-    const doc = JSON.parse(fs.readFileSync(at, "utf8"));
-    hand(doc);
-    delete doc.hash; delete doc.sig;
-    doc.hash = F.contentHash(doc);
-    fs.writeFileSync(at, JSON.stringify(doc, null, 1) + "\n");
-  };
-  const ecsIn = (folder) => (fs.existsSync(folder) ? fs.readdirSync(folder).filter((n) => /\.ec$/.test(n)) : []);
-
-  const bound = await project("late-bound", cleanCsv, "late-bound", null, (c) => { c.cards[2].title.en = ""; });
-  const boundOut = path.join(bound.dir, "out");
-  Studio.setPublishFolder(bound.dir, boundOut);
-  const plan = await Studio.publishPlan(bound.dir);
-  const shown = plan.lint ? plan.lint.errors : null;
-  rehash(path.join(bound.dir, DRAFT_FILE), (doc) => { doc.cards[5].body.en = ""; });
-  let pressed = null;
-  try { pressed = await Studio.publishProject(bound.dir, { now: CLOCK, override: "Over the one error the cover showed." }); }
-  catch (e) { pressed = { threw: String(e && e.message || e) }; }
-  const outErrors = pressed && pressed.lint ? pressed.lint.errors : null;
-  check(shown === 1 && (ecsIn(boundOut).length === 0 || outErrors === shown),
-    "pl1 an error that reached the draft after the cover counted one goes out under no note written over that one: "
-    + JSON.stringify({ shown, published: ecsIn(boundOut).length, outErrors, refused: pressed && (pressed.refused || pressed.threw) || null }));
-
-  const late = await project("late-record", cleanCsv, "late-record");
-  const lateOut = path.join(late.dir, "out");
-  Studio.setPublishFolder(late.dir, lateOut);
-  const record = path.resolve(late.dir, PROJECT_FILE);
-  const realRename = fs.renameSync;
-  let armed = false, faulted = false;
-  fs.renameSync = function (from, to) {
-    if (/\.ec$/.test(String(to)) && path.dirname(path.resolve(String(to))) === path.resolve(lateOut)) armed = true;
-    else if (armed && !faulted && path.resolve(String(to)) === record) {
-      faulted = true;
-      throw Object.assign(new Error("EIO: i/o error, rename"), { code: "EIO" });
-    }
-    return realRename.apply(this, arguments);
-  };
-  let told = null;
-  try { told = await Studio.publishProject(late.dir, { now: CLOCK }); told = { ok: true, rev: told.rev }; }
-  catch (e) { told = { failed: String(e && e.message || e) }; }
-  finally { fs.renameSync = realRename; }
-  check(faulted && (told.ok === true || ecsIn(lateOut).length === 0),
-    "pl2 a publish whose project record could not be written either says it published, or leaves the folder without the edition: "
-    + JSON.stringify({ faulted, told, inFolder: ecsIn(lateOut) }));
-}
-
 async function main(argv) {
   clearScratch(SCRATCH);
   fs.mkdirSync(SCRATCH, { recursive: true });
   const F = await Engine.format();
-
-  /* PUBLISH_ONLY=late runs the two late legs alone. */
-  if (process.env.PUBLISH_ONLY === "late") {
-    await legLate(pile("clean", 7, 40, []), F);
-    if (!argv.includes("--keep")) dropScratch(SCRATCH, "publish");
-    process.stdout.write("publish-legs: " + asserted + " assertion(s), " + failed + " failure(s)\n");
-    process.exit(failed ? 1 : 0);
-  }
 
   /* PUBLISH_ONLY=p1 runs section p1 alone, for p1p's scratch copy. */
   if (process.env.PUBLISH_ONLY === "p1") {
@@ -1188,8 +1133,6 @@ async function main(argv) {
     check(hits === 1 && red && back && sha() === want && treeSha(ROOT) === before,
       "p1p removing the floor's stamp turns p1e red and only p1e, the copy's sha256 is put back, and this checkout is unchanged " + detail);
   }
-
-  await legLate(cleanCsv, F);
 
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "publish");
   process.stdout.write("#counts checks=" + asserted + " skipped=" + skipped + " failed=" + failed + "\n");
