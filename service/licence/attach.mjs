@@ -100,8 +100,7 @@ function attachStatements(o) {
   /* 5: THE TRIAL'S PEOPLE CARRIED OVER: everyone seated on a trial of the owner's (a seat not freed) is admitted on the paid licence by name, on
      the team they were on, and the first seated are carried there while it has seats; the rest stay admitted, seated by their next sign-in
      once a seat is free, and are kept as left for want of a seat (departures, 'no-seat'), so they and the owner are told. One who left the
-     trial before, their seat freed or gone elsewhere, is not on it and not carried. The trial's removals and its co-administrators, pending
-     addresses included, hold on the paid licence too; the owner is never their own co-administrator. */
+     trial before, their seat freed or gone elsewhere, is not on it and not carried. */
   const TRIALS = q => "(SELECT id FROM licences WHERE owner = " + OWNER(q) + " AND trial_ends IS NOT NULL AND id <> " + L(q) + ")";
   const SEATED = (q, s) => s + ".licence IN " + TRIALS(q) + " AND " + s + ".person IS NOT " + OWNER(q) + " AND " + s + ".proved_at > 0"; /* plant:carry-seated */
   const ROOM = q => "((SELECT seats FROM licences WHERE id = " + L(q) + ") - (SELECT COUNT(*) FROM seats o WHERE o.licence = " + L(q) + " AND o.proved_at > 0))";
@@ -117,10 +116,6 @@ function attachStatements(o) {
     statement(q => "UPDATE seats SET licence = " + L(q) + " WHERE " + SEATED(q, "seats") + " AND NOT EXISTS (SELECT 1 FROM departures d WHERE d.licence = seats.licence "
       + "AND d.person = seats.person AND d.why = 'no-seat' AND d.to_licence = " + L(q) + " AND d.at = " + q(o.now) + ") AND " + G(q)), /* plant:carry-seats */
     statement(q => "UPDATE bindings SET licence = " + L(q) + " WHERE licence IN " + TRIALS(q) + " AND person IN (SELECT person FROM seats WHERE licence = " + L(q) + ") AND " + G(q)),
-    statement(q => "INSERT INTO licence_exclusions (licence, person, address, by, at) SELECT " + L(q) + ", person, address, by, at FROM licence_exclusions WHERE licence IN "
-      + TRIALS(q) + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-exclusions */
-    statement(q => "INSERT INTO co_admins (licence, person, address, added_by, added_at, became_at) SELECT " + L(q) + ", person, address, added_by, added_at, became_at "
-      + "FROM co_admins WHERE licence IN " + TRIALS(q) + " AND person IS NOT " + OWNER(q) + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-coadmins */
   );
   return { statements: out.concat(released(), revenue(), orderLicence()), expr };
 }

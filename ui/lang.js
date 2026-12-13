@@ -3431,8 +3431,6 @@
     "This Studio may not free this seat, so nothing was changed. The licence's owner can free it.": "To Studio nie może zwolnić tego miejsca, więc nic nie zmieniono. Może je zwolnić osoba, do której należy licencja.",
     /* A co-lead's desk seat, the owner's alone to free (decision 29 (b)): the copywriter's words. */
     "This team member holds a team leader seat, which only the licence owner can free.": "Ta osoba ma miejsce lidera zespołu, które może zwolnić tylko właściciel licencji.",
-    "{NAME} is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.":
-      "{NAME} współadministruje tą licencją, więc nic nie zmieniono. Może to zrobić tylko właściciel licencji albo inny administrator.",
     "This Studio no longer holds a team leader seat. Sign in again under Account to take one, if the licence still has one for this account.": "To Studio nie ma już miejsca lidera zespołu. Aby je odzyskać, należy zalogować się ponownie w części Konto, jeśli licencja nadal przewiduje je dla tego konta.",
     /* Sign-in as the person's own (board 980): Studio's door, Settings' Account, the paid acts and the Team screen's list, the
        copywriter's final words. Her rule for Studio is applied where her line names Etiuda doing
@@ -3562,13 +3560,6 @@
     "To ask for access: {CONTACT}.": "W sprawie dostępu: {CONTACT}.",
     "This account has no Etiuda role in its organisation, so it holds no seat.": "To konto nie ma w swojej organizacji żadnej roli w Etiudzie, więc nie zajmuje miejsca w licencji.",
     "Its IT department assigns the roles.": "Role przydziela dział IT organizacji.",
-    "An administrator has removed you from this licence.": "To konto zostało usunięte z licencji przez administratora.",
-    "To work on it again, ask them to add you back.": "Aby znów na niej pracować, należy poprosić go o ponowne dodanie.",
-    "An administrator has removed you from this licence. To work on it again, ask them to add you back.":
-      "To konto zostało usunięte z licencji przez administratora. Aby znów na niej pracować, należy poprosić go o ponowne dodanie.",
-    "An administrator has removed this person from the licence, so only an administrator can add them back.":
-      "Ta osoba została usunięta z licencji przez administratora, więc ponownie dodać ją może tylko administrator.",
-    "{TEAM} will have no team leader until one is named.": "{TEAM} nie będzie mieć lidera zespołu, dopóki ktoś nie zostanie wyznaczony.",
     "This account has the Agent role in its organisation, and Studio is for team leaders.": "To konto ma w swojej organizacji rolę Agent, a Studio jest przeznaczone dla liderów zespołów.",
     "The organisation's IT department assigns the Team leader role to its Microsoft accounts.": "Rolę Lider zespołu przydziela dział IT organizacji na jej kontach Microsoft.",
     /* The shell's sentences of the same (shell/main.js LICENCE_SAID). */
@@ -3620,6 +3611,8 @@
     "No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.": "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane: każde odnowienie wymaga ponownego logowania.",
     "Sign in": "Zaloguj się",
     "Account": "Konto",
+    /* The account button's dot where a renewal asks for the sign-in: the designer's words. */
+    "Sign in again": "Zaloguj się ponownie",
     "Who is signed in to this Studio, and the seat it holds.": "Kto jest zalogowany w tym Studiu i jakie miejsce zajmuje.",
     "Signed in with {PROVIDER}": "Zalogowano kontem {PROVIDER}",
     "service not reached just now": "usługa chwilowo nieosiągalna",
@@ -3966,8 +3959,6 @@
     "Repertoire ({KEY})": "Repertuar ({KEY})",
     /* THE ADMINISTRATION TAB: the licence's owner sees the organisation as a tree and gives a team a new team leader. */
     "Administration": "Administracja",
-    "Open Administration": "Otwórz Administrację",
-    "Etiuda Studio administration": "Administracja Etiudy Studio",
     "Administrators": "Administratorzy",
     "Organisation": "Organizacja",
     "Owner": "Właściciel",
@@ -3979,58 +3970,6 @@
     "No team leader": "Bez lidera zespołu",
     "{TEAM} has no team leader": "Zespół bez lidera: {TEAM}",
     "Leads no team": "Nie prowadzi zespołu",
-    /* Several licences, a transfer and an address that wait, and what lapsed: the designer's templates. */
-    "Co-administrator": "Współadministrator",
-    "Directory administrator": "Administrator z systemu kont firmy",
-    "Organisation not named": "Organizacja bez nazwy",
-    "Uses no seat": "Nie zajmuje miejsca",
-    "Becomes the owner on opening Studio before {DATE}": "Przejmie własność po otwarciu Studia przed {DATE}",
-    "Cancel transfer": "Anuluj przeniesienie",
-    "Becomes a co-administrator on signing in before {DATE}": "Dołączy do administratorów po zalogowaniu przed {DATE}",
-    "The transfer to {PERSON} lapsed: they did not open Studio within 30 days.": "Przeniesienie własności wygasło: {PERSON}. Przez 30 dni ta osoba nie otworzyła Studia.",
-    "{ADDRESS} was not added: nobody signed in with it within 30 days.": "Nie dodano {ADDRESS}: nikt nie zalogował się tym adresem w ciągu 30 dni.",
-    "Address added on another computer": "Adres dodany na innym komputerze",
-    "A co-administrator address added on {DATE} lapsed: nobody signed in with it within 30 days.": "Adres współadministratora dodany {DATE} wygasł: nikt nie zalogował się nim w ciągu 30 dni.",
-    /* The acts on one person: the designer's templates; the matches' empty line is the lead engineer's, for the copywriter. */
-    "Find a person": "Znajdź osobę",
-    "No one on this licence matches the search.": "Wyszukiwanie nie pasuje do nikogo z tej licencji.",
-    "{TEAM} · team member": "{TEAM} · członek zespołu",
-    "{TEAM} · team leader": "{TEAM} · lider zespołu",
-    "Remove from licence": "Usuń z licencji",
-    "Remove {PERSON} from the licence": "Usunięcie z licencji: {PERSON}",
-    "Their seat is freed at once, and no sign-in, code or invitation lets them in. Their computers that are online stop within an hour, and any other when it next connects. Their work stays on each of their computers, and the team's catalogs are unchanged. Only the owner or an administrator can add them back to this licence, by name or address.":
-      "Miejsce tej osoby zostaje od razu zwolnione i żadne logowanie, kod ani zaproszenie nie przywróci jej dostępu. Jej komputery, które są online, przestają działać w ciągu godziny, a pozostałe przy najbliższym połączeniu. Jej praca zostaje na jej komputerach, a katalogi zespołu się nie zmieniają. Ponownie dodać ją do tej licencji może tylko właściciel lub administrator.",
-    /* Sign out everywhere on one person, from their row or a member's chip: the designer's button, the bubble's title and the live-timing
-       words of an ordinary licence; the title in Polish takes the Remove title's form, since a name is not declined. */
-    "Sign out everywhere": "Wyloguj wszędzie",
-    "Sign out {PERSON} everywhere": "Wylogowanie wszędzie: {PERSON}",
-    /* On a licence of the directory's seats: the designer's words for its body, the line before a browser sign-in and the refusals; the
-       work account of another company's directory a placeholder for the designer. */
-    "Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.":
-      "Komputery tej osoby, które są online, poproszą o ponowne zalogowanie w ciągu godziny, a pozostałe przy najbliższym połączeniu. Zalogowanie przywraca dostęp, dopóki daje go system kont firmy, więc to tam należy go odebrać. Miejsce i praca tej osoby pozostają.",
-    "Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.":
-      "Potwierdź otworzy najpierw logowanie kontem służbowym, ponieważ system kont firmy musi potwierdzić uprawnienia administratora Etiudy.",
-    "This work account does not hold Etiuda's administrator role in your company directory, so no one was signed out. Whoever manages the directory can give the role.":
-      "To konto służbowe nie ma roli administratora Etiudy w systemie kont firmy, więc nikogo nie wylogowano. Rolę może nadać osoba zarządzająca systemem kont.",
-    "The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.":
-      "Logowanie kontem służbowym wygasło i nie udało się go odnowić, więc nikogo nie wylogowano. Należy zalogować się ponownie i powtórzyć tę czynność.",
-    "Your company directory could not be reached, so no one was signed out. Try again in a few minutes.":
-      "Nie udało się połączyć z systemem kont firmy, więc nikogo nie wylogowano. Można spróbować ponownie za kilka minut.",
-    "This work account belongs to another company directory than this licence's, so no one was signed out. Sign in with a work account of this licence's company.":
-      "To konto służbowe należy do systemu kont innej firmy niż ta, do której należy licencja, więc nikogo nie wylogowano. Należy zalogować się kontem służbowym tej firmy.",
-    "Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back. To keep them out, use Remove from licence.":
-      "Komputery tej osoby, które są online, poproszą o ponowne zalogowanie w ciągu godziny, a pozostałe przy najbliższym połączeniu. Zalogowanie przywraca dostęp, więc aby go zablokować, należy usunąć tę osobę z licencji.",
-    "Add a co-administrator": "Dodaj współadministratora",
-    "takes effect at once · uses no seat": "od razu · nie zajmuje miejsca",
-    "{PERSON} can then change team leaders, and add or remove co-administrators.": "{PERSON} może wtedy zmieniać liderów zespołów, dodawać i usuwać współadministratorów.",
-    "co-administrator since {DATE}": "współadministrator od {DATE}",
-    "{PERSON} loses access to this tab at once. Their teams and work are unchanged.": "{PERSON} od razu traci dostęp do tej karty. Zespoły i praca pozostają bez zmian.",
-    "Remove co-administrator": "Usuń współadministratora",
-    "Transfer ownership of {ORG}": "Przeniesienie własności licencji: {ORG}",
-    "Co-administrator · teams led: {N}": "Współadministrator · lider zespołów: {N}",
-    "Co-administrator · uses no seat": "Współadministrator · nie zajmuje miejsca",
-    "{PERSON} becomes the owner when they next open Studio. Until then you remain the owner and can cancel; afterwards, a co-administrator.":
-      "{PERSON} przejmuje własność przy następnym uruchomieniu Studia. Do tego czasu właściciel się nie zmienia i może przeniesienie anulować, a potem zostaje współadministratorem.",
     "Leads {TEAM}": "Prowadzi zespół: {TEAM}",
     "Teams led: {N}": "Prowadzone zespoły: {N}",
     "Team leaders who lead no team": "Liderzy, którzy nie prowadzą zespołu",
