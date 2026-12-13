@@ -65,6 +65,9 @@ async function main(argv) {
   }
   await S.saveCard(dir, id.a, { next: [id.c] });
   await S.saveCard(dir, id.b, { next: [id.a, id.c, id.r] });
+  const edDir = path.join(dir, "archive", "2026-10-01-a");
+  fs.mkdirSync(edDir, { recursive: true });
+  fs.writeFileSync(path.join(edDir, "catalog.ec"), JSON.stringify({ rev: 1, cards: [{ id: id.r }] }), "utf8");
   await S.retireCard(dir, id.r);
   /* D repeats Q's title in Q's category, which the pinned linter reports, so the counts the controls hold are not zeros;
      it is deleted before the publish, which a lint error would otherwise stop without a note. */

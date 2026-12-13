@@ -272,7 +272,7 @@ function collectDeskFlags(dir, opts) {
     const validated = best.doc.flags !== undefined ? validateDeskFlags(best.doc.flags, best.desk.id, cardIds) : { ok: true, flags: [] };
     const waiting = unsettledDeskFlags(validated.flags, settled);
     if (waiting.length) {
-      entries.push({ deskId: best.desk.id, deskLabel: deskLabel(best.desk), deskName: best.desk.name || "", flags: waiting });
+      entries.push({ deskId: best.desk.id, deskLabel: deskLabel(best.desk) || best.desk.id, deskName: best.desk.name || "", flags: waiting });
     }
   }
   return { home, project, draft, cardsById, store, entries };

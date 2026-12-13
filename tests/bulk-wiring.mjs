@@ -39,7 +39,7 @@ const WIRES = [
 ];
 
 const ACTS_NEW = ["tick", "tick-all", "bulk-untick", "bulk-retire", "bulk-delete", "export-cards", "find-open", "find-close", "find-whole",
-  "find-case", "find-tick", "find-tick-all", "find-do", "sheet-pick", "sheet-cancel", "sheet-land"];
+  "find-case", "find-tick", "find-tick-all", "find-do", "wiz-sheet-route", "wiz-cancel", "wiz-patch-land"];
 
 const wireFaults = [];
 for (const [verb, channel, api] of WIRES) {
