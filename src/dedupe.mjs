@@ -45,7 +45,7 @@
 /* THE NOTE A PERSON MEETS AT A SCREEN IS BUILT BY noteOf(), which keeps the English and carries
    the frame and its variables beside it so the page can say the same thing in Polish (board 523,
    src/refusal.mjs). */
-import { noteOf, counted, grouped } from "./refusal.mjs";
+import { noteOf, grouped } from "./refusal.mjs";
 
 const TITLE_NEAR = 0.85;
 const BODY_NEAR = 0.85;
@@ -183,8 +183,8 @@ function findDuplicates(items, slug) {
 function overCeiling(n) {
   return { exact: [], near: [], thresholds: { title: TITLE_NEAR, body: BODY_NEAR },
     skipped: noteOf("{ROWS} is {PAIRS}, over this check's limit of {N}, so the check was skipped", {
-      ROWS: grouped(counted(n, "{N} row", "{N} rows")),
-      PAIRS: grouped(counted(Math.round((n * (n - 1)) / 2), "{N} pair", "{N} pairs")),
+      ROWS: grouped(n, "{N} row", "{N} rows"),
+      PAIRS: grouped(Math.round((n * (n - 1)) / 2), "{N} pair", "{N} pairs"),
       N: grouped(PAIR_CEILING) }) };
 }
 

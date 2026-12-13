@@ -793,10 +793,7 @@ async function main(argv) {
     "d.handoverEnded", "r.catchUpSaid", "r.catchUpSaid",
     /* The shortcut registry's rows in Settings: each label and hint is written in ui/keys.js, and 5b holds every one of
        them to the table. */
-    "d.label", "d.hint",
-    /* A count the node half marks grouped takes its noun through the same C() as a plain count, in a branch of its own
-       (ui/app.js saidText), so the refusal's two forms are named twice; section 7 holds them as before. */
-    "v.one", "v.many"];
+    "d.label", "d.hint"];
   /* THE PROJECT'S SETTINGS SCREEN ADDED NONE OF ITS OWN and that was a deliberate rewrite
      (board 579): its four helpers - the row's arrows, the counts, the kv labels and the little
      buttons - first took the English word and called T() inside, which put six more names on

@@ -3533,6 +3533,8 @@
       "Żadna licencja Etiudy nie ma miejsca dla tego konta. Miejsce daje okres próbny, zakup albo przypisanie tego konta jako lidera zespołu przez właściciela licencji. Można też użyć innego konta.",
     "This licence has no free team leader seat. The licence's owner can free one in Studio, from the Menu, under Settings, then Account.":
       "Ta licencja nie ma wolnego miejsca lidera zespołu. Osoba, do której należy licencja, może zwolnić jedno w Studiu, z menu, w Ustawieniach, w części Konto.",
+    "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account. The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.":
+      "Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca. Dodać miejsca albo przyjąć to konto ponownie może osoba, do której należy licencja, albo administrator. Praca zostaje na tym komputerze.",
     "This computer's team licence belongs to another account. Sign in with that account instead. To use this one here, first sign out, from the Menu, under Settings, then Account.":
       "Licencja zespołu na tym komputerze należy do innego konta. Należy zalogować się tamtym kontem. Aby używać tu tego konta, najpierw należy się wylogować, z menu, w Ustawieniach, w części Konto.",
     "Not signed in": "Bez logowania",
@@ -3670,6 +3672,11 @@
     "This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts.": "To konto działa teraz na własnej licencji i opuściło zespół {TEAM}. Zakończenie subskrypcji tej licencji przywraca je do zespołu {TEAM}, dopóki trwa okres próbny zespołu.",
     "This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.": "To konto działa teraz na własnej licencji i opuściło zespół, w którym było. Zakończenie subskrypcji tej licencji przywraca je do tego zespołu, dopóki trwa jego okres próbny.",
     "{PERSON} is no longer on {TEAM}: they bought their own licence.": "{PERSON} nie należy już do zespołu {TEAM}: to konto ma teraz własną licencję.",
+    /* A trial's people the licence bought after it had no seat for (the service's "no-seat" and "trial-full"): the designer's words. */
+    "The licence you bought has fewer seats than the trial had people. Left without a seat: {NAMES}. Adding seats or admitting them again brings them back.": "Kupiona licencja ma mniej miejsc, niż było osób w okresie próbnym. Bez miejsca: {NAMES}. Powrót jest możliwy po dokupieniu miejsc albo po ponownym przyjęciu.",
+    "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account.": "Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca.",
+    "The licence's owner or an administrator can add seats or admit you again.": "Dodać miejsca albo przyjąć to konto ponownie może osoba, do której należy licencja, albo administrator.",
+    "Your work stays on this computer.": "Praca zostaje na tym komputerze.",
     /* Account's Seat row for Studio trials (states 4, 5, 6 and 6a). */
     "Trial, day {N} of 14": "Okres próbny, dzień {N} z 14",
     "Trial until {DATE}": "Okres próbny do {DATE}",

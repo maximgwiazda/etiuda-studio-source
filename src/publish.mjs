@@ -67,10 +67,7 @@ import { CHANGES_FILE, datesFor, datesIntoDraft } from "./dated.mjs";
 import { readJson, jsonText as json } from "./plain-json.mjs";
 import { answeredForCatalog, commitPublishedFlags } from "./flags.mjs";
 import { writeWhole, renamePatiently } from "./whole-write.cjs";
-import { createRequire } from "node:module";
-/* Required, not imported, as src/studio.mjs takes it: a CommonJS file the shell does not load at start, reached only by
-   an ES import, is linked and run apart, so a require cache cleared between the two leaves newer Node asserting. */
-const { redoOnStale } = createRequire(import.meta.url)("./stale-redo.cjs");
+import { redoOnStale } from "./stale-redo.cjs";
 import { licenceState, readLicenceFile, defaultLicenceFile, packagedAt, TRIAL_PAUSED, clockFor } from "./licence.mjs";
 import { checkOwnSeat } from "./desk-seat.mjs";
 /* An installed Studio takes its licence file from the caller or its own folder, never the environment. */
