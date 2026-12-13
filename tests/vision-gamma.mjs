@@ -100,7 +100,7 @@ async function main(argv) {
         && !/<section class="shelf folded"[^>]*aria-label="Returns"/.test(found) && count(found, '<mark class="hit">') >= 3
         && /<p class="tile-b">A <mark class="hit">refund<\/mark> goes back the way you paid\.<\/p>/.test(found),
     "g1g a search keeps the tiles it finds, marks its word, and a word found far into a card shows its own sentence");
-  check(/^Found:\s2\scards, in\s2\scategories\.$/.test(home.node("#said").textContent),
+  check(/^Found:\s2\sreplies, in\s2\scategories\.$/.test(home.node("#said").textContent),
     "g1h and says what is left for the ear: " + home.node("#said").textContent);
   P.S.q = "";
 
@@ -126,7 +126,7 @@ async function main(argv) {
   const Q = loadPage({ api, uiLang: "pl" }).page;
   Object.assign(Q.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "pl", cardsAs: "shelves" });
   await Q.shvMoveTo(card.c, shelf.del);
-  check(/^Przeniesiono kartę „Return, one piece” do kategorii „Delivery”\.$/.test(Q.S.undo && Q.S.undo.said),
+  check(/^Przeniesiono odpowiedź „Return, one piece” do kategorii „Delivery”\.$/.test(Q.S.undo && Q.S.undo.said),
     "g1l in Polish the line is the copywriter's: " + (Q.S.undo && Q.S.undo.said));
   await Q.ACTS["card-undo"]();
 
@@ -152,7 +152,7 @@ async function main(argv) {
         && /<textarea class="ta tall" data-f="body" data-l="en" aria-description="Checks: “We will send you a replacement today” reads like a commitment\.">/.test(ed),
     "g2a the open card's English box carries the phrase under a wave in its mirror, and says it to the ear");
   const bubE = (/<div class="bub mg-bub"[\s\S]*?<\/div><\/div>/.exec(ed) || [""])[0];
-  check(text(bubE).startsWith("Reads like " + P.ruleSaid(sugE.kind) + ". If the card commits the firm, mark it, and desks show it with a stamp.")
+  check(text(bubE).startsWith("Reads like " + P.ruleSaid(sugE.kind) + ". If the reply commits the firm, mark it, and desks show it with a stamp.")
         && /data-act="mg-mark"/.test(bubE) && /data-act="mg-not"/.test(bubE) && /1\sof\s2 · <kbd>F8<\/kbd>: next/.test(bubE)
         && !/id="cardLikely"/.test(ed),
     "g2b the bubble under the box names the kind, offers both answers and the walk (1 of 2), and the commitment box no longer says it: " + text(bubE));
@@ -193,7 +193,7 @@ async function main(argv) {
   Object.assign(QP.S, { open: await wire(S.openProject(dir2)), screen: "project", section: "cards", lang: "pl", sel: card.f });
   QP.paint();
   const qb = QP.mgSlot(QP.S.open.draft.cards.find(c => c.id === card.f), "pl");
-  check(text(qb).startsWith("Brzmi jak " + QP.ruleSaid(QP.S.open.likely[card.f].kind) + ". Jeśli karta zobowiązuje firmę")
+  check(text(qb).startsWith("Brzmi jak " + QP.ruleSaid(QP.S.open.likely[card.f].kind) + ". Jeśli odpowiedź zobowiązuje firmę")
         && /1\sz\s1 · <kbd>F8<\/kbd>: następna/.test(qb),
     "g2g in Polish the bubble is the copywriter's: " + text(qb).slice(0, 90));
 
@@ -220,7 +220,7 @@ async function main(argv) {
         && /<p class="lede" id="bkLede">5\sfindings in\s3\skinds\. Open a kind, untick what is not a commitment, and mark the rest in one press\.<\/p>/.test(l0)
         && /<b>A thing promised by a date<\/b><small>“The refund leaves us within three days”, and\s2\smore<\/small>/.test(l0)
         && /<span class="bk-c">3<\/span> of\s3/.test(l0) && count(l0, "reads like a commitment") === 0
-        && /<table><tr><th><\/th><th>Finding/.test(l0) && /Awaiting its PL text on\s5\scards\./.test(l0),
+        && /<table><tr><th><\/th><th>Finding/.test(l0) && /Awaiting its PL text on\s5\sreplies\./.test(l0),
     "g3a the Lint page opens on its likely commitments by kind, the largest first, each named and counted, and the other findings keep their table: "
     + JSON.stringify(kindsOf(l0)));
   /* MOVED: old, One list was the table with the five commitment rows behind a promise line, and a switch led to it; new, the kinds are
@@ -289,7 +289,7 @@ async function main(argv) {
   P.ACTS.tick(el({ "data-id": card.a }));
   const bar4 = () => home.node("#bulk").innerHTML;
   const chips4 = () => [...bar4().matchAll(/<span class="tray-chip" data-id="([^"]+)"><svg class="cat-dot" data-ec="(\d)"/g)].map(m => [m[1], +m[2]]);
-  check(/^<div class="tr-top"><b title="Shift\+click ticks a range"><span class="tr-n">2<\/span>\scards ticked<\/b>/.test(bar4())
+  check(/^<div class="tr-top"><b title="Shift\+click ticks a range"><span class="tr-n">2<\/span>\sreplies ticked<\/b>/.test(bar4())
         && JSON.stringify(chips4()) === JSON.stringify([[card.d, looks[shelf.ret].hue], [card.a, looks[shelf.del].hue]])
         && /aria-label="Untick “Courier, what it costs”"/.test(bar4()) && /data-act="tray-replace"/.test(bar4())
         && /Kept through searches/.test(bar4()) && /data-act="bulk-untick">Untick all</.test(bar4()),
@@ -314,9 +314,9 @@ async function main(argv) {
   P.S.q = "refund"; P.paintChrome(); P.paintMain();
   for (let i = 0; i < 1250 && !(P.S.find && P.S.find.rows); i++) await new Promise(r => setTimeout(r, 20));
   const strip4 = mainHtml();
-  check(P.S.find && P.S.find.scope && P.S.find.scope.size === 2 && /placeholder="Find in the ticked cards"/.test(home.node("#chrome").innerHTML)
-        && /<span class="chip tr-scope">Ticked:\s2\scards<\/span>/.test(strip4)
-        && /^2\splaces in\s1\sof the\s2\sticked cards$/.test(P.findSaid(P.findCounts()))
+  check(P.S.find && P.S.find.scope && P.S.find.scope.size === 2 && /placeholder="Find in the ticked replies"/.test(home.node("#chrome").innerHTML)
+        && /<span class="chip tr-scope">Ticked:\s2\sreplies<\/span>/.test(strip4)
+        && /^2\splaces in\s1\sof the\s2\sticked replies$/.test(P.findSaid(P.findCounts()))
         && count(P.findTable(), 'data-act="find-tick" data-key=') === 1,
     "g4f Replace in these is find and replace bounded to the tray: its scope said, its count, one row though the word stands in an unticked card too: "
     + P.findSaid(P.findCounts()) + "; rows " + (P.S.find && P.S.find.rows ? P.S.find.rows.length : "none")
@@ -369,7 +369,7 @@ async function main(argv) {
   V.paint();
   const lines = () => [...chg().matchAll(/<span class="chg-l"><b>([^<]*)<\/b>(?:<small>([^<]*)<\/small>)?/g)].map(m => m[1] + (m[2] ? " | " + m[2] : ""));
   check(/<h1 id="chgH">4\schanges since rev\s1 \(\S+\)<\/h1>/.test(chg()) && /together they make rev\s2\./.test(chg())
-        && JSON.stringify(lines()) === JSON.stringify(["Moved to “Returns”:\u00a01\u00a0card.", "Replaced “parcel” with “package” | 4\u00a0places in\u00a02\u00a0cards",
+        && JSON.stringify(lines()) === JSON.stringify(["Moved to “Returns”:\u00a01\u00a0reply.", "Replaced “parcel” with “package” | 4\u00a0places in\u00a02\u00a0replies",
           "Edited the English of “Parcel today” | 3\u00a0words", "Edited the English of “Opening hours” | 3\u00a0words"])
         && V.S.open.changes === 4 && /data-act="publish">[\s\S]*?Publish rev\s2</.test(chg()),
     "g5b four changes newest first, two saves of one card's text as one, each with its size, and Publish rev 2: " + JSON.stringify(lines()));
@@ -421,7 +421,7 @@ async function main(argv) {
   const HP = loadPage({ api, uiLang: "pl" });
   Object.assign(HP.page.S, { open: await wire(S.openProject(dir5)), screen: "project", section: "changes", lang: "pl" });
   await HP.page.chgLoad(); HP.page.paint();
-  check(/<h1 id="chgH">1\szmiana od wersji\s2 \(\S+\)<\/h1>/.test(HP.node("#main").innerHTML) && /Zmieniono tekst EN karty „package today”/.test(HP.node("#main").innerHTML),
+  check(/<h1 id="chgH">1\szmiana od wersji\s2 \(\S+\)<\/h1>/.test(HP.node("#main").innerHTML) && /Zmieniono treść EN odpowiedzi „package today”/.test(HP.node("#main").innerHTML),
     "g5k in Polish the page is the copywriter's: " + text(HP.node("#main").innerHTML).slice(0, 120));
 
   /* a journal that cannot be written: its file's place taken by a folder */
@@ -523,9 +523,9 @@ async function main(argv) {
     was: { id: card.b, shelf: shelf.del, title: { en: "Parcel on its way" }, k: "post", next: [], requests: [], bodyShape: "plain" },
     now: { id: card.b, shelf: shelf.del, title: { en: "Parcel on its way" }, k: "post, courier", next: [{ to: card.a }], requests: ["t-ask-price"], bodyShape: "alts" } }] });
   const fieldSaid = text(fieldHtml);
-  check(/Keywords/.test(fieldSaid) && /<ins>[^<]*courier[^<]*<\/ins>/.test(fieldHtml) && /Next cards/.test(fieldSaid) && /<ins>Courier, what it costs<\/ins>/.test(fieldHtml)
+  check(/Keywords/.test(fieldSaid) && /<ins>[^<]*courier[^<]*<\/ins>/.test(fieldHtml) && /Next replies/.test(fieldSaid) && /<ins>Courier, what it costs<\/ins>/.test(fieldHtml)
         && /Advanced/.test(fieldSaid) && /<ins>alternatives<\/ins>/.test(fieldHtml)
-        && /Intents/.test(fieldSaid) && /<ins>t-ask-price<\/ins>/.test(fieldHtml),
+        && /Scenarios/.test(fieldSaid) && /<ins>t-ask-price<\/ins>/.test(fieldHtml),
     "g6b a card whose keywords, next cards and body shape changed shows each before and after: " + JSON.stringify(fieldSaid));
   const otherHtml = DP.__get("chgDetailHtml")({ n: -1, elsewhere: true, cards: [], other: { keys: ["langs"],
     was: { langs: [{ code: "en" }] }, now: { langs: [{ code: "en" }, { code: "pl" }] } } });
@@ -542,10 +542,10 @@ async function main(argv) {
   const many = (n) => Array.from({ length: n }, (_, i) => ({ id: "c-m" + i, at: i, was: { id: "c-m" + i, title: { en: "Was " + i } }, now: { id: "c-m" + i, title: { en: "Now " + i } } }));
   const PD = loadPage({ api, uiLang: "pl" }).page;
   Object.assign(PD.S, { open: await wire(S.openProject(dir)), screen: "project", section: "changes" });
-  const moreOf = (page, n) => text(page.__get("chgDetailHtml")({ n: 1, cards: many(n) })).match(/(?:Other changed cards|Pozostałe zmienione karty): \d+$/);
+  const moreOf = (page, n) => text(page.__get("chgDetailHtml")({ n: 1, cards: many(n) })).match(/(?:Other changed replies|Pozostałe zmienione odpowiedzi): \d+$/);
   const m41 = moreOf(DP, 41), m45 = moreOf(DP, 45), m40 = moreOf(DP, 40), p42 = moreOf(PD, 42), p45 = moreOf(PD, 45), p41 = moreOf(PD, 41);
-  check(m41 && m41[0] === "Other changed cards: 1" && m45 && m45[0] === "Other changed cards: 5" && !m40
-        && p41 && p41[0] === "Pozostałe zmienione karty: 1" && p42 && p42[0] === "Pozostałe zmienione karty: 2" && p45 && p45[0] === "Pozostałe zmienione karty: 5",
+  check(m41 && m41[0] === "Other changed replies: 1" && m45 && m45[0] === "Other changed replies: 5" && !m40
+        && p41 && p41[0] === "Pozostałe zmienione odpowiedzi: 1" && p42 && p42[0] === "Pozostałe zmienione odpowiedzi: 2" && p45 && p45[0] === "Pozostałe zmienione odpowiedzi: 5",
     "g6d past forty cards the detail says how many more changed, in one form in both languages: " + JSON.stringify([m41 && m41[0], m45 && m45[0], p41 && p41[0], p42 && p42[0], p45 && p45[0]]));
 
   /* THE SHELVES TICK CARDS AS THE TABLE DOES, and say the two ways in on a project with no card (board 908, sense pass finding 7). */
@@ -557,7 +557,7 @@ async function main(argv) {
     "g7a a tile on the shelves carries a tick, unticked");
   P.ACTS.tick(el({ "data-id": card.b }));
   check(P.S.ticks.has(card.b) && /<article class="tile[^"]* ticked"/.test(tileOf(card.b)) && /<span class="cbx on"/.test(tileOf(card.b))
-        && /1\scard ticked/.test(text(home.node("#bulk").innerHTML)) && !/ticked"/.test(tileOf(card.c)),
+        && /1\sreply ticked/.test(text(home.node("#bulk").innerHTML)) && !/ticked"/.test(tileOf(card.c)),
     "g7b pressing it ticks that card alone, the tile says so, and the tray holds it");
   P.S.ticks = new Set(); P.paint();
   const ctrlA = { key: "a", ctrlKey: true, altKey: false, metaKey: false, shiftKey: false, preventDefault() {},
@@ -572,7 +572,7 @@ async function main(argv) {
   const dirE = (await S.newProject(root, "No cards yet", [{ code: "en", name: "English" }])).dir;
   Object.assign(P.S, { open: await wire(S.openProject(dirE)), ticks: new Set(), tickAt: null });
   P.paint();
-  check(/<p class="lede">Write the first card with \+/.test(home.node("#main").innerHTML) && /class="pad shv-pad"/.test(home.node("#main").innerHTML),
+  check(/<p class="lede">Write the first reply with \+/.test(home.node("#main").innerHTML) && /class="pad shv-pad"/.test(home.node("#main").innerHTML),
     "g7d a project with no card says the two ways in on the shelves, as the table does");
 
   process.stdout.write("\nvision-gamma  " + asserted + " assertion(s), " + failed + " failure(s)\n");

@@ -92,7 +92,7 @@ async function main(argv) {
     "cn1c the card itself and a repeat are left out, and the answer is the list as written: " + JSON.stringify(r.card.next));
   const before1d = sha(draftAt);
   const no = await refusalOf(S.saveCard(dir, id.a, { next: [id.b, "c-nowhere"] }));
-  check(no && /no card "c-nowhere" in this catalog/.test(no.message) && sha(draftAt) === before1d,
+  check(no && /no reply "c-nowhere" in this catalog/.test(no.message) && sha(draftAt) === before1d,
     "cn1d a card that is not in the catalog is refused with the catalog's own sentence, and the file is untouched: "
     + (no && no.message));
   await S.saveCard(dir, id.a, { next: [] });
@@ -154,7 +154,7 @@ async function main(argv) {
     check(JSON.stringify(bulk.likely) === JSON.stringify(open.likely),
       "cn2g an act on many cards answers the whole map, the same one the open gives: " + JSON.stringify(Object.keys(bulk.likely || {})));
     const noCard = await refusalOf(S.dismissLikely(dir, "c-nowhere", "x"));
-    check(noCard && /no card "c-nowhere"/.test(noCard.message),
+    check(noCard && /no reply "c-nowhere"/.test(noCard.message),
       "cn2h CONTROL: a dismissal for a card that is not there is refused");
     await S.undoBulk(dir);
 
@@ -313,21 +313,21 @@ async function main(argv) {
     check(typeof S.dismissLikely === "function" && handler && offered && app.indexOf("API.dismissLikely(") >= 0
           && main.split('answer("studio:card-not-promise"').length === 2,
       "cn7a the dismissal is exported, answered on one channel through the worker, offered by the preload and called by the page");
-    const WORDS = ["Commitment", "This card commits the firm", "Desks then show it with a stamp.",
-      "For a card that tells the customer what the firm will do, or has done: a refund, a parcel sent, a date kept.",
+    const WORDS = ["Commitment", "This reply commits the firm", "Desks then show it with a stamp.",
+      "For a reply that tells the customer what the firm will do, or has done: a refund, a parcel sent, a date kept.",
       "Checks: “{PHRASE}” reads like a commitment.", "Dismiss", "Terminus: nothing comes next on the path.",
       // MOVED (wording): "Commitment: the customer can hold the firm to this.", "Next cards",
-      "Commitment: the firm is bound by this.", "Next cards",
-      "After this card, every desk offers these in this order. Drag to reorder.", "Show on the Paths map",
-      "Take it off this list", "Add a card", "Find a card by its title",
-      "No card's title holds that."];
+      "Commitment: the firm is bound by this.", "Next replies",
+      "After this reply, every desk offers these in this order. Drag to reorder.", "Show on the Paths map",
+      "Take it off this list", "Add a reply", "Find a reply by its title",
+      "No reply's title holds that."];
     const missing = WORDS.filter(w => lang.indexOf(JSON.stringify(w) + ":") < 0 || app.indexOf(JSON.stringify(w).slice(0, 30)) < 0);
     check(missing.length === 0,
       "cn7b every word the editor gains is asked for by the page and has its Polish in ui/lang.js: " + JSON.stringify(missing));
     const pl = loadPage({ api, uiLang: "pl" }).page;
     Object.assign(pl.S, { open, screen: "project", section: "cards", lang: "en", sel: id.a, uiLang: "pl" });
     const plEd = pl.editorHtml(pl.cardById(id.a));
-    check(/Następne karty/.test(plEd) && /Zobowiązuje firmę/.test(plEd) && !/Next cards|Commits the firm/.test(plEd),
+    check(/Następne odpowiedzi/.test(plEd) && /Zobowiązuje firmę/.test(plEd) && !/Next replies|Commits the firm/.test(plEd),
       "cn7c the editor's new parts turn Polish whole with the screen");
 
     /* ---- 8. THE TEAM'S CANDIDATES IN THE EDITOR (S3c carve A) -------------------------------------------- */

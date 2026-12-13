@@ -175,7 +175,7 @@ async function checkRd6() {
   let html = "";
   try { html = P.coverHtml(); } catch (e) { return no("rd6", "coverHtml threw " + (e && e.message)); }
   const t = textOf(html);
-  const ok = t.includes("1 card as in rev 14 (2026-10-15a)") && t.includes("2 cards go out in rev 15 (2026-10-16a)")
+  const ok = t.includes("1 reply as in rev 14 (2026-10-15a)") && t.includes("2 replies go out in rev 15 (2026-10-16a)")
     && /<span class="stamp mono" data-stamp>2026-10-16a<\/span>/.test(html) && !/catalog's archive/.test(t)
     && /id="prGo" title="rev(?: |&nbsp;|\u00a0)15 \(2026-10-16a\)"/.test(html.split(NB).join(" "));
   if (!ok) return no("rd6", JSON.stringify({ text: t.slice(0, 600) }));
@@ -217,7 +217,7 @@ async function checkRd7() {
   facts.retired = h.retiredIn === eds[2] && h.retiredRev === 3;
   let refused = null;
   try { await S.restoreText(dir, gate, eds[0]); } catch (e) { refused = e; }
-  facts.restore = !!refused && refused.said && refused.said.frame === "rev {R} holds no card {ID}, so there is no text in it to restore"
+  facts.restore = !!refused && refused.said && refused.said.frame === "rev {R} holds no reply {ID}, so there is no text in it to restore"
     && refused.said.vars.R === "1 (" + eds[0] + ")";
   /* the audit */
   const pack = await Audit.auditFor(dir, eds[1]);
@@ -247,7 +247,7 @@ async function checkRd7() {
   await publish(14);
   const same = fs.readFileSync(path.join(dir, "archive", eds[3], "release-notes.md"), "utf8");
   facts.again = same.split("\n")[0] === "# Lamp rota rev 4 (" + eds[3] + ")" && same.includes("## Against rev 3 (" + eds[2] + ")")
-    && same.includes("0 card(s) added, 0 removed, 0 changed");
+    && same.includes("replies added: 0, 0 removed, 0 changed");
   const ok = Object.keys(facts).every((k) => facts[k]);
   if (!ok) return no("rd7", JSON.stringify(Object.assign(facts, { eds, refused: refused && refused.said, notes: notes.slice(0, 200),
     readme: readme.split("\n").slice(0, 3), note: note && note.said, same: same.slice(0, 400) })));
@@ -298,7 +298,7 @@ async function checkRd10() {
   P.paintAudit();
   const html = flat(home.node("#main").innerHTML), text = textOf(html);
   const seg = new RegExp('data-act="audit-pick" data-e="' + eds[0] + '" tabindex="0" title="rev 1 \\(' + eds[0] + '\\)">rev 1<').test(html);
-  const ok = seg && text.includes("Every card in rev 2 (" + eds[1] + ")") && text.includes("unchanged since rev 1 (" + eds[0] + ")")
+  const ok = seg && text.includes("Every reply in rev 2 (" + eds[1] + ")") && text.includes("unchanged since rev 1 (" + eds[0] + ")")
     && !!pack.cards.find((c) => c.id === lamp && c.sinceRev === 1);
   if (!ok) return no("rd10", JSON.stringify({ seg, text: text.slice(0, 500) }));
   return true;
@@ -369,7 +369,7 @@ const PLANTS = [
   ["rd4", "ui/app.js", "const revTitle = (rev, dated) => (dated ?", "const revTitle = (rev, dated) => (false ?"],
   ["rd5", "ui/app.js", "esc(T(\"The newest revision is {EDITION}.\", { EDITION: edPlain(rel.rev, rel.edition) }))",
     "esc(T(\"The newest edition is {E}, rev {R}.\", { E: rel.edition, R: rel.rev }))"],
-  ["rd6", "ui/app.js", "\"{N} cards go out in rev {REV}\"), revText(p.next, p.edition)));", "\"{N} cards go out in rev {REV}\"), p.next));"],
+  ["rd6", "ui/app.js", "\"{N} replies go out in rev {REV}\"), revText(p.next, p.edition)));", "\"{N} replies go out in rev {REV}\"), p.next));"],
   ["rd7", "src/studio.mjs", "if (!was && keptRev !== null) throw", "if (false) throw"],
   ["rd7", "src/audit.mjs", "      sinceRev: how === HOW.unchanged ? revAt(steps, origin.edition) : null,\n", ""],
   ["rd7", "src/audit.mjs", "  rule(pack.name + \", \" + named(pack.rev, pack.edition));", "  rule(pack.name + \", edition \" + pack.edition + (pack.rev == null ? \"\" : \", rev \" + pack.rev));"],
@@ -388,7 +388,7 @@ const PLANTS = [
   ["rd9", "ui/app.js", "kv(T(\"Revision ##row\"), edBare(o.rev, o.edition) || T(\"nothing\"), 1)",
     "kv(T(\"Revision ##row\"), [o.edition, o.rev == null ? null : \"rev\" + NB + o.rev].filter(Boolean).join(\" \") || T(\"nothing\"), 1)"],
   ["rd10", "ui/app.js", "'\" tabindex=\"0\"' + (hasRev((p.revs || {})[e]) ?", "'\" tabindex=\"0\"' + (false ?"],
-  ["rd10", "ui/app.js", "esc(hasRev(p.rev) ? bindTo(T(\"Every card in rev {R}\"", "esc(false ? bindTo(T(\"Every card in rev {R}\""],
+  ["rd10", "ui/app.js", "esc(hasRev(p.rev) ? bindTo(T(\"Every reply in rev {R}\"", "esc(false ? bindTo(T(\"Every reply in rev {R}\""],
   ["rd10", "ui/app.js", "esc(hasRev(c.sinceRev) ? T(\"unchanged since rev {R}\"", "esc(false ? T(\"unchanged since rev {R}\""],
   ["rd11", "tools/audit.mjs", "\", after \" + (pack.previousRev == null ? pack.previous :", "\", after \" + (true ? pack.previous :"],
   ["rd11", "tools/publish.mjs", "\", after \" + (prevRev == null ? prev :", "\", after \" + (true ? prev :"],

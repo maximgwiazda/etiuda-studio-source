@@ -51,7 +51,7 @@ const D = Engine.deskRules();
 const SEAL = Engine.sealRules();
 
 const CAME_BACK = "This team member's copy came back, but Studio could not open it as a catalog file, so nothing was imported.";
-const WHY = "What stopped it: card c-lantern-shift: no title in en, the primary language";
+const WHY = "What stopped it: reply c-lantern-shift: no title in en, the primary language";
 const CAME_BACK_PL = "Kopia od tego członka zespołu wróciła, ale Studio nie mogło otworzyć jej jako pliku katalogu, więc nic nie zaimportowano.";
 const NO_ANSWER = "did not answer";
 const WAITING = "Waiting for this desk";
@@ -198,10 +198,10 @@ async function checkUn1() {
     written: written.length,
     row: { unopened: row.unopened, waiting: row.waiting, lapsed: row.lapsed, refused: row.refused, importable: row.importable },
     en: en.text.includes(CAME_BACK) && en.text.includes(WHY) && !en.text.includes(WAITING) && !en.text.includes(NO_ANSWER),
-    pl: pl.text.includes(CAME_BACK_PL) && /Powód: karta c-lantern-shift/.test(pl.text),
+    pl: pl.text.includes(CAME_BACK_PL) && /Powód: odpowiedź c-lantern-shift/.test(pl.text),
     press: en.html.includes('data-act="desk-import" data-id="' + w.desk.id + '"'),
   };
-  const ok = facts.due === 1 && facts.noted && facts.frame === "card {ID}: no title in {LANG}, the primary language" && facts.written === 0
+  const ok = facts.due === 1 && facts.noted && facts.frame === "reply {ID}: no title in {LANG}, the primary language" && facts.written === 0
     && row.unopened === true && !row.waiting && !row.lapsed && !row.refused && row.importable === true
     && facts.en && facts.pl && facts.press;
   if (!ok) return no("un1", JSON.stringify(Object.assign(facts, { enText: en.text.slice(en.text.indexOf("Quay desk"), en.text.indexOf("Quay desk") + 260),

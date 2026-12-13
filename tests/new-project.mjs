@@ -253,7 +253,7 @@ async function main(argv) {
     + (refusal ? ": " + refusal.message : ""));
 
   const l = lintCatalog(read);
-  check(l.errors.join("|") === "no cards" && l.warnings.join("|") === "no categories declared",
+  check(l.errors.join("|") === "no replies" && l.warnings.join("|") === "no categories declared",
     "4b and its lint says the two things an empty catalog must say and nothing else: "
     + JSON.stringify(l.errors) + " " + JSON.stringify(l.warnings));
 

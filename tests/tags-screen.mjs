@@ -139,12 +139,12 @@ function missingMembers(seen, required, ordered) {
 /* MOVED AT BOARD 1018, PIECES C AND A (not run by the builder: this is a window leg). Was: the Intents table's heads before
    Cards are the shown languages alone, ["English"]. Now an intent's row holds its name (the topic), its clause and its
    comment action, a field each per shown language, so the heads before Cards are those three for English. */
-const TAG_HEADS = ["Name (English)", "Cards"];
+const TAG_HEADS = ["Name (English)", "Replies"];
 const TAG_LANGS = ["Name (English)", "Clause (English)", "Comment action (English)"];
 function tagHeadsHeld(heads) {
   const list = (heads || []).map(s => String(s));
   const missing = missingMembers(list, TAG_HEADS, true);
-  const cardsAt = list.indexOf("Cards");
+  const cardsAt = list.indexOf("Replies");
   const before = (cardsAt < 0 ? list : list.slice(0, cardsAt)).filter(s => s !== "");
   if (before.length !== TAG_LANGS.length || before.some((s, i) => s !== TAG_LANGS[i])) {
     before.forEach(s => { if (TAG_LANGS.indexOf(s) < 0) missing.push(s); });
@@ -203,7 +203,7 @@ async function main(argv) {
       h1: (document.querySelector("#main h1") || {}).textContent || "",
       add: (document.querySelector('[data-act="tag-new"]') || {}).textContent || "",
     }`);
-    check(first.h1 === "Intents" && first.add === "New intent"
+    check(first.h1 === "Scenarios" && first.add === "New scenario"
       && first.fields.join("|") === "Asked twice|Baggage|Cancelled",
       "1a the Intents section lists the three intents as fields, under the rail's own word: "
       + JSON.stringify(first.fields));

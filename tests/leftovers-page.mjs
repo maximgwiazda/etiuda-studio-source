@@ -166,14 +166,14 @@ Object.assign(S, { screen: "project", section: "cards", lang: "en", sel: null, f
   open: { dir: dirs[0], name: names[0], project: { rev: 2 }, lint: { errors: 0, warnings: 0 }, editions: [], draft: { langs: [{ code: "en" }], tags: [{ id: "t-a", kind: "shelf", label: { en: "A" } }],
     cards: [card("one"), card("two"), card("three", true)] } } });
 const head = has(M.headHtml) ? M.headHtml() : "";
-const th = (/<th>Card(<span class="viewbar">[\s\S]*?<\/span>)?<\/th>/.exec(head) || [])[1] || "";
-check(/<div class="seg" role="radiogroup" aria-label="Cards shown">/.test(th)
+const th = (/<th>Reply(<span class="viewbar">[\s\S]*?<\/span>)?<\/th>/.exec(head) || [])[1] || "";
+check(/<div class="seg" role="radiogroup" aria-label="Replies shown">/.test(th)
     && text(th).replace(/\u00a0/g, " ") === "Active 2Retired 1All 3"
     && /class="on" role="radio" aria-checked="true" data-act="card-view" data-v="active"/.test(th),
   "R1 with a card retired the switch is in the Card column's heading, named Cards shown for a screen reader, Active on: "
   + JSON.stringify(text(th)));
 S.open.draft.cards[2].retired = false;
-check(has(M.headHtml) && /<th>Card<\/th>/.test(M.headHtml()) && !/viewbar|card-view/.test(M.headHtml()),
+check(has(M.headHtml) && /<th>Reply<\/th>/.test(M.headHtml()) && !/viewbar|card-view/.test(M.headHtml()),
   "R2 with none retired the heading reads Card and nothing more");
 S.cardView = "retired";
 if (has(en.page.paintCards)) en.page.paintCards();
@@ -186,11 +186,11 @@ check(S.cardView === "all" && en.page.visibleCards().length === 3, "R4 CONTROL: 
 const plCtx = pl.page.S;
 Object.assign(plCtx, { screen: "project", section: "cards", lang: "pl", sel: null, find: null, cardView: "active", open: S.open });
 const plHead = has(pl.M.headHtml) ? pl.M.headHtml() : "";
-check(/aria-label="Pokazywane karty"/.test(plHead) && /<th>Karta<span class="viewbar">/.test(plHead)
+check(/aria-label="Pokazywane odpowiedzi"/.test(plHead) && /<th>Odpowiedź<span class="viewbar">/.test(plHead)
     && /Aktywne\u00a02/.test(plHead) && /Wycofane\u00a01/.test(plHead) && /Wszystkie\u00a03/.test(plHead),
-  "R5 in Polish: Karta, Aktywne, Wycofane, Wszystkie, and Pokazywane karty heard");
+  "R5 in Polish: Karta, Aktywne, Wycofane, Wszystkie, and Pokazywane odpowiedzi heard");
 const appNow = uiCode(ROOT);
-check(!/const strip = viewBar\(\)/.test(appNow) && /esc\(T\("Card"\)\) \+ viewBar\(\)/.test(appNow),
+check(!/const strip = viewBar\(\)/.test(appNow) && /esc\(T\("Reply"\)\) \+ viewBar\(\)/.test(appNow),
   "R6 the strip over the table no longer carries the switch; the heading does");
 
 console.log(legs + " leg(s), " + failures + " failure(s)");

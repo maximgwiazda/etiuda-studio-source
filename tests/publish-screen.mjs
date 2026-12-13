@@ -327,7 +327,7 @@ async function main(argv) {
       ? fs.readdirSync(path.join(waiting.dir, ARCHIVE)) : [];
     const notesW = edsW.length
       ? fs.readFileSync(path.join(waiting.dir, ARCHIVE, edsW[0], RELEASE_IN_ARCHIVE), "utf8") : "";
-    check(fs.existsSync(ecW) && notesW.indexOf("- awaiting: pl, 12 card(s) lacking text") >= 0
+    check(fs.existsSync(ecW) && notesW.indexOf("- awaiting: pl, replies lacking text: 12") >= 0
           && notesW.indexOf("on an override note") < 0,
       "2j pressing Publish with no note at all writes the catalog, and the archive's release"
       + " notes carry the same count per language ["

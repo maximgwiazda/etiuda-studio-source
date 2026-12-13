@@ -98,10 +98,10 @@
     try { return new Intl.DateTimeFormat(window.STUDIO_T.lang() === "pl" ? "pl" : "en-GB", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(Date.parse(d + "T00:00:00Z") + (days || 0) * 86400000)); }
     catch { return String(d); }
   };
-  /** What `say` says with the day `d`, the day's own spaces non-breaking. T's fill binds the word before a value that opens with a
-      number and a non-breaking space, so the date never stands alone on a line. Each caller's frame is a literal at its own T(). */
-  const saidByDay = (say, d) => {
-    return say(dayOf(d).replace(/ /g, "\u00a0")); /* plant:adm-day-bound */
+  /** `frame` said with {DATE} the day `d`, the day's own spaces and the one before it non-breaking, so the date never stands alone on a line. */
+  const saidByDay = (frame, d) => {
+    const day = dayOf(d).replace(/ /g, "\u00a0"), s = T(frame, { DATE: day }), i = s.lastIndexOf(" " + day);
+    return i >= 0 ? s.slice(0, i) + "\u00a0" + s.slice(i + 1) : s; /* plant:adm-day-bound */
   };
   const isOwner = () => !!(S.licAdmin && S.licAdmin.as === "owner");
   const link = (act, v, words) => '<button type="button" class="adm-link" data-act="' + act + '"' + (v ? ' data-v="' + esc(v) + '"' : "")
@@ -124,11 +124,11 @@
     const tr = a.transfer;
     return a.coadmins.map((x) => {
       if (x.coadmin) return '<li data-adm-pending="' + esc(x.coadmin) + '"><span class="si-av s">@</span><span class="ax-tt"><b>' + esc(x.address || T("Address added on another computer")) + '</b><small class="adm-wait">'
-        + esc(saidByDay((DATE) => T("Becomes a co-administrator on signing in before {DATE}", { DATE }), x.lapses)) + "</small>" + link("adm-co-withdraw", x.coadmin, T("Withdraw")) + "</span></li>"; /* plant:adm-pending */
+        + esc(saidByDay("Becomes a co-administrator on signing in before {DATE}", x.lapses)) + "</small>" + link("adm-co-withdraw", x.coadmin, T("Withdraw")) + "</span></li>"; /* plant:adm-pending */
       const waits = tr && tr.to === x.person;
       return '<li data-adm-coadmin="' + esc(x.person) + '"' + pressable("co-remove", "co:" + x.person, x.person) + '><span class="si-av s">' + esc(initials(x.name || x.address)) + '</span><span class="ax-tt"><b>' + esc(x.name || x.address || "")
         + "</b><small>" + esc(T("Co-administrator")) + "</small>" + (seated.has(x.person) ? "" : '<span class="adm-tag">' + esc(T("Uses no seat")) + "</span>")
-        + (waits ? '<small class="adm-wait" data-adm-transfer>' + esc(saidByDay((DATE) => T("Becomes the owner on opening Studio before {DATE}", { DATE }), tr.lapses)) + "</small>"
+        + (waits ? '<small class="adm-wait" data-adm-transfer>' + esc(saidByDay("Becomes the owner on opening Studio before {DATE}", tr.lapses)) + "</small>"
           + (isOwner() ? link("adm-transfer-cancel", "", T("Cancel transfer")) : "") : "") + "</span></li>"; /* plant:adm-transfer */
     }).join("");
   }
@@ -210,7 +210,7 @@
     if (S.admOpen && !m.teams.some((t) => t.team === S.admOpen)) { S.admOpen = null; S.admPick = null; }
     const unread = S.admTeams && S.admTeams.error ? '<p class="n" data-adm-unread>' + esc(T("The licence's teams could not be read.")) + "</p>" : "";
     if (S.admAct && !actOn()) S.admAct = null;
-    return headHtml(m) + unread + orgHtml(m) + (S.admOpen ? bubbleHtml(m) : "") + (S.admAct ? bindShortWords(actBubbleHtml(m)) : "") + '<svg class="actwire" id="admWire" aria-hidden="true"></svg>';
+    return headHtml(m) + unread + orgHtml(m) + (S.admOpen ? bubbleHtml(m) : "") + (S.admAct ? actBubbleHtml(m) : "") + '<svg class="actwire" id="admWire" aria-hidden="true"></svg>';
   }
 
   /* ---- THE BUBBLE: the choice of the new team leader, one line of what Confirm does, Cancel and Confirm. No second bubble follows. ---- */
@@ -391,9 +391,6 @@
     return actSaidHtml() + '<div class="tour-actions"><button type="button" class="btn sm tour-skip" data-act="adm-act-close">' + esc(T("Cancel")) + "</button>"
       + '<button type="button" class="btn sm primary" data-act="adm-act-go"' + (ready && !S.admActBusy ? "" : " disabled") + ">" + esc(words || T("Confirm")) + "</button></div></div>";
   }
-  /* In Polish a one-letter word never ends a line: the act bubble's text, not the string table, binds it to the next word with U+00A0. */
-  const bindShortWords = (html) => (window.STUDIO_T.lang() !== "pl" ? html
-    : html.replace(/>([^<>]+)</g, (x, t) => ">" + t.replace(/(?<=^|[\s\u00a0(])([wziaouWZIAOU]) (?=\S)/g, "$1\u00a0") + "<")); /* plant:adm-short-bound */
   function actBubbleHtml(m) {
     const a = S.admAct;
     const head = (title, sub) => '<div class="bub adm-bub" id="admActBub" role="dialog" aria-modal="false" aria-labelledby="admActH" data-side="none" data-adm-act="' + esc(a.kind) + '">'
@@ -410,8 +407,8 @@
       const w = outWho(m, a) || { x: {}, name: "", team: "" };
       return head(T("Sign out {PERSON} everywhere", { PERSON: w.name }), w.chip ? w.team : personSub(m, w.x))
         /* A licence of the directory's seats says the directory keeps access, and, with no sign-in kept to refresh, that Confirm opens one first. */
-        + '<p class="vb-out">' + esc(companyLic() ? T("Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.")
-          : T("Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back. To keep them out, use Remove from licence.")) + "</p>" /* plant:adm-signout-company-words */
+        + '<p class="vb-out">' + esc(companyLic() ? T("Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.")
+          : T("Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back. To keep them out, use Remove from licence.")) + "</p>" /* plant:adm-signout-company-words */
         + (companyLic() && !(S.lic && S.lic.signinKept === true) ? '<p class="vb-out" data-adm-browser>' + esc(T("Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.")) + "</p>" : "") /* plant:adm-signout-browser */
         + actButtons(true);
     }
@@ -419,7 +416,7 @@
       const x = foundOf(a.person) || {}, name = x.name || x.address || "";
       const led = x.leader ? ledBy(m, x.person) : []; /* plant:adm-remove-leader */
       return head(T("Remove {PERSON} from the licence", { PERSON: name }), personSub(m, x))
-        + '<p class="vb-out">' + esc(T("This person loses access to Etiuda, and their seat on the licence becomes available to someone else at once. Etiuda stops working on their computers within the hour, or the next time they go online. Their work stays on their computers, the team's catalogs do not change, and the licence's owner or an administrator can add them again.")) + "</p>"
+        + '<p class="vb-out">' + esc(T("Their seat is freed at once, and no sign-in, code or invitation lets them in. Their computers that are online stop within an hour, and any other when it next connects. Their work stays on each of their computers, and the team's catalogs are unchanged. Only the owner or an administrator can add them back to this licence, by name or address.")) + "</p>"
         + led.map((t) => '<p class="vb-out" data-adm-act-leader>' + esc(T("{TEAM} will have no team leader until one is named.", { TEAM: t.label })) + "</p>").join("")
         + actButtons(true);
     }
@@ -570,10 +567,9 @@
     const ar = a.getBoundingClientRect(), main = $("#main"), port = main ? main.getBoundingClientRect() : { top: 0, bottom: innerHeight };
     if (ar.top < port.top || ar.bottom > port.bottom) a.scrollIntoView({ block: "nearest", inline: "nearest" });
     /* A removal hangs to the right of its press where there is room, never over the row of the person it names. */
-    const wide = S.admAct.kind === "remove" ? 380 : 340; /* Chromium balances up to six lines: the Remove body runs to seven at 340 */ /* plant:adm-remove-wide */
-    const r = a.getBoundingClientRect(), prefer = S.admAct.kind === "remove" ? (innerWidth - r.right >= wide + 20 ? "right" : "below") : freest(r);
+    const r = a.getBoundingClientRect(), prefer = S.admAct.kind === "remove" ? (innerWidth - r.right >= 360 ? "right" : "below") : freest(r);
     el.setAttribute("data-prefer", prefer);
-    bubbleModule().then((mod) => { if (el.isConnected) unhangAct = mod.hangBubble(el, actAnchor, { width: wide, prefer }); }, () => {}); /* plant:adm-act-hang */
+    bubbleModule().then((mod) => { if (el.isConnected) unhangAct = mod.hangBubble(el, actAnchor, { width: 340, prefer }); }, () => {}); /* plant:adm-act-hang */
   }
   /** After the page is in: its lines, the bubble and the curve. */
   function placeAll() {
@@ -687,11 +683,11 @@
     paintAdmin();
     let r = null;
     try { r = await go(); } catch { r = null; } finally { S.admActBusy = false; }
-    /* Any Sign out everywhere, refused or answered, may have dropped a dead sign-in: whether one is still kept is read again, so the line
-       that a browser sign-in comes first stands from the next press. */
-    if (a.kind === "signout" && API.licence) { const l = await API.licence().catch(() => null); if (l && !l.error && S.lic) S.lic.signinKept = l.signinKept === true; } /* plant:adm-signout-kept-again */
     if (!r || r.error) {
       S.admActSaid = errOf(r) || T("Cannot reach the licence service.");
+      /* A refused Sign out everywhere may have dropped a dead sign-in: whether one is still kept is read again, so the line that a browser
+         sign-in comes first stands from the next press. */
+      if (a.kind === "signout" && API.licence) { const l = await API.licence().catch(() => null); if (l && !l.error && S.lic) S.lic.signinKept = l.signinKept === true; } /* plant:adm-signout-kept-again */
       if (S.screen === "admin") paintAdmin();
       return;
     }

@@ -283,7 +283,7 @@ const KEPT = {
   },
   "shell/main.js": {
     " text only, as one JSON object and nothing else: {\"title\": {\"<language code>\": \"...\"}, \"body\": {\"<language code>\":": "the shape the customer's model is asked to answer in, part of the prompt sent on the lead's act and never shown on a screen (board 992), not a cut",
-    " \"...\"}, \"category\": \"a category name\", \"intents\": [\"an intent name\"]}": "the shape the customer's model is asked to answer in, part of the prompt sent on the lead's act and never shown on a screen (board 992), not a cut",
+    " \"...\"}, \"category\": \"a category name\", \"intents\": [\"a scenario name\"]}": "the shape the customer's model is asked to answer in, part of the prompt sent on the lead's act and never shown on a screen (board 992), not a cut",
   },
   "src/import-text.mjs": {
     '{"cards":[{"title":{"<lang>":"..."},"category":"<short-key>",': "a placeholder in the shape a model is asked to answer in, not a cut",
@@ -432,12 +432,20 @@ const dd = D.diffCatalogs(before, after, canon, { values: true });
 const cuts = [];
 const withCuts = D.diffLines(dd, { values: true, width: 70, cuts });
 check(JSON.stringify(withCuts) === JSON.stringify(D.diffLines(dd, { values: true, width: 70 }))
-  && /^changed card a body\.en {2}\.\.\..*\.\.\. {2}-> {2}\.\.\..*\.\.\.$/.test(withCuts[0])
+  && /^changed reply a text\.en {2}\.\.\..*\.\.\. {2}-> {2}\.\.\..*\.\.\.$/.test(withCuts[0])
   && JSON.stringify(cuts) === JSON.stringify([{ was: { l: true, r: true }, becomes: { l: true, r: true } }]),
   "4e the diff's lines are the lines they were, dots and all, and beside them each side's cut ends: " + JSON.stringify(cuts));
 const rows = D.diffRows(withCuts, cuts);
 check(rows.length === 1 && rows[0].cut === cuts[0] && rows[0].was.startsWith("...") && !/\.\.\./.test(H.diffSide(rows[0], "was")),
   "4f a row carries its line's cut, and the screen's side has no dots");
+const one = { id: "one", kind: "request" }, two = { id: "two", kind: "request" };
+const tagDiff = D.diffCatalogs({ tags: [one, two, { id: "gone", kind: "request" }] },
+  { tags: [two, one, { id: "new", kind: "shelf" }] }, canon, { values: true });
+const tagLines = D.diffLines(tagDiff);
+const tagRows = D.diffRows(tagLines);
+check(tagLines[0] === "added   category new" && tagLines[1] === "removed scenario gone"
+  && tagRows[2].what === "moved scenarios" && tagRows[2].was === "one, two" && tagRows[2].becomes === "two, one",
+  "4fa diff kinds and scenario ordering use renamed words in the same three columns");
 const ctxOf = (text) => {
   const draft = { langs: [{ code: "en" }], cards: [{ id: "c", title: { en: "t" }, body: { en: text } }] };
   const r = B.findRows(draft, { find: "needle" });

@@ -288,7 +288,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const f = ovFactsOf(p), dir = esc(p.dir), out = [];
     const n = (p.counts && p.counts.cards) | 0;
     const seen = ovReviewN(p);
-    out.push({ ico: "cards", words: T("cards: {N}", { N: n }), act: 'data-act="ov-sec" data-v="cards" data-dir="' + dir + '"', plain: 1 });
+    out.push({ ico: "cards", words: T("replies: {N}", { N: n }), act: 'data-act="ov-sec" data-v="cards" data-dir="' + dir + '"', plain: 1 });
     out.push({ ico: "archive", words: p.rev ? (p.edition ? T("rev {N} · {DATE}", { N: p.rev, DATE: String(p.edition) }) : T("rev {N}", { N: p.rev }))
       : T("not published yet"), act: 'data-act="ov-sec" data-v="archive" data-dir="' + dir + '"', plain: 1 });
     /* A copy says what it is, outlined, and leads to where the follow is kept; its original moved on is a need, which leads to the
@@ -481,7 +481,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
           : needN ? T("catalogs needing you: {N}", { N: needN }) : T("nothing needs you")) + "</span>";
       const sep = " · ";
       const totals = '<span class="tot">' + ovNumHtml(T("catalogs: {N}", { N: "\u0001" }), "catalogs", all.length) /* plant:ov-total */
-        + sep + ovNumHtml(T("cards: {N}", { N: "\u0001" }), "cards", totalCards)
+        + sep + ovNumHtml(T("replies: {N}", { N: "\u0001" }), "cards", totalCards)
         + sep + ovNumHtml(T("revisions kept: {N}", { N: "\u0001" }), "editions", totalEditions)
         + sep + ovNumHtml(T("team members: {N}", { N: "\u0001" }), "teammates", totalTeammates) + "</span>";
       return '<div class="ov-head"><div class="ov-title"><h1>' + esc(T("Overview")) + "</h1>" + lede + '</div><div class="ov-sum">' + count + totals + "</div></div>"; /* plant:rv-totals */
@@ -724,7 +724,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       + "<td>" + esc(publishedWords(p)) + publishedDated(p) + "</td>" /* plant:wf-dated */
       + actsCell(p) + "</tr>").join("");
     const head = "<tr><th>" + esc(T("Catalog")) + '</th><th class="col-lang">' + esc(T("Languages"))
-      + "</th><th>" + esc(T("Cards")) + "</th><th>" + esc(T("Draft")) /* plant:txrw-rw1-3 */
+      + "</th><th>" + esc(T("Replies")) + "</th><th>" + esc(T("Draft")) /* plant:txrw-rw1-3 */
       + "</th><th>" + esc(T("Checks")) + "</th><th>" + esc(T("Reaches"))
       + '</th><th class="col-edited">' + esc(T("Last edited")) + "</th><th>"
       + esc(T("Published")) + '</th><th class="lib-acts"></th></tr>';

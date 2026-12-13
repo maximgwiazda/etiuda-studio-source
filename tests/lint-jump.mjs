@@ -501,18 +501,15 @@ async function main(argv) {
      tests/import-screen.mjs 9a met first. These are the copywriter's words, copied from
      her draft, so a change to them is a change here too, made on purpose. The table is still
      read, only to say in a red line what it holds. */
-  const SAME_PL = "ten sam tytuł ma karta {N} z tej kategorii, więc na stanowisku trudno je od"
-    // Moved (wording): + " siebie odróżnić; wystarczy zmienić tytuł jednej z nich albo połączyć obie w jedną kartę";
-    + " siebie odróżnić; można zmienić tytuł jednej z nich albo połączyć obie w jedną kartę";
-  const HEAD_PL = "karta {N} (\"{TITLE}\"): {WHAT}";
+  const SAME_PL = "ten sam tytuł ma odpowiedź {N} z tej kategorii, więc na stanowisku trudno je od siebie odróżnić; można zmienić tytuł jednej z nich albo połączyć obie w jedną odpowiedź";
+  const HEAD_PL = "odpowiedź {N} (\"{TITLE}\"): {WHAT}";
   const langWin = {};
   vm.runInNewContext(langText.replace("window.STUDIO_T = {",
     "window.STUDIO_T = { __pl: () => Object.assign({}, PL),"),
   { window: langWin, String, Object, Array, JSON, Math, Number });
   const PLT = langWin.STUDIO_T.__pl();
-  const SAME = "same title as card {N} in this category, so at the desk the two are hard to tell"
-    + " apart; one needs a title of its own, or the two can become one card";
-  const HEAD = "card {N} (\"{TITLE}\"): {WHAT}";
+  const SAME = "same title as reply {N} in this category, so at the desk the two are hard to tell apart; one needs a title of its own, or the two can become one reply";
+  const HEAD = "reply {N} (\"{TITLE}\"): {WHAT}";
   const put = (s, vars) => Object.keys(vars).reduce((t, k) => t.split("{" + k + "}").join(vars[k]),
     String(s || ""));
   const wantTail = put(SAME_PL, { N: "1" });

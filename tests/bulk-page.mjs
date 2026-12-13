@@ -88,7 +88,7 @@ async function main(argv) {
 
   P.paint();
   const table0 = P.tableHtml(P.visibleCards());
-  check(/<th class="tk"><span class="cbx" role="checkbox" aria-checked="false" data-act="tick-all" tabindex="0" aria-label="Cards">/.test(table0)
+  check(/<th class="tk"><span class="cbx" role="checkbox" aria-checked="false" data-act="tick-all" tabindex="0" aria-label="Replies">/.test(table0)
         && count(table0, 'data-act="tick"') === 6 && count(table0, 'aria-checked="false"') === 7,
     "bp1a markup: the table's head and each of its 6 rows carry a tick, none on, the head's named for the reader");
   const tickOf = (html, id) => new RegExp('<span class="cbx( on)?" role="checkbox" aria-checked="(\\w+)" data-act="tick" data-id="' + id + '"').exec(html);
@@ -116,11 +116,11 @@ async function main(argv) {
   const bar = barHtml();
   /* Since the tray (board 862, tests/vision-gamma.mjs section 4) the bar names the ticked cards, offers Replace in these, says
      the ticks are kept through searches and unticks all; Shift+click's range is its head's tooltip. */
-  check(home.node("#bulk").hidden === false && text(bar).startsWith("3 cards ticked Card A Card B Card C Move to a category Delivery Workshops Replace in these Retire Export cards Kept through searches")
+  check(home.node("#bulk").hidden === false && text(bar).startsWith("3 replies ticked Card A Card B Card C Move to a category Delivery Workshops Replace in these Retire Export replies Kept through searches")
         && !/data-act="bulk-delete"/.test(bar)
         && /title="Shift\+click ticks a range"/.test(bar) && /data-act="bulk-untick">Untick all</.test(bar)
         && /<select class="btn sm" id="bulkMove"/.test(bar) && count(bar, "<option") === 3,
-    "bp2b with 3 ticked the bar says so, offers each category to move to, Retire, Export cards (published cards only retire, no Delete) and Untick all: " + text(bar));
+    "bp2b with 3 ticked the bar says so, offers each category to move to, Retire, Export replies (published cards only retire, no Delete) and Untick all: " + text(bar));
   P.S.find = { whole: true, matchCase: false, to: "", rows: null, places: 0, off: new Set(), asked: null };
   P.paintBulk();
   check(home.node("#bulk").hidden === true, "bp2c CONTROL: while find and replace is up the bar is not");
@@ -135,7 +135,7 @@ async function main(argv) {
     "bp3a Retire on 3 ticked cards puts 3 flags in the draft file and clears the ticks");
   P.paintUndo();
   const undoBar = home.node("#undo").innerHTML;
-  check(home.node("#undo").hidden === false && text(undoBar).startsWith("Retired: 3 cards.") && /data-act="card-undo"/.test(undoBar),
+  check(home.node("#undo").hidden === false && text(undoBar).startsWith("Retired: 3 replies.") && /data-act="card-undo"/.test(undoBar),
     "bp3b the undo bar says what was done and offers Undo: " + text(undoBar));
   check(P.S.open.draft.cards.filter(c => c.retired).length === 3 && home.node("#bulk").hidden === true,
     "bp3c the page's own draft took the change and the bar went with the ticks");
@@ -150,7 +150,7 @@ async function main(argv) {
   const retiredFile = bytes(dir);
   [ids[0], ids[1], ids[2]].forEach(id => P.ACTS.tick(el({ "data-id": id })));
   await P.ACTS["bulk-retire"]();
-  check(Buffer.compare(bytes(dir), retiredFile) === 0 && P.S.ticks.size === 3 && !!P.S.undo && /^Retired:\s3\scards\.$/.test(P.S.undo.said),
+  check(Buffer.compare(bytes(dir), retiredFile) === 0 && P.S.ticks.size === 3 && !!P.S.undo && /^Retired:\s3\sreplies\.$/.test(P.S.undo.said),
     "bp3e Retire on cards that are all retired already writes no file, keeps the ticks and leaves the first act's bar as it was: "
     + (P.S.undo && P.S.undo.said));
   check(!/\b0\b/.test(P.S.undo.said) && calls.filter(c => c === "retireCards").length === 3,
@@ -179,7 +179,7 @@ async function main(argv) {
   const strip = P.findStrip();
   check(k0.places === 8 && k0.ticked === 8 && k0.cards === 3 && k0.facts === true && P.S.find.rows.length === 4,
     "bp5a `18 zł` in the page's find: 8 places, all ticked, 3 cards and the quick facts, in 4 rows");
-  check(text(strip) === "Replace with Whole words Match case 8 places: 3 cards, Quick facts Replace the ticked (8) Close",
+  check(text(strip) === "Replace with Whole words Match case 8 places: 3 replies, Quick facts Replace the ticked (8) Close",
     "bp5b the strip reads Replace with, Whole words, Match case, the count and the button: " + text(strip));
   check(/class="cbx on" role="checkbox" aria-checked="true" data-act="find-whole"/.test(strip) && /class="cbx" role="checkbox" aria-checked="false" data-act="find-case"/.test(strip)
         && /data-act="find-do">[^]*Replace the ticked \(8\)/.test(strip) && /data-act="find-close">Close</.test(strip),
@@ -197,7 +197,7 @@ async function main(argv) {
   check(calls.includes("replacePlaces") && left(d1) === 2 && d1.cards.reduce((n, c) => n + Object.values(c.body).filter(t => t.includes("19 zł")).length, 0) === 4
         && !d1.facts.includes("18 zł") && d1.facts.split("19 zł").length - 1 === 2 && d1.cards.find(c => c.id === ids[1]).body.en.includes("18 zł"),
     "bp5f Replace the ticked changes the 6 ticked places and leaves the unticked card as it was");
-  check(P.S.find === null && P.S.q === "" && /Replaced: 6 places \(2 cards, Quick facts\)\./.test(text(P.S.undo.said)) ,
+  check(P.S.find === null && P.S.q === "" && /Replaced: 6 places \(2 replies, Quick facts\)\./.test(text(P.S.undo.said)) ,
     "bp5g the strip closes, the search is cleared, and the undo bar says what was replaced: " + (P.S.undo && P.S.undo.said));
   await P.ACTS["card-undo"]();
   check(Buffer.compare(bytes(dir), before) === 0, "bp5h one Undo puts the whole replacement back, byte for byte");
@@ -250,7 +250,7 @@ async function main(argv) {
   P.S.section = "import";
   P.paintImportAffordance();
   const imp = mainHtml();
-  check(/<h1>Spreadsheet<\/h1>/.test(imp) && /To a spreadsheet/.test(imp) && /data-act="export-cards">[^]*Export cards/.test(imp)
+  check(/<h1>Spreadsheet<\/h1>/.test(imp) && /To a spreadsheet/.test(imp) && /data-act="export-cards">[^]*Export replies/.test(imp)
         && !/From a spreadsheet|sheet-pick/.test(imp),
     "bp6a the Spreadsheet page offers export and leaves import to the common entry");
   const ui = ["app.js", "team-page.js", "index.html"].map(f => fs.readFileSync(path.join(ROOT, "ui", f), "utf8")).join("\n");
@@ -276,14 +276,14 @@ async function main(argv) {
   fs.writeFileSync(SHEET, csvOf(edit));
   const pickSheet = async () => { await P.ACTS.import(); await P.ACTS["wiz-pick"](); };
   await pickSheet();
-  const NOTREAD = "Intents and roles are edited in Studio itself, so the sheet's columns for them are passed over.";
+  const NOTREAD = "Scenarios and roles are edited in Studio itself, so the sheet's columns for them are passed over.";
   const sheet = P.S.wiz && P.S.wiz.patch;
   check(calls.includes("importPick") && calls.includes("sheetPlan") && !calls.includes("importPlan") && sheet?.counts.changed === 2,
     "bp6c Import routes a sheet with matching ids to the patch preview");
   const pane = mainHtml();
   check(/Changed 2 · New 1 · Unchanged 3 · Not in the sheet 1/.test(text(pane)) && /matched by the id column/.test(text(pane))
-        && /<th>What changes<\/th><th>Was<\/th><th>Becomes<\/th>/.test(pane) && /new card, row 7/.test(text(pane))
-        && /not in the sheet/.test(text(pane)) && /stays as it is/.test(text(pane)) && /Put into the draft \(3 cards\)/.test(text(pane)),
+        && /<th>What changes<\/th><th>Was<\/th><th>Becomes<\/th>/.test(pane) && /new reply, row 7/.test(text(pane))
+        && /not in the sheet/.test(text(pane)) && /stays as it is/.test(text(pane)) && /Put into the draft \(3 replies\)/.test(text(pane)),
     "bp6d markup: the counts, the Archive's three columns, the new card with its row, the missing one left alone, and the button: " + text(pane).slice(0, 220));
   check(sheet?.notRead === true && text(pane).includes(NOTREAD),
     "bp6d2 a sheet with an intents or a role column carries the one line saying they are not read");
@@ -340,26 +340,26 @@ async function main(argv) {
   Q.paint();
   [ids[0], ids[1], ids[2]].forEach(id => Q.ACTS.tick(el({ "data-id": id })));
   const pb = text(pl.node("#bulk").innerHTML);
-  check(/3 zaznaczone karty Card A Card B Card C Przenieś do kategorii/.test(pb) && /Wycofaj/.test(pb)
-        && /Eksportuj karty Zaznaczenie zostaje przy każdym wyszukiwaniu Odznacz wszystkie/.test(pb) && !/Usuń/.test(pb)
+  check(/3 zaznaczone odpowiedzi Card A Card B Card C Przenieś do kategorii/.test(pb) && /Wycofaj/.test(pb)
+        && /Eksportuj odpowiedzi Zaznaczenie zostaje przy każdym wyszukiwaniu Odznacz wszystkie/.test(pb) && !/Usuń/.test(pb)
         && /title="Shift\+klik zaznacza zakres"/.test(pl.node("#bulk").innerHTML),
     "bp7a the bar in Polish, in the sheet's words: " + pb);
   Q.S.q = "18 zł";
   Q.S.find = { whole: true, matchCase: false, to: "19 zł", rows: null, places: 0, off: new Set(), asked: null };
   Q.S.find.rows = (await S.findPlaces(dir, { find: "18 zł" })).rows;
   const ps = text(Q.findStrip());
-  check(/Zamień na/.test(ps) && /Całe słowa/.test(ps) && /Wielkość liter/.test(ps) && /8 miejsc: 3 karty, Szybkie fakty/.test(ps)
+  check(/Zamień na/.test(ps) && /Całe słowa/.test(ps) && /Wielkość liter/.test(ps) && /8 miejsc: 3 odpowiedzi, Szybkie fakty/.test(ps)
         && /Zamień zaznaczone \(8\)/.test(ps) && /Zamknij/.test(ps) && /Podgląd/.test(text(Q.findTable())),
     "bp7b the strip and the preview in Polish, with the sheet's own count line: " + ps);
   Q.S.find = null;
   Q.ACTS.import();
   await Q.ACTS["wiz-pick"]();
   const pp = text(pl.node("#main").innerHTML);
-  check(/dopasowanie po kolumnie id/.test(pp) && /Zmienione: 2 · Nowe: 1 · Bez zmian: 3 · Brak w arkuszu: 1/.test(pp) && /nowa karta, wiersz 7/.test(pp)
-        && /nie ma w arkuszu/.test(pp) && /zostaje bez zmian/.test(pp) && /Wprowadź do szkicu \(3 karty\)/.test(pp),
+  check(/dopasowanie po kolumnie id/.test(pp) && /Zmienione: 2 · Nowe: 1 · Bez zmian: 3 · Brak w arkuszu: 1/.test(pp) && /nowa odpowiedź, wiersz 7/.test(pp)
+        && /nie ma w arkuszu/.test(pp) && /zostaje bez zmian/.test(pp) && /Wprowadź do szkicu \(3 odpowiedzi\)/.test(pp),
     "bp7c the sheet's pane in Polish: " + pp.slice(0, 200));
   Q.S.undo = { dir, bulk: true, said: Q.bulkSaid({ kind: "retire", cards: 3 }) };
-  check(/^Wycofano:\s3\skarty\.$/.test(Q.S.undo.said), "bp7d the undo bar's line after a Retire is the copywriter's Polish: " + Q.S.undo.said);
+  check(/^Wycofano:\s3\sodpowiedzi\.$/.test(Q.S.undo.said), "bp7d the undo bar's line after a Retire is the copywriter's Polish: " + Q.S.undo.said);
 
   P.ACTS["wiz-cancel"]();
   calls.length = 0;
@@ -485,7 +485,7 @@ async function main(argv) {
     Pg.paint();
     Pg.ACTS.tick(el({ "data-id": ids[0] })); Pg.ACTS.tick(el({ "data-id": ids[2] }));
     const bar = h.node("#bulk").innerHTML;
-    f.tray = count(bar, 'data-act="export-cards"') === 1 && !/bulk-export|csv-export-all/.test(bar) && /Export cards/.test(text(bar));
+    f.tray = count(bar, 'data-act="export-cards"') === 1 && !/bulk-export|csv-export-all/.test(bar) && /Export replies/.test(text(bar));
     pickTo = path.join(SCRATCH, "exp-" + (++expN)); delete lastArgs.exportCards;
     await Pg.ACTS["export-cards"]();
     const got = lastArgs.exportCards && lastArgs.exportCards[1];

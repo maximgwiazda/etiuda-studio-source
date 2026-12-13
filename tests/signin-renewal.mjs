@@ -347,15 +347,11 @@ await leg("sr6", "the provider refusing while the proof is only due changes noth
   const a = await C.quietCheck(ask, LEAD, clock.now);
   const before = JSON.stringify(st);
   const after = await C.afterCheck(io, MS, a, st, LEAD, () => clock.now);
-  /* Unchanged but for what the check's own answer says afresh (keepWho: the licences administered and their seats held among them). */
-  const kept = C.keepWho(JSON.parse(before), a);
-  delete kept.signinNoLicence;
-  const ok = a.ok === true && a.proof === "due" && after.answer === a && JSON.stringify(after.state) === JSON.stringify(kept)
-    && after.state.refreshSealed === st.refreshSealed && !!st.refreshSealed && after.state.signinAsk === undefined;
+  const ok = a.ok === true && a.proof === "due" && after.answer === a && JSON.stringify(after.state) === before;
   st = after.state;
   /* The shell takes the check's own answer, as it would any ok check. */
   if (after.answer.ok === true) await C.take(after.answer, ctx());
-  return { ok, said: [a.ok ? "ok" : a.reason, "proof:" + a.proof, after.answer === a ? "check-taken" : "OTHER", JSON.stringify(after.state) === JSON.stringify(kept) ? "unchanged" : "CHANGED"].join(" ") };
+  return { ok, said: [a.ok ? "ok" : a.reason, "proof:" + a.proof, after.answer === a ? "check-taken" : "OTHER", JSON.stringify(after.state) === before ? "unchanged" : "CHANGED"].join(" ") };
 });
 
 await leg("sr7", "at day 30 the check answers \"signin\", the seat stops counting (a colleague refused a minute before takes it now), the seal is forgotten and the cover asks the lead, the licence file where it was and active", async () => {
@@ -946,13 +942,11 @@ function seatShell(box) {
     + "\nreturn { relaySeatTold, seatRenewNow };";
   return new Function(...names, text)(...names.map((n) => stands[n]));
 }
-/** The owner `key` signs `persons` (by their pseudonyms on licence `id`) out everywhere, naming licence `id` by its public reference, as
- *  every administrative act names its licence (the gate admits on that licence alone). */
-const signOutEverywhere = (key, persons, id) => {
-  const t = clock.now + Math.floor(Math.random() * 1000), licence = refOfLicence(id);
-  return ask("person/signout", Buffer.from(JSON.stringify({ persons, lead: key.public, t, licence, sig: crypto.sign(null, Buffer.from(Q.personSignoutBytes({ persons, lead: key.public, t, licence })), key.privateKey).toString("hex") })));
+/** The owner `key` signs `persons` (by their pseudonyms on licence `id`) out everywhere. */
+const signOutEverywhere = (key, persons) => {
+  const t = clock.now + Math.floor(Math.random() * 1000);
+  return ask("person/signout", Buffer.from(JSON.stringify({ persons, lead: key.public, t, sig: crypto.sign(null, Buffer.from(Q.personSignoutBytes({ persons, lead: key.public, t })), key.privateKey).toString("hex") })));
 };
-const refOfLicence = (id) => crypto.createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).update("etiuda-licence-ref\n" + id).digest("hex").slice(0, 32);
 const personOf = (sub, tid) => crypto.createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).update(["etiuda-licence-person", "https://login.microsoftonline.com/" + tid + "/v2.0", sub].join("\n")).digest("hex");
 const personOut = (id, person) => crypto.createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).update("etiuda-licence-person-out\n" + id + "\n" + person).digest("hex");
 /** Until `done()` or a second of the process's own time: the shell's renewal runs on its own, as the channel's onSeat leaves it. */
@@ -970,7 +964,7 @@ await leg("sr16", "sign out everywhere, live: a Studio online on a team it leads
   await sh.seatRenewNow();
   const round = async (team, after) => {
     clock.now += after;
-    const out = await signOutEverywhere(key, [personOut(lic && lic.id, personOf(sub, tid))], lic && lic.id);
+    const out = await signOutEverywhere(key, [personOut(lic && lic.id, personOf(sub, tid))]);
     clock.now += 30 * 1000;
     provider.asked.length = 0;
     sh.relaySeatTold(team, "refused");
@@ -1022,7 +1016,7 @@ await leg("sr16c", "the daily check tells the page as the renewal does: a Studio
   const box = { st: (await renewNow(st0, key)).state, key, signals: 0 };
   const lic = db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND paid_until > ?").get(personOf(sub, tid), clock.now);
   clock.now += 10 * MIN;
-  const out = await signOutEverywhere(key, [personOut(lic && lic.id, personOf(sub, tid))], lic && lic.id);
+  const out = await signOutEverywhere(key, [personOut(lic && lic.id, personOf(sub, tid))]);
   clock.now += MIN;
   const stands = { Date: { now: () => clock.now }, readServiceState: () => box.st, writeServiceState: (x) => { box.st = x; },
     licenceClient: async () => Object.assign({}, C, { providerOf: () => MS }), leadOpen: async () => box.key, leadPub: async () => box.key.public,

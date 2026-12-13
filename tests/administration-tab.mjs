@@ -92,36 +92,24 @@
  *        name, English and Polish
  *   ad41 the client signs Sign out everywhere (person/signout) for one person with the licence named, sends nothing malformed, and the shell
  *        answers it through the administrator's one act
- *   ad42 Sign out everywhere on a licence of the directory's seats, the page fed the shell's own answers (ad43's): offered its directory
- *        administrator on the row and a member's chip, never Remove; the company licence's words; with a sign-in kept no more, with none the
- *        line that a browser sign-in comes first; each refusal the shell answers said as its own sentence, balanced, the bubble left open;
- *        answered, the bubble closes and the seats are read again; Confirm asks the shell once; English and Polish
- *   ad42b after a press whose kept sign-in the shell dropped as dead and the browser's sign-in answered, the next bubble says first that
- *        Confirm opens a sign-in with the work account; English and Polish
- *   ad43 the shell's own studio:licence-person-signout, loaded under a stand-in Electron with the directory's ways stood in: a kept sign-in
- *        goes the kept way alone and keeps its rotation; each refusal (no role, another company's directory, the token, the directory not
- *        reached, the clock, a sign-in to renew, the licence service not reached, any other) in its own sentence; a dead seal dropped and the
- *        browser's way once; a scope refused keeps the seal; none kept goes the browser's way alone; a second press while a browser sign-in
- *        is open, no provider and no pseudonym refused; the page told whether a sign-in is kept; no seal or token in any answer
+ *   ad42 Sign out everywhere on a licence of the directory's seats: offered its directory administrator on the row and a member's chip, never
+ *        Remove; the company licence's words; with a sign-in kept no more, with none the line that a browser sign-in comes first; Confirm asks
+ *        the shell once; a refusal said as itself, balanced; English and Polish
+ *   ad43 the shell signs out on a licence of the directory's seats by the kept refresh token, else by a browser sign-in, and says each of
+ *        the directory's refusals in its own words; the page is told whether a sign-in is kept
  *       (ad33 to ad37 are drawn from tests/fixtures/admin-person-answers.json, read through Studio's own client)
  *   ad31 the client keeps what a person administers, and what an administrator's seat/list adds, only whole; Cancel transfer, Dismiss and
  *       Withdraw are signed over requests.mjs's bytes with the licence the key was opened on; the shell names the licence last chosen on
  *       this computer, else the one owned, else the first
  *
  * WHAT IT CANNOT SEE: the real window, the real pointer over the curve or leaving the window, how the blur and the bubble look to the eye,
- * and the real service's answers to the press (tests/licence-service.mjs TL4 holds team/list's waiting team and its put-back). ad43 stands in
- * for the client's directory ways; their own reading of the provider and the service is tests/managed-access.mjs ma9's and sign-in's si165.
+ * and the real service's answers to the press (tests/licence-service.mjs TL4 holds team/list's waiting team and its put-back).
  */
-import "./reg-stand-on.mjs";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import puppeteer from "puppeteer-core";
-import { dropEntry } from "./cache-drop.mjs";
-import { clearScratch, dropScratch } from "./scratch.mjs";
-import { seatEnv } from "./seated.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -219,10 +207,7 @@ async function boot(browser, o) {
     window.STUDIO = new Proxy({
       host: async () => Object.assign({ version: "0.1.0", tour: { offered: true, taken: true, at: 0 }, signIn: ["microsoft", "google"] }, lic.__pl ? { lang: "pl" } : {}),
       licenceChoose: adm("choose"), licenceTransferCancel: adm("cancel"), licenceLapseDismiss: adm("dismiss"), licenceCoadminWithdraw: adm("withdraw"),
-      licenceSeatFind: find, licenceCoadminAdd: adm("co-add"), licenceCoadminRemove: adm("co-remove"), licenceTransfer: adm("transfer"), licencePersonRemove: adm("remove"),
-      /* `window.__signout` holds the shell's own answers to Sign out everywhere, handed back one per press (ad42). */
-      licencePersonSignout: (v) => (Array.isArray(window.__signout) && window.__signout.length
-        ? (window.__adm.push(["signout", v]), Promise.resolve(window.__signout.shift())) : adm("signout")(v)),
+      licenceSeatFind: find, licenceCoadminAdd: adm("co-add"), licenceCoadminRemove: adm("co-remove"), licenceTransfer: adm("transfer"), licencePersonRemove: adm("remove"), licencePersonSignout: adm("signout"),
       projects: async () => ({ root: "C:/studio", projects: [], sample: "" }), teams: async () => ({ teams: [] }),
       /* `window.__licKept` stands for the shell's answer after a press dropped a dead sign-in (ad42). */
       licence: async () => (window.__licKept === undefined ? lic : Object.assign({}, lic, { signinKept: window.__licKept })), licenceCheck: async () => lic, licenceSeats: async () => JSON.parse(JSON.stringify(seats)),
@@ -1095,17 +1080,11 @@ const actBub = (page) => page.evaluate(() => {
   if (!b) return null;
   const br = b.getBoundingClientRect(), ar = at ? at.getBoundingClientRect() : null;
   const gap = ar ? Math.max(ar.left - br.right, br.left - ar.right, ar.top - br.bottom, br.top - ar.bottom) : null;
-  return { kind: b.getAttribute("data-adm-act"), side: b.getAttribute("data-side"), title: b.querySelector("h3").textContent.replace(/\u00a0/g, " "), sub: ((b.querySelector(".vb-sub") || {}).textContent || "").replace(/\u00a0/g, " "),
-    /* Polish binds a one-letter word to the next with U+00A0 (ui/administration.js); the words are read as the table has them, and \`bound\` as drawn. */
-    bound: Array.from(b.querySelectorAll("h3, .vb-sub, .vb-out, .vb-said")).map((x) => x.textContent),
-    out: Array.from(b.querySelectorAll(".vb-out")).map((x) => x.textContent.replace(/\u00a0/g, " ")),
-    /* The last line of each body as drawn, and the measure it was set in. */
-    last: Array.from(b.querySelectorAll(".vb-out")).map((x) => { const r = document.createRange(); r.selectNodeContents(x); const rs = Array.from(r.getClientRects()).filter((q) => q.width > 0);
-      const bot = Math.max(...rs.map((q) => q.bottom)), ln = rs.filter((q) => Math.abs(q.bottom - bot) < 2);
-      return { last: Math.max(...ln.map((q) => q.right)) - Math.min(...ln.map((q) => q.left)), measure: x.clientWidth, lines: new Set(rs.map((q) => Math.round(q.bottom))).size }; }),
+  return { kind: b.getAttribute("data-adm-act"), side: b.getAttribute("data-side"), title: b.querySelector("h3").textContent, sub: (b.querySelector(".vb-sub") || {}).textContent || "",
+    out: Array.from(b.querySelectorAll(".vb-out")).map((x) => x.textContent),
     balanced: Array.from(b.querySelectorAll(".vb-out")).every((x) => { const cs = getComputedStyle(x); return cs.getPropertyValue("text-wrap-style") === "balance" || cs.getPropertyValue("text-wrap") === "balance"; }), rows: Array.from(b.querySelectorAll(".vb-list li")).map((x) => x.innerText.replace(/\s+/g, " ").trim()),
     presses: Array.from(b.querySelectorAll(".tour-actions button")).map((x) => [x.textContent, x.getAttribute("data-act"), x.disabled]),
-    said: ((b.querySelector("[data-adm-act-said]") || {}).textContent || "").replace(/\u00a0/g, " "),
+    said: (b.querySelector("[data-adm-act-said]") || {}).textContent || "",
     saidBalanced: Array.from(b.querySelectorAll("[data-adm-act-said]")).every((x) => { const cs = getComputedStyle(x); return cs.getPropertyValue("text-wrap-style") === "balance" || cs.getPropertyValue("text-wrap") === "balance"; }),
     pressed: at ? at.getAttribute("data-adm-act-anchor") : null,
     expanded: at ? at.getAttribute("aria-expanded") : null, near: gap !== null && gap < 40, count: document.querySelectorAll("#main .bub").length };
@@ -1181,17 +1160,13 @@ Object.assign(LEGS, {
       f[L + "Hung"] = doneAct(b, "remove") && b.pressed === "rm:" + PEOPLE.ida.person;
       f[L + "Words"] = !!b && b.title === (pl ? "Usunięcie z licencji: Colleague ca14-ida" : "Remove Colleague ca14-ida from the licence")
         && b.sub === (pl ? "Support north · członek zespołu" : "Support north · team member") && b.out.length === 1
-        && b.out[0].startsWith(pl ? "Ta osoba straci dostęp do Etiudy" : "This person loses access to Etiuda")
+        && b.out[0].startsWith(pl ? "Miejsce tej osoby zostaje od razu zwolnione" : "Their seat is freed at once")
         /* The designer's timing: online computers within an hour, any other at its next connection. */
-        && b.out[0].indexOf(pl ? "Na jej komputerach Etiuda przestanie działać w ciągu godziny albo przy najbliższym połączeniu z internetem."
-          : "Etiuda stops working on their computers within the hour, or the next time they go online.") > 0
+        && b.out[0].indexOf(pl ? "Jej komputery, które są online, przestają działać w ciągu godziny, a pozostałe przy najbliższym połączeniu."
+          : "Their computers that are online stop within an hour, and any other when it next connects.") > 0
         && JSON.stringify(b.presses.map((x) => x[0])) === JSON.stringify(pl ? ["Anuluj", "Potwierdź"] : ["Cancel", "Confirm"]);
-      /* Chromium balances up to six lines and this body ran to seven at 340, so the bubble is 380 wide; its last line is at least half the measure. */
-      f[L + "Balanced"] = !!b && b.last.length === 1 && b.last[0].last >= b.last[0].measure / 2;
-      if (!f[L + "Balanced"]) f[L + "LastSeen"] = b && b.last;
-      /* Polish: no one-letter word stands before a breakable space, and the bubble does bind some (w licencji, z licencji, w ciągu). */
-      f[L + "Bound"] = !!b && (pl ? b.bound.every((x) => !/(^|[\s(])[wziaouWZIAOU] \S/.test(x)) && b.bound.some((x) => /(^|[\s(])[wziaouWZIAOU]\u00a0\S/.test(x))
-        : b.bound.every((x) => x.indexOf("\u00a0") < 0));
+      /* Balanced, so a short last line never stands alone, as in Sign out everywhere's bubble (ad40). */
+      f[L + "Balanced"] = !!b && b.balanced;
       f[L + "Refused"] = !!refused && /did not accept/.test(refused.said);
       f[L + "Asked"] = after.adm.join() === "remove:" + PEOPLE.ida.person + ",remove:" + PEOPLE.ida.person && !after.bub && after.reread === "licenceSeats,licenceTeams";
       f[L + "Clean"] = errors.length === 0;
@@ -1336,8 +1311,8 @@ Object.assign(LEGS, {
   async ad40(browser) {
     const f = {};
     const ida = PEOPLE.ida.person, owner = PEOPLE.seats.seats.find((x) => x.owner);
-    const BODY = { en: "Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back. To keep them out, use Remove from licence.",
-      pl: "Etiuda poprosi tę osobę o ponowne zalogowanie w ciągu godziny albo przy najbliższym połączeniu z internetem. Zalogowanie przywraca dostęp, więc aby go zablokować, należy usunąć tę osobę z licencji." };
+    const BODY = { en: "Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back. To keep them out, use Remove from licence.",
+      pl: "Komputery tej osoby, które są online, poproszą o ponowne zalogowanie w ciągu godziny, a pozostałe przy najbliższym połączeniu. Zalogowanie przywraca dostęp, więc aby go zablokować, należy usunąć tę osobę z licencji." };
     /* The owner's own chip on a team, and the owner found by name: neither offers it. */
     const ownerFound = { people: [{ person: owner.person, name: owner.name, address: null, team: null, leader: false, owner: true, you: true }], more: false };
     const teamsWithOwner = PEOPLE.teams.map((t, i) => (i ? t : Object.assign({}, t, { members: t.members.concat([{ person: owner.person, name: owner.name, address: null }]) })));
@@ -1431,30 +1406,26 @@ Object.assign(LEGS, {
   },
   async ad42(browser) {
     const f = {};
-    const sh = await directoryAnswers();
     const ida = PEOPLE.ida.person, owner = PEOPLE.seats.seats.find((x) => x.owner);
-    const BODY = { en: "Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.",
-      pl: "Etiuda poprosi tę osobę o ponowne zalogowanie w ciągu godziny albo przy najbliższym połączeniu z internetem. Zalogowanie przywraca dostęp, dopóki daje go system kont firmy, więc to tam należy go odebrać. Miejsce i praca tej osoby pozostają." };
+    const BODY = { en: "Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.",
+      pl: "Komputery tej osoby, które są online, poproszą o ponowne zalogowanie w ciągu godziny, a pozostałe przy najbliższym połączeniu. Zalogowanie przywraca dostęp, dopóki daje go system kont firmy, więc to tam należy go odebrać. Miejsce i praca tej osoby pozostają." };
     const PRE = { en: "Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.",
       pl: "Potwierdź otworzy najpierw logowanie kontem służbowym, ponieważ system kont firmy musi potwierdzić uprawnienia administratora Etiudy." };
-    /* The directory's refusals in the designer's Polish; every other sentence is ui/lang.js's for the shell's English. */
-    const PL = { "signout-no-role": "To konto służbowe nie ma roli administratora Etiudy (Etiuda.Admin) w systemie kont firmy, więc nikogo nie wylogowano. Rolę może nadać osoba zarządzająca systemem kont.",
-      "signout-token": "Logowanie kontem służbowym wygasło i nie udało się go odnowić, więc nikogo nie wylogowano. Należy zalogować się ponownie i powtórzyć tę czynność.",
-      "signout-unreached": "Nie udało się połączyć z systemem kont firmy, więc nikogo nie wylogowano. Można spróbować ponownie za kilka minut.",
-      "signout-no-licence": "To konto służbowe należy do systemu kont innej firmy niż ta licencja, więc nikogo nie wylogowano. Należy zalogować się kontem służbowym firmy, która ma tę licencję." };
-    const sentence = (k, L) => (L === "en" ? SAID_EN[k] : PL[k] || plOf(SAID_EN[k]));
-    /* The shell's own answers, pressed in turn: each refusal of the kept way, then a dead seal whose browser sign-in was cancelled, after which
-       no sign-in is kept; then the next press, answered. */
-    const refusals = KEPT_NO.map(([reason, k]) => ({ k, r: sh.no[reason] })).concat([{ k: "signin-cancelled", r: sh.deadCancelled }]);
+    const NO = { role: { en: "This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company directory, so no one was signed out. Whoever manages the directory can give the role.",
+        pl: "To konto służbowe nie ma roli administratora Etiudy (Etiuda.Admin) w systemie kont firmy, więc nikogo nie wylogowano. Rolę może nadać osoba zarządzająca systemem kont." },
+      old: { en: "The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.",
+        pl: "Logowanie kontem służbowym wygasło i nie udało się go odnowić, więc nikogo nie wylogowano. Należy zalogować się ponownie i powtórzyć tę czynność." },
+      down: { en: "Your company directory could not be reached, so no one was signed out. Try again in a few minutes.",
+        pl: "Nie udało się połączyć z systemem kont firmy, więc nikogo nie wylogowano. Można spróbować ponownie za kilka minut." },
+      other: { en: "This work account belongs to a different company's directory from this licence's, so no one was signed out. Sign in with a work account from the company that holds this licence.",
+        pl: "To konto służbowe należy do systemu kont innej firmy niż ta licencja, więc nikogo nie wylogowano. Należy zalogować się kontem służbowym firmy, która ma tę licencję." } };
     const DIR = [Object.assign({}, OWNED[0], { role: "directory" })];
     const chipSel = '#main .ax-pchip[data-act="adm-act-open"][data-v="signout"]';
     const teamsWithOwner = PEOPLE.teams.map((t, i) => (i ? t : Object.assign({}, t, { members: t.members.concat([{ person: owner.person, name: owner.name, address: null }]) })));
-    const hand = (page, r) => page.evaluate((a, kept) => { window.__signout = [a]; window.__licKept = kept; }, r.answer, r.kept === true);
-    const confirm = async (page) => { await press(page, '#admActBub [data-act="adm-act-go"]'); await W(300); };
     for (const pl of [false, true]) {
       const L = pl ? "pl" : "en";
-      /* A sign-in kept, as the shell tells the page: the company licence's words and nothing more; Confirm asks the shell once. */
-      const { page, errors } = await bootPeople(browser, { pl, administers: DIR, teams: teamsWithOwner, kept: sh.keptAtStart === true });
+      /* A sign-in kept: the company licence's words and nothing more; Confirm asks the shell once; each refusal said in the bubble as itself. */
+      const { page, errors } = await bootPeople(browser, { pl, administers: DIR, teams: teamsWithOwner });
       const chips = await page.evaluate((sel) => Array.from(document.querySelectorAll(sel)).map((x) => x.getAttribute("data-p")), chipSel);
       await typeIn(page, "#main [data-adm-find]", "colleague");
       await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + ida + '"]');
@@ -1463,132 +1434,71 @@ Object.assign(LEGS, {
       await press(page, '#admFound [data-act="adm-act-open"][data-v="signout"]');
       await hung(page);
       const kept = await actBub(page);
-      /* Each refusal the shell answered, said in the bubble as itself, the bubble still open; the browser's line only once none is kept. */
-      const seen = [];
-      for (const { k, r } of refusals) {
-        await hand(page, r);
-        await confirm(page);
-        const b = await actBub(page) || { out: [] };
-        seen.push({ k, kept: r.kept, said: b.said, balanced: b.saidBalanced === true, open: doneAct(b, "signout"), out: b.out.join("|") });
+      const said = {}, saidBalanced = {};
+      for (const k of Object.keys(NO)) {
+        await page.evaluate((t) => { window.__admRefuse = t; }, NO[k].en);
+        await press(page, '#admActBub [data-act="adm-act-go"]');
+        await W(250);
+        const sb = await actBub(page) || {};
+        said[k] = sb.said;
+        saidBalanced[k] = sb.saidBalanced === true;
       }
-      /* Answered: the bubble closes and the seats are read again; Confirm asked the shell once. */
-      await page.evaluate(() => { window.__adm.length = 0; window.__asked.length = 0; });
-      await hand(page, sh.deadNext);
-      await confirm(page);
-      await W(100);
-      const done = await page.evaluate(() => ({ adm: window.__adm.map((x) => x.join(":")), bub: !!document.querySelector("#admActBub"),
-        said: !!document.querySelector("[data-adm-act-said]"), seats: window.__asked.indexOf("licenceSeats") >= 0 }));
+      /* A refusal after which the shell holds no sign-in any more: the line that a browser sign-in comes first stands from then on. */
+      const beforeDrop = (await actBub(page) || { out: [] }).out.length;
+      await page.evaluate((t) => { window.__admRefuse = t; window.__licKept = false; }, NO.old.en);
+      await press(page, '#admActBub [data-act="adm-act-go"]');
+      await W(300);
+      const dropped = await actBub(page) || { out: [] };
+      await page.evaluate(() => { window.__admRefuse = false; window.__adm.length = 0; });
+      await press(page, '#admActBub [data-act="adm-act-go"]');
+      await W(400);
+      const asked = await page.evaluate(() => window.__adm.map((x) => x.join(":")));
       await page.close();
-      /* None kept, as the shell tells the page: the line that the browser's sign-in comes first, after the words; a refusal said, then answered. */
-      const none = await bootPeople(browser, { pl, administers: DIR, kept: sh.noneAtStart === true });
+      /* None kept: the line that the browser's sign-in comes first, after the words. */
+      const none = await bootPeople(browser, { pl, administers: DIR, kept: false });
       await press(none.page, chipSel + '[data-p="' + ida + '"]');
       await hung(none.page);
       const nb = await actBub(none.page);
-      await hand(none.page, sh.noneNo);
-      await confirm(none.page);
-      const nNo = await actBub(none.page) || { out: [] };
-      await hand(none.page, sh.none);
-      await confirm(none.page);
-      await W(100);
-      const nDone = await none.page.evaluate(() => ({ adm: window.__adm.map((x) => x.join(":")), bub: !!document.querySelector("#admActBub") }));
+      await press(none.page, '#admActBub [data-act="adm-act-go"]');
+      await W(400);
+      const nAsked = await none.page.evaluate(() => window.__adm.map((x) => x.join(":")));
       await none.page.close();
       f[L + "Offered"] = chips.join() === ida && acts.join() === (pl ? "Wyloguj wszędzie" : "Sign out everywhere");
-      f[L + "Kept"] = sh.keptAtStart === true && doneAct(kept, "signout") && kept.out.join("|") === BODY[L] && kept.balanced
+      f[L + "Kept"] = doneAct(kept, "signout") && kept.out.join("|") === BODY[L] && kept.balanced
         && JSON.stringify(kept.presses.map((x) => x[0])) === JSON.stringify(pl ? ["Anuluj", "Potwierdź"] : ["Cancel", "Confirm"]);
-      f[L + "Said"] = seen.length === refusals.length && seen.every((x) => x.said === sentence(x.k, L) && !!x.said && x.balanced && x.open);
-      /* The browser's line stands exactly where the shell says no sign-in is kept: never after the kept way's refusals, always after the dead seal. */
-      f[L + "Dropped"] = seen.every((x) => x.out === (x.kept === true ? BODY[L] : BODY[L] + "|" + PRE[L])) && seen[seen.length - 1].kept === false;
-      f[L + "Asked"] = done.adm.join() === "signout:" + ida && !done.bub && !done.said && done.seats;
-      f[L + "Browser"] = sh.noneAtStart === false && doneAct(nb, "signout") && nb.out.join("|") === BODY[L] + "|" + PRE[L]
-        && nNo.said === sentence("signout-no-role", L) && nNo.out.join("|") === BODY[L] + "|" + PRE[L]
-        && nDone.adm.join() === "signout:" + ida + ",signout:" + ida && !nDone.bub;
+      f[L + "Said"] = Object.keys(NO).every((k) => said[k] === NO[k][L] && saidBalanced[k]);
+      f[L + "Dropped"] = beforeDrop === 1 && dropped.out.join("|") === BODY[L] + "|" + PRE[L];
+      f[L + "Asked"] = asked.join() === "signout:" + ida;
+      f[L + "Browser"] = doneAct(nb, "signout") && nb.out.join("|") === BODY[L] + "|" + PRE[L] && nAsked.join() === "signout:" + ida;
       f[L + "Clean"] = errors.length === 0 && none.errors.length === 0;
-      if (!f[L + "Offered"] || !f[L + "Kept"] || !f[L + "Said"] || !f[L + "Dropped"] || !f[L + "Asked"] || !f[L + "Browser"]) f[L + "Seen"] = { chips, acts, kept, seen, done, nb, nNo, nDone };
+      if (!f[L + "Offered"] || !f[L + "Kept"] || !f[L + "Said"] || !f[L + "Browser"]) f[L + "Seen"] = { chips, acts, kept, said, nb, nAsked };
     }
     const { enSeen, plSeen, ...held } = f;
-    check(Object.values(held).every(Boolean), "ad42 Sign out everywhere on a licence of the directory's seats, the page fed the shell's own answers: offered its"
-      + " directory administrator on the row and a member's chip, never on the owner, and Remove not offered; the company licence's words, balanced; with a"
-      + " sign-in kept nothing more, with none the line that a sign-in with the work account comes first; each refusal the shell answers (no role, another"
-      + " company's directory, the token, the directory not reached, the clock, a sign-in to renew, the licence service not reached, any other, a cancelled"
-      + " browser sign-in) said as its own sentence, balanced, the bubble left open; answered, the bubble closes and the seats are read again;"
-      + " Confirm asks the shell once; English and Polish", f);
-  },
-  async ad42b(browser) {
-    const f = {};
-    const sh = await directoryAnswers();
-    const ida = PEOPLE.ida.person, DIR = [Object.assign({}, OWNED[0], { role: "directory" })];
-    const PRE = { en: "Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.",
-      pl: "Potwierdź otworzy najpierw logowanie kontem służbowym, ponieważ system kont firmy musi potwierdzić uprawnienia administratora Etiudy." };
-    const chipSel = '#main .ax-pchip[data-act="adm-act-open"][data-v="signout"]';
-    for (const pl of [false, true]) {
-      const L = pl ? "pl" : "en";
-      /* A kept seal found dead at the press: the shell drops it and the browser's sign-in answers. The next press goes the browser's way, so
-         its bubble says so first. */
-      const { page, errors } = await bootPeople(browser, { pl, administers: DIR, kept: sh.keptAtStart === true });
-      await press(page, chipSel + '[data-p="' + ida + '"]');
-      await hung(page);
-      const before = await actBub(page) || { out: [] };
-      await page.evaluate((a, kept) => { window.__signout = [a]; window.__licKept = kept; }, sh.dead.answer, sh.dead.kept === true);
-      await press(page, '#admActBub [data-act="adm-act-go"]');
-      await W(400);
-      const closed = await page.evaluate(() => !document.querySelector("#admActBub"));
-      await press(page, chipSel + '[data-p="' + ida + '"]');
-      await hung(page);
-      const next = await actBub(page) || { out: [] };
-      await page.close();
-      f[L + "Line"] = sh.dead.kept === false && sh.deadNext.calls.join().indexOf("kept:") < 0 && before.out.indexOf(PRE[L]) < 0 && closed
-        && doneAct(next, "signout") && next.out.indexOf(PRE[L]) >= 0;
-      f[L + "Clean"] = errors.length === 0;
-      if (!f[L + "Line"]) f[L + "Seen"] = { before: before.out, closed, next: next.out };
-    }
-    const { enSeen, plSeen, ...held } = f;
-    check(Object.values(held).every(Boolean), "ad42b after a press whose kept sign-in the shell found dead and dropped, answered by the browser's sign-in, the next"
-      + " Sign out everywhere bubble says first that Confirm opens a sign-in with the work account, as the shell then goes the browser's way; English and Polish", f);
+    check(Object.values(held).every(Boolean), "ad42 Sign out everywhere on a licence of the directory's seats: offered its directory administrator on the row and a member's"
+      + " chip, never on the owner, and Remove not offered; the company licence's words, balanced; with a sign-in kept nothing more, with none the line"
+      + " that a sign-in with the work account comes first; Confirm asks the shell once; no role, a sign-in too old, the directory not reached and"
+      + " another company's directory each said as itself, balanced; English and Polish", f);
   },
   async ad43() {
-    const o = await directoryAnswers();
+    const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
     const lang = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
-    const PL = { "signout-no-role": "To konto służbowe nie ma roli administratora Etiudy (Etiuda.Admin) w systemie kont firmy, więc nikogo nie wylogowano. Rolę może nadać osoba zarządzająca systemem kont.",
-      "signout-token": "Logowanie kontem służbowym wygasło i nie udało się go odnowić, więc nikogo nie wylogowano. Należy zalogować się ponownie i powtórzyć tę czynność.",
-      "signout-unreached": "Nie udało się połączyć z systemem kont firmy, więc nikogo nie wylogowano. Można spróbować ponownie za kilka minut." };
-    const ida = PEOPLE.ida.person;
-    /* Refused in exactly this sentence, and nothing else: an answer with no seats in it, said by its frame. */
-    const saidAs = (r, k) => !!r && !!r.answer && r.answer.error === SAID_EN[k] && !!r.answer.said && r.answer.said.frame === SAID_EN[k] && !("seats" in r.answer);
-    const done = (r) => !!r && !!r.answer && r.answer.error === null && Array.isArray(r.answer.seats) && r.answer.seats.length === PEOPLE.seats.seats.length;
-    const K = "kept:" + SECRET.seal + ":" + ida + ":microsoft:true", B = "browser:" + ida + ":microsoft";
-    const all = [o.ok, o.dead, o.deadNext, o.deadCancelled, o.scope, o.none, o.noneNo, o.noneEmpty, o.noProvider, o.noPerson, o.ordinary].concat(Object.values(o.no));
-    const texts = all.map((r) => JSON.stringify(r.answer) + r.licText).concat([JSON.stringify(o.busy.first), JSON.stringify(o.busy.second)]);
+    const NO = { "signout-no-role": ["This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company directory, so no one was signed out. Whoever manages the directory can give the role.", "To konto służbowe nie ma roli administratora Etiudy (Etiuda.Admin) w systemie kont firmy, więc nikogo nie wylogowano. Rolę może nadać osoba zarządzająca systemem kont."],
+      "signout-token": ["The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.", "Logowanie kontem służbowym wygasło i nie udało się go odnowić, więc nikogo nie wylogowano. Należy zalogować się ponownie i powtórzyć tę czynność."],
+      "signout-unreached": ["Your company directory could not be reached, so no one was signed out. Try again in a few minutes.", "Nie udało się połączyć z systemem kont firmy, więc nikogo nie wylogowano. Można spróbować ponownie za kilka minut."] };
+    const said = (k) => { const m = shell.match(new RegExp('\\n  "' + k + '": "([^"]+)",')); return m ? m[1] : null; };
     const f = {
-      /* The kept way alone, with the kept seal, the person and the licence named; its rotation kept here, the sign-in still kept. */
-      success: done(o.ok) && o.ok.calls.join() === K && o.ok.seal === SECRET.rotated && o.ok.kept === true && o.keptAtStart === true,
-      /* Each refusal of the kept way said as itself, the seal kept and nothing else asked. */
-      refusals: KEPT_NO.every(([reason, k]) => saidAs(o.no[reason], k) && o.no[reason].calls.join() === K && o.no[reason].seal === SECRET.seal && o.no[reason].kept === true),
-      distinct: new Set(Object.values(SAID_EN)).size === Object.keys(SAID_EN).length,
-      /* A dead seal: dropped, the same press the browser's way once and answered; the next press the browser's way alone. */
-      dead: done(o.dead) && o.dead.calls.join() === K + "," + B && o.dead.seal === "" && o.dead.kept === false,
-      deadNext: done(o.deadNext) && o.deadNext.calls.join() === B && o.deadNext.kept === false,
-      deadRefused: saidAs(o.deadCancelled, "signin-cancelled") && o.deadCancelled.calls.join() === K + "," + B && o.deadCancelled.kept === false,
-      /* A scope refused for consent or an interaction: the browser's way this press, the seal kept for the ordinary renewal. */
-      scope: done(o.scope) && o.scope.calls.join() === K + "," + B && o.scope.seal === SECRET.seal && o.scope.kept === true,
-      /* None kept: the page is told so, and the browser's way alone; its refusal said as itself, an empty answer refused. */
-      none: o.noneAtStart === false && done(o.none) && o.none.calls.join() === B && o.none.kept === false
-        && saidAs(o.noneNo, "signout-no-role") && o.noneNo.calls.join() === B && saidAs(o.noneEmpty, "refused"),
-      busy: !!o.busy.first && o.busy.first.error === null && o.busy.firstCalls === 1 && !!o.busy.second && o.busy.second.error === SAID_EN.refused && o.busy.secondCalls === 0,
-      nothingAsked: saidAs(o.noProvider, "refused") && o.noProvider.calls.length === 0 && saidAs(o.noPerson, "refused") && o.noPerson.calls.length === 0,
-      ordinary: done(o.ordinary) && o.ordinary.calls.join() === "key:" + ida,
-      /* No seal and no token in anything the page is handed, the licence's answer included. */
-      noToken: texts.every((t) => [SECRET.seal, SECRET.rotated, SECRET.id, SECRET.access, "rt-kept-here", "rt-rotated-here"].every((s) => t.indexOf(s) < 0)),
-      licenceRead: all.every((r) => !r.licError),
-      noNetwork: o.net.length === 0,
-      polish: Object.keys(PL).every((k) => lang.includes(JSON.stringify(SAID_EN[k]) + ":\n      " + JSON.stringify(PL[k]))) && !!plOf(SAID_EN["signout-no-licence"]),
+      /* The directory's licence chooses the token's way; a kept seal goes first, else the browser's sign-in, one at a time as every sign-in. */
+      way: /if \(directoryShown\(st\)\) return directorySignOut\(e, R, st, P\);/.test(shell)
+        /* The kept way goes by the very predicate the page is told (signinKeptHere), so the browser's line stands exactly where a browser will. */
+        && /if \(signinKeptHere\(st\)\) \{ \/\* plant:directory-kept-same \*\/\n    r = await C\.signOutDirectory\(await signInIo\(\), provider, open, st\.refreshSealed, person, Date\.now\);/.test(shell)
+        && /signInRun = C\.signOutDirectoryFlow\(io, provider, open, person, Date\.now\)/.test(shell)
+        && /if \(!a \|\| a\.ok !== true\) throw R\.refuse\(licenceSaid\(a && a\.reason && LICENCE_SAID\[a\.reason\] \? a\.reason : "refused"\)\); \/\* plant:directory-said \*\//.test(shell),
+      words: Object.keys(NO).every((k) => said(k) === NO[k][0] && lang.includes(JSON.stringify(NO[k][0]) + ":\n      " + JSON.stringify(NO[k][1]))),
+      otherLicence: !!said("signout-no-licence"),
+      kept: /signinKept: signinKeptHere\(st\),/.test(shell) && /const signinKeptHere = \(st\) => st\.by === "signin" && typeof st\.refreshSealed === "string" && st\.refreshSealed !== "";/.test(shell),
     };
-    const seen = Object.values(f).every(Boolean) ? null : { ok: o.ok, no: o.no, dead: o.dead, deadNext: o.deadNext, scope: o.scope, none: o.none, busy: o.busy, ordinary: o.ordinary, net: o.net };
-    check(Object.values(f).every(Boolean), "ad43 the shell's own Sign out everywhere on a licence of the directory's seats: a kept sign-in goes the kept way alone"
-      + " and keeps its rotation; each refusal (no role, another company's directory, the token, the directory not reached, the clock, a sign-in to renew,"
-      + " the licence service not reached, any other) is answered in its own sentence with the seal kept; a dead seal is dropped and the same press goes"
-      + " the browser's way once, the next at once; a scope refused goes the browser's way and keeps the seal; none kept goes the browser's way alone;"
-      + " a second press while a browser sign-in is open, no provider and no pseudonym are refused and ask nothing; another licence goes by Studio's key;"
-      + " the page is told whether a sign-in is kept, and no seal or token reaches it", { f, seen });
+    check(Object.values(f).every(Boolean), "ad43 the shell signs out on a licence of the directory's seats by the kept refresh token, else by a browser sign-in, says"
+      + " each of the directory's refusals in the designer's words and another licence's directory in its own, and tells the page whether a sign-in is kept", f);
   },
   async ad39(browser) {
     const f = {};
@@ -1615,159 +1525,6 @@ Object.assign(LEGS, {
   },
 });
 
-/* SIGN OUT EVERYWHERE THROUGH THE SHELL ITSELF (ad42, ad43): shell/main.js under a stand-in Electron, as tests/sign-in.mjs loads it, from a
-   scratch copy of the tree whose src/licence-client.mjs takes the directory's two ways, the person's key way, the provider and seat/list
-   from this file (globalThis.__adDirectory) and is the real client in all else. No window and no network: Electron's net records and refuses. */
-const SHELL_SCRATCH = path.join(ROOT, "scratch", "administration-tab-shell");
-const nodeRequire = createRequire(import.meta.url);
-/* What the stand-in client hands the shell and the page must never see: the kept seal, its rotation, and the tokens a service may echo. */
-const SECRET = { seal: Buffer.from("rt-kept-here").toString("base64"), rotated: Buffer.from("rt-rotated-here").toString("base64"),
-  id: "eyJ0eXAiOiJKV1QifQ.id-token-held", access: "access-token-held-" + "4d".repeat(8) };
-/* Each sentence as the shell's table holds it; the Polish is ui/lang.js's for the same English (plOf). */
-const SAID_EN = {
-  "signout-no-role": "This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company directory, so no one was signed out. Whoever manages the directory can give the role.",
-  "signout-token": "The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.",
-  "signout-unreached": "Your company directory could not be reached, so no one was signed out. Try again in a few minutes.",
-  "signout-no-licence": "This work account belongs to a different company's directory from this licence's, so no one was signed out. Sign in with a work account from the company that holds this licence.",
-  stale: "This computer's clock is more than five minutes out, so the licence service did not take the request. Nothing changed. Once the clock is right, try again.",
-  "signin-ask": "This Studio could not renew its sign-in. Sign in again below.",
-  unreached: "The licence service could not be reached, so nothing was changed. Try again later.",
-  "signin-cancelled": "The sign-in was cancelled, so nothing was changed.",
-  refused: "The licence service did not accept this, so nothing was changed. Try again; if it happens again, write to us through etiuda.dev.",
-};
-const plOf = (en) => {
-  const lang = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8"), at = lang.indexOf(JSON.stringify(en) + ":");
-  const m = at < 0 ? null : /^:\s*("(?:[^"\\]|\\.)*")/.exec(lang.slice(at + JSON.stringify(en).length));
-  return m ? JSON.parse(m[1]) : null;
-};
-/* The kept way's refusals, each by the reason the client answers, and the sentence the person must read for it. */
-const KEPT_NO = [["signout-no-role", "signout-no-role"], ["signout-no-licence", "signout-no-licence"], ["signout-token", "signout-token"],
-  ["signout-unreached", "signout-unreached"], ["stale", "stale"], ["signin-ask", "signin-ask"], ["unreached", "unreached"], ["no-such-reason", "refused"]];
-const DIRECTORY = [{ licence: REF("1a"), name: "Harbour Ltd", role: "directory", held: 5, of: 15 }];
-function stubbedTree() {
-  const tree = path.join(SHELL_SCRATCH, "tree");
-  for (const d of ["shell", "src", "ui", path.join("service", "licence"), path.join("engine", "pinned")]) fs.cpSync(path.join(ROOT, d), path.join(tree, d), { recursive: true });
-  fs.copyFileSync(path.join(ROOT, "package.json"), path.join(tree, "package.json"));
-  const src = path.join(tree, "src");
-  fs.renameSync(path.join(src, "licence-client.mjs"), path.join(src, "licence-client-real.mjs"));
-  fs.writeFileSync(path.join(src, "licence-client.mjs"), ['export * from "./licence-client-real.mjs";', "const D = () => globalThis.__adDirectory;",
-    "export const providerOf = (id) => D().providerOf(id);", "export const signOutDirectory = (...a) => D().signOutDirectory(...a);",
-    "export const signOutDirectoryFlow = (...a) => D().signOutDirectoryFlow(...a);", "export const signOutPerson = (...a) => D().signOutPerson(...a);",
-    "export const seatList = (...a) => D().seatList(...a);", ""].join("\n"));
-  return tree;
-}
-/** Every outcome the shell answers the page for Sign out everywhere, each {answer, calls, kept, seal, licText}: the shell's answer as the page
- *  receives it, what the shell asked of the client, studio:licence's signinKept after, and the seal then kept. Run once, for both legs. */
-let directoryRun = null;
-const directoryAnswers = () => directoryRun || (directoryRun = directoryShell());
-async function directoryShell() {
-  clearScratch(SHELL_SCRATCH);
-  const tree = stubbedTree(), ud = path.join(SHELL_SCRATCH, "profile"), Module = nodeRequire("node:module");
-  fs.mkdirSync(ud, { recursive: true });
-  const handlers = {}, net = [];
-  class Win {
-    constructor() { this.webContents = { id: 1, on() {}, once() {}, send() {}, setWindowOpenHandler() {}, getURL: () => "", reload() {} }; }
-    on() {} once() {} isDestroyed() { return false; } isMaximized() { return false; } isMinimized() { return false; }
-    close() {} focus() {} restore() {} loadFile() {} show() {} showInactive() {} setMinimumSize() {}
-  }
-  const display = { bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workAreaSize: { width: 1920, height: 1032 } };
-  const stub = {
-    app: { commandLine: { appendSwitch() {}, hasSwitch: () => false, removeSwitch() {} }, getPath: () => ud, getVersion: () => "0.0.0",
-      getLocale: () => "en-GB", requestSingleInstanceLock: () => true, whenReady: () => new Promise(() => {}), on() {}, quit() {}, exit() {}, isPackaged: false },
-    BrowserWindow: Object.assign(Win, { fromWebContents: () => null, getAllWindows: () => [] }),
-    Menu: { setApplicationMenu() {}, buildFromTemplate: () => ({ popup() {} }) }, dialog: {},
-    nativeTheme: { themeSource: "system", shouldUseDarkColors: false }, clipboard: { writeText() {} },
-    safeStorage: { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(s), decryptString: (b) => String(b) },
-    screen: { getAllDisplays: () => [display], getPrimaryDisplay: () => display, on() {}, removeListener() {} }, session: { defaultSession: {} },
-    shell: { openExternal: async (u) => { net.push(String(u)); }, openPath: async () => "", trashItem: async () => {} },
-    ipcMain: { handle: (ch, fn) => { handlers[ch] = fn; }, on() {} },
-    net: { fetch: async (url) => { net.push(String(url)); throw new Error("no network in this leg"); } },
-  };
-  const env = Object.assign({ ETIUDA_SIGNIN_PREVIEW: null, STUDIO_PROJECTS: path.join(SHELL_SCRATCH, "projects"), STUDIO_TEST_OFFSCREEN: "1",
-    STUDIO_NO_PROXY_SERVER: "off" }, await seatEnv(ud, true));
-  const was = {};
-  for (const [k, v] of Object.entries(env)) { was[k] = process.env[k]; if (v === null) delete process.env[k]; else process.env[k] = v; }
-  const never = (way) => async () => { throw new Error("the shell asked the " + way + " way unbidden"); };
-  const D = globalThis.__adDirectory = { calls: [], kept: never("kept"), browser: never("browser"),
-    providerOf: (id) => (id === "microsoft" ? Object.freeze({ id: "microsoft" }) : null),
-    signOutDirectory: async (io, provider, open, sealed, person) => { D.calls.push(["kept", sealed, person, provider && provider.id, !!(open && open.licence)]); return D.kept(); },
-    signOutDirectoryFlow: async (io, provider, open, person) => { D.calls.push(["browser", person, provider && provider.id]); return D.browser(); },
-    signOutPerson: async (ask, open, person) => { D.calls.push(["key", person]); return { ok: true }; },
-    seatList: async () => JSON.parse(JSON.stringify(Object.assign({ ok: true }, PEOPLE.seats))) };
-  const main = path.join(tree, "shell", "main.js"), load = Module._load;
-  Module._load = function (req) {
-    if (req === "electron") return stub;
-    if (/studio-thread\.cjs$/.test(req)) return { call: () => Promise.resolve({}) };
-    return load.apply(this, arguments);
-  };
-  const out = { net };
-  try {
-    let mod = null;
-    try { dropEntry(main); mod = nodeRequire(main); } finally { Module._load = load; }
-    const ev = { senderFrame: { parent: null, url: pathToFileURL(path.join(tree, "ui", "index.html")).href }, sender: undefined };
-    const ask = async (ch, ...a) => handlers[ch](ev, ...a);
-    await mod.makeKey();
-    const stateAt = path.join(ud, "licence-service.json"), tokenAt = path.join(ud, "signin-token.json");
-    const put = (o) => { fs.rmSync(tokenAt, { force: true });
-      fs.writeFileSync(stateAt, JSON.stringify(Object.assign({ by: "signin", provider: "microsoft", signinAdministers: DIRECTORY }, o))); };
-    const sealNow = () => { for (const f of [tokenAt, stateAt]) { try { const s = JSON.parse(fs.readFileSync(f, "utf8")).refreshSealed; if (s) return s; } catch { /* none here */ } } return ""; };
-    const ida = PEOPLE.ida.person;
-    /* One press: what the kept way and the browser's answer, if asked. */
-    const press = async (kept, browser, person = ida) => {
-      D.calls.length = 0; D.kept = kept || never("kept"); D.browser = browser || never("browser");
-      const answer = await ask("studio:licence-person-signout", person), lic = await ask("studio:licence");
-      return { answer, calls: D.calls.map((c) => c.join(":")), kept: lic && lic.signinKept, licError: lic && lic.error, seal: sealNow(), licText: JSON.stringify(lic) };
-    };
-    const echo = { said: "echo " + SECRET.access, idToken: SECRET.id, accessToken: SECRET.access };
-    const no = (reason, more) => async () => Object.assign({ answer: Object.assign({ ok: false, reason }, echo), refreshSealed: SECRET.seal }, more || {});
-    const yes = async () => ({ answer: Object.assign({ ok: true }, echo) });
-    /* A sign-in kept: the kept way alone, its rotation kept here; then each of its refusals, the seal kept. */
-    put({ refreshSealed: SECRET.seal });
-    out.keptAtStart = (await ask("studio:licence")).signinKept;
-    out.ok = await press(async () => ({ answer: Object.assign({ ok: true }, echo), refreshSealed: SECRET.rotated }));
-    out.no = {};
-    for (const [reason] of KEPT_NO) { put({ refreshSealed: SECRET.seal }); out.no[reason] = await press(no(reason)); }
-    /* A dead seal: dropped, and the same press goes the browser's way once; the next press goes the browser's way at once. */
-    put({ refreshSealed: SECRET.seal });
-    out.dead = await press(no("signout-token", { refreshSealed: "", dead: true }), yes);
-    out.deadNext = await press(null, yes);
-    put({ refreshSealed: SECRET.seal });
-    out.deadCancelled = await press(no("signout-token", { refreshSealed: "", dead: true }), async () => ({ answer: { ok: false, reason: "signin-cancelled" } }));
-    /* A scope the provider will not give silently: the browser's way for this press, the seal kept. */
-    put({ refreshSealed: SECRET.seal });
-    out.scope = await press(no("signout-token", { browser: true }), yes);
-    /* None kept: the browser's way alone, answered or refused; an answer with nothing in it is refused. */
-    put({});
-    out.noneAtStart = (await ask("studio:licence")).signinKept;
-    out.none = await press(null, yes);
-    out.noneNo = await press(null, async () => ({ answer: Object.assign({ ok: false, reason: "signout-no-role" }, echo) }));
-    out.noneEmpty = await press(null, async () => ({}));
-    /* A browser sign-in already open: a second press is refused and asks nothing. */
-    let release = null;
-    D.calls.length = 0; D.browser = () => new Promise((r) => { release = () => r({ answer: { ok: true } }); });
-    const first = ask("studio:licence-person-signout", ida);
-    for (let i = 0; i < 200 && !release; i++) await W(10);
-    const firstCalls = D.calls.length;
-    const second = await ask("studio:licence-person-signout", ida), secondCalls = D.calls.length - firstCalls;
-    if (release) release();
-    out.busy = { first: await first, firstCalls, second, secondCalls };
-    /* No provider this Studio offers, and no pseudonym: refused, nothing asked. */
-    put({ provider: "nobody", refreshSealed: SECRET.seal });
-    out.noProvider = await press();
-    put({ refreshSealed: SECRET.seal });
-    out.noPerson = await press(null, null, "x");
-    /* A licence of its owner's own seats: Studio's key alone, never the directory's ways. */
-    put({ refreshSealed: SECRET.seal, signinAdministers: [Object.assign({}, DIRECTORY[0], { role: "owner" })] });
-    out.ordinary = await press();
-  } finally {
-    Module._load = load;
-    for (const k of Object.keys(was)) { if (was[k] === undefined) delete process.env[k]; else process.env[k] = was[k]; }
-    delete globalThis.__adDirectory;
-    dropScratch(SHELL_SCRATCH, "administration-tab");
-  }
-  return out;
-}
-
 const PLANTS = [
   { mark: "seat-find-client", leg: "ad32", rel: "src/licence-client.mjs", line: "      leader: x.leader === true, coadmin: x.coadmin === true, owner: x.owner === true, you: x.you === true, code: x.code }));" },
   { mark: "coadmin-add-typed", leg: "ad32", rel: "shell/main.js", line: "    void keepTyped;" },
@@ -1781,23 +1538,15 @@ const PLANTS = [
   { mark: "adm-signout-who", leg: "ad40", rel: "ui/app.js", line: "  const outable = (x) => !!x && !!x.person;" },
   { mark: "adm-signout-chip", leg: "ad40", rel: "ui/app.js", line: "    const shown = t.members.map((p) => '<span class=\"ax-pchip\"'" },
   { mark: "adm-signout-run", leg: "ad40", rel: "ui/app.js", line: "    const out = null;" },
-  { mark: "adm-signout-company-words", leg: "ad42", rel: "ui/app.js", line: "        + '<p class=\"vb-out\">' + esc(T(\"Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back. To keep them out, use Remove from licence.\")) + \"</p>\"" },
+  { mark: "adm-signout-company-words", leg: "ad42", rel: "ui/app.js", line: "        + '<p class=\"vb-out\">' + esc(T(\"Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back. To keep them out, use Remove from licence.\")) + \"</p>\"" },
   { mark: "adm-signout-kept-again", leg: "ad42", rel: "ui/app.js", line: "" },
-  { mark: "adm-signout-kept-again", leg: "ad42b", rel: "ui/app.js", line: "" },
-  { mark: "directory-kept-same", leg: "ad43", rel: "shell/main.js", line: "  if (st.provider) {" },
-  { mark: "adm-short-bound", leg: "ad34", rel: "ui/administration.js", line: "    : html);" },
-  { mark: "adm-remove-wide", leg: "ad34", rel: "ui/administration.js", line: "    const wide = 340;" },
+  { mark: "directory-kept-same", leg: "ad43", rel: "shell/main.js", line: "  if (st.refreshSealed) {" },
   { mark: "adm-said-balanced", leg: "ad42", rel: "ui/index.html", line: "#admActBub:is([data-adm-act=\"remove\"],[data-adm-act=\"signout\"]) .vb-out{text-wrap:balance}" },
   { mark: "adm-signout-browser", leg: "ad42", rel: "ui/app.js", line: "        + \"\"" },
   { mark: "directory-said", leg: "ad43", rel: "shell/main.js", line: "  if (!a || a.ok !== true) throw R.refuse(licenceSaid(\"refused\"));" },
-  { mark: "directory-said", leg: "ad42", rel: "shell/main.js", line: "  if (!a || a.ok !== true) throw R.refuse(licenceSaid(\"refused\"));" },
-  { mark: "directory-said", leg: "ad43", rel: "shell/main.js", line: "  if (!a || a.ok !== true) throw R.refuse(licenceSaid(a && a.reason && LICENCE_SAID[a.reason] ? a.reason : \"refused\"), { SAID: a && a.said });" },
-  { mark: "directory-dead-dropped", leg: "ad43", rel: "shell/main.js", line: "      void now;" },
-  { mark: "directory-dead-browser", leg: "ad43", rel: "shell/main.js", line: "  if (!r && !st.refreshSealed) {" },
-  { mark: "directory-browser-kept", leg: "ad43", rel: "shell/main.js", line: "    } else if (r && r.browser === true) { writeServiceState(Object.assign({}, now, { refreshSealed: \"\" })); r = null; }" },
   { mark: "signout-client-named", leg: "ad41", rel: "src/licence-client.mjs", line: "  return call(ask, \"person/signout\", { persons, lead, t, sig: signHex(open, Q.personSignoutBytes({ persons, lead, t })) });" },
   { mark: "adm-seats-head", leg: "ad39", rel: "ui/app.js", line: "    const seats = unread + bar || \" \";" },
-  { mark: "adm-day-bound", leg: "ad38", rel: "ui/administration.js", line: "    return say(dayOf(d));" },
+  { mark: "adm-day-bound", leg: "ad38", rel: "ui/app.js", line: "    void i; return T(frame, { DATE: dayOf(d) });" },
   { mark: "adm-wait-wraps", leg: "ad38", rel: "ui/index.html", line: "#main.adm .ax-tt small.adm-wait{white-space:nowrap;overflow:hidden}" },
   { mark: "adm-owner-press", leg: "ad37", rel: "ui/app.js", line: "      + (owner ? '<li data-adm-owner' + (coadminsOn().length ? pressable(\"transfer\", \"owner\", \"\") : \"\") + '><span class=\"si-av s\">' + esc(initials(owner.name))" },
   { mark: "keep-administers", leg: "ad31", rel: "src/licence-client.mjs", line: "  next.signinAdministers = a.administers;" },

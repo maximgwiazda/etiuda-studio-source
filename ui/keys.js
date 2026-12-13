@@ -92,8 +92,8 @@
       id: "nextMoveUp",
       scope: "next",
       glyph: "move-up",
-      label: "Move next card up",
-      hint: "Move the focused one of Next cards up the list",
+      label: "Move next reply up",
+      hint: "Move the focused one of Next replies up the list",
       def: { code: "ArrowUp", key: "ArrowUp", ctrl: 0, alt: 1, shift: 0, meta: 0 },
       display: "Alt+Up"
     },
@@ -101,16 +101,16 @@
       id: "nextMoveDown",
       scope: "next",
       glyph: "move-down",
-      label: "Move next card down",
-      hint: "Move the focused one of Next cards down the list",
+      label: "Move next reply down",
+      hint: "Move the focused one of Next replies down the list",
       def: { code: "ArrowDown", key: "ArrowDown", ctrl: 0, alt: 1, shift: 0, meta: 0 },
       display: "Alt+Down"
     },
     {
       id: "nextRemove",
       glyph: "remove",
-      label: "Remove next card",
-      hint: "Take the focused card off Next cards; the card itself stays",
+      label: "Remove next reply",
+      hint: "Take the focused reply off Next replies; the reply itself stays",
       def: { code: "Delete", key: "Delete", ctrl: 0, alt: 0, shift: 0, meta: 0 },
       display: "Delete"
     },
@@ -153,8 +153,8 @@
       id: "shelfMoveLeft",
       scope: "shelf",
       glyph: "back",
-      label: "Move card left",
-      hint: "Move the focused card to the nearest open category on the left",
+      label: "Move reply left",
+      hint: "Move the focused reply to the nearest open category on the left",
       def: { code: "ArrowLeft", key: "ArrowLeft", ctrl: 0, alt: 1, shift: 0, meta: 0 },
       display: "Alt+Left"
     },
@@ -162,8 +162,8 @@
       id: "shelfMoveRight",
       scope: "shelf",
       glyph: "forward",
-      label: "Move card right",
-      hint: "Move the focused card to the nearest open category on the right",
+      label: "Move reply right",
+      hint: "Move the focused reply to the nearest open category on the right",
       def: { code: "ArrowRight", key: "ArrowRight", ctrl: 0, alt: 1, shift: 0, meta: 0 },
       display: "Alt+Right"
     },

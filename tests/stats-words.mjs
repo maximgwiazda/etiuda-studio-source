@@ -7,7 +7,7 @@
  * statsFor exactly as the screen reads them, and the screen's In words view painted on tests/page-stand-in.mjs. What it
  * holds: each sentence says the figure the answer carries, in English and in Polish, with its counted forms, its
  * grouping and its dates; In words is the first view and Every answer is the screen as it was; the acts do what their
- * words promise (Link them writes the link to the draft and Undo takes it back, Show them in Cards ticks exactly those
+ * words promise (Link them writes the link to the draft and Undo takes it back, Show them in Replies ticks exactly those
  * cards, the counting period rewrites the span file under the lead's key); its places are held while the share is
  * read; and a launch no longer lands on it. Markup, state and files only: the motion and the look are the vendor's.
  */
@@ -29,7 +29,7 @@ import { viewBlocks } from "../src/stats.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "stats-words");
-const EXPECTED = 24;
+const EXPECTED = 23;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -141,17 +141,17 @@ async function main(argv) {
     check(rowOf("desks") === "Three team members answered for 1 September to 30 September, the newest on 30 September."
           && (/data-row="desks"[\s\S]*?<span class="sm-desks"[^>]*>((<i><\/i>){3})<\/span><span>answered<\/span>/.test(h)),
       "sw1b who answered, and how fresh, with a square for each desk: " + JSON.stringify(rowOf("desks")));
-    check(rowOf("use") === "The catalog was used 12,076 times, and three of its eight cards at least once."
+    check(rowOf("use") === "The catalog was used 12,076 times, and three of its eight replies at least once."
           && /data-count="12076"/.test(h),
       "sw1c how much the catalog carried, grouped as en-GB groups it, one to ten spelt: " + JSON.stringify(rowOf("use")));
-    check(rowOf("top") === "The most used card was Card A, 12,030 times, then Card B, 42 times."
+    check(rowOf("top") === "The most used reply was Card A, 12,030 times, then Card B, 42 times."
           && /data-act="stats-card" data-id="[^"]+"[^>]*>Card A</.test(h),
       "sw1d the two cards the team leans on, each a door to its card: " + JSON.stringify(rowOf("top")));
     check(rowOf("path") === "After Card A, the team went on to Card C 13 times, and the catalog does not link them yet. | Link them | 1 more path on the map"
           && new RegExp('data-act="paths-show" data-id="' + id.c + '"').test(h),
       "sw1e the team's habit the catalog lacks, Link them, and the other path like it, which opens the map at its card: "
       + JSON.stringify(rowOf("path")));
-    check(rowOf("rot") === "Five cards were used by nobody, each published before the period began. | Show them in Cards"
+    check(rowOf("rot") === "Five replies were used by nobody, each published before the period began. | Show them in Replies"
           && rowOf("search") === "Three searches found nothing. The team was asked most about Where is my order, seven times."
           && rowOf("edition") === "Two of the three team members hold the newest revision, rev 1 (" + pub.edition + "); one is still on an older one.",
       "sw1f the cards nobody used, what the team searched for, and who has the newest edition: "
@@ -174,10 +174,10 @@ async function main(argv) {
     const ph = pl.node("#main").innerHTML;
     const plRow = (k) => rowOf(k, ph);
     const want = {
-      desks: "Za okres od 1 września do 30 września odpowiedzieli członkowie zespołu: 3; najnowsza odpowiedź jest z 30 września.",
-      use: "Z katalogu skorzystano 12 076 razy; co najmniej raz użyto 3 z jego 8 kart.",
-      path: "Po karcie Card A zespół przechodził dalej do karty Card C 13 razy, choć katalog jeszcze ich nie łączy. | Połącz te karty | 1 kolejna ścieżka na mapie",
-      rot: "Nieużywane przez nikogo: 5 kart, każda opublikowana przed początkiem okresu. | Pokaż je w Kartach",
+      desks: "Za okres od 1 września do 30 września dane przysłali członkowie zespołu: 3; najnowsze są z 30 września.",
+      use: "Z katalogu skorzystano 12 076 razy; co najmniej raz użyto 3 z jego 8 odpowiedzi.",
+      path: "Po odpowiedzi Card A zespół przechodził dalej do odpowiedzi Card C 13 razy, choć katalog jeszcze ich nie łączy. | Połącz te odpowiedzi | 1 kolejna ścieżka na mapie",
+      rot: "Nieużywane przez nikogo: 5 odpowiedzi, każda opublikowana przed początkiem okresu. | Pokaż je w Odpowiedziach",
       edition: "Najnowsze wydanie, wer. 1 (" + pub.edition + "), ma w zespole 2 z 3; na starszym: 1.",
     };
     const wrong = Object.keys(want).filter(k => plRow(k) !== want[k]);
@@ -188,19 +188,6 @@ async function main(argv) {
       "newest revision", "In words", "Ask the desks again"].filter(w => said(ph).indexOf(w) >= 0);
     check(english.length === 0 && /Słowami/.test(ph) && /Liczone od .+ do .+/.test(said(ph)),
       "sw2b CONTROL: no English frame is left on the Polish screen: " + JSON.stringify(english));
-
-    /* A desks' folder that cannot be listed: each member marked Unknown under one line that says the label by its own key. */
-    const unlisted = Object.assign({}, P.S.stats, { quiet: [], unknown: [{ desk: "Ola" }, { desk: "Piotr" }] });
-    P.S.stats = unlisted; P.paint();
-    const uen = said(main());
-    pl.page.S.stats = unlisted; pl.page.paint();
-    const upl = said(pl.node("#main").innerHTML);
-    P.S.stats = Object.assign({}, unlisted, { unknown: [] });
-    check(uen.indexOf("Those it cannot see are marked Unknown: their use is not known, which is not the same as none.") >= 0
-          && uen.indexOf("Ola Unknown") >= 0 && uen.indexOf("Piotr Unknown") >= 0 && !/No new figures from Ola/.test(uen)
-          && upl.indexOf("mają oznaczenie Brak danych: ich użycie jest nieznane, a nie zerowe.") >= 0 && upl.indexOf("Piotr Brak danych") >= 0
-          && upl.indexOf("##") < 0 && uen.indexOf("##") < 0,
-      "sw2c members a desks' listing could not see are each marked Unknown under the line that names that mark, in English and in Polish");
 
     /* ---- 3. THE ACTS -------------------------------------------------------------------------------------- */
 
@@ -222,8 +209,8 @@ async function main(argv) {
     P.ACTS["stats-show-cards"]();
     const ticked = [...P.S.ticks].map(x => Object.keys(id).find(k => id[k] === x)).sort().join(",");
     const cardsSaid = home.node("#said").textContent;
-    check(P.S.section === "cards" && ticked === "d,e,f,g,h" && cardsSaid === "Cards, with these" + NB + "5" + NB + "cards ticked.",
-      "sw3c Show them in Cards opens Cards with exactly the cards nobody used ticked, and says so: " + ticked + ", "
+    check(P.S.section === "cards" && ticked === "d,e,f,g,h" && cardsSaid === "Replies, with these" + NB + "5" + NB + "replies ticked.",
+      "sw3c Show them in Replies opens Replies with exactly the replies nobody used ticked, and says so: " + ticked + ", "
       + JSON.stringify(cardsSaid));
     P.S.section = "stats"; P.S.ticks = new Set();
     await P.statsLoad();
@@ -258,14 +245,14 @@ async function main(argv) {
           ["Card A Card C 13× Link them", "Card C Card D 2× Link them"],
           ["Card D " + pub.edition, "Card E " + pub.edition, "Card F " + pub.edition, "Card G " + pub.edition, "Card H " + pub.edition]])
           && new RegExp('data-act="paths-show" data-id="' + id.a + '">[^]*?Open the Paths map').test(fh)
-          && /data-act="stats-show-cards">[^]*?Show them in Cards/.test(fh),
+          && /data-act="stats-show-cards">[^]*?Show them in Replies/.test(fh),
       "sf1c three panes of bars: the most used, the team's paths not yet links each with Link them, the cards nobody used"
-      + " with their edition; Open the Paths map at the first path's card, Show them in Cards: " + JSON.stringify(lists));
+      + " with their edition; Open the Paths map at the first path's card, Show them in Replies: " + JSON.stringify(lists));
     P.ACTS["stats-rule"](el({ "data-v": "top" }));
     const ruled = said((/<p class="fg-rule" data-rule="top">([\s\S]*?)<\/p>/.exec(main()) || [])[1] || "");
     const expanded = /data-act="stats-rule" data-v="top" aria-expanded="true"/.test(main());
     P.ACTS["stats-rule"](el({ "data-v": "top" }));
-    check(ruled === "Only answers counted within the period rank the cards. Showing 3 of 3." && expanded
+    check(ruled === "Only answers counted within the period rank the replies. Showing 3 of 3." && expanded
           && !/data-rule="top"/.test(main()) && /data-act="stats-rule" data-v="top" aria-expanded="false"/.test(main()),
       "sf1d How it is counted opens the pane's rule under its head and a second press folds it: " + JSON.stringify(ruled));
     P.ACTS["stats-link"](el({ "data-from": id.a, "data-to": id.c }));

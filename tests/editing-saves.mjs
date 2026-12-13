@@ -329,7 +329,7 @@ async function main(argv) {
       const r = diskRefusal(e);
       return r.disk === true && r === e && !r.said;
     });
-    const said = refuse("a card needs a title in {LANG}, the catalog's primary language", { LANG: "en" });
+    const said = refuse("a reply needs a title in {LANG}, the catalog's primary language", { LANG: "en" });
     const plain = new Error("TypeError-like");
     const argErr = Object.assign(new Error("bad arg"), { code: "ERR_INVALID_ARG_TYPE" });
     const known = diskRefusal(Object.assign(new Error("EPERM: raw"), { code: "EPERM", path: "Z:\\x" }));
@@ -361,7 +361,7 @@ async function main(argv) {
       "esv2b' CONTROL: the disk back, the next close sends the kept edit and closes: " + J({ now: cardText(pr.dir, pr.card), closed: closed() }));
 
     const pr2 = await mk("Refused project");
-    const refusal = { error: "a card needs a title in en", said: { frame: "a card needs a title in {LANG}, the catalog's primary language", vars: { LANG: "en" } }, disk: false };
+    const refusal = { error: "a card needs a title in en", said: { frame: "a reply needs a title in {LANG}, the catalog's primary language", vars: { LANG: "en" } }, disk: false };
     const w = pageOver(root, { card: () => refusal });
     await w.P.openDir(pr2.dir);
     w.P.S.sel = pr2.card;

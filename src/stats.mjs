@@ -258,14 +258,8 @@ function readLive(folder, o) {
   const opts = o || {};
   const roster = new Set((opts.roster || []).map(String));
   const desks = path.join(path.resolve(String(folder || ".")), "desks");
-  /* A desks' folder not made yet, in a folder that is there, holds no answer; one that cannot be listed says nothing of anyone, so
-     each member on the roster is `unknown`, never quiet. */
-  let ids = [], listed = true;
-  try { ids = fs.readdirSync(desks).filter((n) => DESK_ID.test(n)).sort(); } catch (e) {
-    let made = false;
-    try { made = !!e && e.code === "ENOENT" && fs.statSync(path.dirname(desks)).isDirectory(); } catch { made = false; }
-    listed = made; /* plant:stats-unlisted */
-  }
+  let ids = [];
+  try { ids = fs.readdirSync(desks).filter((n) => DESK_ID.test(n)).sort(); } catch { ids = []; }
   const rows = [], refused = [], quiet = [];
   const open = typeof opts.open === "function" ? opts.open : () => null;
   /* `o.signed`: the opener hands back text only where the desk's own signature verified (updates 4). */
@@ -292,13 +286,6 @@ function readLive(folder, o) {
     const sync = String((rows[rows.length - 1].data || {}).sync || "");
     if (sync && sync > liveTime) liveTime = sync;
   }
-  /* A roster member whose desk has made no folder yet (newly joined) waits among the quiet, as one whose folder holds nothing does. */
-  const there = new Set(ids), unknown = [];
-  for (const id of Array.from(roster).filter((x) => DESK_ID.test(x)).sort()) {
-    if (!listed) unknown.push({ desk: id });
-    else if (!there.has(id)) quiet.push({ desk: id, since: "-" });
-  }
-  quiet.sort((a, b) => (a.desk < b.desk ? -1 : a.desk > b.desk ? 1 : 0));
   /* The desks since removed, after the roster's and apart from it: only the bytes named, a row marked `removed`, never live
      and never quiet. */
   const removed = opts.removed && typeof opts.removed === "object" ? opts.removed : {};
@@ -316,7 +303,7 @@ function readLive(folder, o) {
     judge(id, () => text, rows, refused, signed);
     if (rows.length > before) rows[rows.length - 1].removed = true; /* plant:f2-stats-mark */
   }
-  return { rows, refused, quiet, unknown, live: { n: liveN, time: liveTime || "-" } };
+  return { rows, refused, quiet, live: { n: liveN, time: liveTime || "-" } };
 }
 function readStats(folder, o) { return readLive(folder, o); }
 async function readStatsAll(folder, o) { return readLive(folder, o); }
