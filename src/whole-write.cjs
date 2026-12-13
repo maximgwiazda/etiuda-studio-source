@@ -58,9 +58,6 @@ function lockFile(at) {
   }
 }
 
-/** A write the disk took none of: a fault of the disk, named as one. */
-const shortWrite = () => Object.assign(new Error("the disk took only part of the write"), { code: "EIO" });
-
 /** A unique temporary sibling in the target's own directory, per write, thread and process. */
 function tempName(at) {
   const tid = threadId ?? 0;
@@ -90,14 +87,7 @@ function writeWhole(at, text, o) {
   let fd = null;
   try {
     fd = fs.openSync(tmp, "w", mode); /* plant:k27-owner-only */
-    /* A write may take fewer bytes than it was given (a full disk, a share), and says so only in its count: the rest is
-       written until every byte is in, and a write that takes none is thrown, so the old file is never replaced by part of one. */
-    const bytes = Buffer.from(String(text), "utf8");
-    try {
-      let done = 0;
-      while (done < bytes.length) { const n = fs.writeSync(fd, bytes.subarray(done)); if (!(n > 0)) throw shortWrite(); done += n; } /* plant:esv-short-write */
-      fs.fsyncSync(fd);
-    }
+    try { fs.writeSync(fd, String(text), null, "utf8"); fs.fsyncSync(fd); }
     finally { fs.closeSync(fd); fd = null; }
     if (o && Buffer.isBuffer(o.was)) {
       const unlock = lockFile(at); /* plant:esv-lock */

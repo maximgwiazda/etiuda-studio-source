@@ -849,11 +849,13 @@ async function serviceChecks() {
   const stranger = unlockKey(readKeyFile(at0), labSecret(at0));
   const nobody = Object.assign({}, stranger, (() => { const p = crypto.generateKeyPairSync("ed25519"); return { privateKey: p.privateKey, public: p.publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex") }; })());
   const unbound = await Client.storeStudio(svc.ask, nobody, { desk: keyPair(true).pub, rt: Relay.relayId(), store: S }, Date.now());
-  svc.db.raw.prepare("UPDATE seats SET proved_at = 0 WHERE kind = 'lead'").run();
+  /* The team leader's one seat, found by the person the Studio's key is bound to, freed and then put back as it was. */
+  const mine = svc.db.raw.prepare("SELECT s.person AS person, s.proved_at AS proved_at FROM seats s JOIN bindings b ON b.person = s.person WHERE b.lead = ?").get(open.public);
+  const freedRows = mine ? svc.db.raw.prepare("UPDATE seats SET proved_at = 0 WHERE person = ?").run(mine.person).changes : 0;
   const freed = await Client.storeStudio(svc.ask, open, { desk: desk.pub, rt, store: S }, Date.now());
-  svc.db.raw.prepare("UPDATE seats SET proved_at = ? WHERE kind = 'lead'").run(Date.now());
-  check(unbound.why === "signin" && !unbound.store && freed.why === "signin" && !freed.store,
-    "ls2 a key bound to nobody, and a team leader whose lead seat was freed, are refused \"signin\" and handed no certificate: " + short({ unbound, freed }));
+  if (mine) svc.db.raw.prepare("UPDATE seats SET proved_at = ? WHERE person = ?").run(mine.proved_at, mine.person);
+  check(unbound.why === "signin" && !unbound.store && freedRows === 1 && freed.why === "signin" && !freed.store,
+    "ls2 a key bound to nobody, and a team leader whose one seat was freed, are refused \"signin\" and handed no certificate: " + short({ unbound, freedRows, freed }));
   if (ONLY === "ls2") return;
   svc.db.raw.prepare("UPDATE stores SET person = ? WHERE rt = ?").run(sha("someone else"), rt);
   const theirs = await Client.storeStudio(svc.ask, open, { desk: desk.pub, rt, store: S }, Date.now());
@@ -1208,16 +1210,18 @@ async function computers() {
 
     /* The checks of computers that sign in with keys of their own, last, so the person's three keys at the service are still the ones
        Forget my other computers met (the service keeps a person's latest three). */
-    /* A team leader whose lead seat was freed signs in on another computer: the store stands, its folder answers, and still nothing reaches it. */
+    /* A team leader whose one seat was freed signs in on another computer: the store stands, its folder answers, and still nothing reaches it.
+       The seat is found by the person N's key is bound to, and put back as it was. */
     const N = await computerOf(world, svc, lab, "n", "quill-lead");
     shells.push(N.shell);
-    svc.db.raw.prepare("UPDATE seats SET proved_at = 0 WHERE kind = 'lead'").run();
+    const seatN = svc.db.raw.prepare("SELECT s.person AS person, s.proved_at AS proved_at FROM seats s JOIN bindings b ON b.person = s.person WHERE b.lead = ?").get(N.lead.public);
+    const freedN = seatN ? svc.db.raw.prepare("UPDATE seats SET proved_at = 0 WHERE person = ?").run(seatN.person).changes : 0;
     await lookUntil(N, async () => false, 3);
-    svc.db.raw.prepare("UPDATE seats SET proved_at = ? WHERE kind = 'lead'").run(Date.now());
+    if (seatN) svc.db.raw.prepare("UPDATE seats SET proved_at = ? WHERE person = ?").run(seatN.proved_at, seatN.person);
     const lsN = N.shell.mod.leadStoreOf();
-    check(!!lsN.now() && lsN.now().state === "paused" && lsN.now().why === "signin" && !lsN.running() && keyPub(N) === N.lead.public && !K.relayTeams(N.teamsFile).length,
-      "le6 a team leader whose lead seat was freed signs in on another computer: the service refuses the store, no session opens, and no key or team of the store"
-      + " reaches it: " + short({ look: lsN.now(), running: lsN.running(), ownKey: keyPub(N) === N.lead.public, teams: K.relayTeams(N.teamsFile).length }));
+    check(freedN === 1 && !!lsN.now() && lsN.now().state === "paused" && lsN.now().why === "signin" && !lsN.running() && keyPub(N) === N.lead.public && !K.relayTeams(N.teamsFile).length,
+      "le6 a team leader whose one seat was freed signs in on another computer: the service refuses the store, no session opens, and no key or team of the store"
+      + " reaches it: " + short({ freedN, look: lsN.now(), running: lsN.running(), ownKey: keyPub(N) === N.lead.public, teams: K.relayTeams(N.teamsFile).length }));
     if (ONLY === "le6") return;
 
     FOLDER.refuse.add("quill-lead");

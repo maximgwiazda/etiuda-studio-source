@@ -3769,7 +3769,7 @@ async function main() {
     const trialOff = asFile(await L.createTestTrialLicence({ issued: "2026-01-01", ends: Date.parse("2026-01-15T00:00:00Z") },
       pair.privateKey, "test-root"));
     const SIGNED = { by: "signin", provider: "microsoft" };
-    const ADMIN = { by: "admin", provider: "microsoft", adminCard: { org: "Org", seats: { lead: { held: 1, of: 2 }, desk: { held: 0, of: 5 } } } };
+    const ADMIN = { by: "admin", provider: "microsoft", adminCard: { org: "Org", seats: { held: 1, of: 7 } } };
     /* [what the state is, licence-service.json, the licence file's text, the store, STUDIO_RELEASED, held, works, the status] */
     /* Since the ruling (review xi) a licence the root signed by hand works with no sign-in, the one narrow path, so
        the rows with nobody signed in, an administrator and an activation by key under such a licence now work (were: did not). This

@@ -217,7 +217,6 @@ tr.sel td{background:#eef1f6}
 .arch{display:flex;align-items:flex-end;gap:3px;height:34px}
 .arch i{flex:0 1 34px;background:var(--quiet);border-radius:2px}
 .arch i.now{background:var(--solid)}
-.dashed.wiz-refusal{text-wrap:balance}
 .dashed{border:1px dashed var(--line-strong);border-radius:var(--radius-sm);
   padding:14px;color:var(--dim);font-size:13px;background:transparent}
 /* EVERY DASHED OR DOTTED AREA IS TRANSPARENT, showing the dots behind it: .dashed, .dashed.empty, .strip and the Overview's vacant
@@ -2524,8 +2523,7 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .pwc-legend i.r{background:transparent;box-shadow:inset 0 0 0 1px var(--line-strong)}
 .pwc-legend .pwc-out{margin-left:auto;color:var(--ink)}
 .pwc-cols{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:14px 22px;min-height:0;overflow:hidden}
-.pwc-pane{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);min-width:0;display:flex;flex-direction:column;min-height:0;
-  text-wrap:balance}
+.pwc-pane{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);min-width:0;display:flex;flex-direction:column;min-height:0}
 .pwc-pane>h3{margin:0;padding:10px 14px;border-bottom:1px solid var(--line);font:600 14px var(--sans);display:flex;align-items:center;gap:8px}
 .pwc-pane>h3 .n{margin-left:auto;font:12px var(--mono);color:var(--dim);font-weight:400}
 .pwc-pane .in{padding:4px 14px 10px;display:grid;gap:10px;align-content:start;min-height:0;overflow:auto;scrollbar-width:thin}
@@ -2629,7 +2627,7 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .dm-desk .sq{flex:0 0 auto;width:12px;height:12px;border-radius:3px;display:block;background:transparent;box-shadow:inset 0 0 0 1.5px var(--dm-desk)}
 .dm-desk.took .sq{background:var(--dm-desk);box-shadow:none}
 .dm-desk .tx{display:grid;gap:1px;min-width:0}
-.dm-desk .nm{font-size:14px;line-height:1.3;overflow-wrap:anywhere;text-wrap:balance}
+.dm-desk .nm{font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden}
 .dm-desk .st{position:relative;display:grid;overflow:hidden;height:1.4em;font-size:12px;line-height:1.4;color:var(--dim);white-space:nowrap}
 .dm-desk .st .v{display:block;grid-area:1/1}
 .dm-desk.took .nm{font-weight:600}
@@ -2654,7 +2652,7 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .dm.mini .dm-fold .sub{font-size:9.5px}
 .dm.mini .dm-fold .port{width:9px;height:9px;margin-top:-4.5px;right:-5px}
 .dm.mini .dm-desk{gap:5px;padding:0 4px;border:0;border-radius:4px;background:var(--panel);box-shadow:none}
-.dm.mini .dm-desk .nm{font-size:10.5px;line-height:1.2;color:var(--dim)}
+.dm.mini .dm-desk .nm{font-size:10.5px;color:var(--dim)}
 .dm.mini .dm-desk .in{display:none}
 .dm.mini .dm-desk .sq{width:9px;height:9px;border-radius:2px}
 .dm.mini .dm-desk .lk .ic{width:10px;height:10px}
@@ -2849,7 +2847,7 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 /* the bubble under the tab once the edition is out, the arrival bubble's family */
 #pressed{width:340px;z-index:8}
 #pressed h3{margin:0 0 3px;font:700 14px var(--sans-display)}
-#pressed p{margin:0;font-size:12.5px;line-height:1.45;color:var(--bub-dim);text-wrap:balance}
+#pressed p{margin:0;font-size:12.5px;line-height:1.45;color:var(--bub-dim)}
 #pressed .path{font:12px var(--mono);color:var(--bub-ink);margin:5px 0 8px;display:block;overflow-wrap:anywhere}
 #pressed .tour-actions{margin-top:9px}
 

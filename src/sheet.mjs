@@ -68,13 +68,12 @@ function patchFromSheet(draft, inc, ctx) {
   (incoming.cards || []).forEach((ic, i) => {
     const row = inc.rowNumbers[i];
     const mine = !ctx.minted.has(ic.id);
-    const own = mine ? String(inc.ownIds[i] || "").replace(/_/g, "-") : null;
     if (mine) {
+      const own = String(inc.ownIds[i] || "").replace(/_/g, "-");
       if (ownSeen.has(own)) { notes.push({ row, kind: "twice", id: own }); return; }
       ownSeen.add(own);
     }
-    /* By the id the row wrote: the importer renames a repeated id (X to X-2), and the rename can be another row's card. */
-    const card = byId.get(mine ? own : ic.id); /* plant:sheet-own-id */
+    const card = byId.get(ic.id);
     if (card && mine) {
       seen.add(card.id);
       let did = false;

@@ -67,7 +67,7 @@
  * vault, a wrong passphrase, a missing key file (where the publish now makes no key), a key file that is not JSON, a passphrase key file tampered with, a
  * keychain that refuses, and the publisher throwing after the project is read and the key unlocked (the share replaced
  * by a file; project.json's write sibling made a folder, which throws at the publisher's last write, after the signed
- * edition and its ring are in the share, and is answered as published with the record's fault beside it).
+ * edition and its ring are in the share).
  *
  *   lh0   the copied engine is the pin tools/engine-pin names; the needle matcher finds every form planted in noise,
  *         a secret inside a longer base64 stream at every offset, and nothing in noise alone
@@ -320,7 +320,7 @@ async function child() {
     }
     const sig = (p) => p && p.signing ? { opens: !!p.signing.opens, keyId: p.signing.keyId || null, unreadable: !!p.signing.unreadable, makes: !!p.signing.makes } : null;
     say("result " + JSON.stringify({ plan: sig(plan), planError: plan && plan.error || null, plan2: sig(plan2), project: made.dir,
-      replies: replies.map((r) => ({ error: r && r.error ? String(r.error).slice(0, 240) : null, rev: r && r.rev != null ? r.rev : null, refused: r && r.refused || null, ec: r && r.ec ? path.basename(String(r.ec)) : null, recordFault: !!(r && r.recordFault) })) }));
+      replies: replies.map((r) => ({ error: r && r.error ? String(r.error).slice(0, 240) : null, rev: r && r.rev != null ? r.rev : null, refused: r && r.refused || null, ec: r && r.ec ? path.basename(String(r.ec)) : null })) }));
 
     if (PLANT) await plant({ TREE, SHARE, PROJECTS, CAP, plants, wc, handlers, ask, say, electron: watched });
   } catch (e) {
@@ -955,15 +955,12 @@ async function parent() {
         + (hit.error ? JSON.stringify(hit.error.replace(/[A-Za-z]:[\\/][^ ]*|\/[^ ]*\/[^ ]*/g, "<path>").slice(0, 110)) : "no error")
         + " (wanted " + wantText + "), and the share holds " + (sc.mutate === "share-taken" ? "the other catalog, untouched" : "no edition"));
     } else {
-      /* A throw at the last write comes after the edition is in the share, so it is answered as published, the record's fault beside it. */
       const late = sc.mutate === "project-tmp-dir", ring = shareFiles.some((f) => /ring\.json$/.test(f));
-      const ok = result && result.plan && result.plan.opens && reps.length === 1
-        && (late ? !reps[0].error && !!reps[0].recordFault && !!(doc && doc.sig) && ring : reps[0].error && !doc);
-      check(!!ok, P + "lh3 " + (late ? "thrown at the last write" : "refused") + " after the project was read and the key opened: the plan opens the key, the publish answered "
-        + (reps[0] && reps[0].error ? "an error (" + reps[0].error.replace(/[A-Za-z]:[\\/][^ ]*|\/[^ ]*\/[^ ]*/g, "<path>").slice(0, 120) + ")" : "no error")
-        + (late ? " with the record's fault beside it (" + !!(reps[0] && reps[0].recordFault) + "), the signed edition (" + !!(doc && doc.sig)
-                  + ") and its ring (" + ring + ") in the share"
-                : ", thrown before any edition reached the share (" + !doc + ")"));
+      const ok = result && result.plan && result.plan.opens && reps.length === 1 && reps[0].error && (late ? !!(doc && doc.sig) && ring : !doc);
+      check(!!ok, P + "lh3 refused after the project was read and the key opened: the plan opens the key, the publish answered an error ("
+        + (reps[0] && reps[0].error ? reps[0].error.replace(/[A-Za-z]:[\\/][^ ]*|\/[^ ]*\/[^ ]*/g, "<path>").slice(0, 120) : "none") + "), "
+        + (late ? "thrown at the last write, after the signed edition (" + !!(doc && doc.sig) + ") and its ring (" + ring + ") were in the share"
+                : "thrown before any edition reached the share (" + !doc + ")"));
     }
 
     /* ---- lh4: the controls ---- */

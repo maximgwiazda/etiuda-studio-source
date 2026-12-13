@@ -89,9 +89,8 @@
       /* A counted noun is counted HERE, by the table's own C(), so the Polish takes the form
          the number asks for and the English one of two. The lint's {STATE} is the engine's own word, absent or malformed,
          and is said through the table before the frame is filled; both are literals so tests/polish.mjs reads them. */
-      /* A count marked `group` has its number grouped in thousands as the screen's language groups it (src/refusal.mjs grouped). */
       vars[k] = (v && typeof v === "object" && typeof v.n === "number")
-        ? (v.group ? C(v.n, v.one, v.many).replace(String(v.n), window.STUDIO_T.N(v.n)) : C(v.n, v.one, v.many)) /* plant:said-grouped */
+        ? C(v.n, v.one, v.many)
         : (v && typeof v === "object" && typeof v.frame === "string") ? saidText(v)
         /* A language is said in the interface's language (src/refusal.mjs langNamed), never by its code. */
         : (v && typeof v === "object" && typeof v.lang === "string") ? langSaid(v.lang) /* plant:said-lang */
@@ -5370,8 +5369,7 @@
       ceiling: [T("This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it split with Split into cards, which sends nothing.", { CHARS: C(f.chars, "{N} character", "{N} characters"), MAX: C(f.max || AI_IMPORT_MAX, "{N} character", "{N} characters") }), ""],
     };
     const own = f.said ? saidText(f.said) : String(f.code || "");
-    /* An answer that could not be used says why where the refusal carries it, in the line itself and not only in its title. */
-    const [said, act] = f.why === "unusable" && f.said ? [own, again] : (lines[f.why] || [own, fix]); /* plant:ai-fail-reason */
+    const [said, act] = lines[f.why] || [own, fix];
     return '<span class="ai-say" role="alert"' + (own ? ' title="' + esc(own) + '"' : "") + ">" + monoSaid(said, mono) + "</span>" + act;
   }
   /** A job's place: the button, or the line with Send and Cancel, Drafting… with Cancel, or the failure. `data` is what the
@@ -8975,8 +8973,6 @@
     if (d && d.kind === "retire") return { line: T("Retired: {CARDS}.", { CARDS: cards(d.cards) }), size: "" };
     if (d && d.kind === "delete") return { line: T("Deleted: {CARDS}.", { CARDS: cards(d.cards) }), size: "" };
     if (d && d.kind === "sheet") return { line: T("Taken from the sheet: {CARDS}.", { CARDS: cards(d.cards) }), size: "" };
-    /* An acceptance from Proposals of one card is said as that card's own change, below. */
-    if (d && d.kind === "accept" && cs.length > 1) return { line: T("Accepted cards from Proposals: {N}", { N: cs.length }), size: "" }; /* plant:chg-accept-many */
     if (d && d.kind === "rollback") return { line: rollSaid(d), size: cs.length ? cards(cs.length) : "" };
     if (!one && e.facts) return { line: T("Edited the quick facts"), size: "" };
     if (!one && e.other) return { line: chgOtherLine(e.other), size: "" };
@@ -12142,16 +12138,14 @@
          a rail saying so beside a cover saying "36 cells" is one screen holding two numbers
          that contradict each other. wizCells is the one reading of it. */
       + '<div class="num" style="padding:0 10px">' + (p
-        /* An encoding the reader never reached is left out, not joined as an empty part. */
         ? esc(wizCells(p.read) == null
-          ? (p.encoding ? T("{ROWS}, {COLS}, {ENC}", {
+          ? T("{ROWS}, {COLS}, {ENC}", {
               ROWS: C(p.rows, "{N} row", "{N} rows"),
               COLS: C(p.cols, "{N} column", "{N} columns"),
               ENC: String(p.encoding || "").toUpperCase() })
-            : T("{ROWS}, {COLS}", { ROWS: C(p.rows, "{N} row", "{N} rows"), COLS: C(p.cols, "{N} column", "{N} columns") })) /* plant:rail-no-enc */
-          : (p.encoding ? T("{CELLS}, {ENC}", {
+          : T("{CELLS}, {ENC}", {
               CELLS: C(wizCells(p.read), "{N} cell", "{N} cells"),
-              ENC: String(p.encoding || "").toUpperCase() }) : C(wizCells(p.read), "{N} cell", "{N} cells")))
+              ENC: String(p.encoding || "").toUpperCase() }))
         : "") + "</div>";
   }
 
@@ -12681,7 +12675,7 @@
       /* The case the organisation's model is for: text with nothing to split on. Offered beside the sentence that says why, for
          a file of text; a workbook is not text. */
       const textFile = !(no && no.read && no.read.source === "workbook");
-      return '<div class="pad"><div class="dashed wiz-refusal">'
+      return '<div class="pad"><div class="dashed">'
         + esc(errText() || T("Import a file")) + "</div>"
         + (aiImportHere() && S.wiz.file && textFile ? '<div style="margin-top:14px">' + aiJobHtml("import", { card: S.wiz.file, lang: "" }) + "</div>" : "")
         + (said ? '<div class="dashed" style="margin-top:14px">' + said + "</div>" : "")
@@ -12803,9 +12797,6 @@
       await flush();
       const p = await API.sheetPlan(wiz.intoDir, file);
       wiz.readingSheet = false;
-      /* A SHEET STUDIO REFUSES IS SAID, AND THE WIZARD STOPS. Read on as an ordinary import, two columns under one heading would
-         keep only the last, and an edit in the first would go into Proposals lost. A file with no id column is no sheet, and goes on. */
-      if (p && p.refused === "headings") { wiz.plan = null; wiz.no = null; if (S.wiz === wiz) { S.err = errOf(p); paint(); } else wiz.said = errOf(p); return; } /* plant:sheet-refused-stop */
       if (p && !p.error && p.counts && (p.counts.changed || p.counts.unchanged)) {
         wiz.patch = p;
         wiz.sheetChoice = p.ambiguous;
@@ -12977,7 +12968,7 @@
   /** What the folder holds and who reads it, said once under the map and again in the bubble that follows. */
   function prDeskLine() {
     const a = prAdmitted(), named = prRoster().length - a;
-    return T("Team members admitted to this folder:\u00a0{N}.", { N: a })
+    return C(a, "{N} team member admitted reads this folder.", "{N} team members admitted read this folder.")
       + (named ? " " + C(named, "{N} more is named and not admitted yet.", "{N} more are named and not admitted yet.") : "");
   }
 
@@ -13121,15 +13112,13 @@
     const team = prTeam();
     const lintGate = prGate("lint", "lint", errs ? "stop" : "ok", esc(checked),
       esc(T("The checks ran a moment ago, on the draft.")),
-      (p.reopened ? '<span class="n" data-pr-changed><b>' + esc(T("The catalog changed while this was open, so nothing was published."
-        + " The counts show it as it is now, and Confirm publishes it as it stands.")) + "</b></span>" : "")
-      + (errs
+      (errs
         /* WHAT THE NOTE IS BEING WRITTEN OVER, on the screen where it is written: the note goes into the archive and the
            release notes beside these exact sentences (src/publish.mjs), the engine's own words, unedited. */
         ? '<span class="n">' + esc(T("Publishing with them needs a note saying why, and the note is kept in the"
             + " archive.")) + "</span>"
           + (f.rows || []).filter((r) => r.severity === "error")
-            .map((r) => '<div class="pw-refuse">' + I("lint-error") + "<span>" + esc(r.whySaid ? saidText(r.whySaid) : r.why) + "</span></div>").join("")
+            .map((r) => '<div class="pw-refuse">' + I("lint-error") + "<span>" + esc(r.why) + "</span></div>").join("")
           + '<textarea class="ta" id="override" placeholder="' + esc(T("Why these can go out as they are")) + '"></textarea>'
         : "")); /* plant:pw-no-tick */
     /* A MODEL'S DRAFTS WAITING ARE SAID AS INFORMATION, NEVER AS A STOP (board 992, stage 4): they are not in the catalog,
@@ -13177,7 +13166,7 @@
       + '<span class="n">' + esc(T("Shown to each agent when the revision is offered, in their language where there is one, and kept in the archive."))
       + "</span></div>" : "";
     const where = '<div class="pwc-where"><span class="nm">' + esc(prFolderName(p.folder)) + "</span></div>"
-      + '<span class="n pwc-dline">' + esc(prDeskLine() + " " + T("Each desk offers the file to the person at it; none loads it"
+      + '<span class="n pwc-dline">' + esc(prDeskLine() + " " + T("Each one offers the file to the person at it; none loads it"
         + " on its own.")) + "</span>";
     const last = p.published ? String(p.published).slice(0, 10) : p.after;
     return '<div class="pwc" id="press">'
@@ -13296,14 +13285,11 @@
       nodes.forEach((nd) => {
         const el = document.createElement("div");
         el.className = "dm-desk" + (nd.a === 0 ? " named" : "");
-        Object.assign(el.style, { left: nd.x + "px", top: nd.y + "px", width: nd.w + "px", minHeight: nd.h + "px" });
+        Object.assign(el.style, { left: nd.x + "px", top: nd.y + "px", width: nd.w + "px", height: nd.h + "px" });
         el.innerHTML = '<span class="in"></span>' + (nd.a === 0 ? '<span class="lk">' + I("lock") + "</span>" : '<i class="sq"></i>')
           + '<span class="tx"><span class="nm">' + esc(nd.name) + "</span>"
           + (mini ? "" : '<span class="st"><span class="v">' + esc(status0(nd)) + "</span></span>") + "</span>";
         root.appendChild(el);
-        /* A name that wraps makes the box taller: it grows about its middle, so the tie still meets it there. */
-        const tall = el.offsetHeight | 0;
-        if (tall > nd.h) el.style.top = Math.round(nd.y - (tall - nd.h) / 2) + "px";
         nd.el = el;
       });
     }
@@ -13573,20 +13559,6 @@
       made.forEach((x) => { if (x && x.remove) x.remove(); });
     }
   }
-  /** THE CATALOG CHANGED WHILE THE COVER WAS OPEN (src/publish.mjs coverOutdated): nothing went out, so the cover is read again
-   *  over the draft as it is now, its counts fresh and one line saying why, with the notes already typed kept in their boxes. */
-  async function prAgain() {
-    const dir = S.plan && S.plan.dir;
-    if (!dir) return;
-    const kept = {};
-    document.querySelectorAll("#dlg textarea[id]").forEach((b) => { kept[b.id] = b.value; });
-    const [r, desks] = await Promise.all([API.publishPlan(dir), prDesksRead(dir)]);
-    if (!S.plan || !samePath(S.plan.dir, dir) || S.cover !== "publish") return;
-    if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
-    S.plan = Object.assign({}, r, { reopened: true }); S.planDesks = desks; S.err = null;
-    paintCover();
-    Object.keys(kept).forEach((id) => { const b = document.getElementById(id); if (b) b.value = kept[id]; });
-  }
   /** After the press has closed: its motions let go, so the next cover is not born faded. */
   function prClean() {
     const was = prAnims;
@@ -13638,10 +13610,7 @@
     $("#pressedBody").textContent = T("Revision {EDITION}.", { EDITION: r.edition }) + above + " " + line
       + (r && r.syncFailed
         ? " " + T("Studio could not connect. The revision is saved and sent within a few minutes.") /* plant:w2-sync-failed */
-        : r && r.syncPending ? " " + T("Revision published. The team receives it shortly.") : "")
-      /* The edition is out but the catalog's own record lags (src/publish.mjs recordFault); the next publish puts it right. */
-      + (r && r.recordFault ? " " + T("The catalog's own record could not be updated, so Studio still shows the previous revision and date."
-        + " Desks are offered this one as usual, nothing is lost, and the next publish puts the record right.") : ""); /* plant:pl2-bubble */
+        : r && r.syncPending ? " " + T("Revision published. The team receives it shortly.") : "");
     $("#pressedArchive").innerHTML = I("archive") + esc(T("Open the archive"));
     box.hidden = false;
     tell(T("Rev {N} is in the folder.", { N: revText(r.rev, r.edition) }));
@@ -15938,7 +15907,7 @@
     paintUndo(); paintBulk();
     paintDiscs();
     paintStatus();
-    namingOffer();
+    leftOffer();
     /* THE INVITE IS PART OF EVERY PAINT, and so is a standing tour. The invite hangs off a band
        button whose position a paint can move, and whether it should be offered at all depends on
        there being a project, which a paint can change; the tour's page stays usable, so a paint
@@ -19137,7 +19106,6 @@
       wiz.sheetChoice = false;
       if (el.getAttribute("data-v") === "patch") { paint(); return; }
       wiz.patch = null;
-      wiz.asNew = true; /* plant:bp-route-new */
       wiz.target = "into";
       wiz.into = !!wiz.intoDir;
       paint();
@@ -19198,8 +19166,7 @@
       const wiz = S.wiz;
       if (!wiz) return;
       const into = wizLandDir(wiz);
-      /* Add every row as a new card (wiz-sheet-route) lands each row as a new card, one carrying an existing card's id too. */
-      const r = await API.importLand(wiz.file, wiz.override, into, wiz.plan && wiz.plan.fingerprint, wiz.asNew === true);
+      const r = await API.importLand(wiz.file, wiz.override, into, wiz.plan && wiz.plan.fingerprint);
       if (!r || r.error) { if (S.wiz === wiz) { S.err = errOf(r); paint(); } else wiz.said = errOf(r); return; }
       /* INTO THIS PROJECT ENDS AT THE QUEUE AND NOT AT A LANDING COVER. The wizard's second step
          reports a draft that was written, and an import into this project writes no draft: it
@@ -19396,9 +19363,7 @@
           if (!S.open || !samePath(S.open.dir, dir)) return;
         }
       }
-      /* Every waiting save lands first: a save refused leaves Publish shut and its refusal on the screen, never a cover over a
-         draft without the edit. */
-      if (!(await flush()) || !(await flushTag()) || !(await flushFacts()) || !(await flushVars())) return; /* plant:esv-publish-flush */
+      await flush(); await flushTag(); await flushFacts();
       /* PUBLISH EXPLAINS ITSELF WHEN A CATALOG HAS NO TEAM (the owner's ruling, first-hour finding 10): the step stays the
          publish step, names the catalog, and offers to put it on a team or make one; once it is on a team, publishing comes back here
          (prBackTo). Was: the press threw the team leader onto that catalog's Team page, which did not name it. */
@@ -19591,12 +19556,11 @@
       let r = null;
       try {
         prPressing(S.plan.next);
-        r = await API.publish(S.plan.dir, { override: over || null, leadNotes: sent, coverShowed: S.plan.print || null });
+        r = await API.publish(S.plan.dir, { override: over || null, leadNotes: sent });
       } finally { if (!r || r.error || r.refused) { prBusy = false; prSkipped = false; } }
       /* A key the press made (the sense pass's finding 9) reaches every screen that shows it, landed or refused. */
       if (r && r.signing && S.host) S.host.signing = r.signing;
       if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
-      if (r.refused === "changed") { await prAgain(); return; } /* plant:pl1-cover-again */
       if (r.refused) { S.err = r.said || r.message; paintCover(); return; }
       /* THE DRAWING IS NOT THE PUBLISH: the file is written by now, and whatever the drawing meets, the window lands */
       try { await prGo(r); } catch (_) { /* nothing to undo: the edition is out */ }
@@ -20131,16 +20095,7 @@
     const b = document.querySelector('[data-ai-job="' + CSS.escape(aiKey("situation")) + '"] [data-act="ai-ask"]');
     if (b) b.hidden = !S.aiSituation.trim();
   }
-  document.addEventListener("input", (e) => { aiHold(e.target); aiSituationTyped(e.target); leadNameTyped(e.target); });
-  /* The owner's naming field (board 1017): what is typed is kept, a pick is forgotten once the text leaves it, and the matches under the
-     field follow the typing in place, the field keeping its focus. */
-  function leadNameTyped(t) {
-    if (!t || !t.hasAttribute || !t.hasAttribute("data-lead-name-field")) return;
-    S.licNameTyped = String(t.value || "");
-    if (S.licNamePick && S.licNamePick.name !== S.licNameTyped) S.licNamePick = null;
-    const at = t.parentElement && t.parentElement.querySelector ? t.parentElement.querySelector("[data-lead-sug]") : null;
-    if (at) at.innerHTML = leadSugHtml(S.licNameTyped);
-  }
+  document.addEventListener("input", (e) => { aiHold(e.target); aiSituationTyped(e.target); });
   /* Escape in a job's line is its Cancel, before a cover's Escape can close the cover under it. AND WHILE A JOB WORKS, Escape
      is its Cancel wherever the focus is: Drafting… takes the Send button's place, so
      the focus is no longer in the job, and Escape closed the New card cover with the job still running, its draft landing
@@ -20951,8 +20906,8 @@
   const {
     COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, confirmSub, doorFocus, doorHtml,
-    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, leadSugHtml, licenceCoverHtml, licenceTook,
-    loadMaintenance, makerHtml, namingBubbleHtml, namingOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
+    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, licenceCoverHtml, licenceTook,
+    loadMaintenance, makerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     relayLapseSeen, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutCoverHtml, signedIn, studioDoorState, switchAsking,
     sxAiRows, sxKeysRows, sxListed, sxPageHtml, sxPagePaint

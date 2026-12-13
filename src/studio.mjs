@@ -51,7 +51,7 @@ import { removedHeld, deskSnapshot } from "./removed.mjs";
 import { FLAGS_FILE, validateDeskFlags, deskAllowedForFlags, readFlagStore, settledSetOf, unsettledDeskFlags, aggregateWaitingFlags,
   flagsInReviewCount, flagsWaiting, flagKeep, flagsAnswered } from "./flags.mjs";
 import { defaultLicenceFile, readLicenceFile, licenceState, localDay } from "./licence.mjs";
-import { seatHolds, draftPrint } from "./publish.mjs";
+import { seatHolds } from "./publish.mjs";
 import { readStatsAll, readSpan, writeSpan, rowOf, HEAD, refusalLines, viewsOf,
          viewBlocks, spanKept, spanCounted, spanTrackOf, spanPresetRows, ymd } from "./stats.mjs";
 import { writeStatsBook } from "./stats-book.mjs";
@@ -70,11 +70,10 @@ import { readJson } from "./plain-json.mjs";
 import { CHANGES_FILE, DATE_KEY, sameOf, standing, noted, undated, undatedDoc } from "./dated.mjs";
 import { findingKey, cardHash, findingsLeftOf, withoutLeft, withLeft } from "./findings-left.mjs";
 import { writeWhole, renamePatiently, OWNER_ONLY, BUSY } from "./whole-write.cjs";
-import { redoOnStale, STALE_MS, STALE_PAUSE_MAX_MS } from "./stale-redo.cjs";
 import { HOLD_FILE } from "./root-hold.cjs";
 import { cloudOf, onSystemDisk } from "./where.cjs";
 import {
-  publishFull, catalogAsItStands, signedEarlier, revAhead, carryEdition, readProject, editionsIn, archivedCatalog, lintOf, awaitingOf, stampEdition, editionRules,
+  publishFull, catalogAsItStands, signedEarlier, carryEdition, readProject, editionsIn, archivedCatalog, lintOf, awaitingOf, stampEdition, editionRules,
   viewInput,
   json, primaryOf, fileSlug, suggestFileName, fixedName, projectName, holdsId, EMPTY_SLUG_REFUSAL,
   DEVICE_NAME,
@@ -167,23 +166,29 @@ function readOrRefuse(at, seen) {
 }
 
 /* A SAVE THAT FOUND THE DRAFT CHANGED UNDER IT READS IT AGAIN AND REDOES ITS CHANGE ON WHAT IS THERE. Two Studios on one projects
-   root (src/whole-write.cjs says how a write finds out) take turns this way and neither reverts the other. It is asked again by
-   redoOnStale (stale-redo.cjs) for as long as STALE_MS, a little apart and by chance with the pause growing, so that two writers do not meet at the same
+   root (src/whole-write.cjs says how a write finds out) take turns this way and neither reverts the other. It is asked again
+   for as long as STALE_MS, a little apart and by chance with the pause growing, so that two writers do not meet at the same
    moment for ever; a draft that still is not free after that, or another Studio's lock that will not let go, is a refusal
    marked as the disk's, so the page keeps the edit and sends it with the next save and at the close. The budget is a time
    and not a count: twelve tries a few milliseconds apart ran out in about
    300 ms, and a second Studio rewriting the draft every millisecond through a slow share met every one of them. The time is
    the lock's own wait (whole-write.cjs, LOCK_WAIT_MS). The sentence is the engineer's, a placeholder for the copywriter. */
+const STALE_MS = 2000, STALE_PAUSE_MAX_MS = 120;
 async function unlessStale(dir, once) {
   const home = path.resolve(dir);
-  try { return await redoOnStale(once); }
-  catch (e) {
-    if (!(e && (e.stale || e.locked || e.stuck))) throw e;
-    if (e.stuck) throw Object.assign(refuse("Studio could not remove the folder {LOCK}, left by a copy of Studio that stopped while saving, "
-      + "so this change is not saved yet. Once that folder is deleted, it is saved with the next change "
-      + "or on leaving the catalog.", { LOCK: e.stuck }), { disk: true });
-    throw Object.assign(refuse("Another copy of Studio is saving this catalog in {DIR}, so this change is not saved yet. It is "
-      + "saved with the next change or on leaving the catalog.", { DIR: home }), { disk: true });
+  const busy = () => Object.assign(refuse("Another copy of Studio is saving this catalog in {DIR}, so this change is not saved yet. It is "
+    + "saved with the next change or on leaving the catalog.", { DIR: home }), { disk: true });
+  const until = Date.now() + STALE_MS;
+  for (let ceiling = 8; ; ceiling = Math.min(ceiling * 2, STALE_PAUSE_MAX_MS)) {
+    try { return await once(); }
+    catch (e) {
+      if (!(e && (e.stale || e.locked || e.stuck))) throw e;
+      if (e.stuck) throw Object.assign(refuse("Studio could not remove the folder {LOCK}, left by a copy of Studio that stopped while saving, "
+        + "so this change is not saved yet. Once that folder is deleted, it is saved with the next change "
+        + "or on leaving the catalog.", { LOCK: e.stuck }), { disk: true });
+      if (e.locked || Date.now() >= until) throw busy(); /* plant:esv-retry */
+      await new Promise((r) => setTimeout(r, 1 + Math.floor(Math.random() * ceiling)));
+    }
   }
 }
 
@@ -1547,14 +1552,12 @@ async function importPlan(root, file, override, into) {
 }
 
 /* A paste is the customer's own text, so its file goes once it has landed; a refused landing leaves it for the next try. */
-/* `asNew`, "Add every row as a new card": a row carrying the id of a card the catalog already holds lands as a new card under a
-   fresh id. Without it such a row is a change to that card, the default of an import into a catalog. */
-async function importLand(root, file, override, into, fingerprint, asNew) {
-  const landed = await landImport(root, file, override, into, fingerprint, asNew === true);
+async function importLand(root, file, override, into, fingerprint) {
+  const landed = await landImport(root, file, override, into, fingerprint);
   if (isPasteFile(path.resolve(String(file || "")))) fs.rmSync(path.resolve(String(file || "")), { force: true }); /* plant:paste-gone */
   return landed;
 }
-async function landImport(root, file, override, into, fingerprint, asNew) {
+async function landImport(root, file, override, into, fingerprint) {
   const at = path.resolve(String(file || ""));
   if (!fs.existsSync(at)) throw refuse("no file at {P}", { P: at });
   const seen = shaOf(fs.readFileSync(at));
@@ -1563,8 +1566,7 @@ async function landImport(root, file, override, into, fingerprint, asNew) {
   if (shown && shown !== seen) throw refuse(FILE_CHANGED); /* plant:file-changed */
   const target = intoProject(into);
   const F = await Engine.format();
-  const taken = target && asNew ? new Set((target.draft.cards || []).map(c => c && c.id)) : null;
-  const { catalog, report, stem } = await importCsv({ file: at, override: override || {}, taken, fresh: newCardId, /* plant:bp-as-new */
+  const { catalog, report, stem } = await importCsv({ file: at, override: override || {},
                                                 id: target ? undefined : newCatalogId(F) });
   if (shaOf(fs.readFileSync(at)) !== seen) throw refuse(FILE_CHANGED);
 
@@ -1600,19 +1602,8 @@ async function landImport(root, file, override, into, fingerprint, asNew) {
       }
     }
     fs.mkdirSync(inbox, { recursive: true });
-    /* THE PROPOSAL LANDS WITH ITS REPORT OR NOT AT ALL: one left without it would wait in the inbox and refuse the same
-       import's next try. Only what this call wrote goes; a report already standing beside the name is left. */
-    const lintAt = proposalAt.replace(/\.ec$/, ".lint.json");
-    let wrote = false;
-    try {
-      fs.writeFileSync(proposalAt, json(catalog), "utf8");
-      wrote = true;
-      fs.writeFileSync(lintAt, json(report), "utf8");
-    } catch (e) {
-      try { fs.rmSync(proposalAt, { force: true }); if (wrote) fs.rmSync(lintAt, { force: true }); } /* plant:import-proposal-whole */
-      catch { /* the first fault is the one the person is told */ }
-      throw e;
-    }
+    fs.writeFileSync(proposalAt, json(catalog), "utf8");
+    fs.writeFileSync(proposalAt.replace(/\.ec$/, ".lint.json"), json(report), "utf8");
     return { into: true, dir: target.dir, name: target.name, file: proposalAt,
              proposal: path.basename(proposalAt), id: catalog.id, report };
   }
@@ -1631,20 +1622,9 @@ async function landImport(root, file, override, into, fingerprint, asNew) {
     if (fs.existsSync(dir)) throw refuse("there is already a folder at {DIR}; an import never writes"
       + " over a catalog that is already there", { DIR: dir });
   }
-  /* A NEW CATALOG LANDS WHOLE OR NOT AT ALL, as the sample does (seedSample): it is made in a folder beside where it will
-     stand and moved into place at the end, so a write that fails half way leaves no folder to refuse the next try. */
-  fs.mkdirSync(root, { recursive: true });
-  const stage = fs.mkdtempSync(path.join(root, ".importing-"));
-  try {
-    const made = path.join(stage, path.basename(dir)); /* plant:import-staged */
-    const { draftAt } = writeImport(made, catalog, report, path.basename(dir));
-    writeProject(made, { id: catalog.id, rev: 0,
-      edition: "", draft: path.basename(draftAt), folder: null });
-    renamePatiently(made, dir);
-  } finally {
-    try { fs.rmSync(stage, { recursive: true, force: true }); }
-    catch { /* the staging folder is empty or goes with the next start's look */ }
-  }
+  const { draftAt } = writeImport(dir, catalog, report, path.basename(dir));
+  writeProject(dir, { id: catalog.id, rev: 0,
+    edition: "", draft: path.basename(draftAt), folder: null });
   return Object.assign(await openProject(dir), { report });
 }
 
@@ -2424,17 +2404,10 @@ async function decideProposal(dir, file, decisions, from, note, o) {
           const dk = deskOf(doc, file, Engine.deskRules());
           return dk ? deskLabel(dk, rosterName(await rosterTeam(readProject(home).project, o), dk.id)) : null; } catch { return null; }
   })();
-  /* Read, decided and written again from the draft as it is where another writer saved between (src/stale-redo.cjs redoOnStale);
-     `head` is the read of the attempt that wrote, the draft the accepted change is journalled over. */
-  let head = null;
-  const r = await redoOnStale(() => reviewProposal({ project: home, file: path.resolve(file), rules, head: (head = readProject(home)),
+  const r = await reviewProposal({ project: home, file: path.resolve(file), rules,
     from: typeof from === "string" ? from : null, deskName, teamKeys, inbox: path.join(home, INBOX),
-    note: typeof note === "string" ? note : null, write: true }));
+    note: typeof note === "string" ? note : null, write: true });
   if (!r.ok) return { ok: false, refusal: r.refusal, said: r.said || null };
-  /* What was accepted into the draft is a change on the Changes list like any edit, so a rollback's Undo counts it and asks
-     before dropping it. The draft before is the one the review read and applied over. */
-  const did = { kind: "accept" }, when = r.entry && r.entry.at;
-  if (r.catalog) journal(home, did, head.draft, r.catalog, await Engine.format(), null, when); /* plant:cl-accept-journal */
   /* A FILE WITH NOTHING LEFT WAITING LEAVES THE INBOX (item 19), and only a file in this
      project's inbox: a review of a file somewhere else moves nothing that is not the project's. */
   const at = path.resolve(file);
@@ -3124,11 +3097,10 @@ const copyOf = (x) => (x === undefined ? null : JSON.parse(JSON.stringify(x)));
 /* THE REST OF THE CATALOG: its categories, requests, variables, languages and whatever else it holds beside its cards and
    quick facts, read key by key at the top level, so that a change there is a change too (the test architect's read of
    2026-10-07: a category renamed or added after a publish left the page saying the draft was the same as the edition).
-   The hash and signature are the engine's, an edition's rev and date are the publish's stamps, evaluation
-   is the mark a publish stamps on an edition, and notes is the lead's note for the desks, the edition's own and never the
-   draft's (OWN_ON_ROLLBACK), so none is a change.
+   The hash and signature are the engine's, an edition's rev and date are the publish's stamps, and evaluation
+   is the mark a publish stamps on an edition, so none is a change.
    A key a side lacks is left out of that side, so an undo can take it off again. */
-const NOT_OTHER = new Set(["cards", "facts", "hash", "sig", "rev", "date", "evaluation", "notes"]); /* plant:not-other-notes */
+const NOT_OTHER = new Set(["cards", "facts", "hash", "sig", "rev", "date", "evaluation"]);
 function otherMoved(was, now, same) {
   const keys = Array.from(new Set(Object.keys(was || {}).concat(Object.keys(now || {}))))
     .filter(k => !NOT_OTHER.has(k) && !same((was || {})[k], (now || {})[k])).sort();
@@ -3142,8 +3114,7 @@ function fieldsMoved(was, now, same) {
   const keys = new Set(Object.keys(was || {}).concat(Object.keys(now || {})));
   return Array.from(keys).filter(k => k !== DATE_KEY && !same((was || {})[k], (now || {})[k])).sort();
 }
-/* `when`, where given, is the entry's time: an acceptance's is the review log's, so the publish dates its cards by the acceptance. */
-function journal(home, did, before, after, F, at, when) {
+function journal(home, did, before, after, F, at) {
   const same = sameOf(F);
   const was = new Map((before.cards || []).map((c, i) => [c && c.id, { c, i }]));
   const now = new Map((after.cards || []).map((c, i) => [c && c.id, { c, i }]));
@@ -3156,7 +3127,7 @@ function journal(home, did, before, after, F, at, when) {
   const other = otherMoved(before, after, same);
   if (!cards.length && !facts && !other) return;
   changesEdit(home, (j) => {
-    const last = j.list[j.list.length - 1], stamp = when || new Date().toISOString();
+    const last = j.list[j.list.length - 1], stamp = new Date().toISOString();
     if (!did && !facts && !other && last && !last.did && !last.facts && !last.other && cards.length === 1 && last.cards.length === 1
         && last.cards[0].id === cards[0].id && last.hash === before.hash && Date.parse(stamp) - Date.parse(last.at) < COALESCE_MS
         && fieldsMoved(last.cards[0].was, last.cards[0].now, same).join() === fieldsMoved(cards[0].was, cards[0].now, same).join()) {
@@ -3319,9 +3290,7 @@ async function undoChange(dir, n, spot) {
       s.forEach((x) => { if (x !== s[+spot] && !x.undone && x.id === one.id && x.field === one.field && x.lang === one.lang && x.at > one.at)
         x.at += String(one.was).length - to.length; });
       const c = one.id ? kept.cards.find(x => x.id === one.id) : null;
-      /* Only the field this place is in: the card's other fields as they stand now are not what the replace left, and the whole
-         replace's undo would put them back. */
-      if (c) c.now = Object.assign({}, c.now, { [one.field]: copyOf(after[one.field]) }); /* plant:esv-spot-field */
+      if (c) c.now = copyOf(after);
       if (!one.id && kept.facts) kept.facts.now = after;
       kept.hash = out.hash;
     } else j.list.splice(k, 1);
@@ -3685,9 +3654,6 @@ async function exportCards(dir, ids, folder) {
 
 const SHEET_NO_ID = "Rows are matched to cards by an id column, and this sheet has none; every sheet exported from Studio"
   + " has one, headed id";
-/* A heading two columns carry: on a sheet the first column's edits would be dropped unseen, so the sheet is refused. */
-const SHEET_TWICE_HEADED = "More than one column is headed \"{NAME}\", so the sheet was not imported. Give each its own name in the file,"
-  + " then import again.";
 const SHEET_SHOWN = 20;
 const SHEET_CHANGED = "the sheet has changed since it was shown, so nothing from it has gone into the draft; chosen again, it shows"
   + " what it holds now";
@@ -3713,22 +3679,13 @@ async function sheetOver(dir, file) {
   /* a sheet saved again while it was being read is not the one this answers for */
   if (shaOf(fs.readFileSync(file)) !== sheet) throw refuse(SHEET_CHANGED);
   if (!inc.report.columns.some(c => c.field === "id")) throw refuse(SHEET_NO_ID);
-  if (inc.twiceHeaded.length) throw refuse(SHEET_TWICE_HEADED, { NAME: inc.twiceHeaded[0] }); /* plant:sheet-twice-headed */
   const r = patchFromSheet(draft, inc, { minted, mint });
   return { draft, F, inc, r, minted, fingerprint: sheet + ":" + draft.hash, sheet };
 }
 
-/** What a sheet would do to the open project: nothing is written. A sheet refused for a heading two columns carry answers
- *  `refused: "headings"` with the refusal, rather than throwing, so the page can tell it from a file that is no sheet at all
- *  (no id column), which goes on to the ordinary import. */
+/** What a sheet would do to the open project: nothing is written. */
 async function sheetPlan(dir, file) {
-  let over;
-  try { over = await sheetOver(dir, file); }
-  catch (e) {
-    if (e && e.said && e.said.frame === SHEET_TWICE_HEADED) return { file: path.basename(String(file)), refused: "headings", error: e.message, said: e.said };
-    throw e;
-  }
-  const { draft, F, inc, r, fingerprint } = over;
+  const { draft, F, inc, r, fingerprint } = await sheetOver(dir, file);
   const d = sheetDiff(draft, r.patched, F);
   const known = new Set((draft.cards || []).map(c => c.id));
   const ambiguous = r.changed.length + r.unchanged.length > 0
@@ -3748,10 +3705,7 @@ async function sheetLand(dir, file, fingerprint) {
   if (shown.slice(0, 65) !== sheet + ":") throw refuse(SHEET_CHANGED);
   if (shown.slice(65) !== String(draft.hash)) throw refuse(CATALOG_CHANGED);
   if (!r.changed.length && !r.added.length) return { refused: "no changes", dir: path.resolve(dir) };
-  const read = String(draft.hash);
   return changeMany(dir, (draft) => {
-    /* The sheet is laid over the whole draft as it was read: a draft another Studio saved since is refused rather than put back. */
-    if (String(draft.hash) !== read) throw refuse(CATALOG_CHANGED); /* plant:esv-sheet-hash */
     Object.keys(draft).forEach(k => { delete draft[k]; });
     Object.assign(draft, r.patched);
     return { did: { kind: "sheet", cards: r.changed.length + r.added.length } };
@@ -4637,6 +4591,30 @@ function ownRecovery(team, teamKeys, keyFile, secret) {
 
 const REFUSAL_FOLDER_TEAM = "Nothing was changed: Etiuda Studio makes a team on the Etiuda relay, not in a shared folder. Make a team starts one there.";
 
+/* A TEAM WRITE THAT MET ANOTHER WRITER'S FILE (writeTeam's `stale`: the relay's sync, or another Studio of the lead, landed a newer
+   team file between the act's read and its write) runs the act once more from a fresh read, so its change lands on top of the
+   other's and neither is lost; the later of two renames stands. A second meeting is thrown as it came. */
+async function againIfStale(act) {
+  try { return await act(); }
+  catch (e) { if (!(e && e.stale)) throw e; } /* plant:team-write-again */
+  return act();
+}
+/* The same for a member change, unless the file that landed moved the team to the key number the key kept for this change names:
+   made again, it would take that file for its own write and seal under the wrong key. It is thrown as it came, and the shell keeps
+   a relay team's removal waiting for keysAndRemovals, which makes it on top of the newest file. */
+async function againIfStaleSameKey(dir, keyFile, o, act) {
+  try { return await act(); }
+  catch (e) {
+    if (!(e && e.stale)) throw e;
+    const opts = o || {};
+    if (opts.nextEpoch != null) {
+      const h = await heldAtProject(dir, keyFile, opts);
+      if (h.team && Number(h.team.epoch) === Number(opts.nextEpoch)) throw e; /* plant:team-write-same-key */
+    }
+  }
+  return act();
+}
+
 /** Seal what this project's folder publishes, or not. Sealed and no team at the folder makes one, sealed by default, with
  *  this catalog and nobody on its roster; a team this Studio kept for the folder (`o.kept`) is put back where its file has
  *  gone. Plain writes the team saying so and makes this project forget it sealed. `o.key` and `o.passphrase`, the key's
@@ -4746,7 +4724,8 @@ async function startRelayTeam(dir, o) {
   try {
     written = (await writeTeam(mirror, team, { key: opts.key, passphrase: opts.passphrase })).team;
   } catch (e) {
-    try { fs.unlinkSync(teamPath(mirror)); } catch { /* never written */ }
+    /* A refusal before the write (another writer's file, or one that will not be read) leaves that file where it is. */
+    if (!(e && (e.stale || e.unreadable))) { try { fs.unlinkSync(teamPath(mirror)); } catch { /* never written */ } }
     if (madeDir) { try { fs.rmdirSync(mirror); } catch { /* not empty, or gone */ } } /* plant:rs926-undo */
     throw e;
   }
@@ -5048,7 +5027,8 @@ function teamProjects(root, teamId, placed) {
   return out;
 }
 
-async function handoverTeam(dir, o) {
+async function handoverTeam(dir, o) { return againIfStale(() => handoverTeamOnce(dir, o)); }
+async function handoverTeamOnce(dir, o) {
   const opts = o || {}, home = path.resolve(String(dir || "."));
   const found = projectAt(home);
   const resolved = found ? folderHere(found.project, opts) : null;
@@ -5062,6 +5042,10 @@ async function handoverTeam(dir, o) {
   if (!newRead) throw new Error("no new key at " + opts.key);
   const newOpen = unlockKey(newRead, opts.passphrase);
 
+  /* The file as this handover reads it, taken first: writeTeam's own look cannot see a change landed under the old lead's key, as the
+     file it replaces names another lead, so the write replaces only these bytes. */
+  let readFirst = null;
+  try { readFirst = fs.readFileSync(teamPath(folder)); } catch { readFirst = null; }
   const heldOld = await heldTeam(folder, { key: opts.oldKey });
   if (!heldOld.team) throw new Error("old team leader does not hold team at " + folder + (heldOld.reason ? ": " + heldOld.reason : ""));
   /* The team key at the held epoch, opened once here and used again by the re-sign below. Where none opens, the handover still
@@ -5154,7 +5138,7 @@ async function handoverTeam(dir, o) {
   const hadFloor = revFloor(opts.oldKey, heldOld.team.id) || { epoch: heldOld.team.epoch, rev: (heldOld.team && heldOld.team.rev) || 0 };
   raiseRevFloor(opts.key, Object.assign({}, heldOld.team, hadFloor));
 
-  const written = (await writeTeam(folder, teamDoc, { key: opts.key, passphrase: opts.passphrase })).team;
+  const written = (await writeTeam(folder, teamDoc, Object.assign({ key: opts.key, passphrase: opts.passphrase }, readFirst ? { was: readFirst } : {}))).team; /* plant:handover-was */
 
   /* Keep old key's floor raised to the handover rev so older pre-handover files cannot be held or signed */
   /* plant:handover-rev-carry */
@@ -5572,6 +5556,7 @@ async function publishPlan(dir, opts) {
   const awaiting = awaits.rows;
   const rules = editionRules(null);
   const taken = editionsIn(home);
+  const rev = (Number.isFinite(+p.project.rev) ? +p.project.rev : 0) + 1;
   const edition = stampEdition(rules, p.project.edition || p.draft.date || "", taken);
   const after = stampEdition(rules, edition, taken.concat([edition]));
   const name = projectName(home, p.project);
@@ -5581,17 +5566,9 @@ async function publishPlan(dir, opts) {
   const suggested = fixed || await suggestFileName(
     typeof p.project.fileNameFrom === "string" ? p.project.fileNameFrom : name,
     planFolder, String(p.draft.id));
-  /* The rev the publish will stamp, by the publisher's own count: past the record, the archive and the file it would replace. */
-  let before = null;
-  if (taken.length) { try { before = archivedCatalog(home, taken[taken.length - 1]); } catch { before = null; } }
-  const destAt = planFolder ? path.join(planFolder, suggested) : "";
-  const ahead = revAhead(p.project, before, destAt, String(p.draft.id || p.project.id || ""), opts && opts.teamKeys); /* plant:r2x-plan-rev */
   return {
     dir: home, name, fileName: suggested, fileFixed: !!fixed, id: p.draft.id,
-    rev: p.project.rev || 0, next: ahead.rev,
-    /* The draft's print as this plan read it: the cover hands it back with Confirm, and the press publishes only that draft
-       (src/publish.mjs coverOutdated). */
-    print: draftPrint(p.draft, await Engine.format()),
+    rev: p.project.rev || 0, next: rev,
     /* The dated edition the last publish was stamped with, for the rev it stands beside (board 902). */
     was: String(p.project.edition || ""),
     edition, after,
@@ -5745,27 +5722,19 @@ async function publishProject(dir, o) {
       unsealed: opts.unsealed,
       key: opts.key,
       passphrase: opts.passphrase,
-      coverShowed: typeof opts.coverShowed === "string" ? opts.coverShowed : null,
     });
   } catch (e) {
     if (e && e.refusal === "lint") return { refused: "lint", errors: e.lint.errors, message: e.message };
-    /* The draft changed while the cover was open: nothing went out, and the page shows the cover again over a fresh plan. */
-    if (e && e.refusal === "changed") return { refused: "changed" };
     throw e;
   }
   /* WHEN, written here and not by the publisher. The publisher's own record carries no clock
      because two publishes of one project must give the same bytes; a project's "last publish"
      is Studio's fact about its own folder, so it lives in project.json where a byte comparison
      never looks. */
-  /* The edition is in the folder by now: a record or a journal that will not take it is said with the result, never thrown as a
-     failed publish (src/publish.mjs, recordFault). */
-  let recordFault = done.recordFault || null;
-  try {
-    const after = projectAt(home);
-    if (after) writeProject(home, Object.assign({}, after.project,
-      { draft: after.draftName, folder: relayTeam ? beforeFolder : path.resolve(folder), published: new Date().toISOString() }));
-    journalFrom(home, done.rev);
-  } catch (e) { recordFault = recordFault || String(e && e.message || e); }
+  const after = projectAt(home);
+  if (after) writeProject(home, Object.assign({}, after.project,
+    { draft: after.draftName, folder: relayTeam ? beforeFolder : path.resolve(folder), published: new Date().toISOString() }));
+  journalFrom(home, done.rev);
   /* An Undo of a delete or of a bulk act still stands across a publish that wrote the edition's dates into the draft:
      the draft is the one the act left, dates aside, so the hash it is remembered by follows (board 982). */
   if (done.draftHash) [GONE, UNDO].forEach((m) => { const u = m.get(home); if (u && u.hash === done.draftHash.was) u.hash = done.draftHash.now; });
@@ -5777,7 +5746,6 @@ async function publishProject(dir, o) {
     editions: editionsIn(home).length,
     /* A newer edition of this catalog the folder already held, which this one went above. */
     ...(done.folderNewer ? { folderNewer: done.folderNewer } : {}),
-    ...(recordFault ? { recordFault } : {}),
   };
 }
 
@@ -6083,7 +6051,8 @@ async function teamKeyFromFile(folder, keyFile, secret, o) {
 }
 /** Whether a desk's Export of the team's sealed catalog stays sealed or goes out in the clear (23b-B): the team file's
  *  `exportsSealed`, which the desk's shell reads. Signed with the key `secret` opens; `written` is as writeTeam gives it. */
-async function setTeamExports(dir, keyFile, sealed, secret, o) {
+async function setTeamExports(dir, keyFile, sealed, secret, o) { return againIfStale(() => setTeamExportsOnce(dir, keyFile, sealed, secret, o)); }
+async function setTeamExportsOnce(dir, keyFile, sealed, secret, o) {
   const h = await heldAtProject(dir, keyFile, o);
   if (!h.team) throw new Error("no team this Studio leads is at this project's folder (" + h.reason + "); nothing was written");
   if (!String(secret == null ? "" : secret)) throw notOpened();
@@ -6094,7 +6063,8 @@ async function setTeamExports(dir, keyFile, sealed, secret, o) {
 
 /** Whether the desks may share a card with a named teammate (board 1013, piece 6): the team file's `sharing`, which the desks'
  *  shells read where they read the roster. Signed with the key `secret` opens; `written` is as writeTeam gives it. */
-async function setTeamSharing(dir, keyFile, on, secret, o) {
+async function setTeamSharing(dir, keyFile, on, secret, o) { return againIfStale(() => setTeamSharingOnce(dir, keyFile, on, secret, o)); }
+async function setTeamSharingOnce(dir, keyFile, on, secret, o) {
   const h = await heldAtProject(dir, keyFile, o);
   if (!h.team) throw new Error("no team this Studio leads is at this project's folder (" + h.reason + "); nothing was written");
   if (!String(secret == null ? "" : secret)) throw notOpened();
@@ -6106,7 +6076,8 @@ async function setTeamSharing(dir, keyFile, on, secret, o) {
 /** The team's name (the lead's Rename), its whitespace collapsed as the pinned engine collapses a typed name, and refused unless the
  *  engine's rule takes it: the team file re-signed with it, which the relay carries to the desks as it carries a roster change. Signed
  *  with the key `secret` opens; `written` is as writeTeam gives it. */
-async function setTeamName(dir, keyFile, name, secret, o) {
+async function setTeamName(dir, keyFile, name, secret, o) { return againIfStale(() => setTeamNameOnce(dir, keyFile, name, secret, o)); }
+async function setTeamNameOnce(dir, keyFile, name, secret, o) {
   const h = await heldAtProject(dir, keyFile, o);
   if (!h.team) throw new Error("no team this Studio leads is at this project's folder (" + h.reason + "); nothing was written");
   if (!String(secret == null ? "" : secret)) throw notOpened();
@@ -6286,7 +6257,8 @@ function freedDesks(o, keyFile) {
  *  Answers {folder, team, admitted, skipped, doors, dropDoors, written}, `doors` the
  *  desks let in at a relay team's standing door ({desk, door, box}, for the lead's answer) and `dropDoors` the door requests refused
  *  ({desk, door}, to be dropped at the relay); nothing is written where nobody was let in. */
-async function watchAdmit(folder, keyFile, secret, o) {
+async function watchAdmit(folder, keyFile, secret, o) { return againIfStale(() => watchAdmitOnce(folder, keyFile, secret, o)); }
+async function watchAdmitOnce(folder, keyFile, secret, o) {
   const opts = o || {};
   const named = folder ? path.resolve(String(folder)) : null;
   const h = await heldAtFolder(named, keyFile);
@@ -6350,7 +6322,8 @@ async function watchAdmit(folder, keyFile, secret, o) {
  *  the one write, and nothing here adds, removes or re-keys a desk: a seat is never the roster's business. Answers
  *  {folder, team: {id, epoch}, opened: {desk id: {key, got}}, hinted}, `got` checkSeat's answer or null where the desk has no
  *  seat.json; {team: null, reason} where no team is held here, and `needKey` where no secret was given. */
-async function seatProofs(folder, keyFile, secret, o) {
+async function seatProofs(folder, keyFile, secret, o) { return againIfStale(() => seatProofsOnce(folder, keyFile, secret, o)); }
+async function seatProofsOnce(folder, keyFile, secret, o) {
   const opts = o || {};
   const named = folder ? path.resolve(String(folder)) : null;
   const h = await heldAtFolder(named, keyFile);
@@ -6604,10 +6577,13 @@ async function sealAfterTeam(folder, team, keyFile, secret, plan, teamKey) {
       if (undone[i].prev === null) fs.rmSync(undone[i].at, { force: true });
       else writeWhole(undone[i].at, undone[i].prev);
     }
-    if (teamWas != null) writeWhole(at, teamWas);
-    else { try { fs.rmSync(at, { force: true }); } catch { /* none */ } }
-    if (revsWas != null) writeWhole(revsAt, revsWas);
-    else { try { fs.rmSync(revsAt, { force: true }); } catch { /* none */ } }
+    /* A team write refused as stale wrote nothing, and the file there is another writer's, which putting this call's read back would undo. */
+    if (!(e && e.stale)) { /* plant:seal-after-stale-kept */
+      if (teamWas != null) writeWhole(at, teamWas);
+      else { try { fs.rmSync(at, { force: true }); } catch { /* none */ } }
+      if (revsWas != null) writeWhole(revsAt, revsWas);
+      else { try { fs.rmSync(revsAt, { force: true }); } catch { /* none */ } }
+    }
     throw e;
   }
   return { written };
@@ -6689,7 +6665,8 @@ function resealAside(folder, teamId, epoch, oldKey, newKey) {
  *  is true. Where `o.nextKey` is given it is the new epoch's key, already kept for `o.nextEpoch`. `teamKey` in the
  *  answer is for the shell to keep, and to strip before the page sees it. This does not end an invitation: the caller
  *  has already marked the one it is cancelling. */
-async function moveEpoch(dir, keyFile, teamId, secret, o) {
+async function moveEpoch(dir, keyFile, teamId, secret, o) { return againIfStaleSameKey(dir, keyFile, o, () => moveEpochOnce(dir, keyFile, teamId, secret, o)); }
+async function moveEpochOnce(dir, keyFile, teamId, secret, o) {
   const opts = o || {};
   if (opts.confirm !== true) {
     let facts = {};
@@ -6744,7 +6721,8 @@ const REMOVAL_RESEAL_OWED = "{NAME} is off the team. One catalog, {FILE}, has no
  *  removal stands: its record is kept, and a reseal still owed is finished by resealBehind. Where `o.nextKey` is given it is the new epoch's key,
  *  already kept for `o.nextEpoch`, and a removal makes its own only where none was handed in. `teamKey` in the answer
  *  is for the shell to keep, and to strip before the page sees it. */
-async function removeMember(dir, keyFile, teamId, memberId, secret, o) {
+async function removeMember(dir, keyFile, teamId, memberId, secret, o) { return againIfStaleSameKey(dir, keyFile, o, () => removeMemberOnce(dir, keyFile, teamId, memberId, secret, o)); }
+async function removeMemberOnce(dir, keyFile, teamId, memberId, secret, o) {
   const opts = o || {};
   if (opts.confirm !== true) {
     let facts = {};

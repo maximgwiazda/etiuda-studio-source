@@ -12,7 +12,6 @@ import { DRAFT_FILE, ARCHIVE, CATALOG_IN_ARCHIVE, publishFull, editionsIn } from
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { buildProject } from "./card-life-fixture.mjs";
 import { loadPage } from "./page-stand-in.mjs";
-import { pageLine } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -29,10 +28,10 @@ const tableSaid = (start, vars) => {
   return { en: fill(k[0]), pl: fill(TABLE.get(k[0])) };
 };
 const SCRATCH = path.join(ROOT, "scratch", "card-life-page");
-const EXPECTED = 57;
+const EXPECTED = 55;
 const NB = String.fromCharCode(160);
 
-let asserted = 0, failed = 0, skipped = 0;
+let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
@@ -464,28 +463,9 @@ async function main(argv) {
     "pg13f the Changes list names it by its rev and edition, or its edition where there is no rev, with the cards it moved: "
     + JSON.stringify([line13, line13b]));
 
-  /* An acceptance from Proposals of several cards is one line with their count, in each language; of one card, that card's own line. */
-  const accLines = (page) => {
-    const born = (id) => ({ id, at: 0, was: null, now: { id, title: { en: "Now", pl: "Teraz" } } });
-    return { two: page.chgLine({ did: { kind: "accept" }, cards: [born("c-one"), moved13("c-two")] }).line,
-             one: page.chgLine({ did: { kind: "accept" }, cards: [born("c-one")] }).line };
-  };
-  const accEn = accLines(P), accPl = accLines(loadPage({ api, uiLang: "pl" }).page);
-  const accOk = (en, pl) => text(en.two) === "Accepted cards from Proposals: 2" && text(pl.two) === "Przyjęto karty z Propozycji: 2"
-    && /^Added the card /.test(text(en.one));
-  check(accOk(accEn, accPl),
-    "pg14 an acceptance of several cards from Proposals is one line with their count in English and Polish, and of one card that card's line: "
-    + JSON.stringify([accEn, accPl]));
-  if (process.env.ETIUDA_PLANTS === "off") { skipped++; process.stdout.write("  skip pg14p plant:chg-accept-many (ETIUDA_PLANTS=off)\n"); }
-  else {
-    const src = pageLine(ROOT, "chg-accept-many", "    void 0;");
-    const planted = src ? accLines(loadPage({ api, uiLang: "en", source: src }).page) : null;
-    check(!!planted && !accOk(planted, accPl), "pg14p plant:chg-accept-many made void turns pg14 red: " + JSON.stringify(planted));
-  }
-
-  process.stdout.write("\ncard-life-page  " + asserted + " assertion(s), " + skipped + " skipped, " + failed + " failure(s)\n");
-  if (asserted + skipped !== EXPECTED) {
-    process.stderr.write("card-life-page  expected " + EXPECTED + " assertions, ran " + (asserted + skipped) + "\n");
+  process.stdout.write("\ncard-life-page  " + asserted + " assertion(s), " + failed + " failure(s)\n");
+  if (asserted !== EXPECTED) {
+    process.stderr.write("card-life-page  expected " + EXPECTED + " assertions, ran " + asserted + "\n");
     failed++;
   }
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "card-life-page");
