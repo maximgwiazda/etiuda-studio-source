@@ -199,7 +199,7 @@ async function checkUn1() {
     row: { unopened: row.unopened, waiting: row.waiting, lapsed: row.lapsed, refused: row.refused, importable: row.importable },
     en: en.text.includes(CAME_BACK) && en.text.includes(WHY) && !en.text.includes(WAITING) && !en.text.includes(NO_ANSWER),
     pl: pl.text.includes(CAME_BACK_PL) && /Powód: karta c-lantern-shift/.test(pl.text),
-    press: en.html.includes('data-act="desk-import" data-id="' + w.desk.id + '"'),
+    press: en.html.includes('data-act="catalog-import" data-id="' + w.desk.id + '"'),
   };
   const ok = facts.due === 1 && facts.noted && facts.frame === "card {ID}: no title in {LANG}, the primary language" && facts.written === 0
     && row.unopened === true && !row.waiting && !row.lapsed && !row.refused && row.importable === true

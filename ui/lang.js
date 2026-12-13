@@ -1303,6 +1303,12 @@
     "Wears {INT} under every intent": "Oznaczenie {INT} przy każdej intencji",
     "First among the cards marked {INT}": "Pierwsza wśród kart oznaczonych {INT}",
     "Always one language": "Zawsze jeden język",
+    /* Studio's own, the copywriter's. {FIELD} is
+       the field's key, so the Polish puts pole before it. */
+    "{FIELD} is on, off or left for the desk to work out, not {VALUE}":
+      "pole {FIELD} może być włączone, wyłączone albo zostawione do ustalenia stanowisku, nie {VALUE}",
+    "forms of address exist for en and pl only, not {CODE}": "formy zwracania się istnieją tylko dla en i pl, nie dla {CODE}",
+    "{FORM} is not a form of address this version of Etiuda offers": "{FORM} to nie forma zwracania się, którą oferuje ta wersja Etiudy",
     /* An icon or a colour left to the look a desk works out; the copywriter's, the same brief. */
     "Automatic": "Automatycznie",
     "Export": "Eksportuj",
@@ -1675,7 +1681,6 @@
     "Primary": "Główny",
     "Remove": "Usuń",
     "Add a language": "Dodaj język",
-    "Add": "Dodaj",
     "Code": "Kod",
     "A code, as en and pl are, and what the language is called in itself.":
       "Kod, na przykład en albo pl, i nazwa języka w tym języku.",
@@ -1895,10 +1900,6 @@
     /* Something is not there. Znacznik is the engine's own word for a tag in its Polish. */
     "no card {ID} in {FILE}": "w pliku {FILE} nie ma karty {ID}",
     "no card {ID} in this catalog": "w tym katalogu nie ma karty {ID}",
-    "card {ID} has already been published, so it can only be retired, not deleted":
-      "karta {ID} została już opublikowana, więc można ją tylko wycofać, a nie usunąć",
-    "card {ID} has never been published, so it can only be deleted, not retired":
-      "karta {ID} nie została opublikowana, więc można ją tylko usunąć, a nie wycofać",
     "no category {ID} in this catalog": "w tym katalogu nie ma kategorii {ID}",
     "no intent {ID} in this catalog": "w tym katalogu nie ma intencji {ID}",
     "no tag {ID} in this catalog": "w tym katalogu nie ma intencji ani kategorii {ID}",
@@ -2539,9 +2540,10 @@
       "Do arkusza",
     "The sheet carries an id column; while it stays, the same cards come back, even retitled.":
       "Arkusz ma kolumnę id; dopóki w nim zostaje, wracają te same karty, nawet z nowym tytułem.",
-    "How should this spreadsheet be imported?": "Jak zaimportować ten arkusz?",
-    "Update matching cards and add the rest": "Zaktualizuj pasujące karty i dodaj pozostałe",
-    "Add every row as a new card": "Dodaj każdy wiersz jako nową kartę",
+    "From a spreadsheet":
+      "Z arkusza",
+    "Choose a spreadsheet":
+      "Wybierz arkusz",
     "{FILE} · {ROWS} · matched by the id column":
       "{FILE} · {ROWS} · dopasowanie po kolumnie id",
     "Changed {N}":
@@ -3215,7 +3217,6 @@
     "Undo here": "Cofnij w tym miejscu",
     "undone": "cofnięte",
     "and {PLACES} more": "i jeszcze {PLACES}",
-    "Other changed cards: {N}": "Pozostałe zmienione karty: {N}",
     "{TITLE}, from “{FROM}” to “{TO}”": "{TITLE}, z kategorii „{FROM}” do „{TO}”",
     "A new change: {LINE}": "Nowa zmiana: {LINE}",
     "Undone: {LINE}": "Cofnięto: {LINE}",
@@ -3635,29 +3636,16 @@
       "Do przyjmowania osób potrzeba, by to Studio było zalogowane, a ten katalog udostępniony zespołowi, więc nikogo nie przyjęto.",
     /* The sign-in's code and the owner's lead seats (decision 15 (b) and (c)): the copywriter's words. A seat is "miejsce w licencji"
        throughout, since "stanowisko" is the desk. */
-    "Team leader seats on this licence": "Miejsca liderów zespołów w tej licencji",
     "signed in {DATE}": "logowanie {DATE}",
     "freed": "zwolnione",
     /* A team is its lead's own (decision 47, held for a ruling): the copywriter's,
        2026-11-13. */
     "Your organisation has an Etiuda licence": "Organizacja ma licencję Etiudy",
-    /* The named person's own press (board 1011; the copywriter's third piece): the bubble from the account button, what it says
-       when no lead seat is free, and the row under Seat in Account. */
-    "{OWNER} has named this account a team leader": "{OWNER} wskazuje to konto jako lidera zespołu",
-    "This account is named a team leader": "To konto wskazano jako lidera zespołu",
-    "On {ORG}'s Etiuda licence; a team is made afterwards, with Make a team.": "Licencja Etiudy organizacji {ORG}; zespół tworzy się potem przyciskiem Utwórz zespół.",
-    "An organisation's Etiuda licence. A team is made afterwards, with Make a team.": "Licencja Etiudy organizacji. Zespół tworzy się potem przyciskiem Utwórz zespół.",
-    "This Studio will use the licence's paid team leader seat.": "To Studio będzie korzystać z płatnego miejsca lidera zespołu w tej licencji.",
-    "No team leader seat is free on that licence now": "W tej licencji nie ma teraz wolnego miejsca lidera zespołu",
-    "Every team leader seat on {ORG}'s licence is taken. This Studio's trial continues until {DATE}.": "Wszystkie miejsca liderów zespołów w licencji organizacji {ORG} są zajęte. Okres próbny tego Studia trwa do {DATE}.",
-    "Every team leader seat on the licence is taken. This Studio's trial continues until {DATE}.": "Wszystkie miejsca liderów zespołów w licencji są zajęte. Okres próbny tego Studia trwa do {DATE}.",
-    "{OWNER} is told the seat could not be taken. When one is free, this asks again.": "{OWNER} dostaje informację, że nie udało się zająć miejsca. Gdy jakieś się zwolni, to pytanie pojawi się ponownie.",
-    "The licence owner is told the seat could not be taken. When one is free, this offer appears again.": "Właściciel licencji otrzyma informację, że nie udało się zająć miejsca. Gdy któreś się zwolni, propozycja pojawi się ponownie.",
-    "Named a team leader by {OWNER}": "Wskazanie na lidera zespołu: {OWNER}",
-    "Named a team leader": "Wskazanie na lidera zespołu",
-    "Licence: {ORG}. Accepting assigns this Studio a paid team leader seat.": "Licencja: {ORG}. Po przyjęciu to Studio otrzyma płatne miejsce lidera zespołu.",
-    "Accepting assigns this Studio a paid team leader seat.": "Po przyjęciu to Studio otrzyma płatne miejsce lidera zespołu.",
-    "Accept…": "Przyjmij…",
+    /* A seat that left a team for a licence its person bought: the person's bubble from the account button, with the team's name and without
+       it, and the line on the team leader's Team screen (the designer's words). */
+    "This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts.": "To konto działa teraz na własnej licencji i opuściło zespół {TEAM}. Zakończenie subskrypcji tej licencji przywraca je do zespołu {TEAM}, dopóki trwa okres próbny zespołu.",
+    "This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.": "To konto działa teraz na własnej licencji i opuściło zespół, w którym było. Zakończenie subskrypcji tej licencji przywraca je do tego zespołu, dopóki trwa jego okres próbny.",
+    "{PERSON} is no longer on {TEAM}: they bought their own licence.": "{PERSON} nie należy już do zespołu {TEAM}: to konto ma teraz własną licencję.",
     /* Account's Seat row for Studio trials (states 4, 5, 6 and 6a). */
     "Trial, day {N} of 14": "Okres próbny, dzień {N} z 14",
     "Trial until {DATE}": "Okres próbny do {DATE}",
@@ -3723,43 +3711,19 @@
       "To konto ma w swojej organizacji rolę Agent, a Studio jest przeznaczone dla liderów zespołów. Rolę Lider zespołu przydziela dział IT organizacji na jej kontach Microsoft.",
     "Seats on this licence follow the roles the organisation's IT department assigns, so nothing was changed here.":
       "Miejsca w tej licencji wynikają z ról przydzielonych przez dział IT organizacji, więc nic tu nie zmieniono.",
-    "Removed as team leader. Their team is now this Studio's, and its desks keep their seats.": "Usunięto z liderów zespołów. Zespół przeszedł do tego Studia, a jego stanowiska zachowują miejsca w licencji.",
     "desks on their team: {N}": "stanowiska w zespole: {N}",
-    "named {DATE}": "wskazano {DATE}",
-    "named, not signed in yet": "wskazano, jeszcze bez logowania",
-    "Remove as team leader": "Usuń z liderów zespołów",
-    "Name as team leader": "Wskaż jako lidera zespołu",
     /* Board 1017, a lead named and a member invited by email address: the copywriter's words
     and the lead engineer's placeholders where marked, for her. */
-    "named: {N} of {TOTAL} · waiting: {W}": "wskazani: {N} z {TOTAL} · czekają: {W}",
-    "email address, or a name from your teams": "adres e-mail albo osoba z zespołów",
-    "On your teams": "W zespołach",
     "\"{TYPED}\" is not an email address yet": "„{TYPED}” nie jest jeszcze adresem e-mail",
-    "{ADDRESS} · named {WHEN}": "{ADDRESS} · wskazanie: {WHEN}",
-    "waiting for their Accept": "czeka na przyjęcie przez tę osobę",
     "Withdraw": "Wycofaj",
-    "No email is sent. The person sees the assignment at their next sign-in to Studio with this address and accepts it there.":
-      "E-mail nie jest wysyłany. Przypisanie będzie widoczne przy najbliższym logowaniu do Studia tym adresem i tam można je przyjąć.",
-    "Every team leader seat on this licence is taken. Accepting waits until one is free or a seat is added.":
-      "Wszystkie miejsca liderów zespołów w tej licencji są zajęte. Przyjęcie zaczeka, aż któreś się zwolni albo zostanie dodane nowe miejsce.",
-    "accepted {WHEN}": "przyjęcie: {WHEN}",
-    "waits for you to confirm": "czeka na potwierdzenie",
-    "{PROVIDER} does not vouch for this address, so the seat is taken only once you confirm this is the colleague you named. What {PROVIDER} says of the account:":
-      "{PROVIDER} nie poświadcza tego adresu, więc miejsce zostanie zajęte dopiero po potwierdzeniu, że to wskazana osoba. Co {PROVIDER} podaje o koncie:",
-    "Name {PERSON}": "Imię i nazwisko: {PERSON}",
     "Address not verified by {PROVIDER}. Account details:": "Adres niepotwierdzony przez {PROVIDER}. Dane konta:",
     "Address not verified. Account details:": "Adres niepotwierdzony. Dane konta:",
-    "Account personal, not an organisation's": "Konto: osobiste, nie organizacji",
-    "Account an organisation's": "Konto: organizacji",
     "Decline": "Odrzuć",
-    "Confirm as team leader": "Potwierdź jako lidera zespołu",
     "The licence's owner names it by this account's email address, and this Studio then asks before moving to the organisation's licence. Until then it sees no team but its own.":
       "Osoba, do której należy licencja, wskazuje je po adresie e-mail tego konta, a to Studio pyta wtedy, zanim przejdzie na licencję organizacji. Do tego czasu nie widzi żadnego zespołu poza własnym.",
     "Signed in. A licence bought by this account, or a team leader's assignment or invitation to its email address, gives it a seat. Another account can be used instead.":
       "Zalogowano. Miejsce daje licencja kupiona na to konto albo przypisanie lub zaproszenie od lidera zespołu na jego adres e-mail. Można też użyć innego konta.",
     /* The copywriter's last section of the same file: the builder's placeholders worded, and the named person waiting. */
-    "More than one person accepted this naming, so confirm only the colleague you named.":
-      "Wskazanie zostało przyjęte przez więcej niż jedną osobę, więc należy potwierdzić tylko tę, którą wskazano.",
     "More than one person accepted this invitation, so confirm only the person you invited.":
       "Zaproszenie zostało przyjęte przez więcej niż jedną osobę, więc należy potwierdzić tylko tę, którą zaproszono.",
     "Every desk seat on this licence is taken, so a person's Join waits until one is free or a seat is added.":
@@ -3774,20 +3738,6 @@
     "This person can no longer be invited.": "Tej osoby nie można już zaprosić.",
     "No one was invited. An invitation needs a recent sign-in to Etiuda with this email address, on an account the organisation has given access to Etiuda.":
       "Nikogo nie zaproszono. Zaproszenie wymaga niedawnego logowania do Etiudy z tym adresem e-mail, na koncie, któremu organizacja przyznała dostęp do Etiudy.",
-    "waiting for the owner to confirm": "czeka na potwierdzenie przez osobę, do której należy licencja",
-    "Accepted. Address not verified by {PROVIDER}. The licence owner confirms it next: {OWNER}. This Studio then takes the paid team leader seat automatically.":
-      "Przyjęto. Adres nie został potwierdzony przez {PROVIDER}. Teraz potwierdza go właściciel licencji: {OWNER}. Potem to Studio automatycznie otrzyma płatne miejsce lidera zespołu.",
-    "Accepted. Address not verified by {PROVIDER}. The licence owner confirms it next. This Studio then takes the paid team leader seat automatically.": "Przyjęto. Adres nie został potwierdzony przez {PROVIDER}. Teraz potwierdza go właściciel licencji. Potem to Studio automatycznie otrzyma płatne miejsce lidera zespołu.",
-    "Accepted; {OWNER} confirms it next.": "Przyjęto; teraz potwierdza to {OWNER}.",
-    "Accepted. The licence owner confirms it next.": "Przyjęto. Teraz potwierdza to właściciel licencji.",
-    "The licence owner and organisation are shown once this account's address is confirmed.": "Właściciel licencji i organizacja zostaną pokazani po potwierdzeniu adresu tego konta.",
-    "named: {N} of {OF}": "wskazani: {N} z {OF}",
-    "Team leaders on this licence": "Liderzy zespołów w tej licencji",
-    "A team leader sees and manages only their own team. Removing a team leader passes their team to the owner, and its desks keep their seats.": "Lider zespołu widzi i prowadzi tylko własny zespół. Po usunięciu lidera zespołu jego zespół przejmuje właściciel licencji, a stanowiska zachowują miejsca w licencji.",
-    "signed in {DATE} · on their own trial": "logowanie {DATE} · własny okres próbny",
-    "Signed in to Studio at the organisation, not yet named": "Osoby zalogowane w Studiu w tej organizacji, jeszcze niewskazane",
-    "Assigning takes a free team leader seat. Until then each person works on their own trial and sees none of this licence's teams.": "Przypisanie zajmuje wolne miejsce lidera zespołu. Do tego czasu każda z tych osób pracuje we własnym okresie próbnym i nie widzi zespołów tej licencji.",
-    "Every team leader seat is taken. Assigning is possible once one is free.": "Wszystkie miejsca liderów zespołów są zajęte. Przypisanie będzie możliwe po zwolnieniu któregoś.",
     "Desk seats on this licence": "Miejsca dla stanowisk w tej licencji",
     "in use: {HELD} of {OF}": "zajęte: {HELD} z {OF}",
     "By team": "Według zespołów",

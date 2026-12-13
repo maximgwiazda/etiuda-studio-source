@@ -61,9 +61,6 @@ async function main(argv) {
   const links = { a: ["b", "c", "d"], b: ["e"], c: ["e", "f"], e: ["g"], g: ["h"], f: ["a"], i: ["a"],
     z: ["y1", "y2", "y3", "y4", "y5", "y6", "y7", "y8", "y9"], p: ["q"], q: ["p"] };
   for (const k of Object.keys(links)) await S.saveCard(dir, id[k], { next: links[k].map(x => id[x]) });
-  const edDir = path.join(dir, "archive", "2026-10-01-a");
-  fs.mkdirSync(edDir, { recursive: true });
-  fs.writeFileSync(path.join(edDir, "catalog.ec"), JSON.stringify({ rev: 1, cards: [{ id: id.r }] }), "utf8");
   await S.retireCard(dir, id.r);
   const back = {};
   Object.keys(id).forEach(k => { back[id[k]] = k; });
