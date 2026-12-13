@@ -1093,9 +1093,7 @@ const OPEN_STOPPED = new Set([
   /* The licence, the sign-in and its door, the check, and the owner's seats and teams. */
   "studio:licence", "studio:licence-signin", "studio:licence-signin-stop", "studio:licence-signin-again", "studio:licence-signout",
   "studio:signin-door", "studio:licence-check", "studio:licence-team",
-  "studio:licence-switch", "studio:licence-seats", "studio:licence-teams", "studio:licence-team-leader", "studio:licence-choose",
-  "studio:licence-transfer-cancel", "studio:licence-lapse-dismiss", "studio:licence-coadmin-withdraw", "studio:licence-seat-free",
-  "studio:licence-coadmin-add", "studio:licence-coadmin-remove", "studio:licence-transfer", "studio:licence-person-remove", "studio:licence-person-signout", "studio:licence-seat-find",
+  "studio:licence-switch", "studio:licence-seats", "studio:licence-teams", "studio:licence-team-leader", "studio:licence-seat-free",
   /* The computers this account is signed in on, and one of them signed out. */
   "studio:licence-keys", "studio:licence-key-end",
   /* Updates, the company proxy's question, and the clipboard the door's Copy writes through. */
@@ -2691,7 +2689,11 @@ answer("studio:flag-keep", async (e, dir, id) => guard(async () => {
   await signInWaits(FLAGS_WAIT);
   await notPaused();
   const home = projectDir(dir);
-  return thread.call("flagKeep", home, String(id == null ? "" : id),
+  /* The page names the card and the digests of the flags it showed; a bare id is the card's alone. */
+  const pick = id && typeof id === "object"
+    ? { card: String(id.card == null ? "" : id.card), f: (Array.isArray(id.f) ? id.f : []).slice(0, 4096).map(String) }
+    : String(id == null ? "" : id);
+  return thread.call("flagKeep", home, pick,
     withHere({ teamKeys: (await teamsNow()).teamKeys, removed: await removedFor(home) }));
 }));
 
@@ -2828,9 +2830,6 @@ async function withLapse(facts) {
     return withEnd;
   }
   withLicence.seats = await seatsShown(withLicence.team.id); /* plant:s3-desks-seats */
-  /* Withdrawals the service refused as a co-administrator's (MU5), said once on this screen and then forgotten. */
-  const refusedNames = adminRefusedTaken();
-  if (refusedNames.length) withLicence.adminRefused = refusedNames; /* plant:admin-refused-shown */
   /* What Remove of each member will do, for the confirmation to say (decision 27): only where the lead signed in, as the seats. */
   if (withLicence.seats.signedIn) withLicence.seats.removal = await removalShown(withLicence.team.id, withLicence.team.roster);
   const hit = (await relayLapses()).teams.find((t) => t.team === withLicence.team.id) || null;
@@ -2957,9 +2956,6 @@ answer("studio:member-remove", async (e, dir, team, member, confirm) => guard(as
     /* A LEAD STAYS (decision 29 (b)): a Studio that is not the licence's owner takes no other lead off the team, and sends nothing;
        the page says so in place of the confirmation, and this refusal holds where the page's facts were older. */
     if (await leadStays(named, first)) throw (await refusal()).refuse(LEAD_STAYS);
-    /* AN ADMINISTRATOR STAYS (MU5): a Studio that is not the owner takes no co-administrator off the team, and sends nothing; the page says
-       so in place of the confirmation, and this refusal holds where the page's facts were older. */
-    if (await adminStays(named, first)) throw (await refusal()).refuse(LICENCE_SAID.administrator, { NAME: await deskNameOf(dir, first) }); /* plant:admin-stays-shell */
     const others = desksOfPerson(named, first);
     let reply = await removeDeskNow(project, named, first);
     /* The pressed desk's removal waits (removals that survive): each of the person's other desks is put to wait with it, by the
@@ -3011,26 +3007,17 @@ async function removeDeskNow(dir, named, who) {
   try { return await removeDeskOnce(dir, named, who); }
   finally { removingNow -= 1; }
 }
-/** The name the team's roster gives desk `who` of the team at `dir`, or "". */
-async function deskNameOf(dir, who) {
-  let facts = null;
-  try { facts = await thread.call("teamFacts", projectDir(dir), withHere({ key: await keyFileNow() })); } catch { facts = null; }
-  const row = facts && facts.team && Array.isArray(facts.team.roster) ? facts.team.roster.find((m) => m && m.id === who) : null;
-  return row && typeof row.name === "string" ? row.name : "";
-}
 async function removeDeskOnce(dir, named, who, again) {
     const at = await teamsAt(), K = await teamStore(), keyFile = await keyFileNow();
     const onRelay = K.relayTeams(at).some((w) => w.team === named);
-    /* The desk's row before it goes: its name is kept with a withdrawal owed, so a refusal the service answers later names the person. */
-    let before = null;
-    try { before = await thread.call("teamFacts", projectDir(dir), withHere({ key: keyFile })); } catch { before = null; }
-    const row = before && before.team && Array.isArray(before.team.roster) ? before.team.roster.find((m) => m && m.id === who) : null;
-    const deskName = row && typeof row.name === "string" ? row.name : "";
     /* A REMOVAL THAT WAITS (the ruling). On the relay the lead's intent is kept at once, and the
        epoch moves only where this Studio then holds the relay's current team file: offline, or behind, no key is made, and the
        removal waits, said on the Desks screen, until keysAndRemovals applies it on top of the newest file by itself. */
     if (onRelay) {
-      K.addRemoval(at, named, who, deskName, Date.now(), row && typeof row.key === "string" ? row.key : ""); /* plant:rmo-intent */
+      let before = null;
+      try { before = await thread.call("teamFacts", projectDir(dir), withHere({ key: keyFile })); } catch { before = null; }
+      const row = before && before.team && Array.isArray(before.team.roster) ? before.team.roster.find((m) => m && m.id === who) : null;
+      K.addRemoval(at, named, who, row && typeof row.name === "string" ? row.name : "", Date.now(), row && typeof row.key === "string" ? row.key : ""); /* plant:rmo-intent */
     }
     let catchUpSaid = "";
     if (onRelay) {
@@ -3095,7 +3082,7 @@ async function removeDeskOnce(dir, named, who, again) {
        removal applied again by keysAndRemovals, a team not on the relay, and one that landed with a reseal owed are told here. */
     const racing = onRelay && !!r && !!r.removed && !r.error && !again;
     if (r && r.removed && !racing) { /* plant:jd-shell-race */
-      await forgetAdmitted(named, who, deskName);
+      await forgetAdmitted(named, who);
       told = withdrawOwed();
     }
     let fresh = null;
@@ -3121,7 +3108,7 @@ async function removeDeskOnce(dir, named, who, again) {
       up = RELAY_HELD_TEST || await teamWriteSettled(named, true).catch(() => false); /* plant:rmo-up-or-waiting */
       if (up) {
         K.dropRemoval(at, named, who); /* plant:rmo-stands-drop */
-        await forgetAdmitted(named, who, deskName);
+        await forgetAdmitted(named, who);
         told = withdrawOwed();
       }
       if (!up) {
@@ -3495,6 +3482,12 @@ async function followStop() {
 function followSignal() {
   const win = theWindow;
   try { if (win && !win.isDestroyed()) win.webContents.send("studio:follow-changed"); } catch { /* the page has gone */ }
+}
+/* THE PAGE IS TOLD WHEN A RENEWAL ASKS FOR THE SIGN-IN (seatRenewStep, licenceStep): it reads studio:licence again, so Account says it with no
+   visit elsewhere. Nothing crosses but the signal. */
+function licenceSignal() {
+  const win = theWindow;
+  try { if (win && !win.isDestroyed()) win.webContents.send("studio:licence-changed"); } catch { /* the page has gone */ }
 }
 /* A follow still in the joining state ends as a leave ends it, its mirror moved to the Recycle Bin: no request of this Studio's reaches a team. */
 async function followJoiningEnd() {
@@ -4990,10 +4983,6 @@ const LICENCE_SAID = {
   /* The licence service's "other-account" (its keyHeld): the account signed in here is not the one this computer's team licence belongs
      to, which is never named. The copywriter's words. */
   "signin-other-account": "This computer's team licence belongs to another account. Sign in with that account instead. To use this one here, first sign out, from the Menu, under Settings, then Account.",
-  /* A person removed from the licence by its owner or a co-administrator (the service's "removed"): at their own sign-in, and at a
-     team leader's invitation or confirmation of them. The designer's words. */
-  "signin-removed": "An administrator has removed you from this licence. To work on it again, ask them to add you back.",
-  removed: "An administrator has removed this person from the licence, so only an administrator can add them back.",
   /* A licence whose seats follow Microsoft Entra (decision 49, held for a ruling): the copywriter's words. */
   "signin-no-role": "This account has no Etiuda role in its organisation, so it holds no seat. Its IT department assigns the roles.",
   /* A token holding the Agent role and not the Team leader's: the copywriter's words. */
@@ -5010,8 +4999,6 @@ const LICENCE_SAID = {
      as refused, with the owner named as the one to ask"): the copywriter's words. */
   "seat-owner": "This Studio may not free this seat, so nothing was changed. The licence's owner can free it.",
   /* A co-lead's desk seat, which only the licence's owner frees (the owner's decision 29 (b); the service's 403 lead-seat). Words: a placeholder for the copywriter. */
-  /* A team leader's act on a co-administrator (a withdrawal, a seat freed), refused "administrator": the designer's words, {NAME} the person. */
-  "administrator": "{NAME} is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.", /* plant:said-administrator */
   "seat-lead": "This team member holds a team leader seat, which only the licence owner can free.",
   /* Free seat, of either kind, pressed where this Studio's own lead seat is not current (lapsed, freed, a licence refunded): the
      service's 403 not-lead. The copywriter's words. */
@@ -5061,28 +5048,7 @@ async function leadOpen() {
   if (!read) return null;
   const secret = await keySecret("licence");
   if (!secret) return null;
-  let open = null;
-  try { open = S.unlockKey(read, secret); } catch { return null; }
-  return open ? Object.assign({}, open, administered()) : open;
-}
-/* THE LICENCE THIS STUDIO ACTS ON, the one place a request names it (the client's namedLicence): of the licences its person administers,
-   the one last chosen on this computer, else the one they own, else the first; where they administer none, the licence its key sits on. */
-function administered() {
-  const st = readServiceState(), ref = adminLicenceOf(st);
-  return ref ? { licence: ref } : {};
-}
-const REF_RE = /^[0-9a-f]{32}$/;
-function adminLicenceOf(st) {
-  const list = st.by === "signin" && Array.isArray(st.signinAdministers) ? st.signinAdministers : [];
-  const chosen = readStore().adminLicence;
-  const pick = list.find((x) => x.licence === chosen) || list.find((x) => x.role === "owner") || list[0]; /* plant:admin-chosen */
-  if (pick) return pick.licence;
-  return typeof st.licenceRef === "string" && REF_RE.test(st.licenceRef) ? st.licenceRef : "";
-}
-/** The licences the page's chooser lists, each {licence, name, role, held, of}, and the one the tab shows. */
-function administersView(st) {
-  const list = st.by === "signin" && Array.isArray(st.signinAdministers) ? st.signinAdministers : [];
-  return { administers: list.map((x) => Object.assign({}, x)), adminLicence: list.length ? adminLicenceOf(st) : "" };
+  try { return S.unlockKey(read, secret); } catch { return null; }
 }
 /** The lead's key's public half now, or "". */
 async function leadPub() {
@@ -5260,8 +5226,8 @@ async function licenceNow() {
     accountName: (st.by === "signin" || st.by === "admin") && typeof st.signinName === "string" ? st.signinName : "", /* plant:st-account-name-handed */
     picture: pictureNow(st),
     signinAsk: st.signinAsk === true,
-    /* A renewal refused because the person was removed from the licence: Account says so in place of the renewal's line. */
-    signinRemoved: st.by === "signin" && st.signinAsk === true && st.signinRemoved === true,
+    /* Why, where the trial this account was on has ended and the licence bought after it has no seat for it (the service's "trial-full"). */
+    signinTrialFull: st.signinAsk === true && st.signinTrialFull === true, /* plant:shell-trial-full */
     /* The person's store as Account says it (leadStoreShown). */
     store: await leadStoreShown(),
     /* A sign-out waiting for the account (signOutWaitStart), and how much it still waits for. */
@@ -5273,8 +5239,6 @@ async function licenceNow() {
     admin: adminNow(st),
     /* Whether this person owns the licence. The sign-in's code stays in this process: no screen shows, asks or copies one (board 1017). */
     signinOwner: ownerHere(st),
-    /* The licences this person administers, for the Administration tab's chooser, and the one it shows. */
-    ...administersView(st),
     /* A team is its lead's own (decision 47): whether this lead, on a trial of its own, should ask its organisation's owner to name
        it; and to the owner of a paid licence its switch, and whether this Studio has yet asked the owner about it once. */
     signinAskOwner: st.by === "signin" && st.signinAskOwner === true,
@@ -5371,9 +5335,7 @@ async function licenceAct(way, act, sealed, provider) {
   /* A sign-in answered that the paid licence has ended is taken: the sign-in, the person and what they pay for are kept, and the door says
      the licence ended, with Buy or the portal (src/licence-client.mjs keepWho, signinEnded). Nothing else is taken without a licence or a grant. */
   const ended = way === "signin" && got.licence === "ended" && a.ended === C.PAID_ENDED; /* plant:signin-ended-taken */
-  /* A co-administrator with no seat signs in to no licence and no grant: the sign-in and what they administer are kept, nothing else. */
-  const seatless = way === "signin" && C.keepWho({}, a).signinSeatless === true; /* plant:signin-seatless-taken */
-  if (!ended && !seatless && got.licence !== "kept" && got.grant !== "kept" && got.grant !== "older") throw R.refuse(licenceSaid("untrusted"));
+  if (!ended && got.licence !== "kept" && got.grant !== "kept" && got.grant !== "older") throw R.refuse(licenceSaid("untrusted"));
   const next = Object.assign({}, readServiceState(), { by: way, lead: open.public, checked: now, tried: now });
   /* A purchase key sealed by an activation before sign-in is forgotten at a sign-in (the test architect's note 7 on S6); a
      sign-in's refresh token is kept only sealed and only for a sign-in (board 980). */
@@ -5381,6 +5343,7 @@ async function licenceAct(way, act, sealed, provider) {
   delete next.keyUnread;
   delete next.refreshSealed;
   delete next.signinAsk;
+  delete next.signinTrialFull;
   delete next.provider;
   const keep = typeof sealed === "function" ? sealed() : sealed;
   /* A sign-in keeps its refresh token's seal for the quiet renewal, which signin/renew binds by this key (decision 15 item 1),
@@ -5399,7 +5362,6 @@ async function licenceAct(way, act, sealed, provider) {
   delete next.signinCause;
   delete next.seatCerts;
   delete next.signinNoRole;
-  delete next.signinRemoved;
   delete next.signinBuy;
   delete next.signinManaged;
   delete next.signinEnded;
@@ -5407,7 +5369,6 @@ async function licenceAct(way, act, sealed, provider) {
   delete next.signinName;
   delete next.signinPerson;
   delete next.signinNoLicence;
-  delete next.signinSeatless;
   if (way === "signin") {
     next.provider = String(provider || "");
     if (keep && keep.refreshSealed) next.refreshSealed = keep.refreshSealed;
@@ -5606,9 +5567,7 @@ async function signInAsked(e, id) {
     if (r.folder) kept.folder = r.folder;
     return r.answer;
   }, () => kept, provider.id).then(async (v) => {
-    /* A co-administrator with no seat lands as an administrator does: the sign-in received, no seat claimed. */
-    land(v && (v.by === "admin" || readServiceState().signinSeatless === true) ? "back" /* plant:signin-seatless-land */
-      : kept && kept.folder && kept.folder.landing === "folderorg" ? "folderorg" : "seat");
+    land(v && v.by === "admin" ? "back" : kept && kept.folder && kept.folder.landing === "folderorg" ? "folderorg" : "seat");
     /* The folder's answer at this sign-in, and the person's store looked at under it (THE PERSON'S STORE). */
     if (kept && kept.folder) leadStoreFolderTake(provider.id, kept.folder);
     if (v && v.by === "signin") leadStoreLook(true);
@@ -5648,7 +5607,7 @@ answer("studio:licence-signin-again", async () => guard(async () => {
    rather than when the lead's proof lapses; then a sync, which closes the standing doors at the relay (src/relay.mjs keepDoor). A
    service not reached or refusing leaves the sign-out done, says so (`doorsLeft`), and the relay's next sync sets the empty set
    (keepServiceDoors). A Studio that never held a door sends nothing. */
-const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signinOwner", "signinAdministers", "signinSeatless", "signinOrg", "signinAsk", "signinSeed", "signinAskOwner", "signinNaming", "orgDesks", "adminCard", "signinCause", "seatCerts", "signinNoRole", "signinRemoved", "signinWho", "signinBuy", "signinManaged", "signinNoLicence", "signinAccess", "signinName", "signinPerson", "signinEnded", "signinLeft"]; /* plant:ma-signout */
+const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signinOwner", "signinOrg", "signinAsk", "signinTrialFull", "signinSeed", "signinAskOwner", "signinNaming", "orgDesks", "adminCard", "signinCause", "seatCerts", "signinNoRole", "signinWho", "signinBuy", "signinManaged", "signinNoLicence", "signinAccess", "signinName", "signinPerson", "signinEnded", "signinLeft"]; /* plant:ma-signout */
 /* SIGNING OUT, ONE ACT (the team leadership paper's R9): every sign-out clears what Studio made here for this person (clearAtNextStart),
    since the person's account holds it and it comes back at their next sign-in, wherever that is; nothing is asked. Where clearing now
    would lose work, the sign-out waits or asks: changes not yet on the account, with the account reached, are waited for, and Studio
@@ -5663,8 +5622,7 @@ answer("studio:licence-signout", async (e, how) => guard(async () => {
   const want = how === "state" || how === "lose" ? how : "out";
   const now = await signOutState();
   if (want === "state") return now;
-  /* An administrator with no seat keeps nothing here: their key ends at the service (signOutNow) and this computer is cleared. */
-  if (now.keeps) return signOutNow(readServiceState().signinSeatless === true); /* plant:so-keeps */
+  if (now.keeps) return signOutNow(false); /* plant:so-keeps */
   if (now.owed > 0 && want !== "lose") { /* plant:so-owed-stays */
     if (now.reach === "") signOutWaitStart(); /* plant:so-offline-asks */
     return Object.assign(await licenceNow(), { signOut: now });
@@ -6099,8 +6057,8 @@ function readTyped() {
   try {
     const s = JSON.parse(fs.readFileSync(typedAt(), "utf8"));
     const part = (o) => (o && typeof o === "object" && !Array.isArray(o) ? o : {});
-    return { lead: part(s && s.lead), desk: part(s && s.desk), coadmin: part(s && s.coadmin) };
-  } catch { return { lead: {}, desk: {}, coadmin: {} }; }
+    return { lead: part(s && s.lead), desk: part(s && s.desk) };
+  } catch { return { lead: {}, desk: {} }; }
 }
 function writeTyped(next) {
   fs.mkdirSync(path.dirname(typedAt()), { recursive: true });
@@ -6124,9 +6082,8 @@ function pruneTyped(kind, listed) {
    sent for them. The page hands over only the pseudonym; the shell signs. */
 async function leadSeatsNow() {
   const st = readServiceState();
-  const admin = administersView(st).administers.length > 0;
-  if (st.by !== "signin" || (st.signinOwner !== true && !admin)) return { seats: [] };
-  if (!admin && !ownerHere(st)) return { seats: [] };
+  if (st.by !== "signin" || st.signinOwner !== true) return { seats: [] };
+  if (!ownerHere(st)) return { seats: [] };
   const open = await leadOpen();
   if (!open) return { seats: [] };
   const C = await licenceClient(), a = await C.seatList(wire.licenceRequest, open, Date.now());
@@ -6134,64 +6091,8 @@ async function leadSeatsNow() {
   /* Studio sends no person's code, and none reaches the page or stays here (board 1017): each seat by the pseudonym the service gave, which
      the client keeps and nothing else (src/licence-client.mjs seatList). */
   const seats = a.seats.filter((x) => x.person);
-  return Object.assign({ seats, counts: a.counts, orgDesks: a.orgDesks }, adminSeatsOf(a)); /* plant:owner-seats-one */
+  return { seats, counts: a.counts, orgDesks: a.orgDesks }; /* plant:owner-seats-one */
 }
-/* What an administrator's seat/list adds, for the page: each pending co-administrator and lapsed address with the address this Studio typed
-   for its handle (the service keeps none in the clear), or null where another computer typed it. */
-function adminSeatsOf(a) {
-  if (!a.as) return {};
-  const typed = readTyped().coadmin || {};
-  const addr = (h) => (typed[h] && typeof typed[h].address === "string" ? typed[h].address : null);
-  return { as: a.as, coadmins: (a.coadmins || []).map((x) => (x.coadmin ? Object.assign({ address: addr(x.coadmin) }, x) : x)),
-    lapsed: (a.lapsed || []).map((x) => (x.coadmin ? Object.assign({ address: addr(x.coadmin) }, x) : x)), transfer: a.transfer || null };
-}
-/* THE ADMINISTRATOR'S ACTS ON WHAT WAITS AND WHAT LAPSED, each on the licence the tab shows, each answered with the seats read again: the
-   licence chosen on this computer; the owner's cancel of the open transfer; a lapse dismissed on every computer; a pending address withdrawn. */
-async function adminAct(R, run) {
-  const st = readServiceState();
-  if (st.by !== "signin" || !administersView(st).administers.length) throw R.refuse(licenceSaid("refused"));
-  const open = await leadReady(R);
-  const a = await run(await licenceClient(), open);
-  if (!a || a.ok !== true) throw R.refuse(licenceSaid((a && a.reason && LICENCE_SAID[a.reason]) ? a.reason : "refused"));
-  return leadSeatsNow();
-}
-answer("studio:licence-choose", async (e, ref) => guard(async () => {
-  const st = readServiceState(), r = String(ref == null ? "" : ref);
-  if (!administersView(st).administers.some((x) => x.licence === r)) return administersView(st);
-  writeStore(Object.assign({}, readStore(), { adminLicence: r })); /* plant:admin-choose */
-  return administersView(readServiceState());
-}));
-answer("studio:licence-transfer-cancel", async () => guard(async () => adminAct(await refusal(), (C, open) => C.cancelTransfer(wire.licenceRequest, open, Date.now()))));
-answer("studio:licence-lapse-dismiss", async (e, lapse) => guard(async () => adminAct(await refusal(), (C, open) => C.dismissLapse(wire.licenceRequest, open, String(lapse == null ? "" : lapse), Date.now()))));
-answer("studio:licence-coadmin-withdraw", async (e, coadmin) => guard(async () => adminAct(await refusal(), (C, open) => C.withdrawCoadmin(wire.licenceRequest, open, String(coadmin == null ? "" : coadmin), Date.now()))));
-/* THE ACTS ON ONE PERSON, each on the licence the tab shows and each answered with the seats read again: a co-administrator added by the
-   pseudonym seat/list gave or by an address, which this Studio then keeps for the handle the service answers; one removed; ownership
-   transferred to one; a person removed from the licence. The page hands over a pseudonym or an address; the shell signs. */
-const PERSON_ARG = (v) => { const p = String(v == null ? "" : v); return /^[0-9a-f]{64}$/.test(p) ? p : ""; };
-answer("studio:licence-coadmin-add", async (e, who) => guard(async () => {
-  const w = who && typeof who === "object" ? who : {}, person = PERSON_ARG(w.person), address = person ? "" : String(w.address == null ? "" : w.address).trim().slice(0, 254);
-  return adminAct(await refusal(), async (C, open) => {
-    const a = await C.addCoadmin(wire.licenceRequest, open, person ? { person } : { address }, Date.now());
-    if (a && a.ok === true && !person && /^[0-9a-f]{32}$/.test(String(a.coadmin))) keepTyped("coadmin", a.coadmin, { address, at: Date.now() }); /* plant:coadmin-add-typed */
-    return a;
-  });
-}));
-answer("studio:licence-coadmin-remove", async (e, person) => guard(async () => adminAct(await refusal(), (C, open) => C.removeCoadmin(wire.licenceRequest, open, PERSON_ARG(person), Date.now()))));
-answer("studio:licence-transfer", async (e, to) => guard(async () => adminAct(await refusal(), (C, open) => C.transferOwner(wire.licenceRequest, open, PERSON_ARG(to), Date.now()))));
-answer("studio:licence-person-remove", async (e, person) => guard(async () => adminAct(await refusal(), (C, open) => C.removePerson(wire.licenceRequest, open, PERSON_ARG(person), Date.now()))));
-/* Sign out everywhere: one person, on the licence the tab shows; this computer's own sign-in is untouched. */
-answer("studio:licence-person-signout", async (e, person) => guard(async () => adminAct(await refusal(), (C, open) => C.signOutPerson(wire.licenceRequest, open, PERSON_ARG(person), Date.now()))));
-/* FIND A PERSON: the licence's people by a word of their name or the start of their address, for anyone who administers it; anyone else is
-   answered none and nothing is sent. A refusal is said. */
-answer("studio:licence-seat-find", async (e, q) => guard(async () => {
-  const st = readServiceState();
-  if (st.by !== "signin" || !administersView(st).administers.length) return { people: [] };
-  const open = await leadOpen();
-  if (!open) return { people: [] };
-  const a = await (await licenceClient()).seatFind(wire.licenceRequest, open, String(q == null ? "" : q).slice(0, 254), Date.now());
-  if (a.ok !== true) throw (await refusal()).refuse(licenceSaid(a.reason && LICENCE_SAID[a.reason] ? a.reason : "refused"));
-  return { people: a.people, more: a.more };
-}));
 /* A NAMED LEAD'S OWN TEAM (a team is its lead's own; decision 47): for a signed-in lead who does not own the licence, from seat/list,
    whether the owner holds a lead seat, this lead's team's seated desks and the licence's desk seats in use; the owner, and a
    Studio not signed in, are answered nothing and nothing is sent for them. */
@@ -6436,18 +6337,16 @@ async function removalShown(teamId, roster) {
   const relay = !!(await relayIdOf(teamId));
   const ids = new Set((Array.isArray(roster) ? roster : []).map((m) => m && m.id).filter(Boolean));
   const out = {};
-  let leads, admins;
+  let leads;
   for (const d of ids) {
     const who = personOfDesk(teamId, d, books);
     if (!who) continue;
     const computers = [...ids].filter((x) => personOfDesk(teamId, x, books) === who).length;
     const mine = admittedHere(who, people);
     const scope = !mine ? "team" : inOtherTeams(who, teamId, held, people, books) ? "kept" : "licence";
-    if (leads === undefined) { leads = await leadPersonsNow(false); admins = leads ? leadPersonsKept.admins || new Set() : null; }
-    /* The page is told only whether the person holds a lead seat, and whether they are a co-administrator, found by the pseudonym their
-       desk's certificate names (board 1017). */
-    out[d] = Object.assign({ computers, scope, lead: leads ? leads.has(who) : null, admin: admins ? admins.has(who) : null }, /* plant:rm-shell-admin */
-      scope === "kept" && relay ? { unplace: true } : {}); /* plant:jd-shell-says-unplace */
+    if (leads === undefined) leads = await leadPersonsNow(false);
+    /* The page is told only whether the person holds a lead seat, found by the pseudonym their desk's certificate names (board 1017). */
+    out[d] = Object.assign({ computers, scope, lead: leads ? leads.has(who) : null }, scope === "kept" && relay ? { unplace: true } : {}); /* plant:jd-shell-says-unplace */
   }
   return out;
 }
@@ -6466,24 +6365,8 @@ async function leadPersonsNow(fresh) {
   let a = null;
   try { a = await (await licenceClient()).seatList(wire.licenceRequest, open, Date.now()); } catch { a = null; }
   if (!a || a.ok !== true) return leadPersonsKept.persons;
-  /* A co-administrator who leads no team is listed to a team leader marked (seat/list), and is no lead; the co-administrators kept apart. */
-  leadPersonsKept = { at: Date.now(), persons: new Set(a.seats.filter((s) => !s.you && !(s.coadmin === true && s.leader !== true)).map((s) => s.person)),
-    admins: new Set(a.seats.filter((s) => !s.you && s.coadmin === true).map((s) => s.person)) }; /* plant:admin-persons-kept */
+  leadPersonsKept = { at: Date.now(), persons: new Set(a.seats.filter((s) => !s.you).map((s) => s.person)) };
   return leadPersonsKept.persons;
-}
-/** The co-administrators seat/list last named, by pseudonym, read as leadPersonsNow reads the leads; null where nothing was heard. */
-async function adminPersonsNow(fresh) {
-  const leads = await leadPersonsNow(fresh);
-  return leads ? leadPersonsKept.admins || new Set() : null;
-}
-/** Whether this Studio, signed in and not the licence's owner, must leave desk `deskId` of team `teamId` as it is: its person is a
- *  co-administrator of the licence (MU5: a team leader does not act on an administrator). */
-async function adminStays(teamId, deskId) {
-  const st = readServiceState();
-  if (st.by !== "signin" || ownerHere(st)) return false;
-  const who = personOfDesk(teamId, deskId, readSeatBooks());
-  const admins = who ? await adminPersonsNow(true) : null;
-  return !!admins && admins.has(who);
 }
 /** Whether this Studio, signed in and not the licence's owner, must keep desk `deskId` of team `teamId` on it: its person holds
  *  another lead seat on the licence, as seat/list says now (decision 29 (b)). */
@@ -6498,7 +6381,7 @@ async function leadStays(teamId, deskId) {
  *  theirs is let in by its certificate, whatever another of their desks holds, until the lead admits them again (person-admit
  *  writes the entry afresh). The relay refuses a removed key at its door but cannot see that person's next desk, so Studio does
  *  not let it in by itself. */
-async function forgetAdmitted(teamId, deskId, name) {
+async function forgetAdmitted(teamId, deskId) {
   const all = readTeamPeople(), books = readSeatBooks();
   const who = personOfDesk(teamId, deskId, books);
   /* The desk is off the roster now, so its book holds it no longer: the next seat pass would drop it, and until then it would
@@ -6522,8 +6405,7 @@ async function forgetAdmitted(teamId, deskId, name) {
   /* Always on a relay team, the withdrawal or not (the test architect's read of ff35a9e5, finding 3): a withdrawal the service keeps (an owner, a
      co-lead) leaves the placement, which the unplace then takes. */
   const unplace = !!(await relayIdOf(teamId)); /* plant:jd-shell-unplace */
-  const fresh = Object.assign({}, prior, { removed: Date.now() }, owed ? { withdraw: true } : {}, owed && name ? { name: String(name).slice(0, 120) } : {},
-    unplace ? { unplace: true } : {});
+  const fresh = Object.assign({}, prior, { removed: Date.now() }, owed ? { withdraw: true } : {}, unplace ? { unplace: true } : {});
   delete fresh.ackAt;
   mine[who] = fresh;
   fs.mkdirSync(path.dirname(teamPeopleAt()), { recursive: true });
@@ -6576,26 +6458,6 @@ function withdrawOwed() {
     .finally(() => { withdrawRun = null; if (withdrawAgain) { withdrawAgain = false; withdrawOwed(); } });
   return withdrawRun;
 }
-/* A WITHDRAWAL THE SERVICE WILL NEVER TAKE is settled as an answered one, so it never holds the ones behind it: "administrator" (MU5: the
-   person is a co-administrator, which a team leader does not act on) and "malformed" (the request itself). Everything else is asked again. */
-const NEVER_TAKEN = Object.freeze(["administrator", "malformed"]);
-/** The lead told, on the next Desks screen it opens, that the withdrawal of person `p` was refused: by the name kept with it, at most 20 kept. */
-function adminRefusedTell(p) {
-  const all = readTeamPeople();
-  let name = "";
-  for (const id of Object.keys(all)) { const e = all[id] && all[id][p]; if (e && typeof e.name === "string" && e.name) { name = e.name; break; } }
-  const cur = readStore(), list = Array.isArray(cur.adminRefused) ? cur.adminRefused : [];
-  writeStore(Object.assign({}, cur, { adminRefused: list.concat([name]).slice(-20) }));
-}
-/** The names adminRefusedTell kept, taken once: the Desks screen says each, and they are forgotten. */
-function adminRefusedTaken() {
-  const cur = readStore();
-  if (!Array.isArray(cur.adminRefused) || !cur.adminRefused.length) return [];
-  const names = cur.adminRefused.map((n) => String(n || ""));
-  delete cur.adminRefused;
-  writeStore(cur);
-  return names;
-}
 async function withdrawPass() {
   if (readServiceState().by !== "signin") return;
   const owedOf = (e) => !!e && typeof e === "object" && e.withdraw === true && Number.isFinite(e.removed);
@@ -6624,7 +6486,6 @@ async function withdrawPass() {
         if (!match(id, p, all[id][p])) continue;
         const done = Object.assign({}, all[id][p], { ackAt: at });
         delete done[flag];
-        if (flag === "withdraw") delete done.name;
         all[id] = Object.assign({}, all[id], { [p]: done });
       }
     }
@@ -6633,7 +6494,7 @@ async function withdrawPass() {
   /* A licence whose seats follow Entra answers "managed": its admissions are the tenant's roles, so there is nothing to withdraw there, now or
      later; the entry is settled as an answered one is, and the pass goes on, so the unplaces behind it are sent (was: kept owed and asked again
      at every look, holding every unplace behind it). Anything else not answered stays owed, as before. */
-  const settled = (a) => !!a && (a.ok === true || a.reason === "managed" || NEVER_TAKEN.includes(a.reason)); /* plant:withdraw-managed-settled */
+  const settled = (a) => !!a && (a.ok === true || a.reason === "managed"); /* plant:withdraw-managed-settled */
   /* A withdrawal the service took frees the person's desks, named in the next grant, which reaches the relay only through a check:
      asked once the pass ends, not awaited. */
   let took = false;
@@ -6642,8 +6503,6 @@ async function withdrawPass() {
       const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now());
       if (!settled(a)) return;
       took = took || a.ok === true;
-      /* A co-administrator's withdrawal refused (MU5): settled, and the lead told on the Desks screen, by the name kept with it. */
-      if (a.reason === "administrator") adminRefusedTell(p); /* plant:withdraw-admin-told */
       settle((id, q, e) => q === p && owedOf(e), "withdraw");
     }
     for (const [id, p] of unplaced) {
@@ -7445,9 +7304,10 @@ function leadSeatNow() {
 function leadRoleNow() {
   return readServiceState().by !== "admin"; /* plant:lead-role-now */
 }
-function seatRenewNow() {
+/* `taken`: seatTaken's, past the hour. */
+function seatRenewNow(taken) {
   const now = Date.now();
-  if (seatRenewAt && now >= seatRenewAt && now - seatRenewAt < SEAT_RENEW_MS) return Promise.resolve(); /* plant:c1-renew-gap */
+  if (taken !== true && seatRenewAt && now >= seatRenewAt && now - seatRenewAt < SEAT_RENEW_MS) return Promise.resolve(); /* plant:c1-renew-gap */
   seatRenewAt = now;
   return seatRenewStep().catch(() => {});
 }
@@ -7462,12 +7322,27 @@ async function seatRenewStep() {
   const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), { ok: true, proof: "due" }, st, open, Date.now);
   if (!sameSignIn(st, readServiceState())) return;
   writeServiceState(after.state);
+  if (after.state && after.state.signinAsk === true && st.signinAsk !== true) licenceSignal(); /* plant:licence-told */
   if (after.account) await accountRenewed(st.provider, after.account);
 }
 function relaySeatTold(team, state) {
   const was = relaySeatRefused.has(String(team));
   if (state === "refused") relaySeatRefused.add(String(team)); else relaySeatRefused.delete(String(team)); /* plant:c1-told */
   if (was !== relaySeatRefused.has(String(team))) followSignal(); /* plant:c6-signal */
+  if (state === "refused" && !was) seatTaken(); /* plant:seat-taken */
+}
+/* A SEAT TAKEN BACK WHILE ONLINE (Sign out everywhere; the relay answers it as any lapse): a relay that newly refuses this Studio while a
+   seat certificate it holds still runs is answered by one renewal at once, past the hour, unless one was asked within SEAT_TAKEN_FRESH_MS.
+   At most one in SEAT_RENEW_MS, so a flapping relay cannot hammer the service; one that ends in a sign-in asked counts for nothing. */
+const SEAT_TAKEN_FRESH_MS = 30 * 1000;
+let seatTakenAt = 0;
+function seatTaken() {
+  const now = Date.now();
+  if (!["lead", "member", "studio"].some((w) => { const c = seatCertNow(w); return !!c && Number.isSafeInteger(c.until) && now < c.until; })) return null;
+  if (seatRenewAt && now >= seatRenewAt && now - seatRenewAt < SEAT_TAKEN_FRESH_MS) return null; /* plant:seat-taken-fresh */
+  if (seatTakenAt && now >= seatTakenAt && now - seatTakenAt < SEAT_RENEW_MS) return null; /* plant:seat-taken-once */
+  seatTakenAt = now;
+  return seatRenewNow(true).then(() => { if (readServiceState().signinAsk === true) seatTakenAt = 0; }); /* plant:seat-taken-rearm */
 }
 
 /* THE QUIET CHECK. One run at a time; `force` (Check now) skips the schedule's timing and nothing else. Answers {plan} or
@@ -7511,6 +7386,7 @@ async function licenceStep(force) {
   const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), a, was, open, Date.now);
   if (!sameSignIn(was, readServiceState())) return { plan };
   writeServiceState(after.state);
+  if (after.state && after.state.signinAsk === true && was.signinAsk !== true) licenceSignal(); /* plant:licence-told-check */
   if (after.account) await accountRenewed(st.provider, after.account); /* plant:st-picture-renew */
   a = after.answer;
   if (!a || a.ok !== true) {
@@ -8253,7 +8129,7 @@ answer("studio:stats-export", async (e, dir, file, words) => !chosen.took("stats
     title: cell("title", 80), category: cell("category", 80), status: cell("status", 80), retired: cell("retired", 80),
     copies: cell("copies", 80),
     copiesLang: cell("copiesLang", 80), count: cell("count", 80), intent: cell("intent", 80),
-    times: cell("times", 80), totals: cell("totals", 80), lang: cell("lang", 16),
+    times: cell("times", 80), totals: cell("totals", 80), unranked: cell("unranked", 80), lang: cell("lang", 16),
   }, withHere({ key: await keyFileNow(), passphrase: await keySecret("open"), removed: await removedFor(projectDir(dir)) }));
 }));
 
@@ -9445,7 +9321,6 @@ if (typeof module !== "undefined" && module.exports) {
     teamWatchNow: () => watchRun,
     waitingBusyNow: () => waitingBusy,
     withdrawNow: () => withdrawRun,
-    adminRefusedTaken,
     serviceDoorsSet,
     signInLandingHtml,
     signInLanding,

@@ -62,8 +62,18 @@ const PLANTS = [
     line: "  const flags = 0; /* plant:rc-flags */" },
   { mark: "flag-count-switch-off", leg: "fl2", rel: "src/flags.mjs",
     line: "let FLAGS_IN_REVIEW_COUNT = false; /* plant:flag-count-switch-off */" },
+  /* Apply naming the card alone, and a keep that settles a flag the lead was not shown */
+  { mark: "stk-flag-shown", leg: "fl12", rel: "ui/app.js",
+    line: "      const r = await call(() => API.flagKeep(dir, x.cardId)); /* plant:stk-flag-shown */" },
+  { mark: "flag-keep-shown", leg: "fl12", rel: "src/flags.mjs",
+    line: "      if (false) { /* plant:flag-keep-shown */" },
+  /* the draft keeping its own answers past a publish, and Changes blind to the key */
+  { mark: "fl13-draft-answered", leg: "fl13", rel: "src/publish.mjs",
+    line: "        if (false) { /* plant:fl13-draft-answered */" },
+  { mark: "not-other-notes", leg: "fl14", rel: "src/studio.mjs",
+    line: "const NOT_OTHER = new Set([\"cards\", \"facts\", \"hash\", \"sig\", \"rev\", \"date\", \"evaluation\", \"notes\", \"answered\"]); /* plant:not-other-notes */" },
 ];
-const EXPECTED = 11 + PLANTS.length + 1;
+const EXPECTED = 14 + PLANTS.length + 1;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -643,6 +653,113 @@ async function main(argv) {
       && draftAfterEdit.answered === undefined
       && Array.isArray(ed2.answered) && ed2.answered.length === 1
       && ed2.answered[0].f === fAla && ed2.answered[0].o === "kept";
+  });
+
+  /* ---- 12. A FLAG REPLACED BETWEEN THE ANSWER AND APPLY --------------------------------------- */
+  /* The lead keeps what the pile showed. A desk that replaces its flag on that card before Apply has raised a flag the lead has
+     not read, so Apply settles only the flags the lead saw; the untouched flag on the other card is the leg's proof Apply ran. */
+  await leg("fl12 a flag replaced on its card after the lead kept it is not settled by Apply and waits for a fresh review", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("fl12");
+    const draft = readJson(path.join(p.dir, DRAFT_FILE));
+    const seen1 = Flags.flagSeenOfCard(draft.cards.find((c) => c.id === p.c1), "en");
+    const seen2 = Flags.flagSeenOfCard(draft.cards.find((c) => c.id === p.c2), "en");
+    const ala = newDesk("Ala");
+    const rSeen = "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1";
+    const rNew = "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2";
+    const rOther = "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3";
+    const at = writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [
+      { card: p.c1, lang: "en", seen: seen1, r: rSeen, note: "The wording reads oddly" },
+      { card: p.c2, lang: "en", seen: seen2, r: rOther, note: "Second step unclear" },
+    ] }));
+
+    const listed = await S.listProposals(p.dir);
+    const asked = [];
+    const { page } = loadPage({ api: { flagKeep: async (dir, id) => { asked.push(id); return clone(Flags.flagKeep(dir, id)); } } });
+    page.S.open = await S.openProject(p.dir);
+    page.S.open.lint = { errors: 0, warnings: 0, rows: [] };
+    page.S.screen = "project";
+    page.S.section = "cards";
+    page.S.rv = page.rvState(clone(listed));
+    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, changed: {}, seen: {}, later: {}, from: {}, applied: 0, wholes: [], seq: 0 };
+    const items = page.__get("stkGather")();
+    page.S.stack.items = items;
+    const record = page.__get("stkRecord");
+    const one = items.find((x) => x.kind === "flag" && x.cardId === p.c1);
+    const two = items.find((x) => x.kind === "flag" && x.cardId === p.c2);
+    if (!one || !two) { process.stderr.write("       fl12 the pile gathered no flag item for each card\n"); return false; }
+    page.S.stack.answers[one.key] = record(one, "no", 1);
+    page.S.stack.answers[two.key] = record(two, "no", 2);
+
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { rev: 2, flags: [
+      { card: p.c1, lang: "en", seen: seen1, r: rNew, note: "A different problem altogether" },
+      { card: p.c2, lang: "en", seen: seen2, r: rOther, note: "Second step unclear" },
+    ] }), path.basename(at));
+    await page.__get("stkApply")();
+
+    const settled = new Set(Flags.readFlagStore(p.dir).answered.map((e) => e.f));
+    const waiting = Flags.flagsWaiting(p.dir);
+    const checks = {
+      applyRan: settled.has(Flags.flagDigest(rOther)),
+      replacementUnsettled: !settled.has(Flags.flagDigest(rNew)),
+      replacementWaits: waiting.length === 1 && waiting[0].card === p.c1 && waiting[0].notes.some((n) => n.note === "A different problem altogether"),
+    };
+    const bad = Object.keys(checks).filter((k) => !checks[k]);
+    if (bad.length) process.stderr.write("       fl12 failed: " + bad.join(", ") + " (Apply asked flagKeep for " + JSON.stringify(asked) + ")\n");
+    return bad.length === 0;
+  });
+
+  /* ---- 13. CHANGES AFTER PUBLISHING A KEEP ---------------------------------------------------- */
+  /* The answers an edition carries are the publish's own, never the lead's edit, so the draft against the edition it just made is
+     no change; the first edition, published with no answer, is the leg's control. */
+  await leg("fl13 Changes is empty straight after publishing an edition that carries a kept flag", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("fl13");
+    const before = await S.changesSince(p.dir);
+    const card1 = readJson(path.join(p.dir, DRAFT_FILE)).cards.find((c) => c.id === p.c1);
+    const ala = newDesk("Ala");
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [{ card: p.c1, lang: "en", seen: Flags.flagSeenOfCard(card1, "en"), r: "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4" }] }));
+    const kept = Flags.flagKeep(p.dir, p.c1);
+    const pub2 = await publishFull({ project: p.dir, folder: p.share, notes: "Ed 2", now: "2026-11-16T02:00:00.000Z", key: keyAt, passphrase: PASS });
+    const ed2 = readJson(pub2.ec);
+    const after = await S.changesSince(p.dir);
+    const checks = {
+      control: before.list.length === 0,
+      kept: kept.settled === 1 && Array.isArray(ed2.answered) && ed2.answered.length === 1,
+      empty: after.list.length === 0,
+    };
+    const bad = Object.keys(checks).filter((k) => !checks[k]);
+    if (bad.length) process.stderr.write("       fl13 failed: " + bad.join(", ") + " (Changes after: "
+      + JSON.stringify(after.list.map((e) => ({ cards: e.cards.length, other: e.other ? e.other.keys : null }))) + ")\n");
+    return bad.length === 0;
+  });
+
+  /* ---- 14. AN EDIT TO THE DRAFT'S ANSWERED AFTER THE PUBLISH ------------------------------------ */
+  /* The draft takes the edition's answers at a publish, so the publish's own answers are no change; an edit made to them in the
+     draft afterwards is one, and Changes lists it. */
+  await leg("fl14 an edit to the draft's answered after publishing a kept flag is listed in Changes", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("fl14");
+    const card1 = readJson(path.join(p.dir, DRAFT_FILE)).cards.find((c) => c.id === p.c1);
+    const ala = newDesk("Ala");
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [{ card: p.c1, lang: "en", seen: Flags.flagSeenOfCard(card1, "en"), r: "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5" }] }));
+    Flags.flagKeep(p.dir, p.c1);
+    await publishFull({ project: p.dir, folder: p.share, notes: "Ed 2", now: "2026-11-16T02:00:00.000Z", key: keyAt, passphrase: PASS });
+    const draftAt = path.join(p.dir, DRAFT_FILE);
+    const draft = readJson(draftAt);
+    const carried = Array.isArray(draft.answered) && draft.answered.length === 1;
+    const quiet = (await S.changesSince(p.dir)).list.length === 0;
+    if (carried) draft.answered = [{ f: draft.answered[0].f, o: "changed" }];
+    fs.writeFileSync(draftAt, JSON.stringify(draft, null, 1) + "\n", "utf8");
+    const after = await S.changesSince(p.dir);
+    const checks = {
+      carried, quiet,
+      listed: after.list.some((e) => e.other && e.other.keys.includes("answered")),
+    };
+    const bad = Object.keys(checks).filter((k) => !checks[k]);
+    if (bad.length) process.stderr.write("       fl14 failed: " + bad.join(", ") + " (Changes after the edit: "
+      + JSON.stringify(after.list.map((e) => ({ cards: e.cards.length, other: e.other ? e.other.keys : null }))) + ")\n");
+    return bad.length === 0;
   });
 
   if (!ONLY) {
