@@ -243,7 +243,7 @@ export async function makeAttachSql(o, now) {
   /* The year the invoice's revenue arose, which the order is kept by (core.mjs ORDER_RETENTION_YEARS); without it, the later of the
      run's year and the licence's end year (attach.mjs). */
   const revenueYear = o.revenueYear !== undefined ? Number(o.revenueYear) : undefined;
-  const made = attachStatements({ tag, run, now: at, once: true, revenueYear, code: o.owner, owner: o.ownerAddress !== undefined ? ownerOf : undefined, org, owned: !!o.personal, allowPersonal: o.allowPersonal, release,
+  const made = attachStatements({ tag, run, now: at, once: true, revenueYear, code: o.owner, owner: o.ownerAddress !== undefined ? ownerOf : undefined, org, allowPersonal: o.allowPersonal, release,
     noKey: NO_KEY, personPrefix: PERSON, personal: PERSONAL,
     /* An order that names or extends a date is an invoice covering it (invoiced_until); one adding seats alone covers no date, and a
        released Paddle payment (--paddle-sub) is covered by its pay_subs row, never as an invoice. */

@@ -4874,7 +4874,7 @@ await leg("si97", async () => {
   const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
   const planted = PLANTS_OFF ? { off: "skipped" } : {};
   const plants = [
-    ["seat-team-shell-list", "return Object.assign({ people: rows, invites, confirms, relay: !!relayId }, red ? { reduction: red } : {}, staysKept.length ? { staysKept } : {}, /* plant:seat-team-shell-list */\n    left.length ? { left } : {}, noSeat.length ? { noSeat } : {});", "return { people: rows, invites, confirms };", "listRed"],
+    ["seat-team-shell-list", "return Object.assign({ people: rows, invites, confirms, relay: !!relayId }, red ? { reduction: red } : {}, staysKept.length ? { staysKept } : {}, /* plant:seat-team-shell-list */\n    left.length ? { left } : {});", "return { people: rows, invites, confirms };", "listRed"],
     ["seat-team-shell-stay", "if (!a || a.ok !== true) throw R.refuse(licenceSaid(a && (C.STAY_REFUSED[a.reason] || a.reason))); /* plant:seat-team-shell-stay */", "if (!a || a.ok !== true) throw R.refuse(licenceSaid(\"unreached\"));", "refusals"],
     /* One seat: seat/stay takes no kind, so the shell sends the chosen persons as the client's second argument. */
     ["stay-shell-persons", "const a = await C.seatStay(wire.licenceRequest, open, persons, Date.now()); /* plant:stay-shell-persons */",
@@ -7428,14 +7428,12 @@ await leg("lf2", async () => {
 await leg("lf3", async () => {
   const thread = (verb) => Promise.resolve(verb === "teamFacts" ? { team: { id: TEAM_ID, epoch: 1, roster: [] } } : {});
   const ENTRY = { licence: "ab".repeat(16), team: TEAM_ID, why: "own-licence", at: 1793610001000 };
-  /* A trial this person was on, whose paid licence had no seat for them: kept with its why, and the leader's list says such people by name. */
-  const SHORT = { licence: "12".repeat(16), team: null, why: "no-seat", at: 1793610002000 };
   const scenario = async (root, CL) => {
     const out = {};
     const kept = CL.keepWho({ by: "signin", signinLeft: [{ licence: "ef".repeat(16), team: null, at: 1 }] }, { ok: true,
-      left: [ENTRY, { licence: "zz", team: TEAM_ID, why: "own-licence", at: 2 }, { licence: "cd".repeat(16), team: null, why: "other", at: 3 }, SHORT] });
+      left: [ENTRY, { licence: "zz", team: TEAM_ID, why: "own-licence", at: 2 }, { licence: "cd".repeat(16), team: null, why: "other", at: 3 }] });
     const forgot = CL.keepWho({ by: "signin", signinLeft: [{ licence: "ef".repeat(16), team: null, at: 1 }] }, { ok: true });
-    out.keep = JSON.stringify(kept.signinLeft) === JSON.stringify([{ licence: ENTRY.licence, team: TEAM_ID, why: "own-licence", at: ENTRY.at }, SHORT]) && !("signinLeft" in forgot);
+    out.keep = JSON.stringify(kept.signinLeft) === JSON.stringify([{ licence: ENTRY.licence, team: TEAM_ID, at: ENTRY.at }]) && !("signinLeft" in forgot);
     const sh = await shellOn({ thread, root });
     const was = answer;
     answer = async (url) => {
@@ -7445,19 +7443,17 @@ await leg("lf3", async () => {
         { person: PERSON_DORA, signedIn: "2026-11-09", added: false },
         { person: PERSON_ADA, signedIn: "2026-11-11", name: "Ada", address: "ada@example.com" },
       ], left: [{ person: PERSON_KIT, team: TEAM_ID, why: "own-licence", at: 11 }, { person: PERSON_DORA, team: TEAM_ID, why: "own-licence", at: 12 },
-        { person: PERSON_ADA, team: "t-00000000000000aa", why: "own-licence", at: 13 }, { person: PERSON_DORA, team: null, why: "no-seat", name: "Bo", at: 14 }] }) };
+        { person: PERSON_ADA, team: "t-00000000000000aa", why: "own-licence", at: 13 }] }) };
       return { status: 404, body: "{}" };
     };
     try {
       await sh.mod.makeKey();
       fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: ADA, signinOwner: true,
-        seatCerts: { studio: { person: PERSON_ADA } }, signinLeft: [{ licence: ENTRY.licence, team: TEAM_ID, at: ENTRY.at }, SHORT] }));
+        seatCerts: { studio: { person: PERSON_ADA } }, signinLeft: [{ licence: ENTRY.licence, team: TEAM_ID, at: ENTRY.at }] }));
       const listed = await sh.ask("studio:people-list", TEAM_DIR);
       out.lead = !!listed && JSON.stringify(listed.left) === JSON.stringify([{ person: PERSON_KIT, name: "Kit", at: 11 }]);
-      out.noSeat = !!listed && JSON.stringify(listed.noSeat) === JSON.stringify(["Bo"]);
       const lic = await sh.ask("studio:licence");
-      out.person = !!lic && JSON.stringify(lic.left) === JSON.stringify([{ key: ENTRY.licence + ":" + ENTRY.at, team: TEAM_ID, why: "own-licence" },
-        { key: SHORT.licence + ":" + SHORT.at, team: null, why: "no-seat" }]);
+      out.person = !!lic && JSON.stringify(lic.left) === JSON.stringify([{ key: ENTRY.licence + ":" + ENTRY.at, team: TEAM_ID }]);
     } finally { answer = was; sh.done(); }
     return out;
   };
@@ -7467,18 +7463,16 @@ await leg("lf3", async () => {
   if (!PLANTS_OFF) for (const [name, file, from, to, part] of [
     ["left-client-keep", path.join("src", "licence-client.mjs"), "if (left.length) next.signinLeft = left; else delete next.signinLeft; /* plant:left-client-keep */", "", "keep"],
     ["left-client-list", path.join("src", "licence-client.mjs"), "left.length ? { left } : {}); /* plant:left-client-list */", "{});", "lead"],
-    ["left-shell-team", path.join("shell", "main.js"), "const left = (Array.isArray(a.left) ? a.left : []).filter((x) => x.why !== \"no-seat\" && x.team === teamId && named.get(x.person)) /* plant:left-shell-team */",
+    ["left-shell-team", path.join("shell", "main.js"), "const left = (Array.isArray(a.left) ? a.left : []).filter((x) => x.team === teamId && named.get(x.person)) /* plant:left-shell-team */",
       "const left = (Array.isArray(a.left) ? a.left : []).filter((x) => named.get(x.person))", "lead"],
-    ["no-seat-shell", path.join("shell", "main.js"), "const noSeat = (Array.isArray(a.left) ? a.left : []).filter((x) => x.why === \"no-seat\" && typeof x.name === \"string\" && x.name.trim()) /* plant:no-seat-shell */",
-      "const noSeat = [].filter((x) => x)", "noSeat"],
     ["left-shell-person", path.join("shell", "main.js"), "left: leftNow(st), /* plant:left-shell-person */", "left: [],", "person"],
   ]) {
     const t = plantedTree(name, [[file, from, to]]);
     planted[name] = !t ? "anchor" : (await scenario(t, await import(pathToFileURL(path.join(t, "src", "licence-client.mjs")).href)))[part] === false ? "red" : "held";
   }
   const parts = Object.assign({}, real, { plants: PLANTS_OFF || Object.values(planted).every((v) => v === "red") });
-  check(Object.values(parts).every(Boolean), "lf3 the client keeps the service's left beside the sign-in and reads it off the lead's list; the shell hands the person's entries by key,"
-    + " team and why, the leader's for the team asked about by the name the list gives, and the trial's people with no seat by their names: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(planted));
+  check(Object.values(parts).every(Boolean), "lf3 the client keeps the service's left beside the sign-in and reads it off the lead's list; the shell hands the person's entries by key"
+    + " and team, and the leader's for the team asked about by the name the list gives: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify(planted));
 });
 
 dropScratch(A5_SCRATCH, "sign-in");
