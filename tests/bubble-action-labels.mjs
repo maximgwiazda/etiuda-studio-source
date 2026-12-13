@@ -14,7 +14,8 @@
  * compared in English and in the Polish the table gives, the ellipsis ignored. A label is any
  * table key written between `<button` and `</button>`, so a ternary of labels is read arm by arm.
  *
- * What it does not see: an opener with no ellipsis whose answer's act is not `do-` plus its own.
+ * BLIND SPOT: an opener whose label has no ellipsis and whose answer's act is not `do-` plus its
+ * own is not seen. The review of the bubble that adds one is what checks it.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -22,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { loadPage } from "./page-stand-in.mjs";
 
 const UI = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "ui");
-const EXPECTED = 5;
+const EXPECTED = 4;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -73,12 +74,7 @@ const openers = all.filter((b) => ELLIPSIS.test(b.key)).length, answers = all.fi
 
 check(keys.size > 500 && all.length > 100 && openers >= 5 && answers >= 10,
   "bl1 the scan reads the table and the page's buttons, not nothing: " + JSON.stringify({ keys: keys.size, buttons: all.length, openers, answers }));
-/* Named, not fixed: a repeat that was not put to a ruling. Each must still be a repeat, or it is stale. */
-const NAMED = { "do-new": "the new-catalog screen's button, which names what it makes" };
-const found = repeats(all);
-const named = Object.keys(NAMED).filter((act) => found.some((r) => r.act === act));
-const real = found.filter((r) => !NAMED[r.act]).map((r) => r.text);
-check(named.length === Object.keys(NAMED).length, "bl1b each named repeat is still one: " + Object.keys(NAMED).join(", "));
+const real = repeats(all).map((r) => r.text);
 check(real.length === 0, "bl2 no button repeats the label of the ellipsis-ended control or the act it answers, English or Polish" + (real.length ? "; OFF: " + real.join("; ") : ""));
 
 /* The matcher over invented sources: both openers found, a form's own verb passes. */

@@ -13669,7 +13669,7 @@
       + '<div class="nc-acts"><span class="spacer"></span>'
       + '<button class="btn" data-act="close-screen" data-v="new">' + esc(T("Cancel")) + "</button>"
       + '<button class="btn solid" data-act="do-new">' + I("new-project")
-      + esc(T("New catalog")) + "</button></div></div>";
+      + esc(T("Create")) + "</button></div></div>";
   }
   /** The New catalog tab painted into the work area, the hand in its name field. */
   function paintNewPage() {
