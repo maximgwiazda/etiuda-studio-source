@@ -60,7 +60,10 @@ const EXPECTED = 4 + 7;
    in the block is the same. WAS: e2782b543e7caf12a3ba1e9ee1349ac1c39b4f28a099d34e23f73fb9e2f283dd */
 /* Moved again with the comment sweep: the comments inside the block lost their office attributions; the code in the block is the same.
    WAS: 34dbc35b053f9f057644947b822d0dc40ae3a6ff1486b4827e8f82d624443332 */
-const REMOVE_SHA = "2fcdbaeeace109531c717d85e272ed1b46c62381ab3a6d10d96dcd9692e497d4";
+/* Moved again: on a relay team, a removal the thread refuses as stale (another computer moved the team to its key number) now waits
+   for keysAndRemovals, as a caught-up wait does, in place of showing the error. Nothing of erasing reaches the block.
+   WAS: 2fcdbaeeace109531c717d85e272ed1b46c62381ab3a6d10d96dcd9692e497d4 */
+const REMOVE_SHA = "d25ad4f92c2d5fd026b57a92e6b51d00145fa119c84010611fcd4e9d847c6e11";
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
