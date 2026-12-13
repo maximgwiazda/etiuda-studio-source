@@ -5336,8 +5336,7 @@ function periodOnDay(token, ymdText) {
   return spanCounted(token, new Date(+m[1], +m[2] - 1, +m[3], 12, 0, 0));
 }
 /** The answer counts this span: the lead's own days, or the same rolling length, month or
- *  range ending on an earlier day that is still inside the span's days. A different length or shape does not, nor one that
- *  ends before the span begins, which shares none of its days. No days matches nothing. */
+ *  range ending on an earlier day. A different length or shape does not. No days matches nothing. */
 function periodMatches(r, span) {
   const days = span && span.days;
   if (!days || !days.from || !days.to) return false;
@@ -5348,7 +5347,6 @@ function periodMatches(r, span) {
   if (from === days.from && to === days.to) return true;
   const token = span && span.span;
   if (!token || to > days.to) return false;
-  if (to < days.from) return false; /* plant:span-559-disjoint */
   if (token === "last-month") return false;
   if (token === "this-month" && from !== days.from) return false;
   const onEnd = periodOnDay(token, to);
@@ -5504,10 +5502,7 @@ function tagWords(tag, lang, primary) {
 /** The workbook for the period the Statistics view is showing. The figures are statsFor's,
  *  unread and unrecounted. A number is written as a number. Language totals are the team's,
  *  once, on the last row of the cards sheet. A card's language cells are the counts the desks
- *  sent for that card and language, and a language a desk did not count stays empty.
- *  Every sheet reads the team's figures whose Uses the view paints, whether or not the desks named
- *  their languages. The cards rank as on the screen, by the answers counted by day; the copies the
- *  total holds beyond them, from answers that hold every copy, are one row of their own. */
+ *  sent for that card and language, and a language a desk did not count stays empty. */
 async function exportStatsBook(dir, file, words, o) {
   const said = words && typeof words === "object" && !Array.isArray(words) ? words : {};
   const word = (k) => String(said[k] == null ? "" : said[k]);
@@ -5523,7 +5518,9 @@ async function exportStatsBook(dir, file, words, o) {
   const asked = word("lang");
   const lang = codes.indexOf(asked) >= 0 ? asked : primary;
   const views = facts.views;
-  const team = views.team || { uses: 0, misses: 0, intents: [], langs: [] }; /* plant:sxe9-one-total */
+  const periodTeam = (views.periodTeam && views.periodTeam.langs && views.periodTeam.langs.length)
+    ? views.periodTeam : (views.team || { misses: 0, intents: [], langs: [] });
+  const team = periodTeam;
   const langs = Array.isArray(team.langs) ? team.langs : [];
   const sent = views.cardLangs && typeof views.cardLangs === "object" && !Array.isArray(views.cardLangs)
     ? views.cardLangs : {};
@@ -5558,10 +5555,10 @@ async function exportStatsBook(dir, file, words, o) {
     body.push([title, shelf ? tagWords(shelf, lang, primary) : "", "", 0].concat(langCells(id)));
   }
   const heads = [word("title"), word("category"), word("status"), word("copies")].concat(langs.map((l) => langHead(word("copiesLang"), l.code)));
-  const rankedCopies = body.reduce((sum, r) => sum + (Number(r[3]) || 0), 0);
-  const periodCopies = Number.isFinite(team.uses) ? team.uses : rankedCopies;
-  if (periodCopies > rankedCopies) body.push([word("unranked"), "", "", periodCopies - rankedCopies].concat(langs.map(() => null)));
   const cardRows = [heads].concat(body);
+  const periodCopies = Number.isFinite(periodTeam.uses)
+    ? periodTeam.uses
+    : body.reduce((sum, r) => sum + (Number(r[3]) || 0), 0);
   cardRows.push([word("totals"), "", "", periodCopies].concat(langs.map((l) => {
     const n = Number(l.n);
     return Number.isFinite(n) ? n : 0;

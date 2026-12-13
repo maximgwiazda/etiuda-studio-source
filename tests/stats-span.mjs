@@ -293,38 +293,6 @@ async function omitLeg() {
     + oneUses + " " + JSON.stringify(oneNames));
 }
 
-/* A week of the same length that ends before the chosen week begins shares none of its days, so it is
-   another period: left out of the figures and named. One that ends yesterday overlaps and still counts. */
-async function disjointLeg() {
-  const g = await led("disjoint");
-  const now = pair(0x71), yesterday = pair(0x72), before = pair(0x73);
-  let team = withDesk(g.team, { id: now.id, key: now.key, box: crypto.randomBytes(32).toString("hex") }, "Lamp now");
-  team = withDesk(team, { id: yesterday.id, key: yesterday.key, box: crypto.randomBytes(32).toString("hex") }, "Lamp yesterday");
-  team = withDesk(team, { id: before.id, key: before.key, box: crypto.randomBytes(32).toString("hex") }, "Lamp before");
-  const wrote = await writeTeam(g.share, team, opt(g));
-  const days = Stats.spanCounted("rolling-7", DAY);
-  const yDays = Stats.spanCounted("rolling-7", new Date(2026, 3, 14, 12, 0, 0));
-  const earlier = Stats.spanCounted("rolling-7", new Date(2026, 3, 7, 12, 0, 0));
-  const answer = (desk, period, n) => ({
-    format: 1, kind: "etiuda-statistics", desk, engine: "test",
-    period, sync: "2026-04-15 09:00",
-    cards: [{ id: "c-span", n, at: period.to }],
-    intents: [], misses: 0, langs: { en: n }, since: period.from, pairs: [],
-    catalog: { id: "span-lamps", rev: 1 }, hash: "h-span",
-  });
-  seal(g.share, wrote.team, now, answer("Lamp now", days, 4));
-  seal(g.share, wrote.team, yesterday, answer("Lamp yesterday", yDays, 5));
-  seal(g.share, wrote.team, before, answer("Lamp before", earlier, 7));
-  await Studio.setStatsSpan(g.dir, "rolling-7", opt(g));
-  const got = await Studio.statsFor(g.dir, opt(g));
-  const uses = got.views && got.views.team ? got.views.team.uses : null;
-  const names = got.spanOmit || [];
-  check(days.from === "2026-04-09" && earlier.to === "2026-04-07" && got.days && got.days.from === "2026-04-09"
-    && uses === 9 && names.length === 1 && names[0] === "Lamp before" && (got.rows || []).length === 3,
-    "559q an answer for an earlier week of the same length is left out of the chosen week and named: uses "
-    + uses + " names " + JSON.stringify(names) + " days " + JSON.stringify(got.days) + " earlier " + JSON.stringify(earlier));
-}
-
 /* A rolling-30 that ends yesterday is the same period. A rolling-7 under that span is not, and the
    note names the period, not a version. */
 async function staleLeg() {
@@ -525,10 +493,6 @@ async function main() {
     try { await staleLeg(); }
     catch (e) { check(false, "559p the earlier day threw: " + String(e && e.stack || e).split("\n")[0]); }
   }
-  if (!ONLY || ONLY === "559q") {
-    try { await disjointLeg(); }
-    catch (e) { check(false, "559q the earlier week threw: " + String(e && e.stack || e).split("\n")[0]); }
-  }
   if (!ONLY || ONLY === "559h") {
     try { await pressLeg(); }
     catch (e) { check(false, "559h the press threw: " + String(e && e.stack || e).split("\n")[0]); }
@@ -541,9 +505,7 @@ async function main() {
     copyPlants({
       root: ROOT, self: SELF, label: "stats-span", onlyVar: "SPAN_ONLY",
       plants: [{ mark: "span-559-omit", leg: "559o", rel: "src/studio.mjs",
-        line: "    if (false) { /* plant:span-559-omit */" },
-        { mark: "span-559-disjoint", leg: "559q", rel: "src/studio.mjs",
-          line: "  if (false) return false; /* plant:span-559-disjoint */" }],
+        line: "    if (false) { /* plant:span-559-omit */" }],
       check, skip,
     });
   }

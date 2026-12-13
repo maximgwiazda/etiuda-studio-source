@@ -151,11 +151,10 @@ function aggregateWaitingFlags(entries, cardsById) {
       const key = rec.card; /* plant:flag-group-card */
       let g = groups.get(key);
       if (!g) {
-        g = { card: rec.card, langs: new Set(), desks: new Map(), changed: false, notes: [], f: new Set() };
+        g = { card: rec.card, langs: new Set(), desks: new Map(), changed: false, notes: [] };
         groups.set(key, g);
       }
       g.langs.add(rec.lang);
-      g.f.add(flagDigest(rec.r));
       if (!g.desks.has(entry.deskId) || (!g.desks.get(entry.deskId) && deskName)) {
         g.desks.set(entry.deskId, deskName);
       }
@@ -179,7 +178,6 @@ function aggregateWaitingFlags(entries, cardsById) {
         langs: Array.from(g.langs).sort(),
         count: g.desks.size,
         changed: g.changed,
-        f: Array.from(g.f).sort(),
         desk: deskList.length ? deskList[0].name : "",
         notes: g.notes.sort((a, b) => a.label.localeCompare(b.label)
           || (a.desk < b.desk ? -1 : a.desk > b.desk ? 1 : 0)
@@ -286,30 +284,19 @@ function flagsWaiting(project, opts) {
   return aggregateWaitingFlags(entries, cardsById);
 }
 
-/** Piece 3: settle flags waiting on a card as `kept`, remembering each by its `f` and logging the decision. `pick` is either the
- *  card's id, settling every flag waiting on it, or `{ card, f }` naming the digests the lead was shown: a flag on that card
- *  outside `f` was raised after the lead saw it, so it stays waiting, counted in `unseen` with `by` naming its desk. */
-function flagKeep(project, pick, opts) {
-  const shown = pick && typeof pick === "object" && !Array.isArray(pick)
-    ? new Set((Array.isArray(pick.f) ? pick.f : []).filter((f) => typeof f === "string" && SEEN_RE.test(f))) : null;
-  const card = shown ? pick.card : pick;
-  const id = String(card == null ? "" : card);
+/** Piece 3: settle every flag currently waiting on `cardId` as `kept`, remembering each by its `f` and logging the decision. */
+function flagKeep(project, cardId, opts) {
+  const id = String(cardId == null ? "" : cardId);
   const { home, store, entries } = collectDeskFlags(project, opts);
   const settled = settledSetOf(store);
   const keptF = [];
   const desks = new Set();
-  let unseen = 0, by = "";
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i];
     for (let j = 0; j < entry.flags.length; j++) {
       const rec = entry.flags[j];
       if (rec.card !== id) continue;
       const f = flagDigest(rec.r);
-      if (shown && !shown.has(f) && !settled.has(f)) { /* plant:flag-keep-shown */
-        unseen += 1;
-        by = by || String(entry.deskName || "").trim() || entry.deskLabel;
-        continue;
-      }
       if (!settled.has(f)) {
         settled.add(f);
         keptF.push(f);
@@ -317,14 +304,14 @@ function flagKeep(project, pick, opts) {
       }
     }
   }
-  if (!keptF.length) return { ok: true, card: id, settled: 0, f: [], unseen, by };
+  if (!keptF.length) return { ok: true, card: id, settled: 0, f: [] };
   const next = store.answered.slice();
   for (let i = 0; i < keptF.length; i++) {
     next.push({ f: keptF[i], o: "kept", left: ANSWER_EDITIONS_AFTER + 1 });
   }
   writeFlagStore(home, { answered: next });
   recordFlagKept(home, id, keptF, Array.from(desks));
-  return { ok: true, card: id, settled: keptF.length, f: keptF, unseen, by };
+  return { ok: true, card: id, settled: keptF.length, f: keptF };
 }
 
 /** Compute `{ home, answered, newlyChanged }` for `catalogDoc` (or draft when null). */

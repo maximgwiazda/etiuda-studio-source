@@ -378,10 +378,10 @@ const PLANTS = [
   /* P3: an interactive authorize in place of the silent redemption */
   ["ma-silent", "res = await io.tokenAsk(", "await io.openPage(provider.authorize); res = await io.tokenAsk(", [answeredHolds]],
   /* P4: the access hash left out of the signed bytes, at a sign-in and at a renewal */
-  ["ma-signed", "Q.signinManagedBytes({ provider: String(provider), tokenHash, accessHash, lead, t, member: m, seed: signedSeed, platform: PLATFORM })", "Q.signinBytes({ provider: String(provider), tokenHash, lead, t, member: m, seed: signedSeed, platform: PLATFORM })", [managedHolds]],
+  ["ma-signed", "Q.signinManagedBytes({ provider: String(provider), tokenHash, accessHash, lead, t, member: m, seed: signedSeed })", "Q.signinBytes({ provider: String(provider), tokenHash, lead, t, member: m, seed: signedSeed })", [managedHolds]],
   /* Review 2's finding 12, its residual: the seed left out of what the client signs */
   ["signin-seed-signed", "const signedSeed = seed ? String(seed) : undefined; /* plant:signin-seed-signed */", "const signedSeed = undefined;", [managedHolds]],
-  ["ma-renew-signed", "Q.signinRenewManagedBytes({ provider: String(provider), tokenHash, accessHash, lead, t, member: m, platform: PLATFORM })", "Q.signinRenewBytes({ provider: String(provider), tokenHash, lead, t, member: m, platform: PLATFORM })", [managedHolds]],
+  ["ma-renew-signed", "Q.signinRenewManagedBytes({ provider: String(provider), tokenHash, accessHash, lead, t, member: m })", "Q.signinRenewBytes({ provider: String(provider), tokenHash, lead, t, member: m })", [managedHolds]],
   /* P5: the access token written into the sign-in state, sealed in the refresh token's place */
   ["ma-seal", "refreshToken = red.refreshToken", "refreshToken = red.accessToken", [hiddenHolds]],
   /* ma6: the remembered answer not read */

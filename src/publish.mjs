@@ -1136,20 +1136,14 @@ async function publishFull(o) {
   /* THE DRAFT TAKES THE EDITION'S DATES, so it holds what the edition holds and the next publish finds them where the
      desks have them. Read again rather than taken from the start of the publish; its own hash is written over what it now
      holds, as every write of the draft does. Written only over the bytes it read, and redone from a fresh read where another
-     Studio saved between, so a card saved meanwhile stays. A draft that cannot be written loses nothing: no comparison reads a date.
-     It takes the edition's `answered` too, which the publish wrote and nobody edited, so Changes lists no answer of its own making
-     and still lists an edit made to the draft's `answered` afterwards. */
+     Studio saved between, so a card saved meanwhile stays. A draft that cannot be written loses nothing: no comparison reads a date. */
   let draftHash = null;
   if (draftAt) {
     try {
       draftHash = await redoOnStale(() => {
         const raw = fs.readFileSync(draftAt);
         const was = JSON.parse(raw.toString("utf8").replace(/^\uFEFF/, ""));
-        let next = was && typeof was === "object" ? datesIntoDraft(was, published, F) : null;
-        if (was && typeof was === "object" && JSON.stringify(was.answered) !== JSON.stringify(published.answered)) { /* plant:fl13-draft-answered */
-          next = Object.assign({}, next || was);
-          if (published.answered !== undefined) next.answered = published.answered; else delete next.answered;
-        }
+        const next = was && typeof was === "object" ? datesIntoDraft(was, published, F) : null;
         if (!next) return null;
         delete next.hash; delete next.sig;
         next.hash = F.contentHash(next);

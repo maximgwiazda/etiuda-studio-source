@@ -573,6 +573,14 @@
      paused licence, the relay's lapse and sync note, the members the standing list lacks, a hand-over's end, an erasure, the licence
      this computer lacks, the desks a hand-over left behind, an invitation used twice, the publishing states of the team file, and the
      note an act left. The removal's own waiting is said by its row ("Removal pending"), not here. */
+  /* The shell keeps each refused removal's line until the page says it was painted: told once per Desks answer, after this paint. */
+  let adminRefusedAcked = null;
+  function adminRefusedAck(list) {
+    if (!list.length || list === adminRefusedAcked) return "";
+    adminRefusedAcked = list;
+    Promise.resolve().then(() => API.adminRefusedSeen(list.length)); /* plant:tp-admin-ack */
+    return "";
+  }
   function teamBannersHtml(d, dir) {
     const t = d.team, asks = d.requests || [];
     const why = !d.signing ? T("Sign in again to restore signing")
@@ -598,6 +606,10 @@
       + (d.admitPaused && asks.length ? '<p class="lede alert" data-admit-paused>' + esc(T("Team members are waiting to join, and this Studio cannot let them in while its licence is paused. Signing in with an account that holds a licence, from the Menu, under Settings, then Account, ends the pause, and they are let in by themselves.")) + "</p>" : "") /* plant:f9-page-banner */ /* plant:txcu-945f9b */
       + (d.lapse && d.lapse.step ? '<p class="lede" data-lapse="' + esc(d.lapse.step) + '">' + esc(lapseSaid(d.lapse, true)) + "</p>" : "") /* plant:g2s-page-desks */
       + (d.syncNote ? '<p class="lede" data-sync-note="' + esc(d.syncNote) + '">' + esc(syncNoteSaid(d.syncNote)) + "</p>" : "") /* plant:rs932-page */
+      /* A Remove whose withdrawal the service refused as a co-administrator's (MU5): said by the person's name, or without one where none was
+         kept, until this screen has painted it once (adminRefusedAck). */
+      + (Array.isArray(d.adminRefused) ? d.adminRefused.map((n) => '<p class="lede" data-admin-refused>' + esc(n ? T("{NAME} is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.", { NAME: n }) /* plant:tp-admin-unnamed */
+        : T("A removal was refused because that person is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.")) + "</p>").join("") + adminRefusedAck(d.adminRefused) : "") /* plant:tp-admin-refused */
       /* The relay refused a trial's grant over the team's running paid licence: the team stays on it until that grant runs out. */
       + (d.licenceHeld === true ? '<p class="lede" data-licence-held>' + esc(T("The team keeps working on its paid licence until the paid time it already holds runs out, within 45 days.")) + "</p>" : "") /* plant:trial-held-page */
       /* The members the standing list lacks (the ruling), the one line that names the people to admit again. */
@@ -837,12 +849,24 @@
     const rm = seats && seats.signedIn && seats.removal ? seats.removal[id] : null;
     return !!rm && rm.lead === true && !ownerOn();
   }
+  /* AN ADMINISTRATOR STAYS (MU5: a team leader does not act on an administrator): true where this Studio is not the owner and the shell's
+     seat/list marks the desk's person a co-administrator. */
+  function adminStaysOf(id) {
+    const seats = (S.desks && S.desks.seats) || null;
+    const rm = seats && seats.signedIn && seats.removal ? seats.removal[id] : null;
+    return !!rm && rm.admin === true && !ownerOn(); /* plant:tp-admin-stays */
+  }
   function teamCoverHtml() {
     onScreen("team");
     if (S.teamWant === "remove") {
       const id = S.memberGoing;
       const row = S.desks && S.desks.team && (S.desks.team.roster || []).find((r) => r.id === id);
       const name = (row && row.name) || S.memberName || id || "";
+      /* The designer's sentence in the confirmation's place, and only Cancel: nothing is sent. */
+      if (adminStaysOf(id)) return "<h2>" + esc(T("Remove {NAME} from the team", { NAME: name })) + "</h2>"
+        + '<div class="body"><p class="lede" data-admin-stays>' + esc(T("{NAME} is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.", { NAME: name })) + "</p>"
+        + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + "</span></div>" : "") + "</div>"
+        + '<div class="foot"><span class="spacer"></span><button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button></div>";
       /* The confirmation's place holds the one line, and nothing can be pressed but Cancel (the copywriter's words). */
       if (leadStaysOf(id)) return "<h2>" + esc(T("Remove {NAME} from the team", { NAME: name })) + "</h2>"
         + '<div class="body"><p class="lede" data-lead-stays>' + esc(T("This team member holds a team leader seat. Only the licence owner can remove a team leader from the team.")) + "</p>"
@@ -1310,7 +1334,7 @@
     "do-member-remove": async () => {
       if (S.cover !== "team" || S.teamWant !== "remove") return;
       const id = S.memberGoing, t = S.desks && S.desks.team;
-      if (!t || !id || leadStaysOf(id)) return;
+      if (!t || !id || leadStaysOf(id) || adminStaysOf(id)) return; /* plant:tp-admin-no-send */
       const row = (t.roster || []).find((r) => r.id === id);
       const name = (row && row.name) || S.memberName || id;
       const dir = teamTargetDir();
