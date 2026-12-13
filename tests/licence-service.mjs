@@ -369,6 +369,17 @@
  *        following Entra, carries none when none and never another's,
  *        carries no address or extra name, writes nothing (one SELECT), and leaves refusals (a fourth desk included), signout/desk
  *        and lead sign-in unchanged even while an open request stands
+ * AN OUTSIDE REVIEW OF THE LICENCE SERVICE, a leg per finding:
+ *   LR1  a personal order by invoice for a person admitted by name on another's paid licence makes their own; that licence is unchanged
+ *   LR2  joining a second licence on an invitation leaves the first's admission and team, and a fresh desk is certified on the second
+ *   LR3  a grant fetched right after a Studio's ask is accepted is the accepting licence's or none, never the one bound before
+ *   LR4  a Studio trial's owner seats a colleague through an invitation and the colleague's press: two occupied seats
+ *   LR4b a trial colleague's unvouched Join is listed to them while it waits, and the owner's Accept seats them
+ *   LR5  a Studio's certificate cut at the old paid end is not made current by the person's desk renewing: its check asks a proof
+ * THE TRIAL'S PEOPLE CARRIED OVER WHEN ITS OWNER PAYS (attach.mjs step 5):
+ *   CV1  all fit: every colleague seated on the trial is carried to the paid licence, admitted there by name, and renews there
+ *   CV2  some do not fit: the first seated are carried, the owner's list names the rest, their sign-in says "trial-full", a seat added seats them
+ *   CV3  a colleague whose seat was freed before the payment is not carried, admitted or named
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -385,7 +396,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2125; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2145; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -2037,8 +2048,8 @@ async function legs(K, ck) {
       "s23b it declares the D1 binding DB with a database_id of D1's shape (the placeholder until a chief writes the staging database's), worker.mjs and nodejs_compat");
     /* The migrations, applied in order to an empty database, make schema.sql's shape (s49 holds the shape table by table). */
     const migs = fs.readdirSync(path.join(SERVICE, "migrations")).sort();
-    ck(migs.join() === "0001_init.sql,0002_signin.sql,0003_desk_keys.sql,0004_hardening.sql,0005_desks_own.sql,0006_signout_list.sql,0007_admitted_by.sql,0008_doors.sql,0009_retention.sql,0010_paddle.sql,0011_pay.sql,0012_pay_org.sql,0013_team_own.sql,0014_seat_source.sql,0015_entra_keys.sql,0016_erase.sql,0017_pooled_desks.sql,0018_freed_desks.sql,0019_stores.sql,0020_erasure2.sql,0021_person_names.sql,0022_one_act.sql,0023_desk_trials.sql,0024_member_keys.sql,0025_seat_stays.sql,0026_naming_press.sql,0027_naming_by_address.sql,0028_buyer_facts.sql,0029_pay_parts.sql,0030_seat_cert_until.sql,0031_colleague_search.sql,0032_member_was.sql,0033_freed_until.sql,0034_pooled_only.sql,0035_team_ties.sql,0036_desk_mark.sql,0037_managed_joining.sql,0038_store_role.sql,0039_key_proof.sql,0040_invites_per_lead.sql,0041_join_requests.sql,0042_admins.sql,0043_freed_notices.sql,0044_signed_out.sql,0045_moves.sql,0046_move_kept.sql,0047_move_kept_fell.sql,0048_move_ended.sql,0049_hand_next.sql,0050_one_seat.sql,0051_rise_count.sql,0052_departures.sql" && shapeOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n"))
-      === shapeOf(SCHEMA), "s23c D1 migrations 0001_init.sql to 0052_departures.sql make schema.sql's tables, columns and indexes (moved for a seat's departure at its person's own purchase, a rise's own count, the one kind of seat, a company store following its role, a key's own proof, several leads' invitations to one address, a Studio's request to join, the freed notices, a desk signed out, the move of the members, what an order nobody took kept, the end of a fallen admission's mark, such an order's end and the hand-up's next desk; was: to 0037_managed_joining.sql): " + migs.join());
+    ck(migs.join() === "0001_init.sql,0002_signin.sql,0003_desk_keys.sql,0004_hardening.sql,0005_desks_own.sql,0006_signout_list.sql,0007_admitted_by.sql,0008_doors.sql,0009_retention.sql,0010_paddle.sql,0011_pay.sql,0012_pay_org.sql,0013_team_own.sql,0014_seat_source.sql,0015_entra_keys.sql,0016_erase.sql,0017_pooled_desks.sql,0018_freed_desks.sql,0019_stores.sql,0020_erasure2.sql,0021_person_names.sql,0022_one_act.sql,0023_desk_trials.sql,0024_member_keys.sql,0025_seat_stays.sql,0026_naming_press.sql,0027_naming_by_address.sql,0028_buyer_facts.sql,0029_pay_parts.sql,0030_seat_cert_until.sql,0031_colleague_search.sql,0032_member_was.sql,0033_freed_until.sql,0034_pooled_only.sql,0035_team_ties.sql,0036_desk_mark.sql,0037_managed_joining.sql,0038_store_role.sql,0039_key_proof.sql,0040_invites_per_lead.sql,0041_join_requests.sql,0042_admins.sql,0043_freed_notices.sql,0044_signed_out.sql,0045_moves.sql,0046_move_kept.sql,0047_move_kept_fell.sql,0048_move_ended.sql,0049_hand_next.sql,0050_one_seat.sql,0051_rise_count.sql,0052_departures.sql,0053_key_cert_until.sql,0054_departures_no_seat.sql" && shapeOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n"))
+      === shapeOf(SCHEMA), "s23c D1 migrations 0001_init.sql to 0054_departures_no_seat.sql make schema.sql's tables, columns and indexes (moved for a trial's person left without a seat, each key's own certificate end, a seat's departure at its person's own purchase, a rise's own count, the one kind of seat, a company store following its role, a key's own proof, several leads' invitations to one address, a Studio's request to join, the freed notices, a desk signed out, the move of the members, what an order nobody took kept, the end of a fallen admission's mark, such an order's end and the hand-up's next desk; was: to 0037_managed_joining.sql): " + migs.join());
     const trigM = triggersOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n")), trigS = triggersOf(K.schema);
     ck(trigM.length > 0 && JSON.stringify(trigM) === JSON.stringify(trigS),
       "s23d the migrations' triggers are schema.sql's, name for name and text for text: " + trigM.map(t => t.split(" ")[0]).join() + " / " + trigS.map(t => t.split(" ")[0]).join());
@@ -2680,7 +2691,13 @@ async function legs(K, ck) {
     /* And a seat's departure at its person's own purchase (0052): departures. */
     const m52p = path.join(SERVICE, "migrations", "0052_departures.sql");
     const m52 = fs.existsSync(m52p) ? fs.readFileSync(m52p, "utf8") : "";
-    ck(!!m2 && !!m3 && !!m4 && !!m5 && !!m6 && !!m7 && !!m8 && !!m9 && !!m10 && !!m11 && !!m12 && !!m13 && !!m14 && !!m15 && !!m16 && !!m17 && !!m18 && !!m19 && !!m20 && !!m21 && !!m22 && !!m24 && !!m25 && !!m26 && !!m27 && !!m28 && !!m29 && !!m30 && !!m31 && !!m32 && !!m33 && !!m34 && !!m35 && !!m36 && !!m37 && !!m38 && !!m39 && !!m40 && !!m41 && !!m42 && !!m43 && !!m44 && !!m45 && !!m46 && !!m47 && !!m48 && !!m49 && !!m50 && !!m51 && !!m52 && shapeOf([m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52].join(NL)) === shapeOf(K.schema), "s49a 0001 to 0052 make exactly schema.sql's tables, columns and indexes (0023 moves rows alone; was: 0001 to 0051)");
+    /* And each key's own certificate end (0053): bindings.cert_until. */
+    const m53p = path.join(SERVICE, "migrations", "0053_key_cert_until.sql");
+    const m53 = fs.existsSync(m53p) ? fs.readFileSync(m53p, "utf8") : "";
+    /* And a trial's person left without a seat when its owner paid (0054): departures' second why. */
+    const m54p = path.join(SERVICE, "migrations", "0054_departures_no_seat.sql");
+    const m54 = fs.existsSync(m54p) ? fs.readFileSync(m54p, "utf8") : "";
+    ck(!!m2 && !!m3 && !!m4 && !!m5 && !!m6 && !!m7 && !!m8 && !!m9 && !!m10 && !!m11 && !!m12 && !!m13 && !!m14 && !!m15 && !!m16 && !!m17 && !!m18 && !!m19 && !!m20 && !!m21 && !!m22 && !!m24 && !!m25 && !!m26 && !!m27 && !!m28 && !!m29 && !!m30 && !!m31 && !!m32 && !!m33 && !!m34 && !!m35 && !!m36 && !!m37 && !!m38 && !!m39 && !!m40 && !!m41 && !!m42 && !!m43 && !!m44 && !!m45 && !!m46 && !!m47 && !!m48 && !!m49 && !!m50 && !!m51 && !!m52 && !!m53 && !!m54 && shapeOf([m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54].join(NL)) === shapeOf(K.schema), "s49a 0001 to 0054 make exactly schema.sql's tables, columns and indexes (0023 moves rows alone; was: 0001 to 0053)");
     /* a database made before sign-in, holding a purchase and the key it bound, keeps both through 0002 to 0009 */
     const db = standInD1(m1);
     const lead = newKey();
@@ -2713,7 +2730,7 @@ async function legs(K, ck) {
     /* And 0033: a check's grant reads freed_desks' until (the sign-in and seats review, finding 9); and 0035, team_ties; and 0039, the key's
        own proof, which it starts at its person's seat's, so this check is answered as before; and 0045, the moves a check names.
        Since the one kind of seat (0050) every later migration, as a deploy applies each in its turn. */
-    d3.raw.exec([m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52].filter(Boolean).join(NL));
+    d3.raw.exec([m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54].filter(Boolean).join(NL));
     const columns = () => d3.raw.prepare("SELECT * FROM seats").get();
     const kept = columns();
     const w4 = world(K);
@@ -2733,7 +2750,7 @@ async function legs(K, ck) {
       .run(T0 + 300 * DAY);
     d4.raw.prepare("INSERT INTO seats (kind, person, licence, provider, org, seated_at, seen_at, proved_at, code) VALUES ('lead', ?, 1, 'microsoft', 'o49', ?, ?, ?, ?)")
       .run(p5, seenAt, seenAt, seenAt, code5);
-    if (m5) d4.raw.exec([m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52].filter(Boolean).join(NL));
+    if (m5) d4.raw.exec([m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54].filter(Boolean).join(NL));
     w5.env.DB = d4;
     const desk5 = await deskSignin(w5, msToken(w5, { sub: "s49-p5" }), { desk: "s49-5" });
     ck(desk5.status === 200 && desk5.body.code === code5,
@@ -12996,6 +13013,224 @@ async function legs(K, ck) {
       + " person who erases themselves: " + JSON.stringify({ state: st.state, press: press.status, left, erased: er.status, left2 }));
   });
 
+  /* AN OUTSIDE REVIEW OF THE LICENCE SERVICE, a leg per finding, each driven through the routes and the attach as the service is used. */
+  /* Finding 1: a person admitted by name on another's paid licence who buys a licence of their own by invoice gets a licence of their own;
+     the licence that admitted them keeps its owner, name and seat count. */
+  await leg("LR1", async () => {
+    const A = await actOf("LR1"), { w, kl, tn, lic } = A;
+    const addr = "lr1.buyer@lr1.example", tok = () => msToken(w, { tid: tenant(901), sub: "LR1-p", claims: { preferred_username: addr, email: addr, xms_edov: true } });
+    const pp = personHash(w, msIss(tenant(901)), "LR1-p");
+    const first = await deskSignin(w, tok(), { desk: "LR1-p", t: tn() });
+    await inviteAddr(w, kl, addr, A.door.team);
+    const st = (await askStatus(w, "desk", "LR1-p")).body;
+    const press = st.state === "invited" ? await askFor(w, "desk", "LR1-p", { licence: st.licence, lead: st.lead }) : { status: 0, body: {} };
+    const named = !!w.db.raw.prepare("SELECT 1 AS k FROM admits WHERE licence = ? AND org = ?").get(lic.id, "person:" + pp);
+    const rowOf = id => w.db.raw.prepare("SELECT owner, org, seats, refunded FROM licences WHERE id = ?").get(id);
+    const before = rowOf(lic.id);
+    const made = await (w.AT || AT).makeAttachSql({ personal: true, owner: first.body.code, org: "One desk", seats: 1, order: "INV-LR1-own" }, w.clock.now);
+    w.db.raw.exec(made.sql);
+    const after = rowOf(lic.id);
+    const own = w.db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND trial_ends IS NULL AND refunded = 0 AND id <> ?").get(pp, lic.id);
+    ck(press.body.state === "accepted" && named && JSON.stringify(after) === JSON.stringify(before) && !!own,
+      "LR1 a person admitted by name on another's paid licence who buys a licence of their own by invoice gets a separate paid licence, and the"
+      + " licence that admitted them keeps its owner, name and seat count: " + JSON.stringify({ press: press.body.state, named, ownerKept: after.owner === before.owner,
+        orgKept: after.org === before.org, seats: [before.seats, after.seats], ownLicence: !!own }));
+  });
+
+  /* Finding 2: a person on one paid licence who joins another on an invitation leaves the first: its admission by name and its team go in
+     the press's batch, so a fresh desk is certified on the licence they joined, even where the first is paid until later. */
+  await leg("LR2", async () => {
+    const A = await actOf("LR2", { paidUntil: "2028-06-30" }), { w, kl, tn, lic } = A;
+    const kb = newKey(), b0 = await signin(w, kb, MS, msToken(w, { tid: TENANT_B, sub: "LR2-ob" }), { t: tn() });
+    const licB = await attach(w, { team: true, tenant: TENANT_B, leadSeats: 1, seats: 5, order: "INV-LR2-B", owner: b0.body.me });
+    const addr = "lr2.mover@lr2.example", tok = () => msToken(w, { tid: tenant(902), sub: "LR2-p", claims: { preferred_username: addr, email: addr, xms_edov: true } });
+    const pp = personHash(w, msIss(tenant(902)), "LR2-p");
+    await deskSignin(w, tok(), { desk: "LR2-p", t: tn() });
+    const press = async () => { const st = (await askStatus(w, "desk", "LR2-p")).body;
+      return st.state === "invited" ? askFor(w, "desk", "LR2-p", { licence: st.licence, lead: st.lead }) : { status: 0, body: { state: st.state } }; };
+    await inviteAddr(w, kl, addr, A.door.team);
+    const onA = await press();
+    const heldOn = id => [!!w.db.raw.prepare("SELECT 1 AS k FROM admits WHERE licence = ? AND org = ?").get(id, "person:" + pp),
+      w.db.raw.prepare("SELECT COUNT(*) AS n FROM admitted_by WHERE licence = ? AND person = ?").get(id, pp).n > 0];
+    const heldA0 = heldOn(lic.id);
+    await inviteAddr(w, kb, addr);
+    const onB = await press();
+    const heldA1 = heldOn(lic.id), heldB = heldOn(licB.id);
+    w.clock.now += HOUR;
+    const fresh = await deskSignin(w, tok(), { desk: "LR2-p2", t: tn() });
+    const on = r => (r.body && r.body.certificate ? (r.body.certificate.licence === refFor(w, licB.id) ? "B" : r.body.certificate.licence === refFor(w, lic.id) ? "A" : "other") : r.status + " " + (r.body && r.body.reason));
+    ck(onA.body.state === "accepted" && heldA0.every(Boolean) && onB.body.state === "accepted" && heldB[0] && !heldA1.some(Boolean) && on(fresh) === "B"
+      && deskSeatOn(w, pp) === licB.id,
+      "LR2 a person on a paid licence who joins another on an invitation leaves the first in the same press: its admission by name and its team go,"
+      + " and a fresh desk is certified on the licence they joined though the first is paid until later: "
+      + JSON.stringify({ onA: onA.body.state, heldA0, onB: onB.body.state, heldA1, heldB, fresh: on(fresh), seat: deskSeatOn(w, pp) === licB.id ? "B" : deskSeatOn(w, pp) === lic.id ? "A" : deskSeatOn(w, pp) }));
+  });
+
+  /* Finding 3: a Studio's ask accepted moves the person's one seat; a grant fetched at once, before any check, is the accepting licence's or
+     none, never that of the licence the Studio key was bound to before. */
+  /* Red until mended and placed before sale: a whole run (the chain's) skips it; a run whose LICENCE_ONLY names it runs it. */
+  await leg("LR3", async () => {
+    if (!LEGS_ONLY) { if (K.core === C) skip("LR3 a grant fetched right after a Studio's ask is accepted is the accepting licence's or none, never the one bound before:"
+      + " before sale: a moved person's grant names the old licence until the next check"); return; }
+    const A = await actOf("LR3"), { w, kl, tn, lic } = A;
+    const ks = newKey(), sp = await signin(w, ks, MS, msToken(w, { sub: "LR3-s" }), { t: tn() });
+    const ps = personHash(w, msIss(TENANT_A), "LR3-s"), was = w.bound(ks);
+    const ask = await askFor(w, "studio", ks, { licence: refFor(w, lic.id), lead: personOn(w, lic.id, A.pl) });
+    const id = ((await listPeople(w, kl)).body.asks || [])[0];
+    const acc = id ? await acceptAsk(w, kl, id.ask) : { status: 0, body: {} };
+    const g = await fetchGrant(w, ks, ks, { t: tn() });
+    const named = g.body && g.body.grant ? (g.body.grant.licence === refFor(w, lic.id) ? "accepting" : g.body.grant.licence === refFor(w, was) ? "before" : "other") : "none";
+    ck(sp.status === 200 && was !== lic.id && ask.status === 200 && acc.status === 200 && deskSeatOn(w, ps) === lic.id
+      && (g.status === 200 ? named === "accepting" && g.body.grant.paid === true : named === "none"),
+      "LR3 a Studio's ask accepted moves the person's seat, and a grant fetched at once, before any check, is the accepting licence's or refused, never"
+      + " the licence the key was bound to before: " + JSON.stringify({ ask: ask.status, acc: acc.status, seat: deskSeatOn(w, ps) === lic.id, grant: g.status, named,
+        paid: g.body && g.body.grant ? g.body.grant.paid : null }));
+  });
+
+  /* Finding 4: a Studio trial holds TRIAL_SEATS, its owner's among them (s54a), so its owner seats a colleague through the routes: an invitation
+     to their address, their desk's sign-in and their press. */
+  await leg("LR4", async () => {
+    const w = world(K), ko = newKey(), tc = tenant(904);
+    const own = await signin(w, ko, MS, msToken(w, { tid: tc, sub: "LR4-owner" }));
+    const trial = w.bound(ko);
+    const addr = "lr4.colleague@lr4.example", tok = () => msToken(w, { tid: tc, sub: "LR4-c", claims: { preferred_username: addr, email: addr, xms_edov: true } });
+    const inv = await inviteAddr(w, ko, addr);
+    const first = await deskSignin(w, tok(), { desk: "LR4-c", t: w.clock.now + 10 });
+    const st = (await askStatus(w, "desk", "LR4-c")).body;
+    const press = st.state === "invited" ? await askFor(w, "desk", "LR4-c", { licence: st.licence, lead: st.lead }) : { status: 0, body: { state: st.state } };
+    const again = await deskSignin(w, tok(), { desk: "LR4-c", renew: true, t: w.clock.now + 20 });
+    const row = w.db.raw.prepare("SELECT seats, trial_ends FROM licences WHERE id = ?").get(trial);
+    const taken = w.db.raw.prepare("SELECT COUNT(*) AS n FROM seats WHERE licence = ? AND proved_at > 0").get(trial).n;
+    ck(own.status === 200 && !!row && row.trial_ends > w.clock.now && row.seats === K.core.TRIAL_SEATS && taken === 2,
+      "LR4 a Studio trial's owner seats a colleague through the routes: invited by address, the colleague's desk signs in and presses, and the trial"
+      + " holds two occupied seats: " + JSON.stringify({ invite: [inv.status, inv.body && (inv.body.reason || inv.body.ok)], first: [first.status, first.body && first.body.certificate ? "cert" : first.body && first.body.reason],
+        state: st.state, press: [press.status, press.body && (press.body.state || press.body.reason)], again: [again.status, again.body && again.body.certificate ? (again.body.certificate.licence === refFor(w, trial) ? "trial" : "other") : again.body && again.body.reason], taken }));
+  });
+
+  /* Finding 4, the request: a trial's colleague whose address their provider does not vouch presses Join; the request is listed to them while
+     it waits (asked) and the owner's Accept seats them on the trial. */
+  await leg("LR4b", async () => {
+    const w = world(K), ko = newKey(), tc = tenant(905);
+    await signin(w, ko, MS, msToken(w, { tid: tc, sub: "LR4b-owner" }));
+    const trial = w.bound(ko);
+    const addr = "lr4b.colleague@lr4b.example", tok = () => msToken(w, { tid: tc, sub: "LR4b-c", claims: { preferred_username: addr, email: addr } });
+    await inviteAddr(w, ko, addr);
+    await deskSignin(w, tok(), { desk: "LR4b-c", t: w.clock.now + 10 });
+    const st = (await askStatus(w, "desk", "LR4b-c")).body;
+    const press = st.state === "invited" ? await askFor(w, "desk", "LR4b-c", { licence: st.licence, lead: st.lead }) : { status: 0, body: { state: st.state } };
+    const renewed = await deskSignin(w, tok(), { desk: "LR4b-c", renew: true, t: w.clock.now + 20 });
+    const asked = renewed.body && Array.isArray(renewed.body.asked) ? renewed.body.asked.length : 0;
+    const row = ((await listPeople(w, ko)).body.asks || [])[0];
+    const acc = row ? await acceptAsk(w, ko, row.ask) : { status: 0, body: {} };
+    const taken = w.db.raw.prepare("SELECT COUNT(*) AS n FROM seats WHERE licence = ? AND proved_at > 0").get(trial).n;
+    ck(press.body.state === "waiting" && asked === 1 && acc.status === 200 && acc.body.seated === true && taken === 2,
+      "LR4b a trial's colleague whose address is not vouched presses Join: the request is listed to them while it waits, and the owner's Accept seats"
+      + " them on the trial: " + JSON.stringify({ state: st.state, press: [press.status, press.body && (press.body.state || press.body.reason)], asked,
+        accept: [acc.status, acc.body && (acc.body.seated !== undefined ? acc.body.seated : acc.body.reason)], taken }));
+  });
+
+  /* Finding 5: the proof a key is asked for is its own. A Studio proved shortly before the paid end holds a certificate cut at that end; the
+     licence renewed and the person's desk renewing does not make the Studio's certificate current, so its check after the old end asks a proof. */
+  await leg("LR5", async () => {
+    const run = async withDesk => {
+      const w = world(K), ks = newKey(), label = "LR5-" + (withDesk ? "d" : "n"), tok = () => msToken(w, { sub: label });
+      const lic = await attachOwned(w, ks, label, { team: true, tenant: TENANT_A, leadSeats: 1, seats: 2, order: "INV-" + label, paidUntil: "2026-11-03" });
+      await deskSignin(w, tok(), { desk: label, t: w.clock.now + 1 });
+      w.clock.now += HOUR;
+      const proof = await signin(w, ks, MS, tok());
+      w.clock.now += DAY;
+      await attach(w, { team: true, tenant: TENANT_A, leadSeats: 0, seats: 1, order: "INV-" + label + "-2", owner: lic.owner, paidUntil: "2027-11-03" });
+      const desk = withDesk ? await deskSignin(w, tok(), { desk: label, renew: true }) : null;
+      w.clock.now += 2 * DAY;
+      const chk = await check_(w, ks);
+      return { proof: proof.status, desk: desk && [desk.status, !!(desk.body && desk.body.certificate)], status: chk.status, due: chk.body && chk.body.proof, onLic: w.bound(ks) === lic.id };
+    };
+    const alone = await run(false), shared = await run(true);
+    ck(alone.status === 200 && alone.onLic && alone.due === "due",
+      "LR5a a Studio proved a day before the paid end, the licence renewed after: its check past the old end asks a proof: " + JSON.stringify(alone));
+    ck(shared.status === 200 && shared.onLic && shared.desk && shared.desk[1] && shared.due === "due",
+      "LR5b the same with the person's desk renewed after the licence: the Studio's check past the old end still asks a proof: " + JSON.stringify(shared));
+  });
+
+  /* THE TRIAL'S PEOPLE CARRIED OVER WHEN ITS OWNER PAYS (attach.mjs step 5): a Studio trial whose owner seated colleagues through the routes,
+     each by an invitation to their address, their desk's sign-in and their press, one a minute apart, and then an order paid by invoice for
+     `seats` seats. The attach is the one statement list the invoice, Paddle and Stripe share. */
+  const carryOf = async (label, n, seats, before) => {
+    const w = world(K), ko = newKey(), tc = tenant(906 + label.charCodeAt(2));
+    const own = await signin(w, ko, MS, msToken(w, { tid: tc, sub: label + "-owner" }));
+    const trial = w.bound(ko), people = [];
+    for (let i = 1; i <= n; i++) {
+      const addr = label.toLowerCase() + ".p" + i + "@" + label.toLowerCase() + ".example", sub = label + "-p" + i, desk = label + "-d" + i;
+      const tok = () => msToken(w, { tid: tc, sub, claims: { name: label + " Person " + i, preferred_username: addr, email: addr, xms_edov: true } });
+      w.clock.now += 60000;
+      await inviteAddr(w, ko, addr);
+      await deskSignin(w, tok(), { desk, t: w.clock.now + 1 });
+      const st = (await askStatus(w, "desk", desk)).body;
+      const press = st.state === "invited" ? await askFor(w, "desk", desk, { licence: st.licence, lead: st.lead }) : { body: { state: st.state } };
+      const pp = personHash(w, msIss(tc), sub);
+      people.push({ desk, tok, pp, name: label + " Person " + i, pressed: press.body.state,
+        code: (w.db.raw.prepare("SELECT code FROM persons WHERE person = ?").get(pp) || {}).code });
+    }
+    if (before) await before(w, ko, people);
+    w.clock.now += 60000;
+    const lic = await attach(w, { team: true, tenant: tc, leadSeats: 0, seats, order: "INV-" + label, owner: own.body.me });
+    const seatOn = pp => (w.db.raw.prepare("SELECT licence FROM seats WHERE person = ?").get(pp) || {}).licence;
+    const admitted = pp => !!w.db.raw.prepare("SELECT 1 AS a FROM admits WHERE licence = ? AND org = ?").get(lic.id, "person:" + pp);
+    const shorted = pp => !!w.db.raw.prepare("SELECT 1 AS d FROM departures WHERE person = ? AND why = 'no-seat' AND to_licence = ?").get(pp, lic.id);
+    return { w, ko, tc, trial, lic, people, seatOn, admitted, shorted };
+  };
+  const onWhich = (w, r, L) => (r.body && r.body.certificate ? (r.body.certificate.licence === refFor(w, L) ? "paid" : "other") : r.status + " " + (r.body && r.body.reason));
+
+  /* All fit: every colleague is carried to the paid licence, admitted there by name, told nothing, and their desk renews there. */
+  await leg("CV1", async () => {
+    const C = await carryOf("CV1", 2, 3), { w, lic, people } = C;
+    w.clock.now += HOUR;
+    const renewed = [];
+    for (const p of people) renewed.push(onWhich(w, await deskSignin(w, p.tok(), { desk: p.desk, renew: true, t: w.clock.now + 1 }), lic.id));
+    const left = (await listPeople(w, C.ko)).body.left || [];
+    ck(people.every(p => p.pressed === "accepted") && people.every(p => C.seatOn(p.pp) === lic.id && C.admitted(p.pp) && !C.shorted(p.pp))
+      && renewed.every(x => x === "paid") && !left.some(x => x.why === "no-seat"),
+      "CV1 a trial's owner who pays for seats enough for everyone carries every colleague seated on the trial to the paid licence, admitted there by"
+      + " name, and their desks renew there: " + JSON.stringify({ pressed: people.map(p => p.pressed), on: people.map(p => C.seatOn(p.pp) === lic.id), renewed, left: left.length }));
+  });
+
+  /* Some do not fit: the first seated are carried; the rest stay admitted on the paid licence with no seat, the owner's list names them at
+     once with why "no-seat", each one's next sign-in is answered "trial-full", and a seat added seats them at their next renewal. */
+  await leg("CV2", async () => {
+    const C = await carryOf("CV2", 3, 2), { w, lic, people } = C;
+    const on0 = people.map(p => C.seatOn(p.pp) === lic.id), shorted = people.map(p => C.shorted(p.pp));
+    const left = ((await listPeople(w, C.ko)).body.left || []).filter(x => x.why === "no-seat");
+    w.clock.now += HOUR;
+    const third = await deskSignin(w, people[2].tok(), { desk: people[2].desk, renew: true, t: w.clock.now + 1 });
+    const second = await deskSignin(w, people[1].tok(), { desk: people[1].desk, renew: true, t: w.clock.now + 2 });
+    await attach(w, { team: true, tenant: C.tc, leadSeats: 0, seats: 2, order: "INV-CV2-more", owner: lic.owner });
+    w.clock.now += HOUR;
+    const after = await deskSignin(w, people[2].tok(), { desk: people[2].desk, renew: true, t: w.clock.now + 1 });
+    ck(people.every(p => p.pressed === "accepted") && JSON.stringify(on0) === "[true,false,false]"
+      && people.every(p => C.admitted(p.pp)) && JSON.stringify(shorted) === "[false,true,true]"
+      && JSON.stringify(left.map(x => x.name).sort()) === JSON.stringify([people[1].name, people[2].name])
+      && third.status === 200 && third.body.certificate === null && third.body.reason === "trial-full" && second.body.reason === "trial-full"
+      && onWhich(w, after, lic.id) === "paid",
+      "CV2 a trial's owner who pays for fewer seats than the trial seated carries the first seated, the owner's list names the rest at once as left"
+      + " without a seat, each one's next sign-in says the trial ended with no free seat (trial-full), and a seat added seats them at their next renewal: "
+      + JSON.stringify({ on: on0, shorted, named: left.map(x => x.name),
+        third: [third.status, third.body && third.body.reason], second: second.body && second.body.reason, after: onWhich(w, after, lic.id) }));
+  });
+
+  /* A person who left the trial before the payment, their seat freed by its owner, is not carried, not admitted on the paid licence, and not
+     named as left without a seat; the one still seated is carried. */
+  await leg("CV3", async () => {
+    let freed = null;
+    const C = await carryOf("CV3", 2, 5, async (w, ko, people) => { freed = await freeSeat(w, ko, "desk", people[1].code); });
+    const { w, lic, people } = C;
+    const left = ((await listPeople(w, C.ko)).body.left || []).filter(x => x.why === "no-seat");
+    ck(freed && freed.status === 200 && C.seatOn(people[0].pp) === lic.id && C.admitted(people[0].pp)
+      && C.seatOn(people[1].pp) !== lic.id && !C.admitted(people[1].pp) && !C.shorted(people[1].pp) && left.length === 0,
+      "CV3 a colleague whose seat the trial's owner freed before paying is not carried, not admitted on the paid licence and not named as left"
+      + " without a seat, and the one still seated is carried: " + JSON.stringify({ freed: freed && freed.status, first: C.seatOn(people[0].pp) === lic.id,
+        second: C.seatOn(people[1].pp) === lic.id, admitted: C.admitted(people[1].pp), named: left.length }));
+  });
+
   /* HOLD 6 (the test architect's, from the review's 4) held while a sign-in wrote an unconfirmed ask with no press: it carried no name. Board 1017's
      rule 1 has no sign-in write one: the person's own Join writes it, and that press sends their name, which the lead confirms them by, with
      what their provider says of them (name, provider, account kind). */
@@ -21210,7 +21445,7 @@ const PLANTS = [
   /* decision 32: a wait holds the desk and spends the token; a true refusal spends the token */
   { name: "wait-held", reds: ["s62b"], subs: [["core.mjs", `.concat(renew && !ent ? [] : [c.db.prepare("INSERT INTO person_desks (person, desk_key, signed_at, org) SELECT ?1, ?2, ?3, ?4 " /* plant:wait-held */`,
     `.concat(true ? [] : [c.db.prepare("INSERT INTO person_desks (person, desk_key, signed_at, org) SELECT ?1, ?2, ?3, ?4 "`]] },
-  { name: "lead-full-spent", reds: ["s62a", "s99c"], subs: [["core.mjs", "if (!got.ok) return got.spent ? badToken() : await spendOnly(c.db, spend, c.now) ? noSeat() : badToken(); /* plant:lead-full-spent */",
+  { name: "lead-full-spent", reds: ["s62a", "s99c"], subs: [["core.mjs", "if (!got.ok) return got.spent ? badToken() : await spendOnly(c.db, spend, c.now) ? (await trialFull(c.db, s.person, row.id, c.now) ? trialFullNo() : noSeat()) : badToken(); /* plant:lead-full-spent */",
     "if (!got.ok) return got.spent ? badToken() : noSeat();"]] },
   { name: "replaced-spent", reds: ["s58e", "s99b"], subs: [["core.mjs", `return await spendOnly(c.db, spend, c.now) ? answer(403, { ok: false, reason: "replaced", revoked }) : badToken(); /* plant:replaced-spent */`,
     `return answer(403, { ok: false, reason: "replaced", revoked });`]] },
@@ -21225,7 +21460,7 @@ const PLANTS = [
     `const done = q => go(q) + " AND (" + TAKEN(q) + " OR " + FREED(q) + ")";`]] },
   { name: "press-freed-signin", reds: ["TW20c", "TW20g"], subs: [["core.mjs", `      if (await statementOf(c.db, q => "SELECT 1 AS f WHERE " + place.freed(q) + " AND " + still(q) + " AND " + place.room(q)).first()) return signinAgain(); /* plant:press-freed-signin */
 `, ``]] },
-  { name: "press-refused-writes", reds: ["TW20f"], subs: [["core.mjs", `" AND " + done(q)), /* plant:place-fold */`, `" AND " + go(q)), /* plant:place-fold */`]] },
+  { name: "press-refused-writes", reds: ["TW20f"], subs: [["core.mjs", `" AND " + done(q)); /* plant:place-fold */`, `" AND " + go(q)); /* plant:place-fold */`]] },
   { name: "replace-renew", reds: ["s58h"], subs: [["core.mjs", `const replacing = q => taken(q, true) + (renewing ? " AND " + neverHeld(q) : ""); /* plant:replace-renew */`,
     `const replacing = q => taken(q, true);`]] },
   { name: "desk-renew-room", reds: ["s99b"], subs: [["core.mjs", `if (opt.deskKey && renewing) gate += "AND (" + deskRoom(q) + "OR " + neverHeld(q) + ") "; /* plant:desk-renew-room */`, ``]] },
@@ -21487,7 +21722,7 @@ const PLANTS = [
   { name: "asker-desk-proof", reds: ["OB5"], subs: [["core.mjs", "+ \"AND p.signed_at > ?2 \" /* plant:asker-desk-proof */", "+ \"AND (p.signed_at > ?2 OR 1) \""]] },
   { name: "asker-studio-proof", reds: ["OB5"], subs: [["core.mjs", "+ \"AND \" + KEY_PROOF(\"s\", \"b\") + \" > ?2\").bind(key, now - PROOF_MS).first(); /* plant:asker-studio-proof */", "+ \"AND (\" + KEY_PROOF(\"s\", \"b\") + \" > ?2 OR 1)\").bind(key, now - PROOF_MS).first();"]] },
   /* Review 10's finding 8: an owner of a running paid team licence stays on their own. */
-  { name: "place-fold", reds: ["OB10"], subs: [["core.mjs", "AND address = \" + q(o.addressKey === undefined ? null : o.addressKey) + \" AND \" + done(q)), /* plant:place-fold */", "AND address = (SELECT lower(address) FROM persons WHERE person = \" + q(P) + \") AND \" + done(q)),"]] },
+  { name: "place-fold", reds: ["OB10"], subs: [["core.mjs", "AND address = \" + q(o.addressKey === undefined ? null : o.addressKey) + \" AND \" + done(q)); /* plant:place-fold */", "AND address = (SELECT lower(address) FROM persons WHERE person = \" + q(P) + \") AND \" + done(q));"]] },
   { name: "erase-fold", reds: ["OB10"], subs: [["erase.mjs", "(o.addressKey ? q(o.addressKey) : ", "(false ? q(o.addressKey) : "]] },
   { name: "ask-name-unconfirmed", reds: ["OB11"], subs: [["core.mjs", "name: r.name, address: r.address, /* plant:ask-name-unconfirmed */", "name: r.source === \"unconfirmed\" ? null : r.name, address: r.address,"]] },
   /* Board 1017's guarding lines (a lead named by address, with the safeguard). */
@@ -21528,7 +21763,7 @@ const PLANTS = [
   { name: "offered-person", reds: ["AO3"], subs: [["core.mjs", "WHERE k.person = ?1 /* plant:offered-person */ AND", "WHERE (k.person = ?1 OR 1) AND"]] },
   { name: "offered-state", reds: ["AO3"], subs: [["core.mjs", "AND k.state = 'offered' /* plant:offered-state */", "AND k.state IN ('offered', 'open')"]] },
   { name: "offered-expiry", reds: ["AO2a"], subs: [["core.mjs", "AND k.at > ?2 /* plant:offered-expiry */", "AND (k.at > ?2 OR 1)"]] },
-  { name: "offered-joinable", reds: ["AO2e"], subs: [["core.mjs", "AND l.paid_until > ?3 /* plant:offered-joinable */", "AND (l.paid_until > ?3 OR 1)"]] },
+  { name: "offered-joinable", reds: ["AO2e"], subs: [["core.mjs", "AND ((l.trial_ends IS NULL AND l.paid_until > ?3) OR l.trial_ends > ?3) /* plant:offered-joinable */", "AND 1"]] },
   { name: "offered-door", reds: ["AO2d"], subs: [["core.mjs", "const door = !passed && doorOk; /* plant:offered-door */", "const door = typeof r.team === \"string\";"]] },
   { name: "owner-list-open", reds: ["AO2i", "AO2j"], subs: [["core.mjs", "FROM asks a LEFT JOIN persons p ON p.person = a.person WHERE a.licence = ?1 AND a.state = 'open' AND a.at > ?2 ", "FROM asks a LEFT JOIN persons p ON p.person = a.person WHERE a.licence = ?1 AND a.state IN ('open', 'offered') AND a.at > ?2 "]] },
   { name: "offered-lead-named", reds: ["AO2f", "AO2g"], subs: [["core.mjs", "const lost = Number(r.named) !== 1, owner = typeof r.owner === \"string\"; /* plant:offered-lead-named */", "const lost = false, owner = typeof r.owner === \"string\";"]] },
@@ -21674,7 +21909,7 @@ const PLANTS = [
   { name: "asked-state", reds: ["s152c", "s152d"], subs: [["core.mjs", "AND a.state IN ('open', 'offered') /* plant:asked-state */", ""]] },
   { name: "asked-offered", reds: ["s152b"], subs: [["core.mjs", "AND a.state IN ('open', 'offered') /* plant:asked-state */", "AND a.state = 'open'"]] },
   { name: "asked-expiry", reds: ["s152f"], subs: [["core.mjs", "AND a.at > ?2 /* plant:asked-expiry */", "AND a.at > 0"]] },
-  { name: "asked-joinable", reds: ["s152l"], subs: [["core.mjs", "AND l.refunded = 0 AND l.seat_source = 'admit' AND l.trial_ends IS NULL AND l.paid_until > ?3 /* plant:asked-joinable */", "/* plant:asked-joinable */"]] },
+  { name: "asked-joinable", reds: ["s152l"], subs: [["core.mjs", "AND l.refunded = 0 AND l.seat_source = 'admit' AND ((l.trial_ends IS NULL AND l.paid_until > ?3) OR l.trial_ends > ?3) /* plant:asked-joinable */", "/* plant:asked-joinable */"]] },
   { name: "asked-held", reds: ["s152h"], subs: [["core.mjs", "if (openAsked && openAsked.length && status === 200 && obj && obj.ok === true) obj.asked = openAsked;", "if (openAsked && openAsked.length && obj) obj.asked = openAsked;"], ["core.mjs", "openInvited = ent ? all.filter(x => x.licence === entRef) : all; /* plant:desk-invited-entra */\n        }\n      };", "openInvited = ent ? all.filter(x => x.licence === entRef) : all; /* plant:desk-invited-entra */\n        }\n      };\n      await carryAsked();"]] },
   { name: "asked-waiting", reds: ["s152n"], subs: [["core.mjs", "        await carryAsked();\n        const trials = await trialsOf(c.db, s.person); /* plant:desk-trials-wait */", "        const trials = await trialsOf(c.db, s.person); /* plant:desk-trials-wait */"]] },
   { name: "asked-carried", reds: ["s152m"], subs: [["core.mjs", "      await carryAsked();\n      /* The doors on that licence ride with the certificate", "      /* The doors on that licence ride with the certificate"]] },
@@ -21888,6 +22123,21 @@ const PLANTS = [
   { name: "move-state-waits", reds: ["MM89"], subs: [["core.mjs", "FROM move_orders WHERE id = ?1 AND to_team IS NULL AND (from_person = ?2 OR to_person = ?2) \"", "FROM move_orders WHERE id = ?1 AND (from_person = ?2 OR to_person = ?2) \""]] },
   { name: "move-state-waits-own", reds: ["MM89"], subs: [["core.mjs", "FROM move_orders WHERE id = ?1 AND to_team IS NULL AND (from_person = ?2 OR to_person = ?2) \"", "FROM move_orders WHERE id = ?1 AND to_team IS NULL AND (?2 IS NOT NULL OR 1) \""]] },
   { name: "list-ended-managed", reds: ["MM65"], subs: [["core.mjs", "      ended.length ? { movesEnded: ended } : {}, /* plant:list-ended-managed */", "      {}, /* plant:list-ended-managed */"]] },
+  /* A personal order raises only a licence its owner owns (LR1). */
+  { name: "attach-personal-owned", reds: ["LR1"], subs: [["attach.mjs", " + (o.owned ? \" AND l.owner = \" + OWNER(q) : \"\") + ", " + "]] },
+  { name: "attach-seats-personal-owned", reds: ["LR1"], subs: [["scripts/attach-seats.mjs", "org, owned: !!o.personal, allowPersonal", "org, owned: false, allowPersonal"]] },
+  /* A press spends its invitation after every statement its guard holds, so the licence it left is left whole (LR2). */
+  { name: "place-spend-last", reds: ["LR2"], subs: [["core.mjs", "const res = await c.db.batch(place.stmts.concat(offered ? [place.spend, answered] : [answered, place.spend])); /* plant:press-spend-order */", "const res = await c.db.batch(place.stmts.slice(0, 4).concat([place.spend], place.stmts.slice(4), [answered]));"]] },
+  /* A running trial is joinable: its colleagues join on an invitation, and a request there is listed and accepted (LR4, LR4b). */
+  { name: "joinable-trial", reds: ["LR4", "LR4b"], subs: [["core.mjs", "\"l.refunded = 0 AND l.seat_source = 'admit' AND ((l.trial_ends IS NULL AND l.paid_until > \" + q(now) + \") OR l.trial_ends > \" + q(now) + \")\"; /* plant:joinable-trial */", "\"l.refunded = 0 AND l.seat_source = 'admit' AND l.trial_ends IS NULL AND l.paid_until > \" + q(now);"], ["core.mjs", "AND ((l.trial_ends IS NULL AND l.paid_until > ?3) OR l.trial_ends > ?3) /* plant:asked-joinable */", "AND l.trial_ends IS NULL AND l.paid_until > ?3 /* plant:asked-joinable */"], ["core.mjs", "AND ((l.trial_ends IS NULL AND l.paid_until > ?3) OR l.trial_ends > ?3) /* plant:offered-joinable */", "AND l.trial_ends IS NULL AND l.paid_until > ?3 /* plant:offered-joinable */"]] },
+  { name: "asked-trial", reds: ["LR4b"], subs: [["core.mjs", "OR l.trial_ends > ?3) /* plant:asked-joinable */", ") /* plant:asked-joinable */"]] },
+  /* A certificate's end is each key's own: a desk's renewal on the same seat never hides a Studio's cut certificate (LR5). */
+  { name: "key-cert-until", reds: ["LR5a", "LR5b"], subs: [["core.mjs", "+ \"cert_until = CASE WHEN excluded.proved_at > 0 THEN excluded.cert_until WHEN bindings.person IS excluded.person THEN bindings.cert_until ELSE 0 END, \" /* plant:key-cert-until */", "+ \"cert_until = 0, \""]] },
+  /* The trial's people carried over when its owner pays: carried in seated order up to the seats, the rest told, one freed before not carried (CV1 to CV3). */
+  { name: "carry-none", reds: ["CV1", "CV2", "CV3"], subs: [["attach.mjs", "  out.push(\n    statement(q => \"INSERT INTO admits (licence, provider, org) SELECT \" + L(q) + \", s.provider, \"", "  [].push(\n    statement(q => \"INSERT INTO admits (licence, provider, org) SELECT \" + L(q) + \", s.provider, \""]] },
+  { name: "carry-no-seat", reds: ["CV2"], subs: [["attach.mjs", "+ \" WHERE n > \" + ROOM(q) + \" AND \" + G(q)", "+ \" WHERE 0 AND n > \" + ROOM(q) + \" AND \" + G(q)"]] },
+  { name: "carry-seated", reds: ["CV3"], subs: [["attach.mjs", "\" AND \" + s + \".proved_at > 0\"; /* plant:carry-seated */", "\"\";"]] },
+  { name: "desk-trial-full", reds: ["CV2"], subs: [["core.mjs", "const why = await trialFull(c.db, s.person, row.id, c.now) ? \"trial-full\" : \"waiting\"; /* plant:desk-trial-full */", "const why = \"waiting\";"]] },
 ];
 const FILES = ["core.mjs", "requests.mjs", "schema.sql", "pay.mjs", "pay-paddle.mjs", "pay-stripe.mjs", "attach.mjs", "erase.mjs"];
 /* The files a plant may change that are not copied as modules: the scripts are rewritten to sit beside the copies, the migrations read as text. */

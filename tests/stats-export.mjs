@@ -44,6 +44,7 @@ import { copyPlants } from "./plant-copy.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { denyBinds, WRITE } from "./deny-binds.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
+import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 
 const require = createRequire(import.meta.url);
 const sax = require("sax");
@@ -491,10 +492,10 @@ function loadShell(ud, envExtra) {
     if (/studio-thread\.cjs$/.test(String(req))) return thread;
     return load.apply(this, arguments);
   };
-  const before = new Set(Object.keys(require.cache));
+  const before = cacheMark();
   let mod = null;
   try {
-    delete require.cache[main];
+    dropEntry(main);
     mod = require(main);
   } catch (err) {
     Module._load = load;
@@ -505,8 +506,7 @@ function loadShell(ud, envExtra) {
     try { if (mod && mod.endRelay) await mod.endRelay(); } catch { /* already down */ }
     Module._load = load;
     process.stderr.write = write;
-    for (const k of Object.keys(require.cache)) if (!before.has(k)) delete require.cache[k];
-    delete require.cache[main];
+    dropSince(before, main);
     for (const k of Object.keys(was)) {
       if (was[k] === undefined) delete process.env[k]; else process.env[k] = was[k];
     }

@@ -55,6 +55,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import * as C from "../src/customer-ai.mjs";
 import { importText, writeTextImport } from "../src/import-text.mjs";
 import { loadPage } from "./page-stand-in.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
@@ -209,7 +210,7 @@ const bytes = (o) => Buffer.from(JSON.stringify(o));
   Module._load = function (request) { return request === "electron" ? electron : load.apply(this, arguments); };
   const wireAt = path.join(ROOT, "src", "wire.cjs");
   try {
-    delete require.cache[require.resolve(wireAt)];
+    dropEntry(require.resolve(wireAt));
     const wire = require(wireAt);
     const ask = C.aiAsk({ provider: "compatible", endpoint: "https://gateway.example.test/v1/", model: "m", key: "k" }, wire.customerAiRequest, "import");
     const big = await ask({ prompt: "p", body: "t" });
@@ -227,7 +228,7 @@ const bytes = (o) => Buffer.from(JSON.stringify(o));
       + down.refusal + "), and the door's three sentences aiAsk reads are in src/wire.cjs");
   } finally {
     Module._load = load;
-    try { delete require.cache[require.resolve(wireAt)]; } catch { /* gone */ }
+    try { dropEntry(require.resolve(wireAt)); } catch { /* gone */ }
   }
 }
 
