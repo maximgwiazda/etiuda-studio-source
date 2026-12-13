@@ -2977,7 +2977,7 @@ answer("studio:member-remove", async (e, dir, team, member, confirm) => guard(as
        so in place of the confirmation, and this refusal holds where the page's facts were older. */
     if (await adminStays(named, first)) { /* plant:admin-stays-shell */
       const NAME = await deskNameOf(dir, first);
-      throw (await refusal()).refuse(NAME ? LICENCE_SAID.administrator : LICENCE_SAID["administrator-unnamed"], NAME ? { NAME } : {});
+      throw (await refusal()).refuse(licenceSaid(NAME ? "administrator" : "administrator-unnamed"), NAME ? { NAME } : {});
     }
     const others = desksOfPerson(named, first);
     let reply = await removeDeskNow(project, named, first);
@@ -5008,7 +5008,7 @@ const LICENCE_SAID = {
      its place. Her "All {N} are in use." is left out of the lead seat's: the service's answer names no count. */
   "signin-org": "This account's organisation has not allowed Etiuda at its sign-in provider. Its IT department can allow it; another account can be used meanwhile.",
   "signin-no-licence": "No Etiuda licence has a seat for this account. A trial, a purchase, or the licence owner assigning this account as team leader gives it one. Another account can be used instead.",
-  "signin-full": "This licence has no free team leader seat. The licence's owner can free one in Studio, from the Menu, under Settings, then Account.",
+  "signin-full": "This licence has no free team leader seat. The licence's owner can release one in Studio, from the Menu, under Settings, then Account.",
   /* The licence service's "trial-full": the trial this account had a seat on has ended and the licence bought after it has no seat free. The
      designer's words. */
   "signin-trial-full": "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account. The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.",
@@ -5030,10 +5030,10 @@ const LICENCE_SAID = {
   /* A provider pressed in the sign-in preview (signInOffer): the copywriter's. */
   "signin-preview": "Sign-in is not set up yet, so nothing was sent. This is a preview.",
   /* A desk's seat freed by the lead (board 980, stage 3); how each desk stands is said on its row. */
-  "seat-none": "This desk holds no seat to free, so nothing was changed.",
+  "seat-none": "This desk holds no seat to release, so nothing was changed.",
   /* A desk seat this lead may not free (decision 46: "a press the service refused must read
      as refused, with the owner named as the one to ask"): the copywriter's words. */
-  "seat-owner": "This Studio may not free this seat, so nothing was changed. The licence's owner can free it.",
+  "seat-owner": "This Studio may not release this seat, so nothing was changed. The licence's owner can release it.",
   /* Sign out everywhere on a licence of the directory's seats, refused: the designer's words. */
   "signout-no-role": "This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company directory, so no one was signed out. Whoever manages the directory can give the role.",
   "signout-token": "The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.",
@@ -5044,7 +5044,7 @@ const LICENCE_SAID = {
   "administrator": "{NAME} is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.", /* plant:said-administrator */
   "administrator-unnamed": "A removal was refused because that person is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.",
   /* A co-lead's desk seat, which only the licence's owner frees (the owner's decision 29 (b); the service's 403 lead-seat). Words: a placeholder for the copywriter. */
-  "seat-lead": "This team member holds a team leader seat, which only the licence owner can free.",
+  "seat-lead": "This team member holds a team leader seat, which only the licence owner can release.",
   /* Free seat, of either kind, pressed where this Studio's own lead seat is not current (lapsed, freed, a licence refunded): the
      service's 403 not-lead. The copywriter's words. */
   "not-lead": "This Studio no longer holds a team leader seat. Sign in again under Account to take one, if the licence still has one for this account.", /* plant:s46-not-lead */
@@ -5075,7 +5075,7 @@ const LICENCE_SAID = {
   /* A team leader's admission (person/admit, by the list or by a Join's confirmation) on a licence with no seat free: the service's "full",
      the one limit on a team's size. The copywriter's ordinary line; a managed licence refuses invite and admit outright
      ("managed") and never reaches this. {NAME} is left for the page, which knows whom the row shows (fullSaid). */
-  "seat-full": "Every seat on the licence is taken, so {NAME} was not invited. The licence's owner can add seats or free one, from the Menu, under Settings, then Account.",
+  "seat-full": "Every seat on the licence is taken, so {NAME} was not invited. The licence's owner can add seats or release one, from the Menu, under Settings, then Account.",
   "stay-none": "One of the people chosen no longer holds a seat on this licence, so nothing was changed.",
 };
 const licenceSaid = (reason) => LICENCE_SAID[reason] || LICENCE_SAID.unreached;
@@ -6638,8 +6638,8 @@ function peopleBack(row) {
 }
 /* REMOVE MEANS OUT (decision 22): a person marked removed with `withdraw` owed has their admission by name withdrawn at the
    service (person/withdraw, by the pseudonym), so they take no seat on the licence until a lead admits them again. A pass runs after
-   each Remove and at each look of the watch, never awaited by either; a service not reached, or a lead it refuses, leaves the rest
-   owed for the next look. Admissions and withdrawals take turns, so neither lands on the service out of the order the lead acted in. */
+   each Remove and at each look of the watch, never awaited by either; a service not reached leaves the rest owed for the next
+   look, and a refusal leaves that one owed. Admissions and withdrawals take turns, so neither lands on the service out of the order the lead acted in. */
 let peopleTurn = Promise.resolve(), withdrawRun = null, withdrawAgain = false;
 /* How long a Remove on a relay team waits for the pass that tells the service, at most (removeDeskNow): the service not answering never holds it longer. */
 const UNPLACE_WAIT_MS = 3000;
@@ -6726,13 +6726,20 @@ async function withdrawPass() {
      later; the entry is settled as an answered one is, and the pass goes on, so the unplaces behind it are sent (was: kept owed and asked again
      at every look, holding every unplace behind it). Anything else not answered stays owed, as before. */
   const settled = (a) => !!a && (a.ok === true || a.reason === "managed" || NEVER_TAKEN.includes(a.reason)); /* plant:withdraw-managed-settled */
+  /* A refusal the service may lift later stays owed, asked again at the next pass, and holds none behind it; a service not reached or
+     asking to slow down ends the pass. */
+  const held = (a) => {
+    if (!a || a.reason === "unreached" || a.reason === "slow-down") return true; /* plant:withdraw-skip */
+    process.stderr.write("studio  a withdrawal stays owed, refused " + String(a.reason).slice(0, 40) + "\n");
+    return false;
+  };
   /* A withdrawal the service took frees the person's desks, named in the next grant, which reaches the relay only through a check:
      asked once the pass ends, not awaited. */
   let took = false;
   try {
     for (const p of owed) {
       const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now());
-      if (!settled(a)) return;
+      if (!settled(a)) { if (held(a)) return; continue; }
       took = took || a.ok === true;
       /* A co-administrator's withdrawal refused (MU5): settled, and the lead told on the Desks screen, by the name kept with it. */
       if (a.reason === "administrator") adminRefusedTell(p); /* plant:withdraw-admin-told */
@@ -6740,7 +6747,7 @@ async function withdrawPass() {
     }
     for (const [id, p] of unplaced) {
       const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now(), id); /* plant:jd-shell-unplace-send */
-      if (!settled(a)) return;
+      if (!settled(a)) { if (held(a)) return; continue; }
       took = took || a.ok === true;
       settle((tid, q, e) => tid === id && q === p && unplaceOf(e), "unplace");
     }

@@ -155,13 +155,14 @@
  * A PERSON'S STORE (section 14.12; sync that is secure and seamless, working automatically in the
  * background, with no complexity placed on the user). The store's key is in the person's own Microsoft or Google folder
  * and never here; the relay holds the sealed copy. The service signs three things for it, each in the pinned relay's own form: the
- * store grant (store/grant), for the person's code and the lead key S the desk names, while the person holds a seat; the store
+ * store grant (store/grant), for the person's mark and the lead key S the desk names, while the person holds a seat; the store
  * certificate, beside the grant to a desk its own sign-in seated within the hour (it asks right after each renewal), the desk key and
- * the person's code for one day, without which the relay opens no session of the store; and the store-end notice, posted to the relay's notice route when the person erases their data, when a
+ * the person's mark for one day, without which the relay opens no session of the store; and the store-end notice, posted to the relay's notice route when the person erases their data, when a
  * company store's person is removed from its licence, on a licence whose seats follow Entra ENTRA_PROOF_DAYS after a token without a seat
  * role was seen with none bearing one since (a seat itself freed at once), when the person ends it, and when a newer store replaces one. The stores table
  * keeps the relay team id, the person (keyed), their code, S's public half and, for a company store, its licence; an ended row goes
- * once the relay has taken its notice, and one not taken is posted again at the Worker's schedule.
+ * once the relay has taken its notice, and one not taken is posted again at the Worker's schedule. The person's MARK is the keyed hash
+ * of their code under HASH_KEY (KEYED.storeMark, storeMarkOf): the relay keeps and compares it and is never sent the code.
  *
  * KEYED HASHES (the test architect's C1 on S4): every IP and answered request is kept as HMAC-SHA-256 under HASH_KEY, a
  * third Worker secret of 32 random bytes in hex that the vendor's one command makes and puts (tools/sign.mjs secrets), never as
@@ -633,6 +634,10 @@ const KEYED = Object.freeze({
      the handle a lead's Studio is given for one on its licence. */
   address: "etiuda-licence-address", inviteOut: "etiuda-licence-invite-out",
   mark: "etiuda-licence-mark",
+  /* A person's mark on the store grant, certificate and notice the relay reads, in place of their code. */
+  storeMark: "etiuda-licence-store-mark",
+  /* A person's mark on a seat certificate, per licence as its `person` is, in place of their code. */
+  seatMark: "etiuda-licence-seat-mark",
   /* The handle a person's Studio is given for each of their Studio keys (keys/list), so no body names another computer's key. */
   keyOut: "etiuda-licence-key-out",
 });
@@ -1998,6 +2003,11 @@ function makeService(o) {
   /* A LICENCE'S PUBLIC REFERENCE: 32 hex of its id's keyed hash, handed to its leads and named by each seat certificate, so a
      lead's Studio knows a certificate is for its own licence and nobody learns the id or counts licences by it. */
   const refOf = async (cfg, id) => (await keyedHash(cfg.hmac, KEYED.ref, String(id))).slice(0, 32); /* plant:ref-keyed */
+  /* The person's store mark (64 hex) for seat code `code`: what the relay binds a store to, so it never holds the code. */
+  const storeMarkOf = (cfg, code) => keyedHash(cfg.hmac, KEYED.storeMark, String(code));
+  /* The person's seat mark (64 hex) on licence row `id` for code `code`: what a seat certificate names, so no certificate carries the code,
+     and per licence, so it links no more than the certificate's `person` does. */
+  const seatMarkOf = (cfg, id, code) => keyedHash(cfg.hmac, KEYED.seatMark, String(id) + "\n" + String(code));
   /* A person as one licence's leads know them: a keyed pseudonym of the licence and the person, never the same on two licences. */
   const personOutOf = (cfg, id, person) => keyedHash(cfg.hmac, KEYED.personOut, id + "\n" + person);
   /* A machine mark as desk_keys keeps and matches it: made from the computer's operating system identifier, hashed one way on the
@@ -2023,7 +2033,7 @@ function makeService(o) {
     const end = row.trial_ends !== null && row.trial_ends !== undefined ? row.trial_ends : row.paid_until;
     const span = pooled === true ? POOLED_CERT_MS : PROOF_MS; /* plant:pooled-span */
     const cert = { kind: CERT_KIND, format: CERT_FORMAT, licence: await refOf(cfg, row.id), desk,
-      person: await personOutOf(cfg, row.id, person), code, issued: now, until: Math.min(now + span, end), /* plant:cert-until */
+      person: await personOutOf(cfg, row.id, person), mark: await seatMarkOf(cfg, row.id, code), issued: now, until: Math.min(now + span, end), /* plant:cert-until */
       via: cfg.delegation, sig: { alg: LICENCE_SIG_ALG, keyId: cfg.delegation.key.id } };
     /* A desk's own trial admits its owner alone, so its desk is told it works without a team. */
     if (isDeskTrial(row)) cert.deskOnly = true; /* plant:cert-desk-only */
@@ -2122,7 +2132,7 @@ function makeService(o) {
     if (!storeForms()) return null;
     const until = Math.min(now + STORE_CERT_MS, cfg.delegation.until); /* plant:store-cert-day */
     if (!(until > now)) return null;
-    const cert = { kind: "etiuda-store-certificate", format: 1, desk, code, issued: now, until, via: cfg.delegation,
+    const cert = { kind: "etiuda-store-certificate", format: 1, desk, mark: await storeMarkOf(cfg, code), issued: now, until, via: cfg.delegation,
       sig: { alg: LICENCE_SIG_ALG, keyId: cfg.delegation.key.id } };
     cert.sig.value = await signHex(cfg, rules.storeCertBytes(cert));
     const why = rules.storeCertWhy(cert, desk, now, roots);
@@ -2133,7 +2143,7 @@ function makeService(o) {
   const relayOf = env => (apiPrefixOf(env) !== API ? DOOR_RELAYS_STAGING[0] : DOOR_RELAYS[0]);
   /* THE STORE-END NOTICE, posted to the relay's notice route at once: true where the relay took it, or holds no such store any more. */
   async function postStoreEnd(cfg, env, row, now) {
-    const n = { kind: "etiuda-service-notice", format: 1, what: "store-end", rt: row.rt, code: row.code, issued: now, via: cfg.delegation,
+    const n = { kind: "etiuda-service-notice", format: 1, what: "store-end", rt: row.rt, mark: await storeMarkOf(cfg, row.code), issued: now, via: cfg.delegation,
       sig: { alg: GRANT_SIG_ALG, keyId: cfg.delegation.key.id, value: "" } };
     n.sig.value = await signHex(cfg, rules.noticeBytes(n));
     if (rules.noticeWhy(n, row.rt, now, roots) !== null) return false;
@@ -5469,7 +5479,7 @@ function makeService(o) {
       /* Only a desk that made this store because the folder held none says it replaces the person's others; any other grant, two
          computers racing to set up included, ends nothing (the desk adopts the store the folder holds and never asks for its own). */
       if (replaces && storeForms()) await postEnded(c.db, c.cfg, c.env, res[2].results, c.now);
-      const grant = { kind: "etiuda-store-grant", format: 1, lead: b.lead, code: held.code, issued: c.now, until, paid: !trial, via: c.cfg.delegation,
+      const grant = { kind: "etiuda-store-grant", format: 1, lead: b.lead, mark: await storeMarkOf(c.cfg, held.code), issued: c.now, until, paid: !trial, via: c.cfg.delegation,
         sig: { alg: GRANT_SIG_ALG, keyId: c.cfg.delegation.key.id, value: "" } };
       grant.sig.value = await signHex(c.cfg, rules.grantBytes(grant));
       const why = rules.grantWhy(grant, b.lead, c.now, roots);
@@ -5536,7 +5546,7 @@ function makeService(o) {
       if (!kept || kept.person !== held.person || kept.lead !== b.store || kept.licence !== licence) return answer(403, { ok: false, reason: "store" }); /* plant:store-studio-owner */
       if (kept.ended_at > 0) return answer(403, { ok: false, reason: "ended" }); /* plant:store-studio-ended */
       if (b.replace === true) await postEnded(c.db, c.cfg, c.env, res[2].results, c.now);
-      const grant = { kind: "etiuda-store-grant", format: 1, lead: b.store, code: held.code, issued: c.now, until, paid: !trial, via: c.cfg.delegation,
+      const grant = { kind: "etiuda-store-grant", format: 1, lead: b.store, mark: await storeMarkOf(c.cfg, held.code), issued: c.now, until, paid: !trial, via: c.cfg.delegation,
         sig: { alg: GRANT_SIG_ALG, keyId: c.cfg.delegation.key.id, value: "" } };
       grant.sig.value = await signHex(c.cfg, rules.grantBytes(grant));
       const why = rules.grantWhy(grant, b.store, c.now, roots);

@@ -70,6 +70,7 @@ const HELPERS = {
   "tests/js-literals.mjs": "the literal tokeniser plant-hold and chosen-said import, not a gate",
   "tests/plants-tree.mjs": "the scratch copy the plants phases plant in and the checkout sha256 they compare, not a gate",
   "tests/press.mjs": "key and settle helpers for a page the caller already has, not a gate",
+  "tests/privacy-sends.mjs": "the licence's privacy clause held to what the passes and certificates carry, each pass field with its reader in the relay, and to Studio's text; not a gate until the clause naming the pass's fields is signed",
   "tests/relay-lab.mjs": "the relay in memory the relay legs share, not a gate",
   "tests/scrypt-once.mjs": "the import that keeps a scrypt, a key read and its export per input for the legs that open the same test keys again and again, not a gate",
   "tests/desk-listed-stand.mjs": "the pinned desk reading a catalog Studio published from an import, which tests/catalog-use.mjs 890sq loads, not a gate",
