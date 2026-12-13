@@ -1097,7 +1097,7 @@ async function main() {
       plants: [{ mark: "sx-num", leg: "sxw1", rel: "src/stats-book.mjs", line: PLANT_LINE },
         /* the workbook taking the by-day answers' figures whenever they name languages */
         { mark: "sxe9-one-total", leg: "sxe9", rel: "src/studio.mjs",
-          line: "  const team = (views.periodTeam && views.periodTeam.langs && views.periodTeam.langs.length) ? views.periodTeam : views.team; /* plant:sxe9-one-total */" }],
+          line: "  const team = (views.periodTeam && views.periodTeam.langs && views.periodTeam.langs.length) ? views.periodTeam : views.team;" }],
       check: (ok, line) => keep("sxw1", ok, line),
       skip: (line) => keep("sxw1", true, line),
     });
