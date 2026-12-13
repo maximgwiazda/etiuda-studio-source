@@ -2876,8 +2876,7 @@ function a4Desk(world, lab, s, name, word, ref, claim, shape) {
     put(path.join(lab, name), "desks/" + who.keyId + "/join.json", JSON.stringify(req, null, 1) + "\n");
   };
   write();
-  /* Its hellos carry the certificate it knocked with, as one signed-in person's desk does: another person's would take the request back. */
-  const d = deskOf(world, lab, s, name, who, held, { seat: () => seat.certificate, invite: () => door, onDoor: (id) => { door.inv = id; write(); }, onAnswer: (a) => answers.push(a) });
+  const d = deskOf(world, lab, s, name, who, held, { invite: () => door, onDoor: (id) => { door.inv = id; write(); }, onAnswer: (a) => answers.push(a) });
   return Object.assign(d, { who, door, answers, held });
 }
 async function a4Lead(name, o) {

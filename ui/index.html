@@ -3609,6 +3609,49 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 #main.adm .ax-root .pc-lbl{margin:6px 0 0}
 #main.adm .rt-people{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 #main.adm .rt-people li{display:flex;gap:10px;align-items:center}
+#main.adm .adm-head > div{position:relative}
+#main.adm .adm-org{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font:inherit;color:inherit;border-radius:6px}
+#main.adm .adm-org:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+#main.adm .adm-org .ic{width:18px;height:18px}
+#main.adm .adm-lics{position:absolute;z-index:5;list-style:none;margin:4px 0 0;padding:4px;min-width:260px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 24px rgba(0,0,0,.12)}
+#main.adm .adm-lics li{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:7px 10px;border-radius:6px;cursor:pointer}
+#main.adm .adm-lics li[aria-selected="true"],#main.adm .adm-lics li.on{outline:1.5px solid var(--mark)}
+#main.adm .adm-lics li:hover{background:color-mix(in srgb,var(--mark) 8%,transparent)}
+#main.adm .adm-lics small{display:block;color:var(--dim);font-size:12px}
+#main.adm .rt-people .ax-tt small{display:block}
+#main.adm .adm-tag{display:inline-block;margin-top:3px;padding:1px 7px;border:1px solid var(--line);border-radius:999px;font-size:11.5px;color:var(--dim)}
+#main.adm .adm-wait{margin-top:3px;text-wrap:pretty}
+/* A pending line wraps under the name rather than being cut at the card's edge. */
+#main.adm .ax-tt small.adm-wait{white-space:normal;overflow:visible;text-wrap:balance} /* plant:adm-wait-wraps */
+#main.adm .adm-link{all:unset;cursor:pointer;display:block;margin-top:3px;font-size:12.5px;font-weight:600;color:var(--mark)}
+#main.adm .adm-link:focus-visible{outline:2px solid var(--mark);outline-offset:2px;border-radius:3px}
+#main.adm .adm-link[disabled]{opacity:.5;cursor:default}
+#main.adm .adm-note{padding:10px 12px;border-radius:var(--radius);background:color-mix(in srgb,#e8a33d 14%,var(--panel));border:1px solid color-mix(in srgb,#e8a33d 40%,var(--line))}
+#main.adm .adm-note p{margin:0;font-size:13px;text-wrap:pretty}
+/* The acts on one person: Find a person in the heading with its matches under it, the panel's rows that open an act, and what was pressed,
+   marked while its bubble hangs from it. */
+#main.adm .adm-find{position:relative;flex:0 1 380px;min-width:220px;margin-right:auto;align-self:flex-end}
+#main.adm .adm-q{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-radius:var(--radius-sm)}
+#main.adm .adm-q .ic{width:15px;height:15px;flex:none;color:var(--dim)}
+#main.adm .adm-q input{flex:1 1 auto;min-width:0;border:0;background:transparent;color:inherit;font:13.5px var(--sans);outline:none;padding:0}
+#main.adm .adm-found,#main.adm .adm-none{position:absolute;z-index:6;left:0;width:max(100%,560px);max-width:calc(100vw - 96px);box-sizing:border-box;margin:4px 0 0;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 24px rgba(0,0,0,.12)}
+#main.adm .adm-found{list-style:none;padding:4px;display:flex;flex-direction:column;gap:2px}
+#main.adm .adm-none{padding:10px 12px;font-size:13px;color:var(--dim)}
+#main.adm .adm-found li{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:6px;cursor:pointer}
+#main.adm .adm-found li:hover{background:color-mix(in srgb,var(--mark) 6%,transparent)}
+#main.adm .adm-found li.on{outline:1.5px solid var(--mark);background:color-mix(in srgb,var(--mark) 6%,transparent)}
+#main.adm .adm-found .ax-tt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+#main.adm .adm-found .ax-tt small{color:var(--dim);font-size:12px}
+#main.adm .adm-acts{display:flex;gap:6px;flex:none}
+#main.adm .adm-danger{color:#b42318}
+:root[data-theme=dark] #main.adm .adm-danger{color:#f97066}
+#main.adm .adm-add{margin-top:10px;width:100%;justify-content:center}
+#main.adm .rt-people li[data-act]{cursor:pointer;border-radius:8px;margin:-4px;padding:4px}
+#main.adm .rt-people li[data-act]:hover{background:color-mix(in srgb,var(--mark) 6%,transparent)}
+#main.adm [data-adm-pressed]{outline:1.5px solid var(--mark);outline-offset:1px;border-radius:8px}
+.adm-bub h3{text-wrap:balance}
+.adm-bub .vb-out{text-wrap:pretty}
+#admActBub:is([data-adm-act="remove"],[data-adm-act="signout"]) :is(.vb-out,.vb-said){text-wrap:balance} /* plant:adm-said-balanced */
 #main.adm .seatline .sl-h{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
 #main.adm .seatline .mono{font-size:12px;color:var(--dim)}
 #main.adm .ax-bar{height:6px;border-radius:999px;background:color-mix(in srgb,var(--ink) 8%,transparent);overflow:hidden}
