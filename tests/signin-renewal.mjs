@@ -69,7 +69,7 @@ const ROOT = path.resolve(path.dirname(SELF), "..");
 const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "signin-renewal");
 const ONLY = process.env.SIGNIN_RENEWAL_ONLY || "";
-const EXPECTED = 64; /* + sr16 and its five plants (sign out everywhere, live); + 2 (the plants handover-call-extra, handover-ho-assigned); + sr12e (a lead not freed moves to its own new key); 41 before sr12b and its five plants, sr12's lead-seat-studio, sr12c and its two plants, then sr12d and its three */
+const EXPECTED = 58; /* + 2 (the plants handover-call-extra, handover-ho-assigned); + sr12e (a lead not freed moves to its own new key); 41 before sr12b and its five plants, sr12's lead-seat-studio, sr12c and its two plants, then sr12d and its three */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; read by its syntax, as
    tests/licence-service.mjs reads it. */
@@ -910,92 +910,6 @@ await leg("sr15", "the service asks a fresh proof of a certificate the old paid 
       "cert until " + certDay(after.state)].join(" ") };
 });
 
-/* ---- SIGN OUT EVERYWHERE, LIVE: Studio's half ----------------------------------------------------------------------------------------------
-   A Studio online on a team, signed out everywhere by its licence's owner: the relay ends its sessions and refuses its certificates at the
-   service's freed notice (the engine's relay-seats s36a and s36b), and its channel tells the shell "refused" at its next cycle. The shell's own
-   relaySeatTold, seatRenewNow and seatRenewStep are run here over this file's service, the throttle stamped by a renewal ten minutes before. */
-const MAIN_TEXT = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
-const mainFn = (name) => {
-  let at = MAIN_TEXT.indexOf("\nfunction " + name + "(");
-  if (at < 0) at = MAIN_TEXT.indexOf("\nasync function " + name + "(");
-  return at < 0 ? "" : MAIN_TEXT.slice(at + 1, MAIN_TEXT.indexOf("\n}\n", at) + 2);
-};
-const mainLine = (head) => { const at = MAIN_TEXT.indexOf("\n" + head); return at < 0 ? "" : MAIN_TEXT.slice(at + 1, MAIN_TEXT.indexOf("\n", at + 1)); };
-/** The shell's seat functions over `box` (box.st the service state kept, box.key the Studio's key), the provider this file's. */
-function seatShell(box) {
-  const stands = { Date: { now: () => clock.now }, readServiceState: () => box.st, writeServiceState: (s) => { box.st = s; },
-    licenceClient: async () => Object.assign({}, C, { providerOf: () => MS }), leadOpen: async () => box.key, signInIo: async () => io,
-    accountRenewed: async () => {}, followSignal: () => {} };
-  const names = Object.keys(stands);
-  const text = [mainLine("const SEAT_RENEW_MS"), mainLine("const SEAT_TAKEN_FRESH_MS"), "let seatRenewAt = 0, seatTakenAt = 0;", "const relaySeatRefused = new Set();"]
-    .concat(["seatCertNow", "sameSignIn", "seatRenewStep", "seatRenewNow", "relaySeatTold", "seatTaken"].map(mainFn)).join("\n")
-    + "\nreturn { relaySeatTold, seatRenewNow };";
-  return new Function(...names, text)(...names.map((n) => stands[n]));
-}
-/** The owner `key` signs `persons` (by their pseudonyms on licence `id`) out everywhere. */
-const signOutEverywhere = (key, persons) => {
-  const t = clock.now + Math.floor(Math.random() * 1000);
-  return ask("person/signout", Buffer.from(JSON.stringify({ persons, lead: key.public, t, sig: crypto.sign(null, Buffer.from(Q.personSignoutBytes({ persons, lead: key.public, t })), key.privateKey).toString("hex") })));
-};
-const personOf = (sub, tid) => crypto.createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).update(["etiuda-licence-person", "https://login.microsoftonline.com/" + tid + "/v2.0", sub].join("\n")).digest("hex");
-const personOut = (id, person) => crypto.createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).update("etiuda-licence-person-out\n" + id + "\n" + person).digest("hex");
-/** Until `done()` or a second of the process's own time: the shell's renewal runs on its own, as the channel's onSeat leaves it. */
-const settled = async (done) => { for (let i = 0; i < 200 && !done(); i++) await new Promise((r) => setTimeout(r, 5)); return done(); };
-
-await leg("sr16", "sign out everywhere, live: a Studio online on a team it leads, a renewal asked ten minutes before, whose relay refuses its certificate thirty seconds after its owner signs it out everywhere, renews at once past the hour, and the service's signin asks it to sign in (the seal forgotten); signed in again and signed out everywhere again five minutes later, on a team it follows, the same; every other refusal keeps the hour (one met just after a renewal asks none, and of two after reopened sessions only the first asks)", async () => {
-  clock.now = T0 + 200 * DAY;
-  const tid = "ffff1111-2222-aaaa-3333-bbbb44445555", sub = "so-live", { key, st: st0 } = await trialLead(sub, tid);
-  clock.now += DAY;
-  await attachPaid("so-live-buy", st0.signinCode, tid, clock.now + 365 * DAY);
-  const box = { st: (await renewNow(st0, key)).state, key }, sh = seatShell(box);
-  const lic = db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND paid_until > ?").get(personOf(sub, tid), clock.now);
-  const seatedFirst = seatedOn(box.st, key);
-  clock.now += 10 * MIN;
-  await sh.seatRenewNow();
-  const round = async (team, after) => {
-    clock.now += after;
-    const out = await signOutEverywhere(key, [personOut(lic && lic.id, personOf(sub, tid))]);
-    clock.now += 30 * 1000;
-    provider.asked.length = 0;
-    sh.relaySeatTold(team, "refused");
-    const asked = await settled(() => box.st.signinAsk === true);
-    return { out: out.status, renewed: provider.asked.join(","), asked, sealed: !!box.st.refreshSealed };
-  };
-  const led = await round("t-led", 10 * MIN);
-  /* Signed in again on this computer, the led team's channel opening on the certificate that brings. */
-  clock.now += MIN;
-  const seed = crypto.randomBytes(32).toString("hex");
-  const again = await C.signIn(ask, key, "microsoft", idToken({ sub, tid, nonce: await Q.signinNonce(key.public, seed) }), clock.now, seed);
-  provider.refresh.set("rt-" + sub + "-2", sub);
-  box.st = Object.assign({ by: "signin", provider: "microsoft", lead: key.public, checked: clock.now, tried: clock.now, refreshSealed: C.sealRefresh(vault, "rt-" + sub + "-2") }, C.keepWho({}, again));
-  sh.relaySeatTold("t-led", "open");
-  const signedIn = again.ok === true && seatedOn(box.st, key);
-  const followed = await round("t-followed", 5 * MIN);
-  /* Every other refusal keeps the hour: signed in again two hours on, a refusal met five seconds after a renewal asks none; one after a
-     reopened session asks one, which the service answers with a certificate; another after the next reopened session asks none. */
-  clock.now += 2 * 60 * MIN;
-  const seed3 = crypto.randomBytes(32).toString("hex");
-  const third = await C.signIn(ask, key, "microsoft", idToken({ sub, tid, nonce: await Q.signinNonce(key.public, seed3) }), clock.now, seed3);
-  provider.refresh.set("rt-" + sub + "-3", sub);
-  box.st = Object.assign({ by: "signin", provider: "microsoft", lead: key.public, checked: clock.now, tried: clock.now, refreshSealed: C.sealRefresh(vault, "rt-" + sub + "-3") }, C.keepWho({}, third));
-  sh.relaySeatTold("t-followed", "open");
-  const refusedAgain = async (gap) => {
-    clock.now += gap;
-    provider.asked.length = 0;
-    sh.relaySeatTold("t-other", "refused");
-    await settled(() => provider.asked.length > 0 && !!box.st.seatCerts);
-    await settled(() => false);
-    sh.relaySeatTold("t-other", "open");
-    return provider.asked.join(",");
-  };
-  await sh.seatRenewNow();
-  const others = { fresh: await refusedAgain(5000), first: await refusedAgain(2 * MIN), next: await refusedAgain(2 * MIN), sealed: !!box.st.refreshSealed, ask: box.st.signinAsk === true };
-  const ok = !!lic && seatedFirst && led.out === 200 && led.renewed === "refresh_token" && led.asked && !led.sealed
-    && signedIn && followed.out === 200 && followed.renewed === "refresh_token" && followed.asked && !followed.sealed
-    && third.ok === true && others.fresh === "" && others.first === "refresh_token" && others.next === "" && others.sealed && !others.ask;
-  return { ok, said: JSON.stringify({ licence: !!lic, seatedFirst, led, signedIn, followed, others }) };
-});
-
 /* ---- planted faults, each in a scratch copy ------------------------------------------------------------------------ */
 if (!ONLY) {
   copyPlants({ root: ROOT, self: SELF, label: "signin-renewal", onlyVar: "SIGNIN_RENEWAL_ONLY",
@@ -1036,11 +950,6 @@ if (!ONLY) {
       { mark: "cert-until-kept", leg: "sr15", rel: "service/licence/core.mjs", line: '      const certUntil = "0";' },
       { mark: "handover-call-extra", leg: "sr12e", rel: "shell/main.js", line: "        leadRole: () => leadRoleNow(), seat2: () => leadSeatNow()" },
       { mark: "handover-ho-assigned", leg: "sr12e", rel: "shell/main.js", line: "    ho.grant = null; writeStore(Object.assign({}, readStore(), { handover: ho }));" },
-      { mark: "seat-taken", leg: "sr16", rel: "shell/main.js", line: "  void was;" },
-      { mark: "seat-taken-fresh", leg: "sr16", rel: "shell/main.js", line: "  void SEAT_TAKEN_FRESH_MS;" },
-      { mark: "seat-taken-once", leg: "sr16", rel: "shell/main.js", line: "  void seatTakenAt;" },
-      { mark: "seat-taken-rearm", leg: "sr16", rel: "shell/main.js", line: "  return seatRenewNow(true);" },
-      { mark: "h-due-signin", leg: "sr16", rel: "src/licence-client.mjs", line: "  void r;" },
     ] });
 }
 

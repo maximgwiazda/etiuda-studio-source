@@ -89,6 +89,10 @@ function attachStatements(o) {
   out.push(
     /* 4: the owner's trial superseded, and their seat and keys moved to the paid licence */
     statement(q => "UPDATE licences SET trial_ends = MIN(trial_ends, " + q(o.now) + ") WHERE owner = " + OWNER(q) + " AND trial_ends IS NOT NULL AND id <> " + L(q) + " AND " + G(q)),
+    /* A seat moved off a licence the owner does not own is kept as left there (departures), so they and its leaders are told; their own trial is not one. */
+    statement(q => "INSERT INTO departures (licence, person, to_licence, why, at) SELECT s.licence, s.person, " + L(q) + ", 'own-licence', " + q(o.now)
+      + " FROM seats s JOIN licences f ON f.id = s.licence WHERE s.person = " + OWNER(q) + " AND s.licence <> " + L(q) + " AND s.proved_at > 0 AND f.owner IS NOT " + OWNER(q)
+      + " AND " + G(q) + " ON CONFLICT (licence, person) DO UPDATE SET to_licence = excluded.to_licence, why = excluded.why, at = excluded.at"), /* plant:attach-departure */
     statement(q => "UPDATE seats SET licence = " + L(q) + " WHERE person = " + OWNER(q) + " AND " + G(q)),
     statement(q => "UPDATE bindings SET licence = " + L(q) + " WHERE person = " + OWNER(q) + " AND " + G(q)),
   );

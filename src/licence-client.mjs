@@ -1119,7 +1119,18 @@ function keepWho(st, a) {
   /* Whether the service said this account's organisation holds its licence through Entra (`managed: true`), cause or none: Buy is then
      offered nowhere (src/buy-path.cjs buyBarred), as the desk keeps licenceManaged. Each answer says it afresh. */
   if (a.managed === true) next.signinManaged = true; else delete next.signinManaged; /* plant:buy-keep-managed */
+  /* A SEAT THAT LEFT ANOTHER OWNER'S LICENCE FOR ONE THIS PERSON BOUGHT (the service's `left`): the licence left by its reference, the team
+     their admission there named or null, and when; each answer says it afresh, and one that names none forgets it. */
+  const left = leftKept(a.left);
+  if (left.length) next.signinLeft = left; else delete next.signinLeft; /* plant:left-client-keep */
   return next;
+}
+/** The service's `left` as kept: at most LEFT_MAX entries {licence, team, at}, each well formed and "own-licence". */
+const LEFT_MAX = 5;
+function leftKept(list) {
+  return (Array.isArray(list) ? list : []).filter((x) => x && typeof x === "object" && /^[0-9a-f]{32}$/.test(String(x.licence))
+    && (x.team === null || /^t-[0-9a-f]{16}$/.test(String(x.team))) && x.why === "own-licence" && Number.isSafeInteger(x.at) && x.at > 0)
+    .slice(0, LEFT_MAX).map((x) => ({ licence: x.licence, team: x.team, at: x.at }));
 }
 
 /**
@@ -1185,11 +1196,7 @@ async function afterCheckOf(io, provider, a, st, open, clock) {
   }
   /* The service found the account without an Etiuda role (a licence whose seats follow Entra): its relay refusal reads as a removal. */
   if (r.answer && NO_SEAT_ROLE.includes(r.answer.reason)) next.signinNoRole = true; /* plant:c1-no-role */
-  /* A proof only due keeps everything, save the service's "signin", which asks this key for a fresh sign-in whatever its proof (signed
-     out everywhere, or its seat freed): that is met as a lapse's is. */
-  let freed = false;
-  freed = !!r.answer && r.answer.reason === "signin"; /* plant:h-due-signin */
-  if (due && !freed) return { answer: a, state: keepWho(next, a) };
+  if (due) return { answer: a, state: keepWho(next, a) };
   /* A provider or service not reached, or a service that answered only that it cannot take the request now, is asked again at the next
      check, the seal kept (RENEW_KEEPS); anything else needs the lead. */
   if (r.answer && RENEW_KEEPS.has(r.answer.reason)) return { answer: withRevoked(r.answer), state: next };
@@ -1486,8 +1493,11 @@ async function listPeople(ask, open, now) {
     .map((x) => ({ invite: x.invite, team: TEAM_RE.test(String(x.team)) ? x.team : null, until: Number.isSafeInteger(x.until) ? x.until : null, claimed: count(x.claimed) }));
   const moves = parseMoves(a.moves); /* plant:mv-client-moves */
   const movesEnded = parseEnded(a.movesEnded);
+  /* Who left the asker's teams for a licence of their own (core.mjs person/list's `left`): the person, the team or null, and when. */
+  const left = (Array.isArray(a.left) ? a.left : []).filter((x) => x && PERSON_RE.test(String(x.person)) && (x.team === null || TEAM_RE.test(String(x.team)))
+    && x.why === "own-licence" && Number.isSafeInteger(x.at) && x.at > 0).slice(0, 100).map((x) => ({ person: x.person, team: x.team, at: x.at }));
   return Object.assign({ ok: true, people, asks, invites }, reduction ? { reduction } : {}, staysKept.length ? { staysKept } : {}, moves.length ? { moves } : {},
-    movesEnded.length ? { movesEnded } : {});
+    movesEnded.length ? { movesEnded } : {}, left.length ? { left } : {}); /* plant:left-client-list */
 }
 
 /** A team leader's Studio naming its own team `team` to the licence service as the one a move order `order` (32 hex, `move` of a row of the

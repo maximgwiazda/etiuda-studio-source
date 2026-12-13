@@ -5237,6 +5237,8 @@ async function licenceNow() {
       state: st.signinNaming.state === "blocked" ? "blocked" : st.signinNaming.state === "confirm" ? "confirm" : "ask" } : null,
     /* A managed tenant's person who also bought a licence of their own: which of the two they use, and why (decision 49). */
     signinCause: st.by === "signin" && (st.signinCause === "own-licence" || st.signinCause === "assigned") ? st.signinCause : null,
+    /* Where this person's seat left a team for a licence they bought: each entry by its key, once per which the page tells them, and the team. */
+    left: leftNow(st), /* plant:left-shell-person */
     /* Board 1020: whether Buy goes anywhere, what this person pays (the portal as a yes or no) and a payment held naming them; no address. */
     buy: BUY.buyView(st, ORDER_ORIGIN, managedHere()),
     /* A team's relay refused this Studio's seat (a licence that follows Entra): "removed" where the service found no role, else "renew". */
@@ -5355,6 +5357,7 @@ async function licenceAct(way, act, sealed, provider) {
   delete next.signinBuy;
   delete next.signinManaged;
   delete next.signinEnded;
+  delete next.signinLeft;
   delete next.signinName;
   delete next.signinPerson;
   delete next.signinNoLicence;
@@ -5595,7 +5598,7 @@ answer("studio:licence-signin-again", async () => guard(async () => {
    rather than when the lead's proof lapses; then a sync, which closes the standing doors at the relay (src/relay.mjs keepDoor). A
    service not reached or refusing leaves the sign-out done, says so (`doorsLeft`), and the relay's next sync sets the empty set
    (keepServiceDoors). A Studio that never held a door sends nothing. */
-const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signinOwner", "signinOrg", "signinAsk", "signinSeed", "signinAskOwner", "signinNaming", "orgDesks", "adminCard", "signinCause", "seatCerts", "signinNoRole", "signinWho", "signinBuy", "signinManaged", "signinNoLicence", "signinAccess", "signinName", "signinPerson", "signinEnded"]; /* plant:ma-signout */
+const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signinOwner", "signinOrg", "signinAsk", "signinSeed", "signinAskOwner", "signinNaming", "orgDesks", "adminCard", "signinCause", "seatCerts", "signinNoRole", "signinWho", "signinBuy", "signinManaged", "signinNoLicence", "signinAccess", "signinName", "signinPerson", "signinEnded", "signinLeft"]; /* plant:ma-signout */
 /* SIGNING OUT, ONE ACT (the team leadership paper's R9): every sign-out clears what Studio made here for this person (clearAtNextStart),
    since the person's account holds it and it comes back at their next sign-in, wherever that is; nothing is asked. Where clearing now
    would lose work, the sign-out waits or asks: changes not yet on the account, with the account reached, are waited for, and Studio
@@ -6799,6 +6802,13 @@ async function joinedKept(teamId, people, at) {
 }
 /* An ask lives thirty days at the service (core.mjs ASK_DAYS); when it was made is its end less that. */
 const ASK_SHOWN_MS = 30 * 86400000;
+/** The service's `left` kept beside the sign-in (src/licence-client.mjs keepWho), as the page reads it: [{key, team}], the key the licence
+ *  left and when, the team its admission named or null; none where nobody is signed in. */
+function leftNow(st) {
+  if (st.by !== "signin" || !Array.isArray(st.signinLeft)) return [];
+  return st.signinLeft.filter((x) => x && /^[0-9a-f]{32}$/.test(String(x.licence)) && Number.isSafeInteger(x.at))
+    .map((x) => ({ key: x.licence + ":" + x.at, team: TEAM_PLACE.test(String(x.team)) ? x.team : null }));
+}
 answer("studio:people-list", async (e, dir) => guard(async () => {
   const st = readServiceState(), project = String(dir == null ? "" : dir);
   if (st.by !== "signin") return { people: [] };
@@ -6846,7 +6856,13 @@ answer("studio:people-list", async (e, dir) => guard(async () => {
   const confirms = a.asks.filter((x) => x.source === "unconfirmed" && x.kind === "desk" && !!relayId && x.team === relayId)
     .map((x) => ({ ask: x.ask, person: x.person, name: x.name, address: x.address, provider: x.provider, account: x.account, domain: x.domain,
       claimants: x.claimants, at: x.until ? x.until - ASK_SHOWN_MS : null }));
-  return Object.assign({ people: rows, invites, confirms, relay: !!relayId }, red ? { reduction: red } : {}, staysKept.length ? { staysKept } : {}); /* plant:seat-team-shell-list */
+  /* Who left this team for a licence of their own (the service's `left`): each by the name, else the address, the list gives them; one it gives
+     neither is not said. */
+  const named = new Map(a.people.map((p) => [p.person, p.name || p.address || ""]));
+  const left = (Array.isArray(a.left) ? a.left : []).filter((x) => x.team === teamId && named.get(x.person)) /* plant:left-shell-team */
+    .map((x) => ({ person: x.person, name: named.get(x.person), at: x.at }));
+  return Object.assign({ people: rows, invites, confirms, relay: !!relayId }, red ? { reduction: red } : {}, staysKept.length ? { staysKept } : {}, /* plant:seat-team-shell-list */
+    left.length ? { left } : {});
 }));
 answer("studio:person-admit", async (e, dir, person, from) => guard(async () => {
   const R = await refusal(), C = await licenceClient(), st = readServiceState();
@@ -7327,10 +7343,9 @@ function leadSeatNow() {
 function leadRoleNow() {
   return readServiceState().by !== "admin"; /* plant:lead-role-now */
 }
-/* `taken`: seatTaken's, past the hour. */
-function seatRenewNow(taken) {
+function seatRenewNow() {
   const now = Date.now();
-  if (taken !== true && seatRenewAt && now >= seatRenewAt && now - seatRenewAt < SEAT_RENEW_MS) return Promise.resolve(); /* plant:c1-renew-gap */
+  if (seatRenewAt && now >= seatRenewAt && now - seatRenewAt < SEAT_RENEW_MS) return Promise.resolve(); /* plant:c1-renew-gap */
   seatRenewAt = now;
   return seatRenewStep().catch(() => {});
 }
@@ -7351,20 +7366,6 @@ function relaySeatTold(team, state) {
   const was = relaySeatRefused.has(String(team));
   if (state === "refused") relaySeatRefused.add(String(team)); else relaySeatRefused.delete(String(team)); /* plant:c1-told */
   if (was !== relaySeatRefused.has(String(team))) followSignal(); /* plant:c6-signal */
-  if (state === "refused" && !was) seatTaken(); /* plant:seat-taken */
-}
-/* A SEAT TAKEN BACK WHILE ONLINE (Sign out everywhere; the relay answers it as any lapse): a relay that newly refuses this Studio while a
-   seat certificate it holds still runs is answered by one renewal at once, past the hour, unless one was asked within SEAT_TAKEN_FRESH_MS.
-   At most one in SEAT_RENEW_MS, so a flapping relay cannot hammer the service; one that ends in a sign-in asked counts for nothing. */
-const SEAT_TAKEN_FRESH_MS = 30 * 1000;
-let seatTakenAt = 0;
-function seatTaken() {
-  const now = Date.now();
-  if (!["lead", "member", "studio"].some((w) => { const c = seatCertNow(w); return !!c && Number.isSafeInteger(c.until) && now < c.until; })) return null;
-  if (seatRenewAt && now >= seatRenewAt && now - seatRenewAt < SEAT_TAKEN_FRESH_MS) return null; /* plant:seat-taken-fresh */
-  if (seatTakenAt && now >= seatTakenAt && now - seatTakenAt < SEAT_RENEW_MS) return null; /* plant:seat-taken-once */
-  seatTakenAt = now;
-  return seatRenewNow(true).then(() => { if (readServiceState().signinAsk === true) seatTakenAt = 0; }); /* plant:seat-taken-rearm */
 }
 
 /* THE QUIET CHECK. One run at a time; `force` (Check now) skips the schedule's timing and nothing else. Answers {plan} or
