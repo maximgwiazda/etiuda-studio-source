@@ -606,6 +606,7 @@ async function openProject(dir, o) {
     counts: countsOf(draft),
     langs: langState(draft, home),
     editions: editionsIn(home),
+    publishedCards: Array.from((await historiesOf(home)).have.keys()),
     lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.endsMeant, project.findingsLeft, project.changedNumbers),
     awaiting: awaits.rows,
     tokens: Engine.cardTokens().tokens,
@@ -3305,6 +3306,15 @@ function dropLinksTo(draft, goneIds) {
 
 async function deleteCard(dir, id) {
   const home = path.resolve(dir);
+  const found = projectAt(home);
+  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
+  const draft = readOrRefuse(path.join(home, found.draftName));
+  const card = (draft.cards || []).find(c => c.id === id);
+  if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
+  const published = (await historiesOf(home)).have;
+  if (published.has(String(id))) {
+    throw refuse("card {ID} has already been published, so it can only be retired, not deleted", { ID: JSON.stringify(id) }); /* plant:del-pub-refuse */
+  }
   let gone = null;
   const out = await withDraft(dir, (draft) => {
     const cards = draft.cards || [];
@@ -3358,7 +3368,19 @@ async function undoDelete(dir) {
 /* ---- retiring a card and restoring it (board 834, step 6, C07) ----
  * A retired card is the card with `retired: true`, and nothing else about it changes. The flag is
  * `true` or absent, never `false`, which the engine's reader refuses (tests/format-pass.mjs fp3b). */
-function flagCard(dir, id, on) {
+async function flagCard(dir, id, on) {
+  const home = path.resolve(dir);
+  if (on) {
+    const found = projectAt(home);
+    if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
+    const draft = readOrRefuse(path.join(home, found.draftName));
+    const card = (draft.cards || []).find(c => c.id === id);
+    if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
+    const published = (await historiesOf(home)).have;
+    if (!published.has(String(id))) {
+      throw refuse("card {ID} has never been published, so it can only be deleted, not retired", { ID: JSON.stringify(id) }); /* plant:ret-unpub-refuse */
+    }
+  }
   return withDraft(dir, (draft) => {
     const card = (draft.cards || []).find(c => c.id === id);
     if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
@@ -3495,10 +3517,20 @@ function replacePlaces(dir, opts, keys) {
   });
 }
 
-function retireCards(dir, ids) {
-  return changeMany(dir, (draft) => {
-    const list = knownCards(draft, ids);
-    const n = retireMany(draft, list);
+async function retireCards(dir, ids) {
+  const home = path.resolve(dir);
+  const found = projectAt(home);
+  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
+  const draft = readOrRefuse(path.join(home, found.draftName));
+  const list = knownCards(draft, ids);
+  const published = (await historiesOf(home)).have;
+  const unpub = list.find(id => !published.has(String(id)));
+  if (unpub !== undefined) {
+    throw refuse("card {ID} has never been published, so it can only be deleted, not retired", { ID: JSON.stringify(unpub) }); /* plant:ret-bulk-unpub */
+  }
+  return changeMany(dir, (d) => {
+    const l = knownCards(d, ids);
+    const n = retireMany(d, l);
     if (!n) return { refused: "no changes" };
     return { did: { kind: "retire", cards: n } };
   });
@@ -3516,11 +3548,21 @@ function moveCards(dir, ids, shelf) {
   });
 }
 
-function deleteCards(dir, ids) {
-  return changeMany(dir, (draft) => {
-    const list = knownCards(draft, ids);
-    const n = deleteMany(draft, list);
-    dropLinksTo(draft, new Set(list));    /* Undo here is the snapshot of the bytes, which holds every link as it was */
+async function deleteCards(dir, ids) {
+  const home = path.resolve(dir);
+  const found = projectAt(home);
+  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
+  const draft = readOrRefuse(path.join(home, found.draftName));
+  const list = knownCards(draft, ids);
+  const published = (await historiesOf(home)).have;
+  const pub = list.find(id => published.has(String(id)));
+  if (pub !== undefined) {
+    throw refuse("card {ID} has already been published, so it can only be retired, not deleted", { ID: JSON.stringify(pub) }); /* plant:del-bulk-pub */
+  }
+  return changeMany(dir, (d) => {
+    const l = knownCards(d, ids);
+    const n = deleteMany(d, l);
+    dropLinksTo(d, new Set(l));    /* Undo here is the snapshot of the bytes, which holds every link as it was */
     return { did: { kind: "delete", cards: n } };
   });
 }
@@ -3626,12 +3668,15 @@ async function sheetOver(dir, file) {
 async function sheetPlan(dir, file) {
   const { draft, F, inc, r, fingerprint } = await sheetOver(dir, file);
   const d = sheetDiff(draft, r.patched, F);
+  const known = new Set((draft.cards || []).map(c => c.id));
+  const ambiguous = r.changed.length + r.unchanged.length > 0
+    && inc.ownIds.some(id => id && !known.has(id.replace(/_/g, "-")));
   return { file: path.basename(String(file)), fingerprint, rows: inc.catalog.cards.length,
     counts: { changed: r.changed.length, added: r.added.length, unchanged: r.unchanged.length,
       missing: r.missing.length },
     same: d.same && !r.added.length, diff: { same: d.same, rows: d.rows }, added: r.added,
     notRead: inc.report.columns.some(c => c.field === "requests" || c.field === "role"),
-    missing: r.missing.slice(0, SHEET_SHOWN), notes: r.notes, skippedLangs: r.skippedLangs };
+     missing: r.missing.slice(0, SHEET_SHOWN), notes: r.notes, skippedLangs: r.skippedLangs, ambiguous };
 }
 
 /** The same, put into the draft as one change, and only if the sheet and the catalog are those the fingerprint was made of. */

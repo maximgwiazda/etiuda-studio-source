@@ -209,6 +209,9 @@ async function runStudioAndUiChecks(N, ck = check) {
 
   const retired = (await S.addCard(dir, shelf, "Old notice", "Pay 10 GBP.")).card.id;
   await S.saveCard(dir, retired, { body: { en: "Pay 10 GBP.", pl: "Zapłać 99 PLN." } });
+  const edDir = path.join(dir, "archive", "2026-10-01-a");
+  fs.mkdirSync(edDir, { recursive: true });
+  fs.writeFileSync(path.join(edDir, "catalog.ec"), JSON.stringify({ rev: 1, cards: [{ id: retired }] }), "utf8");
   await S.retireCard(dir, retired);
 
   const open = await S.openProject(dir);

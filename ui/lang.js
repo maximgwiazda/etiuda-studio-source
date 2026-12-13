@@ -1894,6 +1894,10 @@
     /* Something is not there. Znacznik is the engine's own word for a tag in its Polish. */
     "no card {ID} in {FILE}": "w pliku {FILE} nie ma karty {ID}",
     "no card {ID} in this catalog": "w tym katalogu nie ma karty {ID}",
+    "card {ID} has already been published, so it can only be retired, not deleted":
+      "karta {ID} została już opublikowana, więc można ją tylko wycofać, a nie usunąć",
+    "card {ID} has never been published, so it can only be deleted, not retired":
+      "karta {ID} nie została opublikowana, więc można ją tylko usunąć, a nie wycofać",
     "no category {ID} in this catalog": "w tym katalogu nie ma kategorii {ID}",
     "no intent {ID} in this catalog": "w tym katalogu nie ma intencji {ID}",
     "no tag {ID} in this catalog": "w tym katalogu nie ma intencji ani kategorii {ID}",
@@ -2534,10 +2538,9 @@
       "Do arkusza",
     "The sheet carries an id column; while it stays, the same cards come back, even retitled.":
       "Arkusz ma kolumnę id; dopóki w nim zostaje, wracają te same karty, nawet z nowym tytułem.",
-    "From a spreadsheet":
-      "Z arkusza",
-    "Choose a spreadsheet":
-      "Wybierz arkusz",
+    "How should this spreadsheet be imported?": "Jak zaimportować ten arkusz?",
+    "Update matching cards and add the rest": "Zaktualizuj pasujące karty i dodaj pozostałe",
+    "Add every row as a new card": "Dodaj każdy wiersz jako nową kartę",
     "{FILE} · {ROWS} · matched by the id column":
       "{FILE} · {ROWS} · dopasowanie po kolumnie id",
     "Changed {N}":
