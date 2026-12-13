@@ -15430,10 +15430,9 @@
           continue;
         }
       }
-      /* Each row's fingerprint as read for this Apply, so a row another writer moves before the decision lands waits (src/review.mjs). */
-      const decisions = {}, seen = {};
-      todo.forEach((x) => { decisions[x.row] = x.verdict === "yes" ? "accept" : "reject"; const c = byKey.get(x.row); if (c && typeof c.fingerprint === "string") seen[x.row] = c.fingerprint; });
-      const r = await call(() => API.proposalDecide(dir, file, decisions, stkFrom(file, cur), null, seen)); /* plant:wy-apply */
+      const decisions = {};
+      todo.forEach((x) => { decisions[x.row] = x.verdict === "yes" ? "accept" : "reject"; });
+      const r = await call(() => API.proposalDecide(dir, file, decisions, stkFrom(file, cur), null)); /* plant:wy-apply */
       if (!r || r.error || !r.ok) { rows.forEach((x) => refuse(x, r)); continue; } /* plant:stk-keep */
       const took = new Set([].concat(r.accepted || [], r.rejected || []));
       todo.forEach((x) => {

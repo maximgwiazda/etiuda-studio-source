@@ -35,7 +35,7 @@ const SELF = fileURLToPath(import.meta.url);
 let tree = null;
 const ONLY = process.env.STATS_LIVE_ONLY || "";
 const PASS = "harbour-gate-pass";
-const IDS = ["891sa", "891sb", "891sd", "891se", "891sf", "891sg", "891sh", "891si", "891sj", "891sk", "891sl", "u4a", "u4b"];
+const IDS = ["891sa", "891sb", "891sd", "891se", "891sf", "891sg", "891sh", "891si", "891sj", "891sk", "u4a", "u4b"];
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plants of u4a and u4b, which quote their marks, and says so; the release
    profile runs with plants on, so they still run there. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -354,23 +354,9 @@ async function checkOtherFormat() {
   return true;
 }
 
-/* A member on the roster whose desk has made no folder yet (newly joined) waits among the quiet, beside a desk that answered. */
-async function checkNewMember() {
-  const g = await led("891sl");
-  const wrote = await writeTeam(g.share, withDesk(withDesk(g.team, block(A), "Live lamp"), block(B), "New lamp"), opts(g));
-  sealTo(g.share, wrote.team, A, answer("Live lamp"));
-  const got = await Studio.statsFor(g.dir, opts(g));
-  const quiet = (got.quiet || []).map((q) => q.desk);
-  const ok = (got.rows || []).length === 1 && got.live.n === 1 && quiet.length === 1 && quiet[0] === "New lamp"
-    && !fs.existsSync(path.join(g.share, "desks", B));
-  if (!ok) return no("891sl", JSON.stringify({ rows: (got.rows || []).length, live: got.live, quiet, refusal: got.refusal }));
-  return true;
-}
-
 const CHECKS = {
   "891sa": checkBox, "891sb": checkSpan, "891sd": checkOpen, "891se": checkTeamKey,
   "891sf": checkOff, "891sg": checkMoved, "891sh": checkWatch, "891si": checkAsk, "891sj": checkTotals, "891sk": checkSigned,
-  "891sl": checkNewMember,
   "u4a": checkNewerDesk, "u4b": checkOtherFormat,
 };
 
@@ -385,7 +371,6 @@ const PLANTS = [
   ["891sh", "src/catalog-use.mjs", '["in-use.ec", "catalog-answer.ec", "join.json", "stats.estat"]', '["in-use.ec", "catalog-answer.ec", "join.json"]'],
   ["891si", "ui/app.js", 'data-act="stats-span"', 'data-act="ask-desks"'],
   ["891sj", "src/stats.mjs", "uses += (c && c.n) | 0", "uses += 0"],
-  ["891sl", "src/stats.mjs", "if (!there.has(id)) quiet.push({ desk: id, since: \"-\" });", "if (false) quiet.push({ desk: id, since: \"-\" });"],
   ["891sk", "src/studio.mjs", "return R.statsAnswerGenuine(answer, deskId, keyOf.get(String(deskId)) || \"\") ? text : null;", "return text;"],
 ];
 /* Updates 4's guards, each found by its mark: the judge kept strict, the envelope handed over as it came, the format let through. */

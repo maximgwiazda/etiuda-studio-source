@@ -2233,7 +2233,7 @@ async function openProposal(dir, file, o) {
       const cardLang = (c.to && c.to.body && Object.keys(c.to.body)[0]) || (c.to && c.to.title && Object.keys(c.to.title)[0]) || lang || "en";
       return { key: c.key, op: c.op, scope: c.scope, kind: c.kind || null, id: c.id,
                path: c.path, title: rowTitle(head, r.proposal, c, lang),
-               was, becomes, decided: known.has(c.key), conflict: !!c.conflict, fingerprint: c.fingerprint,
+               was, becomes, decided: known.has(c.key), conflict: !!c.conflict,
                also: alsoOf(c, lang, head, r.proposal, named),
                cardLang, origLang: cardLang, to: copyOf(c.to),
                /* THE LANGUAGE THE SIDE IS IN, so the press that puts a passage back can name
@@ -2412,11 +2412,9 @@ async function revertProposalMarks(dir, file, reverts) {
   return { ok: true, reverted, wrote: [at, lintAt], hash: catalog.hash };
 }
 
-/** The ticks, as the rules `node tools/review.mjs` would have been given. `o.teamKeys` opens a desk's sealed file; `o.seen`, each
- *  ticked row's fingerprint as the screen showed it, leaves waiting a row that has moved since. */
+/** The ticks, as the rules `node tools/review.mjs` would have been given. `o.teamKeys` opens a desk's sealed file. */
 async function decideProposal(dir, file, decisions, from, note, o) {
   const teamKeys = (o && o.teamKeys) || null;
-  const seen = o && o.seen && typeof o.seen === "object" && !Array.isArray(o.seen) ? o.seen : null;
   const home = path.resolve(dir);
   const d = decisions || {};
   /* Sorted by key, which changes no outcome - the patterns are exact and share no key, so the
@@ -2435,7 +2433,7 @@ async function decideProposal(dir, file, decisions, from, note, o) {
   let head = null;
   const r = await redoOnStale(() => reviewProposal({ project: home, file: path.resolve(file), rules, head: (head = readProject(home)),
     from: typeof from === "string" ? from : null, deskName, teamKeys, inbox: path.join(home, INBOX),
-    note: typeof note === "string" ? note : null, seen, write: true }));
+    note: typeof note === "string" ? note : null, write: true }));
   if (!r.ok) return { ok: false, refusal: r.refusal, said: r.said || null };
   /* What was accepted into the draft is a change on the Changes list like any edit, so a rollback's Undo counts it and asks
      before dropping it. The draft before is the one the review read and applied over. */

@@ -102,17 +102,13 @@ function deskAllowedForFlags(deskId, gone, teamRoster) {
   return !dropped;
 }
 
-/** Read the project's flag settlement store (`flags.json`). Holds only `{ f, o, left }`, never notes or times.
- *  A store not there reads as empty; a read the disk refuses throws, so no Keep or publish writes over the answers it holds. */
+/** Read the project's flag settlement store (`flags.json`). Holds only `{ f, o, left }`, never notes or times. */
 function readFlagStore(dir) {
   const at = path.join(path.resolve(String(dir || "")), FLAGS_FILE);
   const empty = { kind: FLAGS_KIND, schema: 1, answered: [] };
   if (!fs.existsSync(at)) return empty;
-  let text;
-  try { text = fs.readFileSync(at, "utf8"); }
-  catch (e) { if (e && e.code === "ENOENT") return empty; throw e; } /* plant:flag-store-read */
   try {
-    const raw = JSON.parse(text.replace(/^\uFEFF/, ""));
+    const raw = readJson(at);
     if (!raw || typeof raw !== "object" || Array.isArray(raw) || !Array.isArray(raw.answered)) return empty;
     const answered = raw.answered
       .filter((e) => e && typeof e === "object" && !Array.isArray(e)
@@ -372,9 +368,7 @@ function flagsAnswered(project, opts) {
 /** Update `flags.json` after a published edition lands: decrement carried counts and record newly-changed flags. */
 function commitPublishedFlags(dir, newlyChanged) {
   const home = path.resolve(String(dir || ""));
-  /* The edition has landed: a store the disk will not read now is left as it is, missing one edition's count, never overwritten. */
-  let store;
-  try { store = readFlagStore(home); } catch { return; } /* plant:flag-commit-read */
+  const store = readFlagStore(home);
   const changed = Array.isArray(newlyChanged) ? newlyChanged : [];
   if (!store.answered.length && !changed.length) return;
   const byF = new Map();

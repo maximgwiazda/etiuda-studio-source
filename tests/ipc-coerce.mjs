@@ -80,7 +80,6 @@ const SENT = [
   ["studio:import-land", "override", "the same column map, when the import lands"],
   ["studio:save-card", "patch", "the card's edited fields; saveCard reads only the fields it knows, each by its type"],
   ["studio:proposal-decide", "decisions", "the verdicts by pattern; decideProposal keeps only the values accept and reject"],
-  ["studio:proposal-decide", "seen", "each row's fingerprint as shown; src/review.mjs takes it only as a plain object and reads each key it owns with ===, so any other value leaves a row waiting"],
   ["studio:proposal-revert", "reverts", "the marks to put back, once seen to be an array; revertProposalMarks keeps only entries whose marks are an array"],
   ["studio:tag-add", "text", "the tag's name by language; textFor makes each a string and refuses a missing primary"],
   ["studio:tag-rename", "text", "the renamed tag's name by language, read by textFor as for a new tag"],

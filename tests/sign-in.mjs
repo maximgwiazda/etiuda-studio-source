@@ -303,7 +303,7 @@ const RAW_REFRESH = "rt-harbour-lamp-0123456789abcdef-raw-refresh";
 /* THE STUDIO'S OWN SEAT CERTIFICATE, as the service now answers it beside a lead's sign-in and renewal (review xi;;
    the chief of staff's yes to certificates.studio): the stand-in service hands one for this Studio's key, of the certificate's shape, so these
    legs read the contract as it stands. Its signature is the real service's to make (tests/licence-studio.mjs lsx1, on the real Worker). */
-const STUDIO_CERT = { kind: "etiuda-seat-certificate", format: 1, licence: "c".repeat(32), desk: open.public, person: "d".repeat(64), code: "7K3M9QX2RT8VW4ZA",
+const STUDIO_CERT = { kind: "etiuda-seat-certificate", format: 1, licence: "c".repeat(32), desk: open.public, person: "d".repeat(64), mark: "4d".repeat(32),
   issued: NOW - 60000, until: NOW + 30 * 86400000, via: { kind: "etiuda-delegation" }, sig: { alg: "Ed25519", keyId: "licence-service", value: "e".repeat(128) } };
 let studioTaken = null, renewTaken = null;
 const vaultOn = { available: () => true, seal: (t) => Buffer.from("SEALED:" + Buffer.from(String(t)).reverse().toString("hex")), open: (b) => Buffer.from(String(Buffer.from(b)).slice(7), "hex").reverse().toString() };

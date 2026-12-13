@@ -72,13 +72,8 @@ const PLANTS = [
     line: "        if (false) { /* plant:fl13-draft-answered */" },
   { mark: "not-other-notes", leg: "fl14", rel: "src/studio.mjs",
     line: "const NOT_OTHER = new Set([\"cards\", \"facts\", \"hash\", \"sig\", \"rev\", \"date\", \"evaluation\", \"notes\", \"answered\"]); /* plant:not-other-notes */" },
-  /* a settlement store that does not read taken as empty, so the next Keep writes over it */
-  { mark: "flag-store-read", leg: "fl15", rel: "src/flags.mjs",
-    line: "  catch { return empty; } /* plant:flag-store-read */" },
-  { mark: "flag-commit-read", leg: "fl15", rel: "src/flags.mjs",
-    line: "  store = readFlagStore(home); /* plant:flag-commit-read */" },
 ];
-const EXPECTED = 15 + PLANTS.length + 1;
+const EXPECTED = 14 + PLANTS.length + 1;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -764,51 +759,6 @@ async function main(argv) {
     const bad = Object.keys(checks).filter((k) => !checks[k]);
     if (bad.length) process.stderr.write("       fl14 failed: " + bad.join(", ") + " (Changes after the edit: "
       + JSON.stringify(after.list.map((e) => ({ cards: e.cards.length, other: e.other ? e.other.keys : null }))) + ")\n");
-    return bad.length === 0;
-  });
-
-  await leg("fl15 a failed read of the settlement store refuses the next Keep and leaves the store as it was", async () => {
-    if (!Flags) return false;
-    const p = await makeCatalog("fl15");
-    const draft = readJson(path.join(p.dir, DRAFT_FILE));
-    const seenOf = (id) => Flags.flagSeenOfCard(draft.cards.find((c) => c.id === id), "en");
-    const ala = newDesk("Ala");
-    const rA = "aaaa1111222233334444555566667777", rB = "bbbb1111222233334444555566667777";
-    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [
-      { card: p.c1, lang: "en", seen: seenOf(p.c1), r: rA }, { card: p.c2, lang: "en", seen: seenOf(p.c2), r: rB }] }));
-    const keptA = Flags.flagKeep(p.dir, p.c1);
-    const storeAt = path.join(p.dir, Flags.FLAGS_FILE);
-    const before = fs.readFileSync(storeAt, "utf8");
-    /* One read of the store fails as a share or a scanner can make it fail; every other read is the disk's own. */
-    const realRead = fs.readFileSync;
-    let failedOnce = false, threw = null, keptB = null;
-    fs.readFileSync = function (at, ...rest) {
-      if (!failedOnce && path.resolve(String(at)) === path.resolve(storeAt)) {
-        failedOnce = true;
-        throw Object.assign(new Error("EBUSY: resource busy or locked, open '" + at + "'"), { code: "EBUSY" });
-      }
-      return realRead.call(this, at, ...rest);
-    };
-    try { keptB = Flags.flagKeep(p.dir, p.c2); } catch (e) { threw = e; } finally { fs.readFileSync = realRead; }
-    const after = fs.readFileSync(storeAt, "utf8");
-    /* The same after an edition has landed: the commit leaves the store as it was and does not throw. */
-    let failedTwice = false, commitThrew = null;
-    fs.readFileSync = function (at, ...rest) {
-      if (!failedTwice && path.resolve(String(at)) === path.resolve(storeAt)) {
-        failedTwice = true;
-        throw Object.assign(new Error("EBUSY: resource busy or locked, open '" + at + "'"), { code: "EBUSY" });
-      }
-      return realRead.call(this, at, ...rest);
-    };
-    try { Flags.commitPublishedFlags(p.dir, [Flags.flagDigest(rB)]); } catch (e) { commitThrew = e; } finally { fs.readFileSync = realRead; }
-    const afterCommit = fs.readFileSync(storeAt, "utf8");
-    const bad = [];
-    if (!(keptA && keptA.settled === 1)) bad.push("A was not kept first");
-    if (!failedOnce) bad.push("the store was never read");
-    if (after !== before) bad.push("the store changed");
-    if (!threw && !(keptB && keptB.ok === false)) bad.push("the Keep was not refused");
-    if (!failedTwice || commitThrew || afterCommit !== before) bad.push("the commit after an edition " + (commitThrew ? "threw" : "changed the store"));
-    if (bad.length) process.stderr.write("       fl15 failed: " + bad.join(", ") + " (store after: " + after.replace(/\s+/g, " ") + ")\n");
     return bad.length === 0;
   });
 

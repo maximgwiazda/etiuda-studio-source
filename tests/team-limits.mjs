@@ -137,7 +137,7 @@ async function doorSeat() {
     root.privateKey, "etiuda-root-test");
   doorKit = {
     seat: (desk, deskKey) => {
-      const cert = { kind: "etiuda-seat-certificate", format: 1, licence: DOOR_REF, desk: deskKey, person: DOOR_PERSON, code: DOOR_CODE,
+      const cert = { kind: "etiuda-seat-certificate", format: 1, licence: DOOR_REF, desk: deskKey, person: DOOR_PERSON, mark: "4d".repeat(32),
         issued: now - 60000, until: now - 60000 + 30 * day, via, sig: { alg: "Ed25519", keyId: serviceId } };
       cert.sig.value = crypto.sign(null, Buffer.from(Q.seatCertBytes(cert)), service.privateKey).toString("hex");
       return { format: 2, desk, certificate: cert };

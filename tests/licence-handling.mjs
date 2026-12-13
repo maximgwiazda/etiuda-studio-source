@@ -1603,7 +1603,7 @@ async function main(argv) {
     fs.writeFileSync(keyAt, JSON.stringify(keyDoc, null, 1) + "\n");
     const HOUR7 = 3600000;
     const certFor = (desk, issued, until) => {
-      const c = { kind: "etiuda-seat-certificate", format: 1, licence: "a".repeat(32), desk, person: "b".repeat(64), code: "0123456789ABCDEF",
+      const c = { kind: "etiuda-seat-certificate", format: 1, licence: "a".repeat(32), desk, person: "b".repeat(64), mark: "4d".repeat(32),
         issued, until, via: delegate({}), sig: { alg: "Ed25519", keyId: SVC.id } };
       c.sig.value = crypto.sign(null, Seat.certBytes(c), svc.privateKey).toString("hex");
       return c;

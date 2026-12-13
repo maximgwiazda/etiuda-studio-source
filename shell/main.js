@@ -2680,13 +2680,13 @@ answer("studio:proposal-open", async (e, dir, file, lang) => guard(async () => {
     { lang: String(lang || ""), teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow() });
 }));
 
-answer("studio:proposal-decide", async (e, dir, file, decisions, from, note, seen) =>
+answer("studio:proposal-decide", async (e, dir, file, decisions, from, note) =>
   guard(async () => {
     await signInWaits(PROPOSALS_WAIT);
     await notPaused();
     const home = projectDir(dir);
     return thread.call("decideProposal", home, proposalFile(home, file, true), decisions || {},
-      String(from || ""), note == null ? null : String(note), { teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow(), seen });
+      String(from || ""), note == null ? null : String(note), { teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow() });
   }));
 
 answer("studio:flag-keep", async (e, dir, id) => guard(async () => {

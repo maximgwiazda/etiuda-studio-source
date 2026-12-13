@@ -286,12 +286,6 @@ function readLive(folder, o) {
     const sync = String((rows[rows.length - 1].data || {}).sync || "");
     if (sync && sync > liveTime) liveTime = sync;
   }
-  /* A roster member whose desk has made no folder yet (newly joined) waits among the quiet, as one whose folder holds nothing does. */
-  const there = new Set(ids);
-  for (const id of Array.from(roster).filter((x) => DESK_ID.test(x)).sort()) {
-    if (!there.has(id)) quiet.push({ desk: id, since: "-" });
-  }
-  quiet.sort((a, b) => (a.desk < b.desk ? -1 : a.desk > b.desk ? 1 : 0));
   /* The desks since removed, after the roster's and apart from it: only the bytes named, a row marked `removed`, never live
      and never quiet. */
   const removed = opts.removed && typeof opts.removed === "object" ? opts.removed : {};
