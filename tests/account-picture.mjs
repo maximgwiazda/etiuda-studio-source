@@ -474,7 +474,7 @@ async function pressSignIn(sh, provider, setNonce, reply) {
   return { said, pages: b.pages };
 }
 /* The administrator's sign-in (decision 49): the one path a stand-in service can seat without a licence the root signed. */
-const ADMIN = { service: { ok: false, reason: "no-role", admin: true }, admin: { ok: true, admin: true, org: "Harbour Lamps", seats: { lead: { held: 1, of: 5 }, desk: { held: 2, of: 20 } } } };
+const ADMIN = { service: { ok: false, reason: "no-role", admin: true }, admin: { ok: true, admin: true, org: "Harbour Lamps", seats: { held: 3, of: 25 } } };
 const readJson = (at) => { try { return JSON.parse(fs.readFileSync(at, "utf8")); } catch { return null; } };
 let SHELL = null;
 {

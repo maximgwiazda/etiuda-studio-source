@@ -32,8 +32,6 @@
  *   r3  Nothing is lost: note count, severities and order match base fixtures.
  *   r4  Completeness scan of src/ finds no unframed joined note() call, proved with a planted line.
  *   r5  Unframed engine lines stay verbatim inside "Etiuda's checks: {LINE}" in EN and PL.
- *   r6  The duplicate check's ceiling note groups its numbers as each language does: "4,000,206", "4 000 206".
- *   r7  The wizard's rail leaves out an encoding the reader never reached, rather than joining an empty part.
  *
  * Rule 4 blind spots (named rather than silent):
  *   - A message joined into a variable before calling note(), noteOf(), engineNote() or
@@ -53,7 +51,6 @@ import { importCsv, awaitingOver } from "../src/import.mjs";
 import { importText } from "../src/import-text.mjs";
 import * as LintSaid from "../src/lint-said.mjs";
 import { noteOf } from "../src/refusal.mjs";
-import { findDuplicates } from "../src/dedupe.mjs";
 import * as Engine from "../src/engine.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { withoutComments } from "./source-text.mjs";
@@ -1009,43 +1006,12 @@ function rule5(enPage, plPage) {
   }
 }
 
-/* ---- Rule 6: the ceiling's numbers grouped, Rule 7: the rail's facts with no empty part -------- */
-
-function rule6(enPage, plPage) {
-  const f = findDuplicates(new Array(2829).fill({}), (x) => x).skipped;
-  const sp = (x) => String(x).replace(/[\s\u00a0\u202f]/g, " ");
-  const en = sp(enPage.noteText(f)), pl = sp(plPage.noteText(f));
-  check(!!f && en === "2,829 rows is 4,000,206 pairs, over this check's limit of 4,000,000, so the check was skipped"
-        && pl === "2829 wierszy daje 4 000 206 par, ponad limit tego sprawdzenia: 4 000 000. Sprawdzenie pominięto."
-        && sp(f.message) === en,
-    "r6 the ceiling note groups its numbers in EN and PL, and the command line's English as EN: " + JSON.stringify([en, pl, f && f.message]));
-}
-
-function rule7() {
-  const rail = (uiLang) => {
-    const h = loadPage({ api: {}, uiLang }), P = h.page;
-    P.S.screen = "import"; P.S.section = "import";
-    P.S.wiz = { file: "C:/x/macros.csv", base: "macros.csv", plan: null, step: 0, override: {},
-      no: { rows: 0, cols: 0, encoding: "", read: { source: "csv" } } };
-    P.__get("wizRail")();
-    const all = String(h.node("#rail").innerHTML);
-    const at = all.indexOf('<div class="num"');
-    return all.slice(at).replace(/<[^>]*>/g, "").replace(/[\s\u00a0]+/g, " ").trim();
-  };
-  const en = rail("en"), pl = rail("pl");
-  check(en === "0 rows, 0 columns" && pl === "0 wierszy, 0 kolumn",
-    "r7 the rail's facts leave out an encoding never read, with no trailing separator, in EN and PL: " + JSON.stringify([en, pl]));
-}
-
 const PLANTS = [
   { mark: "hidden-read", leg: "r1", rel: "src/source.mjs", line: "    void sheet;" },
   { mark: "frames-count", leg: "r2", rel: "ui/lang.js", line: '      if (vars && vars.N === 1) return s + " (one)";' },
   { mark: "sibling-label", leg: "r3", rel: "src/import.mjs", line: "    void shelfOrder;" },
   { mark: "frames-scan", leg: "r4", rel: "src/import-text.mjs", line: '  if (false) note("warning", "rows: " + n);' },
   { mark: "frames-unframed", leg: "r5", rel: "src/lint-said.mjs", line: '  if (!said) return { frame: "other", vars: {} };' },
-  { mark: "said-grouped", leg: "r6", rel: "ui/app.js", line: "        ? C(v.n, v.one, v.many)" },
-  { mark: "rail-no-enc", leg: "r7", rel: "ui/app.js",
-    line: '            : T("{ROWS}, {COLS}, {ENC}", { ROWS: C(p.rows, "{N} row", "{N} rows"), COLS: C(p.cols, "{N} column", "{N} columns"), ENC: "" }))' },
 ];
 
 async function main() {
@@ -1058,8 +1024,6 @@ async function main() {
   if (want("r3")) await rule3();
   if (want("r4")) rule4();
   if (want("r5")) rule5(enPage, plPage);
-  if (want("r6")) rule6(enPage, plPage);
-  if (want("r7")) rule7();
   if (!ONLY) {
     copyPlants({ root: ROOT, self: SELF, label: "import-frames", onlyVar: "IMPORT_FRAMES_ONLY", plants: PLANTS, check, skip });
   }

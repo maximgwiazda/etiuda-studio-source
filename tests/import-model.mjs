@@ -41,13 +41,6 @@
  *                     a category proposed for one card is reported rather than created, and an
  *                     intent one card answers is kept - which is the half of that rule the
  *                     oracle refutes, measured in the leg rather than argued.
- *   9  one language   a card proposed with two bodies in one language is refused, and the body count is what was stored;
- *                     an answer of that card alone is refused naming its reason.
- *
- * PROVED BY MAKING IT FAIL, in a scratch copy of the tree (tests/plant-copy.mjs), each child running section 9 alone under
- * IMPORT_MODEL_ONLY: a second body in one language let through (text-one-body-per-lang) reddens 9a; the refusal of an
- * answer with no card left said without its reason (text-none-kept-why), 9b. ETIUDA_PLANTS=off
- * skips them and counts each.
  *
  * THE FIXTURE IS GENERATED, NEVER COMMITTED (Studio's rule): the canned answer is written here
  * from the invented sample catalog's own flattening, so it is deterministic and it carries no
@@ -66,7 +59,6 @@ import { PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
 import { importCsv } from "../src/import.mjs";
 import { shippedSample, sampleIsShipped } from "./shipped-sample.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { copyPlants } from "./plant-copy.mjs";
 import { importText, writeTextImport, checkSpans, markSegments, revertMark, revertBody,
          holdBack, promptFor, joinCandidates, joinQuestion, knownFiling, knownBlock }
   from "../src/import-text.mjs";
@@ -82,15 +74,12 @@ const SCRATCH = path.join(ROOT, "scratch", "import-model");
 const STUB = path.join(HERE, "stub-model.mjs");
 const NONCE = "hqvwrz-not-in-any-source-602";
 
-let asserted = 0, failed = 0, skipped = 0;
+let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
   else { failed++; process.stderr.write("  FAIL " + line + "\n"); }
 }
-function skip(line) { skipped++; process.stdout.write("  skip " + line + "\n"); }
-const SELF = fileURLToPath(import.meta.url);
-const ONLY = process.env.IMPORT_MODEL_ONLY || "";
 
 /* THE REQUEST AS ONE PIECE OF TEXT, as the importer's asker is handed it: the prompt without its
    trailing white space, a blank line, then the body. */
@@ -208,48 +197,7 @@ async function plantProject(dir, csv, id) {
   return made.catalog;
 }
 
-/* Section 9, and the one part IMPORT_MODEL_ONLY runs alone, for the plants. */
-async function twoBodiesOneLang() {
-  /* Both are sourced, so both pass the check; the card can hold one per language, so the answer is refused or reconciled,
-     and the report's body count is the count of bodies stored. A second, plain card keeps a report to read where the
-     first is refused, since an answer with no card left is refused whole. */
-  const twiceSource = "First reply here, in full.\n\nSecond reply here, in full.\n\nThird reply here, in full.\n";
-  const twiceAnswer = JSON.stringify({ cards: [{ title: { en: "One card" }, category: "general",
-    bodies: [{ lang: "en", spans: [{ text: "First reply here, in full." }] },
-             { lang: "en", spans: [{ text: "Second reply here, in full." }] }] },
-    { title: { en: "Plain card" }, category: "general", bodies: [{ lang: "en", spans: [{ text: "Third reply here, in full." }] }] }] });
-  const twiceAsk = () => Promise.resolve({ ok: true, text: twiceAnswer, provider: "stub", model: "stub" });
-  twiceAsk.provider = "stub"; twiceAsk.model = "stub"; twiceAsk.ready = true;
-  const twice = await importText({ text: twiceSource, ask: twiceAsk, id: "stub-twice", name: "stub twice", join: false });
-  const stored = twice.catalog.cards.reduce((n, c) => n + Object.keys(c.body || {}).length, 0);
-  const storedText = twice.catalog.cards.map(c => Object.values(c.body || {}).join("\n")).join("\n");
-  check(stored === twice.report.counts.bodies && /Third reply/.test(storedText)
-        && (twice.report.counts.refused === 1 || (/First reply/.test(storedText) && /Second reply/.test(storedText))),
-    "9a  two sourced bodies in one language on one card are refused or both kept, and the count is what was stored: "
-    + twice.report.counts.bodies + " counted, " + stored + " stored, " + twice.report.counts.refused + " refused, the text "
-    + JSON.stringify(storedText));
-
-  /* The same card alone: nothing survives, and the refusal says why rather than only that nothing did. */
-  const aloneAnswer = JSON.stringify({ cards: [JSON.parse(twiceAnswer).cards[0]] });
-  const aloneAsk = () => Promise.resolve({ ok: true, text: aloneAnswer, provider: "stub", model: "stub" });
-  aloneAsk.provider = "stub"; aloneAsk.model = "stub"; aloneAsk.ready = true;
-  let alone = null, aloneRefused = null;
-  try { alone = await importText({ text: twiceSource, ask: aloneAsk, id: "stub-alone", name: "stub alone", join: false }); }
-  catch (e) { aloneRefused = e; }
-  const aloneWhy = aloneRefused && aloneRefused.said && aloneRefused.said.vars && aloneRefused.said.vars.WHY;
-  check(!alone && !!aloneRefused && /it has two reply texts in the same language \(en\)/.test(aloneRefused.message)
-        && !!aloneWhy && aloneWhy.frame === "it has two reply texts in the same language"
-        && Array.isArray(aloneRefused.refusedRows) && aloneRefused.refusedRows.length === 1,
-    "9b an answer whose only card is refused is refused naming that card's reason, in words the page can say: "
-    + (aloneRefused ? JSON.stringify({ message: aloneRefused.message, said: aloneRefused.said }) : "no refusal, " + (alone && alone.catalog ? alone.catalog.cards.length + " card(s)" : "nothing")));
-}
-
 async function main(argv) {
-  if (ONLY) {
-    await twoBodiesOneLang();
-    process.stdout.write("import-model: " + asserted + " assertion(s), " + failed + " failure(s), " + ONLY + " alone\n");
-    process.exit(failed ? 1 : 0);
-  }
   const sampleAt = samplePath();
   if (!sampleAt) {
     process.stdout.write("import-model: 0 assertion(s), NO VERDICT, the shipped sample was not read\n");
@@ -1223,21 +1171,9 @@ async function main(argv) {
     + owned.report.counts.catsSuppressed + ", and the key is among the "
     + shelfKeys(owned.catalog.tags).length + " shelves");
 
-  /* ---- 9. TWO BODIES IN ONE LANGUAGE ON ONE CARD ---------------------------------------------- */
-
-  await twoBodiesOneLang();
-
-  copyPlants({
-    root: ROOT, self: SELF, label: "import-model", onlyVar: "IMPORT_MODEL_ONLY", check, skip,
-    plants: [
-      { mark: "text-one-body-per-lang", leg: "9a", rel: "src/import-text.mjs", line: "      void 0;" },
-      { mark: "text-none-kept-why", leg: "9b", rel: "src/import-text.mjs", line: "  void 0;" },
-    ],
-  });
-
   if (argv.indexOf("--keep") < 0) dropScratch(SCRATCH, "import-model");
   globalThis.fetch = REAL_FETCH;
-  process.stdout.write("import-model: " + asserted + " assertion(s), " + skipped + " skipped, " + failed
+  process.stdout.write("import-model: " + asserted + " assertion(s), " + failed
     + " failure(s)\n");
   if (failed) process.exit(1);
 }

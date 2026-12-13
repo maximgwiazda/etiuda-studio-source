@@ -12,7 +12,7 @@
  * an owner's unnaming hands a lead's team (core.mjs unnamed), so nobody else's seat moves, or where the seats follow Entra kept on their team admitted by nobody; their admissions, their name as a lead and
  * the owner's mark on another's name; their Studio keys' doors, proofs, ended member keys and bindings; their desks' places, their seats, their
  * staying choices (seat_stays: who stays when seats in force fall below the seated, the review's D5 of 2026-11-22), their
- * removal stamps and their held desks; the administrative acts that touched them (admin_acts), and their name on those they took; a team of theirs that still has members kept by its relay team and name alone (teams_left), and their name on a move order (move_orders, move_desks), what an order nobody took kept of them (move_kept) and such an order's end (move_ended); their Studio keys on an Entra licence (entra_keys) and their desks and their bound Studio keys named as freed (freed_desks, public keys alone); their ownership of a licence, the licence staying live and counted with no owner until the
+ * removal stamps and their held desks; the administrative acts that touched them (admin_acts), and their name on those they took; a team of theirs that still has members kept by its relay team and name alone (teams_left), and their name on a move order (move_orders, move_desks), what an order nobody took kept of them (move_kept) and such an order's end (move_ended); their seat's departures for a licence of their own (departures); their Studio keys on an Entra licence (entra_keys) and their desks and their bound Studio keys named as freed (freed_desks, public keys alone); their ownership of a licence, the licence staying live and counted with no owner until the
  * vendor names one; a payment binding of theirs that never paid, and the name typed on one that pays; their name on a held payment's
  * notice; their asks and every invitation to
  * their address (the one act); and their own row last, since the hand script finds the person
@@ -96,6 +96,7 @@ function eraseStatements(o) {
     /* An order kept as ended (move_ended) names no erased leader: a former one is no longer one, so its team reads as having none. */
     statement(q => "UPDATE move_ended SET from_person = NULL, leads = 0 WHERE from_person = " + P(q)), /* plant:erase-ended-from */
     statement(q => "UPDATE move_ended SET to_person = NULL WHERE to_person = " + P(q)), /* plant:erase-ended-to */
+    statement(q => "DELETE FROM departures WHERE person = " + P(q)), /* plant:erase-departures */
     statement(q => "DELETE FROM proofs WHERE lead IN (" + leads(q) + ")"),
     /* Where the managed half and the relay seats met this (the integration of 2026-11-14): the person's Studio keys on an Entra licence,
        and their pooled desks named as freed, both read through what the statements below take away. */
@@ -144,12 +145,9 @@ function eraseStatements(o) {
     /* By the address as an invitation keeps it, a keyed hash of the service's fold of it (core.mjs addressKeyed; board 1017's rule 5), which the
        route hands as o.addressKey. The hand script holds no HASH_KEY and reads nothing before it renders, so its fallback, SQL's lower() of
        the address, matches no keyed hash; given the person's address (--address, the review's D5 of 2026-11-22) it asks the
-       service's admin/address under the root to remove those to it, which answers counts alone. Without that, an invitation or a naming
+       service's admin/address under the root to remove those to it, which answers a count alone. Without that, an invitation
        to the person's address waits out its INVITE_DAYS, and holds no name or address meanwhile. */
     statement(q => "DELETE FROM invites WHERE address = " + (o.addressKey ? q(o.addressKey) : "(SELECT lower(address) FROM persons WHERE person = " + P(q) + ")")), /* plant:erase-invited */
-    statement(q => "DELETE FROM lead_candidates WHERE person = " + P(q) + (o.addressKey ? " OR address = " + q(o.addressKey) : "")), /* plant:erase-candidates */
-    statement(q => "DELETE FROM lead_candidates WHERE (licence, address) IN (SELECT licence, address FROM lead_invites WHERE named_by = " + P(q) + ")"),
-    statement(q => "DELETE FROM lead_invites WHERE named_by = " + P(q) + (o.addressKey ? " OR address = " + q(o.addressKey) : "")), /* plant:erase-namings */
     statement(q => "UPDATE invites SET lead = (SELECT owner FROM licences WHERE id = invites.licence) WHERE lead = " + P(q)
       + " AND EXISTS (SELECT 1 FROM licences WHERE id = invites.licence AND seat_source <> 'entra')" /* plant:erase-invites-entra */
       + " AND EXISTS (SELECT 1 FROM licences WHERE id = invites.licence AND owner IS NOT NULL AND owner <> " + P(q) + ")"),
@@ -159,9 +157,6 @@ function eraseStatements(o) {
     statement(q => "UPDATE asks SET lead = (SELECT owner FROM licences WHERE id = asks.licence) WHERE lead = " + P(q)
       + " AND EXISTS (SELECT 1 FROM licences WHERE id = asks.licence AND owner IS NOT NULL AND owner <> " + P(q) + ")"),
     statement(q => "DELETE FROM asks WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-asks */
-    statement(q => "DELETE FROM join_asks WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-join-asks */
-    statement(q => "DELETE FROM join_cools WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-join-cools */
-    statement(q => "DELETE FROM person_finds WHERE person = " + P(q)), /* plant:erase-finds */
     /* What is kept of the person (option A of 2026-11-16 21:21: name, address, vouched mark) goes first, so a row kept for a payer below holds
        none of it: "what stays" never holds a name or an address. */
     statement(q => "UPDATE persons SET name = NULL, address = NULL, vouched = NULL WHERE person = " + P(q)), /* plant:erase-name */

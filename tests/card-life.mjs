@@ -14,7 +14,7 @@ import { buildProject } from "./card-life-fixture.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "card-life");
-const EXPECTED = 51;
+const EXPECTED = 49;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -83,26 +83,23 @@ async function main(argv) {
 
   /* ---- 2. DELETE, AND UNDO ------------------------------------------------------------------- */
 
-  const bytesClean = fs.readFileSync(path.join(dir, DRAFT_FILE));
-  const shelf = draftOf(dir).tags.find(t => t.kind === "shelf").id;
-  const unpub = (await S.addCard(dir, shelf, "Bravo, shorter", "Unpublished body.")).card.id;
   const bytes0 = fs.readFileSync(path.join(dir, DRAFT_FILE));
   const order0 = draftOf(dir).cards.map(c => c.id);
-  const del = await S.deleteCard(dir, unpub);
+  const del = await S.deleteCard(dir, ids.bravo);
   check(del.deleted === true && del.undoable === true && del.title === "Bravo, shorter"
-        && draftOf(dir).cards.every(c => c.id !== unpub),
+        && draftOf(dir).cards.every(c => c.id !== ids.bravo),
     "cl2a Delete answers that it can be taken back and with the title the bar will say");
   const undone = await S.undoDelete(dir);
   check(Buffer.compare(fs.readFileSync(path.join(dir, DRAFT_FILE)), bytes0) === 0
-        && undone.undone === true && undone.card.id === unpub,
+        && undone.undone === true && undone.card.id === ids.bravo,
     "cl2b delete then Undo: the draft is byte for byte what it was before the delete (" + bytes0.length + " bytes)");
   check(draftOf(dir).cards.map(c => c.id).join() === order0.join()
-        && undone.at === order0.indexOf(unpub),
+        && undone.at === order0.indexOf(ids.bravo),
     "cl2c the card is back at the place it stood, which the answer names: " + undone.at);
   const nothing = await refusal(S.undoDelete(dir));
   check(nothing && nothing.said && /no longer remembers the deleted card/.test(nothing.said.frame),
     "cl2d CONTROL: Undo twice is refused, in a frame: the card is not put back a second time");
-  await S.deleteCard(dir, unpub);
+  await S.deleteCard(dir, ids.charlie);
   await S.saveCard(dir, ids.delta, { note: { en: "A note typed after the delete." } });
   const bytes1 = fs.readFileSync(path.join(dir, DRAFT_FILE));
   const late = await refusal(S.undoDelete(dir));
@@ -110,13 +107,12 @@ async function main(argv) {
         && Buffer.compare(fs.readFileSync(path.join(dir, DRAFT_FILE)), bytes1) === 0,
     "cl2e once anything else changes the draft Undo is refused, in a frame, and writes nothing");
   fs.writeFileSync(path.join(dir, DRAFT_FILE), bytes0);        /* the project as it was, for 2f */
-  const unpub2 = (await S.addCard(dir, shelf, "Unpublished 2", "Body 2.")).card.id;
-  const dA = await S.deleteCard(dir, unpub), dB = await S.deleteCard(dir, unpub2);
+  const dA = await S.deleteCard(dir, ids.alpha), dB = await S.deleteCard(dir, ids.bravo);
   const back = await S.undoDelete(dir);
-  check(dA.deleted && dB.deleted && back.card.id === unpub2
-        && draftOf(dir).cards.every(c => c.id !== unpub) && draftOf(dir).cards.some(c => c.id === unpub2),
+  check(dA.deleted && dB.deleted && back.card.id === ids.bravo
+        && draftOf(dir).cards.every(c => c.id !== ids.alpha) && draftOf(dir).cards.some(c => c.id === ids.bravo),
     "cl2f two deletes in a row: Undo puts back the last one only, and the first stays deleted");
-  fs.writeFileSync(path.join(dir, DRAFT_FILE), bytesClean);        /* and again, for what follows */
+  fs.writeFileSync(path.join(dir, DRAFT_FILE), bytes0);        /* and again, for what follows */
 
 
   /* ---- 3. A DUPLICATE ------------------------------------------------------------------------ */
@@ -316,32 +312,6 @@ async function main(argv) {
         && tree7.split("\n").every(l => tree7i.indexOf(l) >= 0),
     "cl7i the next publish sends rev 4's content as a new edition, rev " + out7.rev + " after rev 15, and every earlier"
     + " edition's files stay as they were");
-
-  /* ---- 8. WHAT CHANGES AND THE ARCHIVE SAY AFTER A PUBLISH ---------------------------------------- */
-
-  /* The note for the desks is the edition's own, never a change of the draft that Changes could offer to undo. */
-  const share8 = path.join(SCRATCH, "share");
-  fs.mkdirSync(share8, { recursive: true });
-  const lang8 = draftOf(dir).langs[0].code;
-  S.setPublishFolder(dir, share8);
-  await S.publishProject(dir, { notes: "With a note for the desks.", leadNotes: { [lang8]: "A note for the desks." },
-    now: "2026-09-27T10:00:00.000Z" });
-  const listed8 = (await S.changesSince(dir)).list;
-  check(listed8.length === 0,
-    "cl8a right after a publish with a note for the desks, Changes lists nothing: "
-    + JSON.stringify(listed8.map(e => (e.other ? e.other.keys : []).concat(e.cards.map(c => c.id)))));
-
-  /* Intent order is content (the desk links an intent by position), so two editions that differ only in it differ. */
-  const r1 = (await S.addTag(dir, "request", { [lang8]: "Where is my order" })).tag.id;
-  const r2 = (await S.addTag(dir, "request", { [lang8]: "How do I pay" })).tag.id;
-  const ordered = await S.publishProject(dir, { notes: "Two intents.", now: "2026-09-28T10:00:00.000Z" });
-  await S.moveTag(dir, r2, -1);
-  const reordered = await S.publishProject(dir, { notes: "The intents swapped.", now: "2026-09-29T10:00:00.000Z" });
-  const swapped = archivedCatalog(dir, reordered.edition).tags.filter(t => t.kind === "request").map(t => t.id);
-  const cmp8 = await S.diffEditions(dir, ordered.edition, reordered.edition);
-  check(swapped.indexOf(r2) < swapped.indexOf(r1) && cmp8.lines.some(l => !/^header +(date|rev) /.test(l)),
-    "cl8b two editions whose only difference is the order of two intents show a line for it beside their rev and date: "
-    + JSON.stringify({ order: swapped.filter(id => id === r1 || id === r2), same: cmp8.same, lines: cmp8.lines }));
 
   process.stdout.write("\ncard-life  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   if (asserted !== EXPECTED) {

@@ -606,14 +606,14 @@ async function openProject(dir, o) {
     counts: countsOf(draft),
     langs: langState(draft, home),
     editions: editionsIn(home),
-    publishedCards: Array.from((await historiesOf(home)).have.keys()),
     lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.endsMeant, project.findingsLeft, project.changedNumbers),
     awaiting: awaits.rows,
     tokens: Engine.cardTokens().tokens,
     likely: likelyAll(draft, project.notPromises),
     looks: looksOf(draft),
-    /* The icons and the colours a category's fields offer (board 1018, piece A; src/engine.mjs catLooks). */
-    offered: (LOOKS || (LOOKS = Engine.catLooks())).offered,
+    /* The icons and the colours a category's fields offer (board 1018, piece A; src/engine.mjs catLooks), and the forms a
+       card's own address may take (piece B). */
+    offered: Object.assign({}, (LOOKS || (LOOKS = Engine.catLooks())).offered, { address: Engine.addressForms() }),
     changes: await changesCount(home),
     /* A LINKED COPY'S LINK, null on any other catalog: what the details screen's sign and press read (src/link.mjs). A copy
        taken from a followed team's catalog is read against o.followed, which the shell hands over. */
@@ -1178,17 +1178,42 @@ async function saveCardOnce(dir, id, patch) {
   if (typeof patch.commits === "boolean") {
     if (patch.commits) card.commits = true; else delete card.commits;
   }
-  /* THE CARD'S OWN FLAGS AND LANGUAGE (board 1018, piece B), every field the format names on a card that had no
-     write path here (catalog-v2.js V2_CARD_NAMED), each by the format's own reading. The two intent flags are
-     true or absent, as `commits` is. `lockLang` is a language this catalog declares, or "" for none. */
+  /* THE CARD'S OWN FLAGS, ADDRESS AND LANGUAGE (board 1018, piece B), every field the format names on a card that had no
+     write path here (catalog-v2.js V2_CARD_NAMED), each by the format's own reading. The three intent and name flags are
+     true or absent, as `commits` is. `paxVoc` and `paxOwn` are 1, 0 or absent, and absent is not off: a desk derives it
+     (card-fields.js paxVocOn, paxOwnOn), so null hands the card back to the derived value. `address` holds a form per
+     grammar language, en and pl alone: a form the desk offers or the one the card already wears, and "" takes that
+     language off, the whole key when none is left. `lockLang` is a language this catalog declares, or "" for none. */
   /* A field of these given in a shape the format cannot hold is refused, never skipped (the test architect's F1). */
-  for (const f of ["allIntents", "intentTop"])
+  for (const f of ["firstOnly", "allIntents", "intentTop"])
     if (f in patch && typeof patch[f] !== "boolean") throw refuse("{FIELD} cannot be {VALUE}", { FIELD: f, VALUE: JSON.stringify(patch[f]) }); /* plant:f1-card-types */
+  if ("address" in patch && (!patch.address || typeof patch.address !== "object" || Array.isArray(patch.address)
+      || Object.keys(patch.address).some(k => patch.address[k] != null && typeof patch.address[k] !== "string")))
+    throw refuse("{FIELD} cannot be {VALUE}", { FIELD: "address", VALUE: JSON.stringify(patch.address) }); /* plant:f1-card-address */
   if ("lockLang" in patch && typeof patch.lockLang !== "string")
     throw refuse("{FIELD} cannot be {VALUE}", { FIELD: "lockLang", VALUE: JSON.stringify(patch.lockLang) }); /* plant:f1-card-lock */
-  for (const f of ["allIntents", "intentTop"]) {
+  for (const f of ["firstOnly", "allIntents", "intentTop"]) {
     if (typeof patch[f] !== "boolean") continue;
     if (patch[f]) card[f] = true; else delete card[f]; /* plant:b1018-flags */
+  }
+  for (const f of ["paxVoc", "paxOwn"]) {
+    if (!(f in patch)) continue;
+    const v = patch[f];
+    if (v === null) delete card[f];
+    else if (typeof v === "boolean" || v === 0 || v === 1) card[f] = v ? 1 : 0; /* plant:b1018-pax */
+    else throw refuse("{FIELD} is on, off or left for the desk to work out, not {VALUE}", { FIELD: f, VALUE: JSON.stringify(v) });
+  }
+  if (patch.address && typeof patch.address === "object" && !Array.isArray(patch.address)) {
+    const forms = Engine.addressForms();
+    const ad = Object.assign({}, card.address && typeof card.address === "object" ? card.address : {});
+    for (const L of Object.keys(patch.address)) {
+      const v = String(patch.address[L] == null ? "" : patch.address[L]);
+      if (L !== "en" && L !== "pl") throw refuse("forms of address exist for en and pl only, not {CODE}", { CODE: L });
+      if (!v) delete ad[L];
+      else if (forms[L].indexOf(v) >= 0 || v === ad[L]) ad[L] = v; /* plant:b1018-address */
+      else throw refuse("{FORM} is not a form of address this version of Etiuda offers", { FORM: JSON.stringify(v) });
+    }
+    if (Object.keys(ad).length) card.address = ad; else delete card.address;
   }
   if (typeof patch.lockLang === "string") {
     const l = patch.lockLang.trim();
@@ -1872,7 +1897,7 @@ async function readInbox(home, teamKeys, removed, o) {
   const countFlags = flagsInReviewCount();
   /* THE PROJECT, THE LOG AND THE CANONICAL FORM ONCE FOR THE WHOLE LISTING. Where the project
      will not read, every file is reviewed on its own as before and says why. */
-  let look = null, headStamp = null, desks = [], formerly = {}, teamRoster = null, team = null, cardsById = new Map(), cardIds = new Set(), settled = new Set();
+  let look = null, headStamp = null, desks = [], formerly = {}, teamRoster = null, cardsById = new Map(), cardIds = new Set(), settled = new Set();
   try {
     const head = readProject(home);
     head.draft = held(kept, head.draft);
@@ -1886,7 +1911,6 @@ async function readInbox(home, teamKeys, removed, o) {
     const teamRead = folder ? await readTeam(folder) : null;
     if (teamRead && teamRead.team && Array.isArray(teamRead.team.roster)) {
       teamRoster = new Set(teamRead.team.roster.map(e => e && e.desk && e.desk.id).filter(Boolean).map(String));
-      team = ownTeam(teamRead, o);
     }
     headStamp = [stampOf(head.draftAt), head.draft.hash, head.project.id, head.project.rev,
       stampOf(path.join(home, REVIEW_LOG)), stampOf(path.join(home, FLAGS_FILE)),
@@ -1959,7 +1983,7 @@ async function readInbox(home, teamKeys, removed, o) {
     try {
       r = await reviewProposal(Object.assign({ project: home, file, rules: [], write: false },
         look || {}, doc ? { proposal: doc } : {}, stamps[i][1] === "-" ? { beside: false } : {},
-        desk ? { deskName: deskLabel(desk, rosterName(team, desk.id)) } : {}));
+        desk ? { deskName: deskLabel(desk) } : {}));
     }
     catch (e) { refusal = e && e.message ? e.message : String(e); said = (e && e.said) || null; }
     if (r && !r.ok) { refusal = r.refusal; said = r.said || null; }
@@ -1997,13 +2021,13 @@ async function readInbox(home, teamKeys, removed, o) {
       /* A FILE THE IMPORTER WROTE, a sheet's or a paste's (its report beside it): the review door's "Imported" with `foreign`. */
       imported: !!(r && r.ok && (r.importedFrom || r.paste)),
       /* WHOSE OWN FILE IT IS, where it is a desk's: the name it goes by here and its id. */
-      desk: r && r.ok && r.desk ? { id: r.desk.id, name: deskLabel(r.desk, rosterName(team, r.desk.id)) } : null,
+      desk: r && r.ok && r.desk ? { id: r.desk.id, name: deskLabel(r.desk) } : null,
       /* THE ORIGINAL'S ID, where this is the file a linked copy's press brought (src/link.mjs). */
       linked: (r && r.ok && r.linked) || null,
     };
     if (gone) row.removed = true; /* plant:f2-queue-mark */
     const identity = desk && doc && typeof doc.id === "string" && doc.id ? desk.id + "\n" + doc.id : null;
-    const flagEntry = desk && deskFlags.length ? { deskId: desk.id, deskLabel: deskLabel(desk, rosterName(team, desk.id)) || desk.id, deskName: desk.name || "", flags: deskFlags } : null;
+    const flagEntry = desk && deskFlags.length ? { deskId: desk.id, deskLabel: deskLabel(desk), deskName: desk.name || "", flags: deskFlags } : null;
     proposals.push(row);
     identities.push(identity);
     flagEntries.push(flagEntry);
@@ -2143,23 +2167,6 @@ function alsoOf(c, lang, head, proposal, named) {
 
 /** One proposal as rows a person decides, each carrying the key the command line prints.
  *  `o.lang` is the screen's reading language, where it names one the catalog declares. */
-/** A team file read from a share, where it is this Studio's own team: it verifies and names the lead key this Studio signs with
- *  (`o.key`, the signing key file). A file any other key signed, or none where no key is given, is no one's roster. */
-function ownTeam(read, o) {
-  try {
-    const key = o && o.key ? readKeyFile(o.key) : null, t = read && read.valid ? read.team : null;
-    return key && t && t.lead && t.lead.keyId === key.keyId && t.lead.public === key.public ? t : null;
-  } catch { return null; }
-}
-/** The roster of the team file in the folder a project is published to, where ownTeam takes it: what names a desk that
- *  names none itself. Null otherwise. */
-async function rosterTeam(project, o) {
-  try {
-    const folder = folderHere(project, o);
-    return ownTeam(folder ? await readTeam(folder) : null, o);
-  } catch { return null; }
-}
-
 async function openProposal(dir, file, o) {
   const home = path.resolve(dir);
   const at = path.resolve(file);
@@ -2167,7 +2174,6 @@ async function openProposal(dir, file, o) {
   const r = await reviewProposal({ project: home, file: at, rules: [], write: false, teamKeys: (o && o.teamKeys) || null,
     inbox: path.join(home, INBOX) });
   const name = path.basename(at);
-  const team = r.ok && r.desk ? await rosterTeam(p.project, o) : null;
   if (!r.ok) return { ok: false, refusal: r.refusal, said: r.said || null, file: at, name };
   const known = new Set(r.known.map(k => k.c.key));
   const head = p.draft;
@@ -2188,8 +2194,8 @@ async function openProposal(dir, file, o) {
     /* A paste, so the queue can say so beside the file's own name. Absent is not a paste. */
     paste: !!r.paste,
     /* A DESK'S OWN FILE: the name it goes by, which the attribution field starts from. */
-    desk: r.desk ? { id: r.desk.id, name: deskLabel(r.desk, rosterName(team, r.desk.id)) } : null,
-    deskName: r.desk ? deskLabel(r.desk, rosterName(team, r.desk.id)) : null,
+    desk: r.desk ? { id: r.desk.id, name: deskLabel(r.desk) } : null,
+    deskName: r.desk ? deskLabel(r.desk) : null,
     /* The head pane's four facts. `fromCatalog` is null where the file is this project's own
        catalog come back from a desk, and the pane says so in its own words rather than showing
        an empty cell. */
@@ -2398,11 +2404,11 @@ async function decideProposal(dir, file, decisions, from, note, o) {
   const rules = Object.keys(d).sort()
     .filter(k => d[k] === "accept" || d[k] === "reject")
     .map(k => ({ verb: d[k], pattern: k }));
-  const deskName = await (async () => {
+  const deskName = (() => {
     try { let doc = readCatalogDocument(path.resolve(file));
           if (teamKeys) doc = openedDeskFile(doc, file, teamKeys, Engine.sealRules(), path.join(home, INBOX));
           const dk = deskOf(doc, file, Engine.deskRules());
-          return dk ? deskLabel(dk, rosterName(await rosterTeam(readProject(home).project, o), dk.id)) : null; } catch { return null; }
+          return dk ? deskLabel(dk) : null; } catch { return null; }
   })();
   const r = await reviewProposal({ project: home, file: path.resolve(file), rules,
     from: typeof from === "string" ? from : null, deskName, teamKeys, inbox: path.join(home, INBOX),
@@ -3325,15 +3331,6 @@ function dropLinksTo(draft, goneIds) {
 
 async function deleteCard(dir, id) {
   const home = path.resolve(dir);
-  const found = projectAt(home);
-  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
-  const draft = readOrRefuse(path.join(home, found.draftName));
-  const card = (draft.cards || []).find(c => c.id === id);
-  if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
-  const published = (await historiesOf(home)).have;
-  if (published.has(String(id))) {
-    throw refuse("card {ID} has already been published, so it can only be retired, not deleted", { ID: JSON.stringify(id) }); /* plant:del-pub-refuse */
-  }
   let gone = null;
   const out = await withDraft(dir, (draft) => {
     const cards = draft.cards || [];
@@ -3387,19 +3384,7 @@ async function undoDelete(dir) {
 /* ---- retiring a card and restoring it (board 834, step 6, C07) ----
  * A retired card is the card with `retired: true`, and nothing else about it changes. The flag is
  * `true` or absent, never `false`, which the engine's reader refuses (tests/format-pass.mjs fp3b). */
-async function flagCard(dir, id, on) {
-  const home = path.resolve(dir);
-  if (on) {
-    const found = projectAt(home);
-    if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
-    const draft = readOrRefuse(path.join(home, found.draftName));
-    const card = (draft.cards || []).find(c => c.id === id);
-    if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
-    const published = (await historiesOf(home)).have;
-    if (!published.has(String(id))) {
-      throw refuse("card {ID} has never been published, so it can only be deleted, not retired", { ID: JSON.stringify(id) }); /* plant:ret-unpub-refuse */
-    }
-  }
+function flagCard(dir, id, on) {
   return withDraft(dir, (draft) => {
     const card = (draft.cards || []).find(c => c.id === id);
     if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
@@ -3536,20 +3521,10 @@ function replacePlaces(dir, opts, keys) {
   });
 }
 
-async function retireCards(dir, ids) {
-  const home = path.resolve(dir);
-  const found = projectAt(home);
-  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
-  const draft = readOrRefuse(path.join(home, found.draftName));
-  const list = knownCards(draft, ids);
-  const published = (await historiesOf(home)).have;
-  const unpub = list.find(id => !published.has(String(id)));
-  if (unpub !== undefined) {
-    throw refuse("card {ID} has never been published, so it can only be deleted, not retired", { ID: JSON.stringify(unpub) }); /* plant:ret-bulk-unpub */
-  }
-  return changeMany(dir, (d) => {
-    const l = knownCards(d, ids);
-    const n = retireMany(d, l);
+function retireCards(dir, ids) {
+  return changeMany(dir, (draft) => {
+    const list = knownCards(draft, ids);
+    const n = retireMany(draft, list);
     if (!n) return { refused: "no changes" };
     return { did: { kind: "retire", cards: n } };
   });
@@ -3567,21 +3542,11 @@ function moveCards(dir, ids, shelf) {
   });
 }
 
-async function deleteCards(dir, ids) {
-  const home = path.resolve(dir);
-  const found = projectAt(home);
-  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
-  const draft = readOrRefuse(path.join(home, found.draftName));
-  const list = knownCards(draft, ids);
-  const published = (await historiesOf(home)).have;
-  const pub = list.find(id => published.has(String(id)));
-  if (pub !== undefined) {
-    throw refuse("card {ID} has already been published, so it can only be retired, not deleted", { ID: JSON.stringify(pub) }); /* plant:del-bulk-pub */
-  }
-  return changeMany(dir, (d) => {
-    const l = knownCards(d, ids);
-    const n = deleteMany(d, l);
-    dropLinksTo(d, new Set(l));    /* Undo here is the snapshot of the bytes, which holds every link as it was */
+function deleteCards(dir, ids) {
+  return changeMany(dir, (draft) => {
+    const list = knownCards(draft, ids);
+    const n = deleteMany(draft, list);
+    dropLinksTo(draft, new Set(list));    /* Undo here is the snapshot of the bytes, which holds every link as it was */
     return { did: { kind: "delete", cards: n } };
   });
 }
@@ -3654,9 +3619,6 @@ async function exportCards(dir, ids, folder) {
 
 const SHEET_NO_ID = "Rows are matched to cards by an id column, and this sheet has none; every sheet exported from Studio"
   + " has one, headed id";
-/* A heading two columns carry: on a sheet the first column's edits would be dropped unseen, so the sheet is refused. */
-const SHEET_TWICE_HEADED = "More than one column is headed {NAME}, so the sheet was not imported. Give each its own name in the file,"
-  + " then import again.";
 const SHEET_SHOWN = 20;
 const SHEET_CHANGED = "the sheet has changed since it was shown, so nothing from it has gone into the draft; chosen again, it shows"
   + " what it holds now";
@@ -3682,32 +3644,20 @@ async function sheetOver(dir, file) {
   /* a sheet saved again while it was being read is not the one this answers for */
   if (shaOf(fs.readFileSync(file)) !== sheet) throw refuse(SHEET_CHANGED);
   if (!inc.report.columns.some(c => c.field === "id")) throw refuse(SHEET_NO_ID);
-  if (inc.twiceHeaded.length) throw refuse(SHEET_TWICE_HEADED, { NAME: JSON.stringify(inc.twiceHeaded[0]) }); /* plant:sheet-twice-headed */
   const r = patchFromSheet(draft, inc, { minted, mint });
   return { draft, F, inc, r, minted, fingerprint: sheet + ":" + draft.hash, sheet };
 }
 
-/** What a sheet would do to the open project: nothing is written. A sheet refused for a heading two columns carry answers
- *  `refused: "headings"` with the refusal, rather than throwing, so the page can tell it from a file that is no sheet at all
- *  (no id column), which goes on to the ordinary import. */
+/** What a sheet would do to the open project: nothing is written. */
 async function sheetPlan(dir, file) {
-  let over;
-  try { over = await sheetOver(dir, file); }
-  catch (e) {
-    if (e && e.said && e.said.frame === SHEET_TWICE_HEADED) return { file: path.basename(String(file)), refused: "headings", error: e.message, said: e.said };
-    throw e;
-  }
-  const { draft, F, inc, r, fingerprint } = over;
+  const { draft, F, inc, r, fingerprint } = await sheetOver(dir, file);
   const d = sheetDiff(draft, r.patched, F);
-  const known = new Set((draft.cards || []).map(c => c.id));
-  const ambiguous = r.changed.length + r.unchanged.length > 0
-    && inc.ownIds.some(id => id && !known.has(id.replace(/_/g, "-")));
   return { file: path.basename(String(file)), fingerprint, rows: inc.catalog.cards.length,
     counts: { changed: r.changed.length, added: r.added.length, unchanged: r.unchanged.length,
       missing: r.missing.length },
     same: d.same && !r.added.length, diff: { same: d.same, rows: d.rows }, added: r.added,
     notRead: inc.report.columns.some(c => c.field === "requests" || c.field === "role"),
-     missing: r.missing.slice(0, SHEET_SHOWN), notes: r.notes, skippedLangs: r.skippedLangs, ambiguous };
+    missing: r.missing.slice(0, SHEET_SHOWN), notes: r.notes, skippedLangs: r.skippedLangs };
 }
 
 /** The same, put into the draft as one change, and only if the sheet and the catalog are those the fingerprint was made of. */
@@ -4603,6 +4553,30 @@ function ownRecovery(team, teamKeys, keyFile, secret) {
 
 const REFUSAL_FOLDER_TEAM = "Nothing was changed: Etiuda Studio makes a team on the Etiuda relay, not in a shared folder. Make a team starts one there.";
 
+/* A TEAM WRITE THAT MET ANOTHER WRITER'S FILE (writeTeam's `stale`: the relay's sync, or another Studio of the lead, landed a newer
+   team file between the act's read and its write) runs the act once more from a fresh read, so its change lands on top of the
+   other's and neither is lost; the later of two renames stands. A second meeting is thrown as it came. */
+async function againIfStale(act) {
+  try { return await act(); }
+  catch (e) { if (!(e && e.stale)) throw e; } /* plant:team-write-again */
+  return act();
+}
+/* The same for a member change, unless the file that landed moved the team to the key number the key kept for this change names:
+   made again, it would take that file for its own write and seal under the wrong key. It is thrown as it came, and the shell keeps
+   a relay team's removal waiting for keysAndRemovals, which makes it on top of the newest file. */
+async function againIfStaleSameKey(dir, keyFile, o, act) {
+  try { return await act(); }
+  catch (e) {
+    if (!(e && e.stale)) throw e;
+    const opts = o || {};
+    if (opts.nextEpoch != null) {
+      const h = await heldAtProject(dir, keyFile, opts);
+      if (h.team && Number(h.team.epoch) === Number(opts.nextEpoch)) throw e; /* plant:team-write-same-key */
+    }
+  }
+  return act();
+}
+
 /** Seal what this project's folder publishes, or not. Sealed and no team at the folder makes one, sealed by default, with
  *  this catalog and nobody on its roster; a team this Studio kept for the folder (`o.kept`) is put back where its file has
  *  gone. Plain writes the team saying so and makes this project forget it sealed. `o.key` and `o.passphrase`, the key's
@@ -4712,7 +4686,8 @@ async function startRelayTeam(dir, o) {
   try {
     written = (await writeTeam(mirror, team, { key: opts.key, passphrase: opts.passphrase })).team;
   } catch (e) {
-    try { fs.unlinkSync(teamPath(mirror)); } catch { /* never written */ }
+    /* A refusal before the write (another writer's file, or one that will not be read) leaves that file where it is. */
+    if (!(e && (e.stale || e.unreadable))) { try { fs.unlinkSync(teamPath(mirror)); } catch { /* never written */ } }
     if (madeDir) { try { fs.rmdirSync(mirror); } catch { /* not empty, or gone */ } } /* plant:rs926-undo */
     throw e;
   }
@@ -4957,44 +4932,6 @@ async function undoRelayTeam(dir, o) {
  *  "other-hands", or no reason (the behaviour before the ruling), gives the new key a box of its own, so once the team's keys
  *  next change the old key opens nothing published after that. Returns { team, written, box: "kept" or "fresh", desks }, where
  *  `desks` are the admitted desks on the roster at the handover, whom a fresh box may leave behind. */
-/* The folders under `root`, and the absolute ones in `placed`, where a project may be. */
-function projectDirsUnder(root, placed) {
-  let names = [];
-  if (root) { try { names = fs.readdirSync(path.resolve(String(root)), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { names = []; } }
-  return names.map((n) => path.join(path.resolve(String(root)), n))
-    .concat((Array.isArray(placed) ? placed : []).filter((d) => typeof d === "string" && path.isAbsolute(d)).map((d) => path.resolve(d)));
-}
-
-/* THE CATALOGS BEHIND THE SEALED FILES A HANDOVER COULD NOT OPEN, each once: [{catalog, name}]. A sealed file cannot be read, so
-   it is matched to a project in `dirs` by the name a publish of that project writes (fixedName), else to the team catalog id its
-   file name begins with (`<id>.ec`, `<id>-2.ec`). The name is the project's (projectName: its displayName, else its folder's);
-   with no project, the catalog id, else the file's own stem. */
-function unsignedCatalogs(files, catalogs, dirs) {
-  if (!files.length) return [];
-  const projects = [];
-  for (const dir of dirs) {
-    let f = null;
-    try { f = projectAt(dir); } catch { f = null; }
-    if (f && f.project && !projects.some((x) => path.resolve(x.dir) === path.resolve(dir))) projects.push({ dir, project: f.project });
-  }
-  const out = [], seen = new Set();
-  for (const file of files) {
-    const stem = file.replace(/\.ec$/i, "");
-    let p = projects.find((x) => { try { return fixedName(x.dir, x.project, String(x.project.id || "")) === file; } catch { return false; } }) || null;
-    let id = p ? String(p.project.id || "") : "";
-    if (!p) {
-      id = catalogs.map(String).filter((c) => stem === c || stem.startsWith(c + "-")).sort((a, b) => b.length - a.length)[0] || "";
-      p = id ? projects.find((x) => String(x.project.id || "") === id) || null : null;
-    }
-    const name = p ? projectName(p.dir, p.project) : (id || stem);
-    const key = id ? "id:" + id : "name:" + name;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({ catalog: id, name });
-  }
-  return out;
-}
-
 /* The projects under `root` whose project.json names team `teamId` as sealed: [{dir, project}], the project as projectAt reads it
    with its draft's name, so writeProject keeps it whole. None where no root is given. */
 function teamProjects(root, teamId, placed) {
@@ -5014,7 +4951,8 @@ function teamProjects(root, teamId, placed) {
   return out;
 }
 
-async function handoverTeam(dir, o) {
+async function handoverTeam(dir, o) { return againIfStale(() => handoverTeamOnce(dir, o)); }
+async function handoverTeamOnce(dir, o) {
   const opts = o || {}, home = path.resolve(String(dir || "."));
   const found = projectAt(home);
   const resolved = found ? folderHere(found.project, opts) : null;
@@ -5028,13 +4966,12 @@ async function handoverTeam(dir, o) {
   if (!newRead) throw new Error("no new key at " + opts.key);
   const newOpen = unlockKey(newRead, opts.passphrase);
 
+  /* The file as this handover reads it, taken first: writeTeam's own look cannot see a change landed under the old lead's key, as the
+     file it replaces names another lead, so the write replaces only these bytes. */
+  let readFirst = null;
+  try { readFirst = fs.readFileSync(teamPath(folder)); } catch { readFirst = null; }
   const heldOld = await heldTeam(folder, { key: opts.oldKey });
   if (!heldOld.team) throw new Error("old team leader does not hold team at " + folder + (heldOld.reason ? ": " + heldOld.reason : ""));
-  /* The team key at the held epoch, opened once here and used again by the re-sign below. Where none opens, the handover still
-     completes (it is how a lead recovers from a lost computer): those editions are left as they are and named in `unsigned`. */
-  const tk = openRecovery(heldOld.team, recoverySecret(oldOpen))
-    || teamKeyFor(heldOld.team, opts.oldKey, opts.oldPassphrase, "", opts.teamKeys);
-  const unsigned = [];
 
   const newLead = { keyId: newOpen.keyId, public: newOpen.public };
   const oldBox = openLeadBox(oldRead, oldOpen);
@@ -5082,6 +5019,8 @@ async function handoverTeam(dir, o) {
   if (true) {
     const oldRec = recoverySecret(oldOpen);
     const newRec = recoverySecret(newOpen);
+    const tk = openRecovery(heldOld.team, oldRec)
+      || teamKeyFor(heldOld.team, opts.oldKey, opts.oldPassphrase, "", opts.teamKeys);
     if (tk && heldOld.team.recovery) {
       teamDoc = withRecovery(teamDoc, tk, newRec);
     }
@@ -5120,7 +5059,7 @@ async function handoverTeam(dir, o) {
   const hadFloor = revFloor(opts.oldKey, heldOld.team.id) || { epoch: heldOld.team.epoch, rev: (heldOld.team && heldOld.team.rev) || 0 };
   raiseRevFloor(opts.key, Object.assign({}, heldOld.team, hadFloor));
 
-  const written = (await writeTeam(folder, teamDoc, { key: opts.key, passphrase: opts.passphrase })).team;
+  const written = (await writeTeam(folder, teamDoc, Object.assign({ key: opts.key, passphrase: opts.passphrase }, readFirst ? { was: readFirst } : {}))).team; /* plant:handover-was */
 
   /* Keep old key's floor raised to the handover rev so older pre-handover files cannot be held or signed */
   /* plant:handover-rev-carry */
@@ -5132,6 +5071,7 @@ async function handoverTeam(dir, o) {
   /* plant:handover-resign */
   if (true) {
     const seal = Engine.sealRules();
+    const tk = teamKeyFor(heldOld.team, oldRead, opts.oldPassphrase, "", opts.teamKeys);
     let ecFiles = [];
     try { ecFiles = fs.readdirSync(folder).filter((n) => /\.ec$/i.test(n)).sort(); } catch { ecFiles = []; }
     for (const ecFile of ecFiles) {
@@ -5146,11 +5086,10 @@ async function handoverTeam(dir, o) {
       let catDoc = parsed;
       if (parsed.kind === seal.SEALED_KIND) {
         wasSealed = true;
-        /* Sealed for this team at its epoch and not opened: still the old lead's, which desks pinning the new lead refuse. */
-        const ours = String(parsed.team) === String(heldOld.team.id) && Number(parsed.epoch) === Number(heldOld.team.epoch);
+        if (!tk) continue;
         let text = null;
-        if (tk) { try { text = seal.openSealed(tk, parsed); } catch { text = null; } }
-        if (typeof text !== "string") { if (ours) unsigned.push(ecFile); continue; }
+        try { text = seal.openSealed(tk, parsed); } catch { text = null; }
+        if (typeof text !== "string") continue;
         try { catDoc = JSON.parse(text); } catch { continue; }
       }
       if (!catDoc || typeof catDoc !== "object" || Array.isArray(catDoc)) continue;
@@ -5171,8 +5110,7 @@ async function handoverTeam(dir, o) {
       }
     }
 
-    /* Re-sign etiuda-head.json if head exists or led editions present. The editions re-signed above open under `tk`, so the head
-       names them from the files themselves; the old lead's head is read only for a file that does not open (editionsLed). */
+    /* Re-sign etiuda-head.json if head exists or led editions present */
     const headPath = path.join(folder, HEAD_NAME);
     const keys = tk ? { [written.epoch]: tk } : null;
     const editions = editionsLed(folder, written, keys, { leads: [oldRead.public, newOpen.public] });
@@ -5206,9 +5144,7 @@ async function handoverTeam(dir, o) {
     other.project.relay.lead = newOpen.public; /* plant:handover-every-lead */
     writeProject(other.dir, other.project);
   }
-  const dirs = [home].concat(projectDirsUnder(opts.projectsRoot, opts.placed));
-  return { team: teamSummary(written, String(catalogs[0] || "")), written, box: boxSaid, desks: atHandover,
-    unsigned: unsignedCatalogs(unsigned, catalogs, dirs) };
+  return { team: teamSummary(written, String(catalogs[0] || "")), written, box: boxSaid, desks: atHandover };
 }
 
 /* A DESK'S stats.estat ENVELOPE, ITS FIELDS TAKEN BY NAME (updates 4). The pinned engine's openStatsSealed asks for exactly
@@ -6033,7 +5969,8 @@ async function teamKeyFromFile(folder, keyFile, secret, o) {
 }
 /** Whether a desk's Export of the team's sealed catalog stays sealed or goes out in the clear (23b-B): the team file's
  *  `exportsSealed`, which the desk's shell reads. Signed with the key `secret` opens; `written` is as writeTeam gives it. */
-async function setTeamExports(dir, keyFile, sealed, secret, o) {
+async function setTeamExports(dir, keyFile, sealed, secret, o) { return againIfStale(() => setTeamExportsOnce(dir, keyFile, sealed, secret, o)); }
+async function setTeamExportsOnce(dir, keyFile, sealed, secret, o) {
   const h = await heldAtProject(dir, keyFile, o);
   if (!h.team) throw new Error("no team this Studio leads is at this project's folder (" + h.reason + "); nothing was written");
   if (!String(secret == null ? "" : secret)) throw notOpened();
@@ -6044,7 +5981,8 @@ async function setTeamExports(dir, keyFile, sealed, secret, o) {
 
 /** Whether the desks may share a card with a named teammate (board 1013, piece 6): the team file's `sharing`, which the desks'
  *  shells read where they read the roster. Signed with the key `secret` opens; `written` is as writeTeam gives it. */
-async function setTeamSharing(dir, keyFile, on, secret, o) {
+async function setTeamSharing(dir, keyFile, on, secret, o) { return againIfStale(() => setTeamSharingOnce(dir, keyFile, on, secret, o)); }
+async function setTeamSharingOnce(dir, keyFile, on, secret, o) {
   const h = await heldAtProject(dir, keyFile, o);
   if (!h.team) throw new Error("no team this Studio leads is at this project's folder (" + h.reason + "); nothing was written");
   if (!String(secret == null ? "" : secret)) throw notOpened();
@@ -6056,7 +5994,8 @@ async function setTeamSharing(dir, keyFile, on, secret, o) {
 /** The team's name (the lead's Rename), its whitespace collapsed as the pinned engine collapses a typed name, and refused unless the
  *  engine's rule takes it: the team file re-signed with it, which the relay carries to the desks as it carries a roster change. Signed
  *  with the key `secret` opens; `written` is as writeTeam gives it. */
-async function setTeamName(dir, keyFile, name, secret, o) {
+async function setTeamName(dir, keyFile, name, secret, o) { return againIfStale(() => setTeamNameOnce(dir, keyFile, name, secret, o)); }
+async function setTeamNameOnce(dir, keyFile, name, secret, o) {
   const h = await heldAtProject(dir, keyFile, o);
   if (!h.team) throw new Error("no team this Studio leads is at this project's folder (" + h.reason + "); nothing was written");
   if (!String(secret == null ? "" : secret)) throw notOpened();
@@ -6083,8 +6022,6 @@ async function heldAtFolder(folder, keyFile) {
 function teamKeyFor(team, keyFile, secret, recovery, teamKeys) {
   const kept = teamKeyOf(teamKeys, team.id, team.epoch);
   if (kept) return kept;
-  /* A path, never the opened key: recoveryOf would read the object as a file name and the catch below would hide it as no key. */
-  if (typeof keyFile !== "string") throw new TypeError("teamKeyFor wants the signing key's file path");
   let own = null;
   try { own = openRecovery(team, recoveryOf(keyFile, secret)); } catch { own = null; }
   return own || (recovery ? openRecovery(team, recovery) : null);
@@ -6236,7 +6173,8 @@ function freedDesks(o, keyFile) {
  *  Answers {folder, team, admitted, skipped, doors, dropDoors, written}, `doors` the
  *  desks let in at a relay team's standing door ({desk, door, box}, for the lead's answer) and `dropDoors` the door requests refused
  *  ({desk, door}, to be dropped at the relay); nothing is written where nobody was let in. */
-async function watchAdmit(folder, keyFile, secret, o) {
+async function watchAdmit(folder, keyFile, secret, o) { return againIfStale(() => watchAdmitOnce(folder, keyFile, secret, o)); }
+async function watchAdmitOnce(folder, keyFile, secret, o) {
   const opts = o || {};
   const named = folder ? path.resolve(String(folder)) : null;
   const h = await heldAtFolder(named, keyFile);
@@ -6300,7 +6238,8 @@ async function watchAdmit(folder, keyFile, secret, o) {
  *  the one write, and nothing here adds, removes or re-keys a desk: a seat is never the roster's business. Answers
  *  {folder, team: {id, epoch}, opened: {desk id: {key, got}}, hinted}, `got` checkSeat's answer or null where the desk has no
  *  seat.json; {team: null, reason} where no team is held here, and `needKey` where no secret was given. */
-async function seatProofs(folder, keyFile, secret, o) {
+async function seatProofs(folder, keyFile, secret, o) { return againIfStale(() => seatProofsOnce(folder, keyFile, secret, o)); }
+async function seatProofsOnce(folder, keyFile, secret, o) {
   const opts = o || {};
   const named = folder ? path.resolve(String(folder)) : null;
   const h = await heldAtFolder(named, keyFile);
@@ -6554,10 +6493,13 @@ async function sealAfterTeam(folder, team, keyFile, secret, plan, teamKey) {
       if (undone[i].prev === null) fs.rmSync(undone[i].at, { force: true });
       else writeWhole(undone[i].at, undone[i].prev);
     }
-    if (teamWas != null) writeWhole(at, teamWas);
-    else { try { fs.rmSync(at, { force: true }); } catch { /* none */ } }
-    if (revsWas != null) writeWhole(revsAt, revsWas);
-    else { try { fs.rmSync(revsAt, { force: true }); } catch { /* none */ } }
+    /* A team write refused as stale wrote nothing, and the file there is another writer's, which putting this call's read back would undo. */
+    if (!(e && e.stale)) { /* plant:seal-after-stale-kept */
+      if (teamWas != null) writeWhole(at, teamWas);
+      else { try { fs.rmSync(at, { force: true }); } catch { /* none */ } }
+      if (revsWas != null) writeWhole(revsAt, revsWas);
+      else { try { fs.rmSync(revsAt, { force: true }); } catch { /* none */ } }
+    }
     throw e;
   }
   return { written };
@@ -6639,7 +6581,8 @@ function resealAside(folder, teamId, epoch, oldKey, newKey) {
  *  is true. Where `o.nextKey` is given it is the new epoch's key, already kept for `o.nextEpoch`. `teamKey` in the
  *  answer is for the shell to keep, and to strip before the page sees it. This does not end an invitation: the caller
  *  has already marked the one it is cancelling. */
-async function moveEpoch(dir, keyFile, teamId, secret, o) {
+async function moveEpoch(dir, keyFile, teamId, secret, o) { return againIfStaleSameKey(dir, keyFile, o, () => moveEpochOnce(dir, keyFile, teamId, secret, o)); }
+async function moveEpochOnce(dir, keyFile, teamId, secret, o) {
   const opts = o || {};
   if (opts.confirm !== true) {
     let facts = {};
@@ -6694,7 +6637,8 @@ const REMOVAL_RESEAL_OWED = "{NAME} is off the team. One catalog, {FILE}, has no
  *  removal stands: its record is kept, and a reseal still owed is finished by resealBehind. Where `o.nextKey` is given it is the new epoch's key,
  *  already kept for `o.nextEpoch`, and a removal makes its own only where none was handed in. `teamKey` in the answer
  *  is for the shell to keep, and to strip before the page sees it. */
-async function removeMember(dir, keyFile, teamId, memberId, secret, o) {
+async function removeMember(dir, keyFile, teamId, memberId, secret, o) { return againIfStaleSameKey(dir, keyFile, o, () => removeMemberOnce(dir, keyFile, teamId, memberId, secret, o)); }
+async function removeMemberOnce(dir, keyFile, teamId, memberId, secret, o) {
   const opts = o || {};
   if (opts.confirm !== true) {
     let facts = {};

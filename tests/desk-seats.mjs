@@ -65,6 +65,8 @@
  *        admission is left; a removed person is taken back only by a list asked after the service answered the removal
  *   ds22 one look at a relay team's door driven (src/desk-seat.mjs doorLook): no read on a quiet look, one read and a second pass
  *        where a request is refused, nothing dropped while no read may be made, the first pass's refusals dropped with no list at all
+ *   ds25 the watch's admission and its sign-in hint, each meeting another writer's team file once, read the team again and land on
+ *        top of it, both changes standing
  *
  * PLANTED FAULTS, each in a scratch copy (tests/plant-copy.mjs, and tests/plants-tree.mjs for ds18), turn their leg red: the format not read (ds2), the delegation
  * not judged (ds2), the end not read (ds2), a freed seat seated again by its old certificate (ds3), a known person's desk not let
@@ -84,7 +86,7 @@ import * as C from "../src/licence-client.mjs";
 import * as L from "../src/licence.mjs";
 import * as Q from "../service/licence/requests.mjs";
 import { makeKeyFile, readKeyFile, unlockKey, statsBoxOf } from "../src/sign.mjs";
-import { newTeam, withRecovery, writeTeam, heldTeam, withSignin, withChannel, admitAsked } from "../src/team.mjs";
+import { newTeam, withRecovery, writeTeam, heldTeam, withSignin, withChannel, admitAsked, withName, landBeforeNextWrite } from "../src/team.mjs";
 import { grantFileOf } from "../src/relay.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { plantsTree, treeSha, dropPlantsTree } from "./plants-tree.mjs";
@@ -93,7 +95,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
 const SCRATCH = path.join(ROOT, "scratch", "desk-seats");
-const EXPECTED = 207; /* a certificate past the size: 206 + the plant cert-size; the shared vectors: 204 + ds2h and its plant seat-cert-more; a further field ignored and signed, a must honoured: 200 + ds2g and 3 plants (more-bytes, more-ignored, must-understood); a move the list no longer names, asked of the service: 189 + mv28, mv29 and 9 plants (mv-ask-named, mv-ask-age,
+const EXPECTED = 209; /* the watch's writes meeting another writer: 207 + ds25 and its plant team-write-again; a certificate past the size: 206 + the plant cert-size; the shared vectors: 204 + ds2h and its plant seat-cert-more; a further field ignored and signed, a must honoured: 200 + ds2g and 3 plants (more-bytes, more-ignored, must-understood); a move the list no longer names, asked of the service: 189 + mv28, mv29 and 9 plants (mv-ask-named, mv-ask-age,
    mv-ask-max, mv-state-ended, mv-state-settled, mv-client-move-state, mv-client-state-ended, mv-shell-ask-read, mv-shell-states); the copy a catalog of its own, its line dismissed or gone with its file: 179 + mv27 and 9 plants (mv-copy-new-id, mv-newer-gone,
    mv-kept-stale, mv-shell-gone-drop, mv-shell-prune, mv-shell-dismiss, mv-shell-landed, mv-line-dismiss, mv-dismiss-act); a newer revision left out, said with its copy: 171 + mv26 and 7 plants (mv-shell-closed, mv-shell-copy, mv-keep-newer, mv-view-newer,
    mv-line-newer, mv-line-published, mv-copy-act); the higher revision of two hand-ups: 159 + mv23 to mv25 and 9 plants (mv-handup-rev, mv-hands-open, mv-tell-due, mv-replace-higher,
@@ -481,11 +483,12 @@ async function main() {
     const sent = [];
     const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) }); return { status: 200, bytes: Buffer.from("{\"ok\":true}") }; };
     const person = certFor("cd".repeat(32), { person: "p" }).person;
-    await C.freeSeat(ask, open, "desk", person, 1793610000001);
+    /* One seat: the freeing names the person alone, no kind. */
+    await C.freeSeat(ask, open, person, 1793610000001);
     const [b] = sent.map((x) => x.body);
     const verify = (bytes, sig) => crypto.verify(null, Buffer.from(bytes), lead.publicKey, Buffer.from(sig, "hex"));
-    return sent.length === 1 && sent[0].route === "seat/free" && Object.keys(b).sort().join() === "kind,lead,person,sig,t" && b.person === person
-      && verify(Q.seatFreeBytes({ kind: "desk", person, lead: open.public, t: b.t }), b.sig);
+    return sent.length === 1 && sent[0].route === "seat/free" && Object.keys(b).sort().join() === "lead,person,sig,t" && b.person === person && b.t === 1793610000001
+      && verify(Q.seatFreeBytes({ person, lead: open.public, t: b.t }), b.sig);
   });
 
   await leg("ds7b the watch wakes on a desk's new seat: the folder's stamp moves when a seat.json is written", async () => {
@@ -944,6 +947,32 @@ async function main() {
       afterTop: afterTop.admitted.length === 1 && afterTop.admitted[0] === fresh.id,
     };
     return Object.values(parts).every(Boolean) || (console.error("ds24 " + JSON.stringify(parts)), false);
+  });
+
+  await leg("ds25 the watch's two writes of the team file, an admission and the sign-in hint, each meeting another writer's file once, read the team again and land on top of it: the desk let in, the hint written, the other writer's name standing", async () => {
+    const w = await teamWith(1, "ds25");
+    const [a] = w.desks;
+    /* Both writes go straight into w.share/desks/<id>/seat.json (the folder Studio reads, standing for the share as a desk's syncer would leave it). */
+    w.seat(a, { person: "kasia" });
+    const known = makeDesk(w.share, w.team.id, "Kasia's second");
+    w.seat(known, { person: "kasia" });
+    let landed = 0;
+    const landOnce = (name) => landBeforeNextWrite(async (folder) => {
+      const t = (await heldTeam(folder, { key: w.keyAt })).team;
+      await writeTeam(folder, withName(t, name), { key: w.keyAt, passphrase: PASS });
+      landed++;
+    });
+    landOnce("Harbour lamps");
+    const r = await Studio.watchAdmit(w.share, w.keyAt, PASS, { auto: false, teamKeys: w.teamKeys, seatRef: REF });
+    const t1 = (await heldTeam(w.share, { key: w.keyAt })).team;
+    landOnce("Harbour lights");
+    const p = await w.proofs();
+    const t2 = (await heldTeam(w.share, { key: w.keyAt })).team;
+    const on = (t, d) => t.roster.some((e) => e.desk.id === d.id && e.wrap);
+    const seen = { admitted: r.admitted.length === 1 && r.admitted[0] === known.id, in1: on(t1, known), name1: t1.name === "Harbour lamps",
+      hinted: p.hinted === true, hint: JSON.stringify(t2.signin) === JSON.stringify(D.hintOf(HINT)), in2: on(t2, known), name2: t2.name === "Harbour lights",
+      landed: landed === 2 };
+    return Object.values(seen).every((v) => v === true) || (console.error("ds25 " + JSON.stringify(seen)), false);
   });
 
   /* ---- the move of a team's members (the licence service's order; this Studio is told by the lead's list, src/move.mjs) ------------------ */
@@ -1717,6 +1746,7 @@ async function main() {
   /* ---- planted faults, each in a scratch copy ------------------------------------------------------------------------ */
   if (!ONLY) {
     copyPlants({ root: ROOT, self: SELF, label: "desk-seats", onlyVar: "DESK_SEATS_ONLY", check: (ok, line) => check(ok, line), skip, plants: [
+      { mark: "team-write-again", leg: "ds25", rel: "src/studio.mjs", line: "  catch (e) { throw e; }" },
       { mark: "a1-format", leg: "ds2", rel: "src/desk-seat.mjs", line: "  if (!plain(doc) || !plain(doc.certificate)) return { ok: false, why: \"shape\" };" },
       { mark: "a1-via", leg: "ds2", rel: "src/desk-seat.mjs", line: "  if (c.sig.keyId !== c.via.key.id) return { ok: false, why: \"delegation\" };" },
       { mark: "a1-until", leg: "ds2", rel: "src/desk-seat.mjs", line: "  void x.now;" },

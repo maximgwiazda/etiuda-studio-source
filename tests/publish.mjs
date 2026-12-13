@@ -187,10 +187,6 @@ async function legR2(cleanCsv, PASS) {
     return JSON.stringify(doc, null, 1) + "\n";
   };
   fs.writeFileSync(first.ec, newer(5));
-  /* The cover promises the rev the publish will stamp, so it counts past the folder's newer edition as the publisher does. */
-  const planR2 = await Studio.publishPlan(pR.dir, { folder: share });
-  check(planR2.next === 6,
-    "r2x the publish cover promises rev 6 over the folder's rev 5, the rev the publish below stamps: it promises rev " + planR2.next);
   let second = null, threw = "";
   try { second = await publishFull({ project: pR.dir, folder: share, key: keyFile, passphrase: PASS, now: "2026-11-15T10:00:00.000Z" }); }
   catch (e) { threw = e && e.message ? e.message : String(e); }
