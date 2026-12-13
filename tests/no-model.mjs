@@ -169,7 +169,6 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { jsWithoutComments } from "./source-text.mjs";
-import { dropEntry } from "./cache-drop.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -658,7 +657,7 @@ async function relayDoor(at, origin) {
   Module._load = function (request) { return request === "electron" ? electron : load.apply(this, arguments); };
   const PROD = "https://etiuda.dev/relay/v1/teams", STAGING = "https://etiuda.dev/relay-staging/v1/teams";
   try {
-    dropEntry(require.resolve(at));
+    delete require.cache[require.resolve(at)];
     const wire = require(at);
     const ask = async (url) => {
       try { await wire.relayRequest("POST", url, {}, Buffer.from("{}")); return seen[seen.length - 1] === url ? "sent" : "other"; }
@@ -670,7 +669,7 @@ async function relayDoor(at, origin) {
   } finally {
     Module._load = load;
     globalThis.WebSocket = RealWS;
-    try { dropEntry(require.resolve(at)); } catch { /* already gone */ }
+    try { delete require.cache[require.resolve(at)]; } catch { /* already gone */ }
     if (was === undefined) delete process.env.ETIUDA_RELAY_ORIGIN; else process.env.ETIUDA_RELAY_ORIGIN = was;
   }
 }
@@ -704,7 +703,7 @@ async function reachOf(at, env, lab) {
   globalThis.WebSocket = function (url) { sockets.push(String(url)); this.readyState = 0; };
   Module._load = function (request) { return request === "electron" ? electron : load.apply(this, arguments); };
   const labAt = lab || path.join(path.dirname(at), "signin-lab.cjs");
-  const forget = () => { for (const f of [at, labAt]) { try { dropEntry(require.resolve(f)); } catch { /* not loaded */ } } };
+  const forget = () => { for (const f of [at, labAt]) { try { delete require.cache[require.resolve(f)]; } catch { /* not loaded */ } } };
   try {
     forget();
     const wire = require(at), got = [];
@@ -1109,7 +1108,7 @@ async function main() {
         return { status: 200, headers: { get: () => null }, body: new ReadableStream({ start(c) { c.close(); } }) }; } } };
       delete process.env.ETIUDA_SIGNIN_LAB;
       Module._load = function (request) { return request === "electron" ? electron : load.apply(this, arguments); };
-      const forget = () => { for (const f of [at, path.join(path.dirname(at), "signin-lab.cjs")]) { try { dropEntry(require.resolve(f)); } catch { /* not loaded */ } } };
+      const forget = () => { for (const f of [at, path.join(path.dirname(at), "signin-lab.cjs")]) { try { delete require.cache[require.resolve(f)]; } catch { /* not loaded */ } } };
       try {
         forget();
         const wire = require(at);
@@ -1143,7 +1142,7 @@ async function main() {
   const wantUrl = "https://etiuda.dev/relay-staging/v1", keptUrl = "https://etiuda.dev/relay/v1";
   const wasOrigin = process.env.ETIUDA_RELAY_ORIGIN;
   process.env.ETIUDA_RELAY_ORIGIN = STAGING_ORIGIN;
-  try { dropEntry(require.resolve(wireTree)); } catch { /* not loaded */ }
+  try { delete require.cache[require.resolve(wireTree)]; } catch { /* not loaded */ }
   const madeDir = fs.mkdtempSync(path.join(os.tmpdir(), "studio-relay-team-"));
   try {
     const Relay = await import(pathToFileURL(path.join(ROOT, "src", "relay.mjs")).href + "?nm11z=" + process.pid);
@@ -1167,7 +1166,7 @@ async function main() {
   } catch (e) { madeErr = String(e && e.stack ? e.stack.split("\n").slice(0, 3).join(" / ") : e); }
   finally {
     if (wasOrigin === undefined) delete process.env.ETIUDA_RELAY_ORIGIN; else process.env.ETIUDA_RELAY_ORIGIN = wasOrigin;
-    try { dropEntry(require.resolve(wireTree)); } catch { /* already gone */ }
+    try { delete require.cache[require.resolve(wireTree)]; } catch { /* already gone */ }
     fs.rmSync(madeDir, { recursive: true, force: true });
   }
   check(!madeErr && teamNamed === wantUrl && teamKept === keptUrl,
@@ -1185,7 +1184,7 @@ async function main() {
     globalThis.WebSocket = function (url) { sockets.push(String(url)); this.readyState = 0; };
     Module._load = function (request) { return request === "electron" ? electron : load.apply(this, arguments); };
     try {
-      dropEntry(require.resolve(at));
+      delete require.cache[require.resolve(at)];
       const wire = require(at);
       let requestGot = "other";
       try {
@@ -1198,7 +1197,7 @@ async function main() {
     } finally {
       Module._load = load;
       globalThis.WebSocket = RealWS;
-      try { dropEntry(require.resolve(at)); } catch { /* already gone */ }
+      try { delete require.cache[require.resolve(at)]; } catch { /* already gone */ }
       if (was === undefined) delete process.env.ETIUDA_RELAY_ORIGIN; else process.env.ETIUDA_RELAY_ORIGIN = was;
     }
   }
@@ -1506,7 +1505,7 @@ async function main() {
     Module._load = function (request) { return request === "electron" ? electron : load.apply(this, arguments); };
     const wireAt = path.join(ROOT, "src", "wire.cjs");
     try {
-      dropEntry(require.resolve(wireAt));
+      delete require.cache[require.resolve(wireAt)];
       const wire = require(wireAt);
       const C = await import(modUrl);
       const GIVEN = "https://gateway.example.test/ai/v1/";
@@ -1534,7 +1533,7 @@ async function main() {
       return { rows, refusedAll: refused.every(x => x === "refused") && seen.length === n0, refused };
     } finally {
       Module._load = load;
-      try { dropEntry(require.resolve(wireAt)); } catch { /* already gone */ }
+      try { delete require.cache[require.resolve(wireAt)]; } catch { /* already gone */ }
     }
   }
   const run = await aiReached(pathToFileURL(path.join(ROOT, "src", "customer-ai.mjs")).href + "?nm14=" + process.pid);

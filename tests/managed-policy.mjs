@@ -47,7 +47,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadPage } from "./page-stand-in.mjs";
 import { textHolder } from "./ui-code.mjs";
 import { markHolder } from "./plant-copy.mjs";
-import { dropEntry } from "./cache-drop.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -342,7 +341,7 @@ async function shellOn(policyText, state, mainText) {
   for (const [k, v] of Object.entries(env)) { was[k] = process.env[k]; if (v === null) delete process.env[k]; else process.env[k] = v; }
   const main = path.join(ROOT, "shell", "main.js"), load = Module._load;
   /* The wire is loaded afresh with each shell, so what it sends is this shell's `sent`. */
-  dropEntry(path.join(ROOT, "src", "wire.cjs"));
+  delete require.cache[path.join(ROOT, "src", "wire.cjs")];
   let reads = 0;
   Module._load = function (req) {
     if (req === "electron") return electron;

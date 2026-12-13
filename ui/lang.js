@@ -3611,6 +3611,8 @@
     "No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.": "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane: każde odnowienie wymaga ponownego logowania.",
     "Sign in": "Zaloguj się",
     "Account": "Konto",
+    /* The account button's dot where a renewal asks for the sign-in: the designer's words. */
+    "Sign in again": "Zaloguj się ponownie",
     "Who is signed in to this Studio, and the seat it holds.": "Kto jest zalogowany w tym Studiu i jakie miejsce zajmuje.",
     "Signed in with {PROVIDER}": "Zalogowano kontem {PROVIDER}",
     "service not reached just now": "usługa chwilowo nieosiągalna",

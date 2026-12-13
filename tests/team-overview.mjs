@@ -57,7 +57,6 @@ import { seatEnv } from "./seated.mjs";
 
 import { publishAt } from "./plain-publish.mjs";
 import { markHolder } from "./plant-copy.mjs";
-import { dropEntry } from "./cache-drop.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 /* The string table's pairs (ui/lang.js, its PL block): a settled sentence is found by its key, whole or by its opening words,
@@ -203,7 +202,7 @@ async function driveLeave({ ud, vault, trash }) {
     return load.apply(this, arguments);
   };
   try {
-    dropEntry(MAIN_PATH);
+    delete req.cache[MAIN_PATH];
     req(MAIN_PATH);
     if (!handlers["studio:follow-leave"]) throw new Error("studio:follow-leave handler not registered");
     const fakeEvt = { senderFrame: { parent: null, url: pathToFileURL(path.resolve(ROOT, "ui", "index.html")).href } };
@@ -211,7 +210,7 @@ async function driveLeave({ ud, vault, trash }) {
     return { res, calls };
   } finally {
     Module._load = load;
-    dropEntry(MAIN_PATH);
+    delete req.cache[MAIN_PATH];
   }
 }
 
@@ -363,14 +362,14 @@ async function baseTakeOutcome(mainPath, labName) {
 
   let res = null;
   try {
-    dropEntry(mainPath);
+    delete req.cache[mainPath];
     req(mainPath);
     if (!handlers["studio:base-take"]) throw new Error("studio:base-take handler not registered");
     const fakeEvt = { senderFrame: { parent: null, url: pathToFileURL(path.resolve(treeRoot, "ui", "index.html")).href } };
     res = await handlers["studio:base-take"](fakeEvt, catId);
   } finally {
     Module._load = load;
-    dropEntry(mainPath);
+    delete req.cache[mainPath];
     for (const k of Object.keys(envWas)) {
       if (envWas[k] === undefined) delete process.env[k];
       else process.env[k] = envWas[k];

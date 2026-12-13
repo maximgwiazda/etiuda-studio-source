@@ -289,7 +289,7 @@ const LIMITS = Object.freeze({
   "note/studio": { ip: ADDRESS_STUDIOS },
   "signin": { ip: ADDRESS_STUDIOS, signed: ADDRESS_STUDIOS_SIGNED, lead: 10 },
   "signin/renew": { ip: ADDRESS_STUDIOS, signed: ADDRESS_STUDIOS_SIGNED, lead: 10 },
-  /* A desk signs in at each start and daily. */
+  /* A desk signs in at each start, hourly, on waking and when the network returns. */
   "signin/desk": { ip: ADDRESS_DESKS, signed: ADDRESS_DESKS_SIGNED, lead: 20 },
   "signout/desk": { ip: ADDRESS_DESKS, signed: ADDRESS_DESKS_SIGNED, lead: 20 },
   "person/admit": { ip: ADDRESS_LEADS, signed: ADDRESS_LEADS_SIGNED, lead: 60 },
@@ -3651,7 +3651,7 @@ function makeService(o) {
       const spend = await tokenSpend(c.cfg, tokenHash, j.exp);
       const got = await takeSeat(c.db, s, row.id, c.now, Object.assign({ proved: true, renew: true }, spend));
       if (!got.ok) return got.spent ? badToken() : got.displaced /* plant:seat-stay-lead-refusal */ || (got.row && !(got.row.proved_at > 0)) ? signinAgain()
-        : await spendOnly(c.db, spend, c.now) ? noSeat() : badToken();
+        : await spendOnly(c.db, spend, c.now) ? (await trialFull(c.db, s.person, row.id, c.now) ? trialFullNo() : noSeat()) : badToken(); /* plant:renew-trial-full */
       /* A key ended since this call's reads (Sign out everywhere, a removal) is not proved again by it: it signs in afresh, with no certificate. */
       if (!await bindPerson(c.db, b.lead, s.person, row.id, c.now, "renew", b.platform) /* plant:key-proved-renew */) return signinAgain(); /* plant:renew-key-batch */
       const member = await memberCertificate(c.db, c.cfg, row, b, s.person, got.row.code, c.now, false); /* plant:member-renew */
@@ -3701,6 +3701,8 @@ function makeService(o) {
          REVOKED is unset, and so absent from the answer. */
       const revoked = revokedOf(c.env).revoked; /* plant:desk-revoked-sent */
       const again = () => answer(403, { ok: false, reason: "signin", revoked });
+      /* The same, where the person was signed out everywhere (person_desks.out_at) rather than freed: "why" tells the desk which to say. */
+      const signedOut = () => answer(403, { ok: false, reason: "signin", why: "signed-out", revoked }); /* plant:why-signed-out */
       /* THE STORE OFFERED (the desk's gate, engine e6648abe, reads it as j.storeOffer === true): every ok answer below says "storeOffer": true
          exactly where a store grant this desk asks once seated would not be answered "unavailable" for want of the store itself, which is
          storeForms (the pinned relay's rules carry the store's forms); otherwise the key is absent, and the answer is byte for byte as before
@@ -3821,7 +3823,7 @@ function makeService(o) {
       /* A desk an owner or administrator signed out since its person's last sign-in on it (signOutEverywhere) asks a fresh sign-in, where it
          holds no live place on the licence chosen (or none is); takeSeat reads the same again in its batch (notOut). */
       const outHere = async () => !!(await c.db.prepare("SELECT " + DESK_OUT("?1", "?2", "?3") + " AS o").bind(s.person, b.desk, row ? row.id : null).first()).o;
-      if (renew && await outHere()) return again(); /* plant:everywhere-desk-renew */
+      if (renew && await outHere()) return signedOut(); /* plant:everywhere-desk-renew */
       /* ASK YOUR LEAD (decision 47's addition, with the edit): a person their organisation's licence does not seat,
          its owner's switch seating only people admitted, is told so beside what they are answered, their own trial included, never
          in its place; a lead's later admission moves them at their next sign-in (by name before anything else). With the switch on,
@@ -3900,7 +3902,7 @@ function makeService(o) {
         if (got.spent) return badToken();
         /* A sign-out that landed between this renewal's reads and its batch is answered as it would have been before them. */
         if (renew && !await c.db.prepare("SELECT 1 AS h FROM person_desks WHERE person = ?1 AND desk_key = ?2 AND signed_at > 0").bind(s.person, b.desk).first()) return badToken(); /* plant:renew-held-after */
-        if (renew && (got.displaced /* plant:seat-stay-desk-refusal */ || await freed() || await outHere() /* plant:renew-out-after */)) return again();
+        if (renew && (got.displaced /* plant:seat-stay-desk-refusal */ || await freed() || await outHere() /* plant:renew-out-after */)) return await outHere() ? signedOut() : again(); /* plant:renew-out-why */
         /* REPLACED (the newest sign-in wins): a renewal finding its person's other places full, a newer sign-in having taken this desk's.
            Never "signin" (the seat is not freed), and the desk shows its sign-in door with that reason; a sign-in is never refused so. */
         if (renew && got.desks.held > 0 /* plant:replaced-held */ && got.desks.others >= DESKS_PER_PERSON) return await spendOnly(c.db, spend, c.now) ? answer(403, { ok: false, reason: "replaced", revoked }) : badToken(); /* plant:replaced-spent */

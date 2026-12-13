@@ -1185,18 +1185,27 @@ async function afterCheckOf(io, provider, a, st, open, clock) {
   if (r.refreshSealed) next.refreshSealed = r.refreshSealed;
   if (r.answer && r.answer.ok === true) {
     delete next.signinAsk;
+    delete next.signinTrialFull;
     delete next.signinNoRole;
     return Object.assign({ answer: withRevoked(r.answer), state: accountKept(keepWho(next, r.answer), r.account) }, r.account ? { account: r.account } : {});
   }
   /* The service found the account without an Etiuda role (a licence whose seats follow Entra): its relay refusal reads as a removal. */
   if (r.answer && NO_SEAT_ROLE.includes(r.answer.reason)) next.signinNoRole = true; /* plant:c1-no-role */
-  if (due) return { answer: a, state: keepWho(next, a) };
+  /* A proof only due keeps everything, save the service's "signin", which asks this key for a fresh sign-in whatever its proof (signed
+     out everywhere, or its seat freed): that is met as a lapse's is. */
+  let freed = false;
+  freed = !!r.answer && r.answer.reason === "signin"; /* plant:h-due-signin */
+  /* The service's "trial-full" (signinRefusal's "signin-trial-full"): the trial this account was on has ended and the licence bought after it
+     has no seat for it, so it is asked for the sign-in, "due" or not, and Account says why (signinTrialFull). */
+  const trialFull = !!r.answer && r.answer.reason === "signin-trial-full"; /* plant:h-trial-full */
+  if (due && !freed && !trialFull) return { answer: a, state: keepWho(next, a) };
   /* A provider or service not reached, or a service that answered only that it cannot take the request now, is asked again at the next
      check, the seal kept (RENEW_KEEPS); anything else needs the lead. */
   if (r.answer && RENEW_KEEPS.has(r.answer.reason)) return { answer: withRevoked(r.answer), state: next };
   delete next.refreshSealed; /* plant:h-forget */
   next.signinAsk = true;
-  return { answer: withRevoked({ ok: false, reason: "signin-ask" }), state: next };
+  if (trialFull) next.signinTrialFull = true; else delete next.signinTrialFull;
+  return { answer: withRevoked({ ok: false, reason: trialFull ? "signin-trial-full" : "signin-ask" }), state: next };
 }
 
 /** Whether a check's answer `a`, with the state `st` it left, renews the sign-in at once: the licence or trial runs, this Studio is

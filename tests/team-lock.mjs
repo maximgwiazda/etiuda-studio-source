@@ -33,7 +33,6 @@ import * as Ring from "../src/ring.mjs";
 import * as Studio from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
-import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -220,8 +219,8 @@ async function loadShellForLock(ud, mockRelay) {
   Object.assign(env, await seatEnv(ud, true, env, ROOTK.privateKey), env);
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
 
-  dropEntry(nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs")));
-  const load = Module._load, write = process.stderr.write, before = cacheMark();
+  delete nodeRequire.cache[nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs"))];
+  const load = Module._load, write = process.stderr.write, before = new Set(Object.keys(nodeRequire.cache));
 
   Module._load = function (req) {
     if (req === "electron") return electron;
@@ -230,7 +229,10 @@ async function loadShellForLock(ud, mockRelay) {
     return load.apply(this, arguments);
   };
 
-  const dropCache = () => dropSince(before, main);
+  const dropCache = () => {
+    delete nodeRequire.cache[main];
+    for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k];
+  };
 
   const restore = () => {
     Module._load = load;

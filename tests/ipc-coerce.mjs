@@ -39,7 +39,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { withoutComments } from "./source-text.mjs";
 import { plantText } from "./plant-copy.mjs";
 import { seatEnv } from "./seated.mjs";
-import { dropEntry, dropWhere } from "./cache-drop.mjs";
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -873,7 +872,7 @@ async function behaviour() {
     return null;
   };
   try {
-    dropEntry(MAIN);
+    delete require.cache[MAIN];
     require(MAIN);
     for (let i = 0; i < 1000 && !windows.length; i++) await new Promise(r => setTimeout(r, 25));
     const obj = { bad: true }, arr = ["pl"], num = 7, nul = "a\0b";
@@ -1078,7 +1077,9 @@ function replaceOnce(file, from, to, rel) {
 function dropLoaded(tree) {
   if (!tree) return;
   const prefix = path.resolve(tree).toLowerCase();
-  dropWhere((key) => path.resolve(key).toLowerCase().startsWith(prefix));
+  for (const key of Object.keys(require.cache)) {
+    if (path.resolve(key).toLowerCase().startsWith(prefix)) delete require.cache[key];
+  }
 }
 
 async function main() {

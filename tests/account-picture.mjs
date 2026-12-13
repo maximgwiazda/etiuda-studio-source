@@ -64,7 +64,6 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 import { loadPage } from "./page-stand-in.mjs";
-import { dropEntry } from "./cache-drop.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
@@ -444,7 +443,7 @@ async function shellOn(o = {}) {
     return load.apply(this, arguments);
   };
   let mod = null;
-  try { dropEntry(main); mod = require(main); } finally { Module._load = load; }
+  try { delete require.cache[main]; mod = require(main); } finally { Module._load = load; }
   const ev = { senderFrame: { parent: null, url: pathToFileURL(path.join(o.root, "ui", "index.html")).href }, sender: undefined };
   const ask = async (ch, ...a) => { if (!handlers[ch]) throw new Error("no channel " + ch); return handlers[ch](ev, ...a); };
   const file = (name) => path.join(ud, name);

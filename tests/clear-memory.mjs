@@ -19,7 +19,6 @@ import { loadPage } from "./page-stand-in.mjs";
 import * as Sign from "../src/sign.mjs";
 import * as Saved from "../src/saved-format.cjs";
 import { seatEnv } from "./seated.mjs";
-import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 
 const nodeRequire = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -152,8 +151,8 @@ async function loadShellLab(ud, opts = {}) {
   const was = {};
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
 
-  dropEntry(nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs")));
-  const load = Module._load, write = process.stderr.write, before = cacheMark();
+  delete nodeRequire.cache[nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs"))];
+  const load = Module._load, write = process.stderr.write, before = new Set(Object.keys(nodeRequire.cache));
   process.stderr.write = (chunk, ...rest) => {
     got.said.push(Buffer.isBuffer(chunk) ? chunk.toString("utf8") : String(chunk));
     return write.call(process.stderr, chunk, ...rest);
@@ -166,7 +165,10 @@ async function loadShellLab(ud, opts = {}) {
     return load.apply(this, arguments);
   };
 
-  const dropCache = () => dropSince(before, MAIN);
+  const dropCache = () => {
+    delete nodeRequire.cache[MAIN];
+    for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k];
+  };
 
   const restore = () => {
     Module._load = load;

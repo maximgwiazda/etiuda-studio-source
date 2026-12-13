@@ -53,7 +53,6 @@ import * as Studio from "../src/studio.mjs";
 import * as Engine from "../src/engine.mjs";
 import { clearScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
-import { cacheMark, dropSince } from "./cache-drop.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -217,8 +216,8 @@ async function loadShell(ud, thread, more) {
   const was = {};
   Object.assign(env, await seatEnv(ud, true, (more || {})), (more || {}));
   for (const key of Object.keys(env)) { was[key] = process.env[key]; process.env[key] = env[key]; }
-  const load = Module._load, before = cacheMark();
-  const dropCache = () => dropSince(before, main);
+  const load = Module._load, before = new Set(Object.keys(nodeRequire.cache));
+  const dropCache = () => { delete nodeRequire.cache[main]; for (const key of Object.keys(nodeRequire.cache)) if (!before.has(key)) delete nodeRequire.cache[key]; };
   Module._load = function (req) {
     if (req === "electron") return electron;
     if (req === "node:child_process" || req === "child_process") return cp;

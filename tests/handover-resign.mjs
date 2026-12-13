@@ -35,7 +35,6 @@ import * as Store from "../src/team-store.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { seatEnv } from "./seated.mjs";
-import { cacheMark, dropSince } from "./cache-drop.mjs";
 import { copyPlants } from "./plant-copy.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
@@ -231,8 +230,8 @@ async function loadShell(ud, thread) {
   Object.assign(env, await seatEnv(ud, true, {}));
   const was = {};
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
-  const load = Module._load, before = cacheMark();
-  const dropCache = () => dropSince(before, main);
+  const load = Module._load, before = new Set(Object.keys(nodeRequire.cache));
+  const dropCache = () => { delete nodeRequire.cache[main]; for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k]; };
   Module._load = function (req) {
     if (req === "electron") return electron;
     if (req === "node:child_process" || req === "child_process") return cp;

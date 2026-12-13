@@ -396,7 +396,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2145; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2147; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -1232,7 +1232,7 @@ async function recordAnswers(K0, rules, extraEnv) {
   /* One licence of two desk seats on tenant A, its lead signed in. */
   const w = world(K, { env: Object.assign({ REVOKED: RECORD_REVOKED }, extraEnv) });
   const lead = newKey();
-  await attachOwned(w, lead, "s110-lead", { tenant: TENANT_A, leadSeats: 1, seats: 2, order: "INV-110" });
+  const lic0 = await attachOwned(w, lead, "s110-lead", { tenant: TENANT_A, leadSeats: 1, seats: 2, order: "INV-110" });
   let tick = 0;
   const tt = () => w.clock.now + 10 * (++tick);
   const p1 = keep("seated", "signin/desk", "a certificate for this desk on the licence that admits its person, and the licence's doors, here none",
@@ -1252,6 +1252,10 @@ async function recordAnswers(K0, rules, extraEnv) {
   await freeSeat(w, lead, "desk", p1.body && p1.body.certificate ? p1.body.certificate.person : "", { t: tt() });
   keep("signin", "signin/desk", "a renewal of a seat its lead freed: only an interactive sign-in takes it again",
     await deskSignin(w, msToken(w, { sub: "s110-p1" }), { renew: true, desk: "s110-d1", t: tt() }));
+  /* The licence's owner signs the second person out everywhere: the same answer, saying why, so the desk says so. */
+  await signOut(w, lead, [personOn(w, lic0.id, personHash(w, msIss(TENANT_A), "s110-p2"))], { t: tt() });
+  keep("signin-everywhere", "signin/desk", "a renewal of a desk its person was signed out of everywhere: \"signin\", why \"signed-out\", and only an interactive sign-in takes it again",
+    await deskSignin(w, msToken(w, { sub: "s110-p2" }), { renew: true, desk: "s110-d2", t: tt() }));
   /* No licence admits them: a renewal of a desk key held for a person on another tenant, past anything a first sign-in may have
      started for them (a desk-only trial), so the case is the same answer whether or not a first sign-in starts one. */
   const w9 = world(K, { env: Object.assign({ REVOKED: RECORD_REVOKED }, extraEnv) });
@@ -1394,6 +1398,26 @@ async function recordAnswers(K0, rules, extraEnv) {
   keep("slow-down", "signin/desk", "over the route's limit for this desk key or address", slow);
   const w4 = world(K, { env: Object.assign({ PROVIDERS: "not a list", REVOKED: RECORD_REVOKED }, extraEnv) });
   keep("unavailable", "signin/desk", "the service holds no list of providers it can read", await deskSignin(w4, msToken(w4, { sub: "s110-u" }), { desk: "s110-g1" }));
+  /* A trial's owner who pays for fewer seats than the trial seated (attach.mjs step 5): one colleague, their own trial had, waits with reason
+     "trial-full"; another, signing in afresh with their own desk trial running, is certified on it, "left" beside it naming the trial, why
+     "no-seat". Last, so no case before it changes. */
+  const w14 = world(K, { env: Object.assign({ REVOKED: RECORD_REVOKED }, extraEnv) });
+  const k14 = newKey(), o14 = await signin(w14, k14, GOOG, googleToken(w14, { sub: "s110-to" }));
+  hadTrial(w14, personHash(w14, "https://accounts.google.com", "s110-tf"));
+  for (const sub of ["s110-tf", "s110-tl"]) {
+    const m = await deskSignin(w14, googleToken(w14, { sub }), { desk: sub });
+    admitPerson(w14, k14, m.body.code);
+    w14.clock.now += 1000;
+    await deskSignin(w14, googleToken(w14, { sub }), { desk: sub });
+  }
+  await attach(w14, { team: true, personal: true, owner: o14.body.me, leadSeats: 0, seats: 1, order: "INV-110tf" });
+  w14.clock.now += HOUR;
+  keep("trial-full", "signin/desk", "a colleague seated on a trial its owner then paid for with fewer seats than it seated, their own trial had: no certificate, their code, and"
+    + " reason \"trial-full\", the trial ended and the licence bought after it with no free seat for them; seated by a later renewal once a seat is free",
+    await deskSignin(w14, googleToken(w14, { sub: "s110-tf" }), { renew: true, desk: "s110-tf", t: w14.clock.now + 1 }));
+  keep("left-no-seat", "signin/desk", "the same for a colleague whose own desk trial still runs, signing in afresh: a certificate on that trial, and \"left\""
+    + " beside it, the trial's reference, the team, why \"no-seat\" and when",
+    await deskSignin(w14, googleToken(w14, { sub: "s110-tl" }), { desk: "s110-tl2", t: w14.clock.now + 2 }));
   return out;
 }
 /* The answers core.mjs can give on signin/desk and signout/desk, read from its text: each answer(status, {...}) in the two routes
@@ -5390,9 +5414,9 @@ async function legs(K, ck) {
   });
 
   /* THE OFFER'S SWITCH (the variable STORE_OFFER, read where the offer is made): set to exactly "closed", no answer of the record's
-     signin/desk and signout/desk cases carries storeOffer in any shape, the ok ones (eighteen) included, over rules that carry the
+     signin/desk and signout/desk cases carries storeOffer in any shape, the ok ones (twenty-four) included, over rules that carry the
      store's forms; unset, empty or any other text, every one is what the same Worker sends without the variable (by the record's shape, as each run draws its own keys), and
-     the same eighteen offer. So a mistyped value neither closes the offer silently nor breaks a sign-in. */
+     the same twenty-four offer. So a mistyped value neither closes the offer silently nor breaks a sign-in. */
   await leg("s147d", async () => {
     const take = async extra => {
       const cases = await recordAnswers(K, RULES_OFFER, extra);
@@ -5410,7 +5434,7 @@ async function legs(K, ck) {
     }
     const stripped = closed.cases.every((c, i) => { const b = c.body && typeof c.body === "object" ? Object.assign({}, base.cases[i].body) : base.cases[i].body;
       if (b && typeof b === "object") delete b.storeOffer; return shape(c.body) === shape(b) && c.status === base.cases[i].status; });
-    ck(base.oks === 22 && base.offered === 22 && closed.oks === 22 && closed.offered === 0 && closed.any === 0 && stripped && same.every(Boolean),
+    ck(base.oks === 24 && base.offered === 24 && closed.oks === 24 && closed.offered === 0 && closed.any === 0 && stripped && same.every(Boolean),
       "s147d STORE_OFFER set to \"closed\": no answer of signin/desk carries storeOffer (" + closed.offered + " of " + closed.oks + " ok answers offer, "
       + closed.any + " of " + closed.cases.length + " cases mention it, every other name and value of each answer, by the record's shape, as without the variable: " + (stripped ? "yes" : "NO")
       + "); unset, " + base.offered + " of " + base.oks + " offer; " + others.length + " other values (empty, wrong case, padded, truthy-looking) each answer all "
@@ -17149,10 +17173,10 @@ async function legs(K, ck) {
     const place = w.db.raw.prepare("SELECT seen_at FROM desk_keys WHERE desk_key = ? AND licence = ?").get(desk.pub, lic.id);
     const dseat = seatOf(w, "desk", M), marked = w.db.raw.prepare("SELECT out_at FROM person_desks WHERE person = ? AND desk_key = ?").get(M, desk.pub);
     ck(readsAfter !== "reads" && deskAfter === "403 seat-lapsed" && freedKeys.indexOf(desk.pub) >= 0 && !!place && place.seen_at === 0
-      && !!marked && marked.out_at > 0 && !!dseat && dseat.licence === lic.id && dseat.proved_at > 0 && teamRow(w, lic.id, M).length === 1 && renewed.status === 403 && renewed.body.reason === "signin",
+      && !!marked && marked.out_at > 0 && !!dseat && dseat.licence === lic.id && dseat.proved_at > 0 && teamRow(w, lic.id, M).length === 1 && renewed.status === 403 && renewed.body.reason === "signin" && renewed.body.why === "signed-out",
       "SO1b the member's desk session drops at its relay at once and a new hello is refused; the desk's place is unseen, its renewal answered"
-      + " \"signin\", so it asks a fresh sign-in, and its seat and admission stay: " + JSON.stringify({ readsAfter, deskAfter, place: place && place.seen_at,
-        marked: !!marked && marked.out_at > 0, seat: dseat && dseat.proved_at > 0, renewed: reason(renewed) }));
+      + " \"signin\" saying why, \"signed-out\", so it asks a fresh sign-in, and its seat and admission stay: " + JSON.stringify({ readsAfter, deskAfter, place: place && place.seen_at,
+        marked: !!marked && marked.out_at > 0, seat: dseat && dseat.proved_at > 0, renewed: reason(renewed), why: renewed.body && renewed.body.why }));
     ck(othersRows(w, [P, M]) === others0 && outboxOf(w).length === 0,
       "SO1c nothing of anyone else on the licence changes, the owner and a third lead included, and every notice was taken: " + (othersRows(w, [P, M]) === others0));
     w.clock.now += 1000;
@@ -17418,11 +17442,11 @@ async function legs(K, ck) {
     const late = await beforeBatch(w, /^INSERT INTO seats \(person/, async () => { out2 = await signOut(w, ko, [personOn(w, lic.id, T.M)], { t: tn() }); },
       () => deskSignin(w, tok(), { desk: "sr1-m", renew: true, t: tn() }));
     const place = w.db.raw.prepare("SELECT seen_at FROM desk_keys WHERE desk_key = ? AND licence = ?").get(deskOf("sr1-m").pub, lic.id);
-    ck(reason(back) === "200 ok" && backOpens === "open" && reason(out2) === "200 ok" && reason(late) === "403 signin" && !late.body.certificate
+    ck(reason(back) === "200 ok" && backOpens === "open" && reason(out2) === "200 ok" && reason(late) === "403 signin" && late.body.why === "signed-out" && !late.body.certificate
       && !!place && place.seen_at === 0,
       "SR1b signed in again and signed out once more, this time Sign out everywhere landing after the desk's renewal read its mark and before"
-      + " the renewal's batch: the renewal is answered \"signin\", with no certificate and no place: "
-      + JSON.stringify({ back: reason(back), backOpens, out2: reason(out2), late: reason(late), place: place && place.seen_at }));
+      + " the renewal's batch: the renewal is answered \"signin\", why \"signed-out\", with no certificate and no place: "
+      + JSON.stringify({ back: reason(back), backOpens, out2: reason(out2), late: reason(late), why: late.body && late.body.why, place: place && place.seen_at }));
     w.clock.now += 1000;
     const again = await deskSignin(w, tok(), { desk: "sr1-m", t: tn() }), againOpens = await T.opens(again);
     w.clock.now += HOUR;
@@ -20753,7 +20777,7 @@ const PLANTS = [
   { name: "everywhere-desk-places", reds: ["SO1b"], subs: [["core.mjs", "      c.db.prepare(\"UPDATE desk_keys SET seen_at = 0 WHERE person = ?1 AND licence = ?2\").bind(P, L), /* plant:everywhere-desk-places */\n", ""]] },
   { name: "everywhere-desks-out", reds: ["SO1b", "SO3b"], subs: [["core.mjs", "\"WHERE person = ?1 AND (desk_key IN (SELECT desk_key FROM desk_keys WHERE person = ?1 AND licence = ?2 AND seen_at > 0)\" /* plant:everywhere-desks-out */", "\"WHERE person = ?1 AND (0\""]] },
   { name: "everywhere-desks-live", reds: ["SO6"], subs: [["core.mjs", "AND licence = ?2 AND seen_at > 0)\" /* plant:everywhere-desks-out */", "AND licence = ?2)\" /* plant:everywhere-desks-out */"]] },
-  { name: "everywhere-desk-renew", reds: ["SO1b", "SO3b"], subs: [["core.mjs", "      if (renew && await outHere()) return again(); /* plant:everywhere-desk-renew */\n", ""], ["core.mjs", " || await outHere() /* plant:renew-out-after */", ""]] },
+  { name: "everywhere-desk-renew", reds: ["SO1b", "SO3b"], subs: [["core.mjs", "      if (renew && await outHere()) return signedOut(); /* plant:everywhere-desk-renew */\n", ""], ["core.mjs", " || await outHere() /* plant:renew-out-after */", ""]] },
   { name: "freed-at-seen", reds: ["SR1a", "SR2", "SR3a", "SR4", "SR5", "SR9", "SR10", "SR13"], subs: [["core.mjs", "const FREED_AT = at => \"MAX(\" + at + \", desk_keys.seen_at + 1)\"; /* plant:freed-at-seen */", "const FREED_AT = at => at;"]] },
   { name: "notice-issued-at", reds: ["SR1a", "SR2", "SR3a", "SR4"], subs: [["core.mjs", "const issued = Math.max(now, ...keys.map(k => k.at)); /* plant:notice-issued-at */", "const issued = now;"]] },
   { name: "notice-at-raw", reds: ["SR1a", "SR2", "SR3a", "SR4"], subs: [["core.mjs", "\"SELECT desk_key, at FROM freed_desks WHERE licence = ?1 AND desk_key IN (SELECT value FROM json_each(?2)) AND (\"; /* plant:notice-at-raw */", "\"SELECT desk_key, MIN(at, ?3) AS at FROM freed_desks WHERE licence = ?1 AND desk_key IN (SELECT value FROM json_each(?2)) AND (\";"]] },
@@ -20762,6 +20786,9 @@ const PLANTS = [
   { name: "renew-out-batch", reds: ["SR1b", "SR3b"], subs: [["core.mjs", "gate += \"AND NOT \" + DESK_OUT(P, q(opt.deskKey), L) + \" \"; /* plant:renew-out-batch */", "gate += \"\";"]] },
   { name: "renew-held-after", reds: ["SR3b"], subs: [["core.mjs", "return badToken(); /* plant:renew-held-after */", ";"]] },
   { name: "renew-out-after", reds: ["SR1b"], subs: [["core.mjs", " || await outHere() /* plant:renew-out-after */", ""]] },
+  /* The why beside "signin" where Sign out everywhere caused it, at the read and after the batch. */
+  { name: "why-signed-out", reds: ["SO1b", "SR1b"], subs: [["core.mjs", "reason: \"signin\", why: \"signed-out\", revoked", "reason: \"signin\", revoked"]] },
+  { name: "renew-out-why", reds: ["SR1b"], subs: [["core.mjs", "return await outHere() ? signedOut() : again(); /* plant:renew-out-why */", "return again();"]] },
   { name: "desk-out-live", reds: ["SR7"], subs: [["core.mjs", "+ \" AND NOT EXISTS (SELECT 1 FROM desk_keys k WHERE k.licence = \" + L + \" AND k.person = d.person AND k.desk_key = d.desk_key AND k.seen_at > 0)\" /* plant:desk-out-live */", "+ \"\""]] },
   { name: "wait-clears-out", reds: ["SR6c"], subs: [["core.mjs", ": \", out_at = 0\" /* plant:wait-clears-out */))", ": \"\"))"]] },
   { name: "withdraw-freed-at", reds: ["SR9"], subs: [["core.mjs", "SELECT licence, desk_key, \" + FREED_AT(\"?3\") /* plant:withdraw-freed-at */ + \", \" + deskFreedUntil(FREED_AT(\"?3\"))", "SELECT licence, desk_key, ?3, \" + deskFreedUntil(\"?3\")"]] },

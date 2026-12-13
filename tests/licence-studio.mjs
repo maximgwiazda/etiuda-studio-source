@@ -92,7 +92,6 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { standInD1 } from "./d1-stand-in.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -300,8 +299,8 @@ async function loadShell(ud, svc, o) {
     XDG_CURRENT_DESKTOP: "GNOME", STUDIO_VENDOR_KEY: ROOTK.pub, STUDIO_RELAY_ROOT: ROOTK.pub, STUDIO_PROJECTS: path.join(ud, "projects") }, opts.env || {});
   const was = {};
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
-  dropEntry(nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs")));
-  const load = Module._load, write = process.stderr.write, before = cacheMark();
+  delete nodeRequire.cache[nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs"))];
+  const load = Module._load, write = process.stderr.write, before = new Set(Object.keys(nodeRequire.cache));
   /* The two timers armLicenceCheck asks for are recorded and handed back unarmed; every other timer is the runtime's own. */
   const realTimeout = globalThis.setTimeout, realInterval = globalThis.setInterval;
   const ours = () => /armLicenceCheck/.test(String(new Error().stack));
@@ -324,7 +323,10 @@ async function loadShell(ud, svc, o) {
     if (/^studio {2}/.test(line)) { got.said.push(line.trim()); return true; }
     return write.call(process.stderr, s);
   };
-  const dropCache = () => dropSince(before, main);
+  const dropCache = () => {
+    delete nodeRequire.cache[main];
+    for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k];
+  };
   const restore = () => {
     globalThis.setTimeout = realTimeout; globalThis.setInterval = realInterval;
     Module._load = load; process.stderr.write = write; dropCache();
@@ -1294,13 +1296,13 @@ async function wireCalls(at, value) {
   if (value === undefined) delete process.env.ETIUDA_LICENCE_ORIGIN; else process.env.ETIUDA_LICENCE_ORIGIN = value;
   Module._load = function (req) { return req === "electron" ? electron : load.apply(this, arguments); };
   try {
-    dropEntry(nodeRequire.resolve(at));
+    delete nodeRequire.cache[nodeRequire.resolve(at)];
     const wire = nodeRequire(at);
     try { await wire.licenceRequest("check", Buffer.from("{}")); } catch { /* the stand-in's answer is not the point */ }
     return seen[0] || "(no call)";
   } finally {
     Module._load = load;
-    dropEntry(nodeRequire.resolve(at));
+    delete nodeRequire.cache[nodeRequire.resolve(at)];
     if (was === undefined) delete process.env.ETIUDA_LICENCE_ORIGIN; else process.env.ETIUDA_LICENCE_ORIGIN = was;
   }
 }

@@ -26,7 +26,6 @@ import { loadPage } from "./page-stand-in.mjs";
 import { useRunKey, startsAtSignIn, studioOn } from "./login-run-stub.mjs";
 import OffWindows from "./off-windows.cjs";
 import { seatEnv } from "./seated.mjs";
-import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 
 let labApp = null;
 const nodeRequire = createRequire(import.meta.url);
@@ -155,8 +154,8 @@ async function loadShellLab(ud) {
   const was = {};
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
 
-  dropEntry(nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs")));
-  const load = Module._load, write = process.stderr.write, before = cacheMark();
+  delete nodeRequire.cache[nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs"))];
+  const load = Module._load, write = process.stderr.write, before = new Set(Object.keys(nodeRequire.cache));
 
   Module._load = function (req) {
     if (req === "electron") return electron;
@@ -165,7 +164,10 @@ async function loadShellLab(ud) {
     return load.apply(this, arguments);
   };
 
-  const dropCache = () => dropSince(before, MAIN);
+  const dropCache = () => {
+    delete nodeRequire.cache[MAIN];
+    for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k];
+  };
 
   const restore = () => {
     Module._load = load;
