@@ -14,6 +14,7 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { uiCode } from "./ui-code.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
@@ -258,14 +259,14 @@ try {
     const labAt = path.join(srcDir, "signin-lab.cjs"), wireAt = path.join(srcDir, "wire.cjs"), was = process.env.ETIUDA_RELAY_ORIGIN;
     const real = require(labAt), saved = require.cache[require.resolve(labAt)];
     delete process.env.ETIUDA_RELAY_ORIGIN;
-    delete require.cache[require.resolve(wireAt)];
+    dropEntry(require.resolve(wireAt));
     require.cache[require.resolve(labAt)] = { id: labAt, filename: labAt, loaded: true, children: [], exports: Object.assign({}, real, { lab: null, testService: testing }) };
     try {
       const R = await import(pathToFileURL(path.join(srcDir, "relay.mjs")).href + "?ts9=" + (++relayLoads));
       return { made: R.NEW_TEAMS_URL, fallback: R.RELAY_URL };
     } finally {
       require.cache[require.resolve(labAt)] = saved;
-      delete require.cache[require.resolve(wireAt)];
+      dropEntry(require.resolve(wireAt));
       if (was === undefined) delete process.env.ETIUDA_RELAY_ORIGIN; else process.env.ETIUDA_RELAY_ORIGIN = was;
     }
   };

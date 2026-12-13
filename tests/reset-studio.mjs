@@ -52,6 +52,7 @@ import { copyPlants } from "./plant-copy.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { useRunKey, startsAtSignIn, studioOn, STUDIO_EXE, DESK_EXE } from "./login-run-stub.mjs";
 import OffWindows from "./off-windows.cjs";
+import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 
 const nodeRequire = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -212,8 +213,8 @@ async function loadShellLab(ud, opts = {}) {
   const was = {};
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
 
-  delete nodeRequire.cache[nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs"))];
-  const load = Module._load, write = process.stderr.write, before = new Set(Object.keys(nodeRequire.cache));
+  dropEntry(nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs")));
+  const load = Module._load, write = process.stderr.write, before = cacheMark();
 
   Module._load = function (req) {
     if (req === "electron") return electron;
@@ -222,10 +223,7 @@ async function loadShellLab(ud, opts = {}) {
     return load.apply(this, arguments);
   };
 
-  const dropCache = () => {
-    delete nodeRequire.cache[MAIN];
-    for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k];
-  };
+  const dropCache = () => dropSince(before, MAIN);
 
   const restore = () => {
     Module._load = load;

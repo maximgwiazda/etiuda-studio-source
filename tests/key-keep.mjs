@@ -30,6 +30,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { dropScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
 import { textHolder } from "./ui-code.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -117,7 +118,7 @@ async function loadShell(name, o) {
   process.stderr.write = quiet;
   console.error = (...a) => { got.logged.push(a.map(String).join(" ")); };
   try {
-    delete require.cache[main];
+    dropEntry(main);
     got.mod = require(main);
     for (let i = 0; i < 1250 && !got.windows.length; i++) await settle();
   } finally { process.stdout.write = outWrite; }

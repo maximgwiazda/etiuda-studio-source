@@ -60,6 +60,7 @@ import * as Studio from "../src/studio.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /* The string table's pairs (ui/lang.js, its PL block): a settled sentence is found by its key, whole or by its opening words,
@@ -257,7 +258,7 @@ async function shell() {
   /* A Studio that works, as a lead's does (the gate refuses a closed channel of one that does not). */
   for (const [k, v] of Object.entries(await seatEnv(ud, true, {}))) { if (v === null) delete process.env[k]; else process.env[k] = v; }
   try {
-    delete require.cache[MAIN];
+    dropEntry(MAIN);
     require(MAIN);
     for (let i = 0; i < 2500 && !got.windows.length; i++) await sleep(10);
   } finally { Module._load = load; }

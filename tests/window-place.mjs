@@ -27,6 +27,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { plantHolder, plantText } from "./plant-copy.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -178,9 +179,9 @@ async function loadShellLab(ud, opts = {}) {
   const mainPath = path.join(ROOT, "shell", "main.js");
   const placePath = path.join(ROOT, "src", "window-place.cjs");
   const sizePath = path.join(ROOT, "src", "window-size.cjs");
-  delete require.cache[mainPath];
-  delete require.cache[placePath];
-  delete require.cache[sizePath];
+  dropEntry(mainPath);
+  dropEntry(placePath);
+  dropEntry(sizePath);
 
   if (opts.offscreen !== undefined) process.env.STUDIO_TEST_OFFSCREEN = opts.offscreen;
   else delete process.env.STUDIO_TEST_OFFSCREEN;

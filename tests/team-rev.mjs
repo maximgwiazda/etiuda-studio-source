@@ -34,6 +34,7 @@ import { writeSpan } from "../src/stats.mjs";
 import { writeWhole } from "../src/whole-write.cjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 import { olderFolderTeam } from "./older-folder-team.mjs"; /* the folder team is made by the fixture, not by Studio (the folder team's removal) */
 
 const nodeRequire = createRequire(import.meta.url);
@@ -582,7 +583,7 @@ async function loadShellHelper(ud) {
     return load.apply(this, arguments);
   };
 
-  delete nodeRequire.cache[main];
+  dropEntry(main);
   const mod = nodeRequire(main);
 
   got.event = { senderFrame: { parent: null, url: pathToFileURL(ui).href }, sender: got.windows[0] && got.windows[0].webContents };
@@ -597,7 +598,7 @@ async function loadShellHelper(ud) {
 
   const cleanup = () => {
     Module._load = load;
-    delete nodeRequire.cache[main];
+    dropEntry(main);
     for (const k of Object.keys(was)) {
       if (was[k] === undefined) delete process.env[k];
       else process.env[k] = was[k];

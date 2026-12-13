@@ -55,6 +55,7 @@ import { copyPlants, markHolder, pageLine } from "./plant-copy.mjs";
 import { seatEnv } from "./seated.mjs";
 import { publishAt } from "./plain-publish.mjs";
 import { uiSources } from "./ui-code.mjs";
+import { cacheMark, dropSince, dropEntry } from "./cache-drop.mjs";
 import { olderFolderTeam } from "./older-folder-team.mjs"; /* the folder team is made by the fixture, not by Studio (the folder team's removal) */
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -546,8 +547,8 @@ async function loadShellForMove(ud, mockRelay, projects) {
   const was = {};
   for (const k of Object.keys(env)) { was[k] = process.env[k]; process.env[k] = env[k]; }
 
-  delete nodeRequire.cache[nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs"))];
-  const load = Module._load, write = process.stderr.write, before = new Set(Object.keys(nodeRequire.cache));
+  dropEntry(nodeRequire.resolve(path.join(ROOT, "src", "wire.cjs")));
+  const load = Module._load, write = process.stderr.write, before = cacheMark();
 
   Module._load = function (req) {
     if (req === "electron") return electron;
@@ -568,10 +569,7 @@ async function loadShellForMove(ud, mockRelay, projects) {
     return write.call(process.stderr, s);
   };
 
-  const dropCache = () => {
-    delete nodeRequire.cache[main];
-    for (const k of Object.keys(nodeRequire.cache)) if (!before.has(k)) delete nodeRequire.cache[k];
-  };
+  const dropCache = () => dropSince(before, main);
 
   const restore = () => {
     Module._load = load;

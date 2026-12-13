@@ -244,6 +244,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { seatEnv } from "./seated.mjs";
 import { textHolder, uiCode, uiSources, uiTexts, UI_TABLE } from "./ui-code.mjs";
+import { dropEntry } from "./cache-drop.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /* The string table's pairs (ui/lang.js, its PL block): a settled sentence is found by its key, whole or by its opening words,
@@ -790,7 +791,7 @@ async function shellOn(o = {}) {
     return load.apply(this, arguments);
   };
   let mod = null;
-  try { delete require.cache[main]; mod = require(main); } finally { Module._load = load; }
+  try { dropEntry(main); mod = require(main); } finally { Module._load = load; }
   /* `o.sender` stands for the asking page's webContents (e.sender), `o.storage` for safeStorage. */
   const ev ={ senderFrame: { parent: null, url: pathToFileURL(path.join(root, "ui", "index.html")).href }, sender: o.sender };
   const ask = async (ch, ...a) => { if (!handlers[ch]) throw new Error("no channel " + ch); return handlers[ch](ev, ...a); };
