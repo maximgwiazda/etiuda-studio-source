@@ -599,6 +599,9 @@
       /* Desks an erasure took off (section 13; the ruling). The copywriter's words. */
       + (d.erasedLeft ? '<p class="lede" data-erased-left>' + esc(T("A person on this team asked for their data to be deleted from Etiuda, so their desks were taken off the team: {N}.", { N: d.erasedLeft })) + "</p>" : "")
       + (S.handoverDone && dir && samePath(S.handoverDone, dir) ? '<p class="lede" data-handover-done>' + esc(T("The team now uses this Studio.")) + "</p>" : "")
+      /* The catalogs a handover could not sign again under the new lead, kept on the team until each is published again. */
+      + (Array.isArray(d.unsigned) && d.unsigned.length
+        ? '<p class="lede" data-handover-unsigned>' + esc(T("Desks can open these catalogs again once they are published: {NAMES}.", { NAMES: d.unsigned.join(", ") })) + "</p>" : "")
       + (needsLicence ? '<p class="lede" data-licence-needed>' + esc(keepWords) + "</p>" : "")
       + reinviteLine(d) + publishing
       + (S.dkNote && S.dkNote.length ? '<p class="lede">' + S.dkNote.map(esc).join("<br>") + "</p>" : "");

@@ -1643,7 +1643,7 @@ let doorButtonsWere = false;
       + esc(T("This Studio will use the licence's paid team leader seat.")) + "</p>"
       + namingShownLater(n)
       + '<div class="s-proxy-acts"><button type="button" class="btn" data-act="naming-notnow">' + esc(T("Not now")) + "</button>"
-      + '<button type="button" class="btn solid" data-act="naming-accept">' + esc(T("Accept")) + "</button></div>";
+      + '<button type="button" class="btn solid" data-act="naming-accept">' + esc(T("Confirm")) + "</button></div>";
   }
   let namingEl = null, namingWired = false;
   function namingUnmount() {

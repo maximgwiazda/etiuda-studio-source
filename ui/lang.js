@@ -1675,6 +1675,7 @@
     "Primary": "Główny",
     "Remove": "Usuń",
     "Add a language": "Dodaj język",
+    "Add": "Dodaj",
     "Code": "Kod",
     "A code, as en and pl are, and what the language is called in itself.":
       "Kod, na przykład en albo pl, i nazwa języka w tym języku.",
@@ -3214,6 +3215,7 @@
     "Undo here": "Cofnij w tym miejscu",
     "undone": "cofnięte",
     "and {PLACES} more": "i jeszcze {PLACES}",
+    "Other changed cards: {N}": "Pozostałe zmienione karty: {N}",
     "{TITLE}, from “{FROM}” to “{TO}”": "{TITLE}, z kategorii „{FROM}” do „{TO}”",
     "A new change: {LINE}": "Nowa zmiana: {LINE}",
     "Undone: {LINE}": "Cofnięto: {LINE}",
@@ -3348,6 +3350,9 @@
       "Trwa przekazywanie zespołu nowemu kluczowi podpisu. Jeśli Studio zamknie się wcześniej, po ponownym uruchomieniu dokończy od miejsca, w którym przerwało.",
     "The team now uses this Studio.":
       "Zespół korzysta teraz z tego Studia.",
+    /* The catalogs a handover could not sign again under the new key; the designer's words. */
+    "Desks can open these catalogs again once they are published: {NAMES}.":
+      "Stanowiska otworzą te katalogi po ich ponownym opublikowaniu: {NAMES}.",
     "The relay no longer keeps this team, as its licence has ended, so it was not handed over and nothing changed. To go on with the new key, sign in with an account that holds a licence, from the Menu, under Settings, then Account, and start a new team here on the Team screen.":
       "Przekaźnik nie prowadzi już tego zespołu, bo jego licencja dobiegła końca, więc zespołu nie przekazano i nic się nie zmieniło. Aby pracować dalej z nowym kluczem, trzeba zalogować się kontem z licencją, z menu, w Ustawieniach, w części Konto, i założyć tu nowy zespół na ekranie Zespół.",
     "The handover did not complete, as no licence was issued for it. Sign in again under Account, then try again.":

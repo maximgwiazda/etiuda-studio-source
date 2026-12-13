@@ -1872,7 +1872,7 @@ async function readInbox(home, teamKeys, removed, o) {
   const countFlags = flagsInReviewCount();
   /* THE PROJECT, THE LOG AND THE CANONICAL FORM ONCE FOR THE WHOLE LISTING. Where the project
      will not read, every file is reviewed on its own as before and says why. */
-  let look = null, headStamp = null, desks = [], formerly = {}, teamRoster = null, cardsById = new Map(), cardIds = new Set(), settled = new Set();
+  let look = null, headStamp = null, desks = [], formerly = {}, teamRoster = null, team = null, cardsById = new Map(), cardIds = new Set(), settled = new Set();
   try {
     const head = readProject(home);
     head.draft = held(kept, head.draft);
@@ -1886,6 +1886,7 @@ async function readInbox(home, teamKeys, removed, o) {
     const teamRead = folder ? await readTeam(folder) : null;
     if (teamRead && teamRead.team && Array.isArray(teamRead.team.roster)) {
       teamRoster = new Set(teamRead.team.roster.map(e => e && e.desk && e.desk.id).filter(Boolean).map(String));
+      team = ownTeam(teamRead, o);
     }
     headStamp = [stampOf(head.draftAt), head.draft.hash, head.project.id, head.project.rev,
       stampOf(path.join(home, REVIEW_LOG)), stampOf(path.join(home, FLAGS_FILE)),
@@ -1958,7 +1959,7 @@ async function readInbox(home, teamKeys, removed, o) {
     try {
       r = await reviewProposal(Object.assign({ project: home, file, rules: [], write: false },
         look || {}, doc ? { proposal: doc } : {}, stamps[i][1] === "-" ? { beside: false } : {},
-        desk ? { deskName: deskLabel(desk) } : {}));
+        desk ? { deskName: deskLabel(desk, rosterName(team, desk.id)) } : {}));
     }
     catch (e) { refusal = e && e.message ? e.message : String(e); said = (e && e.said) || null; }
     if (r && !r.ok) { refusal = r.refusal; said = r.said || null; }
@@ -1996,13 +1997,13 @@ async function readInbox(home, teamKeys, removed, o) {
       /* A FILE THE IMPORTER WROTE, a sheet's or a paste's (its report beside it): the review door's "Imported" with `foreign`. */
       imported: !!(r && r.ok && (r.importedFrom || r.paste)),
       /* WHOSE OWN FILE IT IS, where it is a desk's: the name it goes by here and its id. */
-      desk: r && r.ok && r.desk ? { id: r.desk.id, name: deskLabel(r.desk) } : null,
+      desk: r && r.ok && r.desk ? { id: r.desk.id, name: deskLabel(r.desk, rosterName(team, r.desk.id)) } : null,
       /* THE ORIGINAL'S ID, where this is the file a linked copy's press brought (src/link.mjs). */
       linked: (r && r.ok && r.linked) || null,
     };
     if (gone) row.removed = true; /* plant:f2-queue-mark */
     const identity = desk && doc && typeof doc.id === "string" && doc.id ? desk.id + "\n" + doc.id : null;
-    const flagEntry = desk && deskFlags.length ? { deskId: desk.id, deskLabel: deskLabel(desk), deskName: desk.name || "", flags: deskFlags } : null;
+    const flagEntry = desk && deskFlags.length ? { deskId: desk.id, deskLabel: deskLabel(desk, rosterName(team, desk.id)) || desk.id, deskName: desk.name || "", flags: deskFlags } : null;
     proposals.push(row);
     identities.push(identity);
     flagEntries.push(flagEntry);
@@ -2142,6 +2143,23 @@ function alsoOf(c, lang, head, proposal, named) {
 
 /** One proposal as rows a person decides, each carrying the key the command line prints.
  *  `o.lang` is the screen's reading language, where it names one the catalog declares. */
+/** A team file read from a share, where it is this Studio's own team: it verifies and names the lead key this Studio signs with
+ *  (`o.key`, the signing key file). A file any other key signed, or none where no key is given, is no one's roster. */
+function ownTeam(read, o) {
+  try {
+    const key = o && o.key ? readKeyFile(o.key) : null, t = read && read.valid ? read.team : null;
+    return key && t && t.lead && t.lead.keyId === key.keyId && t.lead.public === key.public ? t : null;
+  } catch { return null; }
+}
+/** The roster of the team file in the folder a project is published to, where ownTeam takes it: what names a desk that
+ *  names none itself. Null otherwise. */
+async function rosterTeam(project, o) {
+  try {
+    const folder = folderHere(project, o);
+    return ownTeam(folder ? await readTeam(folder) : null, o);
+  } catch { return null; }
+}
+
 async function openProposal(dir, file, o) {
   const home = path.resolve(dir);
   const at = path.resolve(file);
@@ -2149,6 +2167,7 @@ async function openProposal(dir, file, o) {
   const r = await reviewProposal({ project: home, file: at, rules: [], write: false, teamKeys: (o && o.teamKeys) || null,
     inbox: path.join(home, INBOX) });
   const name = path.basename(at);
+  const team = r.ok && r.desk ? await rosterTeam(p.project, o) : null;
   if (!r.ok) return { ok: false, refusal: r.refusal, said: r.said || null, file: at, name };
   const known = new Set(r.known.map(k => k.c.key));
   const head = p.draft;
@@ -2169,8 +2188,8 @@ async function openProposal(dir, file, o) {
     /* A paste, so the queue can say so beside the file's own name. Absent is not a paste. */
     paste: !!r.paste,
     /* A DESK'S OWN FILE: the name it goes by, which the attribution field starts from. */
-    desk: r.desk ? { id: r.desk.id, name: deskLabel(r.desk) } : null,
-    deskName: r.desk ? deskLabel(r.desk) : null,
+    desk: r.desk ? { id: r.desk.id, name: deskLabel(r.desk, rosterName(team, r.desk.id)) } : null,
+    deskName: r.desk ? deskLabel(r.desk, rosterName(team, r.desk.id)) : null,
     /* The head pane's four facts. `fromCatalog` is null where the file is this project's own
        catalog come back from a desk, and the pane says so in its own words rather than showing
        an empty cell. */
@@ -2379,11 +2398,11 @@ async function decideProposal(dir, file, decisions, from, note, o) {
   const rules = Object.keys(d).sort()
     .filter(k => d[k] === "accept" || d[k] === "reject")
     .map(k => ({ verb: d[k], pattern: k }));
-  const deskName = (() => {
+  const deskName = await (async () => {
     try { let doc = readCatalogDocument(path.resolve(file));
           if (teamKeys) doc = openedDeskFile(doc, file, teamKeys, Engine.sealRules(), path.join(home, INBOX));
           const dk = deskOf(doc, file, Engine.deskRules());
-          return dk ? deskLabel(dk) : null; } catch { return null; }
+          return dk ? deskLabel(dk, rosterName(await rosterTeam(readProject(home).project, o), dk.id)) : null; } catch { return null; }
   })();
   const r = await reviewProposal({ project: home, file: path.resolve(file), rules,
     from: typeof from === "string" ? from : null, deskName, teamKeys, inbox: path.join(home, INBOX),
@@ -4926,6 +4945,44 @@ async function undoRelayTeam(dir, o) {
  *  "other-hands", or no reason (the behaviour before the ruling), gives the new key a box of its own, so once the team's keys
  *  next change the old key opens nothing published after that. Returns { team, written, box: "kept" or "fresh", desks }, where
  *  `desks` are the admitted desks on the roster at the handover, whom a fresh box may leave behind. */
+/* The folders under `root`, and the absolute ones in `placed`, where a project may be. */
+function projectDirsUnder(root, placed) {
+  let names = [];
+  if (root) { try { names = fs.readdirSync(path.resolve(String(root)), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { names = []; } }
+  return names.map((n) => path.join(path.resolve(String(root)), n))
+    .concat((Array.isArray(placed) ? placed : []).filter((d) => typeof d === "string" && path.isAbsolute(d)).map((d) => path.resolve(d)));
+}
+
+/* THE CATALOGS BEHIND THE SEALED FILES A HANDOVER COULD NOT OPEN, each once: [{catalog, name}]. A sealed file cannot be read, so
+   it is matched to a project in `dirs` by the name a publish of that project writes (fixedName), else to the team catalog id its
+   file name begins with (`<id>.ec`, `<id>-2.ec`). The name is the project's (projectName: its displayName, else its folder's);
+   with no project, the catalog id, else the file's own stem. */
+function unsignedCatalogs(files, catalogs, dirs) {
+  if (!files.length) return [];
+  const projects = [];
+  for (const dir of dirs) {
+    let f = null;
+    try { f = projectAt(dir); } catch { f = null; }
+    if (f && f.project && !projects.some((x) => path.resolve(x.dir) === path.resolve(dir))) projects.push({ dir, project: f.project });
+  }
+  const out = [], seen = new Set();
+  for (const file of files) {
+    const stem = file.replace(/\.ec$/i, "");
+    let p = projects.find((x) => { try { return fixedName(x.dir, x.project, String(x.project.id || "")) === file; } catch { return false; } }) || null;
+    let id = p ? String(p.project.id || "") : "";
+    if (!p) {
+      id = catalogs.map(String).filter((c) => stem === c || stem.startsWith(c + "-")).sort((a, b) => b.length - a.length)[0] || "";
+      p = id ? projects.find((x) => String(x.project.id || "") === id) || null : null;
+    }
+    const name = p ? projectName(p.dir, p.project) : (id || stem);
+    const key = id ? "id:" + id : "name:" + name;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ catalog: id, name });
+  }
+  return out;
+}
+
 /* The projects under `root` whose project.json names team `teamId` as sealed: [{dir, project}], the project as projectAt reads it
    with its draft's name, so writeProject keeps it whole. None where no root is given. */
 function teamProjects(root, teamId, placed) {
@@ -4961,6 +5018,11 @@ async function handoverTeam(dir, o) {
 
   const heldOld = await heldTeam(folder, { key: opts.oldKey });
   if (!heldOld.team) throw new Error("old team leader does not hold team at " + folder + (heldOld.reason ? ": " + heldOld.reason : ""));
+  /* The team key at the held epoch, opened once here and used again by the re-sign below. Where none opens, the handover still
+     completes (it is how a lead recovers from a lost computer): those editions are left as they are and named in `unsigned`. */
+  const tk = openRecovery(heldOld.team, recoverySecret(oldOpen))
+    || teamKeyFor(heldOld.team, opts.oldKey, opts.oldPassphrase, "", opts.teamKeys);
+  const unsigned = [];
 
   const newLead = { keyId: newOpen.keyId, public: newOpen.public };
   const oldBox = openLeadBox(oldRead, oldOpen);
@@ -5008,8 +5070,6 @@ async function handoverTeam(dir, o) {
   if (true) {
     const oldRec = recoverySecret(oldOpen);
     const newRec = recoverySecret(newOpen);
-    const tk = openRecovery(heldOld.team, oldRec)
-      || teamKeyFor(heldOld.team, opts.oldKey, opts.oldPassphrase, "", opts.teamKeys);
     if (tk && heldOld.team.recovery) {
       teamDoc = withRecovery(teamDoc, tk, newRec);
     }
@@ -5060,7 +5120,6 @@ async function handoverTeam(dir, o) {
   /* plant:handover-resign */
   if (true) {
     const seal = Engine.sealRules();
-    const tk = teamKeyFor(heldOld.team, oldRead, opts.oldPassphrase, "", opts.teamKeys);
     let ecFiles = [];
     try { ecFiles = fs.readdirSync(folder).filter((n) => /\.ec$/i.test(n)).sort(); } catch { ecFiles = []; }
     for (const ecFile of ecFiles) {
@@ -5075,10 +5134,11 @@ async function handoverTeam(dir, o) {
       let catDoc = parsed;
       if (parsed.kind === seal.SEALED_KIND) {
         wasSealed = true;
-        if (!tk) continue;
+        /* Sealed for this team at its epoch and not opened: still the old lead's, which desks pinning the new lead refuse. */
+        const ours = String(parsed.team) === String(heldOld.team.id) && Number(parsed.epoch) === Number(heldOld.team.epoch);
         let text = null;
-        try { text = seal.openSealed(tk, parsed); } catch { text = null; }
-        if (typeof text !== "string") continue;
+        if (tk) { try { text = seal.openSealed(tk, parsed); } catch { text = null; } }
+        if (typeof text !== "string") { if (ours) unsigned.push(ecFile); continue; }
         try { catDoc = JSON.parse(text); } catch { continue; }
       }
       if (!catDoc || typeof catDoc !== "object" || Array.isArray(catDoc)) continue;
@@ -5099,7 +5159,8 @@ async function handoverTeam(dir, o) {
       }
     }
 
-    /* Re-sign etiuda-head.json if head exists or led editions present */
+    /* Re-sign etiuda-head.json if head exists or led editions present. The editions re-signed above open under `tk`, so the head
+       names them from the files themselves; the old lead's head is read only for a file that does not open (editionsLed). */
     const headPath = path.join(folder, HEAD_NAME);
     const keys = tk ? { [written.epoch]: tk } : null;
     const editions = editionsLed(folder, written, keys, { leads: [oldRead.public, newOpen.public] });
@@ -5133,7 +5194,9 @@ async function handoverTeam(dir, o) {
     other.project.relay.lead = newOpen.public; /* plant:handover-every-lead */
     writeProject(other.dir, other.project);
   }
-  return { team: teamSummary(written, String(catalogs[0] || "")), written, box: boxSaid, desks: atHandover };
+  const dirs = [home].concat(projectDirsUnder(opts.projectsRoot, opts.placed));
+  return { team: teamSummary(written, String(catalogs[0] || "")), written, box: boxSaid, desks: atHandover,
+    unsigned: unsignedCatalogs(unsigned, catalogs, dirs) };
 }
 
 /* A DESK'S stats.estat ENVELOPE, ITS FIELDS TAKEN BY NAME (updates 4). The pinned engine's openStatsSealed asks for exactly
@@ -6008,6 +6071,8 @@ async function heldAtFolder(folder, keyFile) {
 function teamKeyFor(team, keyFile, secret, recovery, teamKeys) {
   const kept = teamKeyOf(teamKeys, team.id, team.epoch);
   if (kept) return kept;
+  /* A path, never the opened key: recoveryOf would read the object as a file name and the catch below would hide it as no key. */
+  if (typeof keyFile !== "string") throw new TypeError("teamKeyFor wants the signing key's file path");
   let own = null;
   try { own = openRecovery(team, recoveryOf(keyFile, secret)); } catch { own = null; }
   return own || (recovery ? openRecovery(team, recovery) : null);

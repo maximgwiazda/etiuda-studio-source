@@ -3057,7 +3057,7 @@ async function main() {
       until: Date.now() + 300 * DOOR_DAY }, SEAT_SIGN, "etiuda-root-test");
     const seatOf = (word) => (id, pub) => {
       const issued = Date.now() - 60000;
-      const c = { kind: "etiuda-seat-certificate", format: 1, licence: DOOR_REF, desk: pub, person: personOf(word), mark: "4d".repeat(32),
+      const c = { kind: "etiuda-seat-certificate", format: 1, licence: DOOR_REF, desk: pub, person: personOf(word), code: "NEKA0123456789AB",
         issued, until: issued + 30 * DOOR_DAY, via: svcVia, sig: { alg: "Ed25519", keyId: svcId } };
       c.sig.value = crypto.sign(null, Buffer.from(Qi.seatCertBytes(c)), svc.privateKey).toString("hex");
       return { format: 2, desk: id, certificate: c };

@@ -380,7 +380,7 @@ async function doorSeat(ud, teamId) {
   fs.writeFileSync(path.join(ud, "licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", licenceRef: DOOR_REF }));
   fs.writeFileSync(path.join(ud, "team-people.json"), JSON.stringify({ [teamId]: { [DOOR_PERSON]: { code: "NEKA0123456789AB", at: now - day } } }));
   return (desk, deskKey) => {
-    const cert = { kind: "etiuda-seat-certificate", format: 1, licence: DOOR_REF, desk: deskKey, person: DOOR_PERSON, mark: "4d".repeat(32),
+    const cert = { kind: "etiuda-seat-certificate", format: 1, licence: DOOR_REF, desk: deskKey, person: DOOR_PERSON, code: "NEKA0123456789AB",
       issued: now - 60000, until: now - 60000 + 30 * day, via, sig: { alg: "Ed25519", keyId: DOOR_SERVICE.id } };
     cert.sig.value = crypto.sign(null, Buffer.from(Q.seatCertBytes(cert)), DOOR_SERVICE.privateKey).toString("hex");
     return { format: 2, desk, certificate: cert };

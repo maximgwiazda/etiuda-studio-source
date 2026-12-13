@@ -305,7 +305,7 @@ const RAW_REFRESH = "rt-harbour-lamp-0123456789abcdef-raw-refresh";
 /* THE STUDIO'S OWN SEAT CERTIFICATE, as the service now answers it beside a lead's sign-in and renewal (review xi;;
    the chief of staff's yes to certificates.studio): the stand-in service hands one for this Studio's key, of the certificate's shape, so these
    legs read the contract as it stands. Its signature is the real service's to make (tests/licence-studio.mjs lsx1, on the real Worker). */
-const STUDIO_CERT = { kind: "etiuda-seat-certificate", format: 1, licence: "c".repeat(32), desk: open.public, person: "d".repeat(64), mark: "4d".repeat(32),
+const STUDIO_CERT = { kind: "etiuda-seat-certificate", format: 1, licence: "c".repeat(32), desk: open.public, person: "d".repeat(64), code: "7K3M9QX2RT8VW4ZA",
   issued: NOW - 60000, until: NOW + 30 * 86400000, via: { kind: "etiuda-delegation" }, sig: { alg: "Ed25519", keyId: "licence-service", value: "e".repeat(128) } };
 let studioTaken = null, renewTaken = null;
 const vaultOn = { available: () => true, seal: (t) => Buffer.from("SEALED:" + Buffer.from(String(t)).reverse().toString("hex")), open: (b) => Buffer.from(String(Buffer.from(b)).slice(7), "hex").reverse().toString() };
@@ -5188,7 +5188,7 @@ await leg("NB1", async () => {
       // MOVED (wording): && asked.indexOf("Accept, and this Studio moves now onto the licence's paid lead seat; its own trial, until 27 Nov, is set aside. Projects stay exactly as they are.") >= 0
       && asked.indexOf("This Studio will use the licence's paid team leader seat.") >= 0
       // MOVED (wording): && /Not now[\s\S]*Accept/.test(asked) && rowBefore.indexOf("Named a lead by") < 0 && sent(en).length === 0;
-      && /Not now[\s\S]*Accept/.test(asked) && rowBefore.indexOf("Named a team leader by") < 0 && sent(en).length === 0;
+      && /Not now[\s\S]*Confirm/.test(asked) && rowBefore.indexOf("Named a team leader by") < 0 && sent(en).length === 0;
     await en.s.press("naming-notnow", {});
     const after = en.row();
     // MOVED (wording): const notNow = en.step() === null && sent(en).length === 0 && after.indexOf("Named a lead by Jan Kowalski") >= 0
@@ -5215,7 +5215,7 @@ await leg("NB1", async () => {
     const plAsked = pl.shown();
     // MOVED (wording): const e = plAsked.indexOf("Jan Kowalski wskazuje to konto jako lidera") >= 0 && plAsked.indexOf("Licencja Etiudy organizacji Harbour & Co; zespół tworzy się potem przyciskiem Utwórz zespół.") >= 0
     const e = plAsked.indexOf("Jan Kowalski wskazuje to konto jako lidera zespołu") >= 0 && plAsked.indexOf("Licencja Etiudy organizacji Harbour & Co; zespół tworzy się potem przyciskiem Utwórz zespół.") >= 0
-      && plAsked.indexOf("Nie teraz") >= 0 && plAsked.indexOf("Przyjmij") >= 0;
+      && plAsked.indexOf("Nie teraz") >= 0 && plAsked.indexOf("Potwierdź") >= 0;
     return { NB1a: a, NB1b: bb, NB1c: c, NB1d: d, NB1e: e };
   };
   const real = await run(APP);
