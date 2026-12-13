@@ -2266,9 +2266,6 @@ html.carrying,html.carrying *{cursor:default!important;user-select:none!importan
 .tile:hover{background:var(--field)}
 .tile:focus-visible,.tile.sel{box-shadow:inset 0 3px 0 var(--ecat),0 0 0 2px var(--mark)}
 .tile.ret{border-style:dashed}
-.tile>.cbx{position:absolute;top:9px;right:10px}
-.tile.ticked{border-color:var(--solid)}
-.tile>.cbx+.tile-t{padding-right:22px}
 .tile.ret .tile-t{font-style:italic;color:var(--dim)}
 .tile-t{display:block;font:600 13px/1.35 var(--sans);color:var(--ink);max-height:2.7em;overflow:hidden}
 .tile-t .cn-mark{margin-left:4px}
@@ -3607,6 +3604,23 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 #main.adm .ax-root .pc-lbl{margin:6px 0 0}
 #main.adm .rt-people{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 #main.adm .rt-people li{display:flex;gap:10px;align-items:center}
+#main.adm .adm-head > div{position:relative}
+#main.adm .adm-org{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font:inherit;color:inherit;border-radius:6px}
+#main.adm .adm-org:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+#main.adm .adm-org .ic{width:18px;height:18px}
+#main.adm .adm-lics{position:absolute;z-index:5;list-style:none;margin:4px 0 0;padding:4px;min-width:260px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 24px rgba(0,0,0,.12)}
+#main.adm .adm-lics li{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:7px 10px;border-radius:6px;cursor:pointer}
+#main.adm .adm-lics li[aria-selected="true"],#main.adm .adm-lics li.on{outline:1.5px solid var(--mark)}
+#main.adm .adm-lics li:hover{background:color-mix(in srgb,var(--mark) 8%,transparent)}
+#main.adm .adm-lics small{display:block;color:var(--dim);font-size:12px}
+#main.adm .rt-people .ax-tt small{display:block}
+#main.adm .adm-tag{display:inline-block;margin-top:3px;padding:1px 7px;border:1px solid var(--line);border-radius:999px;font-size:11.5px;color:var(--dim)}
+#main.adm .adm-wait{margin-top:3px;text-wrap:pretty}
+#main.adm .adm-link{all:unset;cursor:pointer;display:block;margin-top:3px;font-size:12.5px;font-weight:600;color:var(--mark)}
+#main.adm .adm-link:focus-visible{outline:2px solid var(--mark);outline-offset:2px;border-radius:3px}
+#main.adm .adm-link[disabled]{opacity:.5;cursor:default}
+#main.adm .adm-note{padding:10px 12px;border-radius:var(--radius);background:color-mix(in srgb,#e8a33d 14%,var(--panel));border:1px solid color-mix(in srgb,#e8a33d 40%,var(--line))}
+#main.adm .adm-note p{margin:0;font-size:13px;text-wrap:pretty}
 #main.adm .seatline .sl-h{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
 #main.adm .seatline .mono{font-size:12px;color:var(--dim)}
 #main.adm .ax-bar{height:6px;border-radius:999px;background:color-mix(in srgb,var(--ink) 8%,transparent);overflow:hidden}
