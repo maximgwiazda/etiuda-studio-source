@@ -9389,10 +9389,7 @@
     if (btn) {
       btn.hidden = !shown;
       if (shown) bandBtn(btn, acctAvHtml("s", false), T("Account")); /* plant:st-av-button */
-      /* The same dot where a renewal asks for the sign-in (signinAsk), named for it: the designer's words, no tooltip of its own. */
-      const reask = signedIn() && !!S.lic && S.lic.signinAsk === true; /* plant:acct-reask-dot */
-      btn.classList.toggle("si-ask-dot", signedIn() && (switchAsking() || reask));
-      if (shown && reask) btn.setAttribute("aria-label", T("Sign in again")); /* plant:acct-reask-name */
+      btn.classList.toggle("si-ask-dot", signedIn() && switchAsking());
       btn.setAttribute("aria-expanded", S.acctPop && shown ? "true" : "false");
     }
     if (!box) return;
@@ -20921,7 +20918,6 @@
     if (API.onRelayLapse) API.onRelayLapse(() => { relayLapseAsk(); });
     if (API.onRelaySyncNote) API.onRelaySyncNote(() => { if (S.screen === "projects" && S.home === "team" && !S.cover) desksLoad(); });
     if (API.onFollowChanged) API.onFollowChanged(followChanged); /* plant:974c1d-heard */
-    if (API.onLicenceChanged) API.onLicenceChanged(licenceChanged); /* plant:licence-heard */
     relayLapseAsk();
   }
 
@@ -20946,7 +20942,7 @@
   const {
     COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, confirmSub, doorFocus, doorHtml,
-    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, licenceChanged, licenceCoverHtml, licenceTook,
+    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, licenceCoverHtml, licenceTook,
     loadMaintenance, makerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     relayLapseSeen, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutCoverHtml, signedIn, studioDoorState, switchAsking,
