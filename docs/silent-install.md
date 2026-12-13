@@ -18,13 +18,9 @@ Which command to use depends on the account the deployment tool runs as:
 `/D=<folder>` installs somewhere else; it goes last, unquoted. An all-users install gives every account the shortcuts,
 and its uninstall takes them away. Studio registers no file type and no link.
 
-Install for all users into Program Files, or into a folder that only this computer's administrators can change: the
-members of its Administrators group (S-1-5-32-544), a domain group among them included, the administrator who installs,
-SYSTEM (S-1-5-18), TrustedInstaller (its service SID), and Domain Admins and Enterprise Admins (any domain's SIDs ending
--512 and -519). Its parent folder must be the same, and one of them must own both. The installer refuses any other
-folder, whether a group or a single account could change it, and a folder whose permissions it cannot read. A silent
-install then ends with exit code 27 before anything is copied, and its failure log names the account and the right it
-holds.
+Install for all users into Program Files, or into a folder that neither Users, Authenticated Users, Everyone, INTERACTIVE
+nor Domain Users (S-1-5-32-545, S-1-5-11, S-1-1-0, S-1-5-4, and the domain's own SID ending -513) can write to, and whose
+parent folder they cannot write to either. A silent install gives no warning when this is not so.
 
 The uninstaller takes `/S` the same way, as the `QuietUninstallString` the installer registers, and keeps each
 person's data. For an all-users install that is
@@ -44,7 +40,6 @@ not expand variables. The exit code says what to do next:
 | 24 | A file the package lists stayed open in another program for about a minute | Look at that machine |
 | 25 | A file the package lists was written at another size than the list gives | Look at that machine |
 | 26 | The old version could not be moved back after a failed swap | Look at that machine |
-| 27 | An all-users install named a folder that accounts other than administrators can change, or whose parent they can, or whose permissions could not be read | Install into Program Files, or a folder only administrators can change |
 
 An update writes the new files to `<folder>.setup-staging` beside the install first and checks locked files there; only once every file the package lists (`etiuda-files.ini`) is there, at its size, does it ask the open copy to close and swap the folders by two renames (`<folder>.setup-previous`), so a failed upgrade leaves the old version as it was until the deployment tool retries. Anything in the folder that the old version's own list does not name goes straight back into it. The old version waits in `<folder>.setup-previous` until the new one has started; an account that cannot write there, as with an all-users install, leaves it for the next update or the uninstall. A deployment tool that names a folder inside or above the registered one keeps the old copy there, no longer registered, to be removed by hand.
 

@@ -84,7 +84,6 @@
  *        the removal record is what makes that answer due
  *   rs911h the member-remove reply carries the catch-up sentence when that catch-up did not run
  *   rs911p offline, Remove of a person on two computers keeps both removals waiting, not only the pressed desk's
- *   rs911s in step, a Remove whose write meets another computer's move to the same key number is a removal that waits, never an error
  *   rsro8 a person on two computers removed offline: both wait, both shown waiting, and both come off once online; rsro8c, the
  *        same press online
  *   rsro9 an edition sent under the computer's own key, set aside after a fork, goes again under the key that stands; rsro9f,
@@ -2592,35 +2591,6 @@ LEGS.rs911p = async () => {
     + ", pending " + (reply && reply.pending === D.keyId) + ", keys " + JSON.stringify(keys) + ", waiting " + waiting.length + " of 2 ("
     + waiting.map((d) => (d === D.keyId ? "pressed" : d === D2.keyId ? "second" : "other")).join(",") + "), asked to remove "
     + asked.filter((v) => v === "removeMember").length + (shell.said.length ? " (" + shell.said.slice(0, 3).join(" | ") + ")" : ""));
-};
-
-/* A Remove in step whose write meets another computer's file at the key number kept for it (removeMember's againIfStaleSameKey throws
-   `stale`, carried across the thread): the person is shown the removal waiting, kept with its name, for keysAndRemovals to make on top
-   of that file; no error reaches the page. */
-LEGS.rs911s = async () => {
-  const lab = labDir("relay-rs911s"), ud = path.join(lab, "ud");
-  fs.mkdirSync(ud, { recursive: true });
-  const teamsFile = K.teamsFile(ud), vault = shellVault(), teamId = "t-" + hex(8), D = deskKeys();
-  K.keepTeamKey(teamsFile, vault, teamId, 1, crypto.randomBytes(32));
-  fs.mkdirSync(K.keepRelay(teamsFile, teamId, Relay.relayId(), Relay.RELAY_URL), { recursive: true });
-  const asked = [];
-  const shell = await loadStudioShell(ud, { env: { STUDIO_TEST_RELAY_CAUGHT_UP: "1" }, thread: (verb) => {
-    asked.push(verb);
-    if (verb === "teamFacts") return { team: { id: teamId, epoch: 1, roster: [{ id: D.keyId, name: "Iga" }] }, file: "share" };
-    if (verb === "removeMember") return Promise.reject(Object.assign(new Error("the team file moved on since it was read; nothing was written"), { stale: true }));
-    return {};
-  } });
-  let reply = null, threw = null;
-  try { reply = await shell.ask("studio:member-remove", path.join(ud, "Etiuda Studio", "project"), teamId, D.keyId, true); }
-  catch (e) { threw = String(e && e.message || e); }
-  finally { shell.done(); }
-  const waiting = removalsOfAny(teamsFile, teamId).map((w) => w.desk + ":" + w.name);
-  check(!!shell.win && !threw && !!reply && !reply.error && reply.pending === D.keyId && !reply.removed && asked.indexOf("removeMember") >= 0
-    && JSON.stringify(waiting) === JSON.stringify([D.keyId + ":Iga"]),
-    "rs911s in step, a Remove whose write meets another computer's move to the same key number is a removal that waits, never an error: window "
-    + !!shell.win + ", threw " + JSON.stringify(threw) + ", error " + (reply && JSON.stringify(reply.error || null)) + ", pending "
-    + (reply && reply.pending === D.keyId) + ", asked to remove " + asked.filter((v) => v === "removeMember").length + ", waiting " + JSON.stringify(waiting)
-    + (shell.said.length ? " (" + shell.said.slice(0, 3).join(" | ") + ")" : ""));
 };
 
 /* A withdrawal the relay refuses once is sent again at the next sync, so a desk an epoch move drops loses its reads,
@@ -9385,7 +9355,6 @@ const PLANTS = [
   { leg: "rs911", file: "ui/app.js", mark: "rs-catch-said", line: "      if (false) S.dkNote.push(T(r.catchUpSaid));" },
   { leg: "rs2l", file: "shell/main.js", mark: "rs-land-removed", line: "" },
   { leg: "rs911h", file: "shell/main.js", mark: "rmo-in-step", line: "      inStep = true;" },
-  { leg: "rs911s", file: "shell/main.js", mark: "rmo-stale-waits", line: "      ;" },
   { leg: "rs911p", file: "shell/main.js", mark: "rmo-person-waits", line: "      { const K = await teamStore(), at = await teamsAt(); for (const o of others) K.dropRemoval(at, named, o); return await removalWaits(project, named, first); }" },
   { leg: "rsro9", file: "shell/main.js", mark: "rmo-resend", line: "          ;" },
   { leg: "rsro9", file: "shell/main.js", mark: "rmo-aside-reseal", line: "          if (false) {" },

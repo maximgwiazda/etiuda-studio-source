@@ -37,7 +37,7 @@ const tableSaid = (start, vars) => {
   return { en: fill(k[0]), pl: fill(TABLE.get(k[0])) };
 };
 const SCRATCH = path.join(ROOT, "scratch", "publish-press");
-const EXPECTED = 38; /* 32 before, and pr3t, pr3u, pw1, pn1, pn2 and pf1 with the simpler publish window */
+const EXPECTED = 40; /* 32 before, and pr3t, pr3u, pw1, pn1, pn2 and pf1 with the simpler publish window, and pr3v and pr3w */
 
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs pr3i, pr3l and pr3n and counts them toward EXPECTED;
    the release profile runs with plants on, so they still run there. */
@@ -86,7 +86,11 @@ async function main(argv) {
     await S.saveCard(dir, id.b, { title: { en: "Card B, changed", pl: "Karta B" } });
     await S.retireCard(dir, id.c, true);
     id.e = (await S.addCard(dir, close, "Card E", "Good morning.")).card.id;
-    await S.deleteCard(dir, id.d);
+    /* A published card cannot be removed via deleteCard; the draft file is written directly to simulate a card gone from the draft as if edited on another computer or before the rule. */
+    const draftPath = path.join(dir, "draft.json");
+    const draft = JSON.parse(fs.readFileSync(draftPath, "utf8"));
+    draft.cards = (draft.cards || []).filter((c) => c.id !== id.d);
+    fs.writeFileSync(draftPath, JSON.stringify(draft, null, 2) + "\n", "utf8");
     const moved = (await S.publishPlan(dir)).strip;
     check(same.first === false && kinds(same).join("|") === "uu|uu" && kinds(moved).join("|") === "uc|rnr",
       "pr1b after a publish every card is as it was; then a changed, a retired, a new and a deleted card read c, r, n and r;"
@@ -190,7 +194,7 @@ async function main(argv) {
       "rev "].filter(w => ph.indexOf(w) >= 0);
     check(pl.sandbox.STUDIO_T.ready("publish") && english.length === 0 && /Kontrola/.test(ph) && !/Przez co przechodzi/.test(ph)
           && !/Opis wydania/.test(ph) && /5 z 5/.test(ph)
-          && /3 karty wycofane|2 karty wycofane/.test(ph) && /Przyjęci członkowie zespołu czytający ten folder: 2\./.test(ph)
+          && /3 karty wycofane|2 karty wycofane/.test(ph) && /Osoby z zespołu dopuszczone do tego folderu: 2\./.test(ph)
           && ph.indexOf("Notatka do tego wydania") >= 0
           && ph.indexOf("Każde stanowisko, które czyta ten folder, dostanie propozycję tego wydania, a u nikogo nic się nie zmieni, dopóki jej nie przyjmie.") >= 0
           && !/epok/i.test(ph),
@@ -216,7 +220,7 @@ async function main(argv) {
       "pr3a Publish writes rev 2 with the one note typed, in each language for the desks and the same words in the archive's notes, and the window lands once the drawing is finished: "
       + JSON.stringify([busyMid, coverMid, proj.rev, P.S.cover, P.S.tabs[0].rev, archNote.trim()]));
     check(home.node("#pressed").hidden === false && said(home.node("#pressedTitle").textContent) === "Rev 2 is in the folder."
-          && /^Revision \S+\. 2 team members admitted read this folder\. 1 more is named/.test(said(home.node("#pressedBody").textContent))
+          && /^Revision \S+\. Team members admitted to this folder:\s2\. 1 more is named/.test(said(home.node("#pressedBody").textContent))
           && /^Rev 2 \(\S+\) is in the folder\.$/.test(said(home.node("#said").textContent)),
       "pr3b the bubble under the tab says the new rev is in the folder and where, and a reader is told: "
       + JSON.stringify([home.node("#pressedTitle").textContent, home.node("#pressedBody").textContent, home.node("#said").textContent, home.node("#pressed").hidden]));
@@ -290,6 +294,17 @@ async function main(argv) {
       "pr3q a publish that went above a newer edition in the folder says the folder held rev 5, in English and Polish, and an ordinary publish"
       + " does not: " + JSON.stringify([bodyAboveEn.includes(r2En), bodyAbovePl.includes(r2Pl)]));
 
+    /* (e) a publish whose edition went out while the catalog's own record could not take it (recordFault) says so in the bubble,
+       in English and Polish (the designer's words), and an ordinary publish does not. */
+    const recEn = tableSaid("The catalog's own record could not be updated").en, recPl = tableSaid("The catalog's own record could not be updated").pl;
+    P.__get("prLanded")({ rev: 2, edition: "2026-10-22", ec: "press.ec", folder: share, recordFault: "EIO" }, {}, P.__get("prDeskLine")());
+    const bodyRecEn = said(home.node("#pressedBody").textContent);
+    pl.page.__get("prLanded")({ rev: 2, edition: "2026-10-22", ec: "press.ec", folder: share, recordFault: "EIO" }, {}, pl.page.__get("prDeskLine")());
+    const bodyRecPl = said(pl.node("#pressedBody").textContent);
+    check(!!recEn && !!recPl && bodyRecEn.includes(recEn) && bodyRecPl.includes(recPl) && !bodyOrdEn.includes(recEn) && !bodyOrdPl.includes(recPl),
+      "pr3v a publish whose record could not be written says the record lags in the bubble, in English and Polish, and an ordinary publish"
+      + " does not: " + JSON.stringify([bodyRecEn.includes(recEn), bodyRecPl.includes(recPl)]));
+
     /* MOVED 2026-11-26 with the folder team's branch of the map. Was: "a folder map says what that desk wrote back and does not send the edition on, and a relay map still
        names the new edition" (prHeldLine, the key's folderHonest, prFliesToDesks's folder). Now the map has one kind of team: it names the new edition, sends it on, and the
        folder team's lines are gone from the page. */
@@ -344,6 +359,21 @@ async function main(argv) {
         });
       check(above.red && crypto.createHash("sha256").update(fs.readFileSync(appPath)).digest("hex") === goodHash,
         "pr3r the sentence for a newer edition in the folder planted out turns pr3q red, and the file is unchanged: " + JSON.stringify(above));
+    }
+
+    /* The plant of pr3v (pl2-bubble): the bubble's sentence for a record that lags taken out turns it red. */
+    if (PLANTS_OFF) {
+      skip("pr3w the sentence for a record that lags planted out turns pr3v red, and the file is unchanged (ETIUDA_PLANTS=off)");
+    } else {
+      const lag = plantOne(
+        '+ (r && r.recordFault ? " " + T("The catalog\'s own record could not be updated, so Studio still shows the previous revision and date."',
+        '+ (false ? " " + T("The catalog\'s own record could not be updated, so Studio still shows the previous revision and date."',
+        (page, box) => {
+          page.__get("prLanded")({ rev: 2, edition: "2026-10-22", ec: "press.ec", folder: share, recordFault: "EIO" }, {}, "2 teammates admitted read this folder.");
+          return said(box.node("#pressedBody").textContent).includes(recEn);
+        });
+      check(lag.red && crypto.createHash("sha256").update(fs.readFileSync(appPath)).digest("hex") === goodHash,
+        "pr3w the sentence for a record that lags planted out turns pr3v red, and the file is unchanged: " + JSON.stringify(lag));
     }
 
     /* The plant of pr2s: the cover's reading of an earlier signed edition lifted turns it red. */

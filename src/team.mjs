@@ -643,10 +643,6 @@ async function writeTeam(folder, team, o) {
      moved it on since the caller read it, and signing the caller's copy would undo that writer's change under a fresh rev. So it
      is refused before the floor is asked, with `stale` set and nothing written, and the caller reads the file again. A writer
      outside the lock is what this catches: another computer of the lead, or a sync landing the relay's newer file. */
-  if (landing && landing.at !== "last") { const land = landing.fn; landing = null; await land(folder); }
-  /* The bytes the check below judges, taken in the same turn as readTeam takes them, or `o.was`, the bytes the caller read its team
-     from: the write replaces only these. */
-  const seen = Buffer.isBuffer(opts.was) ? opts.was : bytesHere(teamPath(folder));
   let there = null;
   try { const r = await readTeam(folder); if (r.team && r.valid && r.team.id === team.id && r.team.lead && r.team.lead.public === team.lead.public) there = r.team; }
   catch (e) {
@@ -657,11 +653,6 @@ async function writeTeam(folder, team, o) {
   if (there && teamRank(team) && teamAhead(there, team)) /* plant:stale-team */
     throw Object.assign(new Error("the team file at " + path.resolve(String(folder || ".")) + " moved on since it was read (rev " + revOf(there)
       + " at key number " + there.epoch + "), so this older copy was not signed; nothing was written"), { stale: true });
-  /* An epoch move keeps the rev it was read at: a file at a lower epoch with a higher rev was written since that read. */
-  const rt = teamRank(team), rthere = there && teamRank(there);
-  if (rt && rthere && rthere.epoch < rt.epoch && rthere.rev > rt.rev) throw staleSince(folder); /* plant:stale-team-epoch */
-  /* A file changed since the caller's read is another writer's, said as stale before the floor is asked, so the caller reads again. */
-  if (!sameBytes(bytesHere(teamPath(folder)), seen)) throw staleSince(folder); /* plant:stale-team-early */
   const floor = revFloor(opts.key, team.id, team.lead.public), had = revOf(team);
   if (floor && (team.epoch < floor.epoch || (had !== null && team.epoch === floor.epoch && had < floor.rev))) /* plant:tr2i */
     throw Object.assign(new Error("this team is older than one this Studio has already seen for team " + team.id + " ("
@@ -690,32 +681,9 @@ async function writeTeam(folder, team, o) {
     throw new Error("the engine does not read this team file whole, so nothing was written: "
       + JSON.stringify(back.problems));
   const at = teamPath(folder);
-  if (landing && landing.at === "last") { const land = landing.fn; landing = null; await land(folder); }
-  /* ANOTHER WRITER LANDED ACROSS AN AWAIT ABOVE (a sync taking the relay's newer file in): signing over it would undo that change
-     under a fresh rev, or fork the team at the same rev. Nothing awaits between this read and the write, which closes the gap inside
-     one Studio only: the team lock (the shell's teamAct) is one process's, and the relay's sync takes none, so another Studio on the
-     same folder can still land between them. What keeps both changes is the caller's fresh read and second try on `stale`. */
-  if (!sameBytes(bytesHere(at), seen)) /* plant:stale-team-landed */
-    throw staleSince(folder);
   writeWhole(at, json(signed));
   try { raiseRevFloor(opts.key, signed); } catch { /* the file is written; heldTeam raises the floor at its next read */ }
   return { at, team: hold(signed) };
-}
-
-/* A gate's hook only, never set by the shell: `fn(folder)` runs once in the next writeTeam, standing for another writer whose newer
-   file lands after the caller read the team: at its start, or with `at` "last" after its signing, just before its last look. */
-let landing = null;
-function landBeforeNextWrite(fn, at) { landing = typeof fn === "function" ? { fn, at: at === "last" ? "last" : "start" } : null; }
-
-/* The team file's bytes as they stand, null where there is none, or "unread". */
-function bytesHere(at) {
-  try { return fs.readFileSync(at); } catch (e) { return e && e.code === "ENOENT" ? null : "unread"; }
-}
-function staleSince(folder) {
-  return Object.assign(new Error("the team file at " + path.resolve(String(folder || ".")) + " moved on since it was read, so this copy was not signed over it; nothing was written"), { stale: true });
-}
-function sameBytes(a, b) {
-  return Buffer.isBuffer(a) && Buffer.isBuffer(b) ? a.equals(b) : a === b && a !== "unread";
 }
 
 /* One higher than the team file at the folder where it is this team's under this lead key, than the team handed in, and
@@ -747,4 +715,4 @@ function rosterName(team, deskId) {
 }
 
 export { teamPath, readTeam, heldTeam, heldCopy, newTeam, withName, teamNameOf, TEAM_NAME_SAID, withSealed, withCatalog, withoutCatalog, withExportsSealed, withSharing, withSignin, withChannel, withRing, withDesk, withoutDesk, withHandover, admit, admitRequest, admitAsked, newEpoch, withRecovery, openRecovery, recoveryOf,
-  writeTeam, landBeforeNextWrite, rosterName, revsFile, revFloor, raiseRevFloor, forkRevFloor, conflictSiblingName };
+  writeTeam, rosterName, revsFile, revFloor, raiseRevFloor, forkRevFloor, conflictSiblingName };
