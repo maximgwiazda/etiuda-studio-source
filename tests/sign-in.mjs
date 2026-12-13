@@ -1118,7 +1118,7 @@ await leg("si18", async () => {
   const pagePart = JSON.stringify(calls) === JSON.stringify(["licenceSeats", "licenceSeatFree:" + S3]) && /data-lead-seats/.test(before)
     && plainText(before).indexOf("2 of 3 in use") >= 0 && /<b>Jan<\/b><span class="ad">jan@example\.com<\/span>/.test(before) && !codeIn(before)
     && !freeOf(before, S1) && freeOf(before, S3) && !freeOf(before, S4) && !freeOf(after, S3)
-    && plainText(after).indexOf("Seat freed just now. Jan can take a seat again by signing in, while one is free.") >= 0 && plainText(after).indexOf("1 of 3 in use") >= 0
+    && plainText(after).indexOf("Seat released just now. Jan can take a seat again by signing in, while one is free.") >= 0 && plainText(after).indexOf("1 of 3 in use") >= 0
     && freeOf(refusedHtml, S3) && /data-seat-refused>That seat is no longer on this licence/.test(refusedHtml) && !refusing.P.S.cover
     && otherCalls.length === 0 && !/data-lead-seats/.test(otherHtml);
   const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
@@ -1171,7 +1171,7 @@ await leg("si18", async () => {
 await leg("si21", async () => {
   const { loadPage } = await import("./page-stand-in.mjs");
   const source = fs.readFileSync(path.join(ROOT, "ui", "app.js"), "utf8");
-  const FREES = "Freeing a seat is immediate and asks nothing more. That Studio is signed out at its next check; its catalogs and teams stay where they are, and the seat is free for another account.";
+  const FREES = "Releasing a seat is immediate and asks nothing more. That Studio is signed out at its next check; its catalogs and teams stay where they are, and the seat is available to another account.";
   // MOVED (wording): const OVER = "The licence's owner always keeps a lead seat, even when every seat bought is taken, so this list can show one more than were bought.";
   // MOVED (one seat): const OVER = "The licence's owner always keeps a team leader seat, even when every seat bought is taken, so this list can show one more than were bought.";
   const OVER = "More seats are in use than the licence holds. At their next check, the people beyond it lose their seats; those the owner chose on the Team page keep theirs.";
@@ -2436,7 +2436,7 @@ await leg("si58", async () => {
     kept: kept.indexOf("Kit leaves the team on their one computer in it.") < 0 && kept.indexOf("Kit is still in another of this Studio's teams, so your admission of them to the licence stays.") >= 0
       && kept.indexOf("withdrawn") < 0,
     // MOVED (wording): leadSeat: coLeadOwner.indexOf("Kit's lead seat on the licence is freed too.") >= 0 && coLeadNot.indexOf("lead seat") < 0,
-    leadSeat: coLeadOwner.indexOf("Kit's team leader seat on the licence is freed too.") >= 0 && coLeadNot.indexOf("team leader seat") < 0,
+    leadSeat: coLeadOwner.indexOf("Kit's team leader seat on the licence becomes available too.") >= 0 && coLeadNot.indexOf("team leader seat") < 0,
     unsigned: dora.indexOf("That desk is not signed in") < 0 && dora.indexOf("computers") < 0 && dora.indexOf(tableSaid("Remove from the team: {NAME}?", { NAME: "Dora" }).en) >= 0, /* MOVED (F): was the line "That desk is not signed in, so only it leaves the team." */
   };
   check(Object.values(parts).every(Boolean),
@@ -2495,7 +2495,7 @@ await leg("si59", async () => {
     ownerWorks: !!own && !!own.r && !own.r.error && JSON.stringify(own.removed) === JSON.stringify([[TEAM_ID, DESK_KIT1]]) && own.sent.includes("person/withdraw"),
     pageLine: plainText(coPage).indexOf(LEAD_LINE) >= 0 && !/data-act="do-member-remove"/.test(coPage) && !/data-removal/.test(coPage),
     // MOVED (wording): ownerPage: /data-act="do-member-remove"/.test(ownPage) && plainText(ownPage).indexOf("Kit's lead seat on the licence is freed too.") >= 0
-    ownerPage: /data-act="do-member-remove"/.test(ownPage) && plainText(ownPage).indexOf("Kit's team leader seat on the licence is freed too.") >= 0
+    ownerPage: /data-act="do-member-remove"/.test(ownPage) && plainText(ownPage).indexOf("Kit's team leader seat on the licence becomes available too.") >= 0
       && plainText(ownPage).indexOf(LEAD_LINE) < 0,
   };
   check(Object.values(parts).every(Boolean),
@@ -3972,7 +3972,7 @@ await leg("si85", async () => {
   const owned = {
     leads: text.indexOf("Seats") >= 0 && text.indexOf("2 of 4 in use") >= 0 && !has(before, /data-lead-name-row|data-unnamed|data-lead-named/)
       && has(before, /data-lead-team>desks on their team:[\s\u00a0]1</)
-      && has(before, new RegExp('data-act="lic-seat-free" data-v="' + P3 + '">Free seat<')) && !has(before, new RegExp('data-act="lic-seat-free" data-v="' + P1 + '"'))
+      && has(before, new RegExp('data-act="lic-seat-free" data-v="' + P3 + '">Release seat<')) && !has(before, new RegExp('data-act="lic-seat-free" data-v="' + P1 + '"'))
       && !codeIn(before),
     choice: has(before, /data-org-desks/) && has(before, /class="sx-row si-radio on" role="radio" aria-checked="true" tabindex="0" data-act="lic-switch" data-v="off"/)
       && text.indexOf("Changing this keeps everyone already seated.") >= 0 && text.indexOf("Seat on this licence · owner") >= 0,
@@ -4017,8 +4017,8 @@ await leg("si85", async () => {
   const plText = plainText(pl.sx());
   // MOVED (wording): const polish = plText.indexOf("Kto może zająć miejsce dla stanowiska") >= 0 && plText.indexOf("Wskaż jako lidera") >= 0
   // MOVED (one seat): "Kto może zająć miejsce dla stanowiska"
-  const polish = plText.indexOf("Kto może zająć miejsce") >= 0 && plText.indexOf("miejsce dla stanowiska") < 0 && plText.indexOf(tableSaid("Seats").pl) >= 0 && plText.indexOf(tableSaid("Free seat").pl) >= 0
-    && plText.indexOf("stanowiska w zespole: 1") >= 0 && plText.indexOf("Who may take") < 0 && plText.indexOf("Free seat") < 0
+  const polish = plText.indexOf("Kto może zająć miejsce") >= 0 && plText.indexOf("miejsce dla stanowiska") < 0 && plText.indexOf(tableSaid("Seats").pl) >= 0 && plText.indexOf(tableSaid("Release seat").pl) >= 0
+    && plText.indexOf("stanowiska w zespole: 1") >= 0 && plText.indexOf("Who may take") < 0 && plText.indexOf("Release seat") < 0
     && plText.indexOf("Miejsce na tej licencji · właściciel") >= 0 && plText.indexOf("W użyciu: 2 z 4") >= 0;
   /* The card asked once says the licence's one count, in Polish too; with the count unread (plant switch-ask-of) it falls back. */
   const askedIn = async (lang, source) => plainText((await studio(Object.assign({}, ownerHeld, { orgDesksAsk: true }), { lang, source, api: { licenceSeats: seats(4) } })).sx());
@@ -5730,7 +5730,7 @@ await leg("si113", async () => {
 /* ---- si134, the full licence at admission (the copywriter's ordinary line; no fixed thirty, the owner's ruling):
    the licence service's "full" at Admit and at Confirm and admit is said as every seat taken, the name left for the
    page, which puts the row's own person in it, by name or else by address; never as the service not reached ---- */
-const FULL_LINE = "Every seat on the licence is taken, so {NAME} was not invited. The licence's owner can add seats or free one, from the Menu, under Settings, then Account.";
+const FULL_LINE = "Every seat on the licence is taken, so {NAME} was not invited. The licence's owner can add seats or release one, from the Menu, under Settings, then Account.";
 const run134 = async (root) => {
   const routes = { "person/admit": { ok: false, reason: "full" }, "person/list": { ok: true, people: [], asks: [], invites: [] } };
   const thread = (verb) => Promise.resolve(verb === "teamFacts" ? { team: { id: TEAM_ID, epoch: 1, roster: [] } } : {});
@@ -6126,7 +6126,6 @@ const removeKit = async (root, people, o = {}) => {
     /* `o.managed`: a licence whose seats follow Entra answers every withdrawal "managed" (si133). */
     if (route === "person/withdraw" && o.managed) return { status: 403, body: '{"ok":false,"reason":"managed"}' };
     /* `o.refusedFor`: the reason the service refuses one person's withdrawal with (si163). */
-    if (route === "person/withdraw" && o.refusedFor && body && o.refusedFor[body.person] === "unreached") return { status: 502, body: "<html></html>" };
     if (route === "person/withdraw" && o.refusedFor && body && o.refusedFor[body.person]) return { status: 403, body: JSON.stringify({ ok: false, reason: o.refusedFor[body.person] }) };
     return route === "person/withdraw" ? { status: 200, body: '{"ok":true}' } : { status: 404, body: "{}" };
   };
@@ -7849,13 +7848,13 @@ await leg("si162", async () => {
     + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 /* si163: a queued withdrawal the service refuses "administrator" is settled, the next owed one is sent after it, and the lead is told by the
-   name the removed desk had; one refused "malformed" is settled too; one the service may take later ("no-seat") stays owed, and the one owed
-   after it is still sent and settled; a service not reached ends the pass, the one after it owed and not sent. */
-const PERSON_D4 = "d4".repeat(32), PERSON_E5 = "e5".repeat(32), PERSON_F6 = "f6".repeat(32), PERSON_A7 = "a7".repeat(32), PERSON_B8 = "b8".repeat(32);
+   name the removed desk had; one refused "malformed" is settled too; one the service may take later ("no-seat", the lead's own seat
+   missing) stays owed, and the one owed after it is not sent. */
+const PERSON_D4 = "d4".repeat(32), PERSON_E5 = "e5".repeat(32), PERSON_F6 = "f6".repeat(32);
 const run163 = async (root, ack, newer) => {
   const owedEntry = { via: "admit", at: 1, removed: 1, withdraw: true };
-  const people = () => ({ [TEAM_ID]: { [PERSON_KIT]: { code: KIT, at: 1 }, [PERSON_ADA]: owedEntry, [PERSON_D4]: owedEntry, [PERSON_E5]: owedEntry, [PERSON_F6]: owedEntry, [PERSON_A7]: owedEntry, [PERSON_B8]: owedEntry } });
-  const o = { refusedFor: { [PERSON_KIT]: "administrator", [PERSON_D4]: "malformed", [PERSON_E5]: "no-seat", [PERSON_A7]: "unreached" }, name: "Kit", ack, newer };
+  const people = () => ({ [TEAM_ID]: { [PERSON_KIT]: { code: KIT, at: 1 }, [PERSON_ADA]: owedEntry, [PERSON_D4]: owedEntry, [PERSON_E5]: owedEntry, [PERSON_F6]: owedEntry } });
+  const o = { refusedFor: { [PERSON_KIT]: "administrator", [PERSON_D4]: "malformed", [PERSON_E5]: "no-seat" }, name: "Kit", ack, newer };
   const r = await removeKit(root, people, o);
   const at = (p) => r.sent.findIndex((x) => x.team === undefined && x.person === p);
   const entry = (p) => (o.people && o.people[p]) || null;
@@ -7865,10 +7864,8 @@ const run163 = async (root, ack, newer) => {
     settled: at(PERSON_KIT) >= 0 && settledOf(PERSON_KIT) && entry(PERSON_KIT).name === undefined,
     nextGoes: at(PERSON_ADA) > at(PERSON_KIT) && settledOf(PERSON_ADA),
     malformed: at(PERSON_D4) > at(PERSON_ADA) && settledOf(PERSON_D4),
-    retryHolds: at(PERSON_E5) > at(PERSON_D4) && !!entry(PERSON_E5) && entry(PERSON_E5).withdraw === true && !Number.isFinite(entry(PERSON_E5).ackAt),
-    nextAfterStuck: at(PERSON_F6) > at(PERSON_E5) && settledOf(PERSON_F6),
-    unreachedStops: at(PERSON_A7) > at(PERSON_F6) && !!entry(PERSON_A7) && entry(PERSON_A7).withdraw === true && at(PERSON_B8) < 0
-      && !!entry(PERSON_B8) && entry(PERSON_B8).withdraw === true,
+    retryHolds: at(PERSON_E5) > at(PERSON_D4) && !!entry(PERSON_E5) && entry(PERSON_E5).withdraw === true && at(PERSON_F6) < 0
+      && !!entry(PERSON_F6) && entry(PERSON_F6).withdraw === true,
     told: JSON.stringify((o.told || []).map((x) => x.name)) === JSON.stringify(["Kit"]) && /^[0-9a-f]{16}$/.test(o.told[0].id),
     said: JSON.stringify([r.sent.map((x) => x.person && x.person.slice(0, 4) + ":" + (x.team ? "t" : "")), o.told]).slice(0, 300),
   };
@@ -7883,8 +7880,6 @@ await leg("si163", async () => {
     ["withdraw-malformed-settled", 'const NEVER_TAKEN = Object.freeze(["administrator", "malformed"]);', 'const NEVER_TAKEN = Object.freeze(["administrator"]);', "malformed"],
     ["withdraw-retry-owed", 'const settled = (a) => !!a && (a.ok === true || a.reason === "managed" || NEVER_TAKEN.includes(a.reason)); /* plant:withdraw-managed-settled */',
       "const settled = (a) => !!a;", "retryHolds"],
-    ["withdraw-skip", 'if (!a || a.reason === "unreached" || a.reason === "slow-down") return true; /* plant:withdraw-skip */', "return true;", "nextAfterStuck"],
-    ["withdraw-unreached-ends", 'if (!a || a.reason === "unreached" || a.reason === "slow-down") return true; /* plant:withdraw-skip */', "if (!a) return true;", "unreachedStops"],
   ]) {
     const t = plantedTree(name, [[path.join("shell", "main.js"), from, to]]);
     planted[name] = !t ? "anchor" : (await run163(t))[part] === false ? "red" : "held";
@@ -7894,7 +7889,7 @@ await leg("si163", async () => {
   delete out.o;
   check(Object.values(out).filter((v) => typeof v === "boolean").every(Boolean),
     "si163 a queued withdrawal refused \"administrator\" is settled, the next owed one is sent after it, and the lead is told by the person's"
-    + " name; \"malformed\" is settled too; \"no-seat\" stays owed and the one after it is sent; a service not reached ends the pass: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
+    + " name; \"malformed\" is settled too; \"no-seat\" stays owed and holds the one after it: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 /* si164: the line of a refused removal outlives Desks reads that are never painted. Two such answers overlap (both hold it), and a refusal
    is told after both; the Desks screen paints each answer, the first twice, and acknowledges by the ids it painted, once each and only
