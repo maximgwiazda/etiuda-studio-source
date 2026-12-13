@@ -89,8 +89,9 @@
       /* A counted noun is counted HERE, by the table's own C(), so the Polish takes the form
          the number asks for and the English one of two. The lint's {STATE} is the engine's own word, absent or malformed,
          and is said through the table before the frame is filled; both are literals so tests/polish.mjs reads them. */
+      /* A count marked `group` has its number grouped in thousands as the screen's language groups it (src/refusal.mjs grouped). */
       vars[k] = (v && typeof v === "object" && typeof v.n === "number")
-        ? C(v.n, v.one, v.many)
+        ? (v.group ? C(v.n, v.one, v.many).replace(String(v.n), window.STUDIO_T.N(v.n)) : C(v.n, v.one, v.many)) /* plant:said-grouped */
         : (v && typeof v === "object" && typeof v.frame === "string") ? saidText(v)
         /* A language is said in the interface's language (src/refusal.mjs langNamed), never by its code. */
         : (v && typeof v === "object" && typeof v.lang === "string") ? langSaid(v.lang) /* plant:said-lang */
@@ -5369,7 +5370,8 @@
       ceiling: [T("This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it split with Split into cards, which sends nothing.", { CHARS: C(f.chars, "{N} character", "{N} characters"), MAX: C(f.max || AI_IMPORT_MAX, "{N} character", "{N} characters") }), ""],
     };
     const own = f.said ? saidText(f.said) : String(f.code || "");
-    const [said, act] = lines[f.why] || [own, fix];
+    /* An answer that could not be used says why where the refusal carries it, in the line itself and not only in its title. */
+    const [said, act] = f.why === "unusable" && f.said ? [own, again] : (lines[f.why] || [own, fix]); /* plant:ai-fail-reason */
     return '<span class="ai-say" role="alert"' + (own ? ' title="' + esc(own) + '"' : "") + ">" + monoSaid(said, mono) + "</span>" + act;
   }
   /** A job's place: the button, or the line with Send and Cancel, Drafting… with Cancel, or the failure. `data` is what the
@@ -12138,14 +12140,16 @@
          a rail saying so beside a cover saying "36 cells" is one screen holding two numbers
          that contradict each other. wizCells is the one reading of it. */
       + '<div class="num" style="padding:0 10px">' + (p
+        /* An encoding the reader never reached is left out, not joined as an empty part. */
         ? esc(wizCells(p.read) == null
-          ? T("{ROWS}, {COLS}, {ENC}", {
+          ? (p.encoding ? T("{ROWS}, {COLS}, {ENC}", {
               ROWS: C(p.rows, "{N} row", "{N} rows"),
               COLS: C(p.cols, "{N} column", "{N} columns"),
               ENC: String(p.encoding || "").toUpperCase() })
-          : T("{CELLS}, {ENC}", {
+            : T("{ROWS}, {COLS}", { ROWS: C(p.rows, "{N} row", "{N} rows"), COLS: C(p.cols, "{N} column", "{N} columns") })) /* plant:rail-no-enc */
+          : (p.encoding ? T("{CELLS}, {ENC}", {
               CELLS: C(wizCells(p.read), "{N} cell", "{N} cells"),
-              ENC: String(p.encoding || "").toUpperCase() }))
+              ENC: String(p.encoding || "").toUpperCase() }) : C(wizCells(p.read), "{N} cell", "{N} cells")))
         : "") + "</div>";
   }
 
@@ -12675,7 +12679,7 @@
       /* The case the organisation's model is for: text with nothing to split on. Offered beside the sentence that says why, for
          a file of text; a workbook is not text. */
       const textFile = !(no && no.read && no.read.source === "workbook");
-      return '<div class="pad"><div class="dashed">'
+      return '<div class="pad"><div class="dashed wiz-refusal">'
         + esc(errText() || T("Import a file")) + "</div>"
         + (aiImportHere() && S.wiz.file && textFile ? '<div style="margin-top:14px">' + aiJobHtml("import", { card: S.wiz.file, lang: "" }) + "</div>" : "")
         + (said ? '<div class="dashed" style="margin-top:14px">' + said + "</div>" : "")
@@ -12797,6 +12801,9 @@
       await flush();
       const p = await API.sheetPlan(wiz.intoDir, file);
       wiz.readingSheet = false;
+      /* A SHEET STUDIO REFUSES IS SAID, AND THE WIZARD STOPS. Read on as an ordinary import, two columns under one heading would
+         keep only the last, and an edit in the first would go into Proposals lost. A file with no id column is no sheet, and goes on. */
+      if (p && p.refused === "headings") { wiz.plan = null; wiz.no = null; if (S.wiz === wiz) { S.err = errOf(p); paint(); } else wiz.said = errOf(p); return; } /* plant:sheet-refused-stop */
       if (p && !p.error && p.counts && (p.counts.changed || p.counts.unchanged)) {
         wiz.patch = p;
         wiz.sheetChoice = p.ambiguous;
@@ -13112,9 +13119,7 @@
     const team = prTeam();
     const lintGate = prGate("lint", "lint", errs ? "stop" : "ok", esc(checked),
       esc(T("The checks ran a moment ago, on the draft.")),
-      (p.reopened ? '<span class="n" data-pr-changed><b>' + esc(T("The catalog changed while this was open, so nothing was published."
-        + " The counts show it as it is now, and Confirm publishes it as it stands.")) + "</b></span>" : "")
-      + (errs
+      (errs
         /* WHAT THE NOTE IS BEING WRITTEN OVER, on the screen where it is written: the note goes into the archive and the
            release notes beside these exact sentences (src/publish.mjs), the engine's own words, unedited. */
         ? '<span class="n">' + esc(T("Publishing with them needs a note saying why, and the note is kept in the"
@@ -13560,20 +13565,6 @@
       if (big) big.destroy();
       made.forEach((x) => { if (x && x.remove) x.remove(); });
     }
-  }
-  /** THE CATALOG CHANGED WHILE THE COVER WAS OPEN (src/publish.mjs coverOutdated): nothing went out, so the cover is read again
-   *  over the draft as it is now, its counts fresh and one line saying why, with the notes already typed kept in their boxes. */
-  async function prAgain() {
-    const dir = S.plan && S.plan.dir;
-    if (!dir) return;
-    const kept = {};
-    document.querySelectorAll("#dlg textarea[id]").forEach((b) => { kept[b.id] = b.value; });
-    const [r, desks] = await Promise.all([API.publishPlan(dir), prDesksRead(dir)]);
-    if (!S.plan || !samePath(S.plan.dir, dir) || S.cover !== "publish") return;
-    if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
-    S.plan = Object.assign({}, r, { reopened: true }); S.planDesks = desks; S.err = null;
-    paintCover();
-    Object.keys(kept).forEach((id) => { const b = document.getElementById(id); if (b) b.value = kept[id]; });
   }
   /** After the press has closed: its motions let go, so the next cover is not born faded. */
   function prClean() {
@@ -19572,12 +19563,11 @@
       let r = null;
       try {
         prPressing(S.plan.next);
-        r = await API.publish(S.plan.dir, { override: over || null, leadNotes: sent, coverShowed: S.plan.print || null });
+        r = await API.publish(S.plan.dir, { override: over || null, leadNotes: sent });
       } finally { if (!r || r.error || r.refused) { prBusy = false; prSkipped = false; } }
       /* A key the press made (the sense pass's finding 9) reaches every screen that shows it, landed or refused. */
       if (r && r.signing && S.host) S.host.signing = r.signing;
       if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
-      if (r.refused === "changed") { await prAgain(); return; } /* plant:pl1-cover-again */
       if (r.refused) { S.err = r.said || r.message; paintCover(); return; }
       /* THE DRAWING IS NOT THE PUBLISH: the file is written by now, and whatever the drawing meets, the window lands */
       try { await prGo(r); } catch (_) { /* nothing to undo: the edition is out */ }

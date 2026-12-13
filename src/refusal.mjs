@@ -41,6 +41,13 @@ export function counted(n, one, many) {
 
 const isCount = (v) => v !== null && typeof v === "object" && typeof v.n === "number";
 
+/** The same, its number grouped in thousands where said: the page groups it as the screen's language does, a command line
+ *  as English does. A bare number goes in as grouped(n), which is counted with "{N}" for both forms. */
+export function grouped(n, one, many) {
+  return Object.assign(counted(n, one || "{N}", many || "{N}"), { group: true });
+}
+const groupedNumber = (n) => { try { return new Intl.NumberFormat("en-GB").format(n); } catch { return String(n); } };
+
 /** A language for a slot in a frame: a sentence names it, never by its code. `name` is what a command line prints; the page
  *  says the language by the word its language tabs show for `lang`, so the sentence and the tab cannot disagree. */
 export function langNamed(code, name) {
@@ -61,7 +68,7 @@ export function say(frame, vars) {
     if (v && typeof v === "object" && typeof v.frame === "string") return say(v.frame, v.vars);
     if (isLang(v)) return String(v.name || v.lang.toUpperCase());
     if (!isCount(v)) return String(v);
-    return String(v.n === 1 ? v.one : v.many).replace("{N}", String(v.n));
+    return String(v.n === 1 ? v.one : v.many).replace("{N}", v.group ? groupedNumber(v.n) : String(v.n));
   });
 }
 

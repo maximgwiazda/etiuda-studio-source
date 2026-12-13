@@ -8042,8 +8042,6 @@ answer("studio:publish", async (e, dir, o) => guard(async () => {
   const r = await teamAct(await teamKeyFor(projectDir(dir)), async () => { /* plant:publish-team-act */
     const out = await thread.call("publishProject", projectDir(dir), {
       notes: asked.notes, leadNotes: asked.leadNotes, override: asked.override, fileName: asked.fileName,
-      /* The draft's print the cover was painted from (publishPlan's `print`): a draft changed since is refused as "changed". */
-      coverShowed: typeof asked.coverShowed === "string" ? asked.coverShowed : undefined,
       licenceFile: await licenceFileNow(), seen: await seenFor(), seat: await seatFor(), userData: app.getPath("userData"),
       leadKey: key, ...(await teamsNow()), ...(opens ? { key, passphrase: secret } : {}),
     });

@@ -273,9 +273,6 @@
       "Każde stanowisko, które czyta ten folder, dostanie propozycję tego wydania, a u nikogo nic się nie zmieni, dopóki jej nie przyjmie.",
     "The checks ran a moment ago, on the draft.":
       "Kontrola szkicu odbyła się przed chwilą.",
-    /* Said with the counts only when Publish found the catalog changed while the cover was open; the designer's words. */
-    "The catalog changed while this was open, so nothing was published. The counts show it as it is now, and Confirm publishes it as it stands.":
-      "Katalog zmienił się, gdy to okno było otwarte, więc nic nie opublikowano. Liczby pokazują jego obecny stan, a Potwierdź opublikuje go w tej postaci.",
     /* WHAT THE DRAFT IS AWAITING, IN ITS TWO SHAPES (board 538, the copywriter's pass).
        `langName()` hands {LANG} over nominative and capitalised - Angielski, Polski, or an
        unknown code in capitals - so it cannot inflect inside a clause: Polish takes it as a
@@ -389,6 +386,7 @@
     /* Kept as a pair though the two sides are the same string, so a language wanting another
        order has somewhere to say so. */
     "{ROWS}, {COLS}, {ENC}": "{ROWS}, {COLS}, {ENC}",
+    "{ROWS}, {COLS}": "{ROWS}, {COLS}",
     /* And the same for a file the reader found one column in: the rail says what the READER
        found, not the shape of the table derived from it (642). */
     "{CELLS}, {ENC}": "{CELLS}, {ENC}",
@@ -597,6 +595,9 @@
        Polish; the copywriter read it and rewrote three of the notes (board 744). */
     "Identifier": "Identyfikator",
     "Note": "Notatka",
+    "More than one column is headed {NAME}, so the sheet was not imported. Give each its own name in the file, then import again.":
+      "Więcej niż jedna kolumna ma nagłówek {NAME}, więc arkusza nie zaimportowano. Po nadaniu każdej z nich własnej nazwy w"
+      + " pliku można zaimportować go ponownie.",
     "More than one column is headed {NAME}, and only the last of them was read. Once each has a name of its own in the file, a second import reads them all.":
       "Więcej niż jedna kolumna ma nagłówek {NAME}, a wczytano tylko ostatnią z nich. Gdy każda dostanie w pliku własną nazwę, ponowny import wczyta je wszystkie.",
     "Column {NAME} was not imported, as its field could not be recognised. If it holds catalog content, choose its field on its row in \"What is in this file\".":
@@ -780,6 +781,10 @@
       "nie ma treści odpowiedzi",
     "a reply text has no language code":
       "treść odpowiedzi nie ma kodu języka",
+    "it has two reply texts in the same language":
+      "ma dwie treści odpowiedzi w tym samym języku",
+    "None of the proposed cards reached Proposals. Refused: {N}. The first was refused because {WHY}{LANGPART}.":
+      "Żadna z proponowanych kart nie trafiła do Propozycji. Odrzucone: {N}. Pierwszą odrzucono, ponieważ {WHY}{LANGPART}.",
     "proposed bodies made of spans that are each in the file but not as one piece, so they join text from more than one place: {N}. The score counts such a body as invented, and a reader should look at them":
       "proponowane treści złożone z fragmentów, z których każdy jest w pliku, ale nie w jednym kawałku, więc łączą tekst z różnych miejsc: {N}. Wynik liczy taką treść jako wymyśloną i należy się im przyjrzeć",
     "two category keys slug to one id; {KEY} was given {ID} so that {TAKEN} stays with the first":
@@ -2049,13 +2054,18 @@
     "this export could not be read: it has no {FIELD} where one is needed":
       "tego eksportu nie da się odczytać: brakuje w nim pola {FIELD} tam, gdzie jest potrzebne",
     "the CSV has no rows at all": "plik CSV nie ma żadnych wierszy",
+    "A quoted field opened on line {LINE} is not closed by the end of the file, so every row after it would become part of one field. Close the quote in the file, then import again.":
+      "Cudzysłów otwarty w wierszu {LINE} nie zamyka się do końca pliku, więc wszystkie dalsze wiersze stałyby się częścią"
+      + " jednego pola. Po zamknięciu cudzysłowu w pliku można zaimportować go ponownie.",
+    "In {FILE}, a quoted field opened on line {LINE} is not closed by the end of the file, so every row after it would become part of one field. Close the quote in the file, then import again.":
+      "W pliku {FILE} cudzysłów otwarty w wierszu {LINE} nie zamyka się do końca pliku, więc wszystkie dalsze wiersze stałyby"
+      + " się częścią jednego pola. Po zamknięciu cudzysłowu w pliku można zaimportować go ponownie.",
     /* Placeholder, polish 04 item 7: the copywriter's to replace. */
     "No column holds text in the primary language, {CODE}. Choose the column that holds it, or give a column that language, in the table of headings":
       "Żadna kolumna nie zawiera tekstu w języku głównym ({CODE}). W tabeli nagłówków można"
       + " wskazać kolumnę z tym tekstem albo nadać kolumnie ten język",
     "{ROWS} is {PAIRS}, over this check's limit of {N}, so the check was skipped":
-      "{ROWS} to {PAIRS}, ponad limit tego sprawdzenia, więc je pominięto. Limit: {N}"
-      + " indeksu blokującego, a nie dłuższego czekania",
+      "{ROWS} daje {PAIRS}, ponad limit tego sprawdzenia: {N}. Sprawdzenie pominięto.",
 
     /* The proposals. The engine becomes Etiuda: silnik is our word for it, and the person at the
        desk knows the program by its name. */
@@ -4415,6 +4425,9 @@
 
     /* C(n, "{N} card", "{N} cards") - a counted noun, the engine's signature, its number bound
        to the noun by a no-break space in every language. */
+    /* N(4000206): a number grouped in thousands as the language spoken on this screen groups it, "4,000,206" or "4 000 206". */
+    N(n) { try { return new Intl.NumberFormat(pl() ? "pl-PL" : "en-GB").format(n); } catch (_) { return String(n); } },
+
     C(n, one, many) {
       return String(countForm(n, one, many)).replace("{N} ", String(n) + NB)
         .replace("{N}", String(n));

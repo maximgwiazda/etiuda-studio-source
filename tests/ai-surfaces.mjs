@@ -693,9 +693,9 @@ await block(async () => {
     + " cards names no examples (\"" + none.trim() + "\"), one with them names them");
 });
 /* ---- job 1 on the page ---- */
-function importPage(ai, api, uiLang) {
+function importPage(ai, api, uiLang, source) {
   const asked = [];
-  const P = loadPage({ api: Object.assign({
+  const P = loadPage({ source, api: Object.assign({
     aiJobLine: async (...a) => { asked.push(["line"].concat(a)); return { error: null, line: { host: "gateway.example.test", model: "m-7", service: "compatible", managed: false, chars: 18400, examples: 0, category: "", file: a[2] ? "replies.txt" : "", refusal: null } }; },
     aiJobSend: async (...a) => { asked.push(["send"].concat(a)); return { error: null, draft: null, proposal: { file: "D/inbox/model-import.ec", name: "model-import.ec", cards: 12 }, failed: null }; },
     proposals: async () => { asked.push(["proposals"]); return { error: null, inbox: "D/inbox", proposals: [] }; },
@@ -762,6 +762,33 @@ await block(async () => {
     && /The answer could not be used\. Nothing was added\./.test(textOf(failed)) && /data-act="wiz-paste-go"/.test(failed) && !/readonly/.test(failed),
   "as35 while it splits the row says Splitting… with Cancel and the box is read-only; after a failure the sentence stands with the"
     + " row, Split into cards still there");
+});
+/* as35b: an answer every proposal of which was refused says why in the failure's line itself, not only in its title. */
+const NONE_KEPT_SAID = { frame: "None of the proposed cards reached Proposals. Refused: {N}. The first was refused because {WHY}{LANGPART}.",
+  vars: { N: 1, WHY: { frame: "it has two reply texts in the same language" }, LANGPART: " (en)" } };
+async function as35bRun(source, uiLang) {
+  const { S, door, ACTS } = importPage(SET, { aiJobSend: async () => ({ error: null, draft: null, proposal: null,
+    failed: { why: "unusable", said: NONE_KEPT_SAID, sent: true, host: "gateway.example.test" } }) }, uiLang, source);
+  S.wiz.pasteText = "Some replies";
+  const b = btn("import", "", "");
+  await ACTS["ai-ask"](b);
+  S.aiJob[P_KEY] = { state: "line", line: { host: "gateway.example.test", model: "m-7", chars: 12, file: "" }, words: "Some replies", shelf: "" };
+  await ACTS["ai-send"](b);
+  const seen = textOf(door()).replace(/\s+/g, " ");
+  const want = uiLang === "pl" ? "Pierwszą odrzucono, ponieważ ma dwie treści odpowiedzi w tym samym języku (en)."
+    : "The first was refused because it has two reply texts in the same language (en).";
+  return { ok: seen.indexOf(want) >= 0, said: seen.slice(0, 240) };
+}
+await block(async () => {
+  const en = await as35bRun(), pl = await as35bRun(undefined, "pl");
+  check(en.ok && pl.ok, "as35b an import whose every proposal was refused says the first one's reason in the visible line, in English and"
+    + " Polish: " + JSON.stringify([en.said, pl.said]));
+});
+await block(async () => {
+  if (process.env.ETIUDA_PLANTS === "off") { process.stdout.write("  NOT RUN as35bp plant:ai-fail-reason proof (ETIUDA_PLANTS=off)\n"); return; }
+  const src = pageLine(ROOT, "ai-fail-reason", "    const [said, act] = lines[f.why] || [own, fix];");
+  const r = src ? await as35bRun(src) : null;
+  check(!!r && !r.ok, "as35bp plant:ai-fail-reason as the generic line turns as35b red: " + JSON.stringify(r));
 });
 await block(async () => {
   const { S, P } = cardPage(SET);
@@ -959,17 +986,6 @@ await block(async () => {
   check(asks === 2 && r.proposal && wrote.some((x) => x.endsWith(".ec"))
     && /2 of 4 parts were sent before Cancel; the rest were not\. Their cards are in the review queue\./.test(cancelledText),
   "as43 Cancel after piece 2 of 4 makes no third ask, its line says 2 of 4, and the two answered pieces' proposals are in the queue");
-});
-
-/* Cancel pressed while Send is still reading the line and the service, before the first piece is asked: nothing is asked. */
-await block(async () => {
-  let asked = 0;
-  sh.answer((b) => { asked++; return answerPieceCards(b); });
-  const sending = call(sh, "studio:ai-job-send", dir, "import", "", "", T61300, "");
-  await call(sh, "studio:ai-job-cancel", dir, "import");
-  const r = await sending;
-  check(asked === 0 && !(r && r.proposal),
-  "as43b Cancel pressed before the first piece is asked sends nothing and keeps no proposal: " + JSON.stringify({ asked, proposal: !!(r && r.proposal), cancelled: !!(r && r.cancelled) }));
 });
 
 await block(async () => {

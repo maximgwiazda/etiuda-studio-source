@@ -51,7 +51,7 @@ import { removedHeld, deskSnapshot } from "./removed.mjs";
 import { FLAGS_FILE, validateDeskFlags, deskAllowedForFlags, readFlagStore, settledSetOf, unsettledDeskFlags, aggregateWaitingFlags,
   flagsInReviewCount, flagsWaiting, flagKeep, flagsAnswered } from "./flags.mjs";
 import { defaultLicenceFile, readLicenceFile, licenceState, localDay } from "./licence.mjs";
-import { seatHolds, draftPrint } from "./publish.mjs";
+import { seatHolds } from "./publish.mjs";
 import { readStatsAll, readSpan, writeSpan, rowOf, HEAD, refusalLines, viewsOf,
          viewBlocks, spanKept, spanCounted, spanTrackOf, spanPresetRows, ymd } from "./stats.mjs";
 import { writeStatsBook } from "./stats-book.mjs";
@@ -70,7 +70,6 @@ import { readJson } from "./plain-json.mjs";
 import { CHANGES_FILE, DATE_KEY, sameOf, standing, noted, undated, undatedDoc } from "./dated.mjs";
 import { findingKey, cardHash, findingsLeftOf, withoutLeft, withLeft } from "./findings-left.mjs";
 import { writeWhole, renamePatiently, OWNER_ONLY, BUSY } from "./whole-write.cjs";
-import { redoOnStale, STALE_MS, STALE_PAUSE_MAX_MS } from "./stale-redo.cjs";
 import { HOLD_FILE } from "./root-hold.cjs";
 import { cloudOf, onSystemDisk } from "./where.cjs";
 import {
@@ -167,23 +166,29 @@ function readOrRefuse(at, seen) {
 }
 
 /* A SAVE THAT FOUND THE DRAFT CHANGED UNDER IT READS IT AGAIN AND REDOES ITS CHANGE ON WHAT IS THERE. Two Studios on one projects
-   root (src/whole-write.cjs says how a write finds out) take turns this way and neither reverts the other. It is asked again by
-   redoOnStale (stale-redo.cjs) for as long as STALE_MS, a little apart and by chance with the pause growing, so that two writers do not meet at the same
+   root (src/whole-write.cjs says how a write finds out) take turns this way and neither reverts the other. It is asked again
+   for as long as STALE_MS, a little apart and by chance with the pause growing, so that two writers do not meet at the same
    moment for ever; a draft that still is not free after that, or another Studio's lock that will not let go, is a refusal
    marked as the disk's, so the page keeps the edit and sends it with the next save and at the close. The budget is a time
    and not a count: twelve tries a few milliseconds apart ran out in about
    300 ms, and a second Studio rewriting the draft every millisecond through a slow share met every one of them. The time is
    the lock's own wait (whole-write.cjs, LOCK_WAIT_MS). The sentence is the engineer's, a placeholder for the copywriter. */
+const STALE_MS = 2000, STALE_PAUSE_MAX_MS = 120;
 async function unlessStale(dir, once) {
   const home = path.resolve(dir);
-  try { return await redoOnStale(once); }
-  catch (e) {
-    if (!(e && (e.stale || e.locked || e.stuck))) throw e;
-    if (e.stuck) throw Object.assign(refuse("Studio could not remove the folder {LOCK}, left by a copy of Studio that stopped while saving, "
-      + "so this change is not saved yet. Once that folder is deleted, it is saved with the next change "
-      + "or on leaving the catalog.", { LOCK: e.stuck }), { disk: true });
-    throw Object.assign(refuse("Another copy of Studio is saving this catalog in {DIR}, so this change is not saved yet. It is "
-      + "saved with the next change or on leaving the catalog.", { DIR: home }), { disk: true });
+  const busy = () => Object.assign(refuse("Another copy of Studio is saving this catalog in {DIR}, so this change is not saved yet. It is "
+    + "saved with the next change or on leaving the catalog.", { DIR: home }), { disk: true });
+  const until = Date.now() + STALE_MS;
+  for (let ceiling = 8; ; ceiling = Math.min(ceiling * 2, STALE_PAUSE_MAX_MS)) {
+    try { return await once(); }
+    catch (e) {
+      if (!(e && (e.stale || e.locked || e.stuck))) throw e;
+      if (e.stuck) throw Object.assign(refuse("Studio could not remove the folder {LOCK}, left by a copy of Studio that stopped while saving, "
+        + "so this change is not saved yet. Once that folder is deleted, it is saved with the next change "
+        + "or on leaving the catalog.", { LOCK: e.stuck }), { disk: true });
+      if (e.locked || Date.now() >= until) throw busy(); /* plant:esv-retry */
+      await new Promise((r) => setTimeout(r, 1 + Math.floor(Math.random() * ceiling)));
+    }
   }
 }
 
@@ -2399,10 +2404,9 @@ async function decideProposal(dir, file, decisions, from, note, o) {
           const dk = deskOf(doc, file, Engine.deskRules());
           return dk ? deskLabel(dk, rosterName(await rosterTeam(readProject(home).project, o), dk.id)) : null; } catch { return null; }
   })();
-  /* Read, decided and written again from the draft as it is where another writer saved between (src/stale-redo.cjs redoOnStale). */
-  const r = await redoOnStale(() => reviewProposal({ project: home, file: path.resolve(file), rules,
+  const r = await reviewProposal({ project: home, file: path.resolve(file), rules,
     from: typeof from === "string" ? from : null, deskName, teamKeys, inbox: path.join(home, INBOX),
-    note: typeof note === "string" ? note : null, write: true }));
+    note: typeof note === "string" ? note : null, write: true });
   if (!r.ok) return { ok: false, refusal: r.refusal, said: r.said || null };
   /* A FILE WITH NOTHING LEFT WAITING LEAVES THE INBOX (item 19), and only a file in this
      project's inbox: a review of a file somewhere else moves nothing that is not the project's. */
@@ -3650,6 +3654,9 @@ async function exportCards(dir, ids, folder) {
 
 const SHEET_NO_ID = "Rows are matched to cards by an id column, and this sheet has none; every sheet exported from Studio"
   + " has one, headed id";
+/* A heading two columns carry: on a sheet the first column's edits would be dropped unseen, so the sheet is refused. */
+const SHEET_TWICE_HEADED = "More than one column is headed {NAME}, so the sheet was not imported. Give each its own name in the file,"
+  + " then import again.";
 const SHEET_SHOWN = 20;
 const SHEET_CHANGED = "the sheet has changed since it was shown, so nothing from it has gone into the draft; chosen again, it shows"
   + " what it holds now";
@@ -3675,13 +3682,22 @@ async function sheetOver(dir, file) {
   /* a sheet saved again while it was being read is not the one this answers for */
   if (shaOf(fs.readFileSync(file)) !== sheet) throw refuse(SHEET_CHANGED);
   if (!inc.report.columns.some(c => c.field === "id")) throw refuse(SHEET_NO_ID);
+  if (inc.twiceHeaded.length) throw refuse(SHEET_TWICE_HEADED, { NAME: JSON.stringify(inc.twiceHeaded[0]) }); /* plant:sheet-twice-headed */
   const r = patchFromSheet(draft, inc, { minted, mint });
   return { draft, F, inc, r, minted, fingerprint: sheet + ":" + draft.hash, sheet };
 }
 
-/** What a sheet would do to the open project: nothing is written. */
+/** What a sheet would do to the open project: nothing is written. A sheet refused for a heading two columns carry answers
+ *  `refused: "headings"` with the refusal, rather than throwing, so the page can tell it from a file that is no sheet at all
+ *  (no id column), which goes on to the ordinary import. */
 async function sheetPlan(dir, file) {
-  const { draft, F, inc, r, fingerprint } = await sheetOver(dir, file);
+  let over;
+  try { over = await sheetOver(dir, file); }
+  catch (e) {
+    if (e && e.said && e.said.frame === SHEET_TWICE_HEADED) return { file: path.basename(String(file)), refused: "headings", error: e.message, said: e.said };
+    throw e;
+  }
+  const { draft, F, inc, r, fingerprint } = over;
   const d = sheetDiff(draft, r.patched, F);
   const known = new Set((draft.cards || []).map(c => c.id));
   const ambiguous = r.changed.length + r.unchanged.length > 0
@@ -3701,10 +3717,7 @@ async function sheetLand(dir, file, fingerprint) {
   if (shown.slice(0, 65) !== sheet + ":") throw refuse(SHEET_CHANGED);
   if (shown.slice(65) !== String(draft.hash)) throw refuse(CATALOG_CHANGED);
   if (!r.changed.length && !r.added.length) return { refused: "no changes", dir: path.resolve(dir) };
-  const read = String(draft.hash);
   return changeMany(dir, (draft) => {
-    /* The sheet is laid over the whole draft as it was read: a draft another Studio saved since is refused rather than put back. */
-    if (String(draft.hash) !== read) throw refuse(CATALOG_CHANGED); /* plant:esv-sheet-hash */
     Object.keys(draft).forEach(k => { delete draft[k]; });
     Object.assign(draft, r.patched);
     return { did: { kind: "sheet", cards: r.changed.length + r.added.length } };
@@ -5538,9 +5551,6 @@ async function publishPlan(dir, opts) {
   return {
     dir: home, name, fileName: suggested, fileFixed: !!fixed, id: p.draft.id,
     rev: p.project.rev || 0, next: rev,
-    /* The draft's print as this plan read it: the cover hands it back with Confirm, and the press publishes only that draft
-       (src/publish.mjs coverOutdated). */
-    print: draftPrint(p.draft, await Engine.format()),
     /* The dated edition the last publish was stamped with, for the rev it stands beside (board 902). */
     was: String(p.project.edition || ""),
     edition, after,
@@ -5694,27 +5704,19 @@ async function publishProject(dir, o) {
       unsealed: opts.unsealed,
       key: opts.key,
       passphrase: opts.passphrase,
-      coverShowed: typeof opts.coverShowed === "string" ? opts.coverShowed : null,
     });
   } catch (e) {
     if (e && e.refusal === "lint") return { refused: "lint", errors: e.lint.errors, message: e.message };
-    /* The draft changed while the cover was open: nothing went out, and the page shows the cover again over a fresh plan. */
-    if (e && e.refusal === "changed") return { refused: "changed" };
     throw e;
   }
   /* WHEN, written here and not by the publisher. The publisher's own record carries no clock
      because two publishes of one project must give the same bytes; a project's "last publish"
      is Studio's fact about its own folder, so it lives in project.json where a byte comparison
      never looks. */
-  /* The edition is in the folder by now: a record or a journal that will not take it is said with the result, never thrown as a
-     failed publish (src/publish.mjs, recordFault). */
-  let recordFault = done.recordFault || null;
-  try {
-    const after = projectAt(home);
-    if (after) writeProject(home, Object.assign({}, after.project,
-      { draft: after.draftName, folder: relayTeam ? beforeFolder : path.resolve(folder), published: new Date().toISOString() }));
-    journalFrom(home, done.rev);
-  } catch (e) { recordFault = recordFault || String(e && e.message || e); }
+  const after = projectAt(home);
+  if (after) writeProject(home, Object.assign({}, after.project,
+    { draft: after.draftName, folder: relayTeam ? beforeFolder : path.resolve(folder), published: new Date().toISOString() }));
+  journalFrom(home, done.rev);
   /* An Undo of a delete or of a bulk act still stands across a publish that wrote the edition's dates into the draft:
      the draft is the one the act left, dates aside, so the hash it is remembered by follows (board 982). */
   if (done.draftHash) [GONE, UNDO].forEach((m) => { const u = m.get(home); if (u && u.hash === done.draftHash.was) u.hash = done.draftHash.now; });
@@ -5726,7 +5728,6 @@ async function publishProject(dir, o) {
     editions: editionsIn(home).length,
     /* A newer edition of this catalog the folder already held, which this one went above. */
     ...(done.folderNewer ? { folderNewer: done.folderNewer } : {}),
-    ...(recordFault ? { recordFault } : {}),
   };
 }
 

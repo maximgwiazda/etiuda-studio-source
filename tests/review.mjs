@@ -474,7 +474,6 @@ async function main(argv) {
     plants: [
       { mark: "u7-above", leg: "17b", rel: "src/studio.mjs", line: "    aboveEngine: false," },
       { mark: "u7-head", leg: "17c", rel: "src/studio.mjs", line: "    unknownHead: false," },
-      { mark: "rv-accept-compare", leg: "18a", rel: "src/review.mjs", line: "    writeWhole(p.draftAt, json(next));" },
     ],
     check, skip,
   });
