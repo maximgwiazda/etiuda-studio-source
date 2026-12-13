@@ -343,50 +343,6 @@ async function refusalsHold(K) {
   };
 }
 
-/* ---- ma9, Sign out everywhere on a licence of the directory's seats -------------------------------------------------------- */
-async function directoryHolds(K) {
-  const REF1 = "1a".repeat(16), P = "ab".repeat(32), named = Object.assign({}, open, { licence: REF1 });
-  const ok = json(200, { ok: true });
-  /* The signed bytes rebuilt from the interface: the persons, the key, t, the provider, both tokens' hashes, the seed where one, the licence last. */
-  const bytesFor = (b) => bytesOf("etiuda-licence-person-signout-admin", [1, P, open.public, T, "microsoft", sha(b.idToken), sha(b.accessToken)]
-    .concat(b.seed !== undefined ? ["seed:" + b.seed] : [], ["licence:" + REF1]));
-  const kept = async (o) => { const s = stand(o); const r = K.signOutDirectory ? await K.signOutDirectory(s.io, MS, named, "S:rt-old", P, () => NOW) : null; return { r, rec: s.rec }; };
-  const fresh = (q, rec) => json(200, { token_type: "Bearer", id_token: idToken(MS, { sub: "admin-a" }), refresh_token: "rt-new", access_token: accessToken("so") });
-  /* A kept token: refreshed for the service's scope, no browser, the route asked once with both tokens and the licence named, the rotation sealed. */
-  const a = await kept({ refresh: fresh, service: () => ok });
-  const ab = a.rec.asks[0] ? JSON.parse(a.rec.asks[0].body) : {};
-  /* No kept token: nothing asked, the browser's way said. */
-  const none = K.signOutDirectory ? await (async () => { const s = stand({ refresh: fresh, service: () => ok }); const r = await K.signOutDirectory(s.io, MS, named, "", P, () => NOW); return { r, rec: s.rec }; })() : null;
-  /* Each refusal said as itself: the role, the token, the directory not reached, another licence's directory. */
-  const role = await kept({ refresh: fresh, service: () => json(403, { ok: false, reason: "no-role" }) });
-  const old = await kept({ refresh: fresh, service: () => json(403, { ok: false, reason: "token" }) });
-  const grant = await kept({ refresh: () => json(400, { error: "invalid_grant" }), service: () => ok });
-  const down = await kept({ refresh: () => { throw new TypeError("fetch failed"); }, service: () => ok });
-  const busy = await kept({ refresh: () => json(503, {}), service: () => ok });
-  const other = await kept({ refresh: fresh, service: () => json(403, { ok: false, reason: "no-licence" }) });
-  /* The browser's way: one authorize asking the service's scope, its seed and access token posted to the route, nothing kept. */
-  const s = stand({ code: () => json(200, { token_type: "Bearer", id_token: idToken(MS, { nonce: f0.nonce() }), refresh_token: "rt-b", access_token: accessToken("sob") }), service: () => ok });
-  const b = K.signOutDirectoryFlow ? await K.signOutDirectoryFlow(s.io, MS, named, P, () => NOW) : null;
-  const bb = s.rec.asks[0] ? JSON.parse(s.rec.asks[0].body) : {};
-  const keys = (o) => JSON.stringify(Object.keys(o).sort());
-  return {
-    keptNoBrowser: !!a.r && a.r.answer.ok === true && a.rec.opened.length === 0 && a.rec.forms.length === 1 && asksScope(a.rec.forms[0].form)
-      && /grant_type=refresh_token/.test(a.rec.forms[0].form) && a.r.refreshSealed === "S:rt-new",
-    keptNamed: a.rec.asks.length === 1 && a.rec.asks[0].route === "person/signout" && keys(ab) === '["accessToken","idToken","lead","licence","persons","provider","sig","t"]'
-      && ab.licence === REF1 && JSON.stringify(ab.persons) === JSON.stringify([P]) && verifies(bytesFor(ab), ab.sig),
-    noneAsks: !!none && none.r.answer.reason === "signin-ask" && none.rec.forms.length === 0 && none.rec.asks.length === 0 && none.rec.opened.length === 0,
-    noRole: !!role.r && role.r.answer.reason === "signout-no-role",
-    tooOld: !!old.r && old.r.answer.reason === "signout-token" && !!grant.r && grant.r.answer.reason === "signout-token" && grant.rec.asks.length === 0,
-    unreached: !!down.r && down.r.answer.reason === "signout-unreached" && down.rec.asks.length === 0 && !!busy.r && busy.r.answer.reason === "signout-unreached",
-    otherLicence: !!other.r && other.r.answer.reason === "signout-no-licence",
-    /* The seal stands where the provider refused or was not reached; a rotation the provider gave is kept whatever the service answered. */
-    sealKept: [grant, down].every((x) => !!x.r && x.r.refreshSealed === "S:rt-old") && [role, old].every((x) => !!x.r && x.r.refreshSealed === "S:rt-new"),
-    browser: !!b && b.answer.ok === true && s.rec.opened.length === 1 && asksScope(s.rec.opened[0]) && s.rec.asks.length === 1 && s.rec.asks[0].route === "person/signout"
-      && keys(bb) === '["accessToken","idToken","lead","licence","persons","provider","seed","sig","t"]' && bb.licence === REF1 && verifies(bytesFor(bb), bb.sig)
-      && b.refreshSealed === "" && s.rec.seals.length === 0,
-  };
-}
-
 const LEGS = [
   ["ma1", ordinaryHolds, "P1: an ordinary licence, unmanaged with the service's id configured: the authorize address, the code and refresh forms, the signin and"
     + " signin/renew bodies and signed bytes are today's byte for byte, Microsoft's own access token unread, nothing remembered"],
@@ -400,10 +356,6 @@ const LEGS = [
   ["ma6", renewalHolds, "a remembered renewal asks the service's scope and carries the token; one met with \"access-token\" redeems once, silently, and remembers"],
   ["ma7", refusalsHold, "the redemption's refusals: AADSTS50105 is the organisation's (signin-org); a refused grant, no service id, no refresh token and a second"
     + " \"access-token\" are the sign-in not finishing (signin-refused); an access token past 4096 characters is not carried, and none unless asked"],
-  ["ma9", directoryHolds, "Sign out everywhere on a licence of the directory's seats: a kept token refreshed for the service's scope with no browser, the route"
-    + " asked once with both tokens and the licence named, signed over the bytes rebuilt here, the rotation sealed; none kept asks nothing and says the browser's"
-    + " way; no role, a token too old or refused, the directory not reached and another licence's directory each said as itself, the seal kept or its rotation; the browser's"
-    + " way posts its seed and access token and keeps nothing"],
 ];
 for (const [id, holds, line] of LEGS) {
   let o = null;
@@ -426,10 +378,10 @@ const PLANTS = [
   /* P3: an interactive authorize in place of the silent redemption */
   ["ma-silent", "res = await io.tokenAsk(", "await io.openPage(provider.authorize); res = await io.tokenAsk(", [answeredHolds]],
   /* P4: the access hash left out of the signed bytes, at a sign-in and at a renewal */
-  ["ma-signed", "Q.signinManagedBytes({ provider: String(provider), tokenHash, accessHash, lead, t, member: m, seed: signedSeed })", "Q.signinBytes({ provider: String(provider), tokenHash, lead, t, member: m, seed: signedSeed })", [managedHolds]],
+  ["ma-signed", "Q.signinManagedBytes({ provider: String(provider), tokenHash, accessHash, lead, t, member: m, seed: signedSeed, platform: PLATFORM })", "Q.signinBytes({ provider: String(provider), tokenHash, lead, t, member: m, seed: signedSeed, platform: PLATFORM })", [managedHolds]],
   /* Review 2's finding 12, its residual: the seed left out of what the client signs */
   ["signin-seed-signed", "const signedSeed = seed ? String(seed) : undefined; /* plant:signin-seed-signed */", "const signedSeed = undefined;", [managedHolds]],
-  ["ma-renew-signed", "Q.signinRenewManagedBytes({ provider: String(provider), tokenHash, accessHash, lead, t, member: m })", "Q.signinRenewBytes({ provider: String(provider), tokenHash, lead, t, member: m })", [managedHolds]],
+  ["ma-renew-signed", "Q.signinRenewManagedBytes({ provider: String(provider), tokenHash, accessHash, lead, t, member: m, platform: PLATFORM })", "Q.signinRenewBytes({ provider: String(provider), tokenHash, lead, t, member: m, platform: PLATFORM })", [managedHolds]],
   /* P5: the access token written into the sign-in state, sealed in the refresh token's place */
   ["ma-seal", "refreshToken = red.refreshToken", "refreshToken = red.accessToken", [hiddenHolds]],
   /* ma6: the remembered answer not read */
@@ -438,11 +390,6 @@ const PLANTS = [
   /* ma7: AADSTS50105 not read at the redemption, and the bound dropped */
   ["ma-50105", "NOT_ASSIGNED_CODE.test(", "false && NOT_ASSIGNED_CODE.test(", [refusalsHold]],
   ["ma-bound", "at.length <= ACCESS_MAX", "at.length <= 1e9", [refusalsHold]],
-  /* ma9: the licence left out of the signed bytes; the refusals not named; a press with no kept token refreshing anyway; the refresh's refusal said as the directory's */
-  ["signout-token-named", "namedLicence(open)));", "{}));", [directoryHolds]],
-  ["signout-token-said", "DIRECTORY_SAID[a.reason] || a.reason", "a.reason", [directoryHolds]],
-  ["signout-kept-only", "if (!token || !provider)", "if (!provider)", [directoryHolds]],
-  ["signout-refresh-said", 'got.reason === "unreached" ? "signout-unreached"', 'true ? "signout-unreached"', [directoryHolds]],
 ];
 /* Under ETIUDA_PLANTS=off the plants are not run, as every inline plant proof here (tests/plant-hold.mjs pk-off). */
 if (process.env.ETIUDA_PLANTS === "off") check(true, "ma8 each guard red under its plant (ETIUDA_PLANTS=off, not run)");

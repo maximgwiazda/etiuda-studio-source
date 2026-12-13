@@ -627,7 +627,7 @@ async function main(argv) {
     const en = lineIn("en"), pl = lineIn("pl");
     check(plan.licence.seats === 4 && !("persons" in plan.licence)
           && en.indexOf("Fennick Lato, seats: 4, devices per seat: 3, updates until 2027-10-01") >= 0
-          && !/person/i.test(en),
+          && !/\b(?:persons?|people)\b/i.test(en), /* the word, not a folder name holding it */
       "11a the cover's licence line says the seats in English: " + JSON.stringify(en));
     check(pl.indexOf("Fennick Lato, miejsca: 4, urządzenia na miejsce: 3, aktualizacje do 2027-10-01") >= 0
           && !/osob|stanowisk/i.test(pl),

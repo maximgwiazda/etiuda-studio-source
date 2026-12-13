@@ -52,8 +52,6 @@ const PAID_ENDED = "expired";
 const ANSWER_MAX = 256 * 1024;
 
 const signHex = (open, bytes) => crypto.sign(null, Buffer.from(bytes), open.privateKey).toString("hex");
-/* THE LICENCE A REQUEST NAMES (the service's NAMES_LICENCE): the one the shell set on the key it opened, `open.licence`, or none. */
-const namedLicence = (open) => (open && typeof open.licence === "string" && /^[0-9a-f]{32}$/.test(open.licence) ? { licence: open.licence } : {});
 const writeJson = (at, doc) => { fs.mkdirSync(path.dirname(at), { recursive: true }); writeWhole(at, JSON.stringify(doc, null, 1) + "\n"); };
 function readJsonOr(at) {
   try { return JSON.parse(fs.readFileSync(at, "utf8").replace(/^\uFEFF/, "")); } catch { return null; }
@@ -603,7 +601,7 @@ async function signIn(ask, open, provider, idToken, now, seed, member, accessTok
 /* THE PLATFORM this Studio names at a sign-in and a renewal (core.mjs PLATFORMS), so the person's list of computers can say which is which;
    none on any other system. Signed, the bytes' last line (requests.mjs platformLine). */
 const PLATFORM = { win32: "windows", darwin: "mac", linux: "linux" }[process.platform];
-const SIGNIN_REFUSED = Object.freeze({ full: "signin-full", "trial-full": "signin-trial-full", "no-licence": "signin-no-licence", token: "signin-token", "other-account": "signin-other-account", removed: "signin-removed", "no-role": "signin-no-role" }); /* plant:admin-no-role */
+const SIGNIN_REFUSED = Object.freeze({ full: "signin-full", "trial-full": "signin-trial-full", "no-licence": "signin-no-licence", token: "signin-token", "other-account": "signin-other-account", "no-role": "signin-no-role" }); /* plant:admin-no-role */
 /* A token holding the Agent role and not the Lead's is refused in its own words, "signin-agent-role"; every other no-role is "signin-no-role". */
 const signinRefusal = (a) => (a.reason === "no-role" && a.agent === true ? "signin-agent-role" : SIGNIN_REFUSED[a.reason] || a.reason); /* plant:agent-role-reason */
 const NO_SEAT_ROLE = Object.freeze(["signin-no-role", "signin-agent-role"]);
@@ -819,7 +817,7 @@ async function signInFlow(io, provider, open, clock, same, remembered, post) {
     /* `post`, a fresh interactive sign-in for another act (keyEndFlow): the token and its seed go there alone, and nothing of this sign-in is
        kept here, its refresh token included. */
     if (typeof post === "function") {
-      const card = await post(io.ask, open, provider.id, got.idToken, clock(), pending.seed, got.accessToken || "");
+      const card = await post(io.ask, open, provider.id, got.idToken, clock(), pending.seed);
       trace(io, provider.id, "service", card.ok === true ? "ok" : card.reason, traceAnswer(card), hide);
       return { answer: card, refreshSealed: "" };
     }
@@ -1067,14 +1065,6 @@ async function adminCheck(io, provider, st, open, clock) {
 
 /* A lead seat's code, as the service makes it: 16 Crockford symbols (requests.mjs CROCKFORD). */
 const SEAT_CODE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
-const ADMIN_ROLES = ["owner", "coadmin", "directory"];
-/** The service's `administers`, each row kept only whole: {licence, name, role, held, of}, at most 20. */
-function administersOf(v) {
-  const n = (x) => (Number.isSafeInteger(x) && x >= 0 ? x : null);
-  return (Array.isArray(v) ? v : []).filter((x) => x && /^[0-9a-f]{32}$/.test(String(x.licence)) && ADMIN_ROLES.includes(x.role)
-    && (x.name === null || typeof x.name === "string") && n(x.held) !== null && n(x.of) !== null).slice(0, 20)
-    .map((x) => ({ licence: x.licence, name: x.name === null ? null : x.name.replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 128), role: x.role, held: x.held, of: x.of }));
-}
 /** The state `st` with who an ok answer `a` says this Studio's person is: `me`, its lead seat's code, and `owner`, whether that
  *  person owns the licence (never secret); and `ref`, its licence's public reference, which its desks' seat certificates name
  *  (src/desk-seat.mjs checkSeat). An answer that names none leaves them as they were. */
@@ -1087,11 +1077,6 @@ function keepWho(st, a) {
   /* A team is its lead's own (decision 47, held for a ruling): a lead on a trial of their own whose organisation holds a paid
      licence is told to ask its owner, and the owner of a paid licence is told its switch; each answer says it afresh. */
   if (a.ask === "owner") next.signinAskOwner = true; else delete next.signinAskOwner; /* plant:t-keep-ask */
-  /* THE LICENCES THE PERSON ADMINISTERS (the service's administersOf), for the chooser: each kept only whole; an answer naming none forgets them. */
-  const adm = administersOf(a.administers);
-  if (adm.length) next.signinAdministers = adm; else delete next.signinAdministers; /* plant:keep-administers */
-  /* AN ADMINISTRATOR WITH NO SEAT (the service's seatless answer: no licence, no grant, what they administer): Sign out ends its key and keeps nothing. */
-  if (a.licence === null && a.grant === null && a.ended === undefined && adm.length) next.signinSeatless = true; else delete next.signinSeatless; /* plant:keep-seatless */
   /* One seat: no naming is kept (the service sends none), and one an older Studio kept is forgotten. */
   delete next.signinNaming;
   /* The lead seat's certificates its relay sessions carry, from a sign-in or a renewal: on a licence whose seats follow Entra for the
@@ -1200,21 +1185,27 @@ async function afterCheckOf(io, provider, a, st, open, clock) {
   if (r.refreshSealed) next.refreshSealed = r.refreshSealed;
   if (r.answer && r.answer.ok === true) {
     delete next.signinAsk;
+    delete next.signinTrialFull;
     delete next.signinNoRole;
-    delete next.signinRemoved;
     return Object.assign({ answer: withRevoked(r.answer), state: accountKept(keepWho(next, r.answer), r.account) }, r.account ? { account: r.account } : {});
   }
   /* The service found the account without an Etiuda role (a licence whose seats follow Entra): its relay refusal reads as a removal. */
   if (r.answer && NO_SEAT_ROLE.includes(r.answer.reason)) next.signinNoRole = true; /* plant:c1-no-role */
-  if (due) return { answer: a, state: keepWho(next, a) };
+  /* A proof only due keeps everything, save the service's "signin", which asks this key for a fresh sign-in whatever its proof (signed
+     out everywhere, or its seat freed): that is met as a lapse's is. */
+  let freed = false;
+  freed = !!r.answer && r.answer.reason === "signin"; /* plant:h-due-signin */
+  /* The service's "trial-full" (signinRefusal's "signin-trial-full"): the trial this account was on has ended and the licence bought after it
+     has no seat for it, so it is asked for the sign-in, "due" or not, and Account says why (signinTrialFull). */
+  const trialFull = !!r.answer && r.answer.reason === "signin-trial-full"; /* plant:h-trial-full */
+  if (due && !freed && !trialFull) return { answer: a, state: keepWho(next, a) };
   /* A provider or service not reached, or a service that answered only that it cannot take the request now, is asked again at the next
      check, the seal kept (RENEW_KEEPS); anything else needs the lead. */
   if (r.answer && RENEW_KEEPS.has(r.answer.reason)) return { answer: withRevoked(r.answer), state: next };
   delete next.refreshSealed; /* plant:h-forget */
   next.signinAsk = true;
-  /* A person removed from the licence is asked to sign in as any lapsed one, and Account says why (signinRemoved). */
-  if (r.answer && r.answer.reason === "signin-removed") next.signinRemoved = true; /* plant:c1-removed */
-  return { answer: withRevoked({ ok: false, reason: "signin-ask" }), state: next };
+  if (trialFull) next.signinTrialFull = true; else delete next.signinTrialFull;
+  return { answer: withRevoked({ ok: false, reason: trialFull ? "signin-trial-full" : "signin-ask" }), state: next };
 }
 
 /** Whether a check's answer `a`, with the state `st` it left, renews the sign-in at once: the licence or trial runs, this Studio is
@@ -1252,132 +1243,16 @@ function afterCheckBefore(a, s) {
  *  person's pseudonym is dropped, and a code the service sends is kept nowhere (board 1017). */
 async function seatList(ask, open, now) {
   const lead = open.public, t = Math.floor(now);
-  const a = await call(ask, "seat/list", Object.assign({ lead, t, sig: signHex(open, Q.seatListBytes(Object.assign({ lead, t }, namedLicence(open)))) }, namedLicence(open)));
+  const a = await call(ask, "seat/list", { lead, t, sig: signHex(open, Q.seatListBytes({ lead, t })) });
   if (a.ok !== true) return a;
   const day = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
   const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : null);
   const seats = (Array.isArray(a.seats) ? a.seats : []).filter((x) => x && PERSON_RE.test(String(x.person)))
     .slice(0, 500).map((x) => Object.assign({ seen: day(x.seen), proved: day(x.proved), you: x.you === true,
-      leader: x.leader === true, team: count(x.team), owner: x.owner === true }, x.coadmin === true ? { coadmin: true } : {}, whoOfRow(x))); /* plant:seat-list-client-coadmin */
+      leader: x.leader === true, team: count(x.team), owner: x.owner === true }, whoOfRow(x)));
   const counts = a.counts && count(a.counts.held) !== null && count(a.counts.of) !== null ? { held: a.counts.held, of: a.counts.of } : null;
-  return Object.assign({ ok: true, seats, counts, orgDesks: typeof a.orgDesks === "boolean" ? a.orgDesks : null }, adminsOf(a, day));
+  return { ok: true, seats, counts, orgDesks: typeof a.orgDesks === "boolean" ? a.orgDesks : null };
 }
-/* WHAT AN ADMINISTRATOR'S seat/list ADDS, each kept only whole: how the asker was admitted (`as`), the co-administrators (by pseudonym with
-   name, address and the day they became one, or pending by handle with the days added and lapsing), the open transfer and what lapsed. */
-function adminsOf(a, day) {
-  if (a.as !== "owner" && a.as !== "coadmin") return {};
-  const co = (Array.isArray(a.coadmins) ? a.coadmins : []).slice(0, 100).map((x) => (x && PERSON_RE.test(String(x.person)) && day(x.since)
-    ? Object.assign({ since: x.since }, whoOfRow(x)) : x && HANDLE_RE.test(String(x.coadmin)) && day(x.added) && day(x.lapses)
-      ? { coadmin: x.coadmin, added: x.added, lapses: x.lapses } : null)).filter(Boolean); /* plant:seat-list-client-coadmins */
-  const tr = a.transfer && PERSON_RE.test(String(a.transfer.to)) && day(a.transfer.asked) && day(a.transfer.lapses)
-    ? { transfer: Object.assign({ asked: a.transfer.asked, lapses: a.transfer.lapses }, whoOfRow(Object.assign({}, a.transfer, { person: a.transfer.to }))) } : {};
-  if (tr.transfer) { tr.transfer.to = tr.transfer.person; delete tr.transfer.person; }
-  const lapsed = (Array.isArray(a.lapsed) ? a.lapsed : []).slice(0, 50).filter((x) => x && HANDLE_RE.test(String(x.lapse)) && day(x.at)).map((x) => (PERSON_RE.test(String(x.to))
-    ? Object.assign({ lapse: x.lapse, at: x.at, to: x.to }, (({ name, address }) => ({ name, address }))(Object.assign({ name: null, address: null }, whoOfRow(x))))
-    : HANDLE_RE.test(String(x.coadmin)) ? { lapse: x.lapse, at: x.at, coadmin: x.coadmin } : null)).filter(Boolean); /* plant:seat-list-client-lapsed */
-  return Object.assign({ as: a.as, coadmins: co, lapsed }, tr);
-}
-
-/** The owner's cancel of the open transfer (owner/transfer/cancel), signed by the lead's key. */
-async function cancelTransfer(ask, open, now) {
-  const lead = open.public, t = Math.floor(now);
-  return call(ask, "owner/transfer/cancel", Object.assign({ lead, t, sig: signHex(open, Q.ownerTransferCancelBytes(Object.assign({ lead, t }, namedLicence(open)))) }, namedLicence(open)));
-}
-/** A lapse dismissed on every computer (lapse/dismiss), by the handle seat/list gave it. */
-async function dismissLapse(ask, open, lapse, now) {
-  const h = String(lapse || ""), lead = open.public, t = Math.floor(now);
-  if (!HANDLE_RE.test(h)) return { ok: false, reason: "malformed" };
-  return call(ask, "lapse/dismiss", Object.assign({ lapse: h, lead, t, sig: signHex(open, Q.lapseDismissBytes(Object.assign({ lapse: h, lead, t }, namedLicence(open)))) }, namedLicence(open)));
-}
-/** A pending co-administrator's address withdrawn (coadmin/remove), by the handle seat/list gave it. */
-async function withdrawCoadmin(ask, open, coadmin, now) {
-  const h = String(coadmin || ""), lead = open.public, t = Math.floor(now);
-  if (!HANDLE_RE.test(h)) return { ok: false, reason: "malformed" };
-  return call(ask, "coadmin/remove", Object.assign({ coadmin: h, lead, t, sig: signHex(open, Q.coadminRemoveHandleBytes(Object.assign({ coadmin: h, lead, t }, namedLicence(open)))) }, namedLicence(open)));
-}
-
-/* ---- THE ACTS ON ONE PERSON, from the Administration tab: each signed by the lead's key with the licence it acts on named. ---- */
-/** The licence's people whose name has a word, or whose address, starts with `q` (seat/list with q), for an administrator: {ok, people:
- *  [{person, name, address, team: {team, label} | null, leader, coadmin, owner, you}], more} or a refusal. The code it sends is kept nowhere. */
-async function seatFind(ask, open, q, now) {
-  const text = String(q == null ? "" : q).replace(/[\x00-\x1f\x7f]/g, " ").trim().slice(0, 254);
-  const lead = open.public, t = Math.floor(now);
-  const a = await call(ask, "seat/list", Object.assign({ q: text, lead, t, sig: signHex(open, Q.seatListFindBytes(Object.assign({ q: text, lead, t }, namedLicence(open)))) }, namedLicence(open)));
-  if (a.ok !== true) return a;
-  const people = (Array.isArray(a.seats) ? a.seats : []).filter((x) => x && PERSON_RE.test(String(x.person))).slice(0, 10)
-    .map((x) => Object.assign(whoOfRow(x), { team: x.team && TEAM_RE.test(String(x.team.team)) ? { team: x.team.team, label: textOr(x.team.label, 128) } : null,
-      leader: x.leader === true, coadmin: x.coadmin === true, owner: x.owner === true, you: x.you === true })); /* plant:seat-find-client */
-  return { ok: true, people, more: a.more === true };
-}
-/** A co-administrator added (coadmin/add): a person seated on the licence by the pseudonym seat/list gave, or an address not yet on it. */
-async function addCoadmin(ask, open, who, now) {
-  const lead = open.public, t = Math.floor(now), w = who || {};
-  if (PERSON_RE.test(String(w.person))) {
-    const person = String(w.person);
-    return call(ask, "coadmin/add", Object.assign({ person, lead, t, sig: signHex(open, Q.coadminAddBytes(Object.assign({ person, lead, t }, namedLicence(open)))) }, namedLicence(open)));
-  }
-  const address = addressForm(w.address);
-  if (!address) return { ok: false, reason: "malformed" };
-  return call(ask, "coadmin/add", Object.assign({ address, lead, t, sig: signHex(open, Q.coadminAddAddressBytes(Object.assign({ address, lead, t }, namedLicence(open)))) }, namedLicence(open)));
-}
-/** A co-administrator removed (coadmin/remove), by the pseudonym seat/list gave. */
-async function removeCoadmin(ask, open, person, now) {
-  const p = String(person || ""), lead = open.public, t = Math.floor(now);
-  if (!PERSON_RE.test(p)) return { ok: false, reason: "malformed" };
-  return call(ask, "coadmin/remove", Object.assign({ person: p, lead, t, sig: signHex(open, Q.coadminRemoveBytes(Object.assign({ person: p, lead, t }, namedLicence(open)))) }, namedLicence(open)));
-}
-/** The owner's transfer of ownership to a co-administrator (owner/transfer), by the pseudonym seat/list gave; no fresh sign-in. */
-async function transferOwner(ask, open, to, now) {
-  const p = String(to || ""), lead = open.public, t = Math.floor(now);
-  if (!PERSON_RE.test(p)) return { ok: false, reason: "malformed" };
-  return call(ask, "owner/transfer", Object.assign({ to: p, lead, t, sig: signHex(open, Q.ownerTransferBytes(Object.assign({ to: p, lead, t }, namedLicence(open)))) }, namedLicence(open)));
-}
-/** A person removed from the licence (person/remove), by the pseudonym seat/list gave. */
-async function removePerson(ask, open, person, now) {
-  const p = String(person || ""), lead = open.public, t = Math.floor(now);
-  if (!PERSON_RE.test(p)) return { ok: false, reason: "malformed" };
-  return call(ask, "person/remove", Object.assign({ person: p, lead, t, sig: signHex(open, Q.personRemoveBytes(Object.assign({ person: p, lead, t }, namedLicence(open)))) }, namedLicence(open)));
-}
-/** One person signed out everywhere on the licence (person/signout), by the pseudonym seat/list gave. */
-async function signOutPerson(ask, open, person, now) {
-  const p = String(person || ""), lead = open.public, t = Math.floor(now), persons = [p];
-  if (!PERSON_RE.test(p)) return { ok: false, reason: "malformed" };
-  return call(ask, "person/signout", Object.assign({ persons, lead, t, sig: signHex(open, Q.personSignoutBytes(Object.assign({ persons, lead, t }, namedLicence(open)))) }, namedLicence(open))); /* plant:signout-client-named */
-}
-/* SIGN OUT EVERYWHERE ON A LICENCE OF THE DIRECTORY'S SEATS (person/signout's directory arm): its directory administrator's ID token and the
-   service's access token, signed by the Studio key with the licence named. The kept refresh token is refreshed with no browser; where none
-   is kept, the shell asks a browser sign-in (signOutDirectoryFlow). Each refusal keeps its own reason, never a bare failure. */
-const DIRECTORY_SAID = Object.freeze({ "no-role": "signout-no-role", token: "signout-token", "access-token": "signout-token", "no-licence": "signout-no-licence" });
-/** One person signed out by the administrator's tokens `fresh` {provider, idToken, accessToken, seed?}: {ok} or a refusal. */
-async function signOutPersonByToken(ask, open, person, now, fresh) {
-  const p = String(person || ""), lead = open.public, t = Math.floor(now), persons = [p], f = fresh || {};
-  if (!PERSON_RE.test(p) || !f.idToken || !f.accessToken) return { ok: false, reason: "malformed" };
-  const provider = String(f.provider), idToken = String(f.idToken), accessToken = String(f.accessToken), seed = f.seed ? String(f.seed) : undefined;
-  const bytes = Q.personSignoutAdminBytes(Object.assign({ persons, lead, t, provider, tokenHash: await Q.tokenHash(idToken), accessHash: await Q.tokenHash(accessToken), seed },
-    namedLicence(open))); /* plant:signout-token-named */
-  const a = await call(ask, "person/signout", Object.assign({ persons, lead, t, provider, idToken, accessToken }, seed ? { seed } : {}, { sig: signHex(open, bytes) }, namedLicence(open)));
-  return a.ok === true ? a : Object.assign({}, a, { reason: DIRECTORY_SAID[a.reason] || a.reason }); /* plant:signout-token-said */
-}
-/** By the sealed refresh token: {answer, refreshSealed}, the seal a rotation brought or the one given. None kept answers "signin-ask" and
- *  asks nothing; a provider not reached or busy is the directory not reached; one that refuses the token is a sign-in too old to renew. */
-async function signOutDirectory(io, provider, open, sealed, person, clock) {
-  let token = "";
-  try { token = sealed ? String(io.unseal(sealed)) : ""; } catch { token = ""; }
-  if (!token || !provider) return { answer: { ok: false, reason: "signin-ask" }, refreshSealed: sealed || "" }; /* plant:signout-kept-only */
-  const hide = [token, provider.clientSecret];
-  const got = await refreshed(io, provider, token, clock, hide, serviceScopeOf(provider));
-  if (!got.ok || !got.accessToken) {
-    const reason = got.reason === "unreached" ? "signout-unreached" : got.reason === "stale" ? "stale" : "signout-token"; /* plant:signout-refresh-said */
-    return { answer: { ok: false, reason }, refreshSealed: sealed };
-  }
-  const answer = await signOutPersonByToken(io.ask, open, person, clock(), { provider: provider.id, idToken: got.idToken, accessToken: got.accessToken });
-  trace(io, provider.id, "service", answer.ok === true ? "ok" : answer.reason, traceAnswer(answer), hide.concat([got.idToken, got.accessToken]));
-  return { answer, refreshSealed: got.refreshToken ? io.seal(got.refreshToken) || sealed : sealed };
-}
-/** The browser's way, where no refresh token is kept: one sign-in asking the service's scope, its token and seed posted to the route and
- *  nothing of it kept, as keyEndFlow. {answer}. */
-const signOutDirectoryFlow = (io, provider, open, person, clock) => signInFlow(io, provider, open, clock, undefined, true,
-  (ask, o, id, idToken, now, seed, accessToken) => signOutPersonByToken(ask, o, person, now, { provider: id, idToken, accessToken, seed }));
 
 /** The owner's teams (team/list), signed by the lead's key: {ok, teams: [{team, label, lead, size, members: [{person, name, address}],
  *  waiting?: {order, to, name, at}}], more} or a refusal. A team of no team id's shape is dropped, a leader or member of no pseudonym's shape
@@ -1385,7 +1260,7 @@ const signOutDirectoryFlow = (io, provider, open, person, clock) => signInFlow(i
  *  new leader by pseudonym, the name kept for them or null, and when it was ordered. */
 async function teamList(ask, open, now) {
   const lead = open.public, t = Math.floor(now);
-  const a = await call(ask, "team/list", Object.assign({ lead, t, sig: signHex(open, Q.teamListBytes(Object.assign({ lead, t }, namedLicence(open)))) }, namedLicence(open)), LIST_ANSWER_MAX);
+  const a = await call(ask, "team/list", { lead, t, sig: signHex(open, Q.teamListBytes({ lead, t })) }, LIST_ANSWER_MAX);
   if (a.ok !== true) return a;
   const waitOf = (w) => (w && typeof w === "object" && HANDLE_RE.test(String(w.order)) && PERSON_RE.test(String(w.to))
     ? { waiting: { order: w.order, to: w.to, name: textOr(w.name, 128), at: count(w.at) } } : {}); /* plant:team-list-client-waiting */
@@ -1402,7 +1277,7 @@ async function teamLeader(ask, open, team, to, now) {
   /* `to` is a team leader's pseudonym, or "-": a waiting change put back where the team had no team leader to put it back to. */
   if (!TEAM_RE.test(String(team)) || !(PERSON_RE.test(String(to)) || to === "-")) return { ok: false, reason: "no-team" }; /* plant:team-leader-client-none */
   const lead = open.public, t = Math.floor(now);
-  return call(ask, "team/leader", Object.assign({ team: String(team), to: String(to), lead, t, sig: signHex(open, Q.teamLeaderBytes(Object.assign({ team: String(team), to: String(to), lead, t }, namedLicence(open)))) }, namedLicence(open))); /* plant:team-leader-client */
+  return call(ask, "team/leader", { team: String(team), to: String(to), lead, t, sig: signHex(open, Q.teamLeaderBytes({ team: String(team), to: String(to), lead, t })) }); /* plant:team-leader-client */
 }
 
 /* BY ADDRESS, OR FROM THE LICENCE'S PEOPLE, NEVER BY A CODE ON A SCREEN (board 1017; agreed, for a lead
@@ -1432,14 +1307,14 @@ async function makeLead(ask, open, person, now) {
   const p = String(person || "");
   if (!PERSON_RE.test(p)) return { ok: false, reason: "no-seat" };
   const lead = open.public, t = Math.floor(now);
-  return call(ask, "lead/make", Object.assign({ person: p, lead, t, sig: signHex(open, Q.leadMakeBytes(Object.assign({ person: p, lead, t }, namedLicence(open)))) }, namedLicence(open)));
+  return call(ask, "lead/make", { person: p, lead, t, sig: signHex(open, Q.leadMakeBytes({ person: p, lead, t })) });
 }
 /** The owner unmakes a team leader (lead/stop): {ok, person, leader: false} alike whether or not they led; their seat stays. */
 async function stopLead(ask, open, person, now) {
   const p = String(person || "");
   if (!PERSON_RE.test(p)) return { ok: false, reason: "no-seat" };
   const lead = open.public, t = Math.floor(now);
-  return call(ask, "lead/stop", Object.assign({ person: p, lead, t, sig: signHex(open, Q.leadStopBytes(Object.assign({ person: p, lead, t }, namedLicence(open)))) }, namedLicence(open)));
+  return call(ask, "lead/stop", { person: p, lead, t, sig: signHex(open, Q.leadStopBytes({ person: p, lead, t })) });
 }
 /** A lead invites an email address to its team (invite), `team` the relay team's id where it is one, and `person`, where the lead picked
  *  someone from the colleague search, that person's pseudonym: {ok, invite, until, person?, name?} or a refusal ("already-invited", with
@@ -1450,8 +1325,8 @@ async function invitePerson(ask, open, address, team, now, person) {
   const tm = TEAM_RE.test(String(team || "")) ? String(team) : undefined;
   const pk = PERSON_RE.test(String(person || "")) ? String(person) : undefined;
   const lead = open.public, t = Math.floor(now);
-  const body = Object.assign({ address: a, lead, t }, tm ? { team: tm } : {}, pk ? { person: pk } : {}, namedLicence(open));
-  body.sig = signHex(open, Q.inviteBytes(Object.assign({ address: a, team: tm, lead, t, person: pk }, namedLicence(open))));
+  const body = Object.assign({ address: a, lead, t }, tm ? { team: tm } : {}, pk ? { person: pk } : {});
+  body.sig = signHex(open, Q.inviteBytes({ address: a, team: tm, lead, t, person: pk }));
   const r = await call(ask, "invite", body);
   if (r.ok !== true) return r;
   if (!HANDLE_RE.test(String(r.invite))) return { ok: false, reason: "untrusted" };
@@ -1465,7 +1340,7 @@ async function withdrawInvite(ask, open, invite, now) {
   const h = String(invite || "");
   if (!HANDLE_RE.test(h)) return { ok: false, reason: "no-seat" };
   const lead = open.public, t = Math.floor(now);
-  return call(ask, "invite/withdraw", Object.assign({ invite: h, lead, t, sig: signHex(open, Q.inviteWithdrawHandleBytes(Object.assign({ invite: h, lead, t }, namedLicence(open)))) }, namedLicence(open)));
+  return call(ask, "invite/withdraw", { invite: h, lead, t, sig: signHex(open, Q.inviteWithdrawHandleBytes({ invite: h, lead, t })) });
 }
 /** A lead accepts an ask (person/admit by ask), the confirmation of an unvouched invitation's Join among them: {ok, ...} or a refusal. */
 async function admitAsk(ask, open, id, team, now) {
@@ -1473,8 +1348,8 @@ async function admitAsk(ask, open, id, team, now) {
   if (!HANDLE_RE.test(a)) return { ok: false, reason: "no-seat" };
   const tm = TEAM_RE.test(String(team || "")) ? String(team) : undefined;
   const lead = open.public, t = Math.floor(now);
-  const body = Object.assign({ ask: a, lead, t }, tm ? { team: tm } : {}, namedLicence(open));
-  body.sig = signHex(open, Q.personAdmitAskBytes(Object.assign({ ask: a, team: tm, lead, t }, namedLicence(open))));
+  const body = Object.assign({ ask: a, lead, t }, tm ? { team: tm } : {});
+  body.sig = signHex(open, Q.personAdmitAskBytes({ ask: a, team: tm, lead, t }));
   return call(ask, "person/admit", body);
 }
 /** A lead declines an ask (ask/refuse): {ok} or a refusal. */
@@ -1482,14 +1357,14 @@ async function refuseAsk(ask, open, id, now) {
   const a = String(id || "");
   if (!HANDLE_RE.test(a)) return { ok: false, reason: "no-seat" };
   const lead = open.public, t = Math.floor(now);
-  return call(ask, "ask/refuse", Object.assign({ ask: a, lead, t, sig: signHex(open, Q.askRefuseBytes(Object.assign({ ask: a, lead, t }, namedLicence(open)))) }, namedLicence(open)));
+  return call(ask, "ask/refuse", { ask: a, lead, t, sig: signHex(open, Q.askRefuseBytes({ ask: a, lead, t })) });
 }
 
 /** The owner's switch (licence/set), signed by the owner's key: true, colleagues' desks are seated by the organisation; false, only
  *  people the owner or a named lead admitted. {ok, orgDesks} or a refusal ("no-seat": not the owner). */
 async function setOrgDesks(ask, open, on, now) {
   const lead = open.public, t = Math.floor(now), orgDesks = on === true;
-  return call(ask, "licence/set", Object.assign({ orgDesks, lead, t, sig: signHex(open, Q.licenceSetBytes(Object.assign({ orgDesks, lead, t }, namedLicence(open)))) }, namedLicence(open)));
+  return call(ask, "licence/set", { orgDesks, lead, t, sig: signHex(open, Q.licenceSetBytes({ orgDesks, lead, t })) });
 }
 
 /* ---- A SEAT FREED (board 980) ----------------------------------------------------------------------------------------------
@@ -1501,7 +1376,7 @@ async function setOrgDesks(ask, open, on, now) {
  *  name them; a team leader's seat only the licence's owner may free (board 1017: Studio sends no person's code). */
 async function freeSeat(ask, open, person, now) {
   const lead = open.public, t = Math.floor(now);
-  return call(ask, "seat/free", Object.assign({ person: String(person), lead, t, sig: signHex(open, Q.seatFreeBytes(Object.assign({ person: String(person), lead, t }, namedLicence(open)))) }, namedLicence(open)));
+  return call(ask, "seat/free", { person: String(person), lead, t, sig: signHex(open, Q.seatFreeBytes({ person: String(person), lead, t })) });
 }
 /* Free seat's refusals of its own, as the lead reads them: no such seat, and a desk seat this lead may not free (decision 46). An
    asker with no current lead seat is "not-lead", read under its own name. */
@@ -1519,7 +1394,7 @@ async function seatStay(ask, open, persons, now) {
     seen.add(p);
     list.push(p);
   }
-  return call(ask, "seat/stay", Object.assign({ lead, persons: list, t, sig: signHex(open, Q.seatStayBytes(Object.assign({ persons: list, lead, t }, namedLicence(open))) /* plant:seat-team-client-stay */) }, namedLicence(open)));
+  return call(ask, "seat/stay", { lead, persons: list, t, sig: signHex(open, Q.seatStayBytes({ persons: list, lead, t }) /* plant:seat-team-client-stay */) });
 }
 
 /* The pages of a paged lead's list read at most (the service's core.mjs LIST_PAGES, held equal in tests/sign-in.mjs), and the bytes one page
@@ -1566,7 +1441,7 @@ const parseEnded = (list) => (Array.isArray(list) ? list : []).filter((x) => x &
 async function searchPeople(ask, open, q, now) {
   const text = String(q == null ? "" : q).replace(/[\x00-\x1f\x7f]/g, " ").slice(0, 254);
   const lead = open.public, t = Math.floor(now);
-  const a = await call(ask, "person/search", Object.assign({ q: text, lead, t, sig: signHex(open, Q.personSearchBytes(Object.assign({ q: text, lead, t }, namedLicence(open)))) }, namedLicence(open)));
+  const a = await call(ask, "person/search", { q: text, lead, t, sig: signHex(open, Q.personSearchBytes({ q: text, lead, t })) });
   if (a.ok !== true) return a;
   const people = (Array.isArray(a.people) ? a.people : []).filter((x) => x && typeof x.code === "string" && /^[0-9A-HJKMNP-TV-Z]{16}$/.test(x.code))
     .slice(0, 10).map((x) => ({ code: x.code, name: textOr(x.name, 128) }));
@@ -1577,13 +1452,13 @@ async function searchPeople(ask, open, q, now) {
  *  A code the service still sends is kept nowhere (board 1017). */
 async function listPeople(ask, open, now) {
   const lead = open.public, t = Math.floor(now);
-  let a = await call(ask, "person/list", Object.assign({ lead, t, sig: signHex(open, Q.personListBytes(Object.assign({ lead, t }, namedLicence(open)))) }, namedLicence(open)), LIST_ANSWER_MAX);
+  let a = await call(ask, "person/list", { lead, t, sig: signHex(open, Q.personListBytes({ lead, t })) }, LIST_ANSWER_MAX);
   if (a.ok !== true) return a;
   /* A PAGED LIST (a licence whose seats follow Entra answers its lead's own team a page at a time, `more` while a later page holds any): every
      page is read until none is left, so no member past the first page drops out of the kept Joins. A refused page refuses the whole read, as
      the Team screen has no state for a list read in part; a list still saying `more` after LIST_PAGES pages is refused too, never shown short. */
   for (let page = 1; a.more === true && page < LIST_PAGES; page++) { /* plant:list-pages-client */
-    const next = await call(ask, "person/list", Object.assign({ lead, page, t, sig: signHex(open, Q.personListBytes(Object.assign({ lead, t, page }, namedLicence(open)))) }, namedLicence(open)), LIST_ANSWER_MAX);
+    const next = await call(ask, "person/list", { lead, page, t, sig: signHex(open, Q.personListBytes({ lead, t, page })) }, LIST_ANSWER_MAX);
     if (next.ok !== true) return next;
     const more = (x, y) => (Array.isArray(x) ? x : []).concat(Array.isArray(y) ? y : []);
     a = Object.assign({}, a, { people: more(a.people, next.people), invites: more(a.invites, next.invites), more: next.more === true });
@@ -1672,7 +1547,7 @@ async function admitPerson(ask, open, person, now) {
   const p = String(person || "");
   if (!PERSON_RE.test(p)) return { ok: false, reason: "no-seat" };
   const lead = open.public, t = Math.floor(now);
-  const a = await call(ask, "person/admit", Object.assign({ person: p, lead, t, sig: signHex(open, Q.personAdmitPersonBytes(Object.assign({ person: p, lead, t }, namedLicence(open)))) }, namedLicence(open)));
+  const a = await call(ask, "person/admit", { person: p, lead, t, sig: signHex(open, Q.personAdmitPersonBytes({ person: p, lead, t })) });
   if (a.ok !== true) return a;
   if (typeof a.person !== "string" || !/^[0-9a-f]{64}$/.test(a.person)) return { ok: false, reason: "untrusted" };
   return { ok: true, admitted: p, person: a.person };
@@ -1755,5 +1630,4 @@ export { quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS, ENDED, PAID_E
   listPeople, LIST_PAGES, admitPerson, withdrawPerson, setDoors, moveTeam, moveTaken, moveState, storeStudio, folderAsk, folderQuiet, folderTokenOf, licenceAdmin, adminCard, adminCheck, SIGNIN_SECRET_FILE, SIGNIN_SECRET_SHAPE, signinSecretRead, setSigninPacked, signinSecretPart, traceLine,
   setSigninPolicy, pinnedProviders, pinRefuses, whoOf, serviceScopeOf, ACCESS_MAX,
   PICTURE_SCOPE, PICTURE_OFF_MS, PICTURE_MAX, accountOf, accountKept, pictureRefused, pictureTokenOf, pictureType, pictureFetch,
-  PLATFORM, keysList, keyEnd, keyEndFlow, administersOf, cancelTransfer, dismissLapse, withdrawCoadmin,
-  seatFind, addCoadmin, removeCoadmin, transferOwner, removePerson, signOutPerson, signOutPersonByToken, signOutDirectory, signOutDirectoryFlow };
+  PLATFORM, keysList, keyEnd, keyEndFlow };

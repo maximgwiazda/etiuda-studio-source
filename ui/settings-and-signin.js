@@ -249,6 +249,18 @@ let doorButtonsWere = false;
     home = S.screen === "projects" && S.home === "overview" && !S.cover; /* plant:cz-repaint */
     if (home) { if (S.places) S.places.repaint = true; else paintOverview(true); }
   }
+  /* A QUIET RENEWAL ASKED FOR THE SIGN-IN (shell/main.js licenceSignal): the licence is read again, and Account, the Licence cover and
+     the band's account button and panel say it at once; on any other screen the next paint shows it. */
+  async function licenceChanged() {
+    if (!API || !API.licence) return;
+    let r = null;
+    try { r = await API.licence(); } catch { r = null; }
+    if (!r || r.error) return;
+    S.lic = r; /* plant:licence-reread */
+    if (S.screen === "settings" && !S.cover) sxPagePaint();
+    else if (S.cover === "licence") paintCover();
+    paintAcctPop();
+  }
   function followedRowHtml() {
     const f = S.follow;
     if (!f) return "";
@@ -816,7 +828,6 @@ let doorButtonsWere = false;
   const signedIn = () => signInOffered().length > 0 && !!(S.lic && S.lic.by === "signin" && SIGN_IN_NAMES[S.lic.provider]);
   /* An administrator of a licence whose seats follow Entra, signed in and holding no seat (decision 49): Account is the licence's
      card, and every paid act waits as it does for a Studio nobody signed in to. */
-  const seatlessOn = () => studioDoorState(S).seatless === true;
   const adminIn = () => signInOffered().length > 0 && !!(S.lic && S.lic.by === "admin" && S.lic.admin && SIGN_IN_NAMES[S.lic.provider]);
   const signedWith = () => T("Signed in with {PROVIDER}", { PROVIDER: (S.lic && SIGN_IN_NAMES[S.lic.provider]) || "" });
   /* THE ACCOUNT ITSELF (shell/main.js licenceNow, accountName and picture), wherever Studio stands for the person signed in: the band's
@@ -859,9 +870,6 @@ let doorButtonsWere = false;
     const isAdmin = offered.length > 0 && by === "admin" && !!(n && n.admin && SIGN_IN_NAMES[n.provider]);
     const works = n && typeof n.works === "boolean" ? n.works
       : (isSignedIn && (!l || status === "trial" || status === "active" || status === "held"));
-    /* A co-administrator signed in with no seat (the service's seatless answer, src/licence-client.mjs keepWho): the door and Account say so, and offer no Buy. */
-    const adminsHeld = n && Array.isArray(n.administers) ? n.administers.length : 0;
-    const seatless = isSignedIn && !works && status === "none" && !(l && l.unusable) && !(l && l.unseated) && adminsHeld > 0; /* plant:seatless-state */
     const trials = n && n.trials && typeof n.trials === "object" ? n.trials : null;
     const tr = l && l.trial && typeof l.trial === "object" ? l.trial : null;
     const toDay = (v) => (typeof v === "number" && Number.isFinite(v) ? new Date(v).toISOString().slice(0, 10) : typeof v === "string" ? v : "");
@@ -883,7 +891,7 @@ let doorButtonsWere = false;
       else if (status === "trial-ended") state = "trial-over";
       else state = "stopped-other";
     }
-    return { state, status, by, seatless, studioEnd, deskEnd, day, until, unusable: (l && l.unusable) || null,
+    return { state, status, by, studioEnd, deskEnd, day, until, unusable: (l && l.unusable) || null,
       unseated: l && typeof l.unseated === "string" ? l.unseated : "" };
   }
   /** Whether the door stands in place of Overview whenever Studio does not work. */
@@ -913,8 +921,6 @@ let doorButtonsWere = false;
       T("The licence's owner can free one in Studio, from the Menu, under Settings, then Account.")];
     /* Another account than the one this computer's team licence belongs to, which is not named: the copywriter's words. */
     if (f.why === "signin-other-account") return [T("This computer's team licence belongs to another account."), T("Sign in with that account instead. To use this one here, first sign out, from the Menu, under Settings, then Account.")]; /* plant:other-account-fact */
-    /* Removed from the licence by its owner or a co-administrator (the service's "removed"): the designer's words in their two sentences. */
-    if (f.why === "signin-removed") return [T("An administrator has removed you from this licence."), T("To work on it again, ask them to add you back.")];
     /* Signed in, but the token carries no Etiuda role (decision 49): the copywriter's sentence in its two halves. */
     if (f.why === "signin-no-role") return [T("This account has no Etiuda role in its organisation, so it holds no seat."),
       T("Its IT department assigns the roles.")];
@@ -1019,13 +1025,12 @@ let doorButtonsWere = false;
       T("The licence owner sees the account's name and email address. Other team leaders do not."),
       T("If the account has no licence, signing in starts a 14-day trial.")];
   }
-  /** The left column: the heading (`head`, else Sign in to Etiuda Studio), `line` in ink, and in a first-run moment the rule and the press
-   *  (`S.doorMore` holds it open). */
-  function doorLeft(line, first, head) {
+  /** The left column: the heading, `line` in ink, and in a first-run moment the rule and the press (`S.doorMore` holds it open). */
+  function doorLeft(line, first) {
     const managed = managedOn(), open = first && S.doorMore === true;
     const rule = managed ? T("One person, up to three computers. Shared computers count as one.") /* plant:door-managed-rule */
       : T("One person, on up to three computers.");
-    return '<div class="l"><span class="mk">' + markHtml() + "</span><h1>" + esc(head || T("Sign in to Etiuda Studio")) + '</h1><p class="lede">' + esc(line) + "</p>"
+    return '<div class="l"><span class="mk">' + markHtml() + "</span><h1>" + esc(T("Sign in to Etiuda Studio")) + '</h1><p class="lede">' + esc(line) + "</p>"
       + (first ? '<p class="dz-rule" data-door-rule>' + DOOR_COMPUTERS + "<span>" + esc(rule) + "</span></p>" /* plant:door-press */
         + '<button type="button" class="dz-more" data-act="door-more" aria-expanded="' + open + '"' + (open ? ' aria-controls="doorFull"' : "") + "><span>"
         + esc(open ? T("Show less") : T("What signing in does")) + "</span>" + doorChevron(open) + "</button>"
@@ -1054,7 +1059,7 @@ let doorButtonsWere = false;
     if (managed) return managed.filter(Boolean).join(" ");
     if (f.why === "unreached") return T("Cannot reach the licence service."); /* plant:door-unreached */
     if (f.why === "stale") return T("This computer's clock is more than five minutes wrong. Correct it and try again."); /* plant:door-clock */
-    if (["signin-org", "signin-no-licence", "signin-full", "signin-trial-full", "signin-no-role", "signin-agent-role", "signin-other-account", "signin-removed"].indexOf(f.why) >= 0) return signInFact(f).filter(Boolean).join(" ");
+    if (["signin-org", "signin-no-licence", "signin-full", "signin-trial-full", "signin-no-role", "signin-agent-role", "signin-other-account"].indexOf(f.why) >= 0) return signInFact(f).filter(Boolean).join(" ");
     return (f.why ? saidText(f.said) : "") || T("{PROVIDER} sign-in did not complete.", { PROVIDER: SIGN_IN_NAMES[f.provider] || "" });
   }
   /** Whether this computer says it is offline: the door's first run then says so in place of the buttons, which come back by themselves. */
@@ -1085,8 +1090,7 @@ let doorButtonsWere = false;
         + T("Catalogs open only for an account with a seat. The licence is managed from the Menu, under Settings, then Account.");
     } else if (ds.state === "stopped-other") {
       /* placeholder */
-      line = ds.seatless ? T("This account manages the licence but has no seat on it.")
-        : ds.unusable ? licenceRefusedWords(ds.unusable)
+      line = ds.unusable ? licenceRefusedWords(ds.unusable)
         : ds.status === "none" && unseatedWords(ds.unseated) ? unseatedWords(ds.unseated) /* plant:unseated-door */
         : ds.status === "none" ? T("This account holds no licence on this computer, so no catalog opens yet.")
         /* Reached only by a paid licence that ended ("paid-ended": a sign-in's or a check's answer, or a licence the root signed, past its
@@ -1121,26 +1125,22 @@ let doorButtonsWere = false;
          line under the row. And where a paid licence has ended, the same Buy or portal, so an owner whose paid time is over renews from here. */
       const buyAt = ds.state === "trial-over" || ds.status === "paid-ended" ? buyFor() : ""; /* plant:buy-door */
       const buyBtn = buyAt && typeof buyAt === "object" && buyAt.btn ? buyBtnHtml(buyAt) : "";
-      /* A co-administrator with no seat goes on to the Administration tab from here, the door standing in place of the tabs. */
-      /* A co-administrator with no seat is offered the drafts' way out only where this computer's library, listed at start, holds a catalog. */
-      const saveShown = !ds.seatless || (S.projects || []).length > 0; /* plant:seatless-drafts */
-      const tab = ds.seatless ? '<button class="btn sm solid" data-act="to-admin">' + esc(T("Open Administration")) + "</button>" : ""; /* plant:seatless-door-tab */
-      right = doorWho() + '<div class="si-acts" style="margin-top:0">' + buyBtn + tab + '<button class="btn sm' + (buyBtn || tab ? "" : " solid")
+      right = doorWho() + '<div class="si-acts" style="margin-top:0">' + buyBtn + '<button class="btn sm' + (buyBtn ? "" : " solid")
         + '" data-act="acct-check">' + esc(T("Check now")) + "</button>" + acts + "</div>"
         + (!buyAt ? "" : typeof buyAt === "string" ? buyAt : buyBlock(buyAt, true))
         + (S.acctCheckSaid ? '<p class="si-cap">' + esc(saidText(S.acctCheckSaid)) + "</p>" : "")
-        + (saveShown ? '<div class="si-door-out" style="margin-top:18px;padding-top:18px;border-top:1px solid var(--line)">'
+        + '<div class="si-door-out" style="margin-top:18px;padding-top:18px;border-top:1px solid var(--line)">'
         + '<button type="button" class="btn" data-act="door-save" data-door-save>' + esc(T("Save the drafts as files…")) + "</button>"
         + '<p class="si-cap">' + esc(T("Each catalog's draft can still be saved to a chosen folder as a catalog file, with its cards as a CSV file. Published revisions are already files in each catalog's archive on this computer.")) + "</p>"
         + (S.sent ? '<p class="si-cap">' + esc(S.sent) + "</p>" : "")
         + (S.err ? '<p class="si-cap">' + esc(errText()) + "</p>" : "")
-        + "</div>" : S.err ? '<p class="si-cap">' + esc(errText()) + "</p>" : "");
+        + "</div>";
     } else if (doorOffline()) { /* plant:door-offline */
       right = '<p class="lede" data-door-offline>' + esc(T("Signing in needs an internet connection. The sign-in buttons appear when this computer is online.")) + "</p>";
     } else {
       right = doorProvs();
     }
-    return '<div class="si-door" data-signin-door>' + doorLeft(line, first, ds.seatless ? T("Etiuda Studio administration") : "") + '<div class="r">' + right + "</div></div>";
+    return '<div class="si-door" data-signin-door>' + doorLeft(line, first) + '<div class="r">' + right + "</div></div>";
   }
   function doorFocus() {
     let b = null;
@@ -1169,9 +1169,9 @@ let doorButtonsWere = false;
    *  needs the person again, the card's own acts, and the providers' buttons, which are Account's to draw. */
   function acctReaskHtml(top, ident, acts, tag) {
     const who = acctWho(signedWith());
-    const said = S.lic && S.lic.signinRemoved === true ? T("An administrator has removed you from this licence. To work on it again, ask them to add you back.")
-      : T("This Studio could not renew its sign-in. Sign in again below.");
-    return top(ident(who[0], said, false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : ""))
+    /* The service's "trial-full" on the renewal: the designer's words in place of the bare re-ask. */
+    const why = S.lic && S.lic.signinTrialFull === true ? [T("The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account."), T("The licence's owner or an administrator can add seats or admit you again."), T("Your work stays on this computer.")].join(" ") : T("This Studio could not renew its sign-in. Sign in again below."); /* plant:reask-trial-full */
+    return top(ident(who[0], why, false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : ""))
       + acts + "<div>" + signInButtons(true) + "</div>", true);
   }
   function acctTopHtml() {
@@ -1324,7 +1324,7 @@ let doorButtonsWere = false;
    *  a lead seated on a licence another pays for is not offered one of their own here. */
   function buyRowShown(ds) {
     const b = buyNow();
-    return !!b && !seatlessOn() && (!!b.pays || (b.offer === true && ds.status !== "active")); /* plant:seatless-buy */
+    return !!b && (!!b.pays || (b.offer === true && ds.status !== "active"));
   }
   /** At the door: Buy or Add seats where there is one, and the line under it; where Buy goes nowhere (a build with no order page), one
    *  plain sentence in its place, as the desk's door says it (by ruling); "" otherwise. */
@@ -1401,8 +1401,7 @@ let doorButtonsWere = false;
     } else if (ds.state === "stopped-other") {
       /* placeholder */
       seatVal = T("No seat");
-      seatLine = ds.seatless ? T("This account manages the licence but has no seat on it.")
-        : ds.unusable ? licenceRefusedWords(ds.unusable)
+      seatLine = ds.unusable ? licenceRefusedWords(ds.unusable)
         : ds.status === "none" && unseatedWords(ds.unseated) ? unseatedWords(ds.unseated) /* plant:unseated-seat-row */
         : ds.status === "none" ? T("This account holds no licence on this computer, so no catalog opens yet.")
         : T("The licence for this account has ended, so catalogs do not open. Studio checks the licence each time it opens.");
@@ -1722,18 +1721,13 @@ let doorButtonsWere = false;
     }
     S.licKeys = null;
     if (signedIn() && API && API.licenceKeys) { const ks = await API.licenceKeys(); S.licKeys = ks && !ks.error && Array.isArray(ks.keys) ? ks.keys : null; }
-    S.licAdmin = null;
-    const admins = S.lic && Array.isArray(S.lic.administers) && S.lic.administers.length > 0;
-    if (!signedIn() || !(ownerOn() || admins) || !API || !API.licenceSeats) return;
+    if (!signedIn() || !ownerOn() || !API || !API.licenceSeats) return;
     const r = await API.licenceSeats();
     S.licSeats = r && !r.error && Array.isArray(r.seats) ? r.seats : null;
     /* seat/list refused (the shell hands its reason with no seats) or the shell's own fault: the seats were not read, which is not none. */
     S.licSeatsUnread = !r || !!r.error || !!r.reason || !Array.isArray(r.seats);
     S.licSeatsOver = seatsOver(r);
     S.licSeatsCounts = r && r.counts && typeof r.counts === "object" ? r.counts : null;
-    /* What an administrator's seat/list adds (shell/main.js adminSeatsOf): how they were admitted, the co-administrators, the transfer, what lapsed. */
-    S.licAdmin = r && !r.error && (r.as === "owner" || r.as === "coadmin") ? { as: r.as, coadmins: Array.isArray(r.coadmins) ? r.coadmins : [],
-      transfer: r.transfer || null, lapsed: Array.isArray(r.lapsed) ? r.lapsed : [] } : null;
   }
   /** The owner's seats as the shell answered them after an act (studio:licence-switch). */
   function leadSeatsTook(r) {
@@ -2236,7 +2230,7 @@ let doorButtonsWere = false;
   return {
     COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, confirmSub, doorFocus, doorHtml,
-    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, licenceCoverHtml, licenceTook,
+    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, licenceChanged, licenceCoverHtml, licenceTook,
     loadMaintenance, makerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     leadSeatsLoad, relayLapseSeen, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutCoverHtml, signedIn, studioDoorState, switchAsking,
