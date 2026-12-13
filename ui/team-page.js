@@ -843,7 +843,7 @@
     const licence = unplace ? unplace : rm.scope === "kept" ? T("{NAME} is still in another of this Studio's teams, so your admission of them to the licence stays.", { NAME: name })
       : rm.scope === "team" ? T("{NAME} holds a seat through their organisation or another team leader, not this team, and keeps it. {NAME} leaves this team and rejoins only if accepted again.", { NAME: name })
       : ""; /* plant:tp-rm-scope */
-    const lead = leadSeat ? T("{NAME}'s team leader seat on the licence becomes available too.", { NAME: name }) : "";
+    const lead = leadSeat ? T("{NAME}'s team leader seat on the licence is freed too.", { NAME: name }) : "";
     return (computers ? line(computers) : "") + (licence ? line(licence) : "") + (lead ? line(lead) : "");
   }
   /* A LEAD STAYS (decision 29 (b), the words: "A lead who is not the owner cannot remove another lead, from the team or

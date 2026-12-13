@@ -376,6 +376,9 @@
  *   LR4  a Studio trial's owner seats a colleague through an invitation and the colleague's press: two occupied seats
  *   LR4b a trial colleague's unvouched Join is listed to them while it waits, and the owner's Accept seats them
  *   LR5  a Studio's certificate cut at the old paid end is not made current by the person's desk renewing: its check asks a proof
+ *   LR11 a first payment landing between a desk renewal's reads and its seat batch keeps the seat on the paid licence; the renewal is a passing refusal
+ *   LR11b the same for Studio's renewal: the seat and the key's binding stay on the paid licence
+ *   LR12 an erasure landing between a desk renewal's reads and its seat batch stays: nothing of the person is written again
  * THE TRIAL'S PEOPLE CARRIED OVER WHEN ITS OWNER PAYS (attach.mjs step 5):
  *   CV1  all fit: every colleague seated on the trial is carried to the paid licence, admitted there by name, and renews there
  *   CV2  some do not fit: the first seated are carried, the owner's list names the rest, their sign-in says "trial-full", a seat added seats them
@@ -396,7 +399,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2329; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2336; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -17988,6 +17991,79 @@ async function legs(K, ck) {
       + JSON.stringify({ made, before, out: reason(out), late: reason(late), back: reason(back), backOpens }));
   });
 
+  await leg("LR12", async () => {
+    /* A member seated by their organisation erases themselves while their desk's quiet renewal is between its reads and its seat batch: the
+       organisation still admits colleagues, so only the batch's own read of the held desk can refuse it. */
+    const w = world(K), ko = newKey();
+    let n = 0;
+    const tn = () => w.clock.now + 10 * (++n);
+    const own = await signin(w, ko, MS, msToken(w, { sub: "lr12-owner" }), { t: tn() });
+    await attach(w, { tenant: TENANT_A, seats: 3, order: "INV-LR12", owner: own.body.me });
+    const tok = () => msToken(w, { sub: "lr12-m" });
+    const m0 = await deskSignin(w, tok(), { desk: "lr12-m", t: tn() });
+    const P = personHash(w, msIss(TENANT_A), "lr12-m");
+    w.clock.now += 1000;
+    let er = null;
+    const late = await beforeBatch(w, /^INSERT INTO seats \(person/, async () => { er = await eraseMe(w, deskOf("lr12-m"), tok()); },
+      () => deskSignin(w, tok(), { desk: "lr12-m", renew: true, t: tn() }));
+    const left = Object.fromEntries(["seats", "desk_keys", "person_desks", "persons"].map(t => [t, has(w, t + " WHERE person = ?", P)]));
+    ck(certHolds(m0.body && m0.body.certificate) && !!er && er.status === 200 && late.status !== 200 && !(late.body && late.body.certificate)
+      && Object.values(left).every(x => x === 0),
+      "LR12 an erasure landing between a desk renewal's reads and its seat batch stays: no certificate, and no seat, desk, held key or person"
+      + " written again: " + JSON.stringify({ m0: reason(m0), er: reason(er), late: reason(late), left }));
+  });
+
+  await leg("LR11", async () => {
+    /* A person's desk renews on their own trial; their first payment lands between that renewal's reads and its seat batch, ending the trial
+       and moving their seat to the paid licence. The renewal moves nothing back, and the next one is certified on the paid licence. */
+    const w = world(K);
+    let n = 0;
+    const tn = () => w.clock.now + 10 * (++n);
+    const tok = () => msToken(w, { tid: tenant(911), sub: "lr11-p" });
+    const P = personHash(w, msIss(tenant(911)), "lr11-p");
+    const first = await deskSignin(w, tok(), { desk: "lr11-p", t: tn() });
+    const trial = w.db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND trial_ends IS NOT NULL").get(P);
+    w.clock.now += 1000;
+    let paid = null;
+    const late = await beforeBatch(w, /^INSERT INTO seats \(person/, async () => {
+      w.db.raw.exec((await (w.AT || AT).makeAttachSql({ personal: true, owner: first.body.code, org: "One desk", seats: 1, order: "INV-LR11" }, w.clock.now)).sql);
+      paid = w.db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND trial_ends IS NULL AND refunded = 0").get(P);
+    }, () => deskSignin(w, tok(), { desk: "lr11-p", renew: true, t: tn() }));
+    const seatOn = () => (w.db.raw.prepare("SELECT licence FROM seats WHERE person = ?").get(P) || {}).licence;
+    const after = seatOn();
+    const lateCert = late.body && late.body.certificate;
+    w.clock.now += 1000;
+    const next = await deskSignin(w, tok(), { desk: "lr11-p", renew: true, t: tn() });
+    ck(certHolds(first.body && first.body.certificate) && !!trial && !!paid && after === paid.id && late.status === 503 && !(lateCert && lateCert.licence === refFor(w, trial.id))
+      && certHolds(next.body && next.body.certificate) && next.body.certificate.licence === refFor(w, paid.id) && seatOn() === paid.id,
+      "LR11 a first payment landing between a desk renewal's reads and its seat batch keeps the seat on the paid licence: the renewal is a passing"
+      + " refusal that certifies nothing on the ended trial, and the next one is certified on the paid licence: "
+      + JSON.stringify({ first: reason(first), late: reason(late), seat: after === (paid && paid.id) ? "paid" : after === (trial && trial.id) ? "trial" : after,
+        lateOnTrial: !!lateCert && !!trial && lateCert.licence === refFor(w, trial.id), next: reason(next) }));
+  });
+
+  await leg("LR11b", async () => {
+    /* The same for Studio's quiet renewal on its owner's Studio trial: the seat and the key's binding stay on the paid licence. */
+    const w = world(K), k = newKey();
+    let n = 0;
+    const tn = () => w.clock.now + 10 * (++n);
+    const tok = () => msToken(w, { tid: tenant(912), sub: "lr11b-p" });
+    const P = personHash(w, msIss(tenant(912)), "lr11b-p");
+    const first = await signin(w, k, MS, tok(), { t: tn() });
+    const trial = w.db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND trial_ends IS NOT NULL").get(P);
+    w.clock.now += 1000;
+    let paid = null;
+    const late = await beforeBatch(w, /^INSERT INTO seats \(person/, async () => {
+      w.db.raw.exec((await (w.AT || AT).makeAttachSql({ personal: true, owner: first.body.me, org: "One desk", seats: 1, order: "INV-LR11B" }, w.clock.now)).sql);
+      paid = w.db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND trial_ends IS NULL AND refunded = 0").get(P);
+    }, () => renew(w, k, MS, tok(), { t: tn() }));
+    const seat = (w.db.raw.prepare("SELECT licence FROM seats WHERE person = ?").get(P) || {}).licence;
+    ck(first.status === 200 && !!trial && !!paid && late.status === 503 && seat === paid.id && w.bound(k) === paid.id,
+      "LR11b a first payment landing between a Studio renewal's reads and its seat batch keeps the seat and the key's binding on the paid"
+      + " licence, and the renewal is a passing refusal: " + JSON.stringify({ first: reason(first), late: reason(late),
+        seat: seat === (paid && paid.id) ? "paid" : seat === (trial && trial.id) ? "trial" : seat, bound: w.bound(k) === (paid && paid.id) ? "paid" : w.bound(k) }));
+  });
+
   /* `run`'s first statement run alone (not in a batch) whose SQL matches `re` runs `between` first; the calls `between` makes are not caught. */
   const beforeRun = async (w, re, between, run) => {
     const db = w.env.DB, real = db.prepare;
@@ -23431,6 +23507,10 @@ const PLANTS = [
   { name: "carry-no-seat", reds: ["CV2"], subs: [["attach.mjs", "+ \" WHERE n > \" + ROOM(q) + \" AND \" + G(q)", "+ \" WHERE 0 AND n > \" + ROOM(q) + \" AND \" + G(q)"]] },
   { name: "carry-seated", reds: ["CV3"], subs: [["attach.mjs", "\" AND \" + s + \".proved_at > 0\"; /* plant:carry-seated */", "\"\";"]] },
   { name: "desk-trial-full", reds: ["CV2"], subs: [["core.mjs", "const why = await trialFull(c.db, s.person, row.id, c.now) ? \"trial-full\" : \"waiting\"; /* plant:desk-trial-full */", "const why = \"waiting\";"]] },
+  { name: "renew-runs-batch", reds: ["LR11", "LR11b"], subs: [["core.mjs", `if (opt.runs) gate += "AND " + RUNS_NOW(L, NOW) + " "; /* plant:renew-runs-batch */`, ""]] },
+  { name: "renew-runs-answer", reds: ["LR11b"], subs: [["core.mjs", `if (!got.ok && !got.spent && runs && !await runsNow(c.db, row.id, c.now)) return unavailable(); /* plant:renew-runs-answer */`, ""]] },
+  { name: "desk-renew-runs-answer", reds: ["LR11"], subs: [["core.mjs", `if (renew && !await runsNow(c.db, row.id, c.now)) return unavailable(); /* plant:desk-renew-runs-answer */`, ""]] },
+  { name: "renew-held-batch", reds: ["LR12"], subs: [["core.mjs", `if (opt.notOut) gate += "AND EXISTS (SELECT 1 FROM person_desks WHERE person = " + P + " AND desk_key = " + q(opt.deskKey) + " AND signed_at > 0) "; /* plant:renew-held-batch */`, ""]] },
 ];
 const FILES = ["core.mjs", "requests.mjs", "schema.sql", "pay.mjs", "pay-paddle.mjs", "pay-stripe.mjs", "attach.mjs", "erase.mjs"];
 /* The files a plant may change that are not copied as modules: the scripts are rewritten to sit beside the copies, the migrations read as text. */

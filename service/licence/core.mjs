@@ -1442,6 +1442,10 @@ function makeService(o) {
   const STILL_ADMITTED = (q, P, PROV, ORG, L) => "EXISTS (SELECT 1 FROM licences a WHERE a.id = " + L + " AND (a.seat_source <> 'admit' OR a.owner = " + P
     + " OR NOT EXISTS (SELECT 1 FROM licence_exclusions x WHERE x.licence = a.id AND x.person = " + P + ") AND EXISTS (SELECT 1 FROM admits m WHERE m.licence = a.id AND m.provider = " + PROV + " AND (m.org = " + q(PERSON) + " || " + P
     + " OR (a.org_desks = 1 AND m.org = " + ORG + ")))))"; /* plant:seat-still-admitted */
+  /* Licence L runs at NOW, as deskLicence reads it: not refunded, paid until later or a trial not ended. */
+  const RUNS_NOW = (L, NOW) => "EXISTS (SELECT 1 FROM licences r WHERE r.id = " + L + " AND r.refunded = 0 AND ((r.trial_ends IS NULL AND r.paid_until > " + NOW
+    + ") OR r.trial_ends > " + NOW + "))";
+  const runsNow = async (db, licence, now) => !!(await db.prepare("SELECT " + RUNS_NOW("?1", "?2") + " AS r").bind(licence, now).first()).r;
   async function takeSeat(db, s, licence, now, o) {
     const opt = o || {};
     const renewing = !!(opt.renew || opt.notFreed); /* plant:seat-stay-renew-gate */
@@ -1508,6 +1512,11 @@ function makeService(o) {
       /* Not signed out, as the renewal's own reads found it: a sign-out of the desk (signed_at 0, every place unseen) or of its person landing
          after them refuses it here. */
       if (opt.notOut) gate += "AND NOT " + DESK_OUT(P, q(opt.deskKey), L) + " "; /* plant:renew-out-batch */
+      /* Still held, as the renewal's own read found it: an erasure landing after that read leaves no held desk, so nothing is written again. */
+      if (opt.notOut) gate += "AND EXISTS (SELECT 1 FROM person_desks WHERE person = " + P + " AND desk_key = " + q(opt.deskKey) + " AND signed_at > 0) "; /* plant:renew-held-batch */
+      /* o.runs, a renewal whose licence ran at its read: taken only while it still runs, so a trial its owner's payment ended after that read
+         takes back no seat the payment moved. */
+      if (opt.runs) gate += "AND " + RUNS_NOW(L, NOW) + " "; /* plant:renew-runs-batch */
       return "INSERT INTO seats (person, licence, provider, org, tid, oid, seated_at, seen_at, proved_at, code) SELECT "
         + [P, L, q(s.provider), q(s.org), q(s.tid), q(s.oid), NOW, NOW, q(opt.proved ? now : 0),
           "(SELECT code FROM persons WHERE person = " + P + ")"].join(", ") + " " + gate
@@ -3933,7 +3942,10 @@ function makeService(o) {
       const row = await studioLicence(c.db, s, c.now, true); /* plant:renew-admitted */
       if (!row || row.refunded) return noLicence();
       const spend = await tokenSpend(c.cfg, tokenHash, j.exp);
-      const got = await takeSeat(c.db, s, row.id, c.now, Object.assign({ proved: true, renew: true }, spend));
+      const runs = running(row, c.now);
+      const got = await takeSeat(c.db, s, row.id, c.now, Object.assign({ proved: true, renew: true, runs }, spend));
+      /* Its licence ended after this renewal's reads (a trial its owner's payment ended): a passing refusal, so the next renewal reads afresh. */
+      if (!got.ok && !got.spent && runs && !await runsNow(c.db, row.id, c.now)) return unavailable(); /* plant:renew-runs-answer */
       if (!got.ok) return got.spent ? badToken() : got.displaced /* plant:seat-stay-lead-refusal */ || (got.row && !(got.row.proved_at > 0)) ? signinAgain()
         : await spendOnly(c.db, spend, c.now) ? (await trialFull(c.db, s.person, row.id, c.now) ? trialFullNo() : noSeat()) : badToken(); /* plant:renew-trial-full */
       /* A key ended since this call's reads (Sign out everywhere, a removal) is not proved again by it: it signs in afresh, with no certificate. */
@@ -4184,9 +4196,11 @@ function makeService(o) {
       const freed = () => c.db.prepare("SELECT 1 AS f FROM seats WHERE person = ?1 AND proved_at = 0").bind(s.person).first(); /* plant:desk-freed-anywhere */
       if (renew && await freed()) return again(); /* plant:desk-renew-freed-read */
       const got = await takeSeat(c.db, s, row.id, c.now,
-        Object.assign({ proved: true, deskKey: b.desk, pooled: honoured /* plant:desk-pooled-read */, notFreed: renew, notOut: renew, held: renew ? null : { org: heldOrg }, window: windowOf(row), release, mineLeave, also, mark: b.mark, cfg: c.cfg }, spend));
+        Object.assign({ proved: true, deskKey: b.desk, pooled: honoured /* plant:desk-pooled-read */, notFreed: renew, notOut: renew, runs: renew, held: renew ? null : { org: heldOrg }, window: windowOf(row), release, mineLeave, also, mark: b.mark, cfg: c.cfg }, spend));
       if (!got.ok) {
         if (got.spent) return badToken();
+        /* Its licence ended after this renewal's reads (a trial its owner's payment ended): a passing refusal, so the next renewal reads afresh. */
+        if (renew && !await runsNow(c.db, row.id, c.now)) return unavailable(); /* plant:desk-renew-runs-answer */
         /* A sign-out that landed between this renewal's reads and its batch is answered as it would have been before them. */
         if (renew && !await c.db.prepare("SELECT 1 AS h FROM person_desks WHERE person = ?1 AND desk_key = ?2 AND signed_at > 0").bind(s.person, b.desk).first()) return badToken(); /* plant:renew-held-after */
         if (renew && (got.displaced /* plant:seat-stay-desk-refusal */ || await freed() || await outHere() /* plant:renew-out-after */)) return await outHere() ? signedOut() : again(); /* plant:renew-out-why */

@@ -1118,7 +1118,7 @@ await leg("si18", async () => {
   const pagePart = JSON.stringify(calls) === JSON.stringify(["licenceSeats", "licenceSeatFree:" + S3]) && /data-lead-seats/.test(before)
     && plainText(before).indexOf("2 of 3 in use") >= 0 && /<b>Jan<\/b><span class="ad">jan@example\.com<\/span>/.test(before) && !codeIn(before)
     && !freeOf(before, S1) && freeOf(before, S3) && !freeOf(before, S4) && !freeOf(after, S3)
-    && plainText(after).indexOf("Seat released just now. Jan can take a seat again by signing in, while one is free.") >= 0 && plainText(after).indexOf("1 of 3 in use") >= 0
+    && plainText(after).indexOf("Seat freed just now. Jan can take a seat again by signing in, while one is free.") >= 0 && plainText(after).indexOf("1 of 3 in use") >= 0
     && freeOf(refusedHtml, S3) && /data-seat-refused>That seat is no longer on this licence/.test(refusedHtml) && !refusing.P.S.cover
     && otherCalls.length === 0 && !/data-lead-seats/.test(otherHtml);
   const mainText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
@@ -1171,7 +1171,7 @@ await leg("si18", async () => {
 await leg("si21", async () => {
   const { loadPage } = await import("./page-stand-in.mjs");
   const source = fs.readFileSync(path.join(ROOT, "ui", "app.js"), "utf8");
-  const FREES = "Releasing a seat is immediate and asks nothing more. That Studio is signed out at its next check; its catalogs and teams stay where they are, and the seat is available to another account.";
+  const FREES = "Freeing a seat is immediate and asks nothing more. That Studio is signed out at its next check; its catalogs and teams stay where they are, and the seat is free for another account.";
   // MOVED (wording): const OVER = "The licence's owner always keeps a lead seat, even when every seat bought is taken, so this list can show one more than were bought.";
   // MOVED (one seat): const OVER = "The licence's owner always keeps a team leader seat, even when every seat bought is taken, so this list can show one more than were bought.";
   const OVER = "More seats are in use than the licence holds. At their next check, the people beyond it lose their seats; those the owner chose on the Team page keep theirs.";
@@ -2436,7 +2436,7 @@ await leg("si58", async () => {
     kept: kept.indexOf("Kit leaves the team on their one computer in it.") < 0 && kept.indexOf("Kit is still in another of this Studio's teams, so your admission of them to the licence stays.") >= 0
       && kept.indexOf("withdrawn") < 0,
     // MOVED (wording): leadSeat: coLeadOwner.indexOf("Kit's lead seat on the licence is freed too.") >= 0 && coLeadNot.indexOf("lead seat") < 0,
-    leadSeat: coLeadOwner.indexOf("Kit's team leader seat on the licence becomes available too.") >= 0 && coLeadNot.indexOf("team leader seat") < 0,
+    leadSeat: coLeadOwner.indexOf("Kit's team leader seat on the licence is freed too.") >= 0 && coLeadNot.indexOf("team leader seat") < 0,
     unsigned: dora.indexOf("That desk is not signed in") < 0 && dora.indexOf("computers") < 0 && dora.indexOf(tableSaid("Remove from the team: {NAME}?", { NAME: "Dora" }).en) >= 0, /* MOVED (F): was the line "That desk is not signed in, so only it leaves the team." */
   };
   check(Object.values(parts).every(Boolean),
@@ -2495,7 +2495,7 @@ await leg("si59", async () => {
     ownerWorks: !!own && !!own.r && !own.r.error && JSON.stringify(own.removed) === JSON.stringify([[TEAM_ID, DESK_KIT1]]) && own.sent.includes("person/withdraw"),
     pageLine: plainText(coPage).indexOf(LEAD_LINE) >= 0 && !/data-act="do-member-remove"/.test(coPage) && !/data-removal/.test(coPage),
     // MOVED (wording): ownerPage: /data-act="do-member-remove"/.test(ownPage) && plainText(ownPage).indexOf("Kit's lead seat on the licence is freed too.") >= 0
-    ownerPage: /data-act="do-member-remove"/.test(ownPage) && plainText(ownPage).indexOf("Kit's team leader seat on the licence becomes available too.") >= 0
+    ownerPage: /data-act="do-member-remove"/.test(ownPage) && plainText(ownPage).indexOf("Kit's team leader seat on the licence is freed too.") >= 0
       && plainText(ownPage).indexOf(LEAD_LINE) < 0,
   };
   check(Object.values(parts).every(Boolean),
@@ -3972,7 +3972,7 @@ await leg("si85", async () => {
   const owned = {
     leads: text.indexOf("Seats") >= 0 && text.indexOf("2 of 4 in use") >= 0 && !has(before, /data-lead-name-row|data-unnamed|data-lead-named/)
       && has(before, /data-lead-team>desks on their team:[\s\u00a0]1</)
-      && has(before, new RegExp('data-act="lic-seat-free" data-v="' + P3 + '">Release seat<')) && !has(before, new RegExp('data-act="lic-seat-free" data-v="' + P1 + '"'))
+      && has(before, new RegExp('data-act="lic-seat-free" data-v="' + P3 + '">Free seat<')) && !has(before, new RegExp('data-act="lic-seat-free" data-v="' + P1 + '"'))
       && !codeIn(before),
     choice: has(before, /data-org-desks/) && has(before, /class="sx-row si-radio on" role="radio" aria-checked="true" tabindex="0" data-act="lic-switch" data-v="off"/)
       && text.indexOf("Changing this keeps everyone already seated.") >= 0 && text.indexOf("Seat on this licence · owner") >= 0,
@@ -4017,8 +4017,8 @@ await leg("si85", async () => {
   const plText = plainText(pl.sx());
   // MOVED (wording): const polish = plText.indexOf("Kto może zająć miejsce dla stanowiska") >= 0 && plText.indexOf("Wskaż jako lidera") >= 0
   // MOVED (one seat): "Kto może zająć miejsce dla stanowiska"
-  const polish = plText.indexOf("Kto może zająć miejsce") >= 0 && plText.indexOf("miejsce dla stanowiska") < 0 && plText.indexOf(tableSaid("Seats").pl) >= 0 && plText.indexOf(tableSaid("Release seat").pl) >= 0
-    && plText.indexOf("stanowiska w zespole: 1") >= 0 && plText.indexOf("Who may take") < 0 && plText.indexOf("Release seat") < 0
+  const polish = plText.indexOf("Kto może zająć miejsce") >= 0 && plText.indexOf("miejsce dla stanowiska") < 0 && plText.indexOf(tableSaid("Seats").pl) >= 0 && plText.indexOf(tableSaid("Free seat").pl) >= 0
+    && plText.indexOf("stanowiska w zespole: 1") >= 0 && plText.indexOf("Who may take") < 0 && plText.indexOf("Free seat") < 0
     && plText.indexOf("Miejsce na tej licencji · właściciel") >= 0 && plText.indexOf("W użyciu: 2 z 4") >= 0;
   /* The card asked once says the licence's one count, in Polish too; with the count unread (plant switch-ask-of) it falls back. */
   const askedIn = async (lang, source) => plainText((await studio(Object.assign({}, ownerHeld, { orgDesksAsk: true }), { lang, source, api: { licenceSeats: seats(4) } })).sx());
@@ -5730,7 +5730,7 @@ await leg("si113", async () => {
 /* ---- si134, the full licence at admission (the copywriter's ordinary line; no fixed thirty, the owner's ruling):
    the licence service's "full" at Admit and at Confirm and admit is said as every seat taken, the name left for the
    page, which puts the row's own person in it, by name or else by address; never as the service not reached ---- */
-const FULL_LINE = "Every seat on the licence is taken, so {NAME} was not invited. The licence's owner can add seats or release one, from the Menu, under Settings, then Account.";
+const FULL_LINE = "Every seat on the licence is taken, so {NAME} was not invited. The licence's owner can add seats or free one, from the Menu, under Settings, then Account.";
 const run134 = async (root) => {
   const routes = { "person/admit": { ok: false, reason: "full" }, "person/list": { ok: true, people: [], asks: [], invites: [] } };
   const thread = (verb) => Promise.resolve(verb === "teamFacts" ? { team: { id: TEAM_ID, epoch: 1, roster: [] } } : {});
