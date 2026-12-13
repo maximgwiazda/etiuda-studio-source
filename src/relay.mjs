@@ -320,7 +320,7 @@ const TAKEN_SAID_FIRST = "This team could not be set up. Start a new team and in
 /* The copywriter's words */
 const FIRST_UNREAD_SAID = "This team was made on another computer. Sign in again to work with it here, or select Start a new team here on the Team screen and invite its team members again.";
 /* One lead key holds at most 25 live teams. The relay answers the create with this reason, and the press says so. */
-const TEAM_COUNT_SAID = "This team was not made: this Studio already leads 25 teams, the most allowed. A place frees when an ended team's copy is deleted, or write to us through etiuda.dev.";
+const TEAM_COUNT_SAID = "This team was not made: this Studio already leads 25 teams, the most allowed. A place opens when an ended team's copy is deleted, or write to us through etiuda.dev.";
 /* The relay refused a grant, or a hello or a session standing on one, because its service key is on the root's revoked list.
    Two sentences (ui/lang.js): REVOKED_SAID while a new licence is being fetched, REVOKED_NONE once that fetch has finished
    without a grant the relay accepts. The cover follows the row. */
@@ -354,7 +354,7 @@ async function renewGrant(o) {
 /* Copywriter's words for relay refusals at the handover step, 2026-10-29. */
 const HANDOVER_GONE_SAID = "The relay no longer keeps this team, as its licence has ended, so it was not handed over and nothing changed. To go on with the new key, sign in with an account that holds a licence, from the Menu, under Settings, then Account, and start a new team here on the Team screen.";
 const HANDOVER_NOGRANT_SAID = "The handover did not complete, as no licence was issued for it. Sign in again under Account, then try again.";
-const HANDOVER_COUNT_SAID = "The new signing key already leads 25 teams on the relay, the most it may, so this team was not handed over and stays as it was, under the old key. A place frees when the relay deletes a team's copy after its licence ends, or write to us through etiuda.dev.";
+const HANDOVER_COUNT_SAID = "The new signing key already leads 25 teams on the relay, the most it may, so this team was not handed over and stays as it was, under the old key. A place opens when the relay deletes a team's copy after its licence ends, or write to us through etiuda.dev.";
 const HANDOVER_CATCHALL_SAID = "The handover did not complete. Try again shortly.";
 /* The copywriter's words: placeholder for the handover line with no backup-restore wording. */
 const HANDOVER_OLD_KEY_SAID = "The team's handover is not complete. Its last step needs the computer that led the team before.";

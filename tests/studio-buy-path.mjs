@@ -455,7 +455,7 @@ async function runSuite(o, ck) {
       refusal: /if \(!a \|\| a\.ok !== true\) \{\n {4}if \(way === "signin"\) keepRefused\(a\);/.test(m)
         && /const st = readServiceState\(\), kept = BUY\.noLicenceKept\(a\);/.test(m)
         && /if \(kept\) next\.signinNoLicence = kept; else delete next\.signinNoLicence;/.test(m),
-      success: /\n {2}delete next\.signinNoLicence;\n {2}if \(way === "signin"\) \{/.test(m),
+      success: /\n {2}delete next\.signinNoLicence;\n(?: {2}delete next\.\w+;\n)* {2}if \(way === "signin"\) \{/.test(m),
       signout: /const SIGNED_IN_STATE = \[[^\]]*"signinNoLicence"/.test(m),
     };
     ck(Object.values(facts).every(Boolean), "sbuy12 the refusal's code is never kept past the next answer: a check ok or refused drops it, another refusal drops it, a sign-in and a sign-out drop it: " + JSON.stringify(facts));
