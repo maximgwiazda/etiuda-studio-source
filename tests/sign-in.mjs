@@ -6126,6 +6126,7 @@ const removeKit = async (root, people, o = {}) => {
     /* `o.managed`: a licence whose seats follow Entra answers every withdrawal "managed" (si133). */
     if (route === "person/withdraw" && o.managed) return { status: 403, body: '{"ok":false,"reason":"managed"}' };
     /* `o.refusedFor`: the reason the service refuses one person's withdrawal with (si163). */
+    if (route === "person/withdraw" && o.refusedFor && body && o.refusedFor[body.person] === "unreached") return { status: 502, body: "<html></html>" };
     if (route === "person/withdraw" && o.refusedFor && body && o.refusedFor[body.person]) return { status: 403, body: JSON.stringify({ ok: false, reason: o.refusedFor[body.person] }) };
     return route === "person/withdraw" ? { status: 200, body: '{"ok":true}' } : { status: 404, body: "{}" };
   };
@@ -7848,13 +7849,13 @@ await leg("si162", async () => {
     + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 /* si163: a queued withdrawal the service refuses "administrator" is settled, the next owed one is sent after it, and the lead is told by the
-   name the removed desk had; one refused "malformed" is settled too; one the service may take later ("no-seat", the lead's own seat
-   missing) stays owed, and the one owed after it is not sent. */
-const PERSON_D4 = "d4".repeat(32), PERSON_E5 = "e5".repeat(32), PERSON_F6 = "f6".repeat(32);
+   name the removed desk had; one refused "malformed" is settled too; one the service may take later ("no-seat") stays owed, and the one owed
+   after it is still sent and settled; a service not reached ends the pass, the one after it owed and not sent. */
+const PERSON_D4 = "d4".repeat(32), PERSON_E5 = "e5".repeat(32), PERSON_F6 = "f6".repeat(32), PERSON_A7 = "a7".repeat(32), PERSON_B8 = "b8".repeat(32);
 const run163 = async (root, ack, newer) => {
   const owedEntry = { via: "admit", at: 1, removed: 1, withdraw: true };
-  const people = () => ({ [TEAM_ID]: { [PERSON_KIT]: { code: KIT, at: 1 }, [PERSON_ADA]: owedEntry, [PERSON_D4]: owedEntry, [PERSON_E5]: owedEntry, [PERSON_F6]: owedEntry } });
-  const o = { refusedFor: { [PERSON_KIT]: "administrator", [PERSON_D4]: "malformed", [PERSON_E5]: "no-seat" }, name: "Kit", ack, newer };
+  const people = () => ({ [TEAM_ID]: { [PERSON_KIT]: { code: KIT, at: 1 }, [PERSON_ADA]: owedEntry, [PERSON_D4]: owedEntry, [PERSON_E5]: owedEntry, [PERSON_F6]: owedEntry, [PERSON_A7]: owedEntry, [PERSON_B8]: owedEntry } });
+  const o = { refusedFor: { [PERSON_KIT]: "administrator", [PERSON_D4]: "malformed", [PERSON_E5]: "no-seat", [PERSON_A7]: "unreached" }, name: "Kit", ack, newer };
   const r = await removeKit(root, people, o);
   const at = (p) => r.sent.findIndex((x) => x.team === undefined && x.person === p);
   const entry = (p) => (o.people && o.people[p]) || null;
@@ -7864,8 +7865,10 @@ const run163 = async (root, ack, newer) => {
     settled: at(PERSON_KIT) >= 0 && settledOf(PERSON_KIT) && entry(PERSON_KIT).name === undefined,
     nextGoes: at(PERSON_ADA) > at(PERSON_KIT) && settledOf(PERSON_ADA),
     malformed: at(PERSON_D4) > at(PERSON_ADA) && settledOf(PERSON_D4),
-    retryHolds: at(PERSON_E5) > at(PERSON_D4) && !!entry(PERSON_E5) && entry(PERSON_E5).withdraw === true && at(PERSON_F6) < 0
-      && !!entry(PERSON_F6) && entry(PERSON_F6).withdraw === true,
+    retryHolds: at(PERSON_E5) > at(PERSON_D4) && !!entry(PERSON_E5) && entry(PERSON_E5).withdraw === true && !Number.isFinite(entry(PERSON_E5).ackAt),
+    nextAfterStuck: at(PERSON_F6) > at(PERSON_E5) && settledOf(PERSON_F6),
+    unreachedStops: at(PERSON_A7) > at(PERSON_F6) && !!entry(PERSON_A7) && entry(PERSON_A7).withdraw === true && at(PERSON_B8) < 0
+      && !!entry(PERSON_B8) && entry(PERSON_B8).withdraw === true,
     told: JSON.stringify((o.told || []).map((x) => x.name)) === JSON.stringify(["Kit"]) && /^[0-9a-f]{16}$/.test(o.told[0].id),
     said: JSON.stringify([r.sent.map((x) => x.person && x.person.slice(0, 4) + ":" + (x.team ? "t" : "")), o.told]).slice(0, 300),
   };
@@ -7880,6 +7883,8 @@ await leg("si163", async () => {
     ["withdraw-malformed-settled", 'const NEVER_TAKEN = Object.freeze(["administrator", "malformed"]);', 'const NEVER_TAKEN = Object.freeze(["administrator"]);', "malformed"],
     ["withdraw-retry-owed", 'const settled = (a) => !!a && (a.ok === true || a.reason === "managed" || NEVER_TAKEN.includes(a.reason)); /* plant:withdraw-managed-settled */',
       "const settled = (a) => !!a;", "retryHolds"],
+    ["withdraw-skip", 'if (!a || a.reason === "unreached" || a.reason === "slow-down") return true; /* plant:withdraw-skip */', "return true;", "nextAfterStuck"],
+    ["withdraw-unreached-ends", 'if (!a || a.reason === "unreached" || a.reason === "slow-down") return true; /* plant:withdraw-skip */', "if (!a) return true;", "unreachedStops"],
   ]) {
     const t = plantedTree(name, [[path.join("shell", "main.js"), from, to]]);
     planted[name] = !t ? "anchor" : (await run163(t))[part] === false ? "red" : "held";
@@ -7889,7 +7894,7 @@ await leg("si163", async () => {
   delete out.o;
   check(Object.values(out).filter((v) => typeof v === "boolean").every(Boolean),
     "si163 a queued withdrawal refused \"administrator\" is settled, the next owed one is sent after it, and the lead is told by the person's"
-    + " name; \"malformed\" is settled too; \"no-seat\" stays owed and holds the one after it: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
+    + " name; \"malformed\" is settled too; \"no-seat\" stays owed and the one after it is sent; a service not reached ends the pass: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 /* si164: the line of a refused removal outlives Desks reads that are never painted. Two such answers overlap (both hold it), and a refusal
    is told after both; the Desks screen paints each answer, the first twice, and acknowledges by the ids it painted, once each and only

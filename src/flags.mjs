@@ -12,7 +12,6 @@ import { folderHere } from "./team-store.mjs";
 import { readJson, jsonText as json } from "./plain-json.mjs";
 import { writeWhole } from "./whole-write.cjs";
 import { catalogFromText } from "./diff.mjs";
-import { refuse } from "./refusal.mjs";
 
 const FLAGS_FILE = "flags.json";
 const FLAGS_KIND = "etiuda-studio-flags";
@@ -103,45 +102,26 @@ function deskAllowedForFlags(deskId, gone, teamRoster) {
   return !dropped;
 }
 
-/** The store a text holds, or null where it is no store: not JSON, not the store's shape, or holding an entry this Studio does not
- *  understand (a newer Studio's), which is set aside whole rather than written over without it. */
-function storeOf(text) {
-  let raw;
-  try { raw = JSON.parse(String(text).replace(/^\uFEFF/, "")); } catch { return null; }
-  if (!raw || typeof raw !== "object" || Array.isArray(raw) || !Array.isArray(raw.answered)) return null;
-  const understood = (e) => e && typeof e === "object" && !Array.isArray(e)
-    && SEEN_RE.test(String(e.f || ""))
-    && (e.o === "kept" || e.o === "changed")
-    && Number.isInteger(e.left) && e.left >= 0;
-  if (!raw.answered.every(understood)) return null; /* plant:flag-store-entries */
-  const answered = raw.answered.filter(understood).map((e) => ({ f: e.f, o: e.o, left: e.left }));
-  return { kind: FLAGS_KIND, schema: 1, answered };
-}
-
-/** Read the project's flag settlement store (`flags.json`). Holds only `{ f, o, left }`, never notes or times.
- *  A store not there, or one whose bytes are no store, reads as empty; a read the disk refuses throws, so no Keep or publish
- *  writes over the answers it holds. */
+/** Read the project's flag settlement store (`flags.json`). Holds only `{ f, o, left }`, never notes or times. */
 function readFlagStore(dir) {
   const at = path.join(path.resolve(String(dir || "")), FLAGS_FILE);
   const empty = { kind: FLAGS_KIND, schema: 1, answered: [] };
   if (!fs.existsSync(at)) return empty;
-  let text;
-  try { text = fs.readFileSync(at, "utf8"); }
-  catch (e) { if (e && e.code === "ENOENT") return empty; throw e; } /* plant:flag-store-read */
-  return storeOf(text) || empty;
+  try {
+    const raw = readJson(at);
+    if (!raw || typeof raw !== "object" || Array.isArray(raw) || !Array.isArray(raw.answered)) return empty;
+    const answered = raw.answered
+      .filter((e) => e && typeof e === "object" && !Array.isArray(e)
+        && SEEN_RE.test(String(e.f || ""))
+        && (e.o === "kept" || e.o === "changed")
+        && Number.isInteger(e.left) && e.left >= 0)
+      .map((e) => ({ f: e.f, o: e.o, left: e.left }));
+    return { kind: FLAGS_KIND, schema: 1, answered };
+  } catch { return empty; }
 }
 
-/* A STORE WHOSE BYTES ARE NO STORE IS SET ASIDE, NEVER WRITTEN OVER: copied beside itself as flags.unreadable-<time>.json before the
-   new store is written, and where the copy cannot be made nothing is written. A read the disk refuses throws, as readFlagStore does. */
 function writeFlagStore(dir, store) {
-  const home = path.resolve(String(dir || ""));
-  const at = path.join(home, FLAGS_FILE);
-  let text = null;
-  try { text = fs.readFileSync(at, "utf8"); } catch (e) { if (!e || e.code !== "ENOENT") throw e; }
-  if (text !== null && !storeOf(text)) {
-    const name = "flags.unreadable-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
-    fs.copyFileSync(at, path.join(home, name), fs.constants.COPYFILE_EXCL); /* plant:flag-store-aside */
-  }
+  const at = path.join(path.resolve(String(dir || "")), FLAGS_FILE);
   const clean = {
     kind: FLAGS_KIND,
     schema: 1,
@@ -257,14 +237,11 @@ function collectDeskFlags(dir, opts) {
   const cardIds = new Set(cardsById.keys());
   const ownId = String(draft.id || project.id || "");
   const folder = o.folder ? path.resolve(String(o.folder)) : (folderHere(project, o) || null);
-  /* A STORE THE DISK WILL NOT READ lists the pile as if nothing were settled; `refused` tells a Keep to refuse and a publish to
-     carry no answers, so a side store never stops a publication. */
-  let store = { kind: FLAGS_KIND, schema: 1, answered: [] }, refused = null;
-  try { store = readFlagStore(home); } catch (e) { refused = e; } /* plant:flag-store-pile */
+  const store = readFlagStore(home);
   const settled = settledSetOf(store);
-  if (!folder) return { home, project, draft, cardsById, store, refused, entries: [] };
+  if (!folder) return { home, project, draft, cardsById, store, entries: [] };
   const desks = deskFilesIn(folder);
-  if (!desks.length) return { home, project, draft, cardsById, store, refused, entries: [] };
+  if (!desks.length) return { home, project, draft, cardsById, store, entries: [] };
   const D = Engine.deskRules();
   const S = o.teamKeys ? Engine.sealRules() : null;
   const formerly = o.removed ? removedHeld(folder, o.removed) : {};
@@ -300,7 +277,7 @@ function collectDeskFlags(dir, opts) {
       entries.push({ deskId: best.desk.id, deskLabel: deskLabel(best.desk) || best.desk.id, deskName: best.desk.name || "", flags: waiting });
     }
   }
-  return { home, project, draft, cardsById, store, refused, entries };
+  return { home, project, draft, cardsById, store, entries };
 }
 
 /** Piece 2: every flagged card waiting on the lead, one item per card. */
@@ -317,12 +294,7 @@ function flagKeep(project, pick, opts) {
     ? new Set((Array.isArray(pick.f) ? pick.f : []).filter((f) => typeof f === "string" && SEEN_RE.test(f))) : null;
   const card = shown ? pick.card : pick;
   const id = String(card == null ? "" : card);
-  const { home, store, refused, entries } = collectDeskFlags(project, opts);
-  /* The designer's words; KEEP is the flag's own Keep press, said in the screen's language. */
-  const keepRefused = refused ? refuse("{FILE} could not be read, so nothing was kept. Publishing still works, only without the answers to"
-    + " proposals. Check that the catalog's folder can be reached and that no other program has the file open, then press {KEEP} again.",
-  { FILE: path.join(home, FLAGS_FILE), KEEP: { frame: "Leave as it is" } }) : null;
-  if (keepRefused) throw keepRefused; /* plant:flag-keep-refused */
+  const { home, store, entries } = collectDeskFlags(project, opts);
   const settled = settledSetOf(store);
   const keptF = [];
   const desks = new Set();
@@ -357,8 +329,7 @@ function flagKeep(project, pick, opts) {
 
 /** Compute `{ home, answered, newlyChanged }` for `catalogDoc` (or draft when null). */
 function answeredForCatalog(project, catalogDoc, opts) {
-  const { home, draft, store, refused, entries } = collectDeskFlags(project, opts);
-  if (refused) return { home, answered: [], newlyChanged: [] }; /* plant:flag-publish-none */
+  const { home, draft, store, entries } = collectDeskFlags(project, opts);
   const doc = catalogDoc || draft;
   const cardsById = new Map(((doc && doc.cards) || []).filter((c) => c && c.id).map((c) => [String(c.id), c]));
   const byF = new Map();
@@ -397,9 +368,7 @@ function flagsAnswered(project, opts) {
 /** Update `flags.json` after a published edition lands: decrement carried counts and record newly-changed flags. */
 function commitPublishedFlags(dir, newlyChanged) {
   const home = path.resolve(String(dir || ""));
-  /* The edition has landed: a store the disk will not read now is left as it is, missing one edition's count, never overwritten. */
-  let store;
-  try { store = readFlagStore(home); } catch { return; } /* plant:flag-commit-read */
+  const store = readFlagStore(home);
   const changed = Array.isArray(newlyChanged) ? newlyChanged : [];
   if (!store.answered.length && !changed.length) return;
   const byF = new Map();
@@ -411,8 +380,7 @@ function commitPublishedFlags(dir, newlyChanged) {
     const f = changed[i];
     if (!byF.has(f)) byF.set(f, { f, o: "changed", left: ANSWER_EDITIONS_AFTER });
   }
-  /* Its own read, its set-aside copy and its write refused alike leave the store as it was: the publish that called it has delivered. */
-  try { writeFlagStore(home, { answered: Array.from(byF.values()) }); } catch { return; } /* plant:flag-commit-write */
+  writeFlagStore(home, { answered: Array.from(byF.values()) });
 }
 
 export {

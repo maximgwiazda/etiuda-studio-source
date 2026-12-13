@@ -1903,8 +1903,7 @@ async function readInbox(home, teamKeys, removed, o) {
     look = { head, log: readLog(home), canon: canonKept(await Engine.format()) };
     cardsById = new Map((head.draft.cards || []).filter(c => c && c.id).map(c => [String(c.id), c]));
     cardIds = new Set(cardsById.keys());
-    /* A store the disk will not read lists every flag as waiting; a Keep says why it cannot settle one (src/flags.mjs). */
-    try { settled = settledSetOf(readFlagStore(home)); } catch { settled = new Set(); }
+    settled = settledSetOf(readFlagStore(home));
     const folder = folderHere(head.project, o) || null;
     desks = deskFilesIn(folder); /* plant:s2-edit */
     formerly = removed && folder ? removedHeld(folder, removed) : {};
@@ -2234,7 +2233,7 @@ async function openProposal(dir, file, o) {
       const cardLang = (c.to && c.to.body && Object.keys(c.to.body)[0]) || (c.to && c.to.title && Object.keys(c.to.title)[0]) || lang || "en";
       return { key: c.key, op: c.op, scope: c.scope, kind: c.kind || null, id: c.id,
                path: c.path, title: rowTitle(head, r.proposal, c, lang),
-               was, becomes, decided: known.has(c.key), conflict: !!c.conflict, fingerprint: c.fingerprint,
+               was, becomes, decided: known.has(c.key), conflict: !!c.conflict,
                also: alsoOf(c, lang, head, r.proposal, named),
                cardLang, origLang: cardLang, to: copyOf(c.to),
                /* THE LANGUAGE THE SIDE IS IN, so the press that puts a passage back can name
@@ -2413,14 +2412,9 @@ async function revertProposalMarks(dir, file, reverts) {
   return { ok: true, reverted, wrote: [at, lintAt], hash: catalog.hash };
 }
 
-/** The ticks, as the rules `node tools/review.mjs` would have been given. `o.teamKeys` opens a desk's sealed file; `o.seen`, each
- *  ticked row's fingerprint as the screen showed it, leaves waiting a row that has moved since. */
+/** The ticks, as the rules `node tools/review.mjs` would have been given. `o.teamKeys` opens a desk's sealed file. */
 async function decideProposal(dir, file, decisions, from, note, o) {
   const teamKeys = (o && o.teamKeys) || null;
-  /* `o.seen`, the rows' fingerprints as shown: none sent decides as before; anything but a plain object is refused, never read as none. */
-  const sent = o ? o.seen : undefined;
-  if (sent != null && (typeof sent !== "object" || Array.isArray(sent))) throw new TypeError("decideProposal wants the rows' fingerprints as a plain object"); /* plant:decide-seen-shape */
-  const seen = sent != null ? sent : null;
   const home = path.resolve(dir);
   const d = decisions || {};
   /* Sorted by key, which changes no outcome - the patterns are exact and share no key, so the
@@ -2439,7 +2433,7 @@ async function decideProposal(dir, file, decisions, from, note, o) {
   let head = null;
   const r = await redoOnStale(() => reviewProposal({ project: home, file: path.resolve(file), rules, head: (head = readProject(home)),
     from: typeof from === "string" ? from : null, deskName, teamKeys, inbox: path.join(home, INBOX),
-    note: typeof note === "string" ? note : null, seen, write: true }));
+    note: typeof note === "string" ? note : null, write: true }));
   if (!r.ok) return { ok: false, refusal: r.refusal, said: r.said || null };
   /* What was accepted into the draft is a change on the Changes list like any edit, so a rollback's Undo counts it and asks
      before dropping it. The draft before is the one the review read and applied over. */
@@ -5388,7 +5382,7 @@ async function statsFor(dir, o) {
   const statsAt = folderHere(found.project, opts);
   const shown = statsAt ? path.resolve(statsAt) : null;
   const folder = shown || null;
-  const bare = { folder: shown, head: [], rows: [], refused: [], quiet: [], unknown: [],
+  const bare = { folder: shown, head: [], rows: [], refused: [], quiet: [],
                  live: { n: 0, time: "-" }, span: "rolling-30", days: null,
                  refusal: null,
                  /* the team's arrows the lead turned down on the Paths map (dismissPair), beside the totals they hide */
@@ -5456,13 +5450,12 @@ async function statsFor(dir, o) {
   const track = spanTrackOf(got.rows, opts.now);
   const presets = spanPresetRows(opts.now, track.first);
   const quiet = (got.quiet || []).map((q) => ({ desk: rosterName(held.team, q.desk) || q.desk, since: q.since || "-" }));
-  const unknown = (got.unknown || []).map((q) => ({ desk: rosterName(held.team, q.desk) || q.desk }));
   return Object.assign(bare, {
     head: HEAD.split("\t"),
     rows: got.rows.map(r => Object.assign({ name: r.name, cells: rowOf(r.data).split("\t") }, r.removed ? { removed: true } : {})),
     refused: got.refused.map(r => ({ name: r.name, lines: refusalLines(r), extra: r.extra,
                                      keys: r.keys })),
-    quiet, unknown, live: got.live, span: span.span, days: span.days, removedLeft,
+    quiet, live: got.live, span: span.span, days: span.days, removedLeft,
     views,
     blocks: viewBlocks(views),
     spanOmit: omit, spanTrack: track, spanPresets: presets,

@@ -683,11 +683,11 @@
     paintAdmin();
     let r = null;
     try { r = await go(); } catch { r = null; } finally { S.admActBusy = false; }
+    /* Any Sign out everywhere, refused or answered, may have dropped a dead sign-in: whether one is still kept is read again, so the line
+       that a browser sign-in comes first stands from the next press. */
+    if (a.kind === "signout" && API.licence) { const l = await API.licence().catch(() => null); if (l && !l.error && S.lic) S.lic.signinKept = l.signinKept === true; } /* plant:adm-signout-kept-again */
     if (!r || r.error) {
       S.admActSaid = errOf(r) || T("Cannot reach the licence service.");
-      /* A refused Sign out everywhere may have dropped a dead sign-in: whether one is still kept is read again, so the line that a browser
-         sign-in comes first stands from the next press. */
-      if (a.kind === "signout" && API.licence) { const l = await API.licence().catch(() => null); if (l && !l.error && S.lic) S.lic.signinKept = l.signinKept === true; } /* plant:adm-signout-kept-again */
       if (S.screen === "admin") paintAdmin();
       return;
     }

@@ -1053,10 +1053,6 @@
     /* {N} sits after a colon, so the noun does not inflect. The English builds the noun with C(). */
     "Live from {COUNT}, as of {TIME}.": "Na bieżąco ze stanowisk: {N}. Stan na {TIME}.",
     "No new figures from {DESK} since {TIME}.": "Stanowisko {DESK}: brak nowych danych od {TIME}.",
-    /* The desks' folder that cannot be listed: the designer's. The line says the label through {UNKNOWN}, from the label's own key. */
-    "Unknown ##member": "Brak danych",
-    "The catalog's folder cannot be reached just now, so Studio cannot see which team members have answered. Those it cannot see are marked {UNKNOWN}: their use is not known, which is not the same as none.":
-    "Folder katalogu jest teraz niedostępny, więc Studio nie widzi, którzy członkowie zespołu odpowiedzieli. Osoby, których nie widać, mają oznaczenie {UNKNOWN}: ich użycie jest nieznane, a nie zerowe.",
 
     /* THE FOUR AGGREGATE VIEWS on the same section (M2, off the deferred shelf 2026-09-16
        16:08). The engineer seat's, written with the screen rather than after it, as the
@@ -3109,9 +3105,6 @@
     "To mend": "Do poprawy",
     "Leave as it is": "Zostaw bez zmian",
     "Left as it is": "Bez zmian",
-    /* A Keep refused because the flag settlement store cannot be read: the designer's. */
-    "{FILE} could not be read, so nothing was kept. Publishing still works, only without the answers to proposals. Check that the catalog's folder can be reached and that no other program has the file open, then press {KEEP} again.":
-    "Nie udało się odczytać pliku {FILE}, więc niczego nie zachowano. Publikowanie nadal działa, tylko bez odpowiedzi na propozycje. Należy sprawdzić, czy folder katalogu jest dostępny i czy żaden inny program nie ma otwartego tego pliku, a potem ponownie kliknąć {KEEP}.",
     "Accept the rest from {DESK}: {N}": "Akceptuj pozostałe od stanowiska {DESK}: {N}",
     "Decided: {N}": "Zdecydowano: {N}",
     "Not written yet. Any of them can be taken back.": "Jeszcze niezapisane. Każdą decyzję można cofnąć.",

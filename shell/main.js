@@ -2680,20 +2680,13 @@ answer("studio:proposal-open", async (e, dir, file, lang) => guard(async () => {
     { lang: String(lang || ""), teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow() });
 }));
 
-/* Each decided row's fingerprint as the page showed it: a plain object of strings, capped as the flag digests are; anything else
-   is passed as an empty list, which decideProposal refuses, so no decision lands unchecked. None sent stays none. */
-function shownFingerprints(seen) {
-  if (seen == null) return undefined;
-  if (typeof seen !== "object" || Array.isArray(seen)) return [];
-  return Object.fromEntries(Object.keys(seen).slice(0, 4096).map((k) => [String(k).slice(0, 512), String(seen[k]).slice(0, 128)]));
-}
-answer("studio:proposal-decide", async (e, dir, file, decisions, from, note, seen) =>
+answer("studio:proposal-decide", async (e, dir, file, decisions, from, note) =>
   guard(async () => {
     await signInWaits(PROPOSALS_WAIT);
     await notPaused();
     const home = projectDir(dir);
     return thread.call("decideProposal", home, proposalFile(home, file, true), decisions || {},
-      String(from || ""), note == null ? null : String(note), { teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow(), seen: shownFingerprints(seen) }); /* plant:decide-seen-wall */
+      String(from || ""), note == null ? null : String(note), { teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow() });
   }));
 
 answer("studio:flag-keep", async (e, dir, id) => guard(async () => {
@@ -6635,8 +6628,8 @@ function peopleBack(row) {
 }
 /* REMOVE MEANS OUT (decision 22): a person marked removed with `withdraw` owed has their admission by name withdrawn at the
    service (person/withdraw, by the pseudonym), so they take no seat on the licence until a lead admits them again. A pass runs after
-   each Remove and at each look of the watch, never awaited by either; a service not reached, or a lead it refuses, leaves the rest
-   owed for the next look. Admissions and withdrawals take turns, so neither lands on the service out of the order the lead acted in. */
+   each Remove and at each look of the watch, never awaited by either; a service not reached leaves the rest owed for the next
+   look, and a refusal leaves that one owed. Admissions and withdrawals take turns, so neither lands on the service out of the order the lead acted in. */
 let peopleTurn = Promise.resolve(), withdrawRun = null, withdrawAgain = false;
 /* How long a Remove on a relay team waits for the pass that tells the service, at most (removeDeskNow): the service not answering never holds it longer. */
 const UNPLACE_WAIT_MS = 3000;
@@ -6723,13 +6716,20 @@ async function withdrawPass() {
      later; the entry is settled as an answered one is, and the pass goes on, so the unplaces behind it are sent (was: kept owed and asked again
      at every look, holding every unplace behind it). Anything else not answered stays owed, as before. */
   const settled = (a) => !!a && (a.ok === true || a.reason === "managed" || NEVER_TAKEN.includes(a.reason)); /* plant:withdraw-managed-settled */
+  /* A refusal the service may lift later stays owed, asked again at the next pass, and holds none behind it; a service not reached or
+     asking to slow down ends the pass. */
+  const held = (a) => {
+    if (!a || a.reason === "unreached" || a.reason === "slow-down") return true; /* plant:withdraw-skip */
+    process.stderr.write("studio  a withdrawal stays owed, refused " + String(a.reason).slice(0, 40) + "\n");
+    return false;
+  };
   /* A withdrawal the service took frees the person's desks, named in the next grant, which reaches the relay only through a check:
      asked once the pass ends, not awaited. */
   let took = false;
   try {
     for (const p of owed) {
       const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now());
-      if (!settled(a)) return;
+      if (!settled(a)) { if (held(a)) return; continue; }
       took = took || a.ok === true;
       /* A co-administrator's withdrawal refused (MU5): settled, and the lead told on the Desks screen, by the name kept with it. */
       if (a.reason === "administrator") adminRefusedTell(p); /* plant:withdraw-admin-told */
@@ -6737,7 +6737,7 @@ async function withdrawPass() {
     }
     for (const [id, p] of unplaced) {
       const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now(), id); /* plant:jd-shell-unplace-send */
-      if (!settled(a)) return;
+      if (!settled(a)) { if (held(a)) return; continue; }
       took = took || a.ok === true;
       settle((tid, q, e) => tid === id && q === p && unplaceOf(e), "unplace");
     }

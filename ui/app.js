@@ -11465,15 +11465,7 @@
   }
 
   function statsQuietHtml(t) {
-    /* The designer's: a desks' folder that cannot be listed marks each member Unknown, under one line; the line says the label
-       through the label's own key. */
-    const unknown = t.unknown || [];
-    const unseen = unknown.length ? '<div class="dashed quiet unknown" style="margin-top:14px"><div>'
-      + esc(T("The catalog's folder cannot be reached just now, so Studio cannot see which team members have answered. Those it cannot see are marked {UNKNOWN}: their use is not known, which is not the same as none.",
-        { UNKNOWN: T("Unknown ##member") }))
-      + "</div>" + unknown.map((q) => "<div>" + esc(q.desk) + " <b>" + esc(T("Unknown ##member")) + "</b></div>").join("")
-      + "</div>" : "";
-    return unseen + (t.quiet || []).map((q) => '<div class="dashed quiet" style="margin-top:14px"><div>'
+    return (t.quiet || []).map((q) => '<div class="dashed quiet" style="margin-top:14px"><div>'
       + esc(T("No new figures from {DESK} since {TIME}.", { DESK: q.desk, TIME: q.since || "-" }))
       + "</div></div>").join("");
   }
@@ -15438,10 +15430,9 @@
           continue;
         }
       }
-      /* Each row's fingerprint as read for this Apply, so a row another writer moves before the decision lands waits (src/review.mjs). */
-      const decisions = {}, seen = {};
-      todo.forEach((x) => { decisions[x.row] = x.verdict === "yes" ? "accept" : "reject"; const c = byKey.get(x.row); if (c && typeof c.fingerprint === "string") seen[x.row] = c.fingerprint; });
-      const r = await call(() => API.proposalDecide(dir, file, decisions, stkFrom(file, cur), null, seen)); /* plant:wy-apply */
+      const decisions = {};
+      todo.forEach((x) => { decisions[x.row] = x.verdict === "yes" ? "accept" : "reject"; });
+      const r = await call(() => API.proposalDecide(dir, file, decisions, stkFrom(file, cur), null)); /* plant:wy-apply */
       if (!r || r.error || !r.ok) { rows.forEach((x) => refuse(x, r)); continue; } /* plant:stk-keep */
       const took = new Set([].concat(r.accepted || [], r.rejected || []));
       todo.forEach((x) => {
