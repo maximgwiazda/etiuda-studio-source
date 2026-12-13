@@ -675,8 +675,10 @@ async function keyLegs() {
     shells.push(Q2.A.shell, Q2.C.shell);
     const open = unlockKey(readKeyFile(Q2.A.keyAt), labSecret(Q2.A.keyAt)), t = Date.now();
     const persons = [crypto.createHmac("sha256", Buffer.from(Q2.svc.env.HASH_KEY, "hex")).update("etiuda-licence-person-out" + NL + Q2.lic.id + NL + Q2.lic.person).digest("hex")];
-    const sig = crypto.sign(null, Buffer.from(RQ.personSignoutBytes({ persons, lead: open.public, t })), open.privateKey).toString("hex");
-    const ev = await Q2.svc.ask("person/signout", Buffer.from(JSON.stringify({ persons, lead: open.public, t, sig })));
+    /* The owner's act names its licence by its public reference, signed as the bytes' last line. */
+    const licence = crypto.createHmac("sha256", Buffer.from(Q2.svc.env.HASH_KEY, "hex")).update("etiuda-licence-ref" + NL + Q2.lic.id).digest("hex").slice(0, 32);
+    const sig = crypto.sign(null, Buffer.from(RQ.personSignoutBytes({ persons, lead: open.public, t, licence })), open.privateKey).toString("hex");
+    const ev = await Q2.svc.ask("person/signout", Buffer.from(JSON.stringify({ persons, lead: open.public, t, licence, sig })));
     const evAfter = keyAtService(Q2.svc, Q2.A.lead.public);
     await Q2.A.shell.mod.leadStoreLook(false);
     const evLook = Q2.A.shell.mod.leadStoreOf().now();
