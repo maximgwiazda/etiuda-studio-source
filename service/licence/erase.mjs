@@ -10,7 +10,8 @@
  * In order, every licence at once: the person's desks named for each licence they held a place on (erasures, desk public keys and
  * nothing else, so the leads' Studios take them off their relay teams); the people they admitted handed to the licence's owner, as
  * an owner's unnaming hands a lead's team (core.mjs unnamed), so nobody else's seat moves, or where the seats follow Entra kept on their team admitted by nobody; their admissions, their name as a lead and
- * the owner's mark on another's name; their Studio keys' doors, proofs, ended member keys and bindings; their desks' places, their seats, their
+ * the owner's mark on another's name; their place as a co-administrator, a pending one for their address, their administrator's proofs and any
+ * move of ownership naming them (a co-administrator they added staying, its adder 'erased'); their Studio keys' doors, proofs, ended member keys and bindings; their desks' places, their seats, their
  * staying choices (seat_stays: who stays when seats in force fall below the seated, the review's D5 of 2026-11-22), their
  * removal stamps and their held desks; the administrative acts that touched them (admin_acts), and their name on those they took; a team of theirs that still has members kept by its relay team and name alone (teams_left), and their name on a move order (move_orders, move_desks), what an order nobody took kept of them (move_kept) and such an order's end (move_ended); their Studio keys on an Entra licence (entra_keys) and their desks and their bound Studio keys named as freed (freed_desks, public keys alone); their ownership of a licence, the licence staying live and counted with no owner until the
  * vendor names one; a payment binding of theirs that never paid, and the name typed on one that pays; their name on a held payment's
@@ -60,6 +61,14 @@ function eraseStatements(o) {
     statement(q => "DELETE FROM admitted_by WHERE person = " + P(q) + " OR lead = " + P(q)),
     statement(q => "DELETE FROM team_ties WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-ties */
     statement(q => "UPDATE lead_names SET named_by = 'erased' WHERE named_by = " + P(q)),
+    /* Their place as a co-administrator, one pending for their address, an administrator's proof of theirs and a move of ownership naming
+       them go; a co-administrator they added stays, its adder written 'erased'. */
+    statement(q => "DELETE FROM co_admins WHERE person = " + P(q) + (o.addressKey ? " OR address = " + q(o.addressKey) : "")), /* plant:erase-coadmins */
+    statement(q => "UPDATE co_admins SET added_by = 'erased' WHERE added_by = " + P(q)),
+    statement(q => "DELETE FROM admin_proofs WHERE person = " + P(q)), /* plant:erase-admin-proofs */
+    statement(q => "DELETE FROM licence_exclusions WHERE person = " + P(q)), /* plant:erase-exclusions */
+    statement(q => "UPDATE licence_exclusions SET by = 'erased' WHERE by = " + P(q)),
+    statement(q => "DELETE FROM ownership_moves WHERE from_person = " + P(q) + " OR to_person = " + P(q)), /* plant:erase-moves-owner */
     statement(q => "DELETE FROM lead_names WHERE person = " + P(q)),
     statement(q => "DELETE FROM admits WHERE org = " + q(PERSON_PREFIX) + " || " + P(q)),
     /* A team of theirs that still has members is kept by its relay team and name alone, no key and no person, so the owner or administrator
@@ -144,12 +153,9 @@ function eraseStatements(o) {
     /* By the address as an invitation keeps it, a keyed hash of the service's fold of it (core.mjs addressKeyed; board 1017's rule 5), which the
        route hands as o.addressKey. The hand script holds no HASH_KEY and reads nothing before it renders, so its fallback, SQL's lower() of
        the address, matches no keyed hash; given the person's address (--address, the review's D5 of 2026-11-22) it asks the
-       service's admin/address under the root to remove those to it, which answers counts alone. Without that, an invitation or a naming
+       service's admin/address under the root to remove those to it, which answers a count alone. Without that, an invitation
        to the person's address waits out its INVITE_DAYS, and holds no name or address meanwhile. */
     statement(q => "DELETE FROM invites WHERE address = " + (o.addressKey ? q(o.addressKey) : "(SELECT lower(address) FROM persons WHERE person = " + P(q) + ")")), /* plant:erase-invited */
-    statement(q => "DELETE FROM lead_candidates WHERE person = " + P(q) + (o.addressKey ? " OR address = " + q(o.addressKey) : "")), /* plant:erase-candidates */
-    statement(q => "DELETE FROM lead_candidates WHERE (licence, address) IN (SELECT licence, address FROM lead_invites WHERE named_by = " + P(q) + ")"),
-    statement(q => "DELETE FROM lead_invites WHERE named_by = " + P(q) + (o.addressKey ? " OR address = " + q(o.addressKey) : "")), /* plant:erase-namings */
     statement(q => "UPDATE invites SET lead = (SELECT owner FROM licences WHERE id = invites.licence) WHERE lead = " + P(q)
       + " AND EXISTS (SELECT 1 FROM licences WHERE id = invites.licence AND seat_source <> 'entra')" /* plant:erase-invites-entra */
       + " AND EXISTS (SELECT 1 FROM licences WHERE id = invites.licence AND owner IS NOT NULL AND owner <> " + P(q) + ")"),
@@ -159,9 +165,6 @@ function eraseStatements(o) {
     statement(q => "UPDATE asks SET lead = (SELECT owner FROM licences WHERE id = asks.licence) WHERE lead = " + P(q)
       + " AND EXISTS (SELECT 1 FROM licences WHERE id = asks.licence AND owner IS NOT NULL AND owner <> " + P(q) + ")"),
     statement(q => "DELETE FROM asks WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-asks */
-    statement(q => "DELETE FROM join_asks WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-join-asks */
-    statement(q => "DELETE FROM join_cools WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-join-cools */
-    statement(q => "DELETE FROM person_finds WHERE person = " + P(q)), /* plant:erase-finds */
     /* What is kept of the person (option A of 2026-11-16 21:21: name, address, vouched mark) goes first, so a row kept for a payer below holds
        none of it: "what stays" never holds a name or an address. */
     statement(q => "UPDATE persons SET name = NULL, address = NULL, vouched = NULL WHERE person = " + P(q)), /* plant:erase-name */

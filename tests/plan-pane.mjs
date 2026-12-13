@@ -43,7 +43,7 @@ const colAt = app.indexOf('el.getAttribute("data-col")');
 const projAt = app.indexOf('el.getAttribute("data-proj")', colAt);
 const colBlock = colAt >= 0 && projAt > colAt ? app.slice(colAt, projAt) : "";
 
-check(!!planSrc && /async function wizPlan\(pane(, wiz = S\.wiz)?\)/.test(app.slice(at, at + 64)),
+check(!!planSrc && /async function wizPlan\(pane\)/.test(app.slice(at, at + 48)),
   "pp1 a column change can ask wizPlan for the pane alone");
 check(!!planSrc && /if \(pane\) \{ paintMain\(\); paintFoot\(\); \}\s*\n\s*else paint\(\);/.test(planSrc)
       && (planSrc.match(/paint\(\)/g) || []).length === 1
@@ -51,7 +51,7 @@ check(!!planSrc && /if \(pane\) \{ paintMain\(\); paintFoot\(\); \}\s*\n\s*else 
   "pp2 every answer paints the pane, or the whole window, and paint() is the window's arm");
 check(!!colBlock && /wizPlan\(true\)/.test(colBlock) && !/wizPlan\(\)/.test(colBlock),
   "pp3 the column's own handler asks for the pane");
-check(!!startSrc && /return wizPlan\((false, wiz)?\);/.test(startSrc) && !/wizPlan\(true\)/.test(startSrc),
+check(!!startSrc && /return wizPlan\(\);/.test(startSrc) && !/wizPlan\(true\)/.test(startSrc),
   "pp4 opening a file still paints the whole window");
 check(!!planSrc && /if \(!here\) \{ wiz\.said = said; return; \}/.test(planSrc),
   "pp5 a wizard on another tab still keeps its sentence and does not paint");
