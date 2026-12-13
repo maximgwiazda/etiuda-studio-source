@@ -961,6 +961,29 @@ await block(async () => {
   "as43 Cancel after piece 2 of 4 makes no third ask, its line says 2 of 4, and the two answered pieces' proposals are in the queue");
 });
 
+/* Cancel pressed while Send is still reading the line and the service, before the first piece is asked: nothing is asked. */
+const earlyCancel = async (s) => {
+  let asked = 0;
+  s.answer((b) => { asked++; return answerPieceCards(b); });
+  const sending = call(s, "studio:ai-job-send", dir, "import", "", "", T61300, "");
+  await call(s, "studio:ai-job-cancel", dir, "import");
+  const r = await sending;
+  return { ok: asked === 0 && !(r && r.proposal), asked, proposal: !!(r && r.proposal), cancelled: !!(r && r.cancelled) };
+};
+await block(async () => {
+  const r = await earlyCancel(sh);
+  check(r.ok,
+  "as43b Cancel pressed before the first piece is asked sends nothing and keeps no proposal: " + JSON.stringify({ asked: r.asked, proposal: r.proposal, cancelled: r.cancelled }));
+  if (process.env.ETIUDA_PLANTS === "off") { process.stdout.write("  NOT RUN as43bp plant:ai-import-run proof (ETIUDA_PLANTS=off)\n"); return; }
+  /* The run's record made without being registered, so Cancel finds none: the pieces all go. */
+  const planted = MAIN_TEXT.replace(/^.*\/\* plant:ai-import-run \*\/.*$/m, '  const run = j === "import" ? { cancelled: false } : null;');
+  const sp = shellSection(null, planted);
+  await call(sp, "studio:ai-save", "compatible", "https://gateway.example.test/llm/v1/", "m-7", "k-secret-77", false);
+  const pr = await earlyCancel(sp);
+  check(planted !== MAIN_TEXT && !pr.ok && pr.asked > 0,
+  "as43bp plant: a Send's run not registered for Cancel turns as43b red, every piece asked (" + pr.asked + ")");
+});
+
 await block(async () => {
   const was = sh.sent.length;
   const line = await call(sh, "studio:ai-job-line", dir, "import", "", "", T200001, "");

@@ -777,9 +777,6 @@
       "nie ma treści odpowiedzi",
     "a reply text has no language code":
       "treść odpowiedzi nie ma kodu języka",
-    /* Placeholder, the designer's to word: a proposed card carrying two reply texts in one language, refused. */
-    "it has two reply texts in one language":
-      "ma dwie treści odpowiedzi w tym samym języku",
     "proposed bodies made of spans that are each in the file but not as one piece, so they join text from more than one place: {N}. The score counts such a body as invented, and a reader should look at them":
       "proponowane treści złożone z fragmentów, z których każdy jest w pliku, ale nie w jednym kawałku, więc łączą tekst z różnych miejsc: {N}. Wynik liczy taką treść jako wymyśloną i należy się im przyjrzeć",
     "two category keys slug to one id; {KEY} was given {ID} so that {TAKEN} stays with the first":
@@ -2049,10 +2046,6 @@
     "this export could not be read: it has no {FIELD} where one is needed":
       "tego eksportu nie da się odczytać: brakuje w nim pola {FIELD} tam, gdzie jest potrzebne",
     "the CSV has no rows at all": "plik CSV nie ma żadnych wierszy",
-    /* Placeholder, the designer's to word: a quoted field still open at the end of a CSV, refused. */
-    "A quoted field opened on line {LINE} is not closed by the end of the file, so the rows after it would be read as part of it. Close the quote, then import again.":
-      "Cudzysłów otwarty w wierszu {LINE} nie zamyka się do końca pliku, więc wszystkie dalsze wiersze stałyby się częścią"
-      + " jednego pola. Po zamknięciu cudzysłowu w pliku można zaimportować go ponownie.",
     /* Placeholder, polish 04 item 7: the copywriter's to replace. */
     "No column holds text in the primary language, {CODE}. Choose the column that holds it, or give a column that language, in the table of headings":
       "Żadna kolumna nie zawiera tekstu w języku głównym ({CODE}). W tabeli nagłówków można"

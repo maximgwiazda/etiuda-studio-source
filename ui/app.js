@@ -19363,7 +19363,9 @@
           if (!S.open || !samePath(S.open.dir, dir)) return;
         }
       }
-      await flush(); await flushTag(); await flushFacts();
+      /* Every waiting save lands first: a save refused leaves Publish shut and its refusal on the screen, never a cover over a
+         draft without the edit. */
+      if (!(await flush()) || !(await flushTag()) || !(await flushFacts()) || !(await flushVars())) return; /* plant:esv-publish-flush */
       /* PUBLISH EXPLAINS ITSELF WHEN A CATALOG HAS NO TEAM (the owner's ruling, first-hour finding 10): the step stays the
          publish step, names the catalog, and offers to put it on a team or make one; once it is on a team, publishing comes back here
          (prBackTo). Was: the press threw the team leader onto that catalog's Team page, which did not name it. */
