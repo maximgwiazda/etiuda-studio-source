@@ -70,9 +70,13 @@ import { readJson } from "./plain-json.mjs";
 import { CHANGES_FILE, DATE_KEY, sameOf, standing, noted, undated, undatedDoc } from "./dated.mjs";
 import { findingKey, cardHash, findingsLeftOf, withoutLeft, withLeft } from "./findings-left.mjs";
 import { writeWhole, renamePatiently, OWNER_ONLY, BUSY } from "./whole-write.cjs";
-import { redoOnStale, STALE_MS, STALE_PAUSE_MAX_MS } from "./stale-redo.cjs";
+import { createRequire } from "node:module";
 import { HOLD_FILE } from "./root-hold.cjs";
-import { cloudOf, onSystemDisk } from "./where.cjs";
+/* Required, not imported: the shell does not load these two at start, and a CommonJS file reached only by an ES import is
+   linked and run apart, so a require cache cleared between the two leaves newer Node asserting. */
+const requireHere = createRequire(import.meta.url);
+const { redoOnStale, STALE_MS, STALE_PAUSE_MAX_MS } = requireHere("./stale-redo.cjs");
+const { cloudOf, onSystemDisk } = requireHere("./where.cjs");
 import {
   publishFull, catalogAsItStands, signedEarlier, revAhead, carryEdition, readProject, editionsIn, archivedCatalog, lintOf, awaitingOf, stampEdition, editionRules,
   viewInput,

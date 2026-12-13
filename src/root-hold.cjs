@@ -21,7 +21,9 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { writeWhole } = require("./whole-write.cjs");
-const { cloudOf, onSystemDisk } = require("./where.cjs");
+/* Required when first asked, not at load: src/studio.mjs imports this file and where.cjs both, and Node evaluating an ES module's
+   CommonJS imports in turn hands a require made at load a sibling it has linked but not yet run, whose exports are still empty. */
+const where = () => require("./where.cjs");
 
 const HOLD_FILE = ".etiuda-studio-hold";
 const BEAT_MS = 10000, STALE_MS = 45000;
@@ -31,6 +33,7 @@ const BEAT_MS = 10000, STALE_MS = 45000;
  *  taken there, and nothing is written into it. */
 function needed(root, env) {
   const at = path.resolve(String(root));
+  const { cloudOf, onSystemDisk } = where();
   return !!cloudOf(at, env || process.env) || /^[\\/]{2}/.test(at) || !onSystemDisk(at, env || process.env);
 }
 

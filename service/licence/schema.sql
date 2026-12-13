@@ -70,10 +70,7 @@ CREATE TABLE IF NOT EXISTS bindings (
   -- The key's own proof (migrations/0039_key_proof.sql; core.mjs bindPerson): when its person last proved themselves on this key, by a
   -- sign-in or a renewal it signed, 0 where a removal ended it; and the operating system its Studio named then, NULL where none.
   proved_at INTEGER NOT NULL DEFAULT 0,
-  platform TEXT CHECK (platform IN ('windows', 'mac', 'linux')),
-  -- The end the certificate of the key's own last proof was given (migrations/0053_key_cert_until.sql; core.mjs bindPerson, followSeat):
-  -- the earlier of PROOF_DAYS after it and its licence's end then; 0 where none is known.
-  cert_until INTEGER NOT NULL DEFAULT 0
+  platform TEXT CHECK (platform IN ('windows', 'mac', 'linux'))
 );
 CREATE INDEX IF NOT EXISTS bindings_by_licence ON bindings (licence, seen_at);
 -- A lead key that held Entra seats for a team (migrations/0015_entra_keys.sql): given no grant without seats while that licence runs and
@@ -144,8 +141,9 @@ CREATE INDEX IF NOT EXISTS lead_names_by_person ON lead_names (person);
 -- counting and stays while its licence lives, deleted with it by the retention purge; one freed or withdrawn goes REMOVAL_DAYS
 -- after (removals), and the seat of a person who asks to be erased at once (core.mjs person/erase). proved_at is when the
 -- provider last attested the person for this seat, 0 where its lead or the licence's owner freed it; the seat's code is its
--- person's pseudonym, random, one per person, kept as long as the seat. cert_until (migrations/0030_seat_cert_until.sql) is read
--- and written by nothing: a certificate's end is each key's own (bindings.cert_until, migrations/0053_key_cert_until.sql).
+-- person's pseudonym, random, one per person, kept as long as the seat. cert_until (migrations/0030_seat_cert_until.sql) is the
+-- end the certificate of the seat's last proof was given: the earlier of PROOF_DAYS after it and its licence's end then; 0 where
+-- none is known.
 CREATE TABLE IF NOT EXISTS seats (
   person TEXT PRIMARY KEY,
   licence INTEGER NOT NULL REFERENCES licences (id),

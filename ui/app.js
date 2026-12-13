@@ -91,7 +91,7 @@
          and is said through the table before the frame is filled; both are literals so tests/polish.mjs reads them. */
       /* A count marked `group` has its number grouped in thousands as the screen's language groups it (src/refusal.mjs grouped). */
       vars[k] = (v && typeof v === "object" && typeof v.n === "number")
-        ? (v.group ? C(v.n, v.one, v.many).replace(String(v.n), window.STUDIO_T.N(v.n)) : C(v.n, v.one, v.many)) /* plant:said-grouped */
+        ? (v.group ? (v.many === undefined ? window.STUDIO_T.N(v.n) : C(v.n, v.one, v.many).replace(String(v.n), window.STUDIO_T.N(v.n))) : C(v.n, v.one, v.many)) /* plant:said-grouped */
         : (v && typeof v === "object" && typeof v.frame === "string") ? saidText(v)
         /* A language is said in the interface's language (src/refusal.mjs langNamed), never by its code. */
         : (v && typeof v === "object" && typeof v.lang === "string") ? langSaid(v.lang) /* plant:said-lang */
