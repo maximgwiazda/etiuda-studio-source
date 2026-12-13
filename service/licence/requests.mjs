@@ -9,9 +9,8 @@
  * service/licence/request-vector.json holds one of each, byte for byte, for both to be checked against.
  *
  * activate, activateConfirm and trialConfirm name routes retired with the front door, and leadName, leadAccept, leadNameAddress,
- * leadNamePerson, leadNameWithdraw and leadConfirm the naming retired with the lead seat, and personFind, personSignout,
- * personSignoutAdmin, askStatus, askPass, the join lines, teamMove and teamMoveAdmin routes no program called; their lines stay
- * reserved, so no later route's signature is ever one for them.
+ * leadNamePerson, leadNameWithdraw and leadConfirm the naming retired with the lead seat, and personFind, askStatus, askPass and
+ * the join lines routes no program called; their lines stay reserved, so no later route's signature is ever one for them.
  *
  * SIGNIN/DESK BYTE LAYOUT (for the desk half and the Worker; LF-separated lines, UTF-8, no trailing newline):
  *   plain:          etiuda-licence-signin-desk \n provider \n tokenHash \n desk \n t [\n seed:<hex>] [\n mark <hex>]
@@ -116,15 +115,6 @@ const DOMAINS = Object.freeze({
   moveState: "etiuda-licence-move-state",
   /* The licence's owner reading its teams, each with its team leader and members (the Administration tab). */
   teamList: "etiuda-licence-team-list",
-  /* An owner or co-administrator adding a co-administrator, by the pseudonym on the licence or by an address, and removing one, by the
-     pseudonym or, while pending, by its handle; and the owner transferring ownership to a co-administrator with a fresh sign-in. */
-  coadminAdd: "etiuda-licence-coadmin-add",
-  coadminAddAddress: "etiuda-licence-coadmin-add-address",
-  coadminRemove: "etiuda-licence-coadmin-remove",
-  coadminRemoveHandle: "etiuda-licence-coadmin-remove-handle",
-  ownerTransfer: "etiuda-licence-owner-transfer",
-  seatListFind: "etiuda-licence-seat-list-find",
-  personRemove: "etiuda-licence-person-remove",
 });
 
 const enc = new TextEncoder();
@@ -185,6 +175,13 @@ const personWithdrawBytes = ({ person, team, lead, t }) => lines(DOMAINS.personW
 const personWithdrawAdminBytes = ({ person, team, lead, t, provider, tokenHash, accessHash, seed }) => (team === undefined
   ? lines(DOMAINS.personWithdrawAdminAll, [person, lead, t, provider, tokenHash, accessHash].concat(seedLine(seed)))
   : lines(DOMAINS.personWithdrawAdmin, [person, team, lead, t, provider, tokenHash, accessHash].concat(seedLine(seed))));
+/** The owner signing persons out everywhere on their licence (person/signout): the number of persons, each one's pseudonym on the licence in
+ *  the order sent, the Studio key that signs, t. With the directory administrator's tokens (personSignoutAdmin), then the provider, the ID
+ *  token's hash, the access token's hash and the seed where the ID token is a first sign-in's. Signed by that key. */
+const personSignoutBytes = ({ persons, lead, t }) => lines(DOMAINS.personSignout, [persons.length].concat(persons, [lead, t]));
+const personSignoutAdminBytes = ({ persons, lead, t, provider, tokenHash, accessHash, seed }) => lines(DOMAINS.personSignoutAdmin,
+  [persons.length].concat(persons, [lead, t, provider, tokenHash, accessHash], seedLine(seed)));
+export { personSignoutBytes, personSignoutAdminBytes };
 /** A lead setting the doors of the relay teams it leads (board 980, the door-finding; the yeses):
  *  the lead, t, the number of doors, then each door's team id, relay team id, relay address, the lead key's id and the lead's box,
  *  one a line, the doors in the order of their team ids, so the same set is the same bytes whatever order it was sent in. An empty
@@ -234,6 +231,13 @@ const personSearchBytes = ({ q, lead, t }) => lines(DOMAINS.personSearch, [q, le
  *  tokens' hashes and the seed when sent. Signed by the Studio key. */
 const personSearchAdminBytes = ({ q, lead, t, provider, tokenHash, accessHash, seed }) => lines(DOMAINS.personSearchAdmin,
   [q, lead, t, provider, tokenHash, accessHash].concat(seedLine(seed)));
+/** The owner moving members of team `team` to the team leader `to` (each a pseudonym on the licence, 64 hex), onto that leader's team
+ *  `target` or "-" for one their Studio makes: the team, the leader, the target, the number of members, each member's pseudonym in the
+ *  order sent, the Studio key that signs, t. With the directory administrator's tokens (teamMoveAdmin), then the provider, the ID token's
+ *  hash, the access token's hash and the seed where the ID token is a first sign-in's. Signed by that key. */
+const teamMoveBytes = ({ team, to, target, persons, lead, t }) => lines(DOMAINS.teamMove, [team, to, target || "-", persons.length].concat(persons, [lead, t]));
+const teamMoveAdminBytes = ({ team, to, target, persons, lead, t, provider, tokenHash, accessHash, seed }) => lines(DOMAINS.teamMoveAdmin,
+  [team, to, target || "-", persons.length].concat(persons, [lead, t, provider, tokenHash, accessHash], seedLine(seed)));
 /** Change team leader: every member of team `team` to the team leader `to`, onto `target` or "-", and the team ended: the team, the leader,
  *  the target, the key, t; the administrator's form then the provider, both tokens' hashes and the seed. Signed by that key. */
 const teamLeaderBytes = ({ team, to, target, lead, t }) => lines(DOMAINS.teamLeader, [team, to, target || "-", lead, t]);
@@ -360,20 +364,6 @@ const keysEndBytes = ({ key, lead, t, provider, tokenHash, seed }) => lines(DOMA
 const seatListBytes = ({ lead, t }) => lines(DOMAINS.seatList, [lead, t]);
 /** The owner of an ordinary licence asking for its teams, each with its team leader and members (team/list): the lead, t. Signed by the lead. */
 const teamListBytes = ({ lead, t }) => lines(DOMAINS.teamList, [lead, t]);
-/** An owner or co-administrator adding a co-administrator (coadmin/add): the person's pseudonym on the licence (64 hex, as seat/list gives
- *  it), or under a line of its own an address as typed; the lead, t. Removing one (coadmin/remove): the pseudonym, or under a line of
- *  its own the handle seat/list gave a pending one; the lead, t. Each signed by the asker's key. */
-const coadminAddBytes = ({ person, lead, t }) => lines(DOMAINS.coadminAdd, [person, lead, t]);
-const coadminAddAddressBytes = ({ address, lead, t }) => lines(DOMAINS.coadminAddAddress, [address, lead, t]);
-const coadminRemoveBytes = ({ person, lead, t }) => lines(DOMAINS.coadminRemove, [person, lead, t]);
-const coadminRemoveHandleBytes = ({ coadmin, lead, t }) => lines(DOMAINS.coadminRemoveHandle, [coadmin, lead, t]);
-/** The owner transferring ownership to a co-administrator (owner/transfer): the co-administrator's pseudonym on the licence, the lead, t,
- *  the provider and the hash of the fresh ID token, and its seed's line. Signed by the owner's key, which the token's nonce binds. */
-const ownerTransferBytes = ({ to, lead, t, provider, tokenHash, seed }) => lines(DOMAINS.ownerTransfer, [to, lead, t, provider, tokenHash].concat(seedLine(seed)));
-/* The owner's or an administrator's seat/list narrowed to the people whose name or address begins with q. */
-const seatListFindBytes = ({ q, lead, t }) => lines(DOMAINS.seatListFind, [q, lead, t]);
-/* The owner or a co-administrator removing a person from the licence, by the pseudonym seat/list gives. */
-const personRemoveBytes = ({ person, lead, t }) => lines(DOMAINS.personRemove, [person, lead, t]);
 /** The vendor asking for an organisation as admits keeps it, keyed (stage H): the provider's id, the organisation's own value
  *  in lower case, t. Signed by a root key, so nobody else can ask the service to hash a guess. */
 const adminOrgBytes = ({ provider, org, t }) => lines(DOMAINS.adminOrg, [provider, String(org).toLowerCase(), t]);
@@ -389,6 +379,5 @@ const signinNonce = (lead, seed) => hashLine(HASH_LINES.nonce, String(lead) + "\
 
 export { DOMAINS, HASH_LINES, CROCKFORD, checkBytes,
   grantFetchBytes, signinBytes, seatDeskBytes, signinDeskBytes, signoutDeskBytes, personListBytes, personSearchBytes, personSearchAdminBytes, personAdmitBytes, personWithdrawBytes, personWithdrawAdminBytes, doorSetBytes, leadMakeBytes, leadStopBytes, licenceSetBytes, licenceAdminBytes, signinManagedBytes, signinDeskManagedBytes, signinRenewManagedBytes, licenceAdminManagedBytes, signinDeskPooledBytes, signinDeskManagedPooledBytes, personEraseBytes, storeGrantBytes, storeEndBytes, storeStudioBytes, askBytes, askBackBytes, askRefuseBytes, inviteBytes, inviteWithdrawBytes, inviteWithdrawHandleBytes, personAdmitAskBytes, personAdmitPersonBytes, leadKeyId, seatCertBytes, seatDoorsBytes, seatFreeBytes, seatStayBytes, signinRenewBytes, keysListBytes, keysEndBytes, seatListBytes, adminOrgBytes, adminAddressBytes, signinNonce, tokenHash, orgHash,
-  teamLeaderBytes, teamLeaderAdminBytes, moveTeamBytes, moveTakenBytes, moveStateBytes, teamListBytes,
-  coadminAddBytes, coadminAddAddressBytes, coadminRemoveBytes, coadminRemoveHandleBytes, ownerTransferBytes, seatListFindBytes, personRemoveBytes,
+  teamMoveBytes, teamMoveAdminBytes, teamLeaderBytes, teamLeaderAdminBytes, moveTeamBytes, moveTakenBytes, moveStateBytes, teamListBytes,
   sha256Hex, hashLine, toHex };

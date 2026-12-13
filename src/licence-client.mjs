@@ -601,7 +601,7 @@ async function signIn(ask, open, provider, idToken, now, seed, member, accessTok
 /* THE PLATFORM this Studio names at a sign-in and a renewal (core.mjs PLATFORMS), so the person's list of computers can say which is which;
    none on any other system. Signed, the bytes' last line (requests.mjs platformLine). */
 const PLATFORM = { win32: "windows", darwin: "mac", linux: "linux" }[process.platform];
-const SIGNIN_REFUSED = Object.freeze({ full: "signin-full", "no-licence": "signin-no-licence", token: "signin-token", "other-account": "signin-other-account", removed: "signin-removed", "no-role": "signin-no-role" }); /* plant:admin-no-role */
+const SIGNIN_REFUSED = Object.freeze({ full: "signin-full", "no-licence": "signin-no-licence", token: "signin-token", "other-account": "signin-other-account", "no-role": "signin-no-role" }); /* plant:admin-no-role */
 /* A token holding the Agent role and not the Lead's is refused in its own words, "signin-agent-role"; every other no-role is "signin-no-role". */
 const signinRefusal = (a) => (a.reason === "no-role" && a.agent === true ? "signin-agent-role" : SIGNIN_REFUSED[a.reason] || a.reason); /* plant:agent-role-reason */
 const NO_SEAT_ROLE = Object.freeze(["signin-no-role", "signin-agent-role"]);
@@ -1181,19 +1181,20 @@ async function afterCheckOf(io, provider, a, st, open, clock) {
   if (r.answer && r.answer.ok === true) {
     delete next.signinAsk;
     delete next.signinNoRole;
-    delete next.signinRemoved;
     return Object.assign({ answer: withRevoked(r.answer), state: accountKept(keepWho(next, r.answer), r.account) }, r.account ? { account: r.account } : {});
   }
   /* The service found the account without an Etiuda role (a licence whose seats follow Entra): its relay refusal reads as a removal. */
   if (r.answer && NO_SEAT_ROLE.includes(r.answer.reason)) next.signinNoRole = true; /* plant:c1-no-role */
-  if (due) return { answer: a, state: keepWho(next, a) };
+  /* A proof only due keeps everything, save the service's "signin", which asks this key for a fresh sign-in whatever its proof (signed
+     out everywhere, or its seat freed): that is met as a lapse's is. */
+  let freed = false;
+  freed = !!r.answer && r.answer.reason === "signin"; /* plant:h-due-signin */
+  if (due && !freed) return { answer: a, state: keepWho(next, a) };
   /* A provider or service not reached, or a service that answered only that it cannot take the request now, is asked again at the next
      check, the seal kept (RENEW_KEEPS); anything else needs the lead. */
   if (r.answer && RENEW_KEEPS.has(r.answer.reason)) return { answer: withRevoked(r.answer), state: next };
   delete next.refreshSealed; /* plant:h-forget */
   next.signinAsk = true;
-  /* A person removed from the licence is asked to sign in as any lapsed one, and Account says why (signinRemoved). */
-  if (r.answer && r.answer.reason === "signin-removed") next.signinRemoved = true; /* plant:c1-removed */
   return { answer: withRevoked({ ok: false, reason: "signin-ask" }), state: next };
 }
 

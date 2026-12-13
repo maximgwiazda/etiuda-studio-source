@@ -917,8 +917,6 @@ let doorButtonsWere = false;
       T("The licence's owner can free one in Studio, from the Menu, under Settings, then Account.")];
     /* Another account than the one this computer's team licence belongs to, which is not named: the copywriter's words. */
     if (f.why === "signin-other-account") return [T("This computer's team licence belongs to another account."), T("Sign in with that account instead. To use this one here, first sign out, from the Menu, under Settings, then Account.")]; /* plant:other-account-fact */
-    /* Removed from the licence by its owner or a co-administrator (the service's "removed"): the designer's words in their two sentences. */
-    if (f.why === "signin-removed") return [T("An administrator has removed you from this licence."), T("To work on it again, ask them to add you back.")];
     /* Signed in, but the token carries no Etiuda role (decision 49): the copywriter's sentence in its two halves. */
     if (f.why === "signin-no-role") return [T("This account has no Etiuda role in its organisation, so it holds no seat."),
       T("Its IT department assigns the roles.")];
@@ -1057,7 +1055,7 @@ let doorButtonsWere = false;
     if (managed) return managed.filter(Boolean).join(" ");
     if (f.why === "unreached") return T("Cannot reach the licence service."); /* plant:door-unreached */
     if (f.why === "stale") return T("This computer's clock is more than five minutes wrong. Correct it and try again."); /* plant:door-clock */
-    if (["signin-org", "signin-no-licence", "signin-full", "signin-no-role", "signin-agent-role", "signin-other-account", "signin-removed"].indexOf(f.why) >= 0) return signInFact(f).filter(Boolean).join(" ");
+    if (["signin-org", "signin-no-licence", "signin-full", "signin-no-role", "signin-agent-role", "signin-other-account"].indexOf(f.why) >= 0) return signInFact(f).filter(Boolean).join(" ");
     return (f.why ? saidText(f.said) : "") || T("{PROVIDER} sign-in did not complete.", { PROVIDER: SIGN_IN_NAMES[f.provider] || "" });
   }
   /** Whether this computer says it is offline: the door's first run then says so in place of the buttons, which come back by themselves. */
@@ -1167,9 +1165,7 @@ let doorButtonsWere = false;
    *  needs the person again, the card's own acts, and the providers' buttons, which are Account's to draw. */
   function acctReaskHtml(top, ident, acts, tag) {
     const who = acctWho(signedWith());
-    const said = S.lic && S.lic.signinRemoved === true ? T("An administrator has removed you from this licence. To work on it again, ask them to add you back.")
-      : T("This Studio could not renew its sign-in. Sign in again below.");
-    return top(ident(who[0], said, false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : ""))
+    return top(ident(who[0], T("This Studio could not renew its sign-in. Sign in again below."), false, false, tag + (who[1] ? '<small data-signed-with>' + esc(who[1]) + "</small>" : ""))
       + acts + "<div>" + signInButtons(true) + "</div>", true);
   }
   function acctTopHtml() {
