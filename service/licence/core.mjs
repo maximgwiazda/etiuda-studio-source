@@ -578,6 +578,9 @@ const doorRelayOk = (url, staging) => {
 const DOOR_TEAM_RE = /^t-[0-9a-f]{16}$/, DOOR_RT_RE = /^[0-9a-f]{32}$/;
 /* THE LEAD'S LIST (the product designer's Team screen): people whose desk signed in within LIST_DAYS, at most LIST_MAX of them. */
 const LIST_DAYS = 30, LIST_MAX = 100;
+/* A SEAT THAT LEFT AT ITS PERSON'S OWN PURCHASE (departures): told to the person and to the leaders of the licence it left for LEFT_SHOWN_DAYS,
+   at most LEFT_MAX to the person and LIST_MAX to a leader, newest first. */
+const LEFT_SHOWN_DAYS = 30, LEFT_MAX = 5;
 /* The members team/list names of one team; its `size` counts them all. */
 const TEAM_MEMBERS_MAX = 60;
 /* A lead's own list where it is paged (core.mjs memberList): LIST_PAGE members and LIST_PAGE invitations a page, LIST_PAGES pages at most. */
@@ -1892,6 +1895,7 @@ function makeService(o) {
   async function signedIn(cfg, row, lead, now, who0, db, env) {
     const who = Object.assign({ ref: await refOf(cfg, row.id) }, who0, switchOf(row, who0.owner), await trialsOfKey(db, lead)); /* plant:studio-trials */
     Object.assign(who, await buyerOfKey(db, env, lead, now)); /* plant:studio-buyer */
+    Object.assign(who, await leftOfKey(db, cfg, lead, now)); /* plant:studio-left */
     if (row.trial_ends !== null && row.trial_ends !== undefined) {
       const ends = row.trial_ends;
       return answer(200, Object.assign({ ok: true, licence: await trialLicenceFor(cfg, ends, now), trial: { ends },
@@ -1978,6 +1982,22 @@ function makeService(o) {
      paid; nothing where neither. Beside every sign-in answer for a person, Studio's and the desk's (signin/desk writes them as literal keys,
      pays and held, so the record the engine reads, s110, can read each answer), and Studio's quiet check. */
   const buyerOf = (db, env, person, now) => buyerFacts(db, person, now, { stripe: stripePortal(env) });
+  /* WHERE THE PERSON'S SEAT LEFT ANOTHER OWNER'S LICENCE FOR ONE THEY BOUGHT (departures, attach.mjs step 4): {left: [{licence, team, why, at}]}
+     beside the desk's certified answer and Studio's sign-in and check, the licence by its public reference and the team their admission there
+     named, or null; within LEFT_SHOWN_DAYS and while they hold no seat there again; nothing where none. */
+  const leftOf = async (db, cfg, person, now) => {
+    const rows = (await db.prepare("SELECT d.licence AS licence, d.why AS why, d.at AS at, (SELECT x.team FROM admitted_by x WHERE x.licence = d.licence "
+      + "AND x.person = d.person AND x.team IS NOT NULL ORDER BY x.lead LIMIT 1) AS team FROM departures d WHERE d.person = ?1 AND d.at > ?2 " /* plant:left-window */
+      + "AND NOT EXISTS (SELECT 1 FROM seats s WHERE s.person = d.person AND s.licence = d.licence) ORDER BY d.at DESC, d.licence LIMIT ?3") /* plant:left-back */
+      .bind(person, now - LEFT_SHOWN_DAYS * DAY, LEFT_MAX).all()).results;
+    const left = [];
+    for (const r of rows) left.push({ licence: await refOf(cfg, r.licence), team: r.team, why: r.why, at: r.at });
+    return left.length ? { left } : {};
+  };
+  const leftOfKey = async (db, cfg, lead, now) => {
+    const b = db ? await db.prepare("SELECT person FROM bindings WHERE lead = ?1").bind(lead).first() : null;
+    return b && b.person ? leftOf(db, cfg, b.person, now) : {};
+  };
   const buyerOfKey = async (db, env, lead, now) => {
     const b = db ? await db.prepare("SELECT person FROM bindings WHERE lead = ?1").bind(lead).first() : null;
     return b && b.person ? buyerOf(db, env, b.person, now) : {};
@@ -3467,6 +3487,7 @@ function makeService(o) {
       const who = Object.assign(h.row && !h.row.refunded ? { ref: await refOf(c.cfg, h.row.id) } : {}, whoOf(h), await erasedFor(c.db, b.lead, h, c.now),
         await asksFor(c.db, b.lead, h, c.now), await trialsOfKey(c.db, b.lead)); /* plant:check-trials */
       Object.assign(who, await buyerOfKey(c.db, c.env, b.lead, c.now)); /* plant:check-buyer */
+      Object.assign(who, await leftOfKey(c.db, c.cfg, b.lead, c.now)); /* plant:check-left */
       if (h.kind === "licence") {
         if (h.row.refunded) return answer(200, Object.assign({ ok: true, licence: null, grant: null, ended: "refunded" }, who, rev)); /* plant:refund */
         /* Past its paid end, as signedIn answers it: a refund is said first, whatever its paid date. */
@@ -3887,10 +3908,11 @@ function makeService(o) {
       const seat = await seatOf(c.db, row, s.person), trials = await trialsOf(c.db, s.person); /* plant:desk-seat-words */
       const computers = await computersOf(c.db, row.id, s.person, c.now); /* plant:desk-computers */
       const { pays: bPays, held: bHeld } = await buyerOf(c.db, c.env, s.person, c.now); /* plant:desk-buyer */
+      const { left: bLeft } = await leftOf(c.db, c.cfg, s.person, c.now); /* plant:desk-left */
       /* A tenant whose licence follows Entra is told so, and why where the person holds a licence of their own. */
-      if (ent) return cause ? answer(200, { ok: true, certificate, code, doors, doorsSig, managed: true, cause, seat, trials, computers, revoked, storeOffer, pays: bPays, held: bHeld })
-        : answer(200, { ok: true, certificate, code, doors, doorsSig, managed: true, seat, trials, computers, revoked, storeOffer, pays: bPays, held: bHeld });
-      return ask ? answer(200, { ok: true, certificate, code, doors, doorsSig, ask: "lead", leads, seat, trials, computers, revoked, storeOffer, pays: bPays, held: bHeld }) : answer(200, { ok: true, certificate, code, doors, doorsSig, seat, trials, computers, revoked, storeOffer, pays: bPays, held: bHeld });
+      if (ent) return cause ? answer(200, { ok: true, certificate, code, doors, doorsSig, managed: true, cause, seat, trials, computers, revoked, storeOffer, pays: bPays, held: bHeld, left: bLeft })
+        : answer(200, { ok: true, certificate, code, doors, doorsSig, managed: true, seat, trials, computers, revoked, storeOffer, pays: bPays, held: bHeld, left: bLeft });
+      return ask ? answer(200, { ok: true, certificate, code, doors, doorsSig, ask: "lead", leads, seat, trials, computers, revoked, storeOffer, pays: bPays, held: bHeld, left: bLeft }) : answer(200, { ok: true, certificate, code, doors, doorsSig, seat, trials, computers, revoked, storeOffer, pays: bPays, held: bHeld, left: bLeft });
     },
 
     /* A DESK SIGNS OUT (decision 20 (a)), signed by its own key: that computer's place among its person's three is freed
@@ -4254,6 +4276,14 @@ function makeService(o) {
       if (moves.length) listed.moves = moves; /* plant:list-moves */
       const ended = await movesEnded(c, mine);
       if (ended.length) listed.movesEnded = ended; /* plant:list-ended-field */
+      /* WHO LEFT FOR A LICENCE OF THEIR OWN (departures): for the owner or an administrator every such seat off this licence, for a leader those
+         of persons tied to them (team_ties), each by the pseudonym here, the team the asker's admission named, why and when, as leftOf bounds them. */
+      const leftRows = (await c.db.prepare("SELECT d.person AS person, d.why AS why, d.at AS at, (SELECT x.team FROM admitted_by x WHERE x.licence = d.licence "
+        + "AND x.person = d.person AND x.lead = ?2) AS team FROM departures d WHERE d.licence = ?1 AND d.at > ?3 " /* plant:list-left-window */
+        + "AND (?4 = 1 OR EXISTS (SELECT 1 FROM team_ties t WHERE t.licence = d.licence AND t.person = d.person AND t.lead = ?2)) " /* plant:list-left-tied */
+        + "AND NOT EXISTS (SELECT 1 FROM seats s WHERE s.person = d.person AND s.licence = d.licence) ORDER BY d.at DESC, d.person LIMIT ?5") /* plant:list-left-back */
+        .bind(mine.licence, mine.person, c.now - LEFT_SHOWN_DAYS * DAY, own, LIST_MAX).all()).results; /* plant:list-left */
+      if (leftRows.length) listed.left = await Promise.all(leftRows.map(async r => ({ person: await personOutOf(c.cfg, mine.licence, r.person), team: r.team, why: r.why, at: r.at })));
       if (red) {
         listed.reduction = { at: red.at, seats: red.seats, seated: red.seated };
         if (staysKept.length) listed.staysKept = staysKept;
@@ -5760,6 +5790,7 @@ async function purgeRetention(db, now) {
     db.prepare("DELETE FROM seat_stays WHERE licence IN (" + deadId + ")").bind(cutoff),
     db.prepare("DELETE FROM move_orders WHERE licence IN (" + deadId + ")").bind(cutoff),
     db.prepare("DELETE FROM move_ended WHERE licence IN (" + deadId + ")").bind(cutoff),
+    db.prepare("DELETE FROM departures WHERE licence IN (" + deadId + ") OR to_licence IN (" + deadId + ")").bind(cutoff),
     db.prepare("DELETE FROM team_ends WHERE licence IN (" + deadId + ")").bind(cutoff),
     db.prepare("DELETE FROM teams_left WHERE licence IN (" + deadId + ")").bind(cutoff),
     db.prepare("DELETE FROM teams_ended WHERE licence IN (" + deadId + ")").bind(cutoff),
@@ -5796,6 +5827,7 @@ async function purgeRetention(db, now) {
     db.prepare("DELETE FROM move_persons WHERE id NOT IN (SELECT id FROM move_orders)"),
     db.prepare("DELETE FROM move_kept WHERE id NOT IN (SELECT id FROM move_orders WHERE to_team IS NULL)"), /* plant:kept-cut */
     db.prepare("DELETE FROM move_ended WHERE at < ?1").bind(now - MOVE_KEEP_MS), /* plant:ended-cut */
+    db.prepare("DELETE FROM departures WHERE at <= ?1").bind(now - LEFT_SHOWN_DAYS * DAY), /* plant:left-cut */
     db.prepare("DELETE FROM teams_left WHERE at < ?1 OR NOT EXISTS (SELECT 1 FROM admitted_by a WHERE a.licence = teams_left.licence "
       + "AND a.team = teams_left.team)").bind(now - MOVE_KEEP_MS), /* plant:teams-left-cut */
     db.prepare("DELETE FROM admitted_by WHERE lead = 'left:' || team AND NOT EXISTS (SELECT 1 FROM teams_left t WHERE t.licence = admitted_by.licence "
@@ -5825,4 +5857,4 @@ export { makeService, purgeRetention, keyedHash, KEYED, API, LIMITS, NOTES, NOTE
   KEYS_TTL_MAX, NO_KEY, PERSON, PERSONAL, DESK_TRIAL, DESKS_PER_PERSON, PROOF_DAYS, PROOF_ASK_DAYS, RENEW_IAT_MS, CERT_KIND, CERT_FORMAT,
   SEAT_CODE_RE, LIST_DAYS, LIST_MAX, FIND_MIN, FIND_MAX, DOOR_RELAYS, DOOR_RELAYS_STAGING, doorRelayOk, ORG_DESKS_DEFAULT,
   ENTRA_PROOF_DAYS, MEMBER_DAYS, MEMBER_CHANGE_DAYS, MEMBER_LIVE_MAX, POOLED_GRACE_MS, FREED_MAX, FREED_SPAN_MS, FREED_MARGIN_MS, ROLE, ROLES, ROLES_MAX, ROLE_MAX, ACCESS_SCOPE, ACCESS_VER, ACCESS_MAX,
-  KEY_FREED_MS, REMOVAL_DAYS, REMOVAL_MS, NAMES_DAYS, NAME_MAX, ADDRESS_MAX, ASK_DAYS, INVITE_DAYS, LABEL_MAX, FREED_KEEP_DAYS, ERASURE_DAYS, ERASURE_MS, ERASED_MAX, RELEASE_KEEP_DAYS, ORDER_RETENTION_YEARS, ORDERS_HOLD, FAILED_PAYMENT_DAYS, MOVE_SAID_DAYS, MOVE_KEEP_DAYS, MOVE_PERSONS_MAX, MOVE_HAND_MINUTES, removalStamp };
+  KEY_FREED_MS, REMOVAL_DAYS, REMOVAL_MS, NAMES_DAYS, NAME_MAX, ADDRESS_MAX, ASK_DAYS, INVITE_DAYS, LABEL_MAX, FREED_KEEP_DAYS, ERASURE_DAYS, ERASURE_MS, ERASED_MAX, RELEASE_KEEP_DAYS, ORDER_RETENTION_YEARS, ORDERS_HOLD, FAILED_PAYMENT_DAYS, MOVE_SAID_DAYS, MOVE_KEEP_DAYS, MOVE_PERSONS_MAX, MOVE_HAND_MINUTES, LEFT_SHOWN_DAYS, LEFT_MAX, removalStamp };
