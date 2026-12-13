@@ -399,11 +399,7 @@ V3["962s7h"] = async () => {
     await S.saveCard(o, w.cards.Charlie, { body: { en: "Charlie answer, as the office rewrote it." } });
     const oTag = await S.addTag(o, "request", { en: "Support" });
     /* The central's, published as rev 2. */
-    /* A published card cannot be removed via deleteCard; the central draft is written directly to simulate a card removed on another computer or before the rule. */
-    const cenDraftPath = path.join(cen, DRAFT_FILE);
-    const cenDraft = readJson(cenDraftPath);
-    cenDraft.cards = (cenDraft.cards || []).filter((c) => c.id !== w.cards.Bravo);
-    fs.writeFileSync(cenDraftPath, JSON.stringify(cenDraft, null, 1) + "\n", "utf8");
+    await S.deleteCard(cen, w.cards.Bravo);
     await S.saveVariables(cen, { hours: Object.assign({}, HOURS, { evening: "17:00" }) });
     await S.saveCard(cen, w.cards.Alpha, { body: { en: "Alpha answer, as the central rewrote it." } });
     await S.saveCard(cen, w.cards.Charlie, { body: { en: "Charlie answer, as the central rewrote it." } });

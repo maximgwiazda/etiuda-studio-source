@@ -8,8 +8,9 @@
  * clock, a key or the network: Studio (S6) and the Worker build the same bytes from the same file, and
  * service/licence/request-vector.json holds one of each, byte for byte, for both to be checked against.
  *
- * activate, activateConfirm and trialConfirm name routes retired with the front door; their lines stay reserved, so no later
- * route's signature is ever one for them.
+ * activate, activateConfirm and trialConfirm name routes retired with the front door, and leadName, leadAccept, leadNameAddress,
+ * leadNamePerson, leadNameWithdraw and leadConfirm the naming retired with the lead seat, and personFind, askStatus, askPass and
+ * the join lines routes no program called; their lines stay reserved, so no later route's signature is ever one for them.
  *
  * SIGNIN/DESK BYTE LAYOUT (for the desk half and the Worker; LF-separated lines, UTF-8, no trailing newline):
  *   plain:          etiuda-licence-signin-desk \n provider \n tokenHash \n desk \n t [\n seed:<hex>] [\n mark <hex>]
@@ -36,6 +37,10 @@ const DOMAINS = Object.freeze({
   personAdmit: "etiuda-licence-person-admit",
   signoutDesk: "etiuda-licence-signout-desk",
   personList: "etiuda-licence-person-list",
+  /* The name search of a licence's people by its owner or a team leader. */
+  personSearch: "etiuda-licence-person-search",
+  /* The same search by the directory's administrator, judged by their tokens. */
+  personSearchAdmin: "etiuda-licence-person-search-admin",
   personWithdraw: "etiuda-licence-person-withdraw",
   personWithdrawAdmin: "etiuda-licence-person-withdraw-admin",
   personWithdrawAdminAll: "etiuda-licence-person-withdraw-admin-all",
@@ -45,6 +50,9 @@ const DOMAINS = Object.freeze({
   doorSet: "etiuda-licence-door-set",
   leadName: "etiuda-licence-lead-name",
   leadAccept: "etiuda-licence-lead-accept",
+  /* The owner making a seated person a team leader, and unmaking one (one kind of seat: leading is a role). */
+  leadMake: "etiuda-licence-lead-make",
+  leadStop: "etiuda-licence-lead-stop",
   licenceSet: "etiuda-licence-licence-set",
   licenceAdmin: "etiuda-licence-licence-admin",
   signinManaged: "etiuda-licence-signin-managed",
@@ -184,11 +192,10 @@ const doorSetBytes = ({ lead, t, doors }) => { const labelled = doors.some(d => 
   return lines(DOMAINS.doorSet, [lead, t, doors.length].concat(doors.slice()
     .sort((a, b) => (String(a.team) < String(b.team) ? -1 : String(a.team) > String(b.team) ? 1 : 0))
     .flatMap(d => [d.team, d.rt, d.url, d.keyId, d.box].concat(labelled ? ["label:" + (d.label === undefined ? "" : d.label)] : [])))); }; /* plant:door-label-bytes */
-/** The owner naming a person to a lead seat on its licence by the person's sign-in code (a team is its lead's own): the code,
- *  the lead, t. Signed by the owner's key. */
-const leadNameBytes = ({ code, lead, t }) => lines(DOMAINS.leadName, [code, lead, t]);
-/* The named person's own Accept of a naming (lead/accept): their own key and the time alone; the naming is the one their key's person holds. */
-const leadAcceptBytes = ({ lead, t }) => lines(DOMAINS.leadAccept, [lead, t]);
+/** The owner making a person seated on its licence a team leader (lead/make), or unmaking one (lead/stop): the person's pseudonym on
+ *  the licence (64 hex, as seat/list gives it), the lead, t. Signed by the owner's key. */
+const leadMakeBytes = ({ person, lead, t }) => lines(DOMAINS.leadMake, [person, lead, t]);
+const leadStopBytes = ({ person, lead, t }) => lines(DOMAINS.leadStop, [person, lead, t]);
 /** The owner setting its licence's switch (decision 47's addition): "1" where colleagues' desks are seated by themselves, "0"
  *  where only people admitted are, the lead, t. Signed by the owner's key. */
 const licenceSetBytes = ({ orgDesks, lead, t }) => lines(DOMAINS.licenceSet, [orgDesks === true ? "1" : "0", lead, t]);
@@ -217,20 +224,13 @@ const signoutDeskBytes = ({ desk, t }) => lines(DOMAINS.signoutDesk, [desk, t]);
  *  Signed by the lead. */
 /* `page`, from 1, only where a later page of a paged list is asked (core.mjs memberList); page 0 is the request without it. */
 const personListBytes = ({ lead, t, page }) => lines(DOMAINS.personList, page === undefined ? [lead, t] : [lead, page, t]);
-/** A team leader searching same-organisation colleagues by prefix (core.mjs person/find): the query (no control chars), the lead, t.
- *  Signed by the lead. */
-const personFindBytes = ({ q, lead, t }) => lines(DOMAINS.personFind, [q, lead, t]);
-/** A STUDIO'S REQUEST TO JOIN A TEAM AS A TEAMMATE (core.mjs join/*), each signed by the key named last but t. The asker's Studio key `key`:
- *  finding a team leader by name or whole address (the query, no control characters), the request naming the licence by its public reference,
- *  the lead by their pseudonym on it, the team and the member box an Accept is sealed to; its status and taking it back. The lead's key `lead`:
- *  its list, an Accept carrying the sealed invitation (hex), and a Decline, by the request's id. */
-const joinFindBytes = ({ q, key, t }) => lines(DOMAINS.joinFind, [q, key, t]);
-const joinAskBytes = ({ door, team, box, key, t }) => lines(DOMAINS.joinAsk, [door, team, box, key, t]);
-const joinStatusBytes = ({ key, t }) => lines(DOMAINS.joinStatus, [key, t]);
-const joinBackBytes = ({ key, t }) => lines(DOMAINS.joinBack, [key, t]);
-const joinListBytes = ({ lead, t }) => lines(DOMAINS.joinList, [lead, t]);
-const joinAcceptBytes = ({ ask, sealed, lead, t }) => lines(DOMAINS.joinAccept, [ask, sealed, lead, t]);
-const joinRefuseBytes = ({ ask, lead, t }) => lines(DOMAINS.joinRefuse, [ask, lead, t]);
+/** The owner or a team leader searching the licence's people by name (core.mjs person/search): the query (no control characters), the
+ *  lead, t. Signed by the lead. */
+const personSearchBytes = ({ q, lead, t }) => lines(DOMAINS.personSearch, [q, lead, t]);
+/** The directory administrator's search (core.mjs person/search, the gate's directory arm): the query, the lead, t, the provider, both
+ *  tokens' hashes and the seed when sent. Signed by the Studio key. */
+const personSearchAdminBytes = ({ q, lead, t, provider, tokenHash, accessHash, seed }) => lines(DOMAINS.personSearchAdmin,
+  [q, lead, t, provider, tokenHash, accessHash].concat(seedLine(seed)));
 /** The owner moving members of team `team` to the team leader `to` (each a pseudonym on the licence, 64 hex), onto that leader's team
  *  `target` or "-" for one their Studio makes: the team, the leader, the target, the number of members, each member's pseudonym in the
  *  order sent, the Studio key that signs, t. With the directory administrator's tokens (teamMoveAdmin), then the provider, the ID token's
@@ -283,11 +283,10 @@ const seatCertWithin = v => {
   };
   return !!v && typeof v === "object" && !Array.isArray(v) && walk(v);
 };
-/* The person's `mark` stands where `code` stood; a certificate of the code's shape is signed over the same layout with the code there. */
-const SEAT_CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "mark", "code", "issued", "until", "via", "sig", "pooled", "deskOnly", "member", "lead"];
+const SEAT_CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "code", "issued", "until", "via", "sig", "pooled", "deskOnly", "member", "lead"];
 const canonJson = v => (v === null || typeof v !== "object" ? JSON.stringify(v) : Array.isArray(v) ? "[" + v.map(canonJson).join(",") + "]"
   : "{" + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ":" + canonJson(v[k])).join(",") + "}");
-const seatCertBytes = c => (seatCertWithin(c) || null) && lines(DOMAINS.seatCert, [c.format, c.licence, c.desk, c.person, c.mark !== undefined ? c.mark : c.code, c.issued, c.until, c.sig && c.sig.keyId] /* plant:seat-cert-size */
+const seatCertBytes = c => (seatCertWithin(c) || null) && lines(DOMAINS.seatCert, [c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig && c.sig.keyId] /* plant:seat-cert-size */
   .concat(c.pooled === true ? ["pooled"] : []) /* plant:seat-cert-pooled */
   .concat(c.deskOnly === true ? ["desk-only"] : []) /* plant:seat-cert-desk-only */
   .concat(c.member === true ? ["member"] : []) /* plant:seat-cert-member */
@@ -305,15 +304,14 @@ const tokenHash = idToken => sha256Hex(String(idToken));
    Google's hd domain, lower case), under the line HASH_LINES.org, plain SHA-256 so that the admin script that attaches an
    invoice's seats finds it without the Worker's HASH_KEY (core.mjs, ORGANISATIONS). */
 const orgHash = (provider, value) => hashLine(HASH_LINES.org, String(provider) + "\n" + String(value).toLowerCase());
-/** A lead freeing a seat at once (board 980, the join; decision 14): the seat's kind, "lead" or "desk", the
- *  person as the service named them to this lead (the per-licence pseudonym), the lead, t. Signed by the lead. */
-const seatFreeBytes = ({ kind, person, lead, t }) => lines(DOMAINS.seatFree, [kind, person, lead, t]);
-/** The owner or a co-lead naming who stays when a kind's seats in force fall below the people seated (the ruling):
- *  the kind ("lead" or "desk"), how many persons, then each person in the order named (the per-licence pseudonym the
- *  lead's list gives, the same hex for a desk and for a lead), the lead, t. The order is the choice's order, oldest first, so the
+/** A lead freeing a seat at once (board 980, the join; decision 14): the person as the service named them to this lead (the per-licence
+ *  pseudonym) or their seat's code, the lead, t. Signed by the lead. */
+const seatFreeBytes = ({ person, lead, t }) => lines(DOMAINS.seatFree, [person, lead, t]);
+/** The owner naming who stays when the seats in force fall below the people seated (the ruling): how many persons, then each person in
+ *  the order named (the per-licence pseudonym the lists give), the lead, t. The order is the choice's order, oldest first, so the
  *  same names in another order are other bytes. An empty list is a count of 0 and no person line, which clears the choice. Signed
  *  by the lead. Studio's client (piece c) signs these bytes and no others. */
-const seatStayBytes = ({ kind, persons, lead, t }) => lines(DOMAINS.seatStay, [kind, persons.length].concat(persons, [lead, t]));
+const seatStayBytes = ({ persons, lead, t }) => lines(DOMAINS.seatStay, [persons.length].concat(persons, [lead, t]));
 /** A quiet renewal of a lead seat (board 980, stage H; decision 15): the provider's id, the refreshed ID token's
  *  SHA-256, the lead, t. Signed by the Studio key already bound to that seat, since a refreshed token carries no nonce. */
 /** `member`, where given, is the Studio's member key (src/member.mjs), certified beside the lead key on a licence whose seats follow
@@ -338,13 +336,10 @@ const storeStudioBytes = ({ lead, desk, rt, store, t, company, replace }) => lin
 /** A signed-in person asking a lead: the asking key's kind ("desk" or "studio"), the key, the licence's public reference, the lead as the
  *  sign-in answer named them (the per-licence pseudonym), the team or "-", t. Signed by the asking key. */
 const askBytes = ({ kind, key, licence, lead, team, t }) => lines(DOMAINS.ask, [kind, key, licence, lead, team || "-", t]);
-/** The asker's status, and the asker taking their open ask back: the kind, the key, t. Signed by the asking key. */
-const askStatusBytes = ({ kind, key, t }) => lines(DOMAINS.askStatus, [kind, key, t]);
+/** The asker taking their open ask back: the kind, the key, t. Signed by the asking key. */
 const askBackBytes = ({ kind, key, t }) => lines(DOMAINS.askBack, [kind, key, t]);
-/** A lead refusing an ask: the ask's id, the lead, t; the administrator passing one to a lead beneath: the id, that lead's pseudonym, the
- *  administrator's key, t. Signed by the lead's key. */
+/** A lead refusing an ask: the ask's id, the lead, t. Signed by the lead's key. */
 const askRefuseBytes = ({ ask, lead, t }) => lines(DOMAINS.askRefuse, [ask, lead, t]);
-const askPassBytes = ({ ask, to, lead, t }) => lines(DOMAINS.askPass, [ask, to, lead, t]);
 /** A lead inviting an address, and withdrawing it: the address as sent, the team or "-" (invite only), the lead, t. An address holds no
  *  newline (core.mjs addressOf). Signed by the lead's key. */
 /* `person`, where the lead picked someone from the colleague search, is that person's pseudonym on the licence (core.mjs invite). */
@@ -352,13 +347,6 @@ const inviteBytes = ({ address, team, lead, t, person }) => lines(DOMAINS.invite
 const inviteWithdrawBytes = ({ address, lead, t }) => lines(DOMAINS.inviteWithdraw, [address, lead, t]);
 /** A lead withdrawing an invitation by the handle invite and person/list answered (32 hex), the lead, t. Signed by the lead's key. */
 const inviteWithdrawHandleBytes = ({ invite, lead, t }) => lines(DOMAINS.inviteWithdrawHandle, [invite, lead, t]);
-/** The owner naming a lead (board 1017): by an address as sent (no newline, core.mjs addressOf), or by the person's pseudonym on its licence
- *  (64 hex); withdrawing a naming by address by its handle (32 hex); confirming a candidate of one: the handle, the candidate's pseudonym.
- *  Each then the lead, t, and signed by the owner's key. */
-const leadNameAddressBytes = ({ address, lead, t }) => lines(DOMAINS.leadNameAddress, [address, lead, t]);
-const leadNamePersonBytes = ({ person, lead, t }) => lines(DOMAINS.leadNamePerson, [person, lead, t]);
-const leadNameWithdrawBytes = ({ naming, lead, t }) => lines(DOMAINS.leadNameWithdraw, [naming, lead, t]);
-const leadConfirmBytes = ({ naming, person, lead, t }) => lines(DOMAINS.leadConfirm, [naming, person, lead, t]);
 /** A lead accepting an ask (person/admit by an ask, its own line, so a code's bytes stay as they were): the ask's id, the team or "-", the
  *  lead, t. Signed by the lead's key. */
 const personAdmitAskBytes = ({ ask, team, lead, t }) => lines(DOMAINS.personAdmitAsk, [ask, team || "-", lead, t]);
@@ -390,7 +378,6 @@ const adminAddressBytes = ({ address, t }) => lines(DOMAINS.adminAddress, [addre
 const signinNonce = (lead, seed) => hashLine(HASH_LINES.nonce, String(lead) + "\n" + String(seed));
 
 export { DOMAINS, HASH_LINES, CROCKFORD, checkBytes,
-  grantFetchBytes, signinBytes, seatDeskBytes, signinDeskBytes, signoutDeskBytes, personListBytes, personFindBytes, personAdmitBytes, personWithdrawBytes, personWithdrawAdminBytes, doorSetBytes, leadNameBytes, leadAcceptBytes, licenceSetBytes, licenceAdminBytes, signinManagedBytes, signinDeskManagedBytes, signinRenewManagedBytes, licenceAdminManagedBytes, signinDeskPooledBytes, signinDeskManagedPooledBytes, personEraseBytes, storeGrantBytes, storeEndBytes, storeStudioBytes, askBytes, askStatusBytes, askBackBytes, askRefuseBytes, askPassBytes, inviteBytes, inviteWithdrawBytes, inviteWithdrawHandleBytes, leadNameAddressBytes, leadNamePersonBytes, leadNameWithdrawBytes, leadConfirmBytes, personAdmitAskBytes, personAdmitPersonBytes, leadKeyId, seatCertBytes, seatDoorsBytes, seatFreeBytes, seatStayBytes, signinRenewBytes, keysListBytes, keysEndBytes, seatListBytes, adminOrgBytes, adminAddressBytes, signinNonce, tokenHash, orgHash,
-  joinFindBytes, joinAskBytes, joinStatusBytes, joinBackBytes, joinListBytes, joinAcceptBytes, joinRefuseBytes,
+  grantFetchBytes, signinBytes, seatDeskBytes, signinDeskBytes, signoutDeskBytes, personListBytes, personSearchBytes, personSearchAdminBytes, personAdmitBytes, personWithdrawBytes, personWithdrawAdminBytes, doorSetBytes, leadMakeBytes, leadStopBytes, licenceSetBytes, licenceAdminBytes, signinManagedBytes, signinDeskManagedBytes, signinRenewManagedBytes, licenceAdminManagedBytes, signinDeskPooledBytes, signinDeskManagedPooledBytes, personEraseBytes, storeGrantBytes, storeEndBytes, storeStudioBytes, askBytes, askBackBytes, askRefuseBytes, inviteBytes, inviteWithdrawBytes, inviteWithdrawHandleBytes, personAdmitAskBytes, personAdmitPersonBytes, leadKeyId, seatCertBytes, seatDoorsBytes, seatFreeBytes, seatStayBytes, signinRenewBytes, keysListBytes, keysEndBytes, seatListBytes, adminOrgBytes, adminAddressBytes, signinNonce, tokenHash, orgHash,
   teamMoveBytes, teamMoveAdminBytes, teamLeaderBytes, teamLeaderAdminBytes, moveTeamBytes, moveTakenBytes, moveStateBytes, teamListBytes,
   sha256Hex, hashLine, toHex };

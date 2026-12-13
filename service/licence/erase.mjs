@@ -144,12 +144,9 @@ function eraseStatements(o) {
     /* By the address as an invitation keeps it, a keyed hash of the service's fold of it (core.mjs addressKeyed; board 1017's rule 5), which the
        route hands as o.addressKey. The hand script holds no HASH_KEY and reads nothing before it renders, so its fallback, SQL's lower() of
        the address, matches no keyed hash; given the person's address (--address, the review's D5 of 2026-11-22) it asks the
-       service's admin/address under the root to remove those to it, which answers counts alone. Without that, an invitation or a naming
+       service's admin/address under the root to remove those to it, which answers a count alone. Without that, an invitation
        to the person's address waits out its INVITE_DAYS, and holds no name or address meanwhile. */
     statement(q => "DELETE FROM invites WHERE address = " + (o.addressKey ? q(o.addressKey) : "(SELECT lower(address) FROM persons WHERE person = " + P(q) + ")")), /* plant:erase-invited */
-    statement(q => "DELETE FROM lead_candidates WHERE person = " + P(q) + (o.addressKey ? " OR address = " + q(o.addressKey) : "")), /* plant:erase-candidates */
-    statement(q => "DELETE FROM lead_candidates WHERE (licence, address) IN (SELECT licence, address FROM lead_invites WHERE named_by = " + P(q) + ")"),
-    statement(q => "DELETE FROM lead_invites WHERE named_by = " + P(q) + (o.addressKey ? " OR address = " + q(o.addressKey) : "")), /* plant:erase-namings */
     statement(q => "UPDATE invites SET lead = (SELECT owner FROM licences WHERE id = invites.licence) WHERE lead = " + P(q)
       + " AND EXISTS (SELECT 1 FROM licences WHERE id = invites.licence AND seat_source <> 'entra')" /* plant:erase-invites-entra */
       + " AND EXISTS (SELECT 1 FROM licences WHERE id = invites.licence AND owner IS NOT NULL AND owner <> " + P(q) + ")"),
@@ -159,9 +156,6 @@ function eraseStatements(o) {
     statement(q => "UPDATE asks SET lead = (SELECT owner FROM licences WHERE id = asks.licence) WHERE lead = " + P(q)
       + " AND EXISTS (SELECT 1 FROM licences WHERE id = asks.licence AND owner IS NOT NULL AND owner <> " + P(q) + ")"),
     statement(q => "DELETE FROM asks WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-asks */
-    statement(q => "DELETE FROM join_asks WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-join-asks */
-    statement(q => "DELETE FROM join_cools WHERE person = " + P(q) + " OR lead = " + P(q)), /* plant:erase-join-cools */
-    statement(q => "DELETE FROM person_finds WHERE person = " + P(q)), /* plant:erase-finds */
     /* What is kept of the person (option A of 2026-11-16 21:21: name, address, vouched mark) goes first, so a row kept for a payer below holds
        none of it: "what stays" never holds a name or an address. */
     statement(q => "UPDATE persons SET name = NULL, address = NULL, vouched = NULL WHERE person = " + P(q)), /* plant:erase-name */

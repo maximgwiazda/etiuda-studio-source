@@ -3476,6 +3476,12 @@ function followSignal() {
   const win = theWindow;
   try { if (win && !win.isDestroyed()) win.webContents.send("studio:follow-changed"); } catch { /* the page has gone */ }
 }
+/* THE PAGE IS TOLD WHEN A QUIET RENEWAL ASKS FOR THE SIGN-IN (seatRenewStep): it reads studio:licence again, so Account says it with no
+   visit elsewhere. Nothing crosses but the signal. */
+function licenceSignal() {
+  const win = theWindow;
+  try { if (win && !win.isDestroyed()) win.webContents.send("studio:licence-changed"); } catch { /* the page has gone */ }
+}
 /* A follow still in the joining state ends as a leave ends it, its mirror moved to the Recycle Bin: no request of this Studio's reaches a team. */
 async function followJoiningEnd() {
   const M = await memberLib(), at = await teamsAt();
@@ -7327,9 +7333,10 @@ function leadSeatNow() {
 function leadRoleNow() {
   return readServiceState().by !== "admin"; /* plant:lead-role-now */
 }
-function seatRenewNow() {
+/* `taken`: seatTaken's, past the hour. */
+function seatRenewNow(taken) {
   const now = Date.now();
-  if (seatRenewAt && now >= seatRenewAt && now - seatRenewAt < SEAT_RENEW_MS) return Promise.resolve(); /* plant:c1-renew-gap */
+  if (taken !== true && seatRenewAt && now >= seatRenewAt && now - seatRenewAt < SEAT_RENEW_MS) return Promise.resolve(); /* plant:c1-renew-gap */
   seatRenewAt = now;
   return seatRenewStep().catch(() => {});
 }
@@ -7344,12 +7351,27 @@ async function seatRenewStep() {
   const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), { ok: true, proof: "due" }, st, open, Date.now);
   if (!sameSignIn(st, readServiceState())) return;
   writeServiceState(after.state);
+  if (after.state && after.state.signinAsk === true && st.signinAsk !== true) licenceSignal(); /* plant:licence-told */
   if (after.account) await accountRenewed(st.provider, after.account);
 }
 function relaySeatTold(team, state) {
   const was = relaySeatRefused.has(String(team));
   if (state === "refused") relaySeatRefused.add(String(team)); else relaySeatRefused.delete(String(team)); /* plant:c1-told */
   if (was !== relaySeatRefused.has(String(team))) followSignal(); /* plant:c6-signal */
+  if (state === "refused" && !was) seatTaken(); /* plant:seat-taken */
+}
+/* A SEAT TAKEN BACK WHILE ONLINE (Sign out everywhere; the relay answers it as any lapse): a relay that newly refuses this Studio while a
+   seat certificate it holds still runs is answered by one renewal at once, past the hour, unless one was asked within SEAT_TAKEN_FRESH_MS.
+   At most one in SEAT_RENEW_MS, so a flapping relay cannot hammer the service; one that ends in a sign-in asked counts for nothing. */
+const SEAT_TAKEN_FRESH_MS = 30 * 1000;
+let seatTakenAt = 0;
+function seatTaken() {
+  const now = Date.now();
+  if (!["lead", "member", "studio"].some((w) => { const c = seatCertNow(w); return !!c && Number.isSafeInteger(c.until) && now < c.until; })) return null;
+  if (seatRenewAt && now >= seatRenewAt && now - seatRenewAt < SEAT_TAKEN_FRESH_MS) return null; /* plant:seat-taken-fresh */
+  if (seatTakenAt && now >= seatTakenAt && now - seatTakenAt < SEAT_RENEW_MS) return null; /* plant:seat-taken-once */
+  seatTakenAt = now;
+  return seatRenewNow(true).then(() => { if (readServiceState().signinAsk === true) seatTakenAt = 0; }); /* plant:seat-taken-rearm */
 }
 
 /* THE QUIET CHECK. One run at a time; `force` (Check now) skips the schedule's timing and nothing else. Answers {plan} or

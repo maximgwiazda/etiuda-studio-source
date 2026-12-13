@@ -14,7 +14,7 @@ import { pageLine } from "./plant-copy.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "bulk-page");
-const EXPECTED = 64;
+const EXPECTED = 56;
 const NB = String.fromCharCode(160);
 
 let asserted = 0, skipped = 0, failed = 0;
@@ -45,19 +45,11 @@ async function main(argv) {
   const shelfB = (await S.addTag(dir, "shelf", { en: "Workshops", pl: "Warsztaty" })).tag.id;
   const ids = [];
   const PRICE = [1, 1, 1, 0, 0, 0];
-  for (let i = 0; i < 3; i++) {
-    const r = await S.addCard(dir, shelfA, "Card " + "ABCDEF"[i], "Courier costs " + (PRICE[i] ? "18 zł" : "20 zł") + " in Poland.");
+  for (let i = 0; i < 6; i++) {
+    const r = await S.addCard(dir, i < 3 ? shelfA : shelfB, "Card " + "ABCDEF"[i], "Courier costs " + (PRICE[i] ? "18 zł" : "20 zł") + " in Poland.");
     ids.push(r.card.id);
     /* the first card also holds a word form, so that Whole words and Match case change what a search for kurier finds */
     await S.saveCard(dir, r.card.id, { body: { pl: "Kurier kosztuje " + (PRICE[i] ? "18 zł" : "20 zł") + " w Polsce" + (i === 0 ? ", a kurierem 25 zł." : ".") } });
-  }
-  const edDir = path.join(dir, "archive", "2026-10-01-a");
-  fs.mkdirSync(edDir, { recursive: true });
-  fs.writeFileSync(path.join(edDir, "catalog.ec"), JSON.stringify({ rev: 1, cards: draftOf(dir).cards }), "utf8");
-  for (let i = 3; i < 6; i++) {
-    const r = await S.addCard(dir, shelfB, "Card " + "ABCDEF"[i], "Courier costs " + (PRICE[i] ? "18 zł" : "20 zł") + " in Poland.");
-    ids.push(r.card.id);
-    await S.saveCard(dir, r.card.id, { body: { pl: "Kurier kosztuje " + (PRICE[i] ? "18 zł" : "20 zł") + " w Polsce." } });
   }
   await S.saveFacts(dir, "Poland: courier 18 zł, locker 14 zł.\nW Polsce kurier kosztuje 18 zł.");
 
@@ -66,13 +58,10 @@ async function main(argv) {
   const lastArgs = {};
   for (const k of ["findPlaces", "replacePlaces", "retireCards", "moveCards", "deleteCards", "undoBulk", "undoDelete", "exportCards",
     "sheetPlan", "sheetLand", "cardHistory", "saveCard"]) api[k] = (...a) => { calls.push(k); lastArgs[k] = a; return wire(S[k](...a)); };
-  api.importPick = () => { calls.push("importPick"); return Promise.resolve({ error: null, file: pickedSheet }); };
-  api.importDropped = () => Promise.resolve({ error: null, file: SHEET });
-  api.importPlan = (...a) => { calls.push("importPlan"); lastArgs.importPlan = a; return wire(S.importPlan(root, ...a)); };
+  api.importPick = () => { calls.push("importPick"); return Promise.resolve({ error: null, file: SHEET }); };
   let pickTo = path.join(SCRATCH, "out");
   api.csvPick = () => { calls.push("csvPick"); return Promise.resolve({ error: null, folder: pickTo }); };
   const SHEET = path.join(SCRATCH, "sheet.csv");
-  let pickedSheet = SHEET;
 
   const home = loadPage({ api, uiLang: "en" });
   const P = home.page;
@@ -115,11 +104,10 @@ async function main(argv) {
   const bar = barHtml();
   /* Since the tray (board 862, tests/vision-gamma.mjs section 4) the bar names the ticked cards, offers Replace in these, says
      the ticks are kept through searches and unticks all; Shift+click's range is its head's tooltip. */
-  check(home.node("#bulk").hidden === false && text(bar).startsWith("3 cards ticked Card A Card B Card C Move to a category Delivery Workshops Replace in these Retire Export cards Kept through searches")
-        && !/data-act="bulk-delete"/.test(bar)
+  check(home.node("#bulk").hidden === false && text(bar).startsWith("3 cards ticked Card A Card B Card C Move to a category Delivery Workshops Replace in these Retire Export cards Delete Kept through searches")
         && /title="Shift\+click ticks a range"/.test(bar) && /data-act="bulk-untick">Untick all</.test(bar)
         && /<select class="btn sm" id="bulkMove"/.test(bar) && count(bar, "<option") === 3,
-    "bp2b with 3 ticked the bar says so, offers each category to move to, Retire, Export cards (published cards only retire, no Delete) and Untick all: " + text(bar));
+    "bp2b with 3 ticked the bar says so, offers each category to move to, Retire, Export cards, Delete (not Delete card, it acts on every ticked card) and Untick all: " + text(bar));
   P.S.find = { whole: true, matchCase: false, to: "", rows: null, places: 0, off: new Set(), asked: null };
   P.paintBulk();
   check(home.node("#bulk").hidden === true, "bp2c CONTROL: while find and replace is up the bar is not");
@@ -160,7 +148,7 @@ async function main(argv) {
 
   /* ---- 4. MOVE AND DELETE THE TICKED ---------------------------------------------------------- */
 
-  [ids[3], ids[4]].forEach(id => P.ACTS.tick(el({ "data-id": id })));
+  [ids[0], ids[1]].forEach(id => P.ACTS.tick(el({ "data-id": id })));
   await P.ACTS["bulk-delete"]();
   check(draftOf(dir).cards.length === 4 && P.S.open.draft.cards.length === 4 && /Deleted: 2/.test(text(home.node("#undo").innerHTML) || (P.paintUndo(), text(home.node("#undo").innerHTML))),
     "bp4a Delete on 2 ticked cards takes exactly those, and the undo bar says so");
@@ -250,15 +238,12 @@ async function main(argv) {
   P.paintImportAffordance();
   const imp = mainHtml();
   check(/<h1>Spreadsheet<\/h1>/.test(imp) && /To a spreadsheet/.test(imp) && /data-act="export-cards">[^]*Export cards/.test(imp)
-        && !/From a spreadsheet|sheet-pick/.test(imp),
-    "bp6a the Spreadsheet page offers export and leaves import to the common entry");
-  const ui = ["app.js", "team-page.js", "index.html"].map(f => fs.readFileSync(path.join(ROOT, "ui", f), "utf8")).join("\n");
-  check(!/\b(?:sheet-pick|sheet-cancel|sheet-land|catalog-import|copy-import)\b/.test(ui),
-    "bp6a2 the old spreadsheet and desk import acts are gone from the UI");
+        && /From a spreadsheet/.test(imp) && /data-act="sheet-pick">[^]*Choose a spreadsheet/.test(imp),
+    "bp6a markup: the page offers the export button and, below, a spreadsheet to choose");
   calls.length = 0;
   P.ACTS.section(el({ "data-v": "import" }));
   check(!calls.includes("importPick") && P.S.section === "import",
-    "bp6b the Spreadsheet row opens the export page");
+    "bp6b the rail's Import row opens this page and no longer opens the wizard's file picker");
 
   await S.exportCards(dir, null, path.join(SCRATCH, "x"));
   const grid = csvRows(fs.readFileSync(path.join(SCRATCH, "x", "macros.csv"), "utf8"), ",");
@@ -273,30 +258,26 @@ async function main(argv) {
   edit.push(fresh);
   edit.splice(5, 1);
   fs.writeFileSync(SHEET, csvOf(edit));
-  const pickSheet = async () => { await P.ACTS.import(); await P.ACTS["wiz-pick"](); };
-  await pickSheet();
+  await P.ACTS["sheet-pick"]();
   const NOTREAD = "Intents and roles are edited in Studio itself, so the sheet's columns for them are passed over.";
-  const sheet = P.S.wiz && P.S.wiz.patch;
-  check(calls.includes("importPick") && calls.includes("sheetPlan") && !calls.includes("importPlan") && sheet?.counts.changed === 2,
-    "bp6c Import routes a sheet with matching ids to the patch preview");
-  const pane = mainHtml();
+  check(calls.includes("importPick") && calls.includes("sheetPlan") && P.S.sheet && P.S.sheet.plan.counts.changed === 2,
+    "bp6c choosing a sheet reads it against the draft and keeps the answer: " + JSON.stringify(P.S.sheet && P.S.sheet.plan.counts));
+  const pane = P.sheetPane();
   check(/Changed 2 · New 1 · Unchanged 3 · Not in the sheet 1/.test(text(pane)) && /matched by the id column/.test(text(pane))
         && /<th>What changes<\/th><th>Was<\/th><th>Becomes<\/th>/.test(pane) && /new card, row 7/.test(text(pane))
         && /not in the sheet/.test(text(pane)) && /stays as it is/.test(text(pane)) && /Put into the draft \(3 cards\)/.test(text(pane)),
     "bp6d markup: the counts, the Archive's three columns, the new card with its row, the missing one left alone, and the button: " + text(pane).slice(0, 220));
-  check(sheet?.notRead === true && text(pane).includes(NOTREAD),
+  check(P.S.sheet.plan.notRead === true && text(pane).includes(NOTREAD),
     "bp6d2 a sheet with an intents or a role column carries the one line saying they are not read");
-  if (sheet) P.S.wiz.patch = { ...sheet, notRead: false };
-  P.paintMain();
-  check(!!sheet && !text(mainHtml()).includes(NOTREAD), "bp6d3 CONTROL: a sheet with neither column does not");
-  if (sheet) P.S.wiz.patch = sheet;
+  const slimPlan = JSON.parse(JSON.stringify(P.S.sheet.plan)); slimPlan.notRead = false;
+  const keepSheet = P.S.sheet; P.S.sheet = { dir: keepSheet.dir, file: keepSheet.file, plan: slimPlan };
+  check(!text(P.sheetPane()).includes(NOTREAD), "bp6d3 CONTROL: a sheet with neither column does not");
+  P.S.sheet = keepSheet;
   check(Buffer.compare(bytes(dir), before) === 0, "bp6e reading the sheet wrote nothing");
-  await P.ACTS["wiz-patch-land"]?.();
+  await P.ACTS["sheet-land"]();
   const d2 = draftOf(dir);
-  check(d2.cards.length === 7 && d2.cards[6].title.en === "Fresh card" && /^c-[0-9a-f]{32}$/.test(d2.cards[6].id) && !P.S.wiz
-        && d2.cards.find(c => c.id === edit[2][col("id")])?.title.en === edit[2][col("title_en")]
-        && d2.cards.find(c => c.id === edit[3][col("id")])?.body.pl === edit[3][col("body_pl")]
-        && /Taken from the sheet: 3/.test(text(P.S.undo?.said)),
+  check(d2.cards.length === 7 && d2.cards[6].title.en === "Fresh card" && /^c-[0-9a-f]{32}$/.test(d2.cards[6].id) && P.S.sheet === null
+        && /Taken from the sheet: 3/.test(text(P.S.undo.said)),
     "bp6f Put into the draft lands the 3 cards as one change and says so in the undo bar");
   await P.ACTS["card-undo"]();
   check(Buffer.compare(bytes(dir), before) === 0 && P.S.open.draft.cards.length === 6, "bp6g and one Undo takes the whole sheet back, byte for byte");
@@ -310,7 +291,7 @@ async function main(argv) {
   [ids[0], ids[1], ids[2]].forEach(id => Q.ACTS.tick(el({ "data-id": id })));
   const pb = text(pl.node("#bulk").innerHTML);
   check(/3 zaznaczone karty Card A Card B Card C Przenieś do kategorii/.test(pb) && /Wycofaj/.test(pb)
-        && /Eksportuj karty Zaznaczenie zostaje przy każdym wyszukiwaniu Odznacz wszystkie/.test(pb) && !/Usuń/.test(pb)
+        && /Eksportuj karty Usuń Zaznaczenie zostaje przy każdym wyszukiwaniu Odznacz wszystkie/.test(pb)
         && /title="Shift\+klik zaznacza zakres"/.test(pl.node("#bulk").innerHTML),
     "bp7a the bar in Polish, in the sheet's words: " + pb);
   Q.S.q = "18 zł";
@@ -321,85 +302,18 @@ async function main(argv) {
         && /Zamień zaznaczone \(8\)/.test(ps) && /Zamknij/.test(ps) && /Podgląd/.test(text(Q.findTable())),
     "bp7b the strip and the preview in Polish, with the sheet's own count line: " + ps);
   Q.S.find = null;
-  Q.ACTS.import();
-  await Q.ACTS["wiz-pick"]();
-  const pp = text(pl.node("#main").innerHTML);
+  Q.S.section = "import";
+  Q.S.sheet = { dir: Q.S.open.dir, file: SHEET, plan: await S.sheetPlan(dir, SHEET) };
+  const pp = text(Q.sheetPane());
   check(/dopasowanie po kolumnie id/.test(pp) && /Zmienione: 2 · Nowe: 1 · Bez zmian: 3 · Brak w arkuszu: 1/.test(pp) && /nowa karta, wiersz 7/.test(pp)
         && /nie ma w arkuszu/.test(pp) && /zostaje bez zmian/.test(pp) && /Wprowadź do szkicu \(3 karty\)/.test(pp),
     "bp7c the sheet's pane in Polish: " + pp.slice(0, 200));
   Q.S.undo = { dir, bulk: true, said: Q.bulkSaid({ kind: "retire", cards: 3 }) };
   check(/^Wycofano:\s3\skarty\.$/.test(Q.S.undo.said), "bp7d the undo bar's line after a Retire is the copywriter's Polish: " + Q.S.undo.said);
 
-  P.ACTS["wiz-cancel"]();
-  calls.length = 0;
-  await P.dropTake({ path: SHEET });
-  check(P.S.wiz?.patch?.counts.changed === 2 && !calls.includes("importPlan") && Buffer.compare(bytes(dir), before) === 0,
-    "bp7e dropping the patch sheet takes the same route and writes nothing");
-  P.ACTS["wiz-cancel"]();
-
-  pickedSheet = path.join(SCRATCH, "neutral.csv");
-  const other = edit[1].slice();
-  other[col("id")] = "c-external";
-  fs.writeFileSync(pickedSheet, csvOf([head, other]));
-  calls.length = 0;
-  await pickSheet();
-  check(!P.S.wiz?.patch && P.S.wiz?.plan?.columns && calls.includes("importPlan") && !calls.includes("sheetLand"),
-    "bp7f a new-cards sheet with an id column still opens the mapping wizard");
-  P.ACTS["wiz-cancel"]();
-
-  fs.writeFileSync(pickedSheet, csvOf([head, edit[2], other]));
-  calls.length = 0;
-  await pickSheet();
-  const choice = 'data-act="wiz-sheet-route"';
-  const asked = count(mainHtml(), choice) === 2 && !calls.includes("importPlan") && !calls.includes("sheetLand");
-  const add = el({ "data-v": "new" });
-  await P.ACTS["wiz-sheet-route"]?.(add);
-  await P.ACTS["wiz-sheet-route"]?.(add);
-  const asNew = !mainHtml().includes(choice) && P.S.wiz?.plan?.columns && P.S.wiz.target === "into" && P.S.wiz.into === true
-    && P.S.wiz.intoDir === dir && lastArgs.importPlan?.[2] === dir && calls.filter(k => k === "importPlan").length === 1
-    && /Catalog: Bulk page/.test(text(mainHtml())) && !/is not touched/.test(text(mainHtml()));
-  P.ACTS["wiz-cancel"]();
-  calls.length = 0;
-  await pickSheet();
-  await P.ACTS["wiz-sheet-route"]?.(el({ "data-v": "patch" }));
-  P.paint();
-  check(asked && asNew && !mainHtml().includes(choice) && P.S.wiz?.patch?.counts.changed === 1 && !calls.includes("importPlan"),
-    "bp7g a sheet with matching and foreign ids asks once; Add every row as a new card maps the rows into the open catalog, and the other choice shows the patch preview");
-  P.ACTS["wiz-cancel"]();
-
-  /* Cancel on the choice screen leaves the draft, the page and the calls as they were. */
-  fs.writeFileSync(pickedSheet, csvOf([head, edit[2], other]));
-  calls.length = 0;
-  await pickSheet();
-  const atChoice = count(mainHtml(), choice) === 2 && P.S.wiz?.sheetChoice === true;
-  P.ACTS["wiz-cancel"]();
-  check(atChoice && !P.S.wiz && P.S.section === "import" && !calls.includes("importPlan") && !calls.includes("sheetLand")
-        && Buffer.compare(bytes(dir), before) === 0 && !mainHtml().includes(choice),
-    "bp7h Cancel on the choice screen closes the wizard and leaves the draft and the page unchanged");
-
-  /* An empty sheet and a sheet with no id column each open the mapping wizard, not the patch preview. */
-  const leaves = async (rows) => {
-    fs.writeFileSync(pickedSheet, rows);
-    calls.length = 0;
-    await pickSheet();
-    const w = P.S.wiz, shown = text(mainHtml());
-    const f = { patch: !!w?.patch, choice: !!w?.sheetChoice, plan: !!w?.plan, planned: calls.includes("importPlan"),
-      landed: calls.includes("sheetLand"), preview: /Put into the draft|matched by the id column/.test(shown), shown };
-    P.ACTS["wiz-cancel"]();
-    return f;
-  };
-  const e0 = await leaves(csvOf([head]));
-  check(!e0.patch && !e0.choice && e0.planned && !e0.landed && !e0.preview && /header and no rows/.test(e0.shown),
-    "bp7i a sheet with a header and no rows goes to the importer's reading, which says so, and not to the patch preview: " + e0.shown.slice(0, 80));
-  const noId = head.map((h, i) => i === col("id") ? "internal_ref" : h);
-  const e1 = await leaves(csvOf([noId, edit[2]]));
-  check(!e1.patch && !e1.choice && e1.plan && e1.planned && !e1.landed && !e1.preview,
-    "bp7j a sheet with no id column opens the mapping wizard, not the patch preview");
-  check(Buffer.compare(bytes(dir), before) === 0, "bp7k and neither wrote anything");
-
   /* ---- 8. THE CARDS TABLE IS WHAT IT WAS -------------------------------------------------- */
 
-  P.S.section = "cards"; P.S.ticks = new Set(); P.S.find = null; P.S.cardView = "active";
+  P.S.section = "cards"; P.S.ticks = new Set(); P.S.find = null; P.S.sheet = null; P.S.cardView = "active";
   P.paint();
   /* each row is also the card's object since board 901, and wears its two marks before its act */
   check(rowsOf().length === 6 && rowsOf().every(r => /^<tr class="pick" data-ctx="card" data-where="card" data-act="pick" data-id="/.test(r) && !/ ret"/.test(r)),

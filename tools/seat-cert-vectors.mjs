@@ -7,9 +7,8 @@
  * certificates holds the service, Studio (src/desk-seat.mjs checkSeat and checkOwnSeat), the desk (shell/main.js signinCertOk) and the
  * relay's door (relay/core.cjs certWhy) to one byte form: tests/desk-seats.mjs ds2h here, tests/desk-signin.mjs ds22m there.
  *
- * The certificates of today's forms (no mark, each mark) name the person by `mark`, the service's keyed hash of their code; three carry
- * the code instead (its shape, taken only as issued before the day the checkers name) or beside the mark; the rest carry a further
- * field, a `must`, or a change after the signing. One is past the size every checker measures first (a further field of DEEP nested lists, added after the
+ * The certificates of today's forms (no mark, each mark) keep the bytes they always had; the rest carry a further field, a `must`, or a
+ * change after the signing. One is past the size every checker measures first (a further field of DEEP nested lists, added after the
  * signing and written compactly, since no JSON writer walks it): it has no bytes (null), and every checker refuses it without a throw.
  * The verdicts below are the rule, written by hand, never read from a checker. No private key is kept.
  */
@@ -32,14 +31,10 @@ const via = L.createTestDelegation({ key: { id: serviceId, pub: servicePub }, ma
   root.privateKey, "etiuda-root-test");
 const LICENCE = "5a".repeat(16), DESK = raw(desk.privateKey);
 
-const MARK = "6b".repeat(32), CODE = "ABCDEFGHJKMNPQRS", CODE_DAY = Date.UTC(2027, 1, 1);
-/** A certificate as the service signs one, `more` its marks and further fields, `after` fields changed after the signing; `old` the
- *  code's shape (the code in the mark's place), issued at `old` where it is a time. */
-function signed(more, after, span, old) {
+/** A certificate as the service signs one, `more` its marks and further fields, `after` fields changed after the signing. */
+function signed(more, after, span) {
   const c = Object.assign({ kind: "etiuda-seat-certificate", format: 1, licence: LICENCE, desk: DESK, person: "7c".repeat(32),
-    mark: MARK, issued: ISSUED, until: ISSUED + (span || 20 * DAY), via, sig: { alg: "Ed25519", keyId: serviceId } }, more || {});
-  if (old) { delete c.mark; c.code = CODE; }
-  if (typeof old === "number") { c.issued = old; c.until = old + (span || 20 * DAY); }
+    code: "ABCDEFGHJKMNPQRS", issued: ISSUED, until: ISSUED + (span || 20 * DAY), via, sig: { alg: "Ed25519", keyId: serviceId } }, more || {});
   const bytes = Buffer.from(Q.seatCertBytes(c)).toString("utf8");
   c.sig.value = crypto.sign(null, Buffer.from(bytes, "utf8"), service.privateKey).toString("hex");
   const out = after ? Object.assign({}, c, after) : c;
@@ -68,9 +63,6 @@ const CASES = [
   ["a must not a list of names", signed({ must: "region" }), { studioDesk: "shape", studioOwn: "shape", desk: false, relay: "shape" }],
   ["a further field's name outside its form", signed({ "re-gion": 1 }), { studioDesk: "shape", studioOwn: "shape", desk: false, relay: "shape" }],
   ["a core field changed after the signing", signed(null, { person: "8d".repeat(32) }), { studioDesk: "sig", studioOwn: "sig", desk: false, relay: "signature" }],
-  ["the person's code in the mark's place, issued before the day", signed(null, null, 0, true), { studioDesk: "ok", studioOwn: "ok", desk: true, relay: null }],
-  ["the person's code beside the mark", signed({ code: CODE }), { studioDesk: "shape", studioOwn: "shape", desk: false, relay: "shape" }],
-  ["the person's code in the mark's place, issued on the day", signed(null, null, 0, CODE_DAY), { studioDesk: "shape", studioOwn: "shape", desk: false, relay: "shape" }],
   ["a further field nested past the stack, added after the signing", deep(), { studioDesk: "shape", studioOwn: "shape", desk: false, relay: "size" }],
 ];
 const doc = {

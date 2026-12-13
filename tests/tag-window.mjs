@@ -34,7 +34,6 @@
  *          flags, set by hand)
  *   twb16  the window New intent and New category open stands in the editors' host, not the cover; the old one-field cover is gone,
  *          and its X leaves nothing staged in the host
- *   twb29  the comment action shows where a card uses {ACTION} or {TOPIC}, where the intent holds one, and in a catalog with no card; and stays once shown
  *   twb17  every leg ran
  *   twb26  a refusal names the primary language in the interface's language (the tabs keep their own words), never by its code
  *
@@ -65,7 +64,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "tag-window");
-const EXPECTED = 41 + 4 + 3 + 2 + 1 + 1 + 1 + 3 + 3 + 5 + 4 + 1 + 1 + 2 + 5 + 3 + 3 + 2 + 3;
+const EXPECTED = 41 + 4 + 3 + 2 + 1 + 1 + 1 + 3 + 3 + 5 + 4 + 1 + 1 + 2 + 5 + 3 + 3 + 2;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -128,7 +127,7 @@ async function main(argv) {
   };
   const langsOf = { 1: [{ code: "en", name: "English" }], 2: [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }],
     3: [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }, { code: "tx", name: "Texan" }] };
-  async function world(n, name, mode) {
+  async function world(n, name) {
     const made = await S.newProject(root, name, langsOf[n]);
     const dir = made.dir, file = path.join(dir, DRAFT_FILE);
     const w = { dir, file, bytes: () => fs.readFileSync(file), tag: (id) => readJson(file).tags.find((t) => t.id === id) };
@@ -139,13 +138,10 @@ async function main(argv) {
     w.r1 = (await S.addTag(dir, "request", names("changing your berth", "zmianą miejsca", "changin"))).tag.id;
     w.r2 = (await S.addTag(dir, "request", names("asking about the tide", "pytaniem o pływ", "askin"))).tag.id;
     w.r3 = (await S.addTag(dir, "request", names("asking about fuel", "pytaniem o paliwo", "fuelin"))).tag.id;
-    /* mode "plain": cards that use neither {ACTION} nor {TOPIC}; "none": no card at all; else one card writes {ACTION}, so a comment is possible. */
-    if (mode !== "none") {
-      w.ca = (await S.addCard(dir, w.shelf, "Berths", "Berths are given at the quay.")).card.id;
-      w.cb = (await S.addCard(dir, w.other, "Berth fees", mode === "plain" ? "Berth fees are on the board." : "Berth fees are on the board. Noted: {ACTION}")).card.id;
-      await S.saveCard(dir, w.ca, { requests: [w.r1] });
-      await S.saveCard(dir, w.cb, { requests: [w.r1, w.r2] });
-    }
+    w.ca = (await S.addCard(dir, w.shelf, "Berths", "Berths are given at the quay.")).card.id;
+    w.cb = (await S.addCard(dir, w.other, "Berth fees", "Berth fees are on the board.")).card.id;
+    await S.saveCard(dir, w.ca, { requests: [w.r1] });
+    await S.saveCard(dir, w.cb, { requests: [w.r1, w.r2] });
     const h = loadPage({ uiLang: "en", api }), P = h.page;
     w.h = h; w.P = P;
     w.open = async () => {
@@ -254,27 +250,6 @@ async function main(argv) {
   check(!/class="tw-chip"/.test(shut) && !/class="tw-chips"/.test(shut) && /aria-expanded="false"/.test(shut) && /<span class="tw-fold-n">2[\s\u00a0]cards<\/span>/.test(shut)
         && /<span class="tw-fold-n">0[\s\u00a0]cards<\/span>/.test(none) && !/class="tw-chip"/.test(none),
     "twb6b a shut fold lists nothing but still counts, and an intent no card answers says 0 cards");
-
-  /* ---- twb29: the comment action shows only where it can be used (the desk's rule, editors.js) ------------------------------ */
-  const cmP = await world(2, "Plain cards", "plain");
-  const cmPp = cmP.win(cmP.r2), cmNew = (() => { cmP.P.S.tagWin = cmP.P.tagWinNew("request"); return cmP.P.tagWinParts(); })();
-  const cmZ = await world(2, "No cards", "none");
-  const cmNone = cmZ.win(cmZ.r2);
-  const cmHas = (html) => /data-tw="action"/.test(html);
-  check(!cmHas(cmPp.body) && !/Comment action/.test(cmPp.body) && !cmHas(cmNew.body) && cmHas(cmNone.body) && cmHas(p6.body) && cmHas(w2.win(w2.r2).body),
-    "twb29a no card in the catalog uses {ACTION} or {TOPIC}: an intent's window, edit and new, has no Comment action; a catalog with no card offers it, and so does one card using the token: "
-    + J([cmHas(cmPp.body), cmHas(cmNew.body), cmHas(cmNone.body), cmHas(p6.body)]));
-  await S.saveTag(cmP.dir, cmP.r2, { action: { pl: "zmieniono pływ" } });
-  await cmP.open();
-  const cmHeld = cmP.win(cmP.r2);
-  check(cmHas(cmHeld.body) && /Comment action/.test(cmHeld.body) && !cmHas(cmP.win(cmP.r3).body),
-    "twb29b an intent that already holds a comment action in one language shows the field in both, though no card uses the token, and its neighbour that holds none does not");
-  cmP.win(cmP.r2);
-  await S.saveTag(cmP.dir, cmP.r2, { action: { pl: "" } });
-  await cmP.open();
-  const cmStays = cmHas(cmP.P.tagWinParts().body), cmFresh = cmHas(cmP.win(cmP.r2).body);
-  check(cmStays && !cmFresh,
-    "twb29c a window that showed the field keeps it when its words go, so a field emptied by hand does not leave under the caret, and a window opened afterwards does not show it: " + J([cmStays, cmFresh]));
 
   /* ---- twb7: the category body ------------------------------------------------------------------- */
   const bodies = {};
