@@ -225,9 +225,9 @@ async function main(argv) {
   P.S.screen = "project"; P.S.section = "settings"; P.S.langGoing = "pl"; P.S.err = null;
   P.paintProjectSettings();
   const pinHtml = String((home.doc.querySelector("#main") || {}).innerHTML || "");
-  const pinAt = pinHtml.indexOf("Pinned replies");
+  const pinAt = pinHtml.indexOf("Pinned cards");
   const pinMono = pinAt < 0 ? [] : (pinHtml.slice(pinAt).match(/>([0-9]+)\/([0-9]+)</) || []);
-  const pinPhrase = "Replies pinned to it: " + pinHold + (pinHold === 1 ? " reply." : " replies.");
+  const pinPhrase = "Cards pinned to it: " + pinHold + (pinHold === 1 ? " card." : " cards.");
   const pinOf = (pinOpen.draft && pinOpen.draft.cards || []).length;
   check(pinAsk.refused === "not confirmed" && pinAsk.uses && pinAsk.uses.pins === pinHold && pinHold >= 1
         && pinAsk.said && pinAsk.said.vars.PINS && pinAsk.said.vars.PINS.n === pinHold

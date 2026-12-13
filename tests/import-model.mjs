@@ -237,8 +237,8 @@ async function twoBodiesOneLang() {
   try { alone = await importText({ text: twiceSource, ask: aloneAsk, id: "stub-alone", name: "stub alone", join: false }); }
   catch (e) { aloneRefused = e; }
   const aloneWhy = aloneRefused && aloneRefused.said && aloneRefused.said.vars && aloneRefused.said.vars.WHY;
-  check(!alone && !!aloneRefused && /it has two texts in the same language \(en\)/.test(aloneRefused.message)
-        && !!aloneWhy && aloneWhy.frame === "it has two texts in the same language"
+  check(!alone && !!aloneRefused && /it has two reply texts in the same language \(en\)/.test(aloneRefused.message)
+        && !!aloneWhy && aloneWhy.frame === "it has two reply texts in the same language"
         && Array.isArray(aloneRefused.refusedRows) && aloneRefused.refusedRows.length === 1,
     "9b an answer whose only card is refused is refused naming that card's reason, in words the page can say: "
     + (aloneRefused ? JSON.stringify({ message: aloneRefused.message, said: aloneRefused.said }) : "no refusal, " + (alone && alone.catalog ? alone.catalog.cards.length + " card(s)" : "nothing")));
@@ -1106,7 +1106,7 @@ async function main(argv) {
     + "\n\nPozdrawiamy serdecznie", "With warm regards", "Pozdrawiamy serdecznie"];
   const tailAt = path.join(SCRATCH, "tail.txt");
   fs.writeFileSync(tailAt, TAIL.join("\n\n") + "\n", "utf8");
-  const tailCard = (en, pl) => ({ title: { en: "Text" }, category: "tail", intents: [],
+  const tailCard = (en, pl) => ({ title: { en: "Reply" }, category: "tail", intents: [],
     bodies: [{ lang: "en", spans: [{ text: en }] }, { lang: "pl", spans: [{ text: pl }] }] });
   const tailOut = await importText({ file: tailAt, id: "stub-tail", name: "stub tail",
     ask: async () => ({ ok: true, text: JSON.stringify({ cards: [tailCard(TAIL[0], TAIL[1]),

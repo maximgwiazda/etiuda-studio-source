@@ -40,7 +40,7 @@ import * as Engine from "../src/engine.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { loadEngineText, dropEngineText } from "./engine-text.mjs";
-import { LINT_FRAMES, displayLintSaid } from "../src/lint-said.mjs";
+import { LINT_FRAMES } from "../src/lint-said.mjs";
 import { DRAFT_FILE } from "../src/publish.mjs";
 import { tokensMet } from "../src/placeholders.mjs";
 import { copyPlants } from "./plant-copy.mjs";
@@ -80,14 +80,14 @@ function engineVars() {
 /* THE COPYWRITER'S PAIRS, as the draft writes them. A key ending " ##" and a word is one English sentence with two Polish ones. */
 const WORDS = [
   ["A1", "Variables", "Zmienne"],
-  ["A2", "Words a desk writes in as a reply is copied, chosen by the hour, the language, the customer's name and gender, the scenario and the agent. Change Etiuda's own, or make your own.", "Słowa, które stanowisko wstawia w chwili kopiowania odpowiedzi, dobrane do godziny, języka, imienia i płci klienta, sytuacji i agenta. Wbudowane można zmieniać, a własne tworzyć od zera."],
+  ["A2", "Words a desk writes in as a card is copied, chosen by the hour, the language, the customer's name and gender, the intent and the agent. Change Etiuda's own, or make your own.", "Słowa, które stanowisko wstawia w chwili kopiowania karty, dobrane do godziny, języka, imienia i płci klienta, intencji i agenta. Wbudowane można zmieniać, a własne tworzyć od zera."],
   ["A3", "New variable", "Nowa zmienna"], ["A4", "Etiuda's own", "Wbudowane"], ["A5", "Your team's", "Własne"],
   ["A6", "Your team's variables gather here.", "Tu pojawią się własne zmienne zespołu."],
   ["A7", "Etiuda's own ##chip", "wbudowana"], ["A8", "your team's", "własna"], ["A9", "changed", "zmieniona"], ["A10", "new", "nowa"],
   ["A11", "Greeting by the hour", "Powitanie dobrane do godziny"], ["A12", "The customer, addressed", "Zwrot do klienta"],
   ["A13", "The customer's full name, for a mention", "Imię i nazwisko klienta, do wzmianki"],
   ["A14", "Words by the customer's gender", "Słowa dobrane do płci klienta"], ["A15", "Words by the time of day", "Słowa dobrane do pory dnia"],
-  ["A16", "The scenario picked", "Wybrana sytuacja"], ["A17", "The chat's topic", "Temat rozmowy"],
+  ["A16", "The intent picked", "Wybrana intencja"], ["A17", "The chat's topic", "Temat rozmowy"],
   ["A18", "The agent's name as customers see it", "Imię agenta widoczne dla klientów"], ["A19", "The agent's initials", "Inicjały agenta"],
   ["A20", "Who is on the chat, for a note", "Kto jest po drugiej stronie czatu, do notatki"], ["A21", "What was done, for a note", "Co zrobiono, do notatki"],
   ["A23", "Back to Etiuda's own", "Przywróć ustawienia domyślne"], ["A24", "Restored Etiuda's own {VAR}.", "Przywrócono domyślne ustawienia {VAR}."],
@@ -95,10 +95,10 @@ const WORDS = [
   ["A27", "Name, in capitals", "Nazwa wielkimi literami"], ["A28", "What it is for", "Do czego służy"],
   ["A29", "Capital letters and digits, starting with a letter.", "Wielkie litery i cyfry, na początku litera."],
   ["A30", "{VAR} is already a variable here.", "Zmienna {VAR} już tu jest."],
-  ["A31", "How the team addresses customers", "Jak zespół zwraca się do klientów"], ["A32", "Polish replies", "Odpowiedzi po polsku"],
+  ["A31", "How the team addresses customers", "Jak zespół zwraca się do klientów"], ["A32", "Polish cards", "Karty po polsku"],
   ["A33", "First name ##address", "Po imieniu"], ["A34", "Pani or Pan, with the first name", "Pani lub Pan z imieniem"],
   ["A35", "Pani or Pan, with the surname", "Pani lub Pan z nazwiskiem"], ["A36", "No name", "Bez imienia"],
-  ["A37", "English replies", "Odpowiedzi po angielsku"], ["A38", "Title and surname", "Tytuł i nazwisko"],
+  ["A37", "English cards", "Karty po angielsku"], ["A38", "Title and surname", "Tytuł i nazwisko"],
   ["A39", "The desk reads the customer's gender from the first name, and the agent corrects it in one click.", "Płeć klienta stanowisko odczytuje z imienia, a agent poprawia ją jednym kliknięciem."],
   ["A41", "Rules: the first that fits writes its words", "Reguły: słowa wstawia pierwsza pasująca"],
   ["A42", "If", "Jeśli"], ["A43", "Write", "Wstaw"], ["A44", "or", "lub"], ["A45", "and", "i"], ["A46", "Add a condition", "Dodaj warunek"],
@@ -106,9 +106,9 @@ const WORDS = [
   ["A50", "Drag to change the order", "Przeciągnij, aby zmienić kolejność"], ["A51", "Remove this rule", "Usuń tę regułę"],
   ["A52", "Choose a condition", "Wybierz warunek"], ["A53", "Etiuda's own: {VALUE}", "Domyślnie: {VALUE}"], ["A54", "left blank", "puste"],
   ["A55", "The clock", "Zegar"], ["A56", "Time", "Godzina"], ["A57", "Day of the week", "Dzień tygodnia"], ["A58", "Date", "Data"],
-  ["A59", "Time of day", "Pora dnia"], ["A60a", "The reply", "Odpowiedź"], ["A60b", "Language", "Język"], ["A61", "The customer", "Klient"],
+  ["A59", "Time of day", "Pora dnia"], ["A60a", "The card", "Karta"], ["A60b", "Language", "Język"], ["A61", "The customer", "Klient"],
   ["A62", "Full name", "Imię i nazwisko"], ["A63", "First name", "Imię"], ["A64", "Gender", "Płeć"], ["A65", "The chat", "Rozmowa"],
-  ["A66", "Scenario, instrumental", "Sytuacja, narzędnik"], ["A67", "Number of scenarios", "Liczba sytuacji"], ["A68", "Scenario, nominative", "Sytuacja, mianownik"], ["A69", "The desk", "Stanowisko"],
+  ["A66", "Intent", "Intencja"], ["A67", "Number of intents", "Liczba intencji"], ["A68", "Topic", "Temat"], ["A69", "The desk", "Stanowisko"],
   ["A70", "Agent", "Agent"], ["A71", "Role", "Rola"],
   ["A72", "is", "to"], ["A73", "is not", "to nie"], ["A74", "is one of", "jest wśród"], ["A75", "is before", "przed"], ["A76", "is after", "po"],
   ["A77", "is more than", "jest większa niż"], ["A78", "is less than", "jest mniejsza niż"], ["A79", "is set", "ma wartość"],
@@ -119,17 +119,17 @@ const WORDS = [
   ["A90", "The hours, shared with {DAYPART}", "Godziny pór dnia, wspólne z {DAYPART}"],
   ["A91", "Morning from", "Ranek od"], ["A92", "Afternoon from", "Popołudnie od"], ["A93", "Evening from", "Wieczór od"],
   ["A94", "first name, vocative", "imię w wołaczu"], ["A95", "first name", "imię"], ["A96", "surname", "nazwisko"],
-  ["A97", "the chosen scenario in the instrumental", "wybrana sytuacja w narzędniku"], ["A98", "the chosen scenarios in the instrumental, joined with “and”", "wybrane sytuacje w narzędniku, połączone słowem „oraz”"],
-  ["A99", "In a reply", "W odpowiedzi"], ["A100", "{WORDS} ({DAY}, {TIME})", "{WORDS} ({DAY}, {TIME})"],
-  ["A101", "This reply's own words, rule by rule:", "Własne słowa odpowiedzi, reguła po regule:"],
+  ["A97", "the intent's own words", "słowa intencji"], ["A98", "the intents, joined with “and”", "intencje połączone słowem „oraz”"],
+  ["A99", "In a card", "W karcie"], ["A100", "{WORDS} ({DAY}, {TIME})", "{WORDS} ({DAY}, {TIME})"],
+  ["A101", "This card's own words, rule by rule:", "Własne słowa karty, reguła po regule:"],
   ["E1", "Insert variable", "Wstaw zmienną"], ["E2", "or type { in the text", "lub wpisz { w tekście"],
   ["E3", "words by gender", "słowa według płci"], ["E4", "words by the hour", "słowa według pory dnia"],
   ["E5", "As {NAME} would read them on {DAY} at {TIME}", "Tak przeczyta je {NAME}: {DAY}, {TIME}"],
   ["E7", "Another customer", "Inny klient"],
-  ["E8", "{TOKEN} gives this reply's own words to each rule of {VAR}, in order:", "{TOKEN} daje kolejnym regułom zmiennej {VAR} własne słowa tej odpowiedzi:"],
+  ["E8", "{TOKEN} gives this card's own words to each rule of {VAR}, in order:", "{TOKEN} daje kolejnym regułom zmiennej {VAR} własne słowa tej karty:"],
   ["E9", "{RULE}: {WORDS}", "{RULE}: {WORDS}"], ["E10", "{RULE}: the first words stand in", "{RULE}: wstawiane są pierwsze słowa"],
-  ["L1", "This reply gives {VAR} fewer words than it has rules; the rest write the first.", "Ta odpowiedź podaje dla {VAR} mniej słów, niż zmienna ma reguł; w pozostałych wstawiane są pierwsze."],
-  ["L2", "This reply gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent.", "Ta odpowiedź nie podaje słów {GENDER} dla płci niebinarnej, więc przy płci niebinarnej stanowisko zostawi to miejsce agentowi."],
+  ["L1", "This card gives {VAR} fewer words than it has rules; the rest write the first.", "Ta karta podaje dla {VAR} mniej słów, niż zmienna ma reguł; w pozostałych wstawiane są pierwsze."],
+  ["L2", "This card gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent.", "Ta karta nie podaje słów {GENDER} dla płci niebinarnej, więc przy płci niebinarnej stanowisko zostawi to miejsce agentowi."],
   ["N1", "The customer's first name, in the genitive", "Imię klienta w dopełniaczu"],
   ["N2", "The customer's first name, as written", "Imię klienta bez odmiany"], ["N3", "first name, genitive", "imię w dopełniaczu"],
 ];
@@ -171,7 +171,7 @@ async function main(argv) {
     const off = WORDS.filter(([, e, p]) => en.T(e) !== e.replace(/ ##[a-z]+$/, "") || pl.T(e) !== p).map(r => r[0]);
     check(off.length === 0, "1a each of the draft's " + WORDS.length + " pairs is ui/lang.js's, English as written and Polish as written"
       + (off.length ? "; off: " + off.join(", ") : ""));
-    const frames = LINT_FRAMES.map(([frame]) => displayLintSaid({ frame }).frame);
+    const frames = LINT_FRAMES.map(f => f[0]);
     check(["L1", "L2"].every(id => frames.indexOf(WORDS.find(w => w[0] === id)[1]) >= 0)
           && !frames.some((f) => f.indexOf("{PAX}") >= 0),
       "1b the lint's two lines are frames, so a Polish screen says them, and no frame names {PAX}");
@@ -375,9 +375,9 @@ async function main(argv) {
     check(text(chips).indexOf("Anna Kowalska") < 0 && text(chips).indexOf("Shown for") < 0 && !/data-act="vr-test"/.test(chips),
       "7c the chips name no customer and carry no Another customer: the preview's bubble says who reads the card");
     const inl = text(chips);
-    check(inl.indexOf("{GENDER:otrzymał Pan|otrzymała Pani} gives this reply's own words to each rule of {GENDER}, in order:") >= 0
+    check(inl.indexOf("{GENDER:otrzymał Pan|otrzymała Pani} gives this card's own words to each rule of {GENDER}, in order:") >= 0
           && inl.indexOf("Male: otrzymał Pan") >= 0 && inl.indexOf("Female: otrzymała Pani") >= 0
-          && inl.indexOf("This reply gives {GENDER} no words for nonbinary") >= 0,
+          && inl.indexOf("This card gives {GENDER} no words for nonbinary") >= 0,
       "7d the inline form explained rule by rule, the nonbinary place left to the agent said");
     P.ACTS["vr-test"]();
     const chips2 = P.chipsFor(body, "pl", P.cardById(cardId));
@@ -486,12 +486,12 @@ async function main(argv) {
         rail: (/data-v="variables"[^>]*>.*?<span class="num">(\d+)<\/span>/.exec(home.node("#rail").innerHTML) || [])[1] };
     };
     const en = await pageOn(["en"]);
-    check(en.t.indexOf("English replies") >= 0 && en.t.indexOf("Polish replies") < 0 && en.t.indexOf("Pani or Pan") < 0
+    check(en.t.indexOf("English cards") >= 0 && en.t.indexOf("Polish cards") < 0 && en.t.indexOf("Pani or Pan") < 0
           && en.listed.indexOf("NAME_GENITIVE") < 0 && en.offered.indexOf("NAME_GENITIVE") < 0 && en.listed.indexOf("NAME_NOMINATIVE") >= 0 && en.rail === "12",
       "12a a catalog in English alone shows the address's English block only, and neither lists nor offers {NAME_GENITIVE}: "
       + JSON.stringify({ listed: en.listed, rail: en.rail }));
     const pl = await pageOn(["pl"]);
-    check(pl.t.indexOf("Polish replies") >= 0 && pl.t.indexOf("English replies") < 0 && pl.listed.indexOf("NAME_GENITIVE") >= 0
+    check(pl.t.indexOf("Polish cards") >= 0 && pl.t.indexOf("English cards") < 0 && pl.listed.indexOf("NAME_GENITIVE") >= 0
           && pl.offered.indexOf("NAME_GENITIVE") >= 0 && pl.rail === "13",
       "12b a catalog in Polish alone shows the Polish block only, and offers {NAME_GENITIVE}: " + JSON.stringify({ rail: pl.rail }));
   }
@@ -569,7 +569,7 @@ async function main(argv) {
     const backRaw = fs.readFileSync(path.join(d2, DRAFT_FILE), "utf8");
     const again = await wire(S.openProject(d2));
     const keptOn = JSON.parse(fs.readFileSync(path.join(d2, "project.json"), "utf8")).namesKept === true;
-    check(/Replaced:.11.places \(3.replies, Variables\)\./.test(bar) && backRaw === rawBefore && again.renamed === null && keptOn
+    check(/Replaced:.11.places \(3.cards, Variables\)\./.test(bar) && backRaw === rawBefore && again.renamed === null && keptOn
           && fs.readFileSync(path.join(d2, DRAFT_FILE), "utf8") === rawBefore,
       "13c the undo bar says the change, its Undo puts the file back byte for byte, and the next open leaves it as the person chose: "
       + JSON.stringify({ bar, back: backRaw === rawBefore, again: again.renamed, still: fs.readFileSync(path.join(d2, DRAFT_FILE), "utf8") === rawBefore }));

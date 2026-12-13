@@ -312,8 +312,8 @@
     if (t && t.sealed && !why && !asBare) rows.push(["exports", "lock", T("Files a team member exports"), t.exportsSealed ? T("Sealed") : T("Plain ##team"), true,
       '<span class="n">' + esc(T("Sealed files open only inside the team.")) + "</span>" + seg("team-exports", [["plain", T("Plain ##team")], ["sealed", T("Sealed")]], t.exportsSealed ? "sealed" : "plain")]);
     const sharingOn = !(t && t.sharing === "off"); /* plant:sharing-off-read */
-    if (t && !why && relayTeam && !asBare) rows.push(["sharing", "cards", T("Sharing replies between team members"), !sharingOn ? T("Off") : T("On"), sharingOn,
-      '<span class="n">' + esc(T("Team members can send individual replies to named colleagues.")) + "</span>" + seg("team-sharing", [["off", T("Off")], ["on", T("On")]], sharingOn ? "on" : "off")
+    if (t && !why && relayTeam && !asBare) rows.push(["sharing", "cards", T("Sharing cards between team members"), !sharingOn ? T("Off") : T("On"), sharingOn,
+      '<span class="n">' + esc(T("Team members can send individual cards to named colleagues.")) + "</span>" + seg("team-sharing", [["off", T("Off")], ["on", T("On")]], sharingOn ? "on" : "off")
       + (d.teamUnsent === true /* plant:sharing-pending */ ? '<span class="n">' + esc(sharingOn ? T("On here; the desks offer it once the next publish reaches them.") : T("Off here; the desks stop offering it once the next publish reaches them.")) + "</span>" : "")]);
     if (!asBare) rows.push(["copy", "export", T("Plain copy of the latest revision"), "", null,
       last ? '<span class="n">' + esc(T("rev {N} ##short", { N: hasRev(projInfo && projInfo.project && projInfo.project.rev) ? +projInfo.project.rev : last })) + "</span>"
@@ -843,7 +843,7 @@
     const licence = unplace ? unplace : rm.scope === "kept" ? T("{NAME} is still in another of this Studio's teams, so your admission of them to the licence stays.", { NAME: name })
       : rm.scope === "team" ? T("{NAME} holds a seat through their organisation or another team leader, not this team, and keeps it. {NAME} leaves this team and rejoins only if accepted again.", { NAME: name })
       : ""; /* plant:tp-rm-scope */
-    const lead = leadSeat ? T("{NAME}'s team leader seat on the licence is freed too.", { NAME: name }) : "";
+    const lead = leadSeat ? T("{NAME}'s team leader seat on the licence becomes available too.", { NAME: name }) : "";
     return (computers ? line(computers) : "") + (licence ? line(licence) : "") + (lead ? line(lead) : "");
   }
   /* A LEAD STAYS (decision 29 (b), the words: "A lead who is not the owner cannot remove another lead, from the team or

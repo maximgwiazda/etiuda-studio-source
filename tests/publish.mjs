@@ -583,12 +583,6 @@ async function main(argv) {
         && forcedReport.lint.errorLines.join("") === forced.lint.errors.slice().sort().join(""),
     "1g with every error it went out over listed, not just counted ("
     + forcedReport.lint.errorLines.length + " error line(s))");
-  /* The archived report keeps the engine's own lines; the release notes a person reads say each one as Studio's page does. */
-  const noteErrors = forcedNotes.split("\n").filter((l) => l.startsWith("- error: ")).map((l) => l.slice(9));
-  check(noteErrors.length === forced.lint.errors.length && forced.lint.errors.some((e) => /^card /.test(e))
-        && noteErrors.every((l) => !/^card /.test(l)) && noteErrors.some((l) => /^reply /.test(l)),
-    "1g2 and the release notes name each of those lines in the page's words, a reply where the engine's line says card: "
-    + JSON.stringify(noteErrors));
 
   /* 510: A ONE-LANGUAGE DRAFT PUBLISHES, AND THE FILE SAYS WHAT IT IS WAITING FOR. It was ruled
      that the absence of a second language is a state, so it takes no override note
@@ -610,7 +604,8 @@ async function main(argv) {
   const oneNotes = fs.readFileSync(oneDone.releaseNotes, "utf8");
   const oneReport = JSON.parse(fs.readFileSync(path.join(oneDone.archive, REPORT_IN_ARCHIVE), "utf8"));
   check(oneNotes.includes("1 language(s) awaiting text.")
-        && oneNotes.includes("- awaiting: pl, replies lacking text: " + oneLang.catalog.cards.length)
+        && oneNotes.includes("- awaiting: pl, " + oneLang.catalog.cards.length
+                             + " card(s) lacking text")
         && oneNotes.indexOf("on an override note") < 0
         && oneReport.override === null
         && oneReport.lint.awaitingLines.length === 1,
@@ -735,8 +730,8 @@ async function main(argv) {
 
   const cli = spawnSync(process.execPath, ["tools/diff.mjs", p4.dir, a.edition, b.edition, "--paths"],
     { cwd: ROOT, encoding: "utf8" });
-  check(cli.status === 1 && /added   reply c-a-brand-new-card/.test(cli.stdout)
-        && /moved   reply/.test(cli.stdout) && !/One more sentence/.test(cli.stdout),
+  check(cli.status === 1 && /added   card c-a-brand-new-card/.test(cli.stdout)
+        && /moved   card/.test(cli.stdout) && !/One more sentence/.test(cli.stdout),
     "4f node tools/diff.mjs <project> <a> <b> --paths prints the same findings and none of the"
     + " words, exit " + cli.status + " (" + cli.stdout.trim().split("\n").length + " lines)");
   const withValues = spawnSync(process.execPath, ["tools/diff.mjs", p4.dir, a.edition, b.edition],
@@ -1000,7 +995,7 @@ async function main(argv) {
       const notes = fs.readFileSync(path.join(got.archive, RELEASE_IN_ARCHIVE), "utf8");
       const said = (w) => +((new RegExp("^- (\\d+) " + w + "$", "m").exec(notes) || [])[1]);
       return { counts: got.counts, desk: { macros: n.macros, intents: n.intents, cats: n.cats },
-               said: { macros: said("macros"), intents: said("scenarios"), cats: said("categories") } };
+               said: { macros: said("macros"), intents: said("intents"), cats: said("categories") } };
     };
     const agree = (r) => ["macros", "intents", "cats"].every(k => r.counts[k] === r.desk[k] && r.said[k] === r.desk[k]);
     const plain = await counted("counts-plain", null);

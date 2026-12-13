@@ -74,7 +74,7 @@ let doorButtonsWere = false;
       groups: () => [{ rows: [sxLicenceRow(), followedRowHtml()].filter(Boolean) }].concat(sxTechRows().length ? [sxTechGroup()] : []),
       note: () => T("A catalog's own team and invitations are on its Team screen, and its name, folder and languages in its Catalog details.") },
     { id: "ai", glyph: "external-link", name: () => T("AI service"),
-      lede: () => T("Studio can use an AI service chosen by the organisation to import old replies, draft a reply's other language, or draft a new reply from a short description. Nothing is sent until the team leader starts a job and selects Send, and then only to the address below."),
+      lede: () => T("Studio can use an AI service chosen by the organisation to import old replies, draft a card's other language, or draft a new card from a short description. Nothing is sent until the team leader starts a job and selects Send, and then only to the address below."),
       rows: () => sxAiRows() },
     { id: "data", glyph: "backup", name: () => T("Data and defaults"),
       lede: () => T("Default settings, and what Studio keeps on this computer."), rows: () => [sxResetRow()] },
@@ -922,7 +922,7 @@ let doorButtonsWere = false;
     /* A trial this account was on ended and the licence bought after it has no seat free for it (the service's "trial-full"): the designer's words. */
     if (f.why === "signin-trial-full") return [T("The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account."), T("The licence's owner or an administrator can add seats or admit you again.") + " " + T("Your work stays on this computer.")];
     if (f.why === "signin-full") return [T("This licence has no free team leader seat."),
-      T("The licence's owner can free one in Studio, from the Menu, under Settings, then Account.")];
+      T("The licence's owner can release one in Studio, from the Menu, under Settings, then Account.")];
     /* Another account than the one this computer's team licence belongs to, which is not named: the copywriter's words. */
     if (f.why === "signin-other-account") return [T("This computer's team licence belongs to another account."), T("Sign in with that account instead. To use this one here, first sign out, from the Menu, under Settings, then Account.")]; /* plant:other-account-fact */
     /* Removed from the licence by its owner or a co-administrator (the service's "removed"): the designer's words in their two sentences. */
@@ -1143,7 +1143,7 @@ let doorButtonsWere = false;
         + (S.acctCheckSaid ? '<p class="si-cap">' + esc(saidText(S.acctCheckSaid)) + "</p>" : "")
         + (saveShown ? '<div class="si-door-out" style="margin-top:18px;padding-top:18px;border-top:1px solid var(--line)">'
         + '<button type="button" class="btn" data-act="door-save" data-door-save>' + esc(T("Save the drafts as files…")) + "</button>"
-        + '<p class="si-cap">' + esc(T("Each catalog's draft can still be saved to a chosen folder as a catalog file, with its replies as a CSV file. Published revisions are already files in each catalog's archive on this computer.")) + "</p>"
+        + '<p class="si-cap">' + esc(T("Each catalog's draft can still be saved to a chosen folder as a catalog file, with its cards as a CSV file. Published revisions are already files in each catalog's archive on this computer.")) + "</p>"
         + (S.sent ? '<p class="si-cap">' + esc(S.sent) + "</p>" : "")
         + (S.err ? '<p class="si-cap">' + esc(errText()) + "</p>" : "")
         + "</div>" : S.err ? '<p class="si-cap">' + esc(errText()) + "</p>" : "");
@@ -1483,15 +1483,15 @@ let doorButtonsWere = false;
     const row = (key, cls, mid, right, extra) => '<div class="sx-row si-seat' + (cls ? " " + cls : "") + '" data-lead-seat="' + esc(key) + '">'
       + I("user") + '<div class="t">' + mid + '</div><div class="c">' + right + "</div>" + (extra ? '<div class="sx-sub">' + extra + "</div>" : "") + "</div>";
     const refused = (key) => (err && err.key === key ? '<span class="n" data-seat-refused>' + esc(saidText(err.said)) + "</span>" : "");
-    const gone = (key) => row(key, "gone", "<span>" + esc(S.licFreedName ? T("Seat freed just now. {NAME} can take a seat again by signing in, while one is free.", { NAME: S.licFreedName })
-      : T("Seat freed just now. That account can take a seat again by signing in, while one is free.")) + "</span>", "");
+    const gone = (key) => row(key, "gone", "<span>" + esc(S.licFreedName ? T("Seat released just now. {NAME} can take a seat again by signing in, while one is free.", { NAME: S.licFreedName })
+      : T("Seat released just now. That account can take a seat again by signing in, while one is free.")) + "</span>", "");
     const team = (x) => (Number.isInteger(x.team) ? tag(T("desks on their team: {N}", { N: String(x.team) }), " data-lead-team") : "");
     const rows = seats.map((x) => {
       const key = x.person, who = whoHtml(x.name, x.address);
       if (freed && freed === key) return gone(key);
       if (x.you) return row(key, "", who + tag(T("this Studio · owner")), x.proved ? tag(T("signed in {DATE}", { DATE: day(x.proved) })) : "");
-      if (!x.proved) return row(key, "empty", who + tag(T("freed")), "");
-      return row(key, "", who, team(x) + '<button class="btn sm" data-act="lic-seat-free" data-v="' + esc(key) + '">' + esc(T("Free seat")) + "</button>", refused(key));
+      if (!x.proved) return row(key, "empty", who + tag(T("released")), "");
+      return row(key, "", who, team(x) + '<button class="btn sm" data-act="lic-seat-free" data-v="' + esc(key) + '">' + esc(T("Release seat")) + "</button>", refused(key));
     });
     if (freed && !seats.some((x) => x.person === freed)) rows.push(gone(freed));
     const c = S.licSeatsCounts, held = c ? Number(c.held) : NaN, of = c ? Number(c.of) : NaN; /* plant:os-count */
@@ -1501,7 +1501,7 @@ let doorButtonsWere = false;
     return {
       headHtml: '<div class="si-sh" data-lead-seats><h3>' + esc(T("Seats")) + "</h3>" + (count ? "<span>" + esc(count) + "</span>" : "") + "</div>",
       rows,
-      foot: '<p class="si-under" data-seat-free-said>' + esc(T("Freeing a seat is immediate and asks nothing more. That Studio is signed out at its next check; its catalogs and teams stay where they are, and the seat is free for another account.")) + "</p>"
+      foot: '<p class="si-under" data-seat-free-said>' + esc(T("Releasing a seat is immediate and asks nothing more. That Studio is signed out at its next check; its catalogs and teams stay where they are, and the seat is available to another account.")) + "</p>"
         + (S.licSeatsOver ? '<p class="si-under" data-seat-over>' + esc(T("More seats are in use than the licence holds. At their next check, the people beyond it lose their seats; those the owner chose on the Team page keep theirs.")) + "</p>" : ""),
     };
   }

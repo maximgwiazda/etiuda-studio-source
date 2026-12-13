@@ -146,7 +146,7 @@ function missingMembers(seen, required, ordered) {
 /* The step titles are matched whole. A body is named by the opening words of its sentence and read in full from
    ui/lang.js, so a change to a body's wording cannot leave this list behind; an opening that no pair or NO_TWIN
    line starts with, or that two do, is named missing. */
-const TOUR_TITLES = ["A catalog is a folder","Desks","Bring in the replies you already have","Every reply, in every language","Writing a reply","What the checks are for","Publishing writes a file","Changes coming back","Proving what you shipped","Everything else"];
+const TOUR_TITLES = ["A catalog is a folder","Desks","Bring in the replies you already have","Every card, in every language","Writing a card","What the checks are for","Publishing writes a file","Changes coming back","Proving what you shipped","Everything else"];
 const TOUR_BODY_OPENINGS = ["Etiuda Studio runs on this computer. A catalog is one folder","Every computer on the team is a team member.","Point this at a spreadsheet or an export","One row a card. A language gets a column","Click a row and it opens here.","Studio checks the catalog when you open it","Publish makes the draft the next revision","An agent who improves a card at their own desk","Every revision you publish is kept in","This button opens the Menu"];
 function tourStringsRequired(pairs, list) {
   const known = Array.from(pairs).concat(list);

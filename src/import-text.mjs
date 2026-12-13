@@ -784,9 +784,9 @@ const REFUSAL_WHY_FRAME = {
   "an empty span": "one of its parts is empty",
   "reworded, which was not asked for": "the AI service reworded the text, which was not asked for",
   "no text": "it has no text",
-  "no bodies": "it has no text ##reply",
-  "no language code on a body": "a text has no language code",
-  "two bodies in one language": "it has two texts in the same language",
+  "no bodies": "it has no reply text",
+  "no language code on a body": "a reply text has no language code",
+  "two bodies in one language": "it has two reply texts in the same language",
   "anchor shorter than 40": "fewer than 40 characters were quoted to mark where the reply starts or ends", /* plant:why-anchor-short */
   "anchor without a length": "the reply's length was not given",
 };
@@ -794,7 +794,7 @@ const whyOf = (why) => (REFUSAL_WHY_FRAME[why] ? { frame: REFUSAL_WHY_FRAME[why]
 
 /* Every proposal refused, so nothing came in: the first refusal's reason is said, as its note in a report would say it. The
    thrown Error also carries every refusal as `refusedRows`. */
-const NONE_KEPT = "None of the proposed replies reached Proposals. Refused: {N}. The first was refused because {WHY}{LANGPART}.";
+const NONE_KEPT = "None of the proposed cards reached Proposals. Refused: {N}. The first was refused because {WHY}{LANGPART}.";
 function noneKept(refused) {
   const r = refused[0];
   const e = refuse(NONE_KEPT, { N: refused.length, WHY: whyOf(r.why), LANGPART: r.lang ? " (" + r.lang + ")" : "" });
@@ -833,7 +833,9 @@ async function importText(o) {
   };
   if (dec.encoding !== "utf-8") {
     const named = (dec.offsets && dec.offsets.length) ? dec.offsets.join(", ") : String(dec.replaced);
-    note("warning", noteOf("the file is not valid UTF-8 and was read as {ENC}; byte offsets a UTF-8 reader would have replaced: {LIST}. Check the letters of any reply that looked wrong before this catalog goes out", { ENC: dec.encoding, LIST: named }));
+    note("warning", noteOf("the file is not valid UTF-8 and was read as {ENC}; byte offsets a"
+      + " UTF-8 reader would have replaced: {LIST}. Check the letters of any card that looked"
+      + " wrong before this catalog goes out", { ENC: dec.encoding, LIST: named }));
   }
 
   const ask = opts.ask;
@@ -1019,7 +1021,9 @@ async function importText(o) {
              unanswered: asks.filter(x => !x.ok).length, asks,
              proposed: runs.length, applied: done.applied.length, absorbed: done.absorbed,
              refused: done.refused.length, refusedRows: done.refused };
-    if (join.refused) note("warning", noteOf("joins proposed by the joining pass and refused, because their pieces are not one unbroken stretch of the file: {N}. Those replies are in the queue as the first pass proposed them", { N: join.refused }));
+    if (join.refused) note("warning", noteOf("joins proposed by the joining pass and refused,"
+      + " because their pieces are not one unbroken stretch of the file: {N}. Those cards are"
+      + " in the queue as the first pass proposed them", { N: join.refused }));
   }
 
   /* ---- placeholders, which are a change like any other ----------------------------------- */
@@ -1164,7 +1168,8 @@ async function importText(o) {
       const first = k.bodies[0];
       title[first ? first.lang : primary] =
         String((first ? first.body : "")).split(/\n/)[0].slice(0, 60).trim() || "Untitled";
-      note("warning", noteOf("a proposed reply had no title and was given its own first line; proposal {I}", { I: k.i }));
+      note("warning", noteOf("a card came back with no title and was given its own first line;"
+        + " proposal {I}", { I: k.i }));
     }
     const wanted = F.cardId(k.shelfKey + "-" + (title[primary] || Object.values(title)[0] || ""));
     const c = claim(wanted, "card from proposal " + k.i);

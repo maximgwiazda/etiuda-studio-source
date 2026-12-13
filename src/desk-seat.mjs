@@ -17,7 +17,7 @@
  * THE SEAT, desks/<id>/seat.json beside the desk's own files (on the relay, in the mirror, as stats.estat comes), written whole by
  * the desk at each new certificate, neither sealed nor signed by the desk, since it holds pseudonyms only and the certificate
  * binds the desk's key and is signed by the service:
- *   { format: 2, desk: "k-...", certificate: { kind: "etiuda-seat-certificate", format: 1, licence, desk, person, code, issued,
+ *   { format: 2, desk: "k-...", certificate: { kind: "etiuda-seat-certificate", format: 1, licence, desk, person, mark, issued,
  *     until, via, sig: {alg: "Ed25519", keyId, value} } }
  * Format 1, a token sealed to the lead, is retired and read as nothing. The lead's Studio takes a certificate (checkSeat) only
  * where its delegation traces to the root this copy trusts and may sign "licence" on the day it was issued, the delegated key
@@ -42,7 +42,8 @@ const CERT_KIND = "etiuda-seat-certificate", CERT_FORMAT = 1;
 /* requests.mjs DOMAINS.seatCert, the line seatCertBytes begins with, restated so that this file, which src/team.mjs and
    src/invite.mjs load, needs nothing outside src/; tests/desk-seats.mjs holds certBytes equal to seatCertBytes. */
 const CERT_LINE = "etiuda-seat-certificate";
-const CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "code", "issued", "until", "via", "sig"];
+const CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "mark", "issued", "until", "via", "sig"];
+/* The person is named by `mark` (64 hex, the service's keyed hash of their code), never the code; a certificate carrying `code` is refused. */
 /* THE MARKS signed as a bare word after the key id, in this order, each present only as true. Closed: a field added after these is
    signed in the tail (certBytes). Builds from this change on verify a further field; older builds refuse it, so none may be issued
    until they are gone. */
@@ -59,7 +60,7 @@ const PROOF_MS = 30 * DAY;
    licence service counts it and certifies no fourth desk (service/licence/core.mjs DESKS_PER_PERSON). */
 const DESKS_PER_PERSON = 3;
 const CONSUMERS_TENANT = "9188040d-6c67-4c5b-b112-36a304b66dad";
-const HEX64 = /^[0-9a-f]{64}$/, HEX32 = /^[0-9a-f]{32}$/, DESK_RE = /^k-[0-9a-f]{16}$/, CODE_RE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
+const HEX64 = /^[0-9a-f]{64}$/, HEX32 = /^[0-9a-f]{32}$/, DESK_RE = /^k-[0-9a-f]{16}$/;
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DOMAIN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const SPKI_ED25519 = Buffer.from("302a300506032b6570032100", "hex");
@@ -147,14 +148,14 @@ function hintFor(provider, org) {
 /* ---- the certificate ------------------------------------------------------------------------------------------------ */
 
 /** The bytes a seat certificate's signature covers: CERT_LINE, then the format, the licence's reference, the desk key, the
- *  person's pseudonym, the code, issued, until and the signing key's id, one a line, then "pooled", "desk-only", "member" and "lead"
+ *  person's pseudonym, the mark, issued, until and the signing key's id, one a line, then "pooled", "desk-only", "member" and "lead"
  *  where each field is true (requests.mjs seatCertBytes); then THE TAIL, each further field (moreOf) as its name, "=" and its value's
  *  canonical JSON, one a line in name order, so no field escapes the signature. A certificate with none has the bytes it always had.
  *  A Studio's member certificate (member: true) and a lead seat's (lead: true) are no desk's seat, so checkSeat refuses them;
  *  checkOwnSeat takes the lead seat's. */
 function certBytes(c) {
   const x = plain(c) ? c : {};
-  const fields = [x.format, x.licence, x.desk, x.person, x.code, x.issued, x.until, plain(x.sig) ? x.sig.keyId : undefined]
+  const fields = [x.format, x.licence, x.desk, x.person, x.mark, x.issued, x.until, plain(x.sig) ? x.sig.keyId : undefined]
     .concat(x.pooled === true ? ["pooled"] : []) /* plant:a1-pooled-bytes */
     .concat(x.deskOnly === true ? ["desk-only"] : []) /* plant:a1-desk-only-bytes */
     .concat(x.member === true ? ["member"] : []) /* plant:a1-member-bytes */
@@ -170,8 +171,8 @@ const utcDay = (ms) => { const t = new Date(ms); return Number.isNaN(t.getTime()
  * A seat.json as this lead takes it: `o` {desk (the roster's id), deskKey (the roster's key for it), ref (the licence reference
  * this Studio's quiet check was answered), now (ms), and verifyLicence's o.revoked or o.file where kept; own, set by checkOwnSeat alone,
  * takes a lead seat's mark}. {ok: true, person,
- * issued, until} where its certificate stands (the certificate's code is checked for its shape, as its signed bytes carry it, and
- * handed on nowhere: board 1017); else {ok: false, why}: "shape" (no format 2, a certificate of another form, or one past CERT_MAX),
+ * issued, until} where its certificate stands (its mark is checked for its shape, as its signed bytes carry it, and handed on
+ * nowhere: board 1017; a certificate carrying `code` is refused); else {ok: false, why}: "shape" (no format 2, a certificate of another form, or one past CERT_MAX),
  * "desk" (another desk's file, or a certificate for another key), "delegation", "sig", "must" (a genuine certificate whose `must`
  * names a field this build does not understand), "licence" (another licence's), or "expired". A further field is ignored.
  */
@@ -189,7 +190,7 @@ function checkSeat(doc, o) {
   const must = has("must") ? c.must : [];
   const mustOk = Array.isArray(must) && must.length <= MUST_MAX && must.every((k) => typeof k === "string") && new Set(must).size === must.length;
   if (!CERT_FIELDS.every(has) || !marksOk || !moreOk || !mustOk || c.kind !== CERT_KIND || c.format !== CERT_FORMAT || !HEX32.test(String(c.licence)) || !HEX64.test(String(c.desk))
-    || !HEX64.test(String(c.person)) || !CODE_RE.test(String(c.code)) || !Number.isSafeInteger(c.issued) || !Number.isSafeInteger(c.until)
+    || !HEX64.test(String(c.person)) || !HEX64.test(String(c.mark)) || has("code") || !Number.isSafeInteger(c.issued) || !Number.isSafeInteger(c.until)
     || c.issued <= 0 || c.until <= c.issued || c.until - c.issued > PROOF_MS
     || !plain(c.sig) || !exactly(c.sig, ["alg", "keyId", "value"]) || c.sig.alg !== "Ed25519" || !/^[0-9a-f]{128}$/.test(String(c.sig.value)))
     return { ok: false, why: "shape" };

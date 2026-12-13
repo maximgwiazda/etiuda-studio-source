@@ -105,7 +105,7 @@ async function main(argv) {
     const mz = P.pathsModel(id.z);
     check(Object.values(mz.nodes).filter(x => x.col === 1).length === PM.col && mz.stubs.length === 1
           && mz.stubs[0].n === 9 - PM.col && mz.nodes[id.z].hidden === 9 - PM.col
-          && /3 more replies/.test(fold(P.pathsCanvasHtml(mz))),
+          && /3 more cards/.test(fold(P.pathsCanvasHtml(mz))),
       "pm1d a column holds " + PM.col + " cards and says how many more there are, and the card they come from carries the"
       + " same number as its +: " + JSON.stringify(mz.stubs));
     const same = Object.values(m.nodes);
@@ -188,7 +188,7 @@ async function main(argv) {
     P.paintMain();
     const found = [...home.node("#main").innerHTML.matchAll(/<tr data-act="paths-show" data-id="([^"]+)"/g)].map(x => x[1]);
     P.S.q = "";
-    check(ks(listed) === "i,z,p" && /8 replies/.test(fold(index)) && found.length === 9,
+    check(ks(listed) === "i,z,p" && /8 cards/.test(fold(index)) && found.length === 9,
       "pm2c with no card chosen the section is the index of where paths start, each with how many cards it leads to;"
       + " words in the search box find any card by its title: " + ks(listed) + "; " + found.length + " for card y");
 
@@ -240,11 +240,11 @@ async function main(argv) {
       + " never took at 2: " + JSON.stringify([w("a", "h"), w("a", "b"), w("a", "c"), w("b", "e"), w("a", "d")]));
     P.pm().root = id.a; P.pm().sel = { from: id.a, to: id.h }; P.pm().panel = true;
     let panel = fold(P.pathsPanelHtml(m));
-    const teamPanel = /The team: 40 times, 67% of the copies after this reply\./.test(panel)
+    const teamPanel = /The team: 40 times, 67% of the copies after this card\./.test(panel)
       && /data-act="paths-adopt"/.test(panel) && /data-act="paths-dismiss"/.test(panel) && !/paths-unlink/.test(panel);
     P.pm().sel = { from: id.a, to: id.b };
     panel = fold(P.pathsPanelHtml(m));
-    check(teamPanel && /The team: 10 times, 17% of the copies after this reply\./.test(panel) && /data-act="paths-unlink"/.test(panel)
+    check(teamPanel && /The team: 10 times, 17% of the copies after this card\./.test(panel) && /data-act="paths-unlink"/.test(panel)
           && !/paths-adopt/.test(panel),
       "pm3c a chosen team arrow offers Link them and Dismiss with the team's share, a chosen link offers Take the link off");
     P.paintPaths();
@@ -259,7 +259,7 @@ async function main(argv) {
     const noTeam = fold(home.node("#main").innerHTML);
     P.S.stats = statsWas;
     check(bare.arrows.every(a => !a.team && a.w === 2) && !/Thickness/.test(noTeam) && !/not yet a link/.test(noTeam)
-          && /The first reply opens its panel\./.test(noTeam),
+          && /The first card opens its panel\./.test(noTeam),
       "pm3e CONTROL: with no statistics read the map is the catalog's links alone, all one weight, and says nothing about"
       + " thickness");
 
@@ -271,7 +271,7 @@ async function main(argv) {
     P.S.q = "";
     P.paintPaths();
     check(/<tr data-act="paths-show" data-id="/.test(searched) && searched.indexOf(id.z) > 0 && P.pm().root === id.a
-          && /Paths from the reply: Karta A po polsku|Paths from the reply: Card A/.test(home.node("#main").innerHTML),
+          && /Paths from the card: Karta A po polsku|Paths from the card: Card A/.test(home.node("#main").innerHTML),
       "pm2d words typed on a map search for another card's map, and the map comes back as it was when the box is emptied");
     const el = (attrs) => ({ getAttribute: (k) => (k in attrs ? attrs[k] : null) });
     P.S.section = "cards";
@@ -281,7 +281,7 @@ async function main(argv) {
       "pm4a the editor's door to the Paths map is open and names its card");
     await P.ACTS["paths-show"](el({ "data-id": id.c }));
     check(P.S.section === "paths" && P.pm().root === id.c && P.S.sel === id.c && P.pm().sel.id === id.c
-          && /Paths from the reply: Card C/.test(home.node("#main").innerHTML),
+          && /Paths from the card: Card C/.test(home.node("#main").innerHTML),
       "pm4b pressed, it opens the map at that card with the card chosen");
     P.ACTS["paths-link"](el({ "data-id": id.d }));
     const linking = P.pm().link;
@@ -312,7 +312,7 @@ async function main(argv) {
       "pm4g Dismiss is kept in project.json and the draft's bytes are untouched; the statistics answer carries it, and"
       + " the next most travelled arrow takes its place: " + JSON.stringify(kept && kept.map(x => ks([x.from, x.to]))));
     const noCard = await refusalOf(S.dismissPair(dir, id.a, "c-nowhere"));
-    check(noCard && /no reply "c-nowhere" in this catalog/.test(noCard.message)
+    check(noCard && /no card "c-nowhere" in this catalog/.test(noCard.message)
           && JSON.stringify(JSON.parse(fs.readFileSync(projAt, "utf8")).notPaths) === JSON.stringify(kept),
       "pm4h CONTROL: a dismissal naming a card not here is refused with the catalog's own sentence, and nothing is kept");
     m = P.pathsModel(id.a);
@@ -397,7 +397,7 @@ async function main(argv) {
     /* the panel opens on a card with nothing after it (paths-next-hop, pm8a): C has nothing after it, which pm4m proves,
        so the expectation is fixed here rather than read back from the card; pm6b holds the shut panel on F, which has */
     check(opened.every(Boolean) && w1[0] === id.c && ks(w1[1]) === "a" && w1[2] === id.c && w1[3] === true && crumb
-          && /Paths from the reply: Card C/.test(mainNow()),
+          && /Paths from the card: Card C/.test(mainNow()),
       "pm6a a map opens with no trail and its panel shut; a press on a next card walks on to it, the card left becomes a"
       + " crumb that steps back, and the panel stays shut unless the card has nothing after it (pm8a): " + JSON.stringify([opened, ks([w1[0]]), ks(w1[1])]));
     P.ACTS["paths-pick"](el({ "data-id": id.f }));
@@ -421,7 +421,7 @@ async function main(argv) {
       + " was: " + JSON.stringify([w2, fShut, typed, typedStill, under, underStill, stepped, afterBs]));
     P.ACTS["paths-pick"](el({ "data-id": id.f }));
     P.ACTS["paths-back"](el({ "data-i": "0" }));
-    check(P.pm().root === id.a && P.pm().trail.length === 0 && P.S.sel === id.a && /Paths from the reply: Card A/.test(mainNow()),
+    check(P.pm().root === id.a && P.pm().trail.length === 0 && P.S.sel === id.a && /Paths from the card: Card A/.test(mainNow()),
       "pm6c a crumb pressed goes back to its card, and the crumbs after it come off the trail");
     P.ACTS["paths-pick"](el({ "data-id": id.a }));
     const rootOpen = panelShown() && /data-act="paths-edit" data-id="/.test(mainNow());
@@ -459,7 +459,7 @@ async function main(argv) {
     const tile6 = fold(P.pathsCanvasHtml(lone6));
     check(lone6.end && lone6.end.x === PM.pad + PM.w + PM.gx && lone6.end.y === lone6.nodes[id.s].y
           && lone6.width === lone6.end.x + PM.w + PM.pad
-          && /<button class="pm-end" data-act="paths-add-next" data-id="[^"]+"[^>]*>[^]*?Add the next reply<\/button>/.test(tile6)
+          && /<button class="pm-end" data-act="paths-add-next" data-id="[^"]+"[^>]*>[^]*?Add the next card<\/button>/.test(tile6)
           && !withNext.end && !/class="pm-end"/.test(fold(P.pathsCanvasHtml(withNext))),
       "pm6g a card with nothing after it has the tile beside it, the press that adds its next card (paths-next-hop), in the column its"
       + " next cards would take; CONTROL: a card with next cards has none");
@@ -482,7 +482,7 @@ async function main(argv) {
       P.paint();
       const noPaths = fold(home.node("#main").innerHTML);
       check(P.pathsStarts().length === 0 && /<h1>Paths<\/h1><button class="btn sm" data-act="paths-new">[^]*?New path<\/button>/.test(noPaths)
-            && /Paths appear here once a reply leads to another\./.test(noPaths),
+            && /Paths appear here once a card leads to another\./.test(noPaths),
         "pm7a a project with no path shows New path beside the screen's title, above the line saying where paths appear");
       await P.ACTS["paths-new"]();
       /* THE SECOND CARD OFFERED IS PRESSED each time (the test architect's read), so the map that opens is
@@ -529,7 +529,7 @@ async function main(argv) {
       await P.ACTS["paths-show"](el({ "data-id": n3.u }));
       P.ACTS["paths-pick"](el({ "data-id": n3.v }));
       check(P.pm().root === n3.v && P.pm().panel === true && !!P.S.nextPick && P.S.nextPick.id === n3.v
-            && /id="nextFind"/.test(fold(home.node("#main").innerHTML)) && /Shift\+Enter adds the reply and carries the path on from it\./.test(fold(home.node("#main").innerHTML)),
+            && /id="nextFind"/.test(fold(home.node("#main").innerHTML)) && /Shift\+Enter adds the card and carries the path on from it\./.test(fold(home.node("#main").innerHTML)),
         "pm8a walking on to a card with nothing after it opens its panel with the Next field's finder ready, which says Shift+Enter adds the card and carries the path on");
       P.S.nextPick = null; P.pm().panel = false; P.paintPaths();
       const tileV = fold(P.pathsCanvasHtml(P.pathsModel(n3.v)));
@@ -573,16 +573,16 @@ async function main(argv) {
     check(typeof S.dismissPair === "function" && handler && offered && app.indexOf("API.dismissPair(") >= 0
           && main.split('answer("studio:pair-not-path"').length === 2,
       "pm5a the dismissal is exported, answered on one channel through the worker, offered by the preload and called by the page");
-    const WORDS = ["Paths", "Paths from the reply: {TITLE}", "the team's copies, not yet a link", "terminus",
-      "Drag from a reply's dot onto another reply to link them.", "onto a reply to link", "Arrow", "The team also copied",
-      "link in the catalog", "Link them", "The team: {TIMES}, {P}% of the copies after this reply.",
-      "Walked so far", "Press a reply, or Enter, to walk on; Backspace steps back.", "The first reply opens its panel.",
+    const WORDS = ["Paths", "Paths from the card: {TITLE}", "the team's copies, not yet a link", "terminus",
+      "Drag from a card's dot onto another card to link them.", "onto a card to link", "Arrow", "The team also copied",
+      "link in the catalog", "Link them", "The team: {TIMES}, {P}% of the copies after this card.",
+      "Walked so far", "Press a card, or Enter, to walk on; Backspace steps back.", "The first card opens its panel.",
       "Linked in the draft; the desks have it from the next revision.", "Terminus: nothing comes next on the path.",
       "Thickness shows how often the team went this way.",
-      "Thickness shows how often the team went this way, {FROM} to {TO}.", "Click the reply it should lead to. Esc cancels.",
-      "Link this reply to another", "Show the paths from this reply", "Take the link off", "Open in the editor", "Starts at",
-      "Leads to", "Paths appear here once a reply leads to another.", "{N} more reply", "{N} more replies", "New path",
-      "Find the reply the path starts from", "Add the next reply", "Confirm these termini", "Shift+Enter adds the reply and carries the path on from it."];
+      "Thickness shows how often the team went this way, {FROM} to {TO}.", "Click the card it should lead to. Esc cancels.",
+      "Link this card to another", "Show the paths from this card", "Take the link off", "Open in the editor", "Starts at",
+      "Leads to", "Paths appear here once a card leads to another.", "{N} more card", "{N} more cards", "New path",
+      "Find the card the path starts from", "Add the next card", "Confirm these termini", "Shift+Enter adds the card and carries the path on from it."];
     const missing = WORDS.filter(x => lang.indexOf(JSON.stringify(x) + ":") < 0 || app.indexOf(JSON.stringify(x)) < 0);
     check(missing.length === 0 && /\n {4}paths: \[\],/.test(lang) && /function paintPaths\(\) \{\n {4}onScreen\("paths"\);/.test(app)
           && lang.indexOf('"The Paths map is still being built."') < 0,
@@ -596,7 +596,7 @@ async function main(argv) {
     pl.page.pm().root = id.a; pl.page.pm().sel = { id: id.a }; pl.page.pm().panel = true; pl.page.pm().trail = [id.f];
     pl.page.paintPaths();
     const plMain = fold(pl.node("#main").innerHTML);
-    check(/Ścieżki od odpowiedzi: Card A/.test(plMain) && /Następne odpowiedzi/.test(plMain) && /Zespół kopiował też/.test(plMain)
+    check(/Ścieżki od karty: Card A/.test(plMain) && /Następne karty/.test(plMain) && /Zespół kopiował też/.test(plMain)
           && /Przebyta droga/.test(plMain) && /<kbd>Backspace<\/kbd> cofa o krok/.test(plMain)
           && !/Paths from|Next cards|The team also|Drag from|Walked so far|walk on/.test(plMain),
       "pm5c the map and its panel turn Polish whole with the screen");

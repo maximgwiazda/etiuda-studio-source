@@ -18,7 +18,7 @@
  *
  * A COUNT IS NOT A NUMBER IN THE SENTENCE, IT IS A COUNTED NOUN. `card(s)` is a sentence that
  * has given up in front of the reader, and Polish cannot write one at all: 1 karta, 2 karty,
- * 5 kart. So a count goes in as `counted(n, "{N} reply", "{N} replies")` - the two English forms
+ * 5 kart. So a count goes in as `counted(n, "{N} card", "{N} cards")` - the two English forms
  * are the table's keys, the Polish few form is in the table's own PL_FEW - and each side picks
  * the form its language needs. THE PHRASE THAT COMES BACK IS NOMINATIVE AND CAN STAND NOWHERE
  * ELSE (the copywriter's rule, `copywriter-studio-pass-2.md` section 4.2): "2 karty" cannot
@@ -61,7 +61,7 @@ const isLang = (v) => v !== null && typeof v === "object" && typeof v.lang === "
  *  page says the frame again through its own C() and T(), which bind a number to its word with a
  *  no-break space in every language; a command line is not laid out in lines, so here it is not. */
 export function say(frame, vars) {
-  return String(frame).replace(/ ##[a-z]+$/, "").replace(/\{(\w+)\}/g, (m, k) => {
+  return String(frame).replace(/\{(\w+)\}/g, (m, k) => {
     if (!vars || !Object.prototype.hasOwnProperty.call(vars, k)) return m;
     const v = vars[k];
     /* A value that is itself a frame, a lint line inside an import's note, is said in place. */

@@ -64,7 +64,7 @@ async function deskReader() {
 async function main() {
   const readBack = await deskReader();
   const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-replies-"));
-  const made = await S.newProject(path.join(LAB, "projects"), "Text", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
+  const made = await S.newProject(path.join(LAB, "projects"), "Replies", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
   const dir = made.dir;
   const shelf = (await S.addTag(dir, "shelf", { en: "General", pl: "Ogolne" })).tag.id;
   const id = (await S.addCard(dir, shelf, "Widuma tosork", "Sarnesk kelbun.")).card.id;
@@ -164,7 +164,7 @@ async function main() {
   await S.saveCard(dir, id, { replies: { shape: "alts", blocks: [
     { label: {}, text: { en: "Run one.\n \n \nStill one.", pl: "Jeden.\n\u00a0\nNadal jeden." } }, { label: {}, text: { en: "Two.", pl: "Dwa." } }] } });
   const back7 = readBack(dir, id, ["en", "pl"]);
-  check(/class="n rp-warn">A blank line would split this text in two/.test(typed) && !/rp-warn/.test(ed()) && runs.join() === "true,true"
+  check(/class="n rp-warn">A blank line would split this reply in two/.test(typed) && !/rp-warn/.test(ed()) && runs.join() === "true,true"
         && back7 === JSON.stringify({ en: [["Run one.\nStill one.", ""], ["Two.", ""]], pl: [["Jeden.\nNadal jeden.", ""], ["Dwa.", ""]] }),
     "rb7 a blank line typed in a reply is said under it, and so are space-only and non-breaking-space lines; each is saved"
     + " as one break and the desk reads one reply: " + JSON.stringify(runs) + " " + back7);

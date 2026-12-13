@@ -21,7 +21,7 @@ import { pasteCsv, PASTE_NAME, pasteAccount, isPasteFile, pasteFileIn } from "./
 import { attempt, looksLikeZip } from "./source.mjs";
 import { FIELDS, mapHeaders } from "./mapping.mjs";
 import { translate, unknownTokens, tokensMet, untold } from "./placeholders.mjs";
-import { lintSaid, displayLintSaid } from "./lint-said.mjs";
+import { lintSaid } from "./lint-said.mjs";
 import { likelyCommitment } from "./commitment.mjs";
 import { cardNumbers, syncChangedWatches, changedNumberRows, dismissWatches } from "./numbers.mjs";
 import { newCardId, findRows, replaceRows, unknownIds, retireMany, moveMany, deleteMany } from "./bulk.mjs";
@@ -122,11 +122,15 @@ const LANG_NONE_REFUSAL = "a catalog speaks at least one language, and none was 
 const LANG_LAST_REFUSAL = "{CODE} is the only language this catalog declares, and a catalog"
   + " speaks at least one";
 /* words: placeholder. "Cards pinned to it: {PINS}." is new in both sentences; the rest is unchanged. */
-const LANG_GOING_REFUSAL = "removing {CODE} discards its text and nothing else holds a copy: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. Ask again to remove it.";
+const LANG_GOING_REFUSAL = "removing {CODE} discards its text and nothing else holds a copy:"
+  + " {CARDS}, {INTENTS}, {CATS}. Cards pinned to it: {PINS}. Ask again to remove it.";
 /* Said only when an archived edition still holds text in this language,
    so the sentence above would be false. */
-const LANG_GOING_HELD_REFUSAL = "removing {CODE} discards its text from the draft: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. A published revision keeps a copy, and the removal can be undone from Changes. Ask again to remove it.";
-const LANG_PRIMARY_REFUSAL = "every reply must carry the primary language, and some have no {CODE} text: {CARDS}. Ask again to make it the primary.";
+const LANG_GOING_HELD_REFUSAL = "removing {CODE} discards its text from the draft: {CARDS},"
+  + " {INTENTS}, {CATS}. Cards pinned to it: {PINS}. A published revision keeps a copy, and the"
+  + " removal can be undone from Changes. Ask again to remove it.";
+const LANG_PRIMARY_REFUSAL = "every card must carry the primary language, and some have no {CODE}"
+  + " text: {CARDS}. Ask again to make it the primary.";
 
 
 /* A PROJECT FILE THAT WILL NOT PARSE IS SAID TO BE DAMAGED, BY NAME, AND LEFT AS IT IS (sense pass
@@ -876,14 +880,14 @@ function findings(draft, classed, awaits, dismissed, endsMeant, left, changedNum
     const named = go && go.section === "cards"
       ? (draft.cards || []).find(c => c.id === go.id) : null;
     const cov = COVERS_AT.exec(String(line));
-    const said = displayLintSaid(cov ? coversSaid(lintSaid(String(line)), draft, cov)
-      : lintSaid(m ? m[3] : String(line)));
+    const said = cov ? coversSaid(lintSaid(String(line)), draft, cov)
+      : lintSaid(m ? m[3] : String(line));
     return {
       severity,
-      what: said ? say(said.frame, said.vars) : m ? m[3] : String(line),
+      what: cov && said ? say(said.frame, said.vars) : m ? m[3] : String(line),
       /* The two sentences as frames where src/lint-said.mjs has one, for a Polish screen. */
       said,
-      whySaid: m ? displayLintSaid(lintSaid(String(line))) : said,
+      whySaid: m ? lintSaid(String(line)) : said,
       where: named ? cardTitle(draft, named) : (m ? (m[2] || "") : ""),
       /* Kept beside `go` because it is what the row has always carried and what says, in one
          field, whether this finding is about a card at all. */
@@ -896,7 +900,7 @@ function findings(draft, classed, awaits, dismissed, endsMeant, left, changedNum
     severity: "awaiting",
     lang: a.lang, cards: a.cards, ids: a.ids || null,
     what: "awaiting its " + String(a.lang).toUpperCase() + " text"
-      + (a.cards == null ? "" : ", replies: " + a.cards),
+      + (a.cards == null ? "" : " on " + a.cards + " card(s)"),
     where: "", card: null, go: null,
     why: a.said || "",
   }));
@@ -1060,11 +1064,11 @@ async function lintProject(dir) {
    given one in the editor carry the same bytes. */
 const REPLY_SHAPES = ["plain", "steps", "alts"];
 function repliesBody(shape, given) {
-  if (REPLY_SHAPES.indexOf(shape) < 0) throw refuse("a reply holds one text, alternatives or steps");
+  if (REPLY_SHAPES.indexOf(shape) < 0) throw refuse("a card holds one reply, alternatives or steps");
   const blocks = (Array.isArray(given) ? given : []).map(b => ({
     label: b && b.label && typeof b.label === "object" ? b.label : {},
     text: b && b.text && typeof b.text === "object" ? b.text : {} }));
-  if (!blocks.length) throw refuse("a reply needs at least one text that is not empty");
+  if (!blocks.length) throw refuse("a card needs at least one reply with text in it");
   const flat = (v) => String(v == null ? "" : v).replace(/\r\n?/g, "\n").trim();
   const one = (v) => flat(v).replace(/\n\s*\n/g, "\n").trim();
   const langs = [];
@@ -1111,7 +1115,7 @@ async function saveCardOnce(dir, id, patch) {
   const seen = {};
   const draft = readOrRefuse(draftAt, seen);
   const card = (draft.cards || []).find(c => c.id === id);
-  if (!card) throw refuse("no reply {ID} in {FILE}",
+  if (!card) throw refuse("no card {ID} in {FILE}",
     { ID: JSON.stringify(id), FILE: draftAt });
   const cardWas = JSON.parse(JSON.stringify(card)), hashWas = draft.hash;
 
@@ -1155,7 +1159,7 @@ async function saveCardOnce(dir, id, patch) {
   if (Array.isArray(patch.requests)) {
     const want = patch.requests.map(String).filter((v, i, a) => a.indexOf(v) === i);
     for (const tid of want) if (!known("request", tid))
-      throw refuse("no scenario {ID} in this catalog", { ID: JSON.stringify(tid) });
+      throw refuse("no intent {ID} in this catalog", { ID: JSON.stringify(tid) });
     if (want.length) card.requests = want; else delete card.requests;
   }
   /* THE CARDS THAT FOLLOW, AS IDS IN ORDER (board 814, S3b). An entry already on the card is kept whole, so a key a
@@ -1547,7 +1551,7 @@ async function importPlan(root, file, override, into) {
 }
 
 /* A paste is the customer's own text, so its file goes once it has landed; a refused landing leaves it for the next try. */
-/* `asNew`, "Add every row as a new reply": a row carrying the id of a card the catalog already holds lands as a new card under a
+/* `asNew`, "Add every row as a new card": a row carrying the id of a card the catalog already holds lands as a new card under a
    fresh id. Without it such a row is a change to that card, the default of an import into a catalog. */
 async function importLand(root, file, override, into, fingerprint, asNew) {
   const landed = await landImport(root, file, override, into, fingerprint, asNew === true);
@@ -1899,7 +1903,8 @@ async function readInbox(home, teamKeys, removed, o) {
     look = { head, log: readLog(home), canon: canonKept(await Engine.format()) };
     cardsById = new Map((head.draft.cards || []).filter(c => c && c.id).map(c => [String(c.id), c]));
     cardIds = new Set(cardsById.keys());
-    settled = settledSetOf(readFlagStore(home));
+    /* A store the disk will not read lists every flag as waiting; a Keep says why it cannot settle one (src/flags.mjs). */
+    try { settled = settledSetOf(readFlagStore(home)); } catch { settled = new Set(); }
     const folder = folderHere(head.project, o) || null;
     desks = deskFilesIn(folder); /* plant:s2-edit */
     formerly = removed && folder ? removedHeld(folder, removed) : {};
@@ -2229,7 +2234,7 @@ async function openProposal(dir, file, o) {
       const cardLang = (c.to && c.to.body && Object.keys(c.to.body)[0]) || (c.to && c.to.title && Object.keys(c.to.title)[0]) || lang || "en";
       return { key: c.key, op: c.op, scope: c.scope, kind: c.kind || null, id: c.id,
                path: c.path, title: rowTitle(head, r.proposal, c, lang),
-               was, becomes, decided: known.has(c.key), conflict: !!c.conflict,
+               was, becomes, decided: known.has(c.key), conflict: !!c.conflict, fingerprint: c.fingerprint,
                also: alsoOf(c, lang, head, r.proposal, named),
                cardLang, origLang: cardLang, to: copyOf(c.to),
                /* THE LANGUAGE THE SIDE IS IN, so the press that puts a passage back can name
@@ -2315,7 +2320,7 @@ async function revertProposalMarks(dir, file, reverts) {
   want.forEach(w => {
     const id = String(w.card), lang = String(w.lang);
     const card = (catalog.cards || []).find(c => c && String(c.id) === id);
-    if (!card || !card.body) throw refuse("no reply {ID} in {FILE}", { ID: id, FILE: path.basename(at) });
+    if (!card || !card.body) throw new Error("no card " + id + " in " + path.basename(at));
     const entry = (report.marks || []).find(m => m && String(m.card) === id
                                                 && String(m.lang) === lang);
     /* A PASSAGE NAMED BY ITS WORDS, AND THE BODY IT WAS READ IN (board 1016 item 7, the test architect's N1): the page sends
@@ -2408,9 +2413,14 @@ async function revertProposalMarks(dir, file, reverts) {
   return { ok: true, reverted, wrote: [at, lintAt], hash: catalog.hash };
 }
 
-/** The ticks, as the rules `node tools/review.mjs` would have been given. `o.teamKeys` opens a desk's sealed file. */
+/** The ticks, as the rules `node tools/review.mjs` would have been given. `o.teamKeys` opens a desk's sealed file; `o.seen`, each
+ *  ticked row's fingerprint as the screen showed it, leaves waiting a row that has moved since. */
 async function decideProposal(dir, file, decisions, from, note, o) {
   const teamKeys = (o && o.teamKeys) || null;
+  /* `o.seen`, the rows' fingerprints as shown: none sent decides as before; anything but a plain object is refused, never read as none. */
+  const sent = o ? o.seen : undefined;
+  if (sent != null && (typeof sent !== "object" || Array.isArray(sent))) throw new TypeError("decideProposal wants the rows' fingerprints as a plain object"); /* plant:decide-seen-shape */
+  const seen = sent != null ? sent : null;
   const home = path.resolve(dir);
   const d = decisions || {};
   /* Sorted by key, which changes no outcome - the patterns are exact and share no key, so the
@@ -2429,7 +2439,7 @@ async function decideProposal(dir, file, decisions, from, note, o) {
   let head = null;
   const r = await redoOnStale(() => reviewProposal({ project: home, file: path.resolve(file), rules, head: (head = readProject(home)),
     from: typeof from === "string" ? from : null, deskName, teamKeys, inbox: path.join(home, INBOX),
-    note: typeof note === "string" ? note : null, write: true }));
+    note: typeof note === "string" ? note : null, seen, write: true }));
   if (!r.ok) return { ok: false, refusal: r.refusal, said: r.said || null };
   /* What was accepted into the draft is a change on the Changes list like any edit, so a rollback's Undo counts it and asks
      before dropping it. The draft before is the one the review read and applied over. */
@@ -2735,7 +2745,7 @@ function freeId(draft, base) {
     const id = base.slice(0, 64 - suffix.length) + suffix;
     if (!taken.has(id)) return id;
   }
-  throw refuse("a thousand scenarios and categories already have an id made from {BASE}; a name with different letters makes a new one, since capitals, accents and punctuation do not count", { BASE: JSON.stringify(base) });
+  throw refuse("a thousand intents and categories already have an id made from {BASE}; a name with different letters makes a new one, since capitals, accents and punctuation do not count", { BASE: JSON.stringify(base) });
 }
 
 /* The one read-change-write for every verb below. A function that throws leaves the file exactly
@@ -2796,7 +2806,7 @@ function textFor(draft, kind, text, was) {
      since it was written. */
   if (!out[primary]) throw refuse(kind === "shelf"
     ? "a category needs a name in {LANG}, the catalog's primary language"
-    : "a scenario needs its nominative or its instrumental in {LANG}, the catalog's primary language",
+    : "an intent needs a clause in {LANG}, the catalog's primary language",
     { LANG: primarySaid(primary) });
   return out;
 }
@@ -2866,9 +2876,9 @@ async function saveTag(dir, id, patch) {
     const own = TAG_FIELDS[tag.kind] || [];
     const name = TEXT_OF[tag.kind];
     if (tag.kind !== "shelf" && ["icon", "hue", "supporting"].some(f => f in p)) /* plant:a1018-intent-look */
-      throw refuse("a scenario has no icon, colour or supporting mark; only a category has them");
+      throw refuse("an intent has no icon, colour or supporting mark; only a category has them");
     const stray = Object.keys(p).find(k => k !== "text" && own.indexOf(k) < 0); /* plant:f1-tag-stray */
-    if (stray) throw refuse(tag.kind === "shelf" ? "a category has no field {FIELD}" : "a scenario has no field {FIELD}", { FIELD: stray });
+    if (stray) throw refuse(tag.kind === "shelf" ? "a category has no field {FIELD}" : "an intent has no field {FIELD}", { FIELD: stray });
     for (const f of ["text", name, "topic", "action"]) if (f in p) wordsMap(f, p[f]); /* plant:f1-tag-words */
     if ("supporting" in p && typeof p.supporting !== "boolean") throw typeRefusal("supporting", p.supporting); /* plant:f1-tag-supporting */
     const text = isMap(p.text) ? p.text : (isMap(p[name]) ? p[name] : null);
@@ -2936,9 +2946,9 @@ async function deleteTag(dir, id) {
       return Object.assign({ refused: "in use", tag: { id: tag.id, kind: tag.kind, name },
         cards: used },
         refusalOf(tag.kind === "shelf"
-          ? "{TAG} is on {CARDS}. Move or delete replies in this category first."
+          ? "{TAG} is on {CARDS}. Move or delete cards in this category first."
           : "{TAG} is on {CARDS}. Take it off them first.",
-          { TAG: name, CARDS: counted(used.length, "{N} reply", "{N} replies") }));
+          { TAG: name, CARDS: counted(used.length, "{N} card", "{N} cards") }));
     }
     tags.splice(at, 1);
     return { tag: { id: tag.id, kind: tag.kind }, deleted: true };
@@ -2986,7 +2996,7 @@ async function addCard(dir, shelf, title, body, shape, more) {
   return withDraft(dir, (draft, F) => {
     const primary = primaryOf(draft);
     const words = String(title == null ? "" : title).trim();
-    if (!words) throw refuse("a reply needs a title in {LANG}, the catalog's primary language", { LANG: primarySaid(primary) });
+    if (!words) throw refuse("a card needs a title in {LANG}, the catalog's primary language", { LANG: primarySaid(primary) });
     const tid = String(shelf || "");
     if (!(draft.tags || []).some(t => t.id === tid && t.kind === "shelf"))
       throw refuse("no category {ID} in this catalog", { ID: JSON.stringify(tid) });
@@ -2994,7 +3004,7 @@ async function addCard(dir, shelf, title, body, shape, more) {
        lead says so once, at the start. No shape, "" and "plain" are the card this verb has always made; a word the format
        has not got is refused in saveCard's words, before anything is written. */
     const form = shape == null || shape === "" ? "plain" : String(shape);
-    if (REPLY_SHAPES.indexOf(form) < 0) throw refuse("a reply holds one text, alternatives or steps");
+    if (REPLY_SHAPES.indexOf(form) < 0) throw refuse("a card holds one reply, alternatives or steps");
     const id = freeId(draft, newCardId());
     /* The key order the importer writes a card in, so that two cards in one file cannot differ
        by the order of their fields alone. */
@@ -3018,7 +3028,7 @@ async function addCard(dir, shelf, title, body, shape, more) {
     if (Array.isArray(m.requests)) {
       const want = m.requests.map(String).filter((v, i, a) => a.indexOf(v) === i);
       for (const rid of want) if (!(draft.tags || []).some(t => t.id === rid && t.kind === "request"))
-        throw refuse("no scenario {ID} in this catalog", { ID: JSON.stringify(rid) });
+        throw refuse("no intent {ID} in this catalog", { ID: JSON.stringify(rid) });
       if (want.length) card.requests = want;
     }
     draft.cards = (draft.cards || []).concat([card]);
@@ -3030,7 +3040,7 @@ async function duplicateCard(dir, id) {
   return withDraft(dir, (draft, F) => {
     const cards = draft.cards || [];
     const at = cards.findIndex(c => c.id === id);
-    if (at < 0) throw refuse("no reply {ID} in this catalog", { ID: JSON.stringify(id) });
+    if (at < 0) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
     const copy = JSON.parse(JSON.stringify(cards[at]));
     /* A copy is never born retired; it keeps `commits` and its own outgoing `next` (the same
        reply), and no card gains a link to it (the lead engineer's ruling, board 834). */
@@ -3262,7 +3272,7 @@ async function undoChange(dir, n, spot) {
     return Object.assign(out, { draft: back, changes: await changesCount(home),
       likely: likelyAll(back, found.project.notPromises) });
   }
-  const SINCE = "the reply has changed since, so this change can no longer be undone on its own";
+  const SINCE = "the card has changed since, so this change can no longer be undone on its own";
   let after = null;
   const out = await withDraft(home, (draft, F) => {
     const same = sameOf(F);
@@ -3306,7 +3316,7 @@ async function undoChange(dir, n, spot) {
     /* a category this change made, with cards in it since, stays: the cards would name a category the draft lacks */
     const kept = new Set((draft.tags || []).map(t => t && t.id));
     if (tagsWere.some(t => t && !kept.has(t.id) && cardsUsing(draft, t).length))
-      throw refuse("a reply is in a category this change made, so the change can no longer be undone on its own");
+      throw refuse("a card is in a category this change made, so the change can no longer be undone on its own");
     return { undone: e.n };
   }, { journal: false });
   if (out.refused) return out;
@@ -3363,16 +3373,16 @@ async function deleteCard(dir, id) {
   if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
   const draft = readOrRefuse(path.join(home, found.draftName));
   const card = (draft.cards || []).find(c => c.id === id);
-  if (!card) throw refuse("no reply {ID} in this catalog", { ID: JSON.stringify(id) });
+  if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
   const published = (await historiesOf(home)).have;
   if (published.has(String(id))) {
-    throw refuse("reply {ID} has already been published, so it can only be retired, not deleted", { ID: JSON.stringify(id) }); /* plant:del-pub-refuse */
+    throw refuse("card {ID} has already been published, so it can only be retired, not deleted", { ID: JSON.stringify(id) }); /* plant:del-pub-refuse */
   }
   let gone = null;
   const out = await withDraft(dir, (draft) => {
     const cards = draft.cards || [];
     const at = cards.findIndex(c => c.id === id);
-    if (at < 0) throw refuse("no reply {ID} in this catalog", { ID: JSON.stringify(id) });
+    if (at < 0) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
     const card = cards[at];
     gone = { card, at, title: cardTitle(draft, card) };
     cards.splice(at, 1);
@@ -3393,11 +3403,11 @@ async function deleteCard(dir, id) {
 async function undoDelete(dir) {
   const home = path.resolve(dir);
   const gone = GONE.get(home);
-  if (!gone) throw refuse("Studio no longer remembers the deleted reply, so the deletion cannot be undone");
+  if (!gone) throw refuse("Studio no longer remembers the deleted card, so the deletion cannot be undone");
   const out = await withDraft(dir, (draft) => {
     if (draft.hash !== gone.hash) {
       GONE.delete(home);
-      throw refuse("the catalog has changed since the reply was deleted, so the deletion can no longer be undone");
+      throw refuse("the catalog has changed since the card was deleted, so the deletion can no longer be undone");
     }
     const cards = draft.cards || [];
     cards.splice(Math.min(gone.at, cards.length), 0, gone.card);
@@ -3428,15 +3438,15 @@ async function flagCard(dir, id, on) {
     if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
     const draft = readOrRefuse(path.join(home, found.draftName));
     const card = (draft.cards || []).find(c => c.id === id);
-    if (!card) throw refuse("no reply {ID} in this catalog", { ID: JSON.stringify(id) });
+    if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
     const published = (await historiesOf(home)).have;
     if (!published.has(String(id))) {
-      throw refuse("reply {ID} has never been published, so it can only be deleted, not retired", { ID: JSON.stringify(id) }); /* plant:ret-unpub-refuse */
+      throw refuse("card {ID} has never been published, so it can only be deleted, not retired", { ID: JSON.stringify(id) }); /* plant:ret-unpub-refuse */
     }
   }
   return withDraft(dir, (draft) => {
     const card = (draft.cards || []).find(c => c.id === id);
-    if (!card) throw refuse("no reply {ID} in this catalog", { ID: JSON.stringify(id) });
+    if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
     if (on) card.retired = true; else delete card.retired;
     return { card, changed: true };
   });
@@ -3529,7 +3539,7 @@ function draftOn(dir) {
   return readOrRefuse(path.join(home, found.draftName));
 }
 
-const NO_CARD = "no reply {ID} in this catalog";
+const NO_CARD = "no card {ID} in this catalog";
 function knownCards(draft, ids) {
   const list = (Array.isArray(ids) ? ids : []).map(String);
   const miss = unknownIds(draft, list)[0];
@@ -3579,7 +3589,7 @@ async function retireCards(dir, ids) {
   const published = (await historiesOf(home)).have;
   const unpub = list.find(id => !published.has(String(id)));
   if (unpub !== undefined) {
-    throw refuse("reply {ID} has never been published, so it can only be deleted, not retired", { ID: JSON.stringify(unpub) }); /* plant:ret-bulk-unpub */
+    throw refuse("card {ID} has never been published, so it can only be deleted, not retired", { ID: JSON.stringify(unpub) }); /* plant:ret-bulk-unpub */
   }
   return changeMany(dir, (d) => {
     const l = knownCards(d, ids);
@@ -3610,7 +3620,7 @@ async function deleteCards(dir, ids) {
   const published = (await historiesOf(home)).have;
   const pub = list.find(id => published.has(String(id)));
   if (pub !== undefined) {
-    throw refuse("reply {ID} has already been published, so it can only be retired, not deleted", { ID: JSON.stringify(pub) }); /* plant:del-bulk-pub */
+    throw refuse("card {ID} has already been published, so it can only be retired, not deleted", { ID: JSON.stringify(pub) }); /* plant:del-bulk-pub */
   }
   return changeMany(dir, (d) => {
     const l = knownCards(d, ids);
@@ -3686,7 +3696,8 @@ async function exportCards(dir, ids, folder) {
   return { folder: path.resolve(folder), cards: r.cards, files: [r.macros, r.categories, path.join(path.resolve(folder), "intents.csv")] };
 }
 
-const SHEET_NO_ID = "Rows are matched to replies by an id column, and this sheet has none; every sheet exported from Studio has one, headed id";
+const SHEET_NO_ID = "Rows are matched to cards by an id column, and this sheet has none; every sheet exported from Studio"
+  + " has one, headed id";
 /* A heading two columns carry: on a sheet the first column's edits would be dropped unseen, so the sheet is refused. */
 const SHEET_TWICE_HEADED = "More than one column is headed \"{NAME}\", so the sheet was not imported. Give each its own name in the file,"
   + " then import again.";
@@ -3845,13 +3856,13 @@ async function restoreText(dir, id, edition) {
   const kept = archivedCatalog(home, edition), keptRev = Number.isFinite(+kept.rev) && kept.rev !== null && kept.rev !== "" ? +kept.rev : null;
   const was = (kept.cards || []).find(c => c && c.id === id);
   /* Board 902: the rev first and the dated edition in parentheses after it, or the dated edition where there is no rev. */
-  if (!was && keptRev !== null) throw refuse("rev {R} holds no reply {ID}, so there is no text in it to restore", /* plant:txrd-rd7 */
+  if (!was && keptRev !== null) throw refuse("rev {R} holds no card {ID}, so there is no text in it to restore", /* plant:txrd-rd7 */
     { R: keptRev + " (" + edition + ")", ID: JSON.stringify(id) });
-  if (!was) throw refuse("revision {E} holds no reply {ID}, so there is no text in it to restore",
+  if (!was) throw refuse("revision {E} holds no card {ID}, so there is no text in it to restore",
     { E: edition, ID: JSON.stringify(id) });
   return withDraft(dir, (draft) => {
     const card = (draft.cards || []).find(c => c.id === id);
-    if (!card) throw refuse("no reply {ID} in this catalog", { ID: JSON.stringify(id) });
+    if (!card) throw refuse("no card {ID} in this catalog", { ID: JSON.stringify(id) });
     for (const f of ["title", "body"]) {
       if (was[f] !== undefined) card[f] = JSON.parse(JSON.stringify(was[f]));
       else delete card[f];
@@ -4342,7 +4353,7 @@ async function moveLang(dir, code, delta, opts) {
     if (lacking && !o.confirm) return Object.assign({ refused: "not confirmed", moved: false,
       lang: head, lacking, of: (draft.cards || []).length },
       refusalOf(LANG_PRIMARY_REFUSAL,
-        { CODE: head, CARDS: counted(lacking, "{N} reply", "{N} replies") }));
+        { CODE: head, CARDS: counted(lacking, "{N} card", "{N} cards") }));
     return { lang: keep, moved: true, primary: head };
   });
 }
@@ -4373,10 +4384,10 @@ async function removeLang(dir, code, opts) {
       return Object.assign({ refused: "not confirmed", uses, removed: false, held },
         refusalOf(held ? LANG_GOING_HELD_REFUSAL : LANG_GOING_REFUSAL, {
           CODE: code,
-          CARDS: counted(uses.cards, "{N} reply", "{N} replies"),
-          INTENTS: counted(uses.intents, "{N} scenario", "{N} scenarios"),
+          CARDS: counted(uses.cards, "{N} card", "{N} cards"),
+          INTENTS: counted(uses.intents, "{N} intent", "{N} intents"),
           CATS: counted(uses.cats, "{N} category", "{N} categories"),
-          PINS: counted(uses.pins, "{N} reply", "{N} replies"),
+          PINS: counted(uses.pins, "{N} card", "{N} cards"),
         }));
     }
     langs.splice(at, 1);
@@ -5377,7 +5388,7 @@ async function statsFor(dir, o) {
   const statsAt = folderHere(found.project, opts);
   const shown = statsAt ? path.resolve(statsAt) : null;
   const folder = shown || null;
-  const bare = { folder: shown, head: [], rows: [], refused: [], quiet: [],
+  const bare = { folder: shown, head: [], rows: [], refused: [], quiet: [], unknown: [],
                  live: { n: 0, time: "-" }, span: "rolling-30", days: null,
                  refusal: null,
                  /* the team's arrows the lead turned down on the Paths map (dismissPair), beside the totals they hide */
@@ -5445,12 +5456,13 @@ async function statsFor(dir, o) {
   const track = spanTrackOf(got.rows, opts.now);
   const presets = spanPresetRows(opts.now, track.first);
   const quiet = (got.quiet || []).map((q) => ({ desk: rosterName(held.team, q.desk) || q.desk, since: q.since || "-" }));
+  const unknown = (got.unknown || []).map((q) => ({ desk: rosterName(held.team, q.desk) || q.desk }));
   return Object.assign(bare, {
     head: HEAD.split("\t"),
     rows: got.rows.map(r => Object.assign({ name: r.name, cells: rowOf(r.data).split("\t") }, r.removed ? { removed: true } : {})),
     refused: got.refused.map(r => ({ name: r.name, lines: refusalLines(r), extra: r.extra,
                                      keys: r.keys })),
-    quiet, live: got.live, span: span.span, days: span.days, removedLeft,
+    quiet, unknown, live: got.live, span: span.span, days: span.days, removedLeft,
     views,
     blocks: viewBlocks(views),
     spanOmit: omit, spanTrack: track, spanPresets: presets,
@@ -5847,6 +5859,8 @@ async function publishProject(dir, o) {
     /* A newer edition of this catalog the folder already held, which this one went above. */
     ...(done.folderNewer ? { folderNewer: done.folderNewer } : {}),
     ...(recordFault ? { recordFault } : {}),
+    /* The flag store could not be read, so this edition went out without the answers it carried. */
+    ...(done.answersUnread ? { answersUnread: done.answersUnread } : {}), /* plant:publish-answers-unread */
   };
 }
 
@@ -6959,7 +6973,7 @@ function unopenedCopy(reason, said) {
      architect's condition 2 on 27a7110). */
   const clean = !!framed && wordsFree(framed);
   const e = new Error("the copy the desk answered with does not open as a catalog" + (line && clean ? ": " + line : "")); /* plant:txau-clean */
-  e.unopened = { why: clean ? displayLintSaid(framed) : null };
+  e.unopened = { why: clean ? framed : null };
   return e;
 }
 function landedName(catalog, o) {
@@ -6984,7 +6998,7 @@ async function landCatalog(root, catalog, tempDir, o) {
 }
 async function landCopy(root, catalog, tempDir, o) {
   const cards = Array.isArray(catalog && catalog.cards) ? catalog.cards : [];
-  if (!cards.length) throw unopenedCopy("", { frame: "it holds no reply", vars: {} });
+  if (!cards.length) throw unopenedCopy("", { frame: "it holds no card", vars: {} });
   const F = await Engine.format();
   const name = "brought-" + crypto.randomBytes(4).toString("hex");
   const at = path.join(path.resolve(String(tempDir || "")), name + ".ec");
@@ -7101,7 +7115,7 @@ async function modelDraftAccept(dir, id, edit) {
     const card = (draft.cards || []).find(c => c.id === d.card);
     /* A CARD THAT TOOK STEPS OR ALTERNATIVES SINCE THE DRAFT WAS ASKED FOR: its body is
        the replies block's, which a drafted text cannot fill, so the draft is refused and waits for Discard. */
-    if (card && Drafts.shapedCard(card)) throw refuse("the reply now holds steps or alternatives, and a draft is a single text, so nothing was accepted");
+    if (card && Drafts.shapedCard(card)) throw refuse("the card now holds steps or alternatives, and a draft is a single text, so nothing was accepted");
     if (card && !String((card.title || {})[l] || "").trim() && title.trim()) patch.title = { [l]: title };
     out = await saveCard(home, d.card, patch);
     keys = Object.keys(patch).map(k => "card:" + d.card + ":" + k + "." + l);

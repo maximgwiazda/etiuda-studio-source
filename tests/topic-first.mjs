@@ -136,7 +136,7 @@ async function main(argv) {
 
   const paintTags = P.__get("paintTags");
   const tableOf = (q) => {
-    P.S.q = q || ""; P.S.section = "intents"; paintTags("request", "Scenarios");
+    P.S.q = q || ""; P.S.section = "intents"; paintTags("request", "Intents");
     const html = P.__get("$")("#main").innerHTML; P.S.q = ""; P.S.section = "cards"; return html;
   };
   const t0 = tableOf("");

@@ -282,7 +282,7 @@ async function main(argv) {
   check(plan.counts.changed === 2 && plan.counts.added === 1 && plan.counts.unchanged === 245 && plan.counts.missing === 1,
     "bk5d the edited sheet: 2 changed, 1 new, 1 missing from the sheet, 245 unchanged: " + JSON.stringify(plan.counts));
   const lines = plan.diff.rows.map(r => r.what);
-  check(lines.some(l => l === "changed reply " + retitled + " title.en") && lines.some(l => l === "changed reply " + rebodied + " text.pl")
+  check(lines.some(l => l === "changed card " + retitled + " title.en") && lines.some(l => l === "changed card " + rebodied + " body.pl")
         && lines.length === 2 && plan.diff.rows.every(r => r.was !== null && r.becomes !== null),
     "bk5e the Archive's three columns show exactly the two changes, the retitled card by its own id: " + lines.join(" | "));
   check(plan.added.length === 1 && RANDOM.test(plan.added[0].id) && plan.added[0].title === "Brand new row" && plan.added[0].row === 249,
@@ -326,7 +326,7 @@ async function main(argv) {
   const kinds = op.notes.map(n => n.kind + "@" + n.row).sort().join();
   check(kinds === ["category@" + (odd.length + 0), "title@" + (odd.length - 1), "twice@" + (odd.length - 2)].sort().join(),
     "bk5o a repeated id, a row with no title and a new row with no category are skipped with their rows named: " + kinds);
-  check(op.counts.changed === 1 && op.diff.rows.some(r => r.what === "moved reply " + odd[6][0]),
+  check(op.counts.changed === 1 && op.diff.rows.some(r => r.what === "moved card " + odd[6][0]),
     "bk5p a category changed in the sheet moves the card, and a blank cell takes nothing away: " + op.counts.changed + " changed");
   const dBlank = (await S.sheetLand(dir, oddFile, op.fingerprint)).draft;
   check(dBlank.cards.find(c => c.id === odd[4][0]).body.en === d0.cards.find(c => c.id === odd[4][0]).body.en,
@@ -341,7 +341,7 @@ async function main(argv) {
   const bareFile = path.join(out, "bare.csv");
   fs.writeFileSync(bareFile, csvOf(bare));
   const nb = await refusal(S.sheetPlan(dir, bareFile));
-  check(!!nb && /matched to replies by an id column/.test(nb.message) && same(bytes(dir), before),
+  check(!!nb && /matched to cards by an id column/.test(nb.message) && same(bytes(dir), before),
     "bk5s CONTROL: a sheet with no id column is refused, because every row would look new");
 
   /* ---- 5b. THE SHEET THAT LANDS IS THE ONE THAT WAS SHOWN --------------------------------------------- */
@@ -405,7 +405,7 @@ async function main(argv) {
   const m3f = path.join(out, "new-category.csv");
   fs.writeFileSync(m3f, csvOf(m3));
   const m3p = await S.sheetPlan(dir, m3f);
-  check(m3p.diff.rows.some(r => /^added +category t-brand-new-key/.test(r.what)),
+  check(m3p.diff.rows.some(r => /^added +shelf t-brand-new-key/.test(r.what)),
     "bk5ab M3: a category the catalog lacks is shown as an added category in the table: " + m3p.diff.rows.map(r => r.what).join(" | "));
   const m3d = (await S.sheetLand(dir, m3f, m3p.fingerprint)).draft;
   const newShelves = m3d.tags.filter(t => t.kind === "shelf" && t.id === "t-brand-new-key");
@@ -426,7 +426,7 @@ async function main(argv) {
   const m4f = path.join(out, "keywords-notes.csv");
   fs.writeFileSync(m4f, csvOf(m4));
   const m4p = await S.sheetPlan(dir, m4f);
-  check(m4p.counts.changed === 1 && m4p.counts.added === 1 && m4p.diff.rows.length === 2 && m4p.diff.rows.some(r => r.what === "changed reply " + m4[7][0] + " keywords") && m4p.diff.rows.some(r => r.what.startsWith("changed reply " + m4[7][0] + " note")),
+  check(m4p.counts.changed === 1 && m4p.counts.added === 1 && m4p.diff.rows.length === 2 && m4p.diff.rows.some(r => r.what === "changed card " + m4[7][0] + " k") && m4p.diff.rows.some(r => r.what.startsWith("changed card " + m4[7][0] + " note")),
     "bk5ae M4 and M5: the plan shows the keywords and the note typed in the sheet as changes of that card: " + m4p.diff.rows.map(r => r.what).join(" | "));
   const m4d = (await S.sheetLand(dir, m4f, m4p.fingerprint)).draft;
   const c7 = m4d.cards.find(c => c.id === m4[7][0]), cn = m4d.cards[m4d.cards.length - 1];

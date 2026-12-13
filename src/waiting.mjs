@@ -11,7 +11,7 @@ export const WAITING_WORDS = Object.freeze({
   en: {
     proposalTitle: "{NAME} sent a proposal",
     proposalTitleNameless: "A team member sent a proposal",
-    proposalBody: "{CATALOG}. Changed replies: {C} · new replies: {N}.",
+    proposalBody: "{CATALOG}. Changed cards: {C} · new cards: {N}.",
     requestTitle: "{NAME} requests to join {TEAM}",
     requestBody: "It waits on the Team screen.",
     trayProposalsWaiting: "Proposals waiting: {N}",
@@ -22,7 +22,7 @@ export const WAITING_WORDS = Object.freeze({
   pl: {
     proposalTitle: "Propozycja od członka zespołu: {NAME}",
     proposalTitleNameless: "Nowa propozycja od członka zespołu",
-    proposalBody: "{CATALOG}. Zmienione odpowiedzi: {C} · nowe odpowiedzi: {N}.",
+    proposalBody: "{CATALOG}. Zmienione karty: {C} · nowe karty: {N}.",
     requestTitle: "Prośba o dołączenie do zespołu {TEAM}: {NAME}",
     requestBody: "Czeka na ekranie Zespół.",
     trayProposalsWaiting: "Czekające propozycje: {N}",

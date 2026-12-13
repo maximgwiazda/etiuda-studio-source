@@ -145,7 +145,7 @@ function run() {
   if (typeof P.intentFoundHtml === "function") {
     P.S.intentPick = { q: "nonexistent xyz", at: 0, open: true };
     const emptyHtml = P.intentFoundHtml(card1);
-    check(emptyHtml.indexOf("No scenario matches this.") >= 0, "ci5a search with no match shows 'No scenario matches this.'");
+    check(emptyHtml.indexOf("No intent matches this.") >= 0, "ci5a search with no match shows 'No intent matches this.'");
 
     const homePl = loadPage({ uiLang: "pl" });
     const PPl = homePl.page;
@@ -157,10 +157,10 @@ function run() {
     PPl.S.lang = "pl";
     PPl.S.intentPick = { dir: P.S.open.dir, id: "c1", q: "nonexistent xyz", at: 0, open: true };
     const emptyHtmlPl = PPl.intentFoundHtml(card1);
-    check(emptyHtmlPl.indexOf("Żadna sytuacja do tego nie pasuje.") >= 0, "ci5b on Polish screen, shows 'Żadna sytuacja do tego nie pasuje.'");
+    check(emptyHtmlPl.indexOf("Żadna intencja do tego nie pasuje.") >= 0, "ci5b on Polish screen, shows 'Żadna intencja do tego nie pasuje.'");
     const edPl = PPl.editorHtml(card1);
-    check(edPl.indexOf("Szukaj sytuacji do dodania") >= 0, "ci5c Polish editor shows placeholder 'Szukaj sytuacji do dodania'");
-    check(edPl.indexOf("Usuń z tej odpowiedzi: Intencja 01") >= 0, "ci5d Polish editor shows chip remove title 'Usuń z tej odpowiedzi: Intencja 01'");
+    check(edPl.indexOf("Szukaj intencji do dodania") >= 0, "ci5c Polish editor shows placeholder 'Szukaj intencji do dodania'");
+    check(edPl.indexOf("Usuń z tej karty: Intencja 01") >= 0, "ci5d Polish editor shows chip remove title 'Usuń z tej karty: Intencja 01'");
   } else {
     check(false, "ci5a intentFoundHtml is defined");
   }

@@ -138,7 +138,7 @@ function missingMembers(seen, required, ordered) {
 
 const CARD_IDS = ["c-one", "c-two", "c-three"];
 /* The card window's foot, in order (moved with board 1018, H. Was: Duplicate, Retire, Delete card, the pane's row). */
-const CARD_ACTS = ["Delete reply", "Duplicate", "Retire"];
+const CARD_ACTS = ["Delete card", "Duplicate", "Retire"];
 const FILTER_WORDS = ["Active", "Retired", "All"];
 function filterHeld(view) {
   const labels = ((view || {}).labels || []).map(s => String(s));
@@ -204,7 +204,7 @@ function cardsGoneActsHeld(s) {
   const filt = filterHeld(s.view);
   return { ok: missing.length === 0 && filt.ok, missing: missing.concat(filt.missing) };
 }
-/* The new card's window heads its title Title, the card window's own word (board 1018, H; was "Reply" on the cover). */
+/* The new card's window heads its title Title, the card window's own word (board 1018, H; was "Card" on the cover). */
 const NEW_CARD_HEADS = ["Title", "Category", "Text"];
 function newCardHeadsHeld(heads) {
   const missing = missingMembers(heads, NEW_CARD_HEADS, true);
@@ -323,7 +323,7 @@ async function main(argv) {
       h2: (document.querySelector('${NEWWIN} h2') || {}).textContent || "",
     }`);
     const heads1 = newCardHeadsHeld(cover.heads);
-    check(cover.h2 === "New reply" && heads1.ok
+    check(cover.h2 === "New card" && heads1.ok
       && cover.cats.join("|") === "Greeting|Refunds",
       "1b the cover asks for the title, the category and the text, and offers the catalog's own"
       + " two categories"

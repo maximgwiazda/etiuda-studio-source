@@ -298,9 +298,9 @@ async function main() {
     && pasteHasReply("") === false && pasteHasReply(" \n\u00a0\n\t") === false
     && pasteHasReply("A title") === true,
     "18 pasteHasReply is false for empty and whitespace, and true for a line");
-  check(hasPair("Split into replies opens once text is pasted above.",
-      "Podział na odpowiedzi będzie możliwy, gdy powyżej pojawi się wklejony tekst.")
-    && appJs.indexOf('T("Split into replies opens once text is pasted above.")') >= 0,
+  check(hasPair("Split into cards opens once text is pasted above.",
+      "Podział na karty będzie możliwy, gdy powyżej pojawi się wklejony tekst.")
+    && appJs.indexOf('T("Split into cards opens once text is pasted above.")') >= 0,
     "18 the waiting line is her sentence, and the page says it");
 
   /* 19. One block with nothing to split on is one card, and the notice says so. A heading
@@ -397,13 +397,13 @@ async function main() {
 
   /* Her other sentences, so a pair that was not landed fails in this file. */
   check(hasPair("Replies to bring in", "Odpowiedzi do zaimportowania")
-    && hasPair("Split into replies", "Podziel na odpowiedzi")
+    && hasPair("Split into cards", "Podziel na karty")
     && hasPair("Replies found: {N}", "Znalezione odpowiedzi: {N}")
     && hasPair("Next: where it lands", "Dalej: gdzie trafia")
     && hasPair("Paste text", "Wklej tekst")
     && hasPair(
-      "Paste replies from OneNote, Word, Google Docs or any text file. Each heading starts a new reply, and blank lines stay inside it; in text with no headings, a blank line starts a new reply. Each reply's first line becomes its title.",
-      "Można tu wkleić odpowiedzi z OneNote, Worda, Dokumentów Google albo dowolnego pliku tekstowego. Każdy nagłówek zaczyna nową odpowiedź, a puste linie zostają w jej treści; w tekście bez nagłówków nową odpowiedź zaczyna pusta linia. Pierwsza linia każdej odpowiedzi staje się jej tytułem."),
+      "Paste replies from OneNote, Word, Google Docs or any text file. Each heading starts a new card, and blank lines stay inside it; in text with no headings, a blank line starts a new card. Each card's first line becomes its title.",
+      "Można tu wkleić odpowiedzi z OneNote, Worda, Dokumentów Google albo dowolnego pliku tekstowego. Każdy nagłówek zaczyna nową kartę, a puste linie zostają w jej treści; w tekście bez nagłówków nową kartę zaczyna pusta linia. Pierwsza linia każdej karty staje się jej tytułem."),
     "23 her door, count, press and move-on sentences are in the table");
 
   /* A large paste whose HTML leaves its headings, comments and scripts unclosed splits in linear time: a lazy

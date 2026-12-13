@@ -300,7 +300,7 @@ async function run() {
   check(fakeElec1._notifications.length === 1, "ws1d new proposal toasts once");
   const notif1 = fakeElec1._notifications[0];
   check(notif1.opts.title === "Anna sent a proposal", "ws1e proposal toast title matches row 184");
-  check(notif1.opts.body === "Harbourlight Insurance. Changed replies: 3 · new replies: 1.",
+  check(notif1.opts.body === "Harbourlight Insurance. Changed cards: 3 · new cards: 1.",
     "ws1f proposal toast body matches row 185");
   check(Array.isArray(savedStore.told) && savedStore.told.includes("/catalogs/cat1/inbox/p1.ec"),
     "ws1g proposal id is recorded in store");
@@ -475,7 +475,7 @@ async function run() {
     "ws8a ui/lang.js contains Notifications hint in Polish");
   check(langText.includes("Licznik na ikonie w zasobniku"),
     "ws8b ui/lang.js contains tray badge label in Polish");
-  check(langText.includes("Ile spraw czeka na decyzję."),
+  check(langText.includes("Ile spraw czeka na odpowiedź."),
     "ws8c ui/lang.js contains tray badge hint in Polish");
   check(langText.includes("Powiadamiaj, gdy"),
     "ws8d ui/lang.js contains Tell me when in Polish");
@@ -491,7 +491,7 @@ async function run() {
     "ws8i ui/lang.js contains tray tooltip waiting in Polish");
   check(langText.includes("Propozycja od członka zespołu: {NAME}"),
     "ws8j ui/lang.js contains proposal notification title in Polish");
-  check(langText.includes("{CATALOG}. Zmienione odpowiedzi: {C} · nowe odpowiedzi: {N}."),
+  check(langText.includes("{CATALOG}. Zmienione karty: {C} · nowe karty: {N}."),
     "ws8k ui/lang.js contains proposal notification body in Polish");
   check(langText.includes("Prośba o dołączenie do zespołu {TEAM}: {NAME}"),
     "ws8l ui/lang.js contains request notification title in Polish");

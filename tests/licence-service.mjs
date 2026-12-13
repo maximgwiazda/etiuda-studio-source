@@ -376,6 +376,13 @@
  *   LR4  a Studio trial's owner seats a colleague through an invitation and the colleague's press: two occupied seats
  *   LR4b a trial colleague's unvouched Join is listed to them while it waits, and the owner's Accept seats them
  *   LR5  a Studio's certificate cut at the old paid end is not made current by the person's desk renewing: its check asks a proof
+ *   LR11 a first payment landing between a desk renewal's reads and its seat batch keeps the seat on the paid licence; the renewal is a passing refusal
+ *   LR11b the same for Studio's renewal: the seat and the key's binding stay on the paid licence
+ *   VX1  as LR11, the payment landing 1 ms after the renewal's reads
+ *   VX2  as LR11b, the payment landing 1 ms after the renewal's reads
+ *   VX3e a managed renewal that waits waits again; a renewal from a desk never signed in is refused before the wait
+ *   VX3  an erasure landing between a lapsed desk's renewal reads and its wait batch stays: nothing of the person is written again
+ *   LR12 an erasure landing between a desk renewal's reads and its seat batch stays: nothing of the person is written again
  * THE TRIAL'S PEOPLE CARRIED OVER WHEN ITS OWNER PAYS (attach.mjs step 5):
  *   CV1  all fit: every colleague seated on the trial is carried to the paid licence, admitted there by name, and renews there
  *   CV2  some do not fit: the first seated are carried, the owner's list names the rest, their sign-in says "trial-full", a seat added seats them
@@ -396,7 +403,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2329; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2343; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -919,6 +926,8 @@ const doorLines = (doors, lead) => doors.map(d => [d.team, d.rt, lead.pub.slice(
 /** A licence's public reference and a person's pseudonym on it, restated with node's own HMAC under the world's HASH_KEY. */
 const refFor = (w, id) => hmac(w.hashKey, "etiuda-licence-ref", String(id)).slice(0, 32);
 const personOn = (w, id, person) => hmac(w.hashKey, "etiuda-licence-person-out", id + NL + person);
+/** The person's mark a seat certificate on licence row `id` names in place of their code `code`: the service's keyed hash of both. */
+const seatMarkOn = (w, id, code) => hmac(w.hashKey, "etiuda-licence-seat-mark", id + NL + code);
 /** An address as an invitation or a naming keeps it (core.mjs addressKeyed, board 1017's rule 5), restated with node's own HMAC: under the
  *  world's HASH_KEY, "etiuda-licence-address", a newline, the address in JavaScript's lower case. */
 const addrKey = (w, a) => hmac(w.hashKey, "etiuda-licence-address", String(a).toLowerCase());
@@ -941,7 +950,7 @@ const certHolds = cert => !!cert && JSON.stringify(cert.via) === JSON.stringify(
 /* EVERY SEAT CERTIFICATE A WORLD'S CALL IS ANSWERED, under the path certificateFor took for it (each mark it carries, "entra" for a
    licence whose seats follow Entra, "plain" for none of these), and each carrying a field outside the ten fixed and the four marks, or
    a mark other than true: CK1 reads them once every leg has run, so no path issues a further field before every build reads one. */
-const CERT_TEN = ["code", "desk", "format", "issued", "kind", "licence", "person", "sig", "until", "via"];
+const CERT_TEN = ["desk", "format", "issued", "kind", "licence", "mark", "person", "sig", "until", "via"];
 const CERT_MARKS = ["pooled", "deskOnly", "member", "lead"];
 const CERTS_SEEN = new WeakMap();
 function certsSeenIn(K, db, hashKey, body) {
@@ -3597,7 +3606,7 @@ async function legs(K, ck) {
 
   /* ---- the person's own sign-in (board 980; decision 18; the interface of 2026-11-12): the desk signs in itself -------- */
   /* The plain certificate's keys; every other path's, the marks and the Entra span, CK1 at the end. */
-  const CERT_KEYS = "code,desk,format,issued,kind,licence,person,sig,until,via";
+  const CERT_KEYS = "desk,format,issued,kind,licence,mark,person,sig,until,via";
   await leg("s71", async () => {
     const w = world(K);
     const lic = await attach(w, { tenant: TENANT_A, leadSeats: 1, seats: 5, order: "INV-71" });
@@ -3610,7 +3619,7 @@ async function legs(K, ck) {
     const kept = w.db.raw.prepare("SELECT code FROM persons WHERE person = ?").get(person);
     ck(r.status === 200 && Object.keys(r.body).sort().join() === "certificate,code,computers,doors,doorsSig,ok,seat" + (PIN_OFFERS ? ",storeOffer" : "") && Array.isArray(r.body.doors) && r.body.doors.length === 0 && !!cert && Object.keys(cert).sort().join() === CERT_KEYS
       && cert.kind === "etiuda-seat-certificate" && cert.format === 1 && cert.desk === desk.pub && cert.licence === refFor(w, lic.id)
-      && cert.person === personOn(w, lic.id, person) && cert.code === r.body.code && CODE_RE.test(r.body.code) && !!kept && kept.code === r.body.code
+      && cert.person === personOn(w, lic.id, person) && cert.mark === seatMarkOn(w, lic.id, r.body.code) && !("code" in cert) && CODE_RE.test(r.body.code) && !!kept && kept.code === r.body.code
       && cert.issued === w.clock.now && deskCount(w, lic.id) === 1,
       "s71a a desk's first sign-in, signed by its own key with the token bound to it, takes a desk seat and answers a seat certificate and the"
       + " person's code (and the licence's doors, none here): the licence's public reference, the desk key, the person's per-licence pseudonym, issued now: " + r.status + " " + r.text.slice(0, 60));
@@ -5515,7 +5524,7 @@ async function legs(K, ck) {
     const solo = await deskSignin(w, googleToken(w, { sub: "s107-solo" }), { desk: "s107-s" });
     const member = await deskSignin(w, msToken(w, { sub: "s107-member" }), { desk: "s107-m" });
     const own = solo.body && solo.body.certificate, org = member.body && member.body.certificate;
-    const here = (c, deskOnly) => Buffer.from("etiuda-seat-certificate" + NL + [c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig.keyId]
+    const here = (c, deskOnly) => Buffer.from("etiuda-seat-certificate" + NL + [c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig.keyId]
       .concat(deskOnly ? ["desk-only"] : []).join(NL), "utf8");
     const holds = (c, bytes) => { try { return crypto.verify(null, bytes, crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"),
       Buffer.from(c.via.key.pub, "hex")]), format: "der", type: "spki" }), Buffer.from(String(c.sig.value), "hex")); } catch { return false; } };
@@ -5811,7 +5820,7 @@ async function legs(K, ck) {
     /* An organisation member a co-lead also admitted by code, as from the Team list: the organisation still seats them. */
     const j0 = await deskSignin(w, msToken(w, { sub: "s109-listed" }), { desk: "s109-j", t: tn() });
     const listed = personHash(w, msIss(TENANT_A), "s109-listed"), jOut = j0.body.certificate && j0.body.certificate.person;
-    const jAdmit = await admitPerson(w, k2, j0.body.certificate && j0.body.certificate.code);
+    const jAdmit = await admitPerson(w, k2, j0.body && j0.body.code);
     const unknown = await freeSeat(w, k1, "desk", "ee".repeat(32));
     const held = deskCount(w, lic.id);
     /* (a) a co-lead frees nobody another lead admitted, nor anyone the organisation seats, whoever admitted them by code too. */
@@ -6506,12 +6515,44 @@ async function legs(K, ck) {
   await leg("E6", async () => {
     const base = await e6Base();
     if (!base) { ck(false, "E6 the base's service files (" + E6_BASE + ") could not be read from tests/fixtures/e6-base, so nothing was compared"); return; }
-    const mine = await admitScript(Object.assign({}, K, { rules: RULES_OFFER }));
+    /* AND THE PERSON'S MARK (the privacy clause): each seat certificate names the person by the service's keyed mark where the base's
+       named their code, which the answer itself carries (`code` to a desk, `me` to a Studio); compared with the code put back in the mark's
+       place and signed again under the world's service key, and the doors' signature over it signed again, so the rest of each
+       certificate and answer is the base's byte for byte, the base naming the code. Counted; a certificate carrying the code beside its mark counts as bad. */
+    let markN = 0, markBad = 0;
+    const unMark = m => {
+      const at = m.indexOf(" ", m.indexOf(" ") + 1) + 1;
+      let body;
+      try { body = JSON.parse(m.slice(at)); } catch { return m; }
+      const code = body && (typeof body.code === "string" ? body.code : typeof body.me === "string" ? body.me : null);
+      if (!code) return m;
+      let changed = false;
+      const back = c => {
+        if (!c || c.kind !== "etiuda-seat-certificate" || typeof c.mark !== "string" || !c.sig) return c;
+        if ("code" in c || !/^[0-9a-f]{64}$/.test(c.mark)) markBad++;
+        const out = {};
+        for (const k of Object.keys(c)) if (k === "mark") out.code = code; else if (k !== "code") out[k] = c[k];
+        out.sig = { alg: c.sig.alg, keyId: c.sig.keyId };
+        const laid = Object.assign({}, out, { mark: code });
+        delete laid.code;
+        out.sig.value = crypto.sign(null, Buffer.from(RQ.seatCertBytes(laid)), SERVICEK.privateKey).toString("hex");
+        markN++;
+        changed = true;
+        return out;
+      };
+      if (body.certificate) body.certificate = back(body.certificate);
+      if (body.certificates && typeof body.certificates === "object") for (const k of Object.keys(body.certificates)) body.certificates[k] = back(body.certificates[k]);
+      if (!changed) return m;
+      if (typeof body.doorsSig === "string" && body.certificate && Array.isArray(body.doors))
+        body.doorsSig = crypto.sign(null, Buffer.from(RQ.seatDoorsBytes({ certificate: body.certificate, doors: body.doors })), SERVICEK.privateKey).toString("hex");
+      return m.slice(0, at) + JSON.stringify(body);
+    };
+    const mine = (await admitScript(Object.assign({}, K, { rules: RULES_OFFER }))).map(unMark);
     const theirs = base.transcript || (base.transcript = await admitScript(Object.assign({}, base.K, { rules: RULES_OFFER })));
     const okDesk = m => m.startsWith("signin/desk 200 ") && m.indexOf('"ok":true') >= 0;
     const diff = mine.findIndex((m, i) => m !== theirs[i]);
-    ck(mine.length === theirs.length && diff < 0 && mine.length >= 20 && mine.some(okDesk) && mine.some(m => m.startsWith("seat/list 200 ")),
-      "E6 an \"admit\" licence's answers, " + mine.length + " routes' worth over a whole team's life, are the base's (" + E6_BASE + ") byte for byte"
+    ck(mine.length === theirs.length && diff < 0 && markN > 0 && markBad === 0 && mine.length >= 20 && mine.some(okDesk) && mine.some(m => m.startsWith("seat/list 200 ")),
+      "E6 an \"admit\" licence's answers, " + mine.length + " routes' worth over a whole team's life, are the base's (" + E6_BASE + ") byte for byte, the person's mark put back as the code on " + markN + " certificates (" + markBad + " carrying the code)"
       + (diff >= 0 ? ": first differs at " + diff + ": " + String(mine[diff]).slice(0, 160) + " | base: " + String(theirs[diff]).slice(0, 160) : ""));
   });
 
@@ -7791,9 +7832,9 @@ async function legs(K, ck) {
   });
 
   /* THE BYTES A SEAT CERTIFICATE'S SIGNATURE COVERS, written here from the interface (the addendum on the member certificate, point 1), not
-     taken from requests.mjs: the kind's line, format, licence, desk, person, code, issued, until and the key id, then "pooled", "desk-only",
+     taken from requests.mjs: the kind's line, format, licence, desk, person, mark, issued, until and the key id, then "pooled", "desk-only",
      "member" and "lead", each only where its field is true. signedHere: the delegated key's signature holds over them. */
-  const certBytesHere = c => Buffer.from(["etiuda-seat-certificate", c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig && c.sig.keyId]
+  const certBytesHere = c => Buffer.from(["etiuda-seat-certificate", c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig && c.sig.keyId]
     .concat(c.pooled === true ? ["pooled"] : [], c.deskOnly === true ? ["desk-only"] : [], c.member === true ? ["member"] : [], c.lead === true ? ["lead"] : [])
     .map(String).join(NL), "utf8");
   const signedHere = c => { try { return crypto.verify(null, certBytesHere(c), crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"),
@@ -7865,7 +7906,7 @@ async function legs(K, ck) {
      marked member and no other mark, its signature holding over the bytes written here (signedHere), the mark's line among them. Whether
      the pinned relay takes it is RS7m's. */
   const memberHolds = (w, cert, pub, id, person, code, at, until) => !!cert && certHolds(cert) && signedHere(cert) && cert.desk === pub && cert.licence === refFor(w, id)
-    && cert.person === personOn(w, id, person) && cert.code === code && cert.issued === at && cert.until === until
+    && cert.person === personOn(w, id, person) && cert.mark === seatMarkOn(w, id, code) && !("code" in cert) && cert.issued === at && cert.until === until
     && cert.member === true && cert.deskOnly === undefined && cert.pooled === undefined && cert.lead === undefined;
   const MEMBER_MS = C.MEMBER_DAYS * DAY;
   const certsSaid = r => (r && r.body && r.body.certificates ? Object.keys(r.body.certificates).join("+") : "none");
@@ -8074,7 +8115,7 @@ async function legs(K, ck) {
     const D = await import("../src/desk-seat.mjs");
     const desk = newKey(), deskId = Engine.deskRules().branchIdOf(desk.pub), ref = "ab".repeat(16), now = T0;
     const signed = o => {
-      const c = Object.assign({ kind: "etiuda-seat-certificate", format: 1, licence: ref, desk: desk.pub, person: "cd".repeat(32), code: "ABCDEFGHJKMNPQRS",
+      const c = Object.assign({ kind: "etiuda-seat-certificate", format: 1, licence: ref, desk: desk.pub, person: "cd".repeat(32), mark: "ef".repeat(32),
         issued: now, until: now + DAY, via: DELEGATION, sig: { alg: "Ed25519", keyId: DELEGATION.key.id, value: "" } }, o || {});
       c.sig.value = SERVICEK.sign(K.Q.seatCertBytes(c));
       return c;
@@ -9320,8 +9361,11 @@ async function legs(K, ck) {
       };
       const endOf = (desk, rtv, signer) => { const t = tn(); return w.call("store/end", { desk: desk.pub, rt: rtv, t, sig: (signer || desk).sign(RQ.storeEndBytes({ desk: desk.pub, rt: rtv, t })) }); };
       const rows = () => w.db.raw.prepare("SELECT rt, ended_at FROM stores ORDER BY rt").all().map(r => r.rt.slice(0, 6) + (r.ended_at ? "-ended" : ""));
-      const holds = (r, desk, S, code) => r.status === 200 && !!r.body && !!r.body.grant && r.body.grant.kind === "etiuda-store-grant" && r.body.grant.code === code
-        && RELAY.grantWhy(r.body.grant, S.pub, w.clock.now, [ROOTK.pub]) === null && !!r.body.store
+      /* The grant and certificate name the person by the service's keyed mark of their code, and never the code itself. */
+      const markOf = code => hmac(w.hashKey, "etiuda-licence-store-mark", code);
+      const holds = (r, desk, S, code) => r.status === 200 && !!r.body && !!r.body.grant && r.body.grant.kind === "etiuda-store-grant"
+        && r.body.grant.mark === markOf(code) && !("code" in r.body.grant) && !!r.body.store && r.body.store.mark === markOf(code) && !("code" in r.body.store)
+        && RELAY.grantWhy(r.body.grant, S.pub, w.clock.now, [ROOTK.pub]) === null
         && RELAY.storeCertWhy(r.body.store, desk.pub, w.clock.now, [ROOTK.pub]) === null && r.body.store.until - r.body.store.issued === DAY;
 
       /* S1: g1 and g2, just signed in on the licence, each make a company store; g3, on the second licence, a store of its own. */
@@ -9334,7 +9378,7 @@ async function legs(K, ck) {
       const c = await grantOf(T.g3.desk, rt(3), S3);
       const made3 = holds(c, T.g3.desk, S3, T.g3.code) && await relay.make(rt(3), S3, c.body.grant, T.g3.desk, w.clock.now, c.body.store);
       ck(made1 && open1 === "open" && made2 && made3,
-        "S1a a desk its sign-in just seated is handed its person's store grant for S, naming their code, and its store certificate for a day; the"
+        "S1a a desk its sign-in just seated is handed its person's store grant for S, naming the keyed mark of their code, and its store certificate for a day; the"
         + " relay makes the store and opens the desk's session with it: " + JSON.stringify([a.status, open1, b.status, c.status]));
 
       /* Only a desk its own sign-in seated within the hour: two hours on, refused; renewed, handed again. Another person's store, another
@@ -17988,6 +18032,163 @@ async function legs(K, ck) {
       + JSON.stringify({ made, before, out: reason(out), late: reason(late), back: reason(back), backOpens }));
   });
 
+  await leg("LR12", async () => {
+    /* A member seated by their organisation erases themselves while their desk's quiet renewal is between its reads and its seat batch: the
+       organisation still admits colleagues, so only the batch's own read of the held desk can refuse it. */
+    const w = world(K), ko = newKey();
+    let n = 0;
+    const tn = () => w.clock.now + 10 * (++n);
+    const own = await signin(w, ko, MS, msToken(w, { sub: "lr12-owner" }), { t: tn() });
+    await attach(w, { tenant: TENANT_A, seats: 3, order: "INV-LR12", owner: own.body.me });
+    const tok = () => msToken(w, { sub: "lr12-m" });
+    const m0 = await deskSignin(w, tok(), { desk: "lr12-m", t: tn() });
+    const P = personHash(w, msIss(TENANT_A), "lr12-m");
+    w.clock.now += 1000;
+    let er = null;
+    const late = await beforeBatch(w, /^INSERT INTO seats \(person/, async () => { er = await eraseMe(w, deskOf("lr12-m"), tok()); },
+      () => deskSignin(w, tok(), { desk: "lr12-m", renew: true, t: tn() }));
+    const left = Object.fromEntries(["seats", "desk_keys", "person_desks", "persons"].map(t => [t, has(w, t + " WHERE person = ?", P)]));
+    ck(certHolds(m0.body && m0.body.certificate) && !!er && er.status === 200 && late.status !== 200 && !(late.body && late.body.certificate)
+      && Object.values(left).every(x => x === 0),
+      "LR12 an erasure landing between a desk renewal's reads and its seat batch stays: no certificate, and no seat, desk, held key or person"
+      + " written again: " + JSON.stringify({ m0: reason(m0), er: reason(er), late: reason(late), left }));
+  });
+
+  await leg("LR11", async () => {
+    /* A person's desk renews on their own trial; their first payment lands between that renewal's reads and its seat batch, ending the trial
+       and moving their seat to the paid licence. The renewal moves nothing back, and the next one is certified on the paid licence. */
+    const w = world(K);
+    let n = 0;
+    const tn = () => w.clock.now + 10 * (++n);
+    const tok = () => msToken(w, { tid: tenant(911), sub: "lr11-p" });
+    const P = personHash(w, msIss(tenant(911)), "lr11-p");
+    const first = await deskSignin(w, tok(), { desk: "lr11-p", t: tn() });
+    const trial = w.db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND trial_ends IS NOT NULL").get(P);
+    w.clock.now += 1000;
+    let paid = null;
+    const late = await beforeBatch(w, /^INSERT INTO seats \(person/, async () => {
+      w.db.raw.exec((await (w.AT || AT).makeAttachSql({ personal: true, owner: first.body.code, org: "One desk", seats: 1, order: "INV-LR11" }, w.clock.now)).sql);
+      paid = w.db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND trial_ends IS NULL AND refunded = 0").get(P);
+    }, () => deskSignin(w, tok(), { desk: "lr11-p", renew: true, t: tn() }));
+    const seatOn = () => (w.db.raw.prepare("SELECT licence FROM seats WHERE person = ?").get(P) || {}).licence;
+    const after = seatOn();
+    const lateCert = late.body && late.body.certificate;
+    w.clock.now += 1000;
+    const next = await deskSignin(w, tok(), { desk: "lr11-p", renew: true, t: tn() });
+    ck(certHolds(first.body && first.body.certificate) && !!trial && !!paid && after === paid.id && late.status === 503 && !(lateCert && lateCert.licence === refFor(w, trial.id))
+      && certHolds(next.body && next.body.certificate) && next.body.certificate.licence === refFor(w, paid.id) && seatOn() === paid.id,
+      "LR11 a first payment landing between a desk renewal's reads and its seat batch keeps the seat on the paid licence: the renewal is a passing"
+      + " refusal that certifies nothing on the ended trial, and the next one is certified on the paid licence: "
+      + JSON.stringify({ first: reason(first), late: reason(late), seat: after === (paid && paid.id) ? "paid" : after === (trial && trial.id) ? "trial" : after,
+        lateOnTrial: !!lateCert && !!trial && lateCert.licence === refFor(w, trial.id), next: reason(next) }));
+  });
+
+  await leg("LR11b", async () => {
+    /* The same for Studio's quiet renewal on its owner's Studio trial: the seat and the key's binding stay on the paid licence. */
+    const w = world(K), k = newKey();
+    let n = 0;
+    const tn = () => w.clock.now + 10 * (++n);
+    const tok = () => msToken(w, { tid: tenant(912), sub: "lr11b-p" });
+    const P = personHash(w, msIss(tenant(912)), "lr11b-p");
+    const first = await signin(w, k, MS, tok(), { t: tn() });
+    const trial = w.db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND trial_ends IS NOT NULL").get(P);
+    w.clock.now += 1000;
+    let paid = null;
+    const late = await beforeBatch(w, /^INSERT INTO seats \(person/, async () => {
+      w.db.raw.exec((await (w.AT || AT).makeAttachSql({ personal: true, owner: first.body.me, org: "One desk", seats: 1, order: "INV-LR11B" }, w.clock.now)).sql);
+      paid = w.db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND trial_ends IS NULL AND refunded = 0").get(P);
+    }, () => renew(w, k, MS, tok(), { t: tn() }));
+    const seat = (w.db.raw.prepare("SELECT licence FROM seats WHERE person = ?").get(P) || {}).licence;
+    ck(first.status === 200 && !!trial && !!paid && late.status === 503 && seat === paid.id && w.bound(k) === paid.id,
+      "LR11b a first payment landing between a Studio renewal's reads and its seat batch keeps the seat and the key's binding on the paid"
+      + " licence, and the renewal is a passing refusal: " + JSON.stringify({ first: reason(first), late: reason(late),
+        seat: seat === (paid && paid.id) ? "paid" : seat === (trial && trial.id) ? "trial" : seat, bound: w.bound(k) === (paid && paid.id) ? "paid" : w.bound(k) }));
+  });
+
+  await leg("VX1", async () => {
+    /* As LR11, the payment landing 1 ms after the renewal's reads, as a later request does: the trial ends after the renewal's own now. */
+    const w = world(K);
+    let n = 0;
+    const tn = () => w.clock.now + 10 * (++n);
+    const tok = () => msToken(w, { tid: tenant(913), sub: "vx1-p" });
+    const P = personHash(w, msIss(tenant(913)), "vx1-p");
+    const first = await deskSignin(w, tok(), { desk: "vx1-p", t: tn() });
+    const trial = w.db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND trial_ends IS NOT NULL").get(P);
+    w.clock.now += 1000;
+    let paid = null;
+    const readAt = w.clock.now;
+    const late = await beforeBatch(w, /^INSERT INTO seats \(person/, async () => {
+      w.clock.now += 1;
+      w.db.raw.exec((await (w.AT || AT).makeAttachSql({ personal: true, owner: first.body.code, org: "One desk", seats: 1, order: "INV-VX1" }, w.clock.now)).sql);
+      paid = w.db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND trial_ends IS NULL AND refunded = 0").get(P);
+    }, () => deskSignin(w, tok(), { desk: "vx1-p", renew: true, t: readAt }));
+    const after = (w.db.raw.prepare("SELECT licence FROM seats WHERE person = ?").get(P) || {}).licence;
+    const lateCert = late.body && late.body.certificate;
+    ck(certHolds(first.body && first.body.certificate) && !!trial && !!paid && after === paid.id && late.status === 503 && !(lateCert && lateCert.licence === refFor(w, trial.id)),
+      "VX1 a first payment landing 1 ms after a desk renewal's reads keeps the seat on the paid licence, and the renewal is a passing refusal: "
+      + JSON.stringify({ late: reason(late), seat: after === (paid && paid.id) ? "paid" : after === (trial && trial.id) ? "trial" : after,
+        lateOnTrial: !!lateCert && !!trial && lateCert.licence === refFor(w, trial.id) }));
+  });
+
+  await leg("VX2", async () => {
+    /* The same for Studio's renewal. */
+    const w = world(K), k = newKey();
+    let n = 0;
+    const tn = () => w.clock.now + 10 * (++n);
+    const tok = () => msToken(w, { tid: tenant(914), sub: "vx2-p" });
+    const P = personHash(w, msIss(tenant(914)), "vx2-p");
+    const first = await signin(w, k, MS, tok(), { t: tn() });
+    const trial = w.db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND trial_ends IS NOT NULL").get(P);
+    w.clock.now += 1000;
+    let paid = null;
+    const readAt = w.clock.now;
+    const late = await beforeBatch(w, /^INSERT INTO seats \(person/, async () => {
+      w.clock.now += 1;
+      w.db.raw.exec((await (w.AT || AT).makeAttachSql({ personal: true, owner: first.body.me, org: "One desk", seats: 1, order: "INV-VX2" }, w.clock.now)).sql);
+      paid = w.db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND trial_ends IS NULL AND refunded = 0").get(P);
+    }, () => renew(w, k, MS, tok(), { t: readAt }));
+    const seat = (w.db.raw.prepare("SELECT licence FROM seats WHERE person = ?").get(P) || {}).licence;
+    ck(first.status === 200 && !!trial && !!paid && late.status === 503 && seat === paid.id && w.bound(k) === paid.id,
+      "VX2 a first payment landing 1 ms after a Studio renewal's reads keeps the seat and the key's binding on the paid licence, and the renewal"
+      + " is a passing refusal: " + JSON.stringify({ late: reason(late), seat: seat === (paid && paid.id) ? "paid" : seat === (trial && trial.id) ? "trial" : seat,
+        bound: w.bound(k) === (paid && paid.id) ? "paid" : w.bound(k) === (trial && trial.id) ? "trial" : w.bound(k) }));
+  });
+
+  await leg("VX3", async () => {
+    /* A desk's own trial has ended, so its quiet renewal finds no licence and waits (holdAndSpend); the person erases themselves between
+       that renewal's reads and its wait batch. */
+    const w = world(K);
+    let n = 0;
+    const tn = () => w.clock.now + 10 * (++n);
+    const tok = () => msToken(w, { tid: tenant(915), sub: "vx3-p" });
+    const P = personHash(w, msIss(tenant(915)), "vx3-p");
+    const first = await deskSignin(w, tok(), { desk: "vx3-p", t: tn() });
+    w.clock.now += 40 * DAY;
+    let er = null;
+    const late = await beforeBatch(w, /^INSERT INTO (persons|seen)/, async () => { er = await eraseMe(w, deskOf("vx3-p"), tok()); },
+      () => deskSignin(w, tok(), { desk: "vx3-p", renew: true, t: tn() }));
+    const left = Object.fromEntries(["seats", "desk_keys", "person_desks", "persons"].map(t => [t, has(w, t + " WHERE person = ?", P)]));
+    ck(certHolds(first.body && first.body.certificate) && !!er && er.status === 200 && late.status !== 200 && Object.values(left).every(x => x === 0),
+      "VX3 an erasure landing between a lapsed desk's renewal reads and its wait batch stays: nothing of the person is written again: "
+      + JSON.stringify({ first: reason(first), er: reason(er), late: reason(late), left }));
+  });
+
+  await leg("VX3e", async () => {
+    /* No lock-out from VX3's re-check: a renewal reaches the wait only from a held desk (the route's read refuses any other first), so a
+       managed renewal that waits for a seat waits again, and one from a desk never signed in is refused before anything is written. */
+    const { w, tn } = await entraOf("vx3e", { seats: 1 });
+    const a = await deskSignin(w, idt(w, "vx3e-a"), { desk: "vx3e-a", t: tn(), access: acc(w, "vx3e-a", ["Etiuda.Agent"]) });
+    const b = await deskSignin(w, idt(w, "vx3e-b"), { desk: "vx3e-b", t: tn(), access: acc(w, "vx3e-b", ["Etiuda.Agent"]) });
+    const again = await deskSignin(w, idt(w, "vx3e-b"), { desk: "vx3e-b", renew: true, t: tn(), access: acc(w, "vx3e-b", ["Etiuda.Agent"]) });
+    const never = await deskSignin(w, idt(w, "vx3e-n"), { desk: "vx3e-n", renew: true, t: tn(), access: acc(w, "vx3e-n", ["Etiuda.Agent"]) });
+    const heldB = has(w, "person_desks WHERE person = ? AND signed_at > 0", P_A(w, "vx3e-b"));
+    const keptN = has(w, "persons WHERE person = ?", P_A(w, "vx3e-n"));
+    ck(a.status === 200 && !!a.body.certificate && b.status === 200 && b.body.reason === "waiting" && again.status === 200 && again.body.reason === "waiting"
+      && again.body.managed === true && heldB === 1 && never.status === 403 && keptN === 0,
+      "VX3e a managed desk renewal waiting for a seat waits again with its desk held, and a renewal from a desk never signed in is refused"
+      + " before the wait, writing nothing: " + JSON.stringify({ a: reason(a), b: reason(b), again: reason(again), never: reason(never), heldB, keptN }));
+  });
+
   /* `run`'s first statement run alone (not in a batch) whose SQL matches `re` runs `between` first; the calls `between` makes are not caught. */
   const beforeRun = async (w, re, between, run) => {
     const db = w.env.DB, real = db.prepare;
@@ -23431,6 +23632,13 @@ const PLANTS = [
   { name: "carry-no-seat", reds: ["CV2"], subs: [["attach.mjs", "+ \" WHERE n > \" + ROOM(q) + \" AND \" + G(q)", "+ \" WHERE 0 AND n > \" + ROOM(q) + \" AND \" + G(q)"]] },
   { name: "carry-seated", reds: ["CV3"], subs: [["attach.mjs", "\" AND \" + s + \".proved_at > 0\"; /* plant:carry-seated */", "\"\";"]] },
   { name: "desk-trial-full", reds: ["CV2"], subs: [["core.mjs", "const why = await trialFull(c.db, s.person, row.id, c.now) ? \"trial-full\" : \"waiting\"; /* plant:desk-trial-full */", "const why = \"waiting\";"]] },
+  { name: "renew-runs-batch", reds: ["LR11", "LR11b", "VX1", "VX2"], subs: [["core.mjs", `if (opt.runs) gate += "AND " + RUNS_AS_READ(L, NOW, q(opt.runs)) + " "; /* plant:renew-runs-batch */`, ""]] },
+  { name: "renew-runs-answer", reds: ["LR11b", "VX2"], subs: [["core.mjs", `if (!got.ok && !got.spent && runs && !await runsAsRead(c.db, row.id, c.now, runs)) return unavailable(); /* plant:renew-runs-answer */`, ""]] },
+  { name: "desk-renew-runs-answer", reds: ["LR11", "VX1"], subs: [["core.mjs", `if (renew && !await runsAsRead(c.db, row.id, c.now, licenceEnd(row))) return unavailable(); /* plant:desk-renew-runs-answer */`, ""]] },
+  { name: "renew-runs-as-read", reds: ["VX1", "VX2"], subs: [["core.mjs", `+ "CASE WHEN r.trial_ends IS NULL THEN r.paid_until ELSE r.trial_ends END >= " + END + ")";`, `+ "CASE WHEN r.trial_ends IS NULL THEN r.paid_until ELSE r.trial_ends END >= " + END + " - 9000000000000)";`]] },
+  { name: "wait-renew-strict", reds: ["VX3e"], subs: [["core.mjs", `+ "WHERE person = ?3 AND desk_key = ?4 AND signed_at > 0) ON CONFLICT (digest) DO NOTHING")`, `+ "WHERE person = ?3 AND desk_key = ?4 AND signed_at > ?2) ON CONFLICT (digest) DO NOTHING")`]] },
+  { name: "wait-renew-held", reds: ["VX3"], subs: [["core.mjs", `.bind(spend.digest, spend.until, s.person, b.desk)] : []; /* plant:wait-renew-held */`, `.bind(spend.digest, spend.until, s.person, b.desk)].slice(0, 0) : [];`]] },
+  { name: "renew-held-batch", reds: ["LR12"], subs: [["core.mjs", `if (opt.notOut) gate += "AND EXISTS (SELECT 1 FROM person_desks WHERE person = " + P + " AND desk_key = " + q(opt.deskKey) + " AND signed_at > 0) "; /* plant:renew-held-batch */`, ""]] },
 ];
 const FILES = ["core.mjs", "requests.mjs", "schema.sql", "pay.mjs", "pay-paddle.mjs", "pay-stripe.mjs", "attach.mjs", "erase.mjs"];
 /* The files a plant may change that are not copied as modules: the scripts are rewritten to sit beside the copies, the migrations read as text. */

@@ -197,8 +197,8 @@ async function runStudioAndUiChecks(ck = check) {
   };
   const enTitled = painted("en", openNow), plTitled = painted("pl", openNow), enBare = painted("en", untitled), plBare = painted("pl", untitled);
   const said = {
-    plStill: plTitled.includes("Nadal zawiera 14"), plFrom: plTitled.includes("Usuni\u0119to z odpowiedzi \u201eMain policy\u201d"),
-    enOther: enBare.includes("Removed from another reply"), plOther: plBare.includes("Usuni\u0119to z innej odpowiedzi"),
+    plStill: plTitled.includes("Nadal zawiera 14"), plFrom: plTitled.includes("Usuni\u0119to z karty \u201eMain policy\u201d"),
+    enOther: enBare.includes("Removed from another card"), plOther: plBare.includes("Usuni\u0119to z innej karty"),
     enTitled: enTitled.includes("Removed from Main policy"),
   };
   ck(Object.values(said).every(Boolean), "cn16 the changed-number row says its card's title, or another card where none is known, as whole sentences, in English and in Polish: " + JSON.stringify(said));

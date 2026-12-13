@@ -175,7 +175,7 @@ async function main(argv) {
         && cardsOnDisk().every(c => c.id !== fresh4.card.id),
     "pg4a pressing Delete card removes the card from the file and the page and opens the undo state with its title");
   const bar4 = home.node("#undo");
-  check(bar4.hidden === false && /Deleted the reply “Bravo, shorter”\./.test(text(bar4.innerHTML))
+  check(bar4.hidden === false && /Deleted the card “Bravo, shorter”\./.test(text(bar4.innerHTML))
         && /data-act="card-undo"/.test(bar4.innerHTML) && />Ctrl\+Z</.test(bar4.innerHTML),
     "pg4b markup: the bar at the foot says what was deleted, offers Undo and names the key: " + JSON.stringify(text(bar4.innerHTML)));
   await P.ACTS["card-undo"]();
@@ -259,14 +259,14 @@ async function main(argv) {
     + " card's comparison loaded");
   P.paint();
   const pg = home.node("#main").innerHTML;
-  check(/<h1 class="hist-h1">Reply history:&nbsp;<span class="nw">Bravo, shorter<\/span><\/h1>/.test(pg) &&/Pick any two revs to compare them in the Archive&#39;s table\./.test(pg),
+  check(/<h1 class="hist-h1">Card history:&nbsp;<span class="nw">Bravo, shorter<\/span><\/h1>/.test(pg) &&/Pick any two revs to compare them in the Archive&#39;s table\./.test(pg),
     "pg7b markup: the page is headed Card history with the card's title and says to pick two revisions");
   const nodesPg = [...pg.matchAll(/<span class="hnode( on)?" role="radio" aria-checked="(\w+)" data-act="hist-pick" data-e="([^"]+)"[^>]*><b>rev (\d+)</g)];
   check(nodesPg.map(m => m[4]).join() === "1,4,9,14" && nodesPg.filter(m => m[2] === "true").map(m => m[4]).join() === "4,9",
     "pg7c markup: the strip holds the card's editions oldest first, rev 1, 4, 9 and the newest edition 14, with 4 and"
     + " 9 picked: " + JSON.stringify(nodesPg.map(m => [m[4], m[2]])));
   check(pg.includes("<h3>What changes · rev" + NB + "4 (" + published[4] + ") → rev" + NB + "9 (" + published[9] + ") “Note for revision 9.”</h3>")
-        && /<th>What changes<\/th><th>Was<\/th><th>Becomes<\/th>/.test(pg) && pg.includes("changed reply " + ids.bravo + " text.en")
+        && /<th>What changes<\/th><th>Was<\/th><th>Becomes<\/th>/.test(pg) && pg.includes("changed card " + ids.bravo + " body.en")
         && !pg.includes(ids.delta),
     "pg7d markup: the Archive's own table, headed with the two revisions and the note, over this card's change alone");
   check(new RegExp('data-act="hist-restore" data-e="' + published[4] + '" title="rev' + NB + '4 \\(' + published[4] + '\\)">[^]*?Restore the text of rev 4').test(pg)
@@ -369,7 +369,7 @@ async function main(argv) {
   P.S.undo = { title: "Bravo, shorter", dir: P.S.open.dir }; P.paintUndo();
   const shown10 = home.node("#undo").hidden === false;
   await P.ACTS["card-undo"]();
-  check(shown10 && P.S.undo === null && home.node("#undo").hidden === true && /no longer remembers the deleted reply/.test(P.errText())
+  check(shown10 && P.S.undo === null && home.node("#undo").hidden === true && /no longer remembers the deleted card/.test(P.errText())
         && Buffer.compare(fs.readFileSync(draftAt(dir)), bytes10) === 0,
     "pg10f an Undo refused because the worker has no record (it restarted) closes the bar too, after it was on offer: "
     + P.errText());
@@ -459,7 +459,7 @@ async function main(argv) {
   const line13 = P.chgLine({ did: { kind: "rollback", edition: published[4], rev: 4 }, cards: [moved13(ids.delta), moved13(ids.bravo)] });
   const line13b = P.chgLine({ did: { kind: "rollback", edition: published[4], rev: null }, cards: [], other: { keys: ["langs"], was: {}, now: {} } });
   /* text() reads the page's no-break spaces (between a number and its word) as spaces */
-  check(text(line13.line) === "Restored rev 4 (" + published[4] + ") to the draft." && text(line13.size) === "2 replies"
+  check(text(line13.line) === "Restored rev 4 (" + published[4] + ") to the draft." && text(line13.size) === "2 cards"
         && text(line13b.line) === "Restored revision " + published[4] + " to the draft." && line13b.size === "",
     "pg13f the Changes list names it by its rev and edition, or its edition where there is no rev, with the cards it moved: "
     + JSON.stringify([line13, line13b]));
@@ -471,8 +471,8 @@ async function main(argv) {
              one: page.chgLine({ did: { kind: "accept" }, cards: [born("c-one")] }).line };
   };
   const accEn = accLines(P), accPl = accLines(loadPage({ api, uiLang: "pl" }).page);
-  const accOk = (en, pl) => text(en.two) === "Accepted replies from Proposals: 2" && text(pl.two) === "Przyjęto odpowiedzi z Propozycji: 2"
-    && /^Added the reply /.test(text(en.one));
+  const accOk = (en, pl) => text(en.two) === "Accepted cards from Proposals: 2" && text(pl.two) === "Przyjęto karty z Propozycji: 2"
+    && /^Added the card /.test(text(en.one));
   check(accOk(accEn, accPl),
     "pg14 an acceptance of several cards from Proposals is one line with their count in English and Polish, and of one card that card's line: "
     + JSON.stringify([accEn, accPl]));

@@ -24,10 +24,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRATCH = path.join(ROOT, "scratch", "stats-lang");
 const EXPECTED = 8;
 const WORDS = {
-  cards: "Replies", searches: "Searches", intents: "Scenarios",
-  title: "Reply", category: "Category", status: "Status", retired: "Retired",
+  cards: "Cards", searches: "Searches", intents: "Intents",
+  title: "Card", category: "Category", status: "Status", retired: "Retired",
   copies: "Copies in the period", copiesLang: "Copies, {LANG}",
-  count: "Count", intent: "Scenario", times: "Times", totals: "All replies", lang: "en",
+  count: "Count", intent: "Intent", times: "Times", totals: "All cards", lang: "en",
 };
 
 let asserted = 0, failed = 0;
@@ -62,7 +62,7 @@ async function exportBook(name, withLangs) {
   const share = path.join(base, "share");
   fs.mkdirSync(projects, { recursive: true });
   fs.mkdirSync(share, { recursive: true });
-  const made = await Studio.newProject(projects, "Replies", [
+  const made = await Studio.newProject(projects, "Cards", [
     { code: "en", name: "English" }, { code: "pl", name: "Polish" },
   ]);
   const shelf = (await Studio.addTag(made.dir, "shelf", { en: "Goods" })).tag.id;
@@ -96,7 +96,7 @@ async function exportBook(name, withLangs) {
 
 function langCells(file) {
   const wb = readWorkbook(fs.readFileSync(file));
-  const sheet = wb.sheets.find(s => s.name === "Replies");
+  const sheet = wb.sheets.find(s => s.name === "Cards");
   const grid = sheetGrid(sheet);
   const head = grid[0] || [];
   const pl = head.indexOf("Copies, PL");

@@ -163,7 +163,7 @@ function forkFor(shape, values, provider) {
       : "import the file as one column and let a person split it by hand",
     exact: true, sends: "nothing leaves this desk", costs: "nothing",
   };
-  const modelWhat = noteOf("ask a model to find the replies in the text");
+  const modelWhat = noteOf("ask a model to find the cards in the text");
   const model = {
     name: "model",
     available: !!provider,
@@ -277,7 +277,8 @@ function examine(o) {
     if (other.length)
       note("warning", noteOf("sheets with content in this workbook: {N}. Only \"{SHEET}\" was"
         + " read; import the others separately", { N: other.length + 1, SHEET: sheet.name }));
-    workbook.unread.forEach(u => note("warning", noteOf("not read on a sheet: {WHAT} (parts: {N}). Such content cannot become replies", { WHAT: { frame: u.what }, N: u.parts })));
+    workbook.unread.forEach(u => note("warning", noteOf("not read on a sheet: {WHAT} (parts: {N})."
+      + " Such content cannot become cards", { WHAT: { frame: u.what }, N: u.parts })));
     workbook.notes.forEach(n => {
       if (n.what === "date-not-converted")
         note("warning", noteOf("the cell {REF} is formatted as a date and was read as the number"

@@ -90,33 +90,33 @@ async function main(argv = []) {
   /* ---- 2. SRC/ REFUSALS: DELETE PUBLISHED AND RETIRE UNPUBLISHED --------------------- */
   const delPub = await refusal(S.deleteCard(dir, idPub1));
   check(delPub && delPub.said
-        && delPub.said.frame === "reply {ID} has already been published, so it can only be retired, not deleted"
+        && delPub.said.frame === "card {ID} has already been published, so it can only be retired, not deleted"
         && delPub.said.vars.ID === JSON.stringify(idPub1),
     "rd2a deleteCard refuses a published card with refusal frame");
 
   const retUnpub = await refusal(S.retireCard(dir, idUnpub1));
   check(retUnpub && retUnpub.said
-        && retUnpub.said.frame === "reply {ID} has never been published, so it can only be deleted, not retired"
+        && retUnpub.said.frame === "card {ID} has never been published, so it can only be deleted, not retired"
         && retUnpub.said.vars.ID === JSON.stringify(idUnpub1),
     "rd2b retireCard refuses a never-published card with refusal frame");
 
   const delBulkPub = await refusal(S.deleteCards(dir, [idUnpub1, idPub1]));
   check(delBulkPub && delBulkPub.said
-        && delBulkPub.said.frame === "reply {ID} has already been published, so it can only be retired, not deleted",
+        && delBulkPub.said.frame === "card {ID} has already been published, so it can only be retired, not deleted",
     "rd2c deleteCards refuses when any card in the list was published");
 
   const retBulkUnpub = await refusal(S.retireCards(dir, [idPub1, idUnpub1]));
   check(retBulkUnpub && retBulkUnpub.said
-        && retBulkUnpub.said.frame === "reply {ID} has never been published, so it can only be deleted, not retired",
+        && retBulkUnpub.said.frame === "card {ID} has never been published, so it can only be deleted, not retired",
     "rd2d retireCards refuses when any card in the list was never published");
 
-  /* Non-existent card check stays "no reply {ID} in this catalog" */
+  /* Non-existent card check stays "no card {ID} in this catalog" */
   const missRet = await refusal(S.retireCard(dir, "c-ghost"));
-  check(missRet && missRet.said && /^no reply/.test(missRet.said.frame),
+  check(missRet && missRet.said && /^no card/.test(missRet.said.frame),
     "rd2e CONTROL: retireCard on non-existent card still refuses with no card");
 
   const missDel = await refusal(S.deleteCard(dir, "c-ghost"));
-  check(missDel && missDel.said && /^no reply/.test(missDel.said.frame),
+  check(missDel && missDel.said && /^no card/.test(missDel.said.frame),
     "rd2f CONTROL: deleteCard on non-existent card still refuses with no card");
 
   /* ---- 3. ACT EFFECTS AND UNDO UNCHANGED --------------------------------------------- */
@@ -186,13 +186,13 @@ async function main(argv = []) {
 
   const ctxHas = (ctx, label) => (ctx.acts || []).some(a => a.said === label);
 
-  check(ctxHas(ctxP1, "Restore") && !ctxHas(ctxP1, "Delete reply") && ctxHas(ctxP1, "Duplicate"),
+  check(ctxHas(ctxP1, "Restore") && !ctxHas(ctxP1, "Delete card") && ctxHas(ctxP1, "Duplicate"),
     "rd5a published retired card context menu shows Restore, no Delete");
 
-  check(ctxHas(ctxP2, "Retire") && !ctxHas(ctxP2, "Delete reply") && ctxHas(ctxP2, "Duplicate"),
+  check(ctxHas(ctxP2, "Retire") && !ctxHas(ctxP2, "Delete card") && ctxHas(ctxP2, "Duplicate"),
     "rd5b published active card context menu shows Retire, no Delete");
 
-  check(ctxHas(ctxU, "Delete reply") && !ctxHas(ctxU, "Retire") && !ctxHas(ctxU, "Restore") && ctxHas(ctxU, "Duplicate"),
+  check(ctxHas(ctxU, "Delete card") && !ctxHas(ctxU, "Retire") && !ctxHas(ctxU, "Restore") && ctxHas(ctxU, "Duplicate"),
     "rd5c unpublished card context menu shows Delete card, no Retire or Restore");
 
   /* ---- 6. UI ACTS: BULK TRAY --------------------------------------------------------- */
@@ -259,7 +259,7 @@ async function main(argv = []) {
 
   /* Context menu */
   const ctxUR = P.CTX_KINDS.card(elStub(idUnpubRet));
-  check(ctxHas(ctxUR, "Restore") && ctxHas(ctxUR, "Delete reply") && !ctxHas(ctxUR, "Retire") && ctxHas(ctxUR, "Duplicate"),
+  check(ctxHas(ctxUR, "Restore") && ctxHas(ctxUR, "Delete card") && !ctxHas(ctxUR, "Retire") && ctxHas(ctxUR, "Duplicate"),
     "rd8b unpublished retired card context menu offers Restore and Delete card, no Retire");
 
   /* Bulk tray */

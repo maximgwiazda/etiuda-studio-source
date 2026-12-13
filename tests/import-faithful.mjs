@@ -126,7 +126,7 @@ function leg7() {
     + "<p>See <a href=\"https://help.example/page\">the page</a>"
     + " and &lt;b&gt;kept&lt;/b&gt;.</p>";
   const rows = adapt("templates-list", {
-    templates: [{ id: "rowf7", name: "Text", body: html }],
+    templates: [{ id: "rowf7", name: "Reply", body: html }],
   });
   const body = rows[0].body;
   check(body.indexOf("\u2019") >= 0 && body.indexOf("\u0142") >= 0 && body.indexOf("\u00F3") >= 0
@@ -233,7 +233,7 @@ async function leg11() {
 
 function leg6() {
   const hiddenRows = book([{
-    name: "Text",
+    name: "Replies",
     rows: [
       { r: 1, cells: [{ ref: "A1", inline: "Title" }] },
       { r: 2, hidden: true, cells: [{ ref: "A2", inline: "old reply" }] },
@@ -244,7 +244,7 @@ function leg6() {
   const rowSaid = rowsRead.notes.map(n => String(n.what)).join(" | ");
   const rowValues = rowsRead.table.rows.map(r => Object.values(r).join(" "));
   check(rowValues.some(v => String(v).indexOf("old reply") >= 0)
-    && /hidden rows read on the sheet "Text": 2\. They are in the import/.test(rowSaid)
+    && /hidden rows read on the sheet "Replies": 2\. They are in the import/.test(rowSaid)
     && !/is hidden/.test(rowSaid),
     "f6 hidden rows are still read, and the cover says so: " + rowSaid.slice(0, 240));
 

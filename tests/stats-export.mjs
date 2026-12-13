@@ -354,14 +354,14 @@ async function legWriter() {
   const file = path.join(SCRATCH, "unit.xlsx");
   writeStatsBook(file, {
     sheets: [
-      { name: "Replies", rows: [
+      { name: "Cards", rows: [
         ["Title", "Category", "Copies in the period", "Copies, PL"],
         [TITLE, "Półka", 4, null],
         ["Druga karta", "Półka", 2, null],
-        ["Wszystkie odpowiedzi", "", null, 9],
+        ["Wszystkie karty", "", null, 9],
       ] },
       { name: "Searches that found nothing", rows: [["Count"], [3]] },
-      { name: "Scenarios", rows: [["Scenario", "Times asked"], ["pytanie o gęś", 5]] },
+      { name: "Intents", rows: [["Intent", "Times asked"], ["pytanie o gęś", 5]] },
     ],
   });
   let indie = null, wb = null, broke = "";
@@ -369,14 +369,14 @@ async function legWriter() {
   catch (err) { broke = err && err.message ? err.message : String(err); }
   keep("sxw1", !broke, "the second reader refused the book: " + broke);
   if (broke) return;
-  keep("sxw1", indie.names.length === 3 && indie.names[0] === "Replies"
-    && indie.names[1] === "Searches that found nothing" && indie.names[2] === "Scenarios",
+  keep("sxw1", indie.names.length === 3 && indie.names[0] === "Cards"
+    && indie.names[1] === "Searches that found nothing" && indie.names[2] === "Intents",
     "sheets " + JSON.stringify(indie.names));
-  const title = cell(indie, "Replies", "A2");
+  const title = cell(indie, "Cards", "A2");
   keep("sxw1", title && title.kind === "text" && title.value === TITLE && missingLetters(title.value).length === 0,
     "Polish title " + JSON.stringify(title) + (title ? " missing " + missingLetters(title.value).join(" ") : ""));
-  const wantNum = [["Replies", "C2", "4"], ["Replies", "C3", "2"], ["Replies", "D4", "9"],
-    ["Searches that found nothing", "A2", "3"], ["Scenarios", "B2", "5"]];
+  const wantNum = [["Cards", "C2", "4"], ["Cards", "C3", "2"], ["Cards", "D4", "9"],
+    ["Searches that found nothing", "A2", "3"], ["Intents", "B2", "5"]];
   for (const [sheet, ref, value] of wantNum) {
     const got = cell(indie, sheet, ref);
     const home = ourCell(wb, sheet, ref);
@@ -384,21 +384,21 @@ async function legWriter() {
       && home && home.kind === "number" && home.value === value,
       ref + " on " + sheet + " second=" + JSON.stringify(got) + " ours=" + JSON.stringify(home && { kind: home.kind, value: home.value }));
   }
-  keep("sxw1", !cell(indie, "Replies", "D2") && !cell(indie, "Replies", "D3"),
+  keep("sxw1", !cell(indie, "Cards", "D2") && !cell(indie, "Cards", "D3"),
     "a card row carried a language total");
   const nines = [];
   for (const [name, grid] of indie.sheets) {
     for (const [ref, c] of grid) if (c.value === "9") nines.push(name + "!" + ref + ":" + c.kind);
   }
-  keep("sxw1", nines.length === 1 && nines[0] === "Replies!D4:number", "where 9 sits: " + nines.join(", "));
+  keep("sxw1", nines.length === 1 && nines[0] === "Cards!D4:number", "where 9 sits: " + nines.join(", "));
   keep("sxw1", indie.selfTyped === true, "[Content_Types].xml named itself as an override");
   const marked = "karta\uFFFEdruga";
   const markedFile = path.join(SCRATCH, "marked.xlsx");
-  writeStatsBook(markedFile, { sheets: [{ name: "Replies", rows: [[marked]] }] });
+  writeStatsBook(markedFile, { sheets: [{ name: "Cards", rows: [[marked]] }] });
   let markedBook = null, markedBroke = "";
   try { markedBook = readIndependent(markedFile); }
   catch (err) { markedBroke = err && err.message ? err.message : String(err); }
-  const markedCell = markedBook ? cell(markedBook, "Replies", "A1") : null;
+  const markedCell = markedBook ? cell(markedBook, "Cards", "A1") : null;
   const markedXml = markedBroke ? "" : textOf(unpack(markedFile), "xl/sharedStrings.xml");
   const forbidden = markedXml.indexOf("\uFFFE") >= 0 || markedXml.indexOf("\uFFFF") >= 0;
   keep("sxw2", !markedBroke && markedCell && markedCell.kind === "text" && markedCell.value === "kartadruga" && !forbidden,
@@ -406,12 +406,12 @@ async function legWriter() {
   const surrRaw = "karta\uD800druga";
   const longRaw = "x".repeat(40000);
   const capFile = path.join(SCRATCH, "capped.xlsx");
-  writeStatsBook(capFile, { sheets: [{ name: "Replies", rows: [[surrRaw, longRaw]] }] });
+  writeStatsBook(capFile, { sheets: [{ name: "Cards", rows: [[surrRaw, longRaw]] }] });
   let capBook = null, capBroke = "";
   try { capBook = readIndependent(capFile); }
   catch (err) { capBroke = err && err.message ? err.message : String(err); }
-  const surrCell = capBook ? cell(capBook, "Replies", "A1") : null;
-  const longCell = capBook ? cell(capBook, "Replies", "B1") : null;
+  const surrCell = capBook ? cell(capBook, "Cards", "A1") : null;
+  const longCell = capBook ? cell(capBook, "Cards", "B1") : null;
   const capXml = capBroke ? "" : textOf(unpack(capFile), "xl/sharedStrings.xml");
   const surrForbidden = /[\uD800-\uDFFF]/.test(capXml.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, ""));
   keep("sxw3", !capBroke
@@ -641,49 +641,49 @@ async function legPage() {
     catch (err) { broke = err && err.message ? err.message : String(err); }
     keep("sxe1", !broke, "the second reader refused the export: " + broke);
     if (broke) return;
-    keep("sxe1", JSON.stringify(indie.names) === JSON.stringify(["Odpowiedzi", "Wyszukiwania bez wyniku", "Sytuacje"]),
+    keep("sxe1", JSON.stringify(indie.names) === JSON.stringify(["Karty", "Wyszukiwania bez wyniku", "Intencje"]),
       "sheet names " + JSON.stringify(indie.names));
     const headOf = (sheet, ref) => {
       const c = cell(indie, sheet, ref);
       return c ? c.value : "";
     };
-    keep("sxe1", headOf("Odpowiedzi", "C1") === "Stan" && headOf("Odpowiedzi", "D1") === "Skopiowania w okresie"
-      && headOf("Odpowiedzi", "E1") === "Skopiowania, PL"
-      && headOf("Odpowiedzi", "A5") === "Wszystkie odpowiedzi"
+    keep("sxe1", headOf("Karty", "C1") === "Stan" && headOf("Karty", "D1") === "Skopiowania w okresie"
+      && headOf("Karty", "E1") === "Skopiowania, PL"
+      && headOf("Karty", "A5") === "Wszystkie karty"
       && headOf("Wyszukiwania bez wyniku", "A1") === "Wyszukiwania w okresie"
-      && headOf("Sytuacje", "B1") === "Ile razy pytano",
+      && headOf("Intencje", "B1") === "Ile razy pytano",
       "column heads " + JSON.stringify({
-        status: headOf("Odpowiedzi", "C1"), copies: headOf("Odpowiedzi", "D1"), lang: headOf("Odpowiedzi", "E1"), totals: headOf("Odpowiedzi", "A5"),
-        searches: headOf("Wyszukiwania bez wyniku", "A1"), times: headOf("Sytuacje", "B1"),
+        status: headOf("Karty", "C1"), copies: headOf("Karty", "D1"), lang: headOf("Karty", "E1"), totals: headOf("Karty", "A5"),
+        searches: headOf("Wyszukiwania bez wyniku", "A1"), times: headOf("Intencje", "B1"),
       }));
     const every = facts.views.top.every;
     keep("sxe1", every.length === 2 && Number(every[0][2]) === 4 && Number(every[1][2]) === 2
       && every[0][1] === TITLE,
       "the view's ranking " + JSON.stringify(every));
-    const a2 = cell(indie, "Odpowiedzi", "A2");
-    const c2 = cell(indie, "Odpowiedzi", "D2");
-    const c3 = cell(indie, "Odpowiedzi", "D3");
-    const c4 = cell(indie, "Odpowiedzi", "D4");
+    const a2 = cell(indie, "Karty", "A2");
+    const c2 = cell(indie, "Karty", "D2");
+    const c3 = cell(indie, "Karty", "D3");
+    const c4 = cell(indie, "Karty", "D4");
     keep("sxe1", a2 && a2.value === TITLE && missingLetters(a2.value).length === 0
       && c2 && c2.kind === "number" && c2.value === "4"
       && c3 && c3.kind === "number" && c3.value === "2"
       && c4 && c4.kind === "number" && c4.value === "0",
       "card rows " + JSON.stringify([a2, c2, c3, c4]));
-    keep("sxe1", cell(indie, "Odpowiedzi", "A4") && cell(indie, "Odpowiedzi", "A4").value === "Trzecia karta",
-      "the unused card was left out or reordered: " + JSON.stringify(cell(indie, "Odpowiedzi", "A4")));
+    keep("sxe1", cell(indie, "Karty", "A4") && cell(indie, "Karty", "A4").value === "Trzecia karta",
+      "the unused card was left out or reordered: " + JSON.stringify(cell(indie, "Karty", "A4")));
     const misses = cell(indie, "Wyszukiwania bez wyniku", "A2");
-    const times = cell(indie, "Sytuacje", "B2");
-    const clause = cell(indie, "Sytuacje", "A2");
-    const total = cell(indie, "Odpowiedzi", "E5");
+    const times = cell(indie, "Intencje", "B2");
+    const clause = cell(indie, "Intencje", "A2");
+    const total = cell(indie, "Karty", "E5");
     keep("sxe1", misses && misses.kind === "number" && misses.value === String(facts.views.team.misses)
       && facts.views.team.misses === 3
       && clause && clause.value === "pytanie o gęś"
       && times && times.kind === "number" && times.value === "5"
       && total && total.kind === "number" && total.value === "9"
-      && !cell(indie, "Odpowiedzi", "E2") && !cell(indie, "Odpowiedzi", "E3") && !cell(indie, "Odpowiedzi", "E4"),
+      && !cell(indie, "Karty", "E2") && !cell(indie, "Karty", "E3") && !cell(indie, "Karty", "E4"),
       "counts " + JSON.stringify({ misses, clause, times, total, team: facts.views.team }));
-    const homeC2 = ourCell(wb, "Odpowiedzi", "D2");
-    const homeD5 = ourCell(wb, "Odpowiedzi", "E5");
+    const homeC2 = ourCell(wb, "Karty", "D2");
+    const homeD5 = ourCell(wb, "Karty", "E5");
     keep("sxe1", homeC2 && homeC2.kind === "number" && homeC2.value === "4"
       && homeD5 && homeD5.kind === "number" && homeD5.value === "9",
       "our reader " + JSON.stringify([homeC2 && homeC2.kind, homeC2 && homeC2.value, homeD5 && homeD5.kind, homeD5 && homeD5.value]));
@@ -691,7 +691,7 @@ async function legPage() {
     for (const [name, grid] of indie.sheets) {
       for (const [ref, c] of grid) if (c.value === "9") nines.push(name + "!" + ref);
     }
-    keep("sxe1", nines.length === 1 && nines[0] === "Odpowiedzi!E5" && third === third,
+    keep("sxe1", nines.length === 1 && nines[0] === "Karty!E5" && third === third,
       "the language total sits " + nines.join(", "));
     void third;
     fs.rmSync(out);
@@ -899,15 +899,15 @@ async function legPeriodTotalsAndRetired() {
   await Studio.setStatsSpan(made.dir, "range-2026-10-01-2026-10-07", { key: keyAt, passphrase: pass, now });
   const out = path.join(base, "inventory.xlsx");
   const words = {
-    cards: "Replies", searches: "Searches", intents: "Scenarios",
-    title: "Reply", category: "Category", status: "Status", retired: "Retired", copies: "Copies in the period",
-    copiesLang: "Copies, {LANG}", count: "Count", intent: "Scenario",
-    times: "Times", totals: "All replies", lang: "en",
+    cards: "Cards", searches: "Searches", intents: "Intents",
+    title: "Card", category: "Category", status: "Status", retired: "Retired", copies: "Copies in the period",
+    copiesLang: "Copies, {LANG}", count: "Count", intent: "Intent",
+    times: "Times", totals: "All cards", lang: "en",
   };
   await Studio.exportStatsBook(made.dir, out, words, { key: keyAt, passphrase: pass, now });
 
   const indie = readIndependent(out);
-  const grid = indie.sheets.get("Replies");
+  const grid = indie.sheets.get("Cards");
 
   /* 1. Retired card is omitted from the Cards sheet and is not a zero row */
   let retiredFound = false;
@@ -919,22 +919,22 @@ async function legPeriodTotalsAndRetired() {
   /* 1b. A retired card copied in the period keeps its row, Status "Retired" and its copies; a live card's Status is empty */
   let wRow = 0;
   for (const [ref, c] of grid) if (c.value === "Withdrawn cargo guide" && /^A[0-9]+$/.test(ref)) wRow = Number(ref.slice(1));
-  const wStatus = wRow ? cell(indie, "Replies", "C" + wRow) : null, wCopies = wRow ? cell(indie, "Replies", "D" + wRow) : null;
-  const liveStatus = cell(indie, "Replies", "C2"), statusHead = cell(indie, "Replies", "C1");
+  const wStatus = wRow ? cell(indie, "Cards", "C" + wRow) : null, wCopies = wRow ? cell(indie, "Cards", "D" + wRow) : null;
+  const liveStatus = cell(indie, "Cards", "C2"), statusHead = cell(indie, "Cards", "C1");
   keep("sxe8", wRow > 0 && wStatus && wStatus.value === "Retired" && wCopies && wCopies.kind === "number" && wCopies.value === "1"
     && statusHead && statusHead.value === "Status" && (!liveStatus || liveStatus.value === ""),
     "a retired card copied in the period keeps its row marked Retired with its copies, under Status: "
     + JSON.stringify({ wRow, wStatus, wCopies, liveStatus, statusHead }));
 
   /* 2. All cards row carries the period's copy total (4) in column D, after Status */
-  const totalsLabel = cell(indie, "Replies", "A5");
-  const periodCopies = cell(indie, "Replies", "D5");
-  keep("sxe8", totalsLabel && totalsLabel.value === "All replies"
+  const totalsLabel = cell(indie, "Cards", "A5");
+  const periodCopies = cell(indie, "Cards", "D5");
+  keep("sxe8", totalsLabel && totalsLabel.value === "All cards"
     && periodCopies && periodCopies.kind === "number" && periodCopies.value === "4",
     "All cards row carries period copy total 4: " + JSON.stringify(periodCopies));
 
   /* 3. All cards row carries the period's language total (4, not all-time 14) in column E */
-  const langCopies = cell(indie, "Replies", "E5");
+  const langCopies = cell(indie, "Cards", "E5");
   keep("sxe8", langCopies && langCopies.kind === "number" && langCopies.value === "4",
     "All cards row language total equals period total 4 (not all-time 14): " + JSON.stringify(langCopies));
 }
@@ -958,10 +958,10 @@ async function legPeriodTotalMatchesScreen() {
   const now = new Date(2026, 9, 15, 12, 0, 0);
   const period = { from: "2026-10-01", to: "2026-10-07" };
   const words = {
-    cards: "Replies", searches: "Searches", intents: "Scenarios",
-    title: "Reply", category: "Category", status: "Status", retired: "Retired", copies: "Copies in the period",
-    copiesLang: "Copies, {LANG}", count: "Count", intent: "Scenario",
-    times: "Times", totals: "All replies", lang: "en",
+    cards: "Cards", searches: "Searches", intents: "Intents",
+    title: "Card", category: "Category", status: "Status", retired: "Retired", copies: "Copies in the period",
+    copiesLang: "Copies, {LANG}", count: "Count", intent: "Intent",
+    times: "Times", totals: "All cards", lang: "en",
   };
   for (const withLangs of [true, false]) {
     const label = withLangs ? "with languages" : "without languages";
@@ -1022,8 +1022,8 @@ async function legPeriodTotalMatchesScreen() {
     await Studio.exportStatsBook(made.dir, out, words, { key: keyAt, passphrase: pass, now });
     const indie = readIndependent(out);
     let row = 0;
-    for (const [ref, c] of indie.sheets.get("Replies")) if (/^A[0-9]+$/.test(ref) && c.value === "All replies") row = Number(ref.slice(1));
-    const total = row ? cell(indie, "Replies", "D" + row) : null;
+    for (const [ref, c] of indie.sheets.get("Cards")) if (/^A[0-9]+$/.test(ref) && c.value === "All cards") row = Number(ref.slice(1));
+    const total = row ? cell(indie, "Cards", "D" + row) : null;
     const book = total && total.kind === "number" ? Number(total.value) : NaN;
     keep("sxe9", Number.isFinite(screen) && screen > 0 && book === screen,
       "the workbook's period total equals the Uses the screen paints, " + label + ": "
@@ -1046,7 +1046,7 @@ const FINAL_PAIRS = [
   ["Copies, {LANG}", "Skopiowania, {LANG}"],
   ["Searches in the period", "Wyszukiwania w okresie"],
   ["Times asked", "Ile razy pytano"],
-  ["All replies", "Wszystkie odpowiedzi"],
+  ["All cards", "Wszystkie karty"],
 ];
 /* The two refusals of the writer as its source says them, and their Polish as the language table holds it. */
 const BOOK_SRC = fs.readFileSync(path.join(ROOT, "src", "stats-book.mjs"), "utf8");

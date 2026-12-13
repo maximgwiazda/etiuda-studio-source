@@ -399,7 +399,7 @@ function howWord(c) {
 }
 
 function recordCsv(pack) {
-  const rows = [["reply", "title", "how it got here", "who decided", "when", "from", "key"]];
+  const rows = [["card", "title", "how it got here", "who decided", "when", "from", "key"]];
   pack.cards.forEach(c => rows.push([c.id, c.title, howWord(c), c.by == null ? "" : c.by,
     c.at || "", c.from || c.source || "", c.keys.join(" ")]));
   return csvOf(rows);
@@ -438,12 +438,12 @@ function readme(pack, names, files) {
   rule(wrap(pack.person.statement, 92));
   rule("");
   rule("WHAT THIS PACK SHOWS");
-  rule(wrap("Every reply in this revision of the catalog, and how it came to be there: accepted"
+  rule(wrap("Every card in this revision of the catalog, and how it came to be there: accepted"
     + " from a proposal that somebody reviewed, written in the authoring program with no"
     + " proposal behind it, unchanged since an earlier revision, or unaccounted for, which means"
     + " this archive does not say.", 92));
   rule("");
-  rule("  " + pack.counts.cards + " replies in this revision");
+  rule("  " + pack.counts.cards + " cards in this revision");
   rule("  " + pack.counts.accepted + " accepted from a proposal");
   rule("  " + pack.counts.written + " written here by the owner");
   rule("  " + pack.counts.unchanged + " unchanged since an earlier revision");
@@ -527,7 +527,7 @@ async function writePack(dir, edition, to, o) {
       + " it.",
       p => fs.writeFileSync(p, pack.signature.key.public + "\n", "utf8"));
 
-  put(names.csv, "One row per reply in this revision: how it got here, who decided it, when, and"
+  put(names.csv, "One row per card in this revision: how it got here, who decided it, when, and"
     + " which proposal it came from. Opens in a spreadsheet.",
     p => fs.writeFileSync(p, recordCsv(pack), "utf8"));
 

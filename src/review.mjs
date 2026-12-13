@@ -442,7 +442,7 @@ function checkOrigin(head, proposal, imported, desk) {
      the project's own id, and read as a desk's export it offered to remove every card it left
      out, under a note saying nothing would be. */
   if (imported) {
-    notes.push(noteOf("imported here from {FILE}, so every row below is a reply or a tag coming"
+    notes.push(noteOf("imported here from {FILE}, so every row below is a card or a tag coming"
       + " in from that file. Nothing it leaves out is offered for removal and nothing about the"
       + " catalog's own name or languages is offered at all", { FILE: imported }));
     return { ok: true, foreign: true, foreignId: b, notes };
@@ -460,7 +460,7 @@ function checkOrigin(head, proposal, imported, desk) {
     /* Said at the head of the queue and written into the review log, so that an acceptance
        record read a year later says which catalog each accepted card came out of. */
     notes.push(noteOf("this file is from a different catalog ({THEIRS}, not {OURS}), so every row below is added as a "
-      + "reply, a scenario or a category. Nothing missing from it is offered for removal, and the "
+      + "card, an intent or a category. Nothing missing from it is offered for removal, and the "
       + "catalog's name and languages are not changed", { THEIRS: JSON.stringify(b), OURS: JSON.stringify(a) }));
     if (proposal.modified !== true) notes.push(noteOf("it does not carry modified: true, so it"
       + " is not an engine export: it is a document built somewhere else"));
@@ -970,6 +970,7 @@ function unknownHeadKeys(doc, named) {
  *                     readProject answers it, the file as readCatalogDocument does, the review
  *                     log, and the engine's canonical form kept per object. For a look only.
  * @param o.beside     false where the listing has found no report beside the file
+ * @param o.seen       each row's fingerprint as the screen showed it, by key: a decision on a row that has moved since waits
  *
  * NOTHING IS WRITTEN BY A REVIEW THAT DECIDES NOTHING. Reading the queue is the commonest
  * thing anybody does with it, and a read that leaves a log entry behind turns the log into a
@@ -1055,6 +1056,11 @@ async function reviewProposal(o) {
 
   const verdicts = resolveDecisions(opts.rules || [], fresh.map(c => c.key),
     new Set(fresh.filter(c => c.conflict).map(c => c.key)));
+  /* DECIDED AS SHOWN, OR LEFT WAITING: where the caller names each row's fingerprint as it was shown (o.seen), a decision on a row that
+     has moved since, another writer's save of the same field included, is not taken; the row waits and shows again as it now stands. */
+  const seen = opts.seen && typeof opts.seen === "object" && !Array.isArray(opts.seen) ? opts.seen : null;
+  const moved = seen ? new Set(fresh.filter(c => verdicts.has(c.key) && !(Object.prototype.hasOwnProperty.call(seen, c.key) && seen[c.key] === c.fingerprint)).map(c => c.key)) : new Set(); /* plant:rv-seen-moved */
+  moved.forEach(k => verdicts.delete(k));
   const accepted = fresh.filter(c => verdicts.get(c.key) === "accept");
   const rejected = fresh.filter(c => verdicts.get(c.key) === "reject");
   const pending = fresh.filter(c => !verdicts.has(c.key));

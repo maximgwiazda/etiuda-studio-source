@@ -133,7 +133,7 @@ function sheetDiff(draft, patched, F) {
   const d = diffCatalogs(draft, patched, F.canonical, { values: true });
   const cuts = [];
   const all = diffLines(d, { values: true, width: 70, cuts });
-  const keep = all.map(l => !/^added   reply /.test(l));
+  const keep = all.map(l => !/^added   card /.test(l));
   const lines = all.filter((l, i) => keep[i]);
   return { same: d.same, lines, rows: diffRows(lines, cuts.filter((c, i) => keep[i])) };
 }

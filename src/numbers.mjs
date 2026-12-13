@@ -478,7 +478,7 @@ export function changedNumberRows(draft, watches, titleOf) {
         where: titleOf(draft, c),
         card: c.id,
         go: { section: "cards", id: c.id, field: "body", lang: langsFound[0] || langs[0] || "en" },
-        why: fromTitle ? "Removed from " + fromTitle : "Removed from another reply",
+        why: fromTitle ? "Removed from " + fromTitle : "Removed from another card",
       });
     }
   }

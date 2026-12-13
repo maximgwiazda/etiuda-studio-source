@@ -80,7 +80,7 @@ async function main(argv) {
   check(res.card.retired === undefined && !("retired" in draftOf(dir).cards.find(c => c.id === ids.charlie)),
     "cl1e Restore takes the key off the card, and does not write `retired: false`, which the engine refuses");
   const none = await refusal(S.retireCard(dir, "c-nobody"));
-  check(none && none.said && /^no reply/.test(none.said.frame),
+  check(none && none.said && /^no card/.test(none.said.frame),
     "cl1f CONTROL: a card that is not there is refused, in a frame, and nothing is written");
   await S.retireCard(dir, ids.charlie);                    /* back to retired: rev 13's state */
 
@@ -103,7 +103,7 @@ async function main(argv) {
         && undone.at === order0.indexOf(unpub),
     "cl2c the card is back at the place it stood, which the answer names: " + undone.at);
   const nothing = await refusal(S.undoDelete(dir));
-  check(nothing && nothing.said && /no longer remembers the deleted reply/.test(nothing.said.frame),
+  check(nothing && nothing.said && /no longer remembers the deleted card/.test(nothing.said.frame),
     "cl2d CONTROL: Undo twice is refused, in a frame: the card is not put back a second time");
   await S.deleteCard(dir, unpub);
   await S.saveCard(dir, ids.delta, { note: { en: "A note typed after the delete." } });
@@ -216,7 +216,7 @@ async function main(argv) {
   const un = await refusal(S.restoreText(dir, ids.bravo, "1999-01-01"));
   const nocard = await refusal(S.restoreText(dir, "c-nobody", published[4]));
   check(un && un.said && /has no revision/.test(un.said.frame) && nocard && nocard.said
-        && /holds no reply/.test(nocard.said.frame),
+        && /holds no card/.test(nocard.said.frame),
     "cl5e CONTROL: an edition that is not there, and a card the edition does not hold, are refused in frames");
   check(lintCatalog(draftOf(dir)).errors.length === 0, "cl5f the draft after it is a catalog the pinned lint reads");
 
@@ -231,7 +231,7 @@ async function main(argv) {
   const cmp = await S.diffCardEditions(dir, ids.bravo, published[4], published[9]);
   const whole = await S.diffEditions(dir, published[4], published[9]);
   check(!cmp.same && cmp.rows.length >= 1
-        && cmp.rows.every(r => r.what.indexOf(ids.bravo) >= 0) && cmp.rows.some(r => /text\.en/.test(r.what)),
+        && cmp.rows.every(r => r.what.indexOf(ids.bravo) >= 0) && cmp.rows.some(r => /body\.en/.test(r.what)),
     "cl6a the comparison of rev 4 and rev 9 for a card has rows for that card alone, the body among them: "
     + JSON.stringify(cmp.rows.map(r => r.what)));
   check(whole.rows.length > cmp.rows.length && whole.rows.some(r => r.what.indexOf(ids.delta) >= 0),

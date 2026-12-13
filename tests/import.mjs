@@ -637,7 +637,7 @@ async function main(argv) {
     + "r-two,cat-a,Two,Plain words here.,Dwa,Zwykle slowa.\r\n", name: "inside", id: "inside" });
   const braced = inside.report.findings.filter(f => /\{/.test(f.what)).map(f => f.what);
   check(braced.length === 2 && /platform placeholder \{\{name\}\}/.test(braced[0])
-        && /^Etiuda's checks: reply 1: \{agent\} in the EN body/.test(braced[1]),
+        && /^Etiuda's checks: card 1: \{agent\} in the EN body/.test(braced[1]),
     "5e a flagged moustache is said once, not again by the engine's warning about its inside,"
     + " and the engine's own finding a moustache does not hold stays: " + JSON.stringify(braced));
 
@@ -1064,7 +1064,7 @@ async function main(argv) {
     + JSON.stringify(kwBy("k-pane").only) + " named for " + JSON.stringify(kw.catalog.cards[3].k)
     + " under the shelf " + JSON.stringify(kw.catalog.tags[0].label.en) + ")");
 
-  const kwSaid = findingsSaying(kw.report, /replies with search keywords:/);
+  const kwSaid = findingsSaying(kw.report, /cards with search keywords:/);
   check(kw.report.keywords.carrying === 4 && kw.report.keywords.words === 12
         && kw.report.keywords.only === 2 && kw.report.keywords.repeatOnly === 3
         && kwSaid.length === 1,
@@ -1075,7 +1075,7 @@ async function main(argv) {
     + kwSaid.length + " finding(s)");
 
   check(c1.report.keywords.carrying === 0 && c1.report.keywords.column === null
-        && findingsSaying(c1.report, /replies with search keywords:/).length === 0
+        && findingsSaying(c1.report, /cards with search keywords:/).length === 0
         && c1.catalog.cards.every(c => c.k === undefined),
     "11g and a pile with no keyword column mints no bag and says nothing about one, so the rule"
     + " is not simply always on (" + JSON.stringify(c1.report.keywords.column) + " column, "

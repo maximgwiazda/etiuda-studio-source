@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as Engine from "../src/engine.mjs";
-import { LINT_FRAMES, lintSaid, displayLintSaid } from "../src/lint-said.mjs";
+import { LINT_FRAMES, lintSaid } from "../src/lint-said.mjs";
 import { say } from "../src/refusal.mjs";
 import * as S from "../src/studio.mjs";
 import { DRAFT_FILE, PROJECT_FILE } from "../src/publish.mjs";
@@ -26,12 +26,12 @@ function check(cond, line) {
 
 /* THE SIXTEEN SENTENCES, as the frames src/lint-said.mjs holds for the six fields. */
 const NEW_FRAMES = [
-  "reply {ID}: {FLAG} is {VALUE}, wanted true or absent",
-  "reply {ID}: next is not a list",
-  "reply {ID}: next[{I}] is not an entry with a to",
-  "reply {ID}: next[{I}] names the reply itself",
-  "reply {ID}: next[{I}] names {TO}, which is no reply",
-  "reply {ID}: next[{I}] names {TO} a second time",
+  "card {ID}: {FLAG} is {VALUE}, wanted true or absent",
+  "card {ID}: next is not a list",
+  "card {ID}: next[{I}] is not an entry with a to",
+  "card {ID}: next[{I}] names the card itself",
+  "card {ID}: next[{I}] names {TO}, which is no card",
+  "card {ID}: next[{I}] names {TO} a second time",
   "notes: not a table of text by language",
   "notes.{CODE}: a language this catalog does not declare",
   "notes.{CODE}: not text",
@@ -104,7 +104,6 @@ async function main(argv) {
   /* ---- 2. THE CONTROLS ----------------------------------------------------------------------- */
 
   check(lintSaid("card c-one: shelf absent").frame === "card {ID}: shelf absent"
-        && displayLintSaid(lintSaid("card c-one: shelf absent")).frame === "reply {ID}: shelf absent"
         && lintSaid("tag t-one: the id is claimed twice").frame === "tag {ID}: the id is claimed twice",
     "fs2a CONTROL: lines said before this build are still said by the frame they had, not by a new one");
   check(lintSaid("card c-one: retired is, wanted true or absent") === null

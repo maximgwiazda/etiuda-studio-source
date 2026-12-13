@@ -176,14 +176,6 @@ function diffCatalogs(a, b, canonical, opts) {
 /** The same report as lines a person reads. Deterministic: ids sort, nothing is timestamped.
  *  `opts.cuts`, an array, receives one entry per line: null, or {was, becomes} each {l, r}, the
  *  ends of that side the window cut, which the screen fades where the line prints dots. */
-const KIND_WORD = new Map([["shelf", "category"], ["request", "scenario"], ["card", "reply"]]);
-const FIELD_WORD = new Map([
-  ["body", "text"], ["requests", "scenarios"], ["shelf", "category"],
-  ["next", "next replies"], ["bodyShape", "text shape"], ["k", "keywords"],
-]);
-const kindWord = kind => KIND_WORD.get(kind) || kind;
-const fieldWord = field => field.replace(/^[^.\[]+/, key => FIELD_WORD.get(key) || key);
-
 function diffLines(d, opts) {
   const o = opts || {};
   const width = o.width || 70;
@@ -201,18 +193,18 @@ function diffLines(d, opts) {
   d.header.slice().sort((x, y) => x.field.localeCompare(y.field))
     .forEach(h => push("header  " + h.field + val(h.from, h.to)));
   const sortId = (x, y) => String(x.id).localeCompare(String(y.id));
-  d.tags.added.slice().sort(sortId).forEach(t => push("added   " + kindWord(t.kind) + " " + t.id));
-  d.tags.removed.slice().sort(sortId).forEach(t => push("removed " + kindWord(t.kind) + " " + t.id));
+  d.tags.added.slice().sort(sortId).forEach(t => push("added   " + t.kind + " " + t.id));
+  d.tags.removed.slice().sort(sortId).forEach(t => push("removed " + t.kind + " " + t.id));
   d.tags.changed.slice().sort(sortId).forEach(t => t.fields.forEach(f =>
-    push("changed " + kindWord(t.kind) + " " + t.id + " " + fieldWord(f.path) + val(f.from, f.to))));
-  if (d.order) push("moved   scenarios" + val(d.order.from.join(", "), d.order.to.join(", ")));
-  d.cards.added.slice().sort(sortId).forEach(c => push("added   reply " + c.id));
-  d.cards.removed.slice().sort(sortId).forEach(c => push("removed reply " + c.id));
+    push("changed " + t.kind + " " + t.id + " " + f.path + val(f.from, f.to))));
+  if (d.order) push("moved   requests" + val(d.order.from.join(", "), d.order.to.join(", ")));
+  d.cards.added.slice().sort(sortId).forEach(c => push("added   card " + c.id));
+  d.cards.removed.slice().sort(sortId).forEach(c => push("removed card " + c.id));
   d.cards.moved.slice().sort(sortId).forEach(c =>
-    push("moved   reply " + c.id + "  " + c.from + "  ->  " + c.to));
+    push("moved   card " + c.id + "  " + c.from + "  ->  " + c.to));
   d.cards.changed.slice().sort(sortId).forEach(c => c.fields
     .filter(f => f.path !== "shelf")
-    .forEach(f => push("changed reply " + c.id + " " + fieldWord(f.path) + val(f.from, f.to))));
+    .forEach(f => push("changed card " + c.id + " " + f.path + val(f.from, f.to))));
   return out;
 }
 
@@ -260,8 +252,8 @@ function diffRows(lines, cuts) {
 }
 
 function summary(d) {
-  return "replies added: " + d.cards.added.length + ", " + d.cards.removed.length + " removed, "
-    + d.cards.changed.length + " changed (" + d.cards.moved.length + " moved category), "
+  return d.cards.added.length + " card(s) added, " + d.cards.removed.length + " removed, "
+    + d.cards.changed.length + " changed (" + d.cards.moved.length + " moved shelf), "
     + (d.tags.added.length + d.tags.removed.length + d.tags.changed.length + (d.order ? 1 : 0))
     + " tag change(s), " + d.header.length + " header field(s)";
 }
