@@ -145,6 +145,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   licenceCoadminRemove: (person) => ipcRenderer.invoke("studio:licence-coadmin-remove", person),
   licenceTransfer: (to) => ipcRenderer.invoke("studio:licence-transfer", to),
   licencePersonRemove: (person) => ipcRenderer.invoke("studio:licence-person-remove", person),
+  licencePersonSignout: (person) => ipcRenderer.invoke("studio:licence-person-signout", person),
   licenceTeamLeader: (team, to) => ipcRenderer.invoke("studio:licence-team-leader", team, to),
   /* The computers this account is signed in on (Account's Signed in on), and another one signed out after a fresh sign-in. */
   licenceKeys: () => ipcRenderer.invoke("studio:licence-keys"),

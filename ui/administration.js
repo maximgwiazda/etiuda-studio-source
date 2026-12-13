@@ -178,7 +178,9 @@
       : '<div class="ax-lead ax-none-lead"><span class="ax-ring"></span><span class="ax-tt"><b>' + esc(T("No team leader")) + "</b></span></div>";
     const press = '<button type="button" class="btn sm" aria-expanded="' + sel + '" data-act="adm-open" data-v="' + esc(t.team) + '" data-adm-anchor="' + esc(t.team) + '">' + I("change")
       + esc(t.lead ? T("Change team leader") : T("Choose a team leader")) + "</button>";
-    const shown = t.members.map((p) => '<span class="ax-pchip"><span class="si-av s">' + esc(initials(p.name || p.address))
+    /* A member's chip opens Sign out everywhere where it is offered (outable), the seat's own flags read for who they are. */
+    const shown = t.members.map((p) => '<span class="ax-pchip"' + (p && outable(Object.assign({}, p, seatOf(p.person))) ? pressable("signout", "so-chip:" + p.person, p.person) : "") /* plant:adm-signout-chip */
+      + '><span class="si-av s">' + esc(initials(p.name || p.address))
       + "</span><span class=\"nm\">" + esc(p.name || p.address || T("Team member")) + "</span></span>").join("")
       + (t.size > t.members.length ? '<span class="ax-pchip more">' + esc(T("more: {N}", { N: String(t.size - t.members.length) })) + "</span>" : "");
     return '<div class="team-card' + (t.lead ? "" : " ax-gap") + (sel ? " ax-sel" : "") + '" data-team="' + esc(t.team) + '"><div class="tc-l">' + lead
@@ -284,6 +286,7 @@
     if (a.kind === "co-remove") return coadminsOn().some((x) => x.person === a.person);
     if (a.kind === "transfer") return isOwner() && coadminsOn().length > 0;
     if (a.kind === "remove") return !!foundOf(a.person);
+    if (a.kind === "signout") return !!outWho(model(), a);
     return a.kind === "co-add";
   }
   function addCoadminHtml() {
@@ -317,13 +320,22 @@
   }
   /* Remove from licence is offered for anyone but the owner, a co-administrator and the one asking, on a licence of its own seats. */
   const removable = (x) => !companyLic() && !x.owner && !x.coadmin && !x.you; /* plant:adm-removable */
+  /* Sign out everywhere is offered to the owner and a co-administrator, on anyone but the owner and the one asking, on a licence of its own
+     seats: a licence of the directory's seats signs out by its directory administrator's own sign-in, which this tab does not ask. */
+  const seatOf = (person) => (Array.isArray(S.licSeats) ? S.licSeats : []).find((x) => x && x.person === person) || null;
+  const outable = (x) => adminAs() && !companyLic() && !!x && !!x.person && !x.owner && !x.you; /* plant:adm-signout-who */
   function foundListHtml() {
     const f = S.admFound, m = model();
     if (!S.admFindOpen || !f || String(S.admFindQ || "").trim().length < FIND_MIN) return "";
     if (f.said) return '<p class="adm-none" data-adm-none>' + esc(saidText(f.said)) + "</p>";
     if (!f.people.length) return '<p class="adm-none" data-adm-none>' + esc(T("No one on this licence matches the search.")) + "</p>";
-    const rows = foundRows(m, f.people, (x) => (S.admFindPick === x.person && removable(x) ? '<span class="adm-acts"><button type="button" class="btn sm adm-danger"'
-      + pressable("remove", "rm:" + x.person, x.person) + ">" + esc(T("Remove from licence")) + "</button></span>" : ""));
+    const acts = (x) => {
+      if (S.admFindPick !== x.person) return "";
+      const out = outable(x) ? '<button type="button" class="btn sm"' + pressable("signout", "so:" + x.person, x.person) + ">" + esc(T("Sign out everywhere")) + "</button>" : "";
+      const rm = removable(x) ? '<button type="button" class="btn sm adm-danger"' + pressable("remove", "rm:" + x.person, x.person) + ">" + esc(T("Remove from licence")) + "</button>" : "";
+      return out || rm ? '<span class="adm-acts">' + out + rm + "</span>" : "";
+    };
+    const rows = foundRows(m, f.people, acts);
     return '<ul class="adm-found" role="listbox">' + f.people.map((x, i) => "<li" + saidOn("option", S.admFindPick === x.person) + ' tabindex="0" data-act="adm-find-pick" data-v="'
       + esc(x.person) + '" data-adm-found="' + esc(x.person) + '">' + rows[i] + "</li>").join("") + "</ul>";
   }
@@ -390,11 +402,17 @@
         + '<p class="vb-out">' + esc(T("{PERSON} loses access to this tab at once. Their teams and work are unchanged.", { PERSON: name })) + "</p>"
         + actButtons(true, T("Remove co-administrator"));
     }
+    if (a.kind === "signout") {
+      /* From a row, titled by the person over their team and role; from a chip, by the act over the person and their team. */
+      const w = outWho(m, a) || { x: {}, name: "", team: "" };
+      return (w.chip ? head(T("Sign out everywhere"), T("{PERSON} · {TEAM}", { PERSON: w.name, TEAM: w.team })) : head(T("Sign out {PERSON} everywhere", { PERSON: w.name }), personSub(m, w.x)))
+        + '<p class="vb-out">' + esc(T("Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back. To keep them out, use Remove from licence.")) + "</p>" + actButtons(true);
+    }
     if (a.kind === "remove") {
       const x = foundOf(a.person) || {}, name = x.name || x.address || "";
       const led = x.leader ? ledBy(m, x.person) : []; /* plant:adm-remove-leader */
       return head(T("Remove {PERSON} from the licence", { PERSON: name }), personSub(m, x))
-        + '<p class="vb-out">' + esc(T("Their seat is freed at once, and no sign-in, code or invitation lets them in. Their computers online on a team stop within a minute, and the rest at their next check, within a day. Their work stays on each of their computers, and the team's catalogs are unchanged. Only the owner or an administrator can add them back to this licence, by name or address.")) + "</p>"
+        + '<p class="vb-out">' + esc(T("Their seat is freed at once, and no sign-in, code or invitation lets them in. Their computers that are online stop within an hour, and any other when it next connects. Their work stays on each of their computers, and the team's catalogs are unchanged. Only the owner or an administrator can add them back to this licence, by name or address.")) + "</p>"
         + led.map((t) => '<p class="vb-out" data-adm-act-leader>' + esc(T("{TEAM} will have no team leader until one is named.", { TEAM: t.label })) + "</p>").join("")
         + actButtons(true);
     }
@@ -634,6 +652,16 @@
     S.admAct = null; S.admActQ = ""; S.admActFound = null; S.admActPick = null; S.admActSaid = null;
     paintAdmin();
   }
+  /** Whom Sign out everywhere is open on: from a chip, the member on its team; from a row, the person found. Null once they are gone. */
+  function outWho(m, a) {
+    if (a.anchor.indexOf("so-chip:") === 0) {
+      const t = m.teams.find((x) => x.members.some((p) => p && p.person === a.person));
+      const p = t ? t.members.find((x) => x && x.person === a.person) : null;
+      return p ? { chip: true, x: p, name: p.name || p.address || "", team: t.label } : null;
+    }
+    const x = foundOf(a.person);
+    return x ? { chip: false, x, name: x.name || x.address || "", team: "" } : null;
+  }
   /* THE ONE PLACE AN ACT ON ONE PERSON IS ASKED: one at a time; answered, the bubble closes and the seats are read again, and a removal reads
      the teams and the search again too; refused, the refusal is said in the bubble and nothing changed. */
   async function actPress() {
@@ -644,11 +672,13 @@
       : a.kind === "co-remove" ? () => API.licenceCoadminRemove(a.person)
         : a.kind === "transfer" ? () => API.licenceTransfer(pick)
           : a.kind === "remove" ? () => API.licencePersonRemove(a.person) : null; /* plant:adm-act-run */
-    if (!run || ((a.kind === "co-add" || a.kind === "transfer") && !pick)) return;
+    const out = a.kind === "signout" ? () => API.licencePersonSignout(a.person) : null; /* plant:adm-signout-run */
+    const go = run || out;
+    if (!go || ((a.kind === "co-add" || a.kind === "transfer") && !pick)) return;
     S.admActBusy = true; S.admActSaid = null;
     paintAdmin();
     let r = null;
-    try { r = await run(); } catch { r = null; } finally { S.admActBusy = false; }
+    try { r = await go(); } catch { r = null; } finally { S.admActBusy = false; }
     if (!r || r.error) {
       S.admActSaid = errOf(r) || T("Cannot reach the licence service.");
       if (S.screen === "admin") paintAdmin();

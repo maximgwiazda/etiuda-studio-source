@@ -1095,7 +1095,7 @@ const OPEN_STOPPED = new Set([
   "studio:signin-door", "studio:licence-check", "studio:licence-team",
   "studio:licence-switch", "studio:licence-seats", "studio:licence-teams", "studio:licence-team-leader", "studio:licence-choose",
   "studio:licence-transfer-cancel", "studio:licence-lapse-dismiss", "studio:licence-coadmin-withdraw", "studio:licence-seat-free",
-  "studio:licence-coadmin-add", "studio:licence-coadmin-remove", "studio:licence-transfer", "studio:licence-person-remove", "studio:licence-seat-find",
+  "studio:licence-coadmin-add", "studio:licence-coadmin-remove", "studio:licence-transfer", "studio:licence-person-remove", "studio:licence-person-signout", "studio:licence-seat-find",
   /* The computers this account is signed in on, and one of them signed out. */
   "studio:licence-keys", "studio:licence-key-end",
   /* Updates, the company proxy's question, and the clipboard the door's Copy writes through. */
@@ -6162,6 +6162,8 @@ answer("studio:licence-coadmin-add", async (e, who) => guard(async () => {
 answer("studio:licence-coadmin-remove", async (e, person) => guard(async () => adminAct(await refusal(), (C, open) => C.removeCoadmin(wire.licenceRequest, open, PERSON_ARG(person), Date.now()))));
 answer("studio:licence-transfer", async (e, to) => guard(async () => adminAct(await refusal(), (C, open) => C.transferOwner(wire.licenceRequest, open, PERSON_ARG(to), Date.now()))));
 answer("studio:licence-person-remove", async (e, person) => guard(async () => adminAct(await refusal(), (C, open) => C.removePerson(wire.licenceRequest, open, PERSON_ARG(person), Date.now()))));
+/* Sign out everywhere: one person, on the licence the tab shows; this computer's own sign-in is untouched. */
+answer("studio:licence-person-signout", async (e, person) => guard(async () => adminAct(await refusal(), (C, open) => C.signOutPerson(wire.licenceRequest, open, PERSON_ARG(person), Date.now()))));
 /* FIND A PERSON: the licence's people by a word of their name or the start of their address, for anyone who administers it; anyone else is
    answered none and nothing is sent. A refusal is said. */
 answer("studio:licence-seat-find", async (e, q) => guard(async () => {

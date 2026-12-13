@@ -85,6 +85,11 @@
  *   ad37 Transfer ownership: from the owner's own row, for the owner alone, a co-administrator chosen, Confirm asked once; English and Polish
  *   ad39 the Seats heading only over the seats: none where the answer carries no count, drawn with its bar at 0 of 0; English and Polish
  *   ad38 the Administrators card's pending lines (a co-administrator's address, a transfer waiting) wrap under the name, never cut; English and Polish
+ *   ad40 Sign out everywhere: on the chosen person's row and from a member's chip on a team card, for the owner and a co-administrator, never on
+ *        the owner or the one asking, nor on a licence of the directory's seats; its bubble, the ordinary licence's words, a refusal said, and
+ *        Confirm asks the shell once for the person; English and Polish
+ *   ad41 the client signs Sign out everywhere (person/signout) for one person with the licence named, sends nothing malformed, and the shell
+ *        answers it through the administrator's one act
  *       (ad33 to ad37 are drawn from tests/fixtures/admin-person-answers.json, read through Studio's own client)
  *   ad31 the client keeps what a person administers, and what an administrator's seat/list adds, only whole; Cancel transfer, Dismiss and
  *       Withdraw are signed over requests.mjs's bytes with the licence the key was opened on; the shell names the licence last chosen on
@@ -115,7 +120,7 @@ function check(ok, line, detail) {
 }
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 /* The legs that run in node alone, with no browser. */
-const NODE_LEGS = new Set(["ad10", "ad19", "ad20", "ad30", "ad31", "ad32"]);
+const NODE_LEGS = new Set(["ad10", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41"]);
 
 /* THE LICENCE: Olga owns it and leads a team herself; Ada and Ben lead teams; Cleo and Dan lead none; Eve's seat is not proved and Finn was
    not named by the owner, so neither may be given a team. */
@@ -195,7 +200,7 @@ async function boot(browser, o) {
     window.STUDIO = new Proxy({
       host: async () => Object.assign({ version: "0.1.0", tour: { offered: true, taken: true, at: 0 }, signIn: ["microsoft", "google"] }, lic.__pl ? { lang: "pl" } : {}),
       licenceChoose: adm("choose"), licenceTransferCancel: adm("cancel"), licenceLapseDismiss: adm("dismiss"), licenceCoadminWithdraw: adm("withdraw"),
-      licenceSeatFind: find, licenceCoadminAdd: adm("co-add"), licenceCoadminRemove: adm("co-remove"), licenceTransfer: adm("transfer"), licencePersonRemove: adm("remove"),
+      licenceSeatFind: find, licenceCoadminAdd: adm("co-add"), licenceCoadminRemove: adm("co-remove"), licenceTransfer: adm("transfer"), licencePersonRemove: adm("remove"), licencePersonSignout: adm("signout"),
       projects: async () => ({ root: "C:/studio", projects: [], sample: "" }), teams: async () => ({ teams: [] }),
       licence: async () => lic, licenceCheck: async () => lic, licenceSeats: async () => JSON.parse(JSON.stringify(seats)),
       licenceTeams: () => (window.__holdTeams ? new Promise(() => {}) : Promise.resolve({ teams: JSON.parse(JSON.stringify(teams)), more })),
@@ -1101,7 +1106,8 @@ Object.assign(LEGS, {
       f[L + "Asked"] = asked.join() === "colleague";
       f[L + "Rows"] = rows.length === 3 && rows.some((r) => r === "CC Colleague ca14-ida " + (pl ? "Support north · członek zespołu" : "Support north · team member"))
         && rows.some((r) => r === "CC Colleague ca14-ola " + (pl ? "Członek zespołu" : "Team member"));
-      f[L + "Acts"] = olaActs === 0 && idaActs.join() === (pl ? "Usuń z licencji" : "Remove from licence");
+      /* A co-administrator is offered Sign out everywhere alone; anyone else Remove from licence too (ad40 holds Sign out everywhere). */
+      f[L + "Acts"] = olaActs === 1 && idaActs.join() === (pl ? "Wyloguj wszędzie,Usuń z licencji" : "Sign out everywhere,Remove from licence");
       f[L + "None"] = none[0] === (pl ? "Wyszukiwanie nie pasuje do nikogo z tej licencji." : "No one on this licence matches the search.");
       f[L + "Clean"] = errors.length === 0;
       if (!f[L + "Rows"]) f[L + "Seen"] = rows;
@@ -1142,6 +1148,9 @@ Object.assign(LEGS, {
       f[L + "Words"] = !!b && b.title === (pl ? "Usunięcie z licencji: Colleague ca14-ida" : "Remove Colleague ca14-ida from the licence")
         && b.sub === (pl ? "Support north · członek zespołu" : "Support north · team member") && b.out.length === 1
         && b.out[0].startsWith(pl ? "Miejsce tej osoby zostaje od razu zwolnione" : "Their seat is freed at once")
+        /* The designer's timing: online computers within an hour, any other at its next connection. */
+        && b.out[0].indexOf(pl ? "Jej komputery, które są online, przestają działać w ciągu godziny, a pozostałe przy najbliższym połączeniu."
+          : "Their computers that are online stop within an hour, and any other when it next connects.") > 0
         && JSON.stringify(b.presses.map((x) => x[0])) === JSON.stringify(pl ? ["Anuluj", "Potwierdź"] : ["Cancel", "Confirm"]);
       f[L + "Refused"] = !!refused && /did not accept/.test(refused.said);
       f[L + "Asked"] = after.adm.join() === "remove:" + PEOPLE.ida.person + ",remove:" + PEOPLE.ida.person && !after.bub && after.reread === "licenceSeats,licenceTeams";
@@ -1284,6 +1293,97 @@ Object.assign(LEGS, {
     check(Object.values(f).every(Boolean), "ad38 a pending co-administrator's line and a transfer's waiting line wrap under the name in the Administrators card,"
       + " never cut at its edge, at 1280 by 800, balanced, the date bound to the word before it; English and Polish", f);
   },
+  async ad40(browser) {
+    const f = {};
+    const ida = PEOPLE.ida.person, owner = PEOPLE.seats.seats.find((x) => x.owner);
+    const BODY = { en: "Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back. To keep them out, use Remove from licence.",
+      pl: "Komputery tej osoby, które są online, poproszą o ponowne zalogowanie w ciągu godziny, a pozostałe przy najbliższym połączeniu. Zalogowanie przywraca dostęp, więc aby go zablokować, należy usunąć tę osobę z licencji." };
+    /* The owner's own chip on a team, and the owner found by name: neither offers it. */
+    const ownerFound = { people: [{ person: owner.person, name: owner.name, address: null, team: null, leader: false, owner: true, you: true }], more: false };
+    const teamsWithOwner = PEOPLE.teams.map((t, i) => (i ? t : Object.assign({}, t, { members: t.members.concat([{ person: owner.person, name: owner.name, address: null }]) })));
+    const chipSel = '#main .ax-pchip[data-act="adm-act-open"][data-v="signout"]';
+    for (const pl of [false, true]) {
+      const L = pl ? "pl" : "en";
+      const { page, errors } = await bootPeople(browser, { pl, teams: teamsWithOwner, found: Object.assign({}, PEOPLE.found, { "test person": ownerFound }) });
+      const chips = await page.evaluate((sel) => Array.from(document.querySelectorAll(sel)).map((x) => x.getAttribute("data-p")), chipSel);
+      await typeIn(page, "#main [data-adm-find]", "colleague");
+      await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + ida + '"]');
+      await W(150);
+      const acts = await text(page, "#admFound li.on .adm-acts button");
+      await press(page, '#admFound [data-act="adm-act-open"][data-v="signout"]');
+      await hung(page);
+      const row = await actBub(page);
+      await page.evaluate(() => { window.__admRefuse = true; });
+      await press(page, '#admActBub [data-act="adm-act-go"]');
+      await W(300);
+      const refused = await actBub(page);
+      await page.evaluate(() => { window.__admRefuse = false; window.__adm.length = 0; });
+      await press(page, '#admActBub [data-act="adm-act-go"]');
+      await W(400);
+      const asked = await page.evaluate(() => ({ adm: window.__adm.map((x) => x.join(":")), bub: !!document.querySelector("#admActBub") }));
+      await press(page, chipSel + '[data-p="' + ida + '"]');
+      await hung(page);
+      const chip = await actBub(page);
+      await press(page, '#admActBub [data-act="adm-act-close"]');
+      await typeIn(page, "#main [data-adm-find]", "test person");
+      await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + owner.person + '"]');
+      await W(150);
+      const ownerActs = await page.evaluate(() => document.querySelectorAll('#admFound [data-v="signout"]').length);
+      await page.close();
+      f[L + "Offered"] = chips.join() === ida && acts.join() === (pl ? "Wyloguj wszędzie,Usuń z licencji" : "Sign out everywhere,Remove from licence");
+      f[L + "NotOwner"] = ownerActs === 0 && chips.indexOf(owner.person) < 0;
+      f[L + "Row"] = doneAct(row, "signout") && row.pressed === "so:" + ida && row.title === (pl ? "Wylogowanie wszędzie: Colleague ca14-ida" : "Sign out Colleague ca14-ida everywhere")
+        && row.sub === (pl ? "Support north · członek zespołu" : "Support north · team member") && row.out.join("|") === BODY[L]
+        && JSON.stringify(row.presses.map((x) => x[0])) === JSON.stringify(pl ? ["Anuluj", "Potwierdź"] : ["Cancel", "Confirm"]);
+      f[L + "Chip"] = doneAct(chip, "signout") && chip.pressed === "so-chip:" + ida && chip.title === (pl ? "Wyloguj wszędzie" : "Sign out everywhere")
+        && chip.sub === "Colleague ca14-ida · Support north" && chip.out.join("|") === BODY[L];
+      f[L + "Refused"] = !!refused && /did not accept/.test(refused.said);
+      f[L + "Asked"] = asked.adm.join() === "signout:" + ida && !asked.bub;
+      f[L + "Clean"] = errors.length === 0;
+      if (!f[L + "Offered"] || !f[L + "Row"] || !f[L + "Chip"] || !f[L + "Asked"]) f[L + "Seen"] = { chips, acts, row, chip, asked };
+    }
+    /* A co-administrator is offered it too; a licence of the directory's seats offers it nowhere here. */
+    const co = await bootPeople(browser, { seats: PEOPLE.asCo, owner: false });
+    f.coadmin = (await co.page.evaluate((sel) => document.querySelectorAll(sel).length, chipSel)) === 1;
+    await co.page.close();
+    const dir = await bootPeople(browser, { administers: [Object.assign({}, OWNED[0], { role: "directory" })] });
+    await typeIn(dir.page, "#main [data-adm-find]", "colleague");
+    await press(dir.page, '#admFound [data-act="adm-find-pick"][data-v="' + ida + '"]');
+    await W(150);
+    f.company = await dir.page.evaluate((sel) => !document.querySelector(sel) && !document.querySelector('#admFound [data-v="signout"]'), chipSel);
+    await dir.page.close();
+    const { enSeen, plSeen, ...held } = f;
+    check(Object.values(held).every(Boolean), "ad40 Sign out everywhere on the chosen person's row and from a member's chip, for the owner and a co-administrator, never on the owner"
+      + " nor on a licence of the directory's seats; titled by the person on the row and by the act on the chip, the ordinary licence's words, Cancel and"
+      + " Confirm, a refusal said, and Confirm asks the shell once for the person; English and Polish", f);
+  },
+  async ad41() {
+    const C = await import(pathToFileURL(path.join(ROOT, "src", "licence-client.mjs")).href);
+    const Q = await import(pathToFileURL(path.join(ROOT, "service", "licence", "requests.mjs")).href);
+    const keys = crypto.generateKeyPairSync("ed25519"), REF1 = REF("1a");
+    const open = { privateKey: keys.privateKey, public: keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex"), licence: REF1 };
+    const sent = [];
+    const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) });
+      return { status: 200, bytes: Buffer.from(JSON.stringify({ ok: true })) }; };
+    const ida = PEOPLE.ida.person;
+    const out = C.signOutPerson ? await C.signOutPerson(ask, open, ida, 1_800_000_000_000) : null;
+    const n = sent.length;
+    const bad = C.signOutPerson ? await C.signOutPerson(ask, open, "x", 1) : null;
+    const b = sent[0] ? sent[0].body : {};
+    const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
+    const pre = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
+    const f = {
+      sent: n === 1 && sent[0].route === "person/signout" && JSON.stringify(Object.keys(b).sort()) === '["lead","licence","persons","sig","t"]'
+        && b.licence === REF1 && JSON.stringify(b.persons) === JSON.stringify([ida])
+        && crypto.verify(null, Buffer.from(Q.personSignoutBytes(b)), keys.publicKey, Buffer.from(String(b.sig), "hex")),
+      answered: !!out && out.ok === true,
+      nothing: !!bad && bad.ok === false && sent.length === n,
+      shell: /answer\("studio:licence-person-signout", async \(e, person\) => guard\(async \(\) => adminAct\(await refusal\(\), \(C, open\) => C\.signOutPerson\(wire\.licenceRequest, open, PERSON_ARG\(person\)/.test(shell)
+        && shell.includes('"studio:licence-person-signout"') && pre.includes('licencePersonSignout: (person) => ipcRenderer.invoke("studio:licence-person-signout", person)'),
+    };
+    check(Object.values(f).every(Boolean), "ad41 the client signs Sign out everywhere for one person over requests.mjs's bytes with the licence named and sends nothing malformed;"
+      + " the shell answers it through the administrator's one act", f);
+  },
   async ad39(browser) {
     const f = {};
     const seatsOf = (page) => page.evaluate(() => {
@@ -1318,6 +1418,10 @@ const PLANTS = [
   { mark: "adm-act-hang", leg: "ad34", rel: "ui/app.js", line: "    bubbleModule().then(() => {}, () => {});" },
   { mark: "adm-co-add-rows", leg: "ad35", rel: "ui/app.js", line: "    const rows = all.map((x) => ({ v: x.person, name: x.name || x.address || \"\", sub: personSub(m, x) }));" },
   { mark: "adm-act-run", leg: "ad34", rel: "ui/app.js", line: "          : null;" },
+  { mark: "adm-signout-who", leg: "ad40", rel: "ui/app.js", line: "  const outable = (x) => !!x && !!x.person;" },
+  { mark: "adm-signout-chip", leg: "ad40", rel: "ui/app.js", line: "    const shown = t.members.map((p) => '<span class=\"ax-pchip\"'" },
+  { mark: "adm-signout-run", leg: "ad40", rel: "ui/app.js", line: "    const out = null;" },
+  { mark: "signout-client-named", leg: "ad41", rel: "src/licence-client.mjs", line: "  return call(ask, \"person/signout\", { persons, lead, t, sig: signHex(open, Q.personSignoutBytes({ persons, lead, t })) });" },
   { mark: "adm-seats-head", leg: "ad39", rel: "ui/app.js", line: "    const seats = unread + bar || \" \";" },
   { mark: "adm-day-bound", leg: "ad38", rel: "ui/app.js", line: "    void i; return T(frame, { DATE: dayOf(d) });" },
   { mark: "adm-wait-wraps", leg: "ad38", rel: "ui/index.html", line: "#main.adm .ax-tt small.adm-wait{white-space:nowrap;overflow:hidden}" },

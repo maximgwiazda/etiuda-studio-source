@@ -3996,8 +3996,15 @@
     "{TEAM} · team leader": "{TEAM} · lider zespołu",
     "Remove from licence": "Usuń z licencji",
     "Remove {PERSON} from the licence": "Usunięcie z licencji: {PERSON}",
-    "Their seat is freed at once, and no sign-in, code or invitation lets them in. Their computers online on a team stop within a minute, and the rest at their next check, within a day. Their work stays on each of their computers, and the team's catalogs are unchanged. Only the owner or an administrator can add them back to this licence, by name or address.":
-      "Miejsce tej osoby zostaje od razu zwolnione i żadne logowanie, kod ani zaproszenie nie przywróci jej dostępu. Jej komputery online w zespole przestają działać w ciągu minuty, a pozostałe przy najbliższym sprawdzeniu, najpóźniej w ciągu doby. Jej praca zostaje na jej komputerach, a katalogi zespołu się nie zmieniają. Ponownie dodać ją do tej licencji może tylko właściciel lub administrator.",
+    "Their seat is freed at once, and no sign-in, code or invitation lets them in. Their computers that are online stop within an hour, and any other when it next connects. Their work stays on each of their computers, and the team's catalogs are unchanged. Only the owner or an administrator can add them back to this licence, by name or address.":
+      "Miejsce tej osoby zostaje od razu zwolnione i żadne logowanie, kod ani zaproszenie nie przywróci jej dostępu. Jej komputery, które są online, przestają działać w ciągu godziny, a pozostałe przy najbliższym połączeniu. Jej praca zostaje na jej komputerach, a katalogi zespołu się nie zmieniają. Ponownie dodać ją do tej licencji może tylko właściciel lub administrator.",
+    /* Sign out everywhere on one person, from their row or a member's chip: the designer's button and the chip's title, the live-timing
+       words of an ordinary licence; the row's title in Polish takes the Remove title's form, since a name is not declined. */
+    "Sign out everywhere": "Wyloguj wszędzie",
+    "Sign out {PERSON} everywhere": "Wylogowanie wszędzie: {PERSON}",
+    "{PERSON} · {TEAM}": "{PERSON} · {TEAM}",
+    "Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back. To keep them out, use Remove from licence.":
+      "Komputery tej osoby, które są online, poproszą o ponowne zalogowanie w ciągu godziny, a pozostałe przy najbliższym połączeniu. Zalogowanie przywraca dostęp, więc aby go zablokować, należy usunąć tę osobę z licencji.",
     "Add a co-administrator": "Dodaj współadministratora",
     "takes effect at once · uses no seat": "od razu · nie zajmuje miejsca",
     "{PERSON} can then change team leaders, and add or remove co-administrators.": "{PERSON} może wtedy zmieniać liderów zespołów, dodawać i usuwać współadministratorów.",

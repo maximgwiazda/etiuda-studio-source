@@ -1338,6 +1338,12 @@ async function removePerson(ask, open, person, now) {
   if (!PERSON_RE.test(p)) return { ok: false, reason: "malformed" };
   return call(ask, "person/remove", Object.assign({ person: p, lead, t, sig: signHex(open, Q.personRemoveBytes(Object.assign({ person: p, lead, t }, namedLicence(open)))) }, namedLicence(open)));
 }
+/** One person signed out everywhere on the licence (person/signout), by the pseudonym seat/list gave. */
+async function signOutPerson(ask, open, person, now) {
+  const p = String(person || ""), lead = open.public, t = Math.floor(now), persons = [p];
+  if (!PERSON_RE.test(p)) return { ok: false, reason: "malformed" };
+  return call(ask, "person/signout", Object.assign({ persons, lead, t, sig: signHex(open, Q.personSignoutBytes(Object.assign({ persons, lead, t }, namedLicence(open)))) }, namedLicence(open))); /* plant:signout-client-named */
+}
 
 /** The owner's teams (team/list), signed by the lead's key: {ok, teams: [{team, label, lead, size, members: [{person, name, address}],
  *  waiting?: {order, to, name, at}}], more} or a refusal. A team of no team id's shape is dropped, a leader or member of no pseudonym's shape
@@ -1716,4 +1722,4 @@ export { quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS, ENDED, PAID_E
   setSigninPolicy, pinnedProviders, pinRefuses, whoOf, serviceScopeOf, ACCESS_MAX,
   PICTURE_SCOPE, PICTURE_OFF_MS, PICTURE_MAX, accountOf, accountKept, pictureRefused, pictureTokenOf, pictureType, pictureFetch,
   PLATFORM, keysList, keyEnd, keyEndFlow, administersOf, cancelTransfer, dismissLapse, withdrawCoadmin,
-  seatFind, addCoadmin, removeCoadmin, transferOwner, removePerson };
+  seatFind, addCoadmin, removeCoadmin, transferOwner, removePerson, signOutPerson };
