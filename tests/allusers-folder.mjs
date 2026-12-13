@@ -59,7 +59,10 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeRequire = createRequire(path.join(ROOT, "package.json"));
-let failed = 0, asserted = 0;
+let failed = 0, asserted = 0, notRun = 0;
+/* ETIUDA_PLANTS=off runs no planted fault: each block that plants one into the installer's text says so and is counted not run. */
+const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
+const notRunOff = name => { notRun++; console.log("  --   " + name + " not run (ETIUDA_PLANTS=off)"); };
 function check(ok, line, detail) {
   asserted++;
   if (ok) console.log("  ok   " + line);
@@ -538,7 +541,8 @@ const ADMIN_EN = "Install for all users into Program Files, or into a folder tha
     problems.join("; "));
 }
 
-{
+if (PLANTS_OFF) notRunOff("af7");
+else {
   const problems = [];
   const plant = (from, to) => { if (NSH.split(from).length !== 2) throw new Error("plant anchor not once: " + from); return NSH.replace(from, to); };
   try {
@@ -594,13 +598,16 @@ function silentRefuses(nsh, folder, readme) {
   check(found.length === 0, "af8 a silent all-users run reads the folder it was given with the page's judge, after the drive root and before"
     + " anything beside it is moved or made, and where the page would ask it logs what was found and ends 27; the build will not compile without the judge,"
     + " and docs/silent-install.md lists the code", found.join("; "));
-  const lifts = [
-    ["the unreadable folder let through", INSTALLER.replace("${If} $etiudaFolderSaid != \"0\"", "${If} $etiudaFolderSaid == \"1\"")],
-    ["the silent gate", INSTALLER.replace("  ${If} ${Silent}\n  ${AndIf} $installMode == \"all\"\n    Push $etiudaBase", "  ${If} 1 = 0\n  ${AndIf} $installMode == \"all\"\n    Push $etiudaBase")],
-    ["the code", INSTALLER.replace("      SetErrorLevel 27\n", "      SetErrorLevel 2\n")],
-  ];
-  const stay = lifts.filter(([, t]) => t === INSTALLER || !silentRefuses(t, NSH, DOC).length).map(([w]) => w);
-  check(!stay.length, "af8 control: the unreadable folder let through, the silent gate or the code lifted reads red", stay.join(", ") ? "stays green: " + stay.join(", ") : "");
+  if (PLANTS_OFF) notRunOff("af8 control");
+  else {
+    const lifts = [
+      ["the unreadable folder let through", INSTALLER.replace("${If} $etiudaFolderSaid != \"0\"", "${If} $etiudaFolderSaid == \"1\"")],
+      ["the silent gate", INSTALLER.replace("  ${If} ${Silent}\n  ${AndIf} $installMode == \"all\"\n    Push $etiudaBase", "  ${If} 1 = 0\n  ${AndIf} $installMode == \"all\"\n    Push $etiudaBase")],
+      ["the code", INSTALLER.replace("      SetErrorLevel 27\n", "      SetErrorLevel 2\n")],
+    ];
+    const stay = lifts.filter(([, t]) => t === INSTALLER || !silentRefuses(t, NSH, DOC).length).map(([w]) => w);
+    check(!stay.length, "af8 control: the unreadable folder let through, the silent gate or the code lifted reads red", stay.join(", ") ? "stays green: " + stay.join(", ") : "");
+  }
 }
 
 const ON_INIT_MAKES = /^Function \.onInit\r?\n(?:(?!^FunctionEnd)[\s\S])*?^\s*SetOutPath \$INSTDIR\s*$/m.test(
@@ -661,15 +668,18 @@ function updateAfterInstall(nsh) {
   check(problems.length === 0, "af9 an all-users install by an account whose token is not split gives the folder it makes, and a parent it had to"
     + " make, to Administrators, so a silent all-users update into it by another administrator, where the group's members cannot be read,"
     + " is admitted: " + (got || []).map(([n]) => n).join("; "), problems.join("; "));
-  const lifts = [
-    ["the stage left to the account", INSTALLER.replace("    !insertmacro etiudaOwnAdmins \"$etiudaStage\"\n", "")],
-    ["the parent left to the account", INSTALLER.replace("      !insertmacro etiudaOwnAdmins \"$etiudaParentMade\"\n", "")],
-    ["the parent told by whether it exists", INSTALLER.replace("  !insertmacro etiudaMadeThisRun $etiudaParentMade\n",
-      "  ${If} ${FileExists} \"$etiudaParentMade\\*.*\"\n    StrCpy $etiudaParentMade \"\"\n  ${EndIf}\n")],
-    ["another SID given", INSTALLER.replace("ConvertStringSidToSidW(w \"S-1-5-32-544\", *p .R0)", "ConvertStringSidToSidW(w \"S-1-5-32-545\", *p .R0)")],
-  ];
-  const stay = lifts.filter(([, t]) => t === INSTALLER || updateAfterInstall(t).every(([, , u]) => u === "go")).map(([w]) => w);
-  check(!stay.length, "af9 control: the stage or the parent left to the account, the parent told by whether it exists, or another SID given, reads red", stay.length ? "stays green: " + stay.join(", ") : "");
+  if (PLANTS_OFF) notRunOff("af9 control");
+  else {
+    const lifts = [
+      ["the stage left to the account", INSTALLER.replace("    !insertmacro etiudaOwnAdmins \"$etiudaStage\"\n", "")],
+      ["the parent left to the account", INSTALLER.replace("      !insertmacro etiudaOwnAdmins \"$etiudaParentMade\"\n", "")],
+      ["the parent told by whether it exists", INSTALLER.replace("  !insertmacro etiudaMadeThisRun $etiudaParentMade\n",
+        "  ${If} ${FileExists} \"$etiudaParentMade\\*.*\"\n    StrCpy $etiudaParentMade \"\"\n  ${EndIf}\n")],
+      ["another SID given", INSTALLER.replace("ConvertStringSidToSidW(w \"S-1-5-32-544\", *p .R0)", "ConvertStringSidToSidW(w \"S-1-5-32-545\", *p .R0)")],
+    ];
+    const stay = lifts.filter(([, t]) => t === INSTALLER || updateAfterInstall(t).every(([, , u]) => u === "go")).map(([w]) => w);
+    check(!stay.length, "af9 control: the stage or the parent left to the account, the parent told by whether it exists, or another SID given, reads red", stay.length ? "stays green: " + stay.join(", ") : "");
+  }
 }
 
 /* af10: the computer's own administrators, as owner or entry: the direct members of Administrators (a domain group among them by its
@@ -706,19 +716,22 @@ const af10 = text => {
   if (!readFrom(NSH).admins.noted) problems.push("where the members cannot be read, nothing is noted for the log");
   check(problems.length === 0, "af10 the computer's administrators are trusted as owner or entry and a standard account is not: "
     + AF10.map(([n, , , w]) => n + " " + w).join("; "), problems.join("; "));
-  const plant = (from, to) => { if (NSH.split(from).length !== 2) throw new Error("plant anchor not once: " + from); return NSH.replace(from, to); };
-  let stay = [];
-  try {
-    const lifts = [
-      ["the list not consulted", plant("${StrContains} $4 \"|$2|\" $etiudaFolderAdmins", "StrCpy $4 \"\"")],
-      ["the members not read", plant("StrCpy $etiudaFolderAdmins \"$etiudaFolderAdmins$9|\"", "Nop")],
-      ["the installer's own account trusted without Administrators enabled", plant("    ${AndIf} $2 <> 0\n", "")],
-      ["the local Administrator not trusted where the members cannot be read", plant("StrCpy $etiudaFolderAdmins \"$etiudaFolderAdmins$5-500|\"", "Nop")],
-    ];
-    stay = lifts.filter(([, t]) => !af10(t).length).map(([w]) => w);
-  } catch (e) { stay = [e.message]; }
-  check(!stay.length, "af10 control: the list not consulted, the members not read, the installer's own account trusted without Administrators"
-    + " enabled, or the local Administrator dropped where the members cannot be read, reads red", stay.length ? "stays green: " + stay.join(", ") : "");
+  if (PLANTS_OFF) notRunOff("af10 control");
+  else {
+    const plant = (from, to) => { if (NSH.split(from).length !== 2) throw new Error("plant anchor not once: " + from); return NSH.replace(from, to); };
+    let stay = [];
+    try {
+      const lifts = [
+        ["the list not consulted", plant("${StrContains} $4 \"|$2|\" $etiudaFolderAdmins", "StrCpy $4 \"\"")],
+        ["the members not read", plant("StrCpy $etiudaFolderAdmins \"$etiudaFolderAdmins$9|\"", "Nop")],
+        ["the installer's own account trusted without Administrators enabled", plant("    ${AndIf} $2 <> 0\n", "")],
+        ["the local Administrator not trusted where the members cannot be read", plant("StrCpy $etiudaFolderAdmins \"$etiudaFolderAdmins$5-500|\"", "Nop")],
+      ];
+      stay = lifts.filter(([, t]) => !af10(t).length).map(([w]) => w);
+    } catch (e) { stay = [e.message]; }
+    check(!stay.length, "af10 control: the list not consulted, the members not read, the installer's own account trusted without Administrators"
+      + " enabled, or the local Administrator dropped where the members cannot be read, reads red", stay.length ? "stays green: " + stay.join(", ") : "");
+  }
 }
 
 /* Studio's copy is the engine's byte for byte, wherever the pin carries the engine's. tools/engine-fetch.mjs stops on a
@@ -779,8 +792,8 @@ function heldToPin(studio, pinnedCopy, pinnedInstaller) {
     + " fetching it is red: " + holds, problems.join("; "));
 }
 
-const EXPECTED = 14;
+const EXPECTED = 14 - notRun;
 if (asserted !== EXPECTED) { failed++; asserted++; console.log("  FAIL ran " + asserted + " checks, expected " + EXPECTED); }
-console.log("#counts checks=" + asserted + " failures=" + failed);
+console.log("#counts checks=" + asserted + " failures=" + failed + " notRun=" + notRun);
 console.log(failed ? "allusers-folder: " + failed + " of " + asserted + " failed" : "allusers-folder: all " + asserted + " passed");
 process.exit(Math.min(failed, 63));
