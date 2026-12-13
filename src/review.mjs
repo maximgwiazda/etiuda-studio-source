@@ -254,9 +254,10 @@ function attachMarks(changes, marks) {
 /* THE FOLDER A DESK WRITES ITS OWN FILE INTO, inside the folder the catalog is published to. */
 const DESKS = "desks";
 
-/** The name a desk goes by here: its own, else its id. The team file's roster is not read. */
-function deskLabel(desk) {
-  return (desk && desk.name) || (desk && desk.id) || "";
+/** The name a desk goes by here: its own, else `named`, the one the team's roster gives it, else "".
+ *  A desk's id is no name, so a caller that needs something to show adds the id itself. */
+function deskLabel(desk, named) {
+  return (desk && desk.name) || (named ? String(named) : "");
 }
 
 /** Every catalog file in the desks' folders under `folder`, as [key, file]: the key is its place. */
@@ -1060,7 +1061,7 @@ async function reviewProposal(o) {
 
   /* A DESK'S PROPOSAL IS ATTRIBUTED TO THE DESK, by the name the lead gave it or its own. */
   const from = String(opts.from || "").trim()
-    || (origin.desk ? String(opts.deskName || origin.desk.name || origin.desk.id).trim() : "");
+    || (origin.desk ? String(opts.deskName || origin.desk.name || "").trim() : "");
   if ((accepted.length || rejected.length) && !from)
     return Object.assign(noted("a decision has to be attributable: write whose proposal this"
       + " is. {ACCEPTED} would have been accepted and {REJECTED} rejected, and nothing was"

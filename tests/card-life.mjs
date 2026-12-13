@@ -83,23 +83,26 @@ async function main(argv) {
 
   /* ---- 2. DELETE, AND UNDO ------------------------------------------------------------------- */
 
+  const bytesClean = fs.readFileSync(path.join(dir, DRAFT_FILE));
+  const shelf = draftOf(dir).tags.find(t => t.kind === "shelf").id;
+  const unpub = (await S.addCard(dir, shelf, "Bravo, shorter", "Unpublished body.")).card.id;
   const bytes0 = fs.readFileSync(path.join(dir, DRAFT_FILE));
   const order0 = draftOf(dir).cards.map(c => c.id);
-  const del = await S.deleteCard(dir, ids.bravo);
+  const del = await S.deleteCard(dir, unpub);
   check(del.deleted === true && del.undoable === true && del.title === "Bravo, shorter"
-        && draftOf(dir).cards.every(c => c.id !== ids.bravo),
+        && draftOf(dir).cards.every(c => c.id !== unpub),
     "cl2a Delete answers that it can be taken back and with the title the bar will say");
   const undone = await S.undoDelete(dir);
   check(Buffer.compare(fs.readFileSync(path.join(dir, DRAFT_FILE)), bytes0) === 0
-        && undone.undone === true && undone.card.id === ids.bravo,
+        && undone.undone === true && undone.card.id === unpub,
     "cl2b delete then Undo: the draft is byte for byte what it was before the delete (" + bytes0.length + " bytes)");
   check(draftOf(dir).cards.map(c => c.id).join() === order0.join()
-        && undone.at === order0.indexOf(ids.bravo),
+        && undone.at === order0.indexOf(unpub),
     "cl2c the card is back at the place it stood, which the answer names: " + undone.at);
   const nothing = await refusal(S.undoDelete(dir));
   check(nothing && nothing.said && /no longer remembers the deleted card/.test(nothing.said.frame),
     "cl2d CONTROL: Undo twice is refused, in a frame: the card is not put back a second time");
-  await S.deleteCard(dir, ids.charlie);
+  await S.deleteCard(dir, unpub);
   await S.saveCard(dir, ids.delta, { note: { en: "A note typed after the delete." } });
   const bytes1 = fs.readFileSync(path.join(dir, DRAFT_FILE));
   const late = await refusal(S.undoDelete(dir));
@@ -107,12 +110,13 @@ async function main(argv) {
         && Buffer.compare(fs.readFileSync(path.join(dir, DRAFT_FILE)), bytes1) === 0,
     "cl2e once anything else changes the draft Undo is refused, in a frame, and writes nothing");
   fs.writeFileSync(path.join(dir, DRAFT_FILE), bytes0);        /* the project as it was, for 2f */
-  const dA = await S.deleteCard(dir, ids.alpha), dB = await S.deleteCard(dir, ids.bravo);
+  const unpub2 = (await S.addCard(dir, shelf, "Unpublished 2", "Body 2.")).card.id;
+  const dA = await S.deleteCard(dir, unpub), dB = await S.deleteCard(dir, unpub2);
   const back = await S.undoDelete(dir);
-  check(dA.deleted && dB.deleted && back.card.id === ids.bravo
-        && draftOf(dir).cards.every(c => c.id !== ids.alpha) && draftOf(dir).cards.some(c => c.id === ids.bravo),
+  check(dA.deleted && dB.deleted && back.card.id === unpub2
+        && draftOf(dir).cards.every(c => c.id !== unpub) && draftOf(dir).cards.some(c => c.id === unpub2),
     "cl2f two deletes in a row: Undo puts back the last one only, and the first stays deleted");
-  fs.writeFileSync(path.join(dir, DRAFT_FILE), bytes0);        /* and again, for what follows */
+  fs.writeFileSync(path.join(dir, DRAFT_FILE), bytesClean);        /* and again, for what follows */
 
 
   /* ---- 3. A DUPLICATE ------------------------------------------------------------------------ */

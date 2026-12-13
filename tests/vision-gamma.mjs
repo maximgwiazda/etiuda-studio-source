@@ -16,7 +16,7 @@ import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "vision-gamma");
-const EXPECTED = 54;
+const EXPECTED = 61;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -503,6 +503,56 @@ async function main(argv) {
   }
   check(wrong8.length === 0, "g5p three places in one body, by a longer and a shorter word, each undone on its own in three"
     + " orders, each step putting back its own place: " + (wrong8.length ? JSON.stringify(wrong8.slice(0, 3)) : "6 of 6 runs right"));
+
+  /* THE DETAIL BESIDE EVERY ROW OF SINCE THE LAST EDITION says what changed (board 908, sense pass finding 6). */
+  const DP = loadPage({ api, uiLang: "en" }).page;
+  Object.assign(DP.S, { open: await wire(S.openProject(dir)), screen: "project", section: "changes" });
+  const detail = (e) => text(DP.__get("chgDetailHtml")(Object.assign({ n: 1, at: "2026-12-01T10:00:00.000Z", hash: "x" }, e)));
+  const gift = { id: "c-gift", shelf: shelf.del, title: { en: "Gift cards" }, body: { en: "They do not expire." }, k: "voucher", bodyShape: "steps" };
+  const addedSaid = detail({ cards: [{ id: "c-gift", at: 0, was: null, now: gift }] });
+  const goneSaid = detail({ cards: [{ id: "c-gift", at: 0, was: gift, now: null }] });
+  check(/Gift cards They do not expire\./.test(addedSaid) && /Delivery/.test(addedSaid) && /voucher/.test(addedSaid) && /steps/.test(addedSaid)
+        && /<ins>They do not expire\.<\/ins>/.test(DP.__get("chgDetailHtml")({ n: 1, cards: [{ id: "c-gift", at: 0, was: null, now: gift }] }))
+        && /<del>They do not expire\.<\/del>/.test(DP.__get("chgDetailHtml")({ n: 1, cards: [{ id: "c-gift", at: 0, was: gift, now: null }] }))
+        && /Gift cards They do not expire\./.test(goneSaid) && /Delivery/.test(goneSaid),
+    "g6a an added card's detail shows the card, underlined, and a deleted card's shows the same, struck: " + JSON.stringify([addedSaid, goneSaid]));
+  const fieldHtml = DP.__get("chgDetailHtml")({ n: 1, cards: [{ id: card.b, at: 0,
+    was: { id: card.b, shelf: shelf.del, title: { en: "Parcel on its way" }, k: "post", next: [], bodyShape: "plain" },
+    now: { id: card.b, shelf: shelf.del, title: { en: "Parcel on its way" }, k: "post, courier", next: [{ to: card.a }], bodyShape: "alts" } }] });
+  const fieldSaid = text(fieldHtml);
+  check(/Keywords/.test(fieldSaid) && /<ins>[^<]*courier[^<]*<\/ins>/.test(fieldHtml) && /Next cards/.test(fieldSaid) && /<ins>Courier, what it costs<\/ins>/.test(fieldHtml)
+        && /Advanced/.test(fieldSaid) && /<ins>alternatives<\/ins>/.test(fieldHtml),
+    "g6b a card whose keywords, next cards and body shape changed shows each before and after: " + JSON.stringify(fieldSaid));
+  const otherHtml = DP.__get("chgDetailHtml")({ n: -1, elsewhere: true, cards: [], other: { keys: ["langs"],
+    was: { langs: [{ code: "en" }] }, now: { langs: [{ code: "en" }, { code: "pl" }] } } });
+  const tagsHtml = DP.__get("chgDetailHtml")({ n: -2, elsewhere: true, cards: [], other: { keys: ["tags"],
+    was: { tags: [{ id: "t-a", kind: "shelf", label: { en: "Old" } }] }, now: { tags: [{ id: "t-a", kind: "shelf", label: { en: "New" } }, { id: "t-b", kind: "shelf", label: { en: "Added" } }] } } });
+  check(/Languages/.test(text(otherHtml)) && /<ins>[^<]*pl[^<]*<\/ins>/.test(otherHtml) && /<del>Old<\/del>/.test(tagsHtml) && /<ins>New<\/ins>/.test(tagsHtml)
+        && /<ins>Added<\/ins>/.test(tagsHtml),
+    "g6c a change beyond the cards shows what moved: the languages, and the categories added or renamed: " + JSON.stringify([text(otherHtml), text(tagsHtml)]));
+
+  /* THE SHELVES TICK CARDS AS THE TABLE DOES, and say the two ways in on a project with no card (board 908, sense pass finding 7). */
+  Object.assign(P.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", cardsAs: "shelves", sel: null,
+    q: "", find: null, ticks: new Set(), tickAt: null, undo: null });
+  P.paint();
+  const tileOf = (id) => (new RegExp('<article class="tile[^"]*"[^>]*data-id="' + id + '"[^]*?</article>').exec(home.node("#main").innerHTML) || [""])[0];
+  check(new RegExp('<span class="cbx" [^>]*data-act="tick" data-id="' + card.b + '"').test(tileOf(card.b)) && !/class="tile[^"]*ticked/.test(tileOf(card.b)),
+    "g7a a tile on the shelves carries a tick, unticked");
+  P.ACTS.tick(el({ "data-id": card.b }));
+  check(P.S.ticks.has(card.b) && /<article class="tile[^"]* ticked"/.test(tileOf(card.b)) && /<span class="cbx on"/.test(tileOf(card.b))
+        && /1\scard ticked/.test(text(home.node("#bulk").innerHTML)) && !/ticked"/.test(tileOf(card.c)),
+    "g7b pressing it ticks that card alone, the tile says so, and the tray holds it");
+  P.S.ticks = new Set(); P.paint();
+  const ctrlA = { key: "a", ctrlKey: true, altKey: false, metaKey: false, shiftKey: false, preventDefault() {},
+    target: { closest: (sel) => (/#shv/.test(sel) ? {} : null) } };
+  home.doc.heard.filter((h) => h.type === "keydown").forEach((h) => h.fn(ctrlA));
+  check(P.S.ticks.size === P.visibleCards().length && P.S.ticks.size >= 4,
+    "g7c Ctrl+A on the shelves ticks every card shown, as in the table: " + P.S.ticks.size);
+  const dirE = (await S.newProject(root, "No cards yet", [{ code: "en", name: "English" }])).dir;
+  Object.assign(P.S, { open: await wire(S.openProject(dirE)), ticks: new Set(), tickAt: null });
+  P.paint();
+  check(/<p class="lede">Write the first card with \+/.test(home.node("#main").innerHTML) && /class="pad shv-pad"/.test(home.node("#main").innerHTML),
+    "g7d a project with no card says the two ways in on the shelves, as the table does");
 
   process.stdout.write("\nvision-gamma  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   if (asserted !== EXPECTED) {

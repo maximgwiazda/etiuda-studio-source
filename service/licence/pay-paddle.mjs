@@ -17,7 +17,7 @@ import { hmacHolds, joined } from "./pay.mjs";
 
 const PADDLE_HOSTS = Object.freeze({ sandbox: "https://sandbox-api.paddle.com", live: "https://api.paddle.com" });
 const PADDLE_KEY_PREFIX = Object.freeze({ sandbox: "pdl_sdbx_apikey_", live: "pdl_live_apikey_" });
-const PADDLE_KINDS = Object.freeze(["seat"]);
+const PADDLE_KINDS = Object.freeze(["lead", "desk", "desk-only"]);
 const PADDLE_ORIGINS = Object.freeze({ web: "first", subscription_recurring: "renewal", subscription_update: "rise" });
 /* A SUBSCRIPTION WHOSE MONEY IS LATE (review 6): a completed transaction moves it to active, so a payment that reads
    it past_due is retried until it has; paused is held for review. */

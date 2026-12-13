@@ -557,6 +557,10 @@
   const shelves = () => tags().filter((t) => t.kind === "shelf");
   const intents = () => tags().filter((t) => t.kind === "request");
   const cardById = (id) => cards().find((c) => c.id === id) || null;
+  const isCardPublished = (cOrId) => {
+    const id = cOrId && typeof cOrId === "object" ? cOrId.id : cOrId;
+    return !!(id && S.open && Array.isArray(S.open.publishedCards) && S.open.publishedCards.includes(String(id)));
+  };
 
   /* WHAT THE DRAFT IS AWAITING, as the module answered it at the open or at the last save
      (board 548). One finding per language, carrying the engine's own count and the ids of the
@@ -2230,6 +2234,12 @@
   const cardTickOn = (c, k) => !!c[k];
   const linkedTag = () => '<span class="cbadge hit" title="' + esc(T("Linked to the selected intent")) + '">' + esc(T("Linked ##tag")) + "</span>";
   /** The language a card is pinned to, where the catalog still declares it; else "". */
+  /** What a card's Advanced fold holds, in a line. */
+  function advWords(c) {
+    const sh = c && c.bodyShape && c.bodyShape !== "plain" ? rpShapes().find((x) => x[0] === c.bodyShape) : null, pin = pinOf(c);
+    return [sh ? sh[1].toLowerCase() : "", c && c.allIntents ? T("every intent") : "", c && c.intentTop ? T("top") : "",
+      pin ? T("{L} only", { L: langCode(pin) }) : ""].filter(Boolean).join(" · ") || T("nothing set");
+  }
   const pinOf = (c) => (c && langs().length > 1 && langs().indexOf(c.lockLang) >= 0 ? c.lockLang : "");
   /** The sentence that says what a shape does. */
   const rpSays = (shape) => (shape === "alts" ? T("The agent chooses one of these to send.")
@@ -5101,11 +5111,7 @@
     }
     if (key === "next") { const ids = nextIds(c); return ids.length ? esc(ids.map((id) => titleShown(cardById(id)) || id).join(", ")) : esc(none); }
     if (key === "keywords") return esc(String(c.k || ""));
-    if (key === "adv") {
-      const sh = c.bodyShape && c.bodyShape !== "plain" ? rpShapes().find((x) => x[0] === c.bodyShape) : null, pin = pinOf(c);
-      return esc([sh ? sh[1].toLowerCase() : "", c.allIntents ? T("every intent") : "", c.intentTop ? T("top") : "",
-        pin ? T("{L} only", { L: langCode(pin) }) : ""].filter(Boolean).join(" · ") || T("nothing set"));
-    }
+    if (key === "adv") return esc(advWords(c));
     return "";
   }
   /** Whether a fold of window `w` is open: Content unless it was shut, every other only once opened. */
@@ -5483,18 +5489,23 @@
      and above the fields, because under the table a long card left them off the screen. The
      row is absent until a card is picked. */
   function cardActs(c) {
-    /* IN THE WINDOW'S FOOT, Delete, Duplicate and Retire, the sheet's order (board 1018, piece H). */
+    /* IN THE WINDOW'S FOOT, Delete for unpublished, Retire or Restore for published, Duplicate on both. */
     const some = c
-      ? '<button class="btn sm" data-act="card-del">' + I("delete")
-        + esc(T("Delete card")) + "</button>"
-        + '<button class="btn sm" data-act="card-dup">' + I("duplicate")
-        + esc(T("Duplicate")) + "</button>"
-        /* RETIRE BESIDE DUPLICATE AND DELETE, RESTORE IN ITS PLACE ON A RETIRED CARD (C07-1).
-           Retire wears no glyph: tools/icons/index.md names none for it. */
-        + (c.retired
-          ? '<button class="btn sm" data-act="card-restore">' + I("restore") + esc(T("Restore"))
-            + "</button>"
-          : '<button class="btn sm" data-act="card-retire">' + esc(T("Retire")) + "</button>")
+      ? (isCardPublished(c)
+        ? '<button class="btn sm" data-act="card-dup">' + I("duplicate")
+          + esc(T("Duplicate")) + "</button>"
+          + (c.retired
+            ? '<button class="btn sm" data-act="card-restore">' + I("restore") + esc(T("Restore"))
+              + "</button>"
+            : '<button class="btn sm" data-act="card-retire">' + esc(T("Retire")) + "</button>")
+        : '<button class="btn sm" data-act="card-del">' + I("delete")
+          + esc(T("Delete card")) + "</button>"
+          + '<button class="btn sm" data-act="card-dup">' + I("duplicate")
+          + esc(T("Duplicate")) + "</button>"
+          + (c.retired
+            ? '<button class="btn sm" data-act="card-restore">' + I("restore") + esc(T("Restore"))
+              + "</button>"
+            : ""))
       : "";
     /* `acts` IS THE CLASS THE CARDS SCREEN'S WINDOW LEG LOOKS FOR. `ed-acts` is what drops the
        corner's padding: that padding belonged to this row when it shared the table's foot with
@@ -5789,6 +5800,9 @@
     }
   }
 
+  /** The two ways in, said while a project holds no card and nothing is searched for. */
+  const emptyLede = () => (cards().length || S.q ? "" : '<p class="lede">'
+    + esc(T("Write the first card with +, or drop a file anywhere on the window to bring its rows in for review.")) + "</p>");
   function paintCardsOnce() {
     onScreen("cards");
     /* The last retired card restored with Retired or All chosen: the switch leaves the heading and the view is every card. */
@@ -5802,8 +5816,7 @@
     if (S.cardsAs === "shelves") return paintShelves(list, c, x);
     const tail = cardTail(c);
     /* A PROJECT WITH NO CARD YET SAYS THE TWO WAYS IN (board 862, row P11): the corner's + and a file dropped. */
-    const strip = awaitStrip() + cloudProjectStrip() + (cards().length || S.q ? "" : '<p class="lede">'
-      + esc(T("Write the first card with +, or drop a file anywhere on the window to bring its rows in for review.")) + "</p>");
+    const strip = awaitStrip() + cloudProjectStrip() + emptyLede();
     const table = cardsTable(list, x);
     /* THE TABLE STAYS WHERE IT IS, and what is around it is written again: a table taken out and put back is styled and laid
        out whole, which is the cost this is for. THE TABLE KEEPS THE WORK AREA'S WHOLE WIDTH whether a card is open or not: the
@@ -5928,10 +5941,12 @@
   }
   function tileHtml(c, q, x) {
     const t = firstText(c.title, x.langs) || c.id;
-    return '<article class="tile' + (S.sel === c.id ? " sel" : "") + (c.retired ? " ret" : "") + '" data-ctx="card" data-where="tile"'
+    const on = S.ticks.has(c.id);
+    return '<article class="tile' + (S.sel === c.id ? " sel" : "") + (c.retired ? " ret" : "") + (on ? " ticked" : "") + '" data-ctx="card" data-where="tile"'
       + ' data-act="pick" data-id="'
       + esc(c.id) + '" data-ec="' + hueOf(c.shelf) + '" tabindex="0" aria-label="' + esc(t) + '" title="'
-      + esc(T("Alt+Left or Alt+Right moves it to the next category.")) + '"><b class="tile-t">'
+      + esc(T("Alt+Left or Alt+Right moves it to the next category.")) + '">'
+      + tickCell(on, t, "tick", ' data-id="' + esc(c.id) + '"') + '<b class="tile-t">'
       + (naming("tile", c.id) ? cardNameField(c) : hitHtml(t, q))
       + (c.commits ? markOf() : "") + '</b><p class="tile-b">' + tileWords(c, q) + "</p>" + tileWhy(c, q) + "</article>";
   }
@@ -6045,7 +6060,7 @@
   }
   function paintShelves(list, c, x) {
     const was = shvKept();
-    $("#main").innerHTML = '<div class="pad shv-pad">' + awaitStrip() + cloudProjectStrip() + '<div class="shv-row">'
+    $("#main").innerHTML = '<div class="pad shv-pad">' + awaitStrip() + cloudProjectStrip() + emptyLede() + '<div class="shv-row">'
       + '<div class="shv" id="shv">' + shelvesHtml(list, x) + "</div></div>"
       + cardTail(c) + "</div>";
     ceRepaint(c);
@@ -6066,7 +6081,7 @@
      the drop. Released over another shelf it moves there; anywhere else it goes home. */
   let carry = null;
   function shvDown(e) {
-    if (e.target && e.target.closest && e.target.closest("[data-naming]")) return;
+    if (e.target && e.target.closest && e.target.closest("[data-naming], .cbx")) return;
     const tile = e.button === 0 && e.target && e.target.closest ? e.target.closest("#shv .tile") : null;
     if (!tile || S.cover || S.tour != null) return;
     carry = { tile, x0: e.clientX, y0: e.clientY, live: false, over: null };
@@ -6212,17 +6227,22 @@
     /* THE TRAY (board 862): the bar shows each ticked card by name, in its category's dress, in the order
        ticked, and keeps them through any search; a card's cross unticks it. Shift+click's range is the head's tooltip. */
     const was = bar.hidden, head = esc(C(n, "{N} card ticked", "{N} cards ticked")).replace(String(n), '<span class="tr-n">' + n + "</span>");
+    const tickedIds = Array.from(S.ticks);
+    const allPub = tickedIds.length > 0 && tickedIds.every(isCardPublished);
+    const allUnpub = tickedIds.length > 0 && tickedIds.every((id) => !isCardPublished(id));
+    const showRetire = allPub;
+    const showDelete = allUnpub;
     bar.classList.add("tray");
     bar.innerHTML = '<div class="tr-top"><b title="' + esc(T("Shift+click ticks a range")) + '">' + head + '</b><div class="tr-chips">'
-      + Array.from(S.ticks).map(trayChip).join("") + "</div></div>"
+      + tickedIds.map(trayChip).join("") + "</div></div>"
       + '<div class="tr-acts"><select class="btn sm" id="bulkMove" aria-label="' + esc(T("Move to a category")) + '"><option value="">'
       + esc(T("Move to a category")) + "</option>"
       + shelves().map((t) => '<option value="' + esc(t.id) + '">' + esc(label(t)) + "</option>").join("")
       + "</select>"
       + '<button class="btn sm" data-act="tray-replace">' + I("replace") + esc(T("Replace in these")) + "</button>"
-      + '<button class="btn sm" data-act="bulk-retire">' + esc(T("Retire")) + "</button>"
+      + (showRetire ? '<button class="btn sm" data-act="bulk-retire">' + esc(T("Retire")) + "</button>" : "")
       + '<button class="btn sm" data-act="export-cards">' + I("export") + esc(T("Export cards")) + "</button>"
-      + '<button class="btn sm" data-act="bulk-delete">' + I("delete") + esc(T("Delete")) + "</button>"
+      + (showDelete ? '<button class="btn sm" data-act="bulk-delete">' + I("delete") + esc(T("Delete")) + "</button>" : "")
       + '<span class="spacer"></span>'
       + (S.bulkSent ? pathObject(S.bulkSent)
         : '<span class="n">' + esc(T("Kept through searches")) + "</span>")
@@ -8989,6 +9009,50 @@
   const chgRun = (pre, was, now, post) => '<div class="fl">' + cutHtml(String(pre).slice(-48), String(pre).length > 48, false)
     + (was ? "<del>" + esc(was) + "</del>" : "") + (now ? "<ins>" + esc(now) + "</ins>" : "")
     + cutHtml(String(post).slice(0, 48), false, String(post).length > 48) + "</div>";
+  /** One field's before and after as the editor words it: a row headed by the field, the old struck and the new underlined. */
+  function chgPair(label, was, now) {
+    const p = chgWords(was, now);
+    return '<div class="chg-ed"><span class="k">' + esc(label) + "</span>" + chgRun(p.pre, p.was, p.now, p.post) + "</div>";
+  }
+  /** The fields of a card the text rows leave out (intents, next cards, keywords, and the Advanced fold's), changed or whole. */
+  function chgFieldsHtml(was, now, moved) {
+    const w = was || {}, n = now || {}, changed = (ks) => !moved || ks.some((k) => moved.indexOf(k) >= 0);
+    const intents2 = (c) => (c.requests || []).map((id) => { const t = intents().find((x) => x.id === id); return t ? intentLabel(t) : id; }).join(", ");
+    const nexts = (c) => nextIds(c).map((id) => titleShown(cardById(id)) || id).join(", ");
+    const adv = (c) => (c.bodyShape && c.bodyShape !== "plain") || c.allIntents || c.intentTop || pinOf(c) ? advWords(c) : "";
+    let out = "";
+    if (changed(["requests"]) && (intents2(w) || intents2(n))) out += chgPair(T("Intents"), intents2(w), intents2(n));
+    if (changed(["next"]) && (nexts(w) || nexts(n))) out += chgPair(T("Next cards"), nexts(w), nexts(n));
+    if (changed(["k"]) && (w.k || n.k)) out += chgPair(T("Keywords"), String(w.k || ""), String(n.k || ""));
+    if (changed(["bodyShape", "allIntents", "intentTop", "lockLang"]) && (adv(w) || adv(n))) out += chgPair(T("Advanced"), adv(w), adv(n));
+    return out;
+  }
+  /** A card added or deleted, whole: its title, its text by language, and the fields beside them, all underlined or all struck. */
+  function chgWholeHtml(c) {
+    const card = c.now || c.was || {}, added = !!c.now;
+    const run = (t) => (added ? chgRun("", "", t, "") : chgRun("", t, "", ""));
+    const ls = Array.from(new Set(Object.keys(card.title || {}).concat(Object.keys(card.body || {}))));
+    const cat = tags().find((x) => x.id === card.shelf);
+    return '<div class="chg-sl"><b>' + esc(chgTitle(c)) + "</b></div>"
+      + (cat ? '<div class="chg-ed"><span class="k">' + esc(T("Category")) + "</span>" + run(label(cat)) + "</div>" : "")
+      + ls.map((l) => '<div class="chg-ed"><span class="k">' + esc(langName(l)) + "</span>" + run(text(card.title, l)) + run(text(card.body, l)) + "</div>").join("")
+      + chgFieldsHtml(added ? {} : card, added ? card : {}, null);
+  }
+  /** A change beyond the cards: the categories and intents that were added, taken away or renamed, and what else moved, key by key. */
+  function chgOtherHtml(o) {
+    const keys = o.keys || [], was = o.was || {}, now = o.now || {}, said = (v) => (Array.isArray(v) ? v.map((x) => (x && typeof x === "object" ? x.code || x.name || x.id || stable(x) : String(x))).join(", ")
+      : v && typeof v === "object" ? Object.keys(v).sort().map((k) => k + ": " + (typeof v[k] === "string" ? v[k] : stable(v[k]))).join("; ") : v == null ? "" : String(v));
+    return keys.map((k) => {
+      if (k === "tags") {
+        const a = new Map((was.tags || []).map((t) => [t && t.id, t])), b = new Map((now.tags || []).map((t) => [t && t.id, t]));
+        return Array.from(new Set([...a.keys(), ...b.keys()])).filter((id) => stable(a.get(id)) !== stable(b.get(id))).map((id) => {
+          const t = a.get(id) || b.get(id) || {};
+          return chgPair(t.kind === "request" ? T("Intents") : T("Category"), a.has(id) ? label(a.get(id)) : "", b.has(id) ? label(b.get(id)) : "");
+        }).join("");
+      }
+      return chgPair(k === "langs" || k === "commentLang" ? T("Languages") : k === "variables" ? T("Variables") : T("Catalog"), said(was[k]), said(now[k]));
+    }).join("");
+  }
   function chgDetailHtml(e) {
     if (!e) return "";
     const d = e.did, head = '<h3 class="t">' + esc(chgLine(e).line) + "</h3>";
@@ -9004,7 +9068,7 @@
         { PLACES: C(spots.length - shown2.length, "{N} place", "{N} places") })) + "</p>" : "") + "</div>";
     }
     const body = (e.cards || []).slice(0, 40).map((c) => {
-      if (!c.was || !c.now) return "";
+      if (!c.was || !c.now) return chgWholeHtml(c);
       const moved = chgMoved(c.was, c.now);
       if (moved.join() === "shelf") {
         const from = tags().find((x) => x.id === c.was.shelf), to = tags().find((x) => x.id === c.now.shelf);
@@ -9017,8 +9081,9 @@
       if (moved.join() === "retired") return c.now.retired ? "<p>" + esc(T("Retired in this draft. Once the draft is published, the desks keep it out of sight, together with its stars, own edits and counts, until it is restored.")) + "</p>" : "";
       return moved.filter((k) => k === "title" || k === "body" || k === "note").map((k) =>
         chgMoved(c.was[k], c.now[k]).map((l) => { const p = chgWords((c.was[k] || {})[l], (c.now[k] || {})[l]);
-          return '<div class="chg-ed"><span class="k">' + esc(langName(l)) + "</span>" + chgRun(p.pre, p.was, p.now, p.post) + "</div>"; }).join("")).join("");
-    }).join("");
+          return '<div class="chg-ed"><span class="k">' + esc(langName(l)) + "</span>" + chgRun(p.pre, p.was, p.now, p.post) + "</div>"; }).join("")).join("")
+        + chgFieldsHtml(c.was, c.now, moved);
+    }).join("") + (e.other ? chgOtherHtml(e.other) : "");
     const fw = e.facts ? chgWords(e.facts.was, e.facts.now) : null;
     return head + '<div class="sc">' + body + (fw ? '<div class="chg-ed"><span class="k">' + esc(T("Quick facts")) + "</span>"
       + chgRun(fw.pre, fw.was, fw.now, fw.post) + "</div>" : "") + "</div>";
@@ -14075,10 +14140,14 @@
       const rename = () => nameStart(where, id);
       const acts = [ctxRow(T("Open"), I("edit"), () => cardOpen(id), where === "node" ? "" : "Enter"),
         ctxRow(T("Rename"), I("rename"), rename, keyLabel("rename", "F2")),
-        ctxRow(T("Duplicate"), I("duplicate"), () => cardDo(id, "card-dup")),
-        c.retired ? ctxRow(T("Restore"), I("restore"), () => cardDo(id, "card-restore"))
-          : ctxRow(T("Retire"), "", () => cardDo(id, "card-retire")),
-        ctxRow(T("Delete card"), I("delete"), () => cardDo(id, "card-del"))];
+        ctxRow(T("Duplicate"), I("duplicate"), () => cardDo(id, "card-dup"))];
+      if (isCardPublished(c)) {
+        acts.push(c.retired ? ctxRow(T("Restore"), I("restore"), () => cardDo(id, "card-restore"))
+          : ctxRow(T("Retire"), "", () => cardDo(id, "card-retire")));
+      } else {
+        if (c.retired) acts.push(ctxRow(T("Restore"), I("restore"), () => cardDo(id, "card-restore")));
+        acts.push(ctxRow(T("Delete card"), I("delete"), () => cardDo(id, "card-del")));
+      }
       if (S.section !== "paths") acts.push(ctxRow(T("Show on the Paths map"), I("paths"), () => pathsOpen(id)));
       return { copy: [[T("Copy the title"), text(c.title, l)], [T("Copy the text"), text(c.body, l)], [T("Copy the id"), id]],
         acts, rename, own: where === "node" };
@@ -15081,7 +15150,7 @@
     recs.forEach((r) => (r.members ? r.members.map((m) => m.file) : r.file ? [r.file] : []).forEach((f) => { if (r.verdict === "yes" && !byFile.has(f)) byFile.set(f, (!r.members && r.open) || (st.files[f] && st.files[f].ok ? st.files[f] : null)); })); /* plant:stk-from */
     let out = "", n = 0;
     byFile.forEach((open, file) => {
-      const name = (open && open.name) || file, hint = (open && (open.importedFrom || open.deskName || open.name)) || "", id = "stkFromFile" + (n++);
+      const name = (open && open.name) || file, hint = stkWho(open), id = "stkFromFile" + (n++);
       /* Each field is named by its file's name, which the row shows; the group they form is named by the one heading above them. */
       out += '<label class="stk-from-row"><span class="stk-from-file" id="' + id + '">' + esc(name) + "</span>"
         + '<input class="field stk-from" type="text" autocomplete="off" data-file="' + esc(file) + '" placeholder="' + esc(hint)
@@ -15215,7 +15284,10 @@
   }
   /** The name a file's accepted rows are attributed to: the line under Apply where it is typed, else the file's own import
    *  or desk, else its name. */
-  const stkFrom = (file, o) => String((S.stack.from[file] || "").trim() || (o && (o.importedFrom || o.deskName || o.name)) || "");
+  const stkFrom = (file, o) => String((S.stack.from[file] || "").trim() || stkWho(o));
+  /** The name a file starts from: its import, else the desk's own or its roster's, else the file's name. A desk with no name
+   *  starts from nothing, never from its id or its file's name, so the lead is asked whose it is. */
+  function stkWho(o) { return (o && (o.importedFrom || o.deskName || (o.desk ? "" : o.name))) || ""; }
   /** A draft accepted as the queue's Accept sends it, the fields as the lead holds them. */
   function aiAcceptCall(dir, d) {
     const ls = d.job === "language" ? [d.lang] : langs();
@@ -15977,8 +16049,8 @@
          rather than the other way round: a field the shell refused is a field that snaps back. */
       c.title = r.card.title; c.body = r.card.body; c.note = r.card.note; c.bodyShape = r.card.bodyShape;
       c.shelf = r.card.shelf; c.requests = r.card.requests; c.k = r.card.k;
-      /* The card's own flags, address and language follow it too (board 1018, piece B); absent on disk is absent here. */
-      ["firstOnly", "allIntents", "intentTop", "paxVoc", "paxOwn", "address", "lockLang"]
+      /* The card's own flags and language follow it too (board 1018, piece B); absent on disk is absent here. */
+      ["allIntents", "intentTop", "lockLang"]
         .forEach((k) => { if (k in r.card) c[k] = r.card[k]; else delete c[k]; });
       c.edited = r.edited;
       /* THE TYPING STILL WAITING TO BE SAVED STAYS ON THE CARD. The answer is the file as this save left it, and the lead has
@@ -20306,7 +20378,7 @@
     const t = e.target;
     if (S.cover || S.tour != null || S.wiz || S.screen !== "project" || S.section !== "cards") return;
     if (isFind) { e.preventDefault(); ACTS["find-open"](); return; }
-    if (S.find || !t || !t.closest || !t.closest("#main table") || t.closest("input, textarea, select, [contenteditable]")) return;
+    if (S.find || !t || !t.closest || !t.closest("#main table, #shv") || t.closest("input, textarea, select, [contenteditable]")) return;
     e.preventDefault();
     visibleCards().forEach((c) => S.ticks.add(c.id));
     S.bulkSent = ""; paintCards(); paintBulk();
