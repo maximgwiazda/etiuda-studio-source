@@ -231,8 +231,8 @@
         l.wc ? T("working copy") : "", l.st === "in" ? T("imported") : l.st === "not" ? T("not imported") : ""].filter(Boolean).join(" · ");
     const act = l.act === "withdraw" ? tpBtn("undo", T("Withdraw"), "catalog-withdraw", ' data-id="' + esc(l.desk) + '"')
       : l.act === "open" ? tpBtn("open-project", T("Open"), "open", ' data-dir="' + esc(l.dir) + '"')
-      : l.act === "copy" || l.act === "import" ? tpBtn("import", T("Import ##catalog"), "desk-import", ' data-id="' + esc(l.desk)
-        + '"' + (l.act === "copy" ? ' data-ref="' + esc(l.ref) + '"' : "")) : "";
+      : l.act === "copy" ? tpBtn("import", T("Import ##catalog"), "copy-import", ' data-id="' + esc(l.desk) + '" data-ref="' + esc(l.ref) + '"')
+      : l.act === "import" ? tpBtn("import", T("Import ##catalog"), "catalog-import", ' data-id="' + esc(l.desk) + '"') : "";
     return '<div class="cline' + (l.k === "team" ? "" : l.k === "old" ? " ring" : " own") + (l.st === "wait" ? " wait" : "") + '" data-tp-line>' + I("catalog")
       + '<span class="ct"><b>' + esc(l.name) + "</b>" + (what ? "<small>" + esc(what) + "</small>" : "") + "</span>"
       + '<span class="ba">' + (l.pc ? '<span class="pcn">' + l.pc + "</span>" : "") + (l.loaded ? tpBadge(T("in use")) : "") + act + "</span></div>";
@@ -599,9 +599,6 @@
       /* Desks an erasure took off (section 13; the ruling). The copywriter's words. */
       + (d.erasedLeft ? '<p class="lede" data-erased-left>' + esc(T("A person on this team asked for their data to be deleted from Etiuda, so their desks were taken off the team: {N}.", { N: d.erasedLeft })) + "</p>" : "")
       + (S.handoverDone && dir && samePath(S.handoverDone, dir) ? '<p class="lede" data-handover-done>' + esc(T("The team now uses this Studio.")) + "</p>" : "")
-      /* The catalogs a handover could not sign again under the new lead, kept on the team until each is published again. */
-      + (Array.isArray(d.unsigned) && d.unsigned.length
-        ? '<p class="lede" data-handover-unsigned>' + esc(T("Desks can open these catalogs again once they are published: {NAMES}.", { NAMES: d.unsigned.join(", ") })) + "</p>" : "")
       + (needsLicence ? '<p class="lede" data-licence-needed>' + esc(keepWords) + "</p>" : "")
       + reinviteLine(d) + publishing
       + (S.dkNote && S.dkNote.length ? '<p class="lede">' + S.dkNote.map(esc).join("<br>") + "</p>" : "");

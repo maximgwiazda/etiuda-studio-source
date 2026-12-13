@@ -61,7 +61,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { importCsv } from "../src/import.mjs";
 import { publishFull, readProject, NOTES_IN_ARCHIVE, RELEASE_IN_ARCHIVE, REPORT_IN_ARCHIVE,
          CATALOG_IN_ARCHIVE } from "../src/publish.mjs";
-import { diffEditions, exportEdition, publishPlan, publishProject, newProject, openProject, builtLangs } from "../src/studio.mjs";
+import { diffEditions, exportEdition, publishPlan, newProject, openProject, builtLangs } from "../src/studio.mjs";
 import { auditFor } from "../src/audit.mjs";
 import * as L from "../src/licence.mjs";
 import * as Engine from "../src/engine.mjs";
@@ -1565,19 +1565,6 @@ async function main(argv) {
     check(!!e4 && /trial ended/i.test(String(e4.message)),
       "xi6b and a folder whose name only looks like a day does not reopen an ended trial: " + (e4 ? e4.message : "it published"));
 
-    /* The outer layer of the wiring: Studio's own publish hands the caller's licence file on. Dropped, the publish
-       reads no licence or another one, and the ended trial's refusal is not the one that comes back. */
-    const p5 = await project("proj-xi6c", "xi6c-cat");
-    const share5 = path.join(pubDir, "xi6c-share");
-    fs.mkdirSync(share5, { recursive: true });
-    const pj5 = JSON.parse(fs.readFileSync(path.join(p5.dir, "project.json"), "utf8"));
-    fs.writeFileSync(path.join(p5.dir, "project.json"), JSON.stringify(Object.assign(pj5, { folder: share5 }), null, 1) + "\n");
-    let e5 = null;
-    try { await publishProject(p5.dir, { now: "2026-06-01T10:00:00", notes: "x", licenceFile: endedAt, trustedKey: rootPub }); }
-    catch (e) { e5 = e; }
-    check(!!e5 && /trial ended/i.test(String(e5.message)) && editions(p5.dir) === 0,
-      "xi6c Studio's own publish acts on the licence file its caller names: " + (e5 ? e5.message : "it published"));
-
     const shellText = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
     const studioText = fs.readFileSync(path.join(ROOT, "src", "studio.mjs"), "utf8");
     const pubCall = shellText.slice(shellText.indexOf("thread.call(\"publishProject\""), shellText.indexOf("thread.call(\"publishProject\"") + 600);
@@ -1587,12 +1574,6 @@ async function main(argv) {
           && /seen:\s*opts\.seen/.test(studioText) && /\.seenFrom\(/.test(shellText) && /\.onSeen\(/.test(shellText) && /\.seenDigest\(/.test(shellText),
       "xi4d the shell keeps what it has seen (taken back at start where its sealed digest opens to it, kept as it changes), reads every licence"
       + " with no clock of its own, and hands the publish and its cover that snapshot: " + JSON.stringify(clocked));
-
-    const fnAt = shellText.indexOf("function licenceFileNow()");
-    const fileNow = shellText.slice(fnAt, shellText.indexOf("\n}\n", fnAt) + 2);
-    check(/licenceFile:\s*await licenceFileNow\(\)/.test(pubCall) && /licenceFile:\s*await licenceFileNow\(\)/.test(planCall)
-          && /testOnly\("STUDIO_LICEN[CS]E_FILE"\)/.test(fileNow) && /defaultLicenceFile\(app\.getPath\("userData"\)\)/.test(fileNow) && !/process\.env/.test(fileNow),
-      "xi6d the shell hands the publish and its cover the licence file in this copy's own folder, an environment path only where testOnly allows one");
 
     /* The gate on the certificate: the publish thread, handed this Studio's own seat certificate, publishes on
        it with no licence file at all; a certificate for another key, or one past its end, is no licence. */

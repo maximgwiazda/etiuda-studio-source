@@ -2658,7 +2658,7 @@ const FLAGS_WAIT = "Answering flags waits for sign-in.";
 answer("studio:proposals", async (e, dir) => guard(async () => {
   await signInWaits(PROPOSALS_WAIT); /* plant:f5-proposals */
   await notPaused();
-  return thread.call("listProposals", projectDir(dir), withHere({ teamKeys: (await teamsNow()).teamKeys, removed: await removedFor(projectDir(dir)), key: await keyFileNow() }));
+  return thread.call("listProposals", projectDir(dir), withHere({ teamKeys: (await teamsNow()).teamKeys, removed: await removedFor(projectDir(dir)) }));
 }));
 
 /* What waits in a catalog's Review, in parts, for the Overview's cards: the same listing the Review reads and the same wait for sign-in, and
@@ -2675,7 +2675,7 @@ answer("studio:proposal-open", async (e, dir, file, lang) => guard(async () => {
   await notPaused();
   const home = projectDir(dir);
   return thread.call("openProposal", home, proposalFile(home, file, true),
-    { lang: String(lang || ""), teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow() });
+    { lang: String(lang || ""), teamKeys: (await teamsNow()).teamKeys });
 }));
 
 answer("studio:proposal-decide", async (e, dir, file, decisions, from, note) =>
@@ -2684,7 +2684,7 @@ answer("studio:proposal-decide", async (e, dir, file, decisions, from, note) =>
     await notPaused();
     const home = projectDir(dir);
     return thread.call("decideProposal", home, proposalFile(home, file, true), decisions || {},
-      String(from || ""), note == null ? null : String(note), { teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow() });
+      String(from || ""), note == null ? null : String(note), { teamKeys: (await teamsNow()).teamKeys });
   }));
 
 answer("studio:flag-keep", async (e, dir, id) => guard(async () => {
@@ -2845,8 +2845,6 @@ async function withLapse(facts) {
   /* Desks an erasure took off this team (erasedStep), said once with how many. */
   const told = (await erasedLib()).leftTaken(readStore().erasedLeft, withLicence.team.id);
   if (told.count) { const was = readStore(); was.erasedLeft = told.rest; writeStore(was); withHit.erasedLeft = told.count; } /* plant:erased-told */
-  /* The catalogs a handover could not sign again, by name, until each is published again. */
-  withHit.unsigned = (await teamStore()).unsignedOf(await teamsAt(), withLicence.team.id).map((u) => u.name);
   const cur = readStore();
   withHit.handoverEnded = cur.handoverEnded || "";
   /* The ending of a handover a restore set going that ended after the restore replied (board 984), said once. */
@@ -3477,6 +3475,12 @@ async function followStop() {
 function followSignal() {
   const win = theWindow;
   try { if (win && !win.isDestroyed()) win.webContents.send("studio:follow-changed"); } catch { /* the page has gone */ }
+}
+/* THE PAGE IS TOLD WHEN A RENEWAL ASKS FOR THE SIGN-IN (seatRenewStep, licenceStep): it reads studio:licence again, so Account says it with no
+   visit elsewhere. Nothing crosses but the signal. */
+function licenceSignal() {
+  const win = theWindow;
+  try { if (win && !win.isDestroyed()) win.webContents.send("studio:licence-changed"); } catch { /* the page has gone */ }
 }
 /* A follow still in the joining state ends as a leave ends it, its mirror moved to the Recycle Bin: no request of this Studio's reaches a team. */
 async function followJoiningEnd() {
@@ -4560,8 +4564,6 @@ async function runHandover(dir, why, own) {
     reason
   });
   if (r && r.team) noteFreshBox(r.team.id, r);
-  /* The catalogs this handover could not sign again stay on the team until published again; a handover replaces the list. */
-  if (r && r.team) K.setUnsigned(at, r.team.id, r.unsigned);
   if (r && r.team) {
     const priorKept = K.keptTeam(at, r.team.id);
     /* plant:handover-preserve-plain */
@@ -4684,7 +4686,6 @@ async function resumeHandover(o) {
       });
       if (r && r.team) noteFreshBox(r.team.id, r);
       const K = await teamStore(), at = await teamsAt();
-      if (r && r.team) K.setUnsigned(at, r.team.id, r.unsigned);
       if (r && r.team) {
         const priorKept = K.keptTeam(at, r.team.id);
         /* plant:handover-preserve-plain */
@@ -5592,8 +5593,7 @@ answer("studio:licence-signin-again", async () => guard(async () => {
    licence service asked for its own access token, and any ask to sign in again. Cleared where the account holds them (SIGNING OUT, ONE
    ACT, below): the signing key, the teams and what Studio made here for them; kept: the licence file, every catalog and its drafts. The lead seat frees itself at the service once it goes unseen. An administrator's sign-in
    (decision 49) is forgotten the same way, with the licence's card.
-   A signed-in key no other computer of the person still holds (signOutNow, its shared key) is ended at the licence service (keys/end
-   of this key, keyEndedAtSignOut), and its doors closed as below, so it stops working there at once rather
+   A signed-in key is ended at the licence service (keys/end of this key, keyEndedAtSignOut), so it stops working there at once rather
    than when its proof lapses; a service not reached leaves the sign-out done here, keeps the key aside and asks again at each check
    until the service has ended it (keyEndOwedStep), and Account says so meanwhile (`keyEndOwed`).
    One more thing is sent, and only by a Studio whose key ever held a standing door (the review of 2026-11-12, finding 4 (c)): the
@@ -5653,9 +5653,6 @@ async function signOutLook() {
   if (ch) { ch.kick(); await settleWithin(ch.idle(), SIGNOUT_LOOK_MS); await settleWithin(ls.tend(), SIGNOUT_LOOK_MS); }
   const out = { owed: 0, reach: "", keeps: false };
   try { out.owed = await ls.owed(); } catch { out.owed = 1; }
-  /* An edition or a team write the team's relay has not taken lives only in that team's mirror, which the clear removes: owed too,
-     so the sign-out waits for it, or the person chooses to lose it. */
-  try { out.owed += (await relayLib()).relayOwed(await teamsAt(), await leadPub()); } catch { out.owed += 1; } /* plant:so-relay-owed */
   const look = ls.now();
   out.why = look ? String(look.why || look.state) : "";
   /* "store" only where the store is unavailable to this account for a reason that stands (refused, blocked, no keyring); off line, the
@@ -5704,18 +5701,9 @@ async function signOutNow(clear) {
   pictureKeep(null); /* plant:st-picture-signout */
   /* The store's keys leave with the person; the folder keeps them for their return (THE PERSON'S STORE). */
   leadStoreAccess = null;
-  /* THE SIGNING KEY THE PERSON'S COMPUTERS SHARE: this sign-out ends this computer's part only. Where another of the person's computers
-     still holds the key (the store's places, leadStore holders), the key, its doors and its teams stand at the licence service; the last
-     computer holding it ends it, and Sign out everywhere ends it at once. */
-  let shared = false;
-  if (st.by === "signin") {
-    try { shared = leadStoreOf().holders(await leadPub()).length > 0; } catch { shared = false; } /* plant:so-key-shared */
-    try { await leadStoreOf().signOutMark(SIGNOUT_LOOK_MS); } catch { /* the place stays as it was: the others read it as holding */ }
-  }
-  if (leadStoreMade) await leadStoreMade.forget();
-  else leadStoreLib.mirrorGone(app.getPath("userData"));
-  const doors = st.by === "signin" && !shared ? await doorsClosedAtSignOut() : true;
-  if (st.by === "signin" && !shared && !(await keyEndedAtSignOut())) await keyEndOwe(); /* plant:so-key-end */
+  if (leadStoreMade) leadStoreMade.forget();
+  const doors = st.by === "signin" ? await doorsClosedAtSignOut() : true;
+  if (st.by === "signin" && !(await keyEndedAtSignOut())) await keyEndOwe(); /* plant:so-key-end */
   if (clear) clearAtNextStart();
   const out = await licenceNow();
   if (!doors) out.doorsLeft = true;
@@ -7345,9 +7333,10 @@ function leadSeatNow() {
 function leadRoleNow() {
   return readServiceState().by !== "admin"; /* plant:lead-role-now */
 }
-function seatRenewNow() {
+/* `taken`: seatTaken's, past the hour. */
+function seatRenewNow(taken) {
   const now = Date.now();
-  if (seatRenewAt && now >= seatRenewAt && now - seatRenewAt < SEAT_RENEW_MS) return Promise.resolve(); /* plant:c1-renew-gap */
+  if (taken !== true && seatRenewAt && now >= seatRenewAt && now - seatRenewAt < SEAT_RENEW_MS) return Promise.resolve(); /* plant:c1-renew-gap */
   seatRenewAt = now;
   return seatRenewStep().catch(() => {});
 }
@@ -7362,12 +7351,27 @@ async function seatRenewStep() {
   const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), { ok: true, proof: "due" }, st, open, Date.now);
   if (!sameSignIn(st, readServiceState())) return;
   writeServiceState(after.state);
+  if (after.state && after.state.signinAsk === true && st.signinAsk !== true) licenceSignal(); /* plant:licence-told */
   if (after.account) await accountRenewed(st.provider, after.account);
 }
 function relaySeatTold(team, state) {
   const was = relaySeatRefused.has(String(team));
   if (state === "refused") relaySeatRefused.add(String(team)); else relaySeatRefused.delete(String(team)); /* plant:c1-told */
   if (was !== relaySeatRefused.has(String(team))) followSignal(); /* plant:c6-signal */
+  if (state === "refused" && !was) seatTaken(); /* plant:seat-taken */
+}
+/* A SEAT TAKEN BACK WHILE ONLINE (Sign out everywhere; the relay answers it as any lapse): a relay that newly refuses this Studio while a
+   seat certificate it holds still runs is answered by one renewal at once, past the hour, unless one was asked within SEAT_TAKEN_FRESH_MS.
+   At most one in SEAT_RENEW_MS, so a flapping relay cannot hammer the service; one that ends in a sign-in asked counts for nothing. */
+const SEAT_TAKEN_FRESH_MS = 30 * 1000;
+let seatTakenAt = 0;
+function seatTaken() {
+  const now = Date.now();
+  if (!["lead", "member", "studio"].some((w) => { const c = seatCertNow(w); return !!c && Number.isSafeInteger(c.until) && now < c.until; })) return null;
+  if (seatRenewAt && now >= seatRenewAt && now - seatRenewAt < SEAT_TAKEN_FRESH_MS) return null; /* plant:seat-taken-fresh */
+  if (seatTakenAt && now >= seatTakenAt && now - seatTakenAt < SEAT_RENEW_MS) return null; /* plant:seat-taken-once */
+  seatTakenAt = now;
+  return seatRenewNow(true).then(() => { if (readServiceState().signinAsk === true) seatTakenAt = 0; }); /* plant:seat-taken-rearm */
 }
 
 /* THE QUIET CHECK. One run at a time; `force` (Check now) skips the schedule's timing and nothing else. Answers {plan} or
@@ -7411,6 +7415,7 @@ async function licenceStep(force) {
   const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), a, was, open, Date.now);
   if (!sameSignIn(was, readServiceState())) return { plan };
   writeServiceState(after.state);
+  if (after.state && after.state.signinAsk === true && was.signinAsk !== true) licenceSignal(); /* plant:licence-told-check */
   if (after.account) await accountRenewed(st.provider, after.account); /* plant:st-picture-renew */
   a = after.answer;
   if (!a || a.ok !== true) {
@@ -8049,11 +8054,6 @@ answer("studio:publish", async (e, dir, o) => guard(async () => {
   });
   if (!r || typeof r !== "object") return r;
   if (r.refused) return r;
-  /* A catalog published again is signed by this lead: it leaves the list a handover kept of those to publish again. */
-  try {
-    const p = JSON.parse(fs.readFileSync(path.join(projectDir(dir), "project.json"), "utf8"));
-    if (p && typeof p.sealedTeam === "string" && p.sealedTeam && typeof p.id === "string") (await teamStore()).dropUnsigned(await teamsAt(), p.sealedTeam, p.id);
-  } catch { /* no project file or no list: nothing to clear */ }
   /* A PUBLISH THAT LANDED ON A RELAY TEAM SYNCS AT ONCE (the test architect's R2): the ring and the signed head go up with the edition, so
      each running desk sees the file now and not at the next focus or the five-minute watch. The sync only starts the channel's upload,
      so the channel is waited out too, and the page is answered once the relay holds them. A folder team's publish meets none of this, and
@@ -8753,7 +8753,6 @@ async function runWaitingCheck() {
       return thread.call("listProposals", projectDir(dir), withHere({
         teamKeys: (await teamsNow()).teamKeys,
         removed: await removedFor(projectDir(dir)),
-        key: await keyFileNow(),
       }));
     },
     desksFor: async (dir) => desksNow(projectDir(dir)),
@@ -9213,8 +9212,6 @@ if (!studioRuns) {
     const ud = app.getPath("userData");
     if (ud) performPendingReset(ud);
     if (ud) performPendingClear(ud);
-    /* A store's mirror an older build left holding a key in the clear goes before the store runs (src/lead-store.cjs sweepPlain). */
-    if (ud) leadStoreLib.sweepPlain(ud, (at, text) => writeWhole(at, text, { mode: OWNER_ONLY })); /* plant:ls-sweep-start */
     if (ud) sweepWork(ud, app.getPath("temp"));
   } catch {}
   app.on("second-instance", (e, argv) => {

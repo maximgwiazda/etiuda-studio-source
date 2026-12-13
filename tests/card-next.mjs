@@ -64,9 +64,6 @@ async function main(argv) {
     id[k] = (await S.addCard(dir, sh, "Card " + k.toUpperCase(), body)).card.id;
   }
   await S.saveCard(dir, id.f, { title: { pl: "Zwrot pieniędzy" } });
-  const edDir = path.join(dir, "archive", "2026-10-01-a");
-  fs.mkdirSync(edDir, { recursive: true });
-  fs.writeFileSync(path.join(edDir, "catalog.ec"), JSON.stringify({ rev: 1, cards: [{ id: id.r }] }), "utf8");
   await S.retireCard(dir, id.r);
   const lintOf = () => (Engine.lint().lintCatalog(disk()) || []);
   const linkFindings = () => JSON.stringify(lintOf()).match(/next\[|commits is/g) || [];

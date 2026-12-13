@@ -239,6 +239,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   followState: () => ipcRenderer.invoke("studio:follow-state"),
   /* The followed team's state moved (an admission, a refusal, a removal, a move): the page reads followState again. */
   onFollowChanged: (fn) => ipcRenderer.on("studio:follow-changed", (_e, v) => fn(v)),
+  onLicenceChanged: (fn) => ipcRenderer.on("studio:licence-changed", (_e, v) => fn(v)),
   baseTake: (catalog) => ipcRenderer.invoke("studio:base-take", catalog),
   archive: (dir) => ipcRenderer.invoke("studio:archive", dir),
   diffEditions: (dir, a, b) => ipcRenderer.invoke("studio:diff", dir, a, b),

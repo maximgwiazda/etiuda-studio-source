@@ -5188,7 +5188,7 @@ await leg("NB1", async () => {
       // MOVED (wording): && asked.indexOf("Accept, and this Studio moves now onto the licence's paid lead seat; its own trial, until 27 Nov, is set aside. Projects stay exactly as they are.") >= 0
       && asked.indexOf("This Studio will use the licence's paid team leader seat.") >= 0
       // MOVED (wording): && /Not now[\s\S]*Accept/.test(asked) && rowBefore.indexOf("Named a lead by") < 0 && sent(en).length === 0;
-      && /Not now[\s\S]*Confirm/.test(asked) && rowBefore.indexOf("Named a team leader by") < 0 && sent(en).length === 0;
+      && /Not now[\s\S]*Accept/.test(asked) && rowBefore.indexOf("Named a team leader by") < 0 && sent(en).length === 0;
     await en.s.press("naming-notnow", {});
     const after = en.row();
     // MOVED (wording): const notNow = en.step() === null && sent(en).length === 0 && after.indexOf("Named a lead by Jan Kowalski") >= 0
@@ -5215,7 +5215,7 @@ await leg("NB1", async () => {
     const plAsked = pl.shown();
     // MOVED (wording): const e = plAsked.indexOf("Jan Kowalski wskazuje to konto jako lidera") >= 0 && plAsked.indexOf("Licencja Etiudy organizacji Harbour & Co; zespół tworzy się potem przyciskiem Utwórz zespół.") >= 0
     const e = plAsked.indexOf("Jan Kowalski wskazuje to konto jako lidera zespołu") >= 0 && plAsked.indexOf("Licencja Etiudy organizacji Harbour & Co; zespół tworzy się potem przyciskiem Utwórz zespół.") >= 0
-      && plAsked.indexOf("Nie teraz") >= 0 && plAsked.indexOf("Potwierdź") >= 0;
+      && plAsked.indexOf("Nie teraz") >= 0 && plAsked.indexOf("Przyjmij") >= 0;
     return { NB1a: a, NB1b: bb, NB1c: c, NB1d: d, NB1e: e };
   };
   const real = await run(APP);
