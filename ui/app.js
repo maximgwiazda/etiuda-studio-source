@@ -11465,7 +11465,15 @@
   }
 
   function statsQuietHtml(t) {
-    return (t.quiet || []).map((q) => '<div class="dashed quiet" style="margin-top:14px"><div>'
+    /* The designer's: a desks' folder that cannot be listed marks each member Unknown, under one line; the line says the label
+       through the label's own key. */
+    const unknown = t.unknown || [];
+    const unseen = unknown.length ? '<div class="dashed quiet unknown" style="margin-top:14px"><div>'
+      + esc(T("The catalog's folder cannot be reached just now, so Studio cannot see which team members have answered. Those it cannot see are marked {UNKNOWN}: their use is not known, which is not the same as none.",
+        { UNKNOWN: T("Unknown ##member") }))
+      + "</div>" + unknown.map((q) => "<div>" + esc(q.desk) + " <b>" + esc(T("Unknown ##member")) + "</b></div>").join("")
+      + "</div>" : "";
+    return unseen + (t.quiet || []).map((q) => '<div class="dashed quiet" style="margin-top:14px"><div>'
       + esc(T("No new figures from {DESK} since {TIME}.", { DESK: q.desk, TIME: q.since || "-" }))
       + "</div></div>").join("");
   }
@@ -13644,7 +13652,10 @@
         : r && r.syncPending ? " " + T("Revision published. The team receives it shortly.") : "")
       /* The edition is out but the catalog's own record lags (src/publish.mjs recordFault); the next publish puts it right. */
       + (r && r.recordFault ? " " + T("The catalog's own record could not be updated, so Studio still shows the previous revision and date."
-        + " Desks are offered this one as usual, nothing is lost, and the next publish puts the record right.") : ""); /* plant:pl2-bubble */
+        + " Desks are offered this one as usual, nothing is lost, and the next publish puts the record right.") : "") /* plant:pl2-bubble */
+      /* The designer's: the flag store could not be read, so the edition carries no answers (src/flags.mjs answeredForCatalog). */
+      + (r && r.answersUnread ? " " + T("The team leaders' answers could not be read, so this revision went out without them. They return with the next"
+        + " publish once {FILE} can be read again.", { FILE: r.answersUnread }) : "");
     $("#pressedArchive").innerHTML = I("archive") + esc(T("Open the archive"));
     box.hidden = false;
     tell(T("Rev {N} is in the folder.", { N: revText(r.rev, r.edition) }));
@@ -15430,9 +15441,10 @@
           continue;
         }
       }
-      const decisions = {};
-      todo.forEach((x) => { decisions[x.row] = x.verdict === "yes" ? "accept" : "reject"; });
-      const r = await call(() => API.proposalDecide(dir, file, decisions, stkFrom(file, cur), null)); /* plant:wy-apply */
+      /* Each row's fingerprint as read for this Apply, so a row another writer moves before the decision lands waits (src/review.mjs). */
+      const decisions = {}, seen = {};
+      todo.forEach((x) => { decisions[x.row] = x.verdict === "yes" ? "accept" : "reject"; const c = byKey.get(x.row); if (c && typeof c.fingerprint === "string") seen[x.row] = c.fingerprint; });
+      const r = await call(() => API.proposalDecide(dir, file, decisions, stkFrom(file, cur), null, seen)); /* plant:wy-apply */
       if (!r || r.error || !r.ok) { rows.forEach((x) => refuse(x, r)); continue; } /* plant:stk-keep */
       const took = new Set([].concat(r.accepted || [], r.rejected || []));
       todo.forEach((x) => {
@@ -15471,6 +15483,9 @@
       /* ONLY THE FLAGS THE LEAD WAS SHOWN ARE SETTLED: one a desk raised on the card since goes back to the pile, marked as sent
          again, and the answer given to the card is dropped. */
       const r = await call(() => API.flagKeep(dir, { card: x.cardId, f: x.f || [] })); /* plant:stk-flag-shown */
+      /* A refusal naming the Apply press says the label as it read when pressed. */
+      const press = r && r.said && r.said.vars && r.said.vars.KEEP;
+      if (press && press.frame === "Apply decided: {N}") press.vars = { N: recs.length };
       if (!r || r.error || !r.ok) { refuse(x, r); continue; }
       if ((r.unseen | 0) > 0) {
         st.changed[x.key] = { who: r.by || "", at: new Date().toISOString(), dropped: true, own: false };

@@ -145,7 +145,7 @@ const require = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* RETIRED (B1b, the key screens go): five checks with plants and without, 2r, 904c, 904d, 904e and 19e, so 229 - 5 = 224 and 271 - 5 = 266. */
 /* RETIRED with the hand-carried link: 18h (the screen's read letting in a request that proved an invitation), so 224 - 1. */
-const EXPECTED = PLANTS_OFF ? 211 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 : 240 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1; /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
+const EXPECTED = PLANTS_OFF ? 211 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 : 240 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1; /* and 2l3 */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
 let LR_PROBE = null; /* 21b probe of the refused licence file name, kept for 22h10 */
 const REG_TOOL = "C:\\Windows\\System32\\reg.exe";
 const REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
@@ -1097,7 +1097,9 @@ async function main() {
     await s.ask("studio:review-count", "d");
     const proposal = path.join(ud, "Etiuda Studio", "d", "inbox", "f");
     await s.ask("studio:proposal-open", "d", proposal, "en");
-    await s.ask("studio:proposal-decide", "d", proposal, {}, "", null);
+    /* More ticked rows than any small cap: an import has no row limit of its own. */
+    const shown = Object.fromEntries(Array.from({ length: 20000 }, (_, i) => ["card:c-" + String(i).padStart(32, "0") + ":body.en", "f" + i]));
+    await s.ask("studio:proposal-decide", "d", proposal, {}, "", null, shown);
     s.done();
     const call = (v) => s.calls.find((c) => c[0] === v) || [];
     const keyIn = (o) => !!o && !!o.teamKeys && !!o.teamKeys[TEAM] && !!o.teamKeys[TEAM][2] && Buffer.from(o.teamKeys[TEAM][2]).equals(key);
@@ -1111,6 +1113,10 @@ async function main() {
     check(keyIn(call("listProposals")[2]) && keyIn(call("openProposal")[3]) && keyIn(call("decideProposal")[6]),
       "2l the review queue's listing, opening and deciding are each handed the same key, so a desk's sealed file is a row: "
       + JSON.stringify([keyIn(call("listProposals")[2]), keyIn(call("openProposal")[3]), keyIn(call("decideProposal")[6])]));
+    const handed = (call("decideProposal")[6] || {}).seen || {};
+    check(Object.keys(handed).length === 20000 && JSON.stringify(handed) === JSON.stringify(shown),
+      "2l3 a decision on 20,000 ticked rows hands the thread every row's fingerprint as the page showed it, so none past a cap reads as changed: "
+      + Object.keys(handed).length);
   }
 
   /* RETIRED 2026-11-26 with studio:team-sealed (the pass over the retired folder mechanics), 2m and 2n, THE SWITCH'S ORDER (board 834, the sealed team): "2m Sealed on a

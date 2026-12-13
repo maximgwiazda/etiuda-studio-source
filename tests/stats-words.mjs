@@ -29,7 +29,7 @@ import { viewBlocks } from "../src/stats.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "stats-words");
-const EXPECTED = 23;
+const EXPECTED = 24;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -188,6 +188,19 @@ async function main(argv) {
       "newest revision", "In words", "Ask the desks again"].filter(w => said(ph).indexOf(w) >= 0);
     check(english.length === 0 && /Słowami/.test(ph) && /Liczone od .+ do .+/.test(said(ph)),
       "sw2b CONTROL: no English frame is left on the Polish screen: " + JSON.stringify(english));
+
+    /* A desks' folder that cannot be listed: each member marked Unknown under one line that says the label by its own key. */
+    const unlisted = Object.assign({}, P.S.stats, { quiet: [], unknown: [{ desk: "Ola" }, { desk: "Piotr" }] });
+    P.S.stats = unlisted; P.paint();
+    const uen = said(main());
+    pl.page.S.stats = unlisted; pl.page.paint();
+    const upl = said(pl.node("#main").innerHTML);
+    P.S.stats = Object.assign({}, unlisted, { unknown: [] });
+    check(uen.indexOf("Those it cannot see are marked Unknown: their use is not known, which is not the same as none.") >= 0
+          && uen.indexOf("Ola Unknown") >= 0 && uen.indexOf("Piotr Unknown") >= 0 && !/No new figures from Ola/.test(uen)
+          && upl.indexOf("mają oznaczenie Brak danych: ich użycie jest nieznane, a nie zerowe.") >= 0 && upl.indexOf("Piotr Brak danych") >= 0
+          && upl.indexOf("##") < 0 && uen.indexOf("##") < 0,
+      "sw2c members a desks' listing could not see are each marked Unknown under the line that names that mark, in English and in Polish");
 
     /* ---- 3. THE ACTS -------------------------------------------------------------------------------------- */
 

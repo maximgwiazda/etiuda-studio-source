@@ -8678,7 +8678,7 @@ LEGS.rs932c = async () => {
 
 const HANDOVER_REFUSAL_GONE = "The relay no longer keeps this team, as its licence has ended, so it was not handed over and nothing changed. To go on with the new key, sign in with an account that holds a licence, from the Menu, under Settings, then Account, and start a new team here on the Team screen.";
 const HANDOVER_REFUSAL_NOGRANT = Relay.HANDOVER_NOGRANT_SAID;
-const HANDOVER_REFUSAL_COUNT = "The new signing key already leads 25 teams on the relay, the most it may, so this team was not handed over and stays as it was, under the old key. A place opens when the relay deletes a team's copy after its licence ends, or write to us through etiuda.dev.";
+const HANDOVER_REFUSAL_COUNT = "The new signing key already leads 25 teams on the relay, the most it may, so this team was not handed over and stays as it was, under the old key. A place frees when the relay deletes a team's copy after its licence ends, or write to us through etiuda.dev.";
 const HANDOVER_REFUSAL_CATCHALL = Relay.HANDOVER_CATCHALL_SAID;
 
 LEGS.rsho_b = async () => {

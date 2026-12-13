@@ -1172,9 +1172,10 @@ async function publishFull(o) {
     if (recordFault) process.stderr.write("studio  the edition is out, but the project's record could not take it: " + recordFault + "\n");
   }
 
+  /* `answersUnread`: the flag store's path where it could not be read, so this edition carries no answers (answeredForCatalog). */
   return { ec: ecAt, fileName: ecName, edition, rev, folderNewer, archive: archiveAt, counts, lint, awaiting, report, sig,
            sealed: report.sealed, ring, releaseNotes: path.join(archiveAt, RELEASE_IN_ARCHIVE),
-           draftHash, recordFault };
+           draftHash, recordFault, answersUnread: flagPlan.unread || null };
 }
 
 /**
