@@ -53,8 +53,8 @@ const NAMED = []
   /* Studio's sign-in answered "no-licence" makes the person's code where they have none, in the batch that spends the token, as a desk's
      answer of no licence does (an erasure never leaves a person
      unable to become a customer again, and a payment binds to the code). */
-  /* What is kept of the person goes with it: their search terms, and the addresses a Studio finds them by (person_finds, keyed). */
-  .concat([{ route: "signin", status: 403, reason: "no-licence", tables: ["persons", "person_terms", "person_finds"],
+  /* What is kept of the person goes with it: their search terms. */
+  .concat([{ route: "signin", status: 403, reason: "no-licence", tables: ["persons", "person_terms"],
     why: "a person no licence admits, their trial had, is answered with a code made for them, so they can still be bought for" }]);
 
 /* The reader's rule for a door's relay address (i3) is the desk's own door rule decision 31 (by decision):
@@ -211,32 +211,31 @@ function installHook() {
      wait's write is judged by what it means and not by the table. */
   store.seats = (db) => {
     const o = {};
-    for (const r of db.raw.prepare("SELECT kind, person, licence, seen_at, proved_at FROM seats").all()) o[r.kind + "|" + r.person] = r;
+    for (const r of db.raw.prepare("SELECT person, licence, seen_at, proved_at FROM seats").all()) o[r.person] = r;
     return o;
   };
   store.took = (pre, post) => Object.keys(post).filter((k) => {
     const a = pre[k], b = post[k];
     if (!(b.seen_at > 0 && b.proved_at > 0)) return false;
     return !a || a.seen_at !== b.seen_at || a.proved_at !== b.proved_at || a.licence !== b.licence;
-  }).map((k) => k.split("|")[0]);
+  }).map(() => "seat");
   /* WHAT A WAIT MAY WRITE FOR A REMOVAL: a wait by a person the company no longer assigns comes after
      their removal from its licence (tests/licence-service.mjs Q13b), so removals and stores rows may change only for a (licence, person)
      whose desk seat on a licence following Entra went from seen to unseen in that call, and freed_desks rows only for that person's keys
      held there before the call. Anything else such a row says is named.
      AND A RELEASE NAMES WHAT IT FREES: a wait that releases a person's seat on a licence of their own from before
      the turn (releaseBefore: proved before the call, unproved after, on a licence not following Entra) may write freed_desks rows on that
-     licence for what that seat's kind frees: a desk seat, the person's desk keys there; a lead seat, their Studio keys bound there and their
-     member keys; nothing else. Only the waiting person's own seats: the person whose desk the request names and whose row for it the wait
+     licence for what that seat frees: the person's desk keys there, their Studio keys bound there and their member keys; nothing else. Only the waiting person's own seats: the person whose desk the request names and whose row for it the wait
      stamped latest (person_desks); a seat of anyone else unproved in a wait is named. */
   /* A table or column a base tree (E6's) has not yet reads as empty: nothing of it can change there. */
   const rowsOr = (db, sql) => { try { return db.raw.prepare(sql).all(); } catch { return []; } };
   store.leftState = (db) => ({
-    seats: rowsOr(db, "SELECT s.person, s.licence, s.seen_at, l.seat_source AS source FROM seats s JOIN licences l ON l.id = s.licence WHERE s.kind = 'desk'"),
+    seats: rowsOr(db, "SELECT s.person, s.licence, s.seen_at, l.seat_source AS source FROM seats s JOIN licences l ON l.id = s.licence"),
     keys: rowsOr(db, "SELECT licence, person, desk_key FROM desk_keys"),
     removals: rowsOr(db, "SELECT * FROM removals"),
     stores: rowsOr(db, "SELECT * FROM stores"),
     freed: rowsOr(db, "SELECT * FROM freed_desks"),
-    proved: rowsOr(db, "SELECT s.person, s.licence, s.kind, s.proved_at, l.seat_source AS source FROM seats s JOIN licences l ON l.id = s.licence"),
+    proved: rowsOr(db, "SELECT s.person, s.licence, s.proved_at, l.seat_source AS source FROM seats s JOIN licences l ON l.id = s.licence"),
     binds: rowsOr(db, "SELECT licence, person, lead FROM bindings WHERE person IS NOT NULL"),
     members: rowsOr(db, "SELECT person, member AS key FROM member_keys UNION SELECT person, was_member FROM member_keys WHERE was_member IS NOT NULL"),
     desks: rowsOr(db, "SELECT person, desk_key, signed_at FROM person_desks"),
@@ -248,7 +247,7 @@ function installHook() {
     const changed = (a, b, key) => { const was = new Map(a.map((r) => [key(r), JSON.stringify(r)])), now = new Map(b.map((r) => [key(r), JSON.stringify(r)]));
       return [...new Set([...was.keys(), ...now.keys()])].filter((k) => was.get(k) !== now.get(k)).map((k) => JSON.parse(now.get(k) || was.get(k))); };
     const off = [];
-    for (const r of changed(pre.removals, post.removals, (x) => x.licence + "|" + x.person + "|" + x.kind)) if (!gone.has(r.licence + "|" + r.person)) off.push("removals " + r.licence);
+    for (const r of changed(pre.removals, post.removals, (x) => x.licence + "|" + x.person)) if (!gone.has(r.licence + "|" + r.person)) off.push("removals " + r.licence);
     let desk = null; try { desk = JSON.parse(String(body)).desk; } catch { desk = null; }
     const mine = (post.desks || []).filter((d) => typeof desk === "string" && d.desk_key === desk).sort((a, b) => b.signed_at - a.signed_at)[0];
     const waiter = mine ? mine.person : null;
@@ -257,13 +256,13 @@ function installHook() {
       return !!a && !!b && b.person === waiter && a.role_gone_at > 0 && b.role_gone_at === 0
         && JSON.stringify(Object.assign({}, a, { role_gone_at: 0 })) === JSON.stringify(Object.assign({}, b, { role_gone_at: 0 })); };
     for (const r of changed(pre.stores, post.stores, (x) => x.rt)) if (!gone.has(r.licence + "|" + r.person) && !roleOnly(r)) off.push("stores " + String(r.rt).slice(0, 6));
-    const was = new Map((pre.proved || []).map((r) => [r.person + "|" + r.licence + "|" + r.kind, r]));
-    const unproved = (post.proved || []).filter((r) => { const a = was.get(r.person + "|" + r.licence + "|" + r.kind); return !!a && a.proved_at > 0 && r.proved_at === 0; });
-    for (const r of unproved) if (r.person !== waiter) off.push("an unproved " + r.kind + " seat " + r.licence + " of another person");
+    /* A person's one seat is released from a licence by unproving it there or by moving it to another licence. */
+    const now = new Map((post.proved || []).map((r) => [r.person + "|" + r.licence, r]));
+    const unproved = (pre.proved || []).filter((a) => { const r = now.get(a.person + "|" + a.licence); return a.proved_at > 0 && (!r || r.proved_at === 0); });
+    for (const r of unproved) if (r.person !== waiter) off.push("an unproved seat " + r.licence + " of another person");
     const released = unproved.filter((r) => r.person === waiter && r.source !== "entra");
-    const releasedKey = (r) => released.some((x) => String(x.licence) === String(r.licence) && (x.kind === "desk"
-      ? pre.keys.some((k) => k.person === x.person && k.licence === x.licence && k.desk_key === r.desk_key)
-      : (pre.binds || []).some((b) => b.person === x.person && b.licence === x.licence && b.lead === r.desk_key)
+    const releasedKey = (r) => released.some((x) => String(x.licence) === String(r.licence) && (pre.keys.some((k) => k.person === x.person && k.licence === x.licence && k.desk_key === r.desk_key)
+      || (pre.binds || []).some((b) => b.person === x.person && b.licence === x.licence && b.lead === r.desk_key)
         || (pre.members || []).some((m) => m.person === x.person && m.key === r.desk_key)));
     for (const r of changed(pre.freed, post.freed, (x) => x.licence + "|" + x.desk_key))
       if (!pre.keys.some((k) => k.licence === r.licence && k.desk_key === r.desk_key && gone.has(k.licence + "|" + k.person)) && !releasedKey(r)) off.push("freed_desks " + r.licence);
@@ -368,7 +367,7 @@ async function parent() {
      a wait on their own licence by a person the company no longer assigns comes after their
      removal from the company's licence, which writes removals, freed_desks and stores, as a no-role does (tests/licence-service.mjs Q13b):
      admitted only where they serve that removal (store.left). */
-  const WAIT_ROWS = ["persons", "person_desks", "person_terms", "person_finds", "seen", "hits", "seats", "desk_keys", "removals", "freed_desks", "stores"];
+  const WAIT_ROWS = ["persons", "person_desks", "person_terms", "seen", "hits", "seats", "desk_keys", "removals", "freed_desks", "stores"];
   /* By ruling ("Join is the only way (board 1017). Nobody is put on a team or a licence at sign-in by another
      person's act alone") no sign-in takes an invitation, so a wait never writes admits, admitted_by or invites: the earlier allowance
      for a wait that took one (R12) is gone, and the control below now holds that none did (store.taken still reads the call's rows). */
@@ -389,7 +388,7 @@ async function parent() {
     check(off.length === 0, "i1w a named wait writes the person, the person's desk and the spent token, a freed seat proved again or a release and the keys it frees, and for a"
       + " person removed from a licence following Entra only that removal's rows; it leaves no seat counted that was not: " + waits.length + " wait(s) judged ("
       + [...new Set(waits.map((r) => r.route + " " + r.reason))].join(", ") + ")" + (off.length ? "; off: " + off.map((r) => (r.leg ? r.leg + ": " : "") + r.route + " " + r.reason + " -> " + r.tables.join(",")
-      + ((r.took || []).length ? " took a " + r.took.join(" and a ") + " seat" : "") + ((r.left || []).length ? " changed " + r.left.join(", ") + ", which no removal or release of its own explains" : "")).join("; ") : ""));
+      + ((r.took || []).length ? " took a seat" : "") + ((r.left || []).length ? " changed " + r.left.join(", ") + ", which no removal or release of its own explains" : "")).join("; ") : ""));
     check(waits.some((r) => r.tables.indexOf("removals") > -1), "i1w control: a wait that writes removals for its own removal is among those judged, so the removal rule is not judging nothing: "
       + waits.filter((r) => r.tables.indexOf("removals") > -1).length + " of " + waits.length);
     check(waits.some((r) => r.tables.indexOf("seats") > -1), "i1w control: a wait that writes the seats table is among those judged, so the seat rule is not judging nothing: "

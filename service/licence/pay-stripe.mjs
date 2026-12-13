@@ -45,7 +45,7 @@ const STRIPE_VERSION_RE = /^20[0-9]{2}-[0-9]{2}-[0-9]{2}\.[a-z]{3,20}$/;
    removing the old top-level fields (docs.stripe.com/changelog/basil/2025-03-31/adds-new-parent-field-to-invoicing-objects and
    .../invoice-pricing-configurations), and Managed Payments needs it too; an older pin answers 500 rather than misread. */
 const STRIPE_VERSION_FLOOR = "2025-03-31";
-const STRIPE_KINDS = Object.freeze(["lead", "desk", "desk-only"]);
+const STRIPE_KINDS = Object.freeze(["seat"]);
 const STRIPE_ORIGINS = Object.freeze({ subscription_create: "first", subscription_cycle: "renewal", subscription_update: "rise" });
 /* A SUBSCRIPTION WHOSE MONEY IS LATE (review 6): a paid invoice moves it to active, so a payment that reads it in
    one of these is retried until it has, where a hold would strand the buyer for good (no later renewal makes a subscription known);
@@ -310,7 +310,7 @@ function stripeProvider() {
    THE PORTAL'S OWN SETTINGS, set in Stripe's Dashboard before this link is handed (not checked against an account): it must invoice
    prorations at once, so that a change of quantity raises a paid subscription_update invoice and the seats land then (readPayment's
    "seats are what this payment billed" gives nothing until a payment bills them, so under any other setting bought seats wait for the
-   renewal, perhaps a year); and it must not offer a switch between the desk-only and the team prices, which the route holds "kind-changed". */
+   renewal, perhaps a year). */
 const STRIPE_PORTAL_RE = /^https:\/\/billing\.stripe\.com\/p\/login\/(test_)?[A-Za-z0-9]{8,64}$/;
 function stripePortal(env) {
   const v = env ? env.STRIPE_PORTAL : undefined;

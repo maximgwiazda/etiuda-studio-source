@@ -1303,6 +1303,12 @@
     "Wears {INT} under every intent": "Oznaczenie {INT} przy każdej intencji",
     "First among the cards marked {INT}": "Pierwsza wśród kart oznaczonych {INT}",
     "Always one language": "Zawsze jeden język",
+    /* Studio's own, the copywriter's. {FIELD} is
+       the field's key, so the Polish puts pole before it. */
+    "{FIELD} is on, off or left for the desk to work out, not {VALUE}":
+      "pole {FIELD} może być włączone, wyłączone albo zostawione do ustalenia stanowisku, nie {VALUE}",
+    "forms of address exist for en and pl only, not {CODE}": "formy zwracania się istnieją tylko dla en i pl, nie dla {CODE}",
+    "{FORM} is not a form of address this version of Etiuda offers": "{FORM} to nie forma zwracania się, którą oferuje ta wersja Etiudy",
     /* An icon or a colour left to the look a desk works out; the copywriter's, the same brief. */
     "Automatic": "Automatycznie",
     "Export": "Eksportuj",
@@ -1894,10 +1900,6 @@
     /* Something is not there. Znacznik is the engine's own word for a tag in its Polish. */
     "no card {ID} in {FILE}": "w pliku {FILE} nie ma karty {ID}",
     "no card {ID} in this catalog": "w tym katalogu nie ma karty {ID}",
-    "card {ID} has already been published, so it can only be retired, not deleted":
-      "karta {ID} została już opublikowana, więc można ją tylko wycofać, a nie usunąć",
-    "card {ID} has never been published, so it can only be deleted, not retired":
-      "karta {ID} nie została opublikowana, więc można ją tylko usunąć, a nie wycofać",
     "no category {ID} in this catalog": "w tym katalogu nie ma kategorii {ID}",
     "no intent {ID} in this catalog": "w tym katalogu nie ma intencji {ID}",
     "no tag {ID} in this catalog": "w tym katalogu nie ma intencji ani kategorii {ID}",

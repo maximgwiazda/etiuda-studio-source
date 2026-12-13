@@ -49,13 +49,13 @@ export function makeLeadSeatsSql(o, now) {
   const licences = o.licence !== undefined ? "(" + Number(o.licence) + ")"
     : "(SELECT id FROM licences WHERE owner = " + ownerPerson + ")";
   if (o.free !== undefined)
-    return "UPDATE seats SET seen_at = 0, proved_at = 0 WHERE kind = 'lead' AND code = " + quote(o.free) + " AND licence IN " + licences + ";";
+    return "UPDATE seats SET seen_at = 0, proved_at = 0 WHERE code = " + quote(o.free) + " AND licence IN " + licences + ";";
   const day = col => "CASE WHEN s." + col + " > 0 THEN date(s." + col + " / 1000, 'unixepoch') END";
   /* As the service counts: ENTRA_PROOF_DAYS where the licence's seats follow Entra, PROOF_DAYS otherwise. */
   const proofWindow = "(CASE l.seat_source WHEN 'entra' THEN " + ENTRA_PROOF_DAYS + " ELSE " + PROOF_DAYS + " END)"; /* plant:lead-counted-entra */
   return "SELECT s.licence AS licence, s.code AS code, " + day("seen_at") + " AS seen, " + day("proved_at") + " AS proved, "
     + "(s.seen_at > " + at + " - l.grace_days * " + DAY + " AND s.proved_at > " + at + " - " + proofWindow + " * " + DAY + ") AS counted, "
-    + "(l.owner = s.person) AS owner FROM seats s JOIN licences l ON l.id = s.licence WHERE s.kind = 'lead' AND s.licence IN "
+    + "(l.owner = s.person) AS owner FROM seats s JOIN licences l ON l.id = s.licence WHERE s.licence IN "
     + licences + " ORDER BY s.licence, s.seated_at, s.code;";
 }
 

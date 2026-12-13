@@ -56,7 +56,6 @@ const HELPERS = {
   "tests/licensed.mjs": "the paid licence a leg that publishes through the node modules puts beside it first (a publish with no licence refuses), not a gate",
   "tests/licensed-env.mjs": "the import that puts tests/licensed.mjs's licence on a whole process, not a gate",
   "tests/launch-wait.mjs": "the wait the door calls, not a gate",
-  "tests/travel-faults.mjs": "the travel candidates' legs, red where a candidate stands; not a gate until each is fixed or ruled",
   "tests/leak-hunt-preload.cjs": "the preload leak-hunt loads, not a gate",
   "tests/login-run-stub.mjs": "the Windows Run key as Electron keeps it, for reset-studio and settings-prefs, not a gate",
   "tests/linux-studio.mjs": "machine gate for an installed build on a Linux display, not in either chain",

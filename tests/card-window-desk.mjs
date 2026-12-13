@@ -108,7 +108,7 @@ async function main(argv) {
     p.c1 = (await S.addCard(dir, p.shelf, "Parcel", "x")).card.id;
     const body = {};
     L.forEach((l) => { body[l.code] = BODY[l.code]; });
-    await S.saveCard(dir, p.c1, { body });
+    await S.saveCard(dir, p.c1, { body, firstOnly: true, paxVoc: 1 });
     return p;
   }
   const One = await project("Solo", [EN]), Two = await project("Pair", [EN, PL]), Three = await project("Triple", [EN, PL, ZQ]);
@@ -139,17 +139,17 @@ async function main(argv) {
   await rowCard("dp", "Day part", "{DAYPART:a|b}", "{DAYPART:a|b}", { next: [Two.c1] });
   await rowCard("z", "Agreement", "Re {Z} {INTENT}.", "Dot. {Z} {INTENT}.");
   await rowCard("addrA", "Address A", "{NAME}", "{NAME}");
-  await rowCard("addrB", "Address B", "{NAME_VOCATIVE}", "{NAME_VOCATIVE}");
+  await rowCard("addrB", "Address B", "{NAME_VOCATIVE}", "{NAME_VOCATIVE}", { firstOnly: true, paxVoc: 0, paxOwn: 1 });
   await rowCard("addrC", "Address C", "{NAME_NOMINATIVE}", "{NAME_NOMINATIVE}");
   await rowCard("role", "Role", "{ROLE} chatted", "odpowie {ROLE}, bo");
   await rowCard("lock", "Locked", "{GREET}", "{GREET}", { lockLang: "pl" });
   await rowCard("var", "Variable", "{REPLYBY}", "{REPLYBY}");
   Two.alts = (await S.addCard(Two.dir, Two.shelf, "Greeting", "x")).card.id;
-  await S.saveCard(Two.dir, Two.alts, { replies: { shape: "alts", blocks: [
+  await S.saveCard(Two.dir, Two.alts, { firstOnly: true, paxVoc: 1, replies: { shape: "alts", blocks: [
     { label: { en: "Short", pl: "Krótko" }, text: { en: "{GREET}, {PAX}.", pl: "{GREET}, {PAX}." } },
     { label: { en: "Warm", pl: "Ciepło" }, text: { en: "{GREET}, {PAX}, thank you.", pl: "{GREET}, {PAX}, dziękujemy." } }] } });
   Two.steps = (await S.addCard(Two.dir, Two.shelf, "Hand over", "x")).card.id;
-  await S.saveCard(Two.dir, Two.steps, { replies: { shape: "steps", blocks: [
+  await S.saveCard(Two.dir, Two.steps, { firstOnly: true, paxVoc: 1, replies: { shape: "steps", blocks: [
     { label: {}, text: { en: "First, {PAX}.", pl: "Najpierw, {PAX}." } },
     { label: {}, text: { en: "Then {GREET}.", pl: "Potem {GREET}." } },
     { label: {}, text: { en: "Last.", pl: "Na koniec." } }] } });
@@ -346,6 +346,9 @@ async function main(argv) {
       vars: vars || null, greet: ET.G.greetTableOf(null), pax: cu.name, role: "", agent: "Ola", gender: cu.g,
       intents: rq ? [{ id: rq.id, clause: { en: rq.en, pl: rq.pl }, topic: { en: "", pl: "" }, cmt: { en: "", pl: "" } }] : [], intentText: "" };
     const flags = {};
+    if (row.flags.firstOnly) flags.firstOnly = 1;
+    if (row.flags.paxVoc != null) flags.paxVoc = row.flags.paxVoc;
+    if (row.flags.paxOwn != null) flags.paxOwn = row.flags.paxOwn;
     if (row.flags.lockLang) flags.lockLang = row.flags.lockLang;
     const m = Object.assign({ en: row.en, pl: row.pl }, flags), Lp = ET.M.cardLang(m, ["en", "pl"], L);
     return ET.I.fill(row[Lp], m, false, Lp, ctx);
