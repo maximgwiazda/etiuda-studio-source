@@ -45,6 +45,9 @@ async function main(argv) {
   const made = await S.upgradeLand(root, shippedSample().at, "Mirabelka");
   const dir = made.dir;
   const d0 = draftOf(dir);
+  const edDir = path.join(dir, "archive", "2026-10-01-a");
+  fs.mkdirSync(edDir, { recursive: true });
+  fs.writeFileSync(path.join(edDir, "catalog.ec"), JSON.stringify({ rev: 1, cards: d0.cards }), "utf8");
   const before0 = bytes(dir);
   check(d0.cards.length === 248 && typeof d0.facts === "string" && d0.cards.every(c => !c.retired),
     "bk0a the project is the shipped sample: " + d0.cards.length + " cards, quick facts a text, none retired");
@@ -186,13 +189,19 @@ async function main(argv) {
   check(same(bytes(dir), before), "bk3k CONTROL: the undo is still the first move's, byte for byte, after the refused one");
   const noShelf = await refusal(S.moveCards(dir, ids3, "t-nowhere"));
   check(!!noShelf && same(bytes(dir), before), "bk3d CONTROL: a category the catalog lacks is refused and nothing is written");
-  const del = await S.deleteCards(dir, ids3);
+  const unpubA = (await S.addCard(dir, target, "Temp 1", "Body 1.")).card.id;
+  const unpubB = (await S.addCard(dir, target, "Temp 2", "Body 2.")).card.id;
+  const unpubC = (await S.addCard(dir, target, "Temp 3", "Body 3.")).card.id;
+  const unpub3 = [unpubA, unpubB, unpubC];
+  const beforeDel = bytes(dir);
+  const del = await S.deleteCards(dir, unpub3);
   d1 = draftOf(dir);
-  check(del.did.cards === 3 && d1.cards.length === 245 && ids3.every(id => !d1.cards.some(c => c.id === id)),
+  check(del.did.cards === 3 && d1.cards.length === 248 && unpub3.every(id => !d1.cards.some(c => c.id === id)),
     "bk3e deleting 3 ticked cards takes exactly those: " + d1.cards.length + " left");
   await S.undoBulk(dir);
-  check(same(bytes(dir), before) && draftOf(dir).cards.map(c => c.id).join() === d0.cards.map(c => c.id).join(),
+  check(same(bytes(dir), beforeDel) && draftOf(dir).cards.map(c => c.id).join() === JSON.parse(beforeDel.toString("utf8")).cards.map(c => c.id).join(),
     "bk3f one undo puts all 3 back, at their places, byte for byte");
+  fs.writeFileSync(draftAt(dir), before);
   const miss = await refusal(S.retireCards(dir, [ids3[0], "c-not-a-card"]));
   check(!!miss && same(bytes(dir), before) && /c-not-a-card/.test(miss.message),
     "bk3g CONTROL: a list holding a card that is not there is refused whole, naming it, with nothing written");

@@ -510,7 +510,7 @@
        reaches from), the find-and-replace strip when it is open ({whole, matchCase, to, rows, places, off, asked}),
        the sheet read on the Import screen ({dir, file, plan}) and the folder the last export went to. A state of
        the table, so it is clear again at every open. */
-    ticks: new Set(), tickAt: null, find: null, sheet: null, bulkSent: "",
+    ticks: new Set(), tickAt: null, find: null, bulkSent: "",
     /* THE OPEN CARD'S HISTORY AS THE ARCHIVE HOLDS IT ({dir, id, rows, retiredIn, last}, rows
        null while it loads), and the page of its own that Compare opens ({id, pair, diff}). */
     hist: null, cardPage: null,
@@ -557,6 +557,10 @@
   const shelves = () => tags().filter((t) => t.kind === "shelf");
   const intents = () => tags().filter((t) => t.kind === "request");
   const cardById = (id) => cards().find((c) => c.id === id) || null;
+  const isCardPublished = (cOrId) => {
+    const id = cOrId && typeof cOrId === "object" ? cOrId.id : cOrId;
+    return !!(id && S.open && Array.isArray(S.open.publishedCards) && S.open.publishedCards.includes(String(id)));
+  };
 
   /* WHAT THE DRAFT IS AWAITING, as the module answered it at the open or at the last save
      (board 548). One finding per language, carrying the engine's own count and the ids of the
@@ -5483,18 +5487,23 @@
      and above the fields, because under the table a long card left them off the screen. The
      row is absent until a card is picked. */
   function cardActs(c) {
-    /* IN THE WINDOW'S FOOT, Delete, Duplicate and Retire, the sheet's order (board 1018, piece H). */
+    /* IN THE WINDOW'S FOOT, Delete for unpublished, Retire or Restore for published, Duplicate on both. */
     const some = c
-      ? '<button class="btn sm" data-act="card-del">' + I("delete")
-        + esc(T("Delete card")) + "</button>"
-        + '<button class="btn sm" data-act="card-dup">' + I("duplicate")
-        + esc(T("Duplicate")) + "</button>"
-        /* RETIRE BESIDE DUPLICATE AND DELETE, RESTORE IN ITS PLACE ON A RETIRED CARD (C07-1).
-           Retire wears no glyph: tools/icons/index.md names none for it. */
-        + (c.retired
-          ? '<button class="btn sm" data-act="card-restore">' + I("restore") + esc(T("Restore"))
-            + "</button>"
-          : '<button class="btn sm" data-act="card-retire">' + esc(T("Retire")) + "</button>")
+      ? (isCardPublished(c)
+        ? '<button class="btn sm" data-act="card-dup">' + I("duplicate")
+          + esc(T("Duplicate")) + "</button>"
+          + (c.retired
+            ? '<button class="btn sm" data-act="card-restore">' + I("restore") + esc(T("Restore"))
+              + "</button>"
+            : '<button class="btn sm" data-act="card-retire">' + esc(T("Retire")) + "</button>")
+        : '<button class="btn sm" data-act="card-del">' + I("delete")
+          + esc(T("Delete card")) + "</button>"
+          + '<button class="btn sm" data-act="card-dup">' + I("duplicate")
+          + esc(T("Duplicate")) + "</button>"
+          + (c.retired
+            ? '<button class="btn sm" data-act="card-restore">' + I("restore") + esc(T("Restore"))
+              + "</button>"
+            : ""))
       : "";
     /* `acts` IS THE CLASS THE CARDS SCREEN'S WINDOW LEG LOOKS FOR. `ed-acts` is what drops the
        corner's padding: that padding belonged to this row when it shared the table's foot with
@@ -6212,17 +6221,22 @@
     /* THE TRAY (board 862): the bar shows each ticked card by name, in its category's dress, in the order
        ticked, and keeps them through any search; a card's cross unticks it. Shift+click's range is the head's tooltip. */
     const was = bar.hidden, head = esc(C(n, "{N} card ticked", "{N} cards ticked")).replace(String(n), '<span class="tr-n">' + n + "</span>");
+    const tickedIds = Array.from(S.ticks);
+    const allPub = tickedIds.length > 0 && tickedIds.every(isCardPublished);
+    const allUnpub = tickedIds.length > 0 && tickedIds.every((id) => !isCardPublished(id));
+    const showRetire = allPub;
+    const showDelete = allUnpub;
     bar.classList.add("tray");
     bar.innerHTML = '<div class="tr-top"><b title="' + esc(T("Shift+click ticks a range")) + '">' + head + '</b><div class="tr-chips">'
-      + Array.from(S.ticks).map(trayChip).join("") + "</div></div>"
+      + tickedIds.map(trayChip).join("") + "</div></div>"
       + '<div class="tr-acts"><select class="btn sm" id="bulkMove" aria-label="' + esc(T("Move to a category")) + '"><option value="">'
       + esc(T("Move to a category")) + "</option>"
       + shelves().map((t) => '<option value="' + esc(t.id) + '">' + esc(label(t)) + "</option>").join("")
       + "</select>"
       + '<button class="btn sm" data-act="tray-replace">' + I("replace") + esc(T("Replace in these")) + "</button>"
-      + '<button class="btn sm" data-act="bulk-retire">' + esc(T("Retire")) + "</button>"
+      + (showRetire ? '<button class="btn sm" data-act="bulk-retire">' + esc(T("Retire")) + "</button>" : "")
       + '<button class="btn sm" data-act="export-cards">' + I("export") + esc(T("Export cards")) + "</button>"
-      + '<button class="btn sm" data-act="bulk-delete">' + I("delete") + esc(T("Delete")) + "</button>"
+      + (showDelete ? '<button class="btn sm" data-act="bulk-delete">' + I("delete") + esc(T("Delete")) + "</button>" : "")
       + '<span class="spacer"></span>'
       + (S.bulkSent ? pathObject(S.bulkSent)
         : '<span class="n">' + esc(T("Kept through searches")) + "</span>")
@@ -6431,7 +6445,7 @@
     if (S.find.asked !== findKey()) findRun(findKey());
   }
 
-  /* ---- the Import screen: a sheet out and a sheet back ---- */
+  /* ---- spreadsheet preview and export ---- */
 
   /** The three columns of the Archive's table over what a sheet would do; the new cards and the missing ones have rows
    *  of their own, since an id nobody chose is no help to read. */
@@ -6458,33 +6472,27 @@
     return out.map((l) => '<p class="n" style="margin:6px 0 0">' + esc(l) + "</p>").join("");
   }
 
-  function sheetPane() {
-    const sh = S.sheet && S.open && S.sheet.dir === S.open.dir ? S.sheet : null;
-    if (!sh) return '<div class="pane" id="sheetIn"><h3>' + esc(T("From a spreadsheet")) + '</h3><div class="row2" style="padding:12px 14px">'
-      + '<button class="btn" data-act="sheet-pick">' + I("import") + esc(T("Choose a spreadsheet")) + "</button>"
-      + '<span class="n">' + esc(T("A card missing from the sheet is left alone: the sheet is a patch, not the whole catalog.")) + "</span></div></div>";
-    const p = sh.plan, n = p.counts.changed + p.counts.added;
-    return '<div class="pane" id="sheetIn"><h3>' + esc(T("From a spreadsheet")) + "</h3>"
+  function sheetPane(p, going) {
+    const n = p.counts.changed + p.counts.added;
+    return '<div class="pane" id="sheetIn"><h3>' + esc(T("Update matching cards and add the rest")) + "</h3>"
       + '<div style="padding:12px 14px"><div class="mono">'
       + esc(T("{FILE} · {ROWS} · matched by the id column", { FILE: p.file, ROWS: C(p.rows, "{N} row", "{N} rows") })) + "</div>"
       + '<div style="font-weight:600;margin-top:6px">' + esc([T("Changed {N}", { N: p.counts.changed }), T("New {N}", { N: p.counts.added }),
         T("Unchanged {N}", { N: p.counts.unchanged }), T("Not in the sheet {N}", { N: p.counts.missing })].join(" · ")) + "</div>"
       + '<div class="n" style="margin-top:4px">' + esc(T("A card missing from the sheet is left alone: the sheet is a patch, not the whole catalog.")) + "</div>"
       + sheetNotes(p) + "</div>" + sheetTable(p)
-      + '<div class="row2" style="justify-content:flex-end;padding:12px 14px"><button class="btn" data-act="sheet-cancel">' + esc(T("Cancel")) + "</button>"
-      + '<button class="btn solid" data-act="sheet-land"' + (n ? "" : " disabled") + ">" + I("accept")
+       + '<div class="row2" style="justify-content:flex-end;padding:12px 14px"><button class="btn" data-act="wiz-cancel"'
+       + (going ? " disabled" : "") + ">" + esc(T("Cancel")) + "</button>"
+       + '<button class="btn solid" data-act="wiz-patch-land"' + (n && !going ? "" : " disabled") + ">" + I("accept")
       + esc(T("Put into the draft ({CARDS})", { CARDS: C(n, "{N} card", "{N} cards") })) + "</button></div></div>";
   }
 
-  /** The Import section with no wizard up: the cards out as a sheet, and a sheet back in. The chrome row's "Import into this
-   *  project" is the wizard's door, as it was; the rail row opens this page. */
   function paintImportAffordance() {
     onScreen("import");
     $("#main").innerHTML = '<div class="pad"><h1>' + esc(T("Spreadsheet")) + "</h1>"
       + '<div class="pane"><h3>' + esc(T("To a spreadsheet")) + '</h3><div class="row2" style="padding:12px 14px">'
       + '<button class="btn" data-act="export-cards">' + I("export") + esc(T("Export cards")) + "</button>"
       + '<span class="n">' + esc(T("The sheet carries an id column; while it stays, the same cards come back, even retitled.")) + "</span></div></div>"
-      + '<div style="height:var(--group-gap)"></div>' + sheetPane()
       + sentLine(S.sent)
       + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
       + "</div>";
@@ -6706,10 +6714,14 @@
       + (missing(f, l) && missSaid ? tagWinMissHtml(missSaid, missId) : "") /* plant:rq-bubble */
       + "</div>";
     const primary = langs()[0] || "";
+    /* THE COMMENT ACTION SHOWS ONLY WHERE IT CAN BE USED (the desk's own, editors.js): a card in the catalog carries {ACTION} or {TOPIC}, this
+       intent already holds one, or the catalog has no card to say. Once shown in a window it stays, so a field emptied by hand does not leave. */
+    if (req && !w.cmtShown) w.cmtShown = !cards().length || cards().some((c) => /\{(?:ACTION|TOPIC)\}/.test(allText(c.body)))
+      || langs().some((l) => !!v.action(l).trim());
     const panes = langs().map((l) => '<div class="tw-pane" role="group" aria-label="' + esc(winLangWord(l)) + '" data-lp="' + esc(l) + '"'
       + (lt.shown.indexOf(l) < 0 ? " hidden" : "") + ">"
       + (req ? field("topic", l, T("Name"), hint("topic", l), l === lt.shown[0]) + field("text", l, T("Clause"), hint("text", l))
-          + field("action", l, T("Comment action"), hint("action", l))
+          + (w.cmtShown ? field("action", l, T("Comment action"), hint("action", l)) : "")
         /* A category's second name falls back to the first when left empty (the desk's own placeholder). */
         : field("text", l, T("Name"), l === primary ? "" : v.text(primary), l === lt.shown[0]))
       + "</div>").join("");
@@ -11532,20 +11544,16 @@
     return T("another catalog");
   }
   function usePress(u, copy) {
-    if (copy) {
-      if (S.copiesImported && S.copiesImported.has(u.id + ":" + copy.ref)) {
-        return '<span class="n">' + esc(T("The catalog was imported as a new one.")) + "</span>";
-      }
-      return '<button class="btn sm" data-act="copy-import" data-id="' + esc(u.id) + '" data-ref="' + esc(copy.ref)
-        + '" title="' + esc(T("Makes a new catalog from this copy. Nothing that is already here changes, and the team member is not told.")) + '">'
-        + esc(T("Import as a new catalog")) + "</button>";
-    }
     if (!u) return "";
-    if (u.waiting) return '<button class="btn sm" data-act="catalog-withdraw" data-id="' + esc(u.id) + '">'
+    if (copy && S.copiesImported && S.copiesImported.has(u.id + ":" + copy.ref))
+      return '<span class="n">' + esc(T("The catalog was imported as a new one.")) + "</span>";
+    if (!copy && u.waiting) return '<button class="btn sm" data-act="catalog-withdraw" data-id="' + esc(u.id) + '">'
       + esc(T("Withdraw the request")) + "</button>";
-    if (u.importable) return '<button class="btn sm" data-act="catalog-import" data-id="' + esc(u.id) + '">'
+    if (!copy && !u.importable) return "";
+    const ref = copy ? ' data-ref="' + esc(copy.ref) + '" title="'
+      + esc(T("Makes a new catalog from this copy. Nothing that is already here changes, and the team member is not told.")) + '"' : "";
+    return '<button class="btn sm" data-act="desk-import" data-id="' + esc(u.id) + '"' + ref + '>'
       + esc(T("Import as a new catalog")) + "</button>";
-    return "";
   }
   /* Working copies of catalogs the team does not list (board 962, stage 3), on the Desks roster only. The statistics
      block keeps the saying it had. A locked box says so and shows nothing of the copies. A row with no copies
@@ -11982,7 +11990,9 @@
      step "Land it as a draft" while the block above says the opposite is the kind of small lie
      a person notices and then stops trusting the rest of the screen for. */
   const toProposals = () => !!(S.wiz && !wizDirect() && S.wiz.into && S.wiz.intoDir);
-  const steps = () => toProposals() ? [STEPS[0], "Send it to Proposals"] : STEPS;
+  const steps = () => S.wiz.patch && !S.wiz.sheetChoice ? ["Update matching cards and add the rest"]
+    : S.wiz.patch || S.wiz.readingSheet ? [STEPS[0]]
+    : toProposals() ? [STEPS[0], "Send it to Proposals"] : STEPS;
 
   /* The canvas named five of these on its mapping screen - Title, Text English, Text Polish,
      Categories, Do not import - and two more elsewhere in the same canvas: Intents in the rail
@@ -12044,7 +12054,8 @@
       + '><b>' + (i + 1) + "</b>"
       + esc(T(step)) + "</a>").join("") + "</div>"
       + '<span class="spacer"></span>'
-      + '<button class="btn" data-act="' + (S.wiz.pasteKept ? "wiz-paste-over" : "wiz-pick") + '">' + esc(T("Start over")) + "</button>";
+       + '<button class="btn" data-act="' + (S.wiz.pasteKept ? "wiz-paste-over" : "wiz-pick") + '"'
+       + (S.wiz.patchGoing ? " disabled" : "") + ">" + esc(T("Start over")) + "</button>";
   }
 
   function wizRail() {
@@ -12594,6 +12605,12 @@
   function wizMain() {
     onScreen("wizard");
     if (S.wiz.pasteDoor && !S.wiz.plan) return S.wiz.pasteRead ? wizPasteRead() : wizDoor();
+    if (S.wiz.sheetChoice) return '<div class="pad"><h1>' + esc(T("How should this spreadsheet be imported?")) + '</h1><div class="row2">'
+      + '<button class="btn" data-act="wiz-sheet-route" data-v="patch">' + esc(T("Update matching cards and add the rest")) + "</button>"
+      + '<button class="btn" data-act="wiz-sheet-route" data-v="new">' + esc(T("Add every row as a new card")) + "</button></div></div>";
+    if (S.wiz.patch) return '<div class="pad">' + sheetPane(S.wiz.patch, S.wiz.patchGoing)
+      + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "") + "</div>";
+    if (S.wiz.readingSheet) return '<div class="pad"></div>';
     /* THE FILE THE WHOLE OF 642 IS ABOUT gets no plan at all, so this is the one cover where
        the reader's own notes are the only account of the file there will ever be: the person
        brought a pile with no structure in it, and until the fork is drawn what they get is the
@@ -12628,7 +12645,7 @@
   function paintFoot() {
     onScreen("wizard");
     const foot = $("#foot");
-    if (!S.wiz) { foot.hidden = true; foot.innerHTML = ""; return; }
+    if (!S.wiz || (S.wiz.patch && !S.wiz.sheetChoice)) { foot.hidden = true; foot.innerHTML = ""; return; }
     /* The word arrives finished rather than as a key, so that every literal on this screen
        sits inside a T() where the scan in tests/polish.mjs can see it. */
     const btn = (act, word, solid, glyph, tip) => '<button class="btn' + (solid ? " solid" : "")
@@ -12707,12 +12724,12 @@
     S.err = null;
     paint();
   }
-  function wizStart(file, intoDir, extra) {
+  async function wizStart(file, intoDir, extra) {
     const more = extra || {};
     const fromSection = more.fromSection !== undefined
       ? more.fromSection
       : (S.screen === "project" ? S.section : "import");
-    S.wiz = Object.assign({ file, base: String(file).split(/[\\/]/).pop(), plan: null, step: 0,
+    const wiz = S.wiz = Object.assign({ file, base: String(file).split(/[\\/]/).pop(), plan: null, step: 0,
               /* `no` is the reading a refusal carried, held so the no-plan cover and the rail
                  can say what was in a file no plan could be made from (642). */
               no: null,
@@ -12721,8 +12738,20 @@
                  with the text still in it rather than the file picker (follow 5 of the paste triage). */
               pasteKept: more.pasteKept || null,
               override: more.override || {}, landed: null }, wizAim(intoDir), more);
+    wiz.readingSheet = !!(wiz.intoDir && !wiz.pasteKept && API.sheetPlan);
     S.err = null; paint();
-    return wizPlan();
+    if (wiz.readingSheet) {
+      await flush();
+      const p = await API.sheetPlan(wiz.intoDir, file);
+      wiz.readingSheet = false;
+      if (p && !p.error && p.counts && (p.counts.changed || p.counts.unchanged)) {
+        wiz.patch = p;
+        wiz.sheetChoice = p.ambiguous;
+        if (S.wiz === wiz) paint();
+        return;
+      }
+    }
+    return wizPlan(false, wiz);
   }
   async function dropTake(f) {
     const v = $("#veil"), dir = S.open.dir;
@@ -13853,6 +13882,19 @@
     coverCancel();
     paintCoverOnly();
   }
+  /* A PRESS ELSEWHERE PUTS A HUNG QUESTION AWAY, as its Cancel would: not one in the bubble or on the control it hangs from (that
+     act decides), not a notice, and not while it holds typed text (an input or a textarea; a choice is not text), while its own
+     button's act is in flight, or when it has no Cancel to press (the undo-restore question's is its own Keep). */
+  let coverFlight = 0;
+  function coverAway(t) {
+    if (!S.cover || !t || !t.closest || BUBBLE_STAYS.indexOf(S.cover) >= 0 || !coverHangs() || coverFlight > 0 || S.resetBusy) return false;
+    const d = $("#dlg");
+    if (!d || !d.classList.contains("bub") || d.contains(t)) return false;
+    const from = coverOrigin();
+    if (from && from.contains(t)) return false;
+    if (!d.querySelector('[data-act="cover-close"]:not([disabled])')) return false;
+    return !Array.from(d.querySelectorAll("input:not([type=radio]):not([type=checkbox]), textarea")).some((f) => String(f.value || "").trim());
+  }
   function coverOrigin() {
     const sel = COVER_FROM[S.cover] ? COVER_FROM[S.cover]() : "";
     if (!sel) return null;
@@ -14075,10 +14117,14 @@
       const rename = () => nameStart(where, id);
       const acts = [ctxRow(T("Open"), I("edit"), () => cardOpen(id), where === "node" ? "" : "Enter"),
         ctxRow(T("Rename"), I("rename"), rename, keyLabel("rename", "F2")),
-        ctxRow(T("Duplicate"), I("duplicate"), () => cardDo(id, "card-dup")),
-        c.retired ? ctxRow(T("Restore"), I("restore"), () => cardDo(id, "card-restore"))
-          : ctxRow(T("Retire"), "", () => cardDo(id, "card-retire")),
-        ctxRow(T("Delete card"), I("delete"), () => cardDo(id, "card-del"))];
+        ctxRow(T("Duplicate"), I("duplicate"), () => cardDo(id, "card-dup"))];
+      if (isCardPublished(c)) {
+        acts.push(c.retired ? ctxRow(T("Restore"), I("restore"), () => cardDo(id, "card-restore"))
+          : ctxRow(T("Retire"), "", () => cardDo(id, "card-retire")));
+      } else {
+        if (c.retired) acts.push(ctxRow(T("Restore"), I("restore"), () => cardDo(id, "card-restore")));
+        acts.push(ctxRow(T("Delete card"), I("delete"), () => cardDo(id, "card-del")));
+      }
       if (S.section !== "paths") acts.push(ctxRow(T("Show on the Paths map"), I("paths"), () => pathsOpen(id)));
       return { copy: [[T("Copy the title"), text(c.title, l)], [T("Copy the text"), text(c.body, l)], [T("Copy the id"), id]],
         acts, rename, own: where === "node" };
@@ -15806,7 +15852,6 @@
     paintDiscs();
     paintStatus();
     namingOffer();
-    leftOffer();
     /* THE INVITE IS PART OF EVERY PAINT, and so is a standing tour. The invite hangs off a band
        button whose position a paint can move, and whether it should be offered at all depends on
        there being a project, which a paint can change; the tour's page stays usable, so a paint
@@ -15978,8 +16023,8 @@
          rather than the other way round: a field the shell refused is a field that snaps back. */
       c.title = r.card.title; c.body = r.card.body; c.note = r.card.note; c.bodyShape = r.card.bodyShape;
       c.shelf = r.card.shelf; c.requests = r.card.requests; c.k = r.card.k;
-      /* The card's own flags, address and language follow it too (board 1018, piece B); absent on disk is absent here. */
-      ["firstOnly", "allIntents", "intentTop", "paxVoc", "paxOwn", "address", "lockLang"]
+      /* The card's own flags and language follow it too (board 1018, piece B); absent on disk is absent here. */
+      ["allIntents", "intentTop", "lockLang"]
         .forEach((k) => { if (k in r.card) c[k] = r.card[k]; else delete c[k]; });
       c.edited = r.edited;
       /* THE TYPING STILL WAITING TO BE SAVED STAYS ON THE CARD. The answer is the file as this save left it, and the lead has
@@ -16583,8 +16628,7 @@
      belongs to its tab, the band can move while a file is read, and the wizard on screen when the answer lands may be
      another tab's. So it is held from before the call, and only a wizard still on screen paints or says anything; one
      in a tab away keeps its sentence in `said`, which landOn puts on screen when the tab comes back. */
-  async function wizPlan(pane) {
-    const wiz = S.wiz;
+  async function wizPlan(pane, wiz = S.wiz) {
     if (!wiz) return;
     /* The plan, and the duplicates in it, are asked of the project this choice would write into. */
     const against = wiz.intoDir;
@@ -16812,7 +16856,7 @@
     S.cardView = "active"; S.undo = null; S.hist = null; S.cardPage = null;
     S.arrived = false; S.rvNew = null;
     if (S.stack) S.stack.stale = true;   /* the stack reads everything again when its tab comes back */
-    S.ticks = new Set(); S.tickAt = null; S.find = null; S.sheet = null; S.bulkSent = "";
+    S.ticks = new Set(); S.tickAt = null; S.find = null; S.bulkSent = "";
     S.lang = (langs()[0] || "en"); S.wiz = wiz || null;
     S.fileNameEditing = false; S.fileNameTyped = null;
     if (was) {
@@ -17199,14 +17243,7 @@
     {
       key: "import",
       sec: "cards",
-      /* THE CHROME'S BUTTON AND NOT THE RAIL'S ROW. They are two doors to the same wizard and
-         the step's copy is about the button, which says what it does; the rail row is the word
-         Import on its own. It mattered more than it reads: below 1100px the rail then stacked above
-         the work and its row was the width of the window, so the spotlight was an 883px bar in
-         the middle of a 560-tall window with nowhere for the panel to go, and the family put it
-         over the very row it pointed at. Measured at 900x560 on the built tour, 2026-09-21. */
-      sel: () => document.querySelector("#discImport")
-        || document.querySelector('#rail a[data-v="import"]'),
+       sel: () => document.querySelector("#discImport"),
       title: "Bring in the replies you already have",
       body: "Point this at a spreadsheet or an export and Studio reads it here, on this computer."
         + " It shows you what it made of every column and lets you correct the guesses before"
@@ -17588,10 +17625,6 @@
       if (v === "proposals") { S.arrived = false; arriveHide(); }
       if (S.screen !== "projects") S.q = "";
       S.tagUse = null; S.langPrimary = null; S.err = null; S.find = null;
-      /* THE IMPORT ROW IS A PAGE SINCE C09 (the sheet's frame C09-6): the cards out as a sheet and a sheet back in. The wizard
-         is the chrome row's "Import into this catalog", as it was; a wizard under way is returned to rather than restarted,
-         because restarting it would throw away a mapping somebody had changed. */
-      if (v === "import" && S.screen !== "projects" && !S.wiz) { S.find = null; paint(); return; }
       const reading = S.screen !== "projects" ? readOnEntry(v) : null;
       if (reading) { sectionLoad = reading; return; }
       paint();
@@ -18183,26 +18216,6 @@
       if (r.refused) { f.asked = null; paintFind(); return; }
       S.err = null; tookBulk(r); S.find = null; S.q = ""; paint();
     },
-    "sheet-pick": async () => {
-      const r = await API.importPick(T("From a spreadsheet"),
-        { files: T("Spreadsheets, text and exports"), all: T("All files") });
-      if (!r || r.error || !r.file) { if (r && r.error) { S.err = errOf(r); paintMain(); } return; }
-      await flush();
-      const p = await API.sheetPlan(S.open.dir, r.file);
-      if (!p || p.error) { S.err = errOf(p); S.sheet = null; paintMain(); return; }
-      S.err = null; S.sheet = { dir: S.open.dir, file: r.file, plan: p }; paintMain();
-    },
-    "sheet-cancel": () => { S.sheet = null; S.err = null; paintMain(); },
-    "sheet-land": async () => {
-      const sh = S.sheet;
-      if (!sh) return;
-      await flush();
-      const r = await API.sheetLand(sh.dir, sh.file, sh.plan.fingerprint);
-      if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
-      S.sheet = null; S.err = null;
-      if (!r.refused) tookBulk(r);
-      paint();
-    },
     /* COMPARE OPENS THE PAGE OF ITS OWN: this row's edition against the newest one that changed
        the card, in the Archive's own table. The two ends are changed on the page itself. */
     "hist-compare": async (el) => {
@@ -18719,18 +18732,26 @@
       paintMain();
     },
     "audit-pick": (el) => auditLoad(el.getAttribute("data-e")),
-    /* THE FIRST PRESS ONLY OPENS THE LINE. The confirm goes across the wire, and a press after the cover has closed
-       sends nothing, so a leftover id cannot remove a member. */
-    "catalog-import": async (el) => {
-      const dir = (S.screen === "projects" && S.home === "team") ? teamTargetDir() : (S.open && S.open.dir);
-      if (!API.catalogImport || !dir) return;
+    "desk-import": async (el) => {
       const id = el.getAttribute("data-id");
-      const r = await API.catalogImport(dir, id);
+      const ref = el.getAttribute("data-ref");
+      const dir = ref != null || (S.screen === "projects" && S.home === "team") ? teamTargetDir() : (S.open && S.open.dir);
+      const take = ref != null ? API.copyImport : API.catalogImport;
+      if (!take || !dir) return;
+      const r = ref != null ? await take(dir, id, ref) : await take(dir, id);
       if (!onTeamDir(dir)) return;
       if (!r || r.error) { S.err = errOf(r); paint(); return; }
-      if (S.desks) S.desks.uses = r.uses || [];
-      if (S.stats) S.stats.uses = r.uses || [];
       S.err = null;
+      if (ref != null) {
+        S.copiesImported = S.copiesImported || new Set();
+        if (id && ref) S.copiesImported.add(id + ":" + ref);
+        await loadProjects();
+        if (r.dir) { landOn(r); return; }
+        S.dkNote = [T("The catalog was imported as a new one.")];
+      } else {
+        if (S.desks) S.desks.uses = r.uses || [];
+        if (S.stats) S.stats.uses = r.uses || [];
+      }
       paint();
     },
     "catalog-withdraw": async (el) => {
@@ -18744,25 +18765,6 @@
       if (S.stats) S.stats.uses = r.uses || [];
       S.err = null;
       paint();
-    },
-    /* A working copy the team does not list (board 962, stage 3). The shell has already landed it as a new catalog,
-       as an answered ask's import does, and the row says so. Nothing already here is changed. */
-    "copy-import": async (el) => {
-      const dir = teamTargetDir();
-      if (!API.copyImport || !dir) return;
-      const deskId = el.getAttribute("data-id"), ref = el.getAttribute("data-ref");
-      const r = await API.copyImport(dir, deskId, ref);
-      if (!onTeamDir(dir)) return;
-      if (!r || r.error) { S.err = errOf(r); paint(); return; }
-      S.err = null;
-      S.copiesImported = S.copiesImported || new Set();
-      if (deskId && ref) S.copiesImported.add(deskId + ":" + ref);
-      await loadProjects();
-      if (r && r.dir) landOn(r);
-      else {
-        S.dkNote = [T("The catalog was imported as a new one.")];
-        paint();
-      }
     },
     /* THE FOLDER IS PICKED AND THE PACK IS WRITTEN INTO IT ON ONE PRESS. A pack half written is
        worse than none, so nothing is written until the folder is chosen and src/audit.mjs
@@ -18969,8 +18971,6 @@
     /* THE BAND'S "+" OPENS THE NEW CATALOG TAB, as New catalog does (board 1019 (12); it made a project named "New catalog"
        at once before, and a tab "New catalog rev 0" with no page). */
     "new-tab": () => newOpen(), /* plant:nco-plus */
-    /* The rail row opens the wizard rather than a page about the wizard: the brief's words,
-       and the canvas has no such page. A wizard already under way is returned to. */
     import: () => {
       const from = S.screen === "project" ? S.section : "import";
       S.section = "import";
@@ -19030,20 +19030,58 @@
       openPasteDoor(wiz.pasteKept);
     },
     "wiz-pick": async () => {
+      const current = S.wiz, screen = S.screen;
+      if (current && current.patchGoing) return;
+      const dir = current ? current.intoDir : (screen === "project" && S.open ? S.open.dir : "");
+      const from = (current && current.fromSection !== undefined)
+        ? current.fromSection : (screen === "project" ? S.section : "import");
       const r = await API.importPick(T("Import a file"),
         { files: T("Spreadsheets, text and exports"), all: T("All files") });
+      if (S.wiz !== current || S.screen !== screen || (dir && !onDir(dir))) return;
       if (!r || r.error || !r.file) {
         if (!S.wiz) { S.section = "import"; S.err = errOf(r); paint(); }
         return;
       }
-      /* THE TARGET IS CAPTURED WHEN THE WIZARD OPENS, not read off S.open at Land: a wizard
-         is three screens long and the project under it must not change beneath it. Empty
-         where the wizard was opened from the projects screen, and `into` then has nothing to
-         choose between. */
-      const from = (S.wiz && S.wiz.fromSection !== undefined)
-        ? S.wiz.fromSection
-        : (S.screen === "project" ? S.section : "import");
-      await wizStart(r.file, (S.screen === "project" && S.open) ? S.open.dir : "", { fromSection: from });
+      await wizStart(r.file, dir, { fromSection: from });
+    },
+    "wiz-sheet-route": (el) => {
+      const wiz = S.wiz;
+      if (!wiz || !wiz.sheetChoice) return;
+      wiz.sheetChoice = false;
+      if (el.getAttribute("data-v") === "patch") { paint(); return; }
+      wiz.patch = null;
+      wiz.target = "into";
+      wiz.into = !!wiz.intoDir;
+      paint();
+      return wizPlan();
+    },
+    "wiz-patch-land": async () => {
+      const wiz = S.wiz;
+      if (!wiz || !wiz.patch || wiz.sheetChoice || wiz.patchGoing) return;
+      if (!wiz.patch.counts.changed && !wiz.patch.counts.added) return;
+      wiz.patchGoing = true;
+      paintMain();
+      paintChrome();
+      await flush();
+      const r = await API.sheetLand(wiz.intoDir, wiz.file, wiz.patch.fingerprint);
+      wiz.patchGoing = false;
+      const here = S.wiz === wiz;
+      if (!r || r.error) {
+        if (here) { S.err = errOf(r); paint(); }
+        else wiz.said = errOf(r);
+        return;
+      }
+      if (!here) {
+        const kept = S.tabs.find(t => t.place && t.place.wiz === wiz);
+        if (kept) {
+          kept.place.section = wiz.fromSection || "import";
+          if (r.did) kept.place.undo = { dir: wiz.intoDir, bulk: true, said: bulkSaid(r.did) };
+        }
+        dropWiz(wiz);
+        return;
+      }
+      if (!r.refused) tookBulk(r);
+      ACTS["wiz-cancel"]();
     },
     "wiz-into": (el) => {
       const v = el.getAttribute("data-v");
@@ -19054,6 +19092,7 @@
       paintChrome(); paintRail(); paintMain(); paintFoot(); /* plant:oc-wizrail */
     },
     "wiz-cancel": () => {
+      if (S.wiz && S.wiz.patchGoing) return;
       const from = S.wiz && S.wiz.fromSection;
       S.wiz = null;
       if (from === "projects") {
@@ -19889,7 +19928,13 @@
     if (S.removing && act !== "project-undo") removeCommit(); /* plant:txpr-pr6 */
     /* a press while a window travels takes the travel down at once, as a press took the places' overlay down */
     if (S.places) travelStop();
-    ACTS[act](el);
+    const inBubble = !!(el.closest && el.closest("#dlg"));
+    const went = ACTS[act](el);
+    /* An act the bubble's own button runs is in flight until it answers: a press elsewhere waits for it (coverAway). */
+    if (went && typeof went.then === "function" && inBubble) {
+      coverFlight++; /* plant:cover-flight */
+      { const done = () => { coverFlight--; }; went.then(done, done); }
+    }
     return true;
   }
 
@@ -19945,6 +19990,10 @@
     /* A press outside the Menu's list and its button shuts the list. */
     if (S.menu && !el && !e.target.closest("#menuList")) menuShow(false);
     if (S.acctPop && !el && !e.target.closest("#acctPop")) acctPopShow(false);
+    /* The press that puts the question away does nothing else: the act under it does not run. */
+    const away = coverAway(e.target);
+    if (away) ACTS["cover-close"](); /* plant:cover-away */
+    if (away) return; /* plant:cover-only */
     if (S.tabList && !el && !e.target.closest("#tabList")) tabListShow(false);
     if (S.tpMenu && !el && !e.target.closest("[data-tp-menu]")) { S.tpMenu = false; paint(); }
     if (S.intentPick && S.intentPick.open && !(e.target && e.target.closest && e.target.closest("#cardIntents"))) {
@@ -20811,7 +20860,7 @@
     COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, confirmSub, doorFocus, doorHtml,
     doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, leadSugHtml, licenceCoverHtml, licenceTook,
-    loadMaintenance, makerHtml, namingBubbleHtml, namingOffer, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
+    loadMaintenance, makerHtml, namingBubbleHtml, namingOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     relayLapseSeen, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutCoverHtml, signedIn, studioDoorState, switchAsking,
     sxAiRows, sxKeysRows, sxListed, sxPageHtml, sxPagePaint

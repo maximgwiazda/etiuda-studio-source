@@ -1303,12 +1303,6 @@
     "Wears {INT} under every intent": "Oznaczenie {INT} przy każdej intencji",
     "First among the cards marked {INT}": "Pierwsza wśród kart oznaczonych {INT}",
     "Always one language": "Zawsze jeden język",
-    /* Studio's own, the copywriter's. {FIELD} is
-       the field's key, so the Polish puts pole before it. */
-    "{FIELD} is on, off or left for the desk to work out, not {VALUE}":
-      "pole {FIELD} może być włączone, wyłączone albo zostawione do ustalenia stanowisku, nie {VALUE}",
-    "forms of address exist for en and pl only, not {CODE}": "formy zwracania się istnieją tylko dla en i pl, nie dla {CODE}",
-    "{FORM} is not a form of address this version of Etiuda offers": "{FORM} to nie forma zwracania się, którą oferuje ta wersja Etiudy",
     /* An icon or a colour left to the look a desk works out; the copywriter's, the same brief. */
     "Automatic": "Automatycznie",
     "Export": "Eksportuj",
@@ -1900,6 +1894,10 @@
     /* Something is not there. Znacznik is the engine's own word for a tag in its Polish. */
     "no card {ID} in {FILE}": "w pliku {FILE} nie ma karty {ID}",
     "no card {ID} in this catalog": "w tym katalogu nie ma karty {ID}",
+    "card {ID} has already been published, so it can only be retired, not deleted":
+      "karta {ID} została już opublikowana, więc można ją tylko wycofać, a nie usunąć",
+    "card {ID} has never been published, so it can only be deleted, not retired":
+      "karta {ID} nie została opublikowana, więc można ją tylko usunąć, a nie wycofać",
     "no category {ID} in this catalog": "w tym katalogu nie ma kategorii {ID}",
     "no intent {ID} in this catalog": "w tym katalogu nie ma intencji {ID}",
     "no tag {ID} in this catalog": "w tym katalogu nie ma intencji ani kategorii {ID}",
@@ -2540,10 +2538,9 @@
       "Do arkusza",
     "The sheet carries an id column; while it stays, the same cards come back, even retitled.":
       "Arkusz ma kolumnę id; dopóki w nim zostaje, wracają te same karty, nawet z nowym tytułem.",
-    "From a spreadsheet":
-      "Z arkusza",
-    "Choose a spreadsheet":
-      "Wybierz arkusz",
+    "How should this spreadsheet be imported?": "Jak zaimportować ten arkusz?",
+    "Update matching cards and add the rest": "Zaktualizuj pasujące karty i dodaj pozostałe",
+    "Add every row as a new card": "Dodaj każdy wiersz jako nową kartę",
     "{FILE} · {ROWS} · matched by the id column":
       "{FILE} · {ROWS} · dopasowanie po kolumnie id",
     "Changed {N}":
@@ -3658,11 +3655,6 @@
     "Named a team leader": "Wskazanie na lidera zespołu",
     "Licence: {ORG}. Accepting assigns this Studio a paid team leader seat.": "Licencja: {ORG}. Po przyjęciu to Studio otrzyma płatne miejsce lidera zespołu.",
     "Accepting assigns this Studio a paid team leader seat.": "Po przyjęciu to Studio otrzyma płatne miejsce lidera zespołu.",
-    /* A seat that left a team for a licence its person bought: the person's bubble from the account button, with the team's name and without
-       it, and the line on the team leader's Team screen (the designer's words). */
-    "This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts.": "To konto działa teraz na własnej licencji i opuściło zespół {TEAM}. Zakończenie subskrypcji tej licencji przywraca je do zespołu {TEAM}, dopóki trwa okres próbny zespołu.",
-    "This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.": "To konto działa teraz na własnej licencji i opuściło zespół, w którym było. Zakończenie subskrypcji tej licencji przywraca je do tego zespołu, dopóki trwa jego okres próbny.",
-    "{PERSON} is no longer on {TEAM}: they bought their own licence.": "{PERSON} nie należy już do zespołu {TEAM}: to konto ma teraz własną licencję.",
     "Accept…": "Przyjmij…",
     /* Account's Seat row for Studio trials (states 4, 5, 6 and 6a). */
     "Trial, day {N} of 14": "Okres próbny, dzień {N} z 14",

@@ -42,7 +42,12 @@ const CERT_KIND = "etiuda-seat-certificate", CERT_FORMAT = 1;
 /* requests.mjs DOMAINS.seatCert, the line seatCertBytes begins with, restated so that this file, which src/team.mjs and
    src/invite.mjs load, needs nothing outside src/; tests/desk-seats.mjs holds certBytes equal to seatCertBytes. */
 const CERT_LINE = "etiuda-seat-certificate";
-const CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "code", "issued", "until", "via", "sig"];
+const CERT_FIELDS = ["kind", "format", "licence", "desk", "person", "mark", "issued", "until", "via", "sig"];
+/* The person's `mark` (64 hex, the service's keyed hash of their code) stands where the code stood. The code's shape, signed over the
+   same layout, is still taken where issued before CODE_SHAPE_ISSUED_BEFORE (the relay's own day), so no desk is stranded while the
+   service moves to the mark; never beside a mark. */
+const CODE_SHAPE_ISSUED_BEFORE = Date.UTC(2027, 1, 1);
+const codeShaped = (c) => !Object.hasOwn(c, "mark") && CODE_RE.test(String(c.code)) && Number.isSafeInteger(c.issued) && c.issued < CODE_SHAPE_ISSUED_BEFORE;
 /* THE MARKS signed as a bare word after the key id, in this order, each present only as true. Closed: a field added after these is
    signed in the tail (certBytes). Builds from this change on verify a further field; older builds refuse it, so none may be issued
    until they are gone. */
@@ -85,7 +90,7 @@ const certWithin = (v) => {
   return walk(v);
 };
 /** The certificate's further fields, every name outside CERT_FIELDS and the marks, sorted. */
-const moreOf = (c) => Object.keys(c).filter((k) => !CERT_FIELDS.includes(k) && !MARK_FIELDS.includes(k)).sort();
+const moreOf = (c) => Object.keys(c).filter((k) => !CERT_FIELDS.includes(k) && k !== "code" && !MARK_FIELDS.includes(k)).sort();
 
 /* ---- the hint ------------------------------------------------------------------------------------------------------- */
 
@@ -147,14 +152,14 @@ function hintFor(provider, org) {
 /* ---- the certificate ------------------------------------------------------------------------------------------------ */
 
 /** The bytes a seat certificate's signature covers: CERT_LINE, then the format, the licence's reference, the desk key, the
- *  person's pseudonym, the code, issued, until and the signing key's id, one a line, then "pooled", "desk-only", "member" and "lead"
+ *  person's pseudonym, the mark (the code, on a certificate of the code's shape), issued, until and the signing key's id, one a line, then "pooled", "desk-only", "member" and "lead"
  *  where each field is true (requests.mjs seatCertBytes); then THE TAIL, each further field (moreOf) as its name, "=" and its value's
  *  canonical JSON, one a line in name order, so no field escapes the signature. A certificate with none has the bytes it always had.
  *  A Studio's member certificate (member: true) and a lead seat's (lead: true) are no desk's seat, so checkSeat refuses them;
  *  checkOwnSeat takes the lead seat's. */
 function certBytes(c) {
   const x = plain(c) ? c : {};
-  const fields = [x.format, x.licence, x.desk, x.person, x.code, x.issued, x.until, plain(x.sig) ? x.sig.keyId : undefined]
+  const fields = [x.format, x.licence, x.desk, x.person, x.mark !== undefined ? x.mark : x.code, x.issued, x.until, plain(x.sig) ? x.sig.keyId : undefined]
     .concat(x.pooled === true ? ["pooled"] : []) /* plant:a1-pooled-bytes */
     .concat(x.deskOnly === true ? ["desk-only"] : []) /* plant:a1-desk-only-bytes */
     .concat(x.member === true ? ["member"] : []) /* plant:a1-member-bytes */
@@ -170,8 +175,8 @@ const utcDay = (ms) => { const t = new Date(ms); return Number.isNaN(t.getTime()
  * A seat.json as this lead takes it: `o` {desk (the roster's id), deskKey (the roster's key for it), ref (the licence reference
  * this Studio's quiet check was answered), now (ms), and verifyLicence's o.revoked or o.file where kept; own, set by checkOwnSeat alone,
  * takes a lead seat's mark}. {ok: true, person,
- * issued, until} where its certificate stands (the certificate's code is checked for its shape, as its signed bytes carry it, and
- * handed on nowhere: board 1017); else {ok: false, why}: "shape" (no format 2, a certificate of another form, or one past CERT_MAX),
+ * issued, until} where its certificate stands (its mark, or a code-shaped one's code, is checked for its shape, as its signed bytes
+ * carry it, and handed on nowhere: board 1017); else {ok: false, why}: "shape" (no format 2, a certificate of another form, or one past CERT_MAX),
  * "desk" (another desk's file, or a certificate for another key), "delegation", "sig", "must" (a genuine certificate whose `must`
  * names a field this build does not understand), "licence" (another licence's), or "expired". A further field is ignored.
  */
@@ -188,8 +193,9 @@ function checkSeat(doc, o) {
   const moreOk = more.every((k) => MORE_NAME.test(k)); /* plant:more-ignored */
   const must = has("must") ? c.must : [];
   const mustOk = Array.isArray(must) && must.length <= MUST_MAX && must.every((k) => typeof k === "string") && new Set(must).size === must.length;
-  if (!CERT_FIELDS.every(has) || !marksOk || !moreOk || !mustOk || c.kind !== CERT_KIND || c.format !== CERT_FORMAT || !HEX32.test(String(c.licence)) || !HEX64.test(String(c.desk))
-    || !HEX64.test(String(c.person)) || !CODE_RE.test(String(c.code)) || !Number.isSafeInteger(c.issued) || !Number.isSafeInteger(c.until)
+  const old = codeShaped(c);
+  if (!CERT_FIELDS.every((k) => has(k) || (old && k === "mark")) || !marksOk || !moreOk || !mustOk || c.kind !== CERT_KIND || c.format !== CERT_FORMAT || !HEX32.test(String(c.licence)) || !HEX64.test(String(c.desk))
+    || !HEX64.test(String(c.person)) || !(old || (HEX64.test(String(c.mark)) && !has("code"))) || !Number.isSafeInteger(c.issued) || !Number.isSafeInteger(c.until)
     || c.issued <= 0 || c.until <= c.issued || c.until - c.issued > PROOF_MS
     || !plain(c.sig) || !exactly(c.sig, ["alg", "keyId", "value"]) || c.sig.alg !== "Ed25519" || !/^[0-9a-f]{128}$/.test(String(c.sig.value)))
     return { ok: false, why: "shape" };

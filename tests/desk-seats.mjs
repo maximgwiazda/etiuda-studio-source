@@ -370,8 +370,9 @@ async function main() {
   await leg("ds2h the shared vectors: each certificate's text is seatCertBytes and certBytes alike, today's forms as they always were, one past the size none, and checkSeat and checkOwnSeat give the file's verdicts", async () => {
     const V = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "seat-cert-vectors.json"), "utf8"));
     const id = Engine.deskRules().branchIdOf(V.desk);
-    /* The line form before further fields, restated from the interface: what every certificate of today's forms is signed over. */
-    const before = (c) => ["etiuda-seat-certificate", c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig.keyId]
+    /* The line form before further fields, restated from the interface: what every certificate of today's forms is signed over, the
+       person's mark in the fifth line (the code, on a certificate of the code's shape). */
+    const before = (c) => ["etiuda-seat-certificate", c.format, c.licence, c.desk, c.person, c.mark !== undefined ? c.mark : c.code, c.issued, c.until, c.sig.keyId]
       .concat(c.pooled === true ? ["pooled"] : [], c.deskOnly === true ? ["desk-only"] : [], c.member === true ? ["member"] : [], c.lead === true ? ["lead"] : []).join("\n");
     const o = { desk: id, deskKey: V.desk, ref: V.licence, now: V.now, trustedKey: V.root };
     const said = (r) => (r.ok ? "ok" : r.why);
