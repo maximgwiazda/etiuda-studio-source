@@ -1100,7 +1100,8 @@ async function reviewProposal(o) {
     delete next.hash; delete next.sig;
     next.hash = F.contentHash(next);
     draftWas = fs.readFileSync(p.draftAt, "utf8");
-    writeWhole(p.draftAt, json(next));
+    /* Only over the draft this decision was read against: another writer's save since throws `stale`, and the caller reads again. */
+    writeWhole(p.draftAt, json(next), p.draftRaw ? { was: p.draftRaw } : undefined); /* plant:rv-accept-compare */
     result.wrote.push(p.draftAt);
     result.catalog = next;
   }

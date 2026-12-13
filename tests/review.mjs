@@ -109,6 +109,14 @@ async function main(argv) {
     if (!argv.includes("--keep")) dropScratch(SCRATCH, "review");
     process.exit(failed ? 1 : 0);
   }
+  if (only === "18a") {
+    clearScratch(SCRATCH);
+    fs.mkdirSync(SCRATCH, { recursive: true });
+    await acceptMeetsASave();
+    process.stdout.write("\nreview  " + asserted + " assertion(s), " + failed + " failure(s)\n");
+    if (!argv.includes("--keep")) dropScratch(SCRATCH, "review");
+    process.exit(failed ? 1 : 0);
+  }
   clearScratch(SCRATCH);
   fs.mkdirSync(SCRATCH, { recursive: true });
   const F = await Engine.format();
@@ -460,11 +468,13 @@ async function main(argv) {
   await keptThroughReview();
   await warnedAboveEngine();
   await warnedUnknownHead();
+  await acceptMeetsASave();
   copyPlants({
     root: ROOT, self: fileURLToPath(import.meta.url), label: "review", onlyVar: "REVIEW_LEG",
     plants: [
       { mark: "u7-above", leg: "17b", rel: "src/studio.mjs", line: "    aboveEngine: false," },
       { mark: "u7-head", leg: "17c", rel: "src/studio.mjs", line: "    unknownHead: false," },
+      { mark: "rv-accept-compare", leg: "18a", rel: "src/review.mjs", line: "    writeWhole(p.draftAt, json(next));" },
     ],
     check, skip,
   });
@@ -475,6 +485,63 @@ async function main(argv) {
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "review");
   else process.stdout.write("review  kept " + SCRATCH + "\n");
   process.exit(failed ? 1 : 0);
+}
+
+/* ---- 18. AN ACCEPT AND ANOTHER STUDIO'S SAVE OF THE SAME DRAFT ----
+ *
+ * Another writer's save lands between the review's read of the draft and its write: both edits stand, or the accept is
+ * refused and the save stands. The read is caught inside reviewProposal and the save written as another Studio writes it.
+ */
+async function acceptMeetsASave() {
+  const S = await import("../src/studio.mjs");
+  const F = await Engine.format();
+  const home = path.join(SCRATCH, "accept-meets-save");
+  const root = path.join(home, "projects"), share = path.join(home, "share");
+  fs.mkdirSync(root, { recursive: true }); fs.mkdirSync(share, { recursive: true });
+  const made = await S.newProject(root, "Accept meets save", [{ code: "en", name: "English" }]);
+  const dir = made.dir;
+  const t0 = await S.addTag(dir, "shelf", { en: "General" });
+  const shelf = (t0.tag || t0).id;
+  const alpha = (await S.addCard(dir, shelf, "Alpha", "The alpha answer, in full.")).card.id;
+  const bravo = (await S.addCard(dir, shelf, "Bravo", "The bravo answer, in full.")).card.id;
+  const ed1 = readJson((await publishAt(S, dir, share, { notes: "one" })).ec);
+  const IMPROVED = "The alpha answer, improved at a desk.";
+  const SAVED = "Bravo, saved meanwhile";
+  const desk = JSON.parse(JSON.stringify(ed1));
+  cardOf(desk, alpha).body.en = IMPROVED;
+  desk.modified = true; delete desk.hash; delete desk.sig; desk.hash = F.contentHash(desk);
+  const inbox = path.join(dir, "inbox");
+  fs.mkdirSync(inbox, { recursive: true });
+  const at = path.join(inbox, "desk.ec");
+  fs.writeFileSync(at, JSON.stringify(desk, null, 1) + "\n", "utf8");
+  const o = await S.openProposal(dir, at, {});
+  const ticks = {};
+  o.changes.forEach(c => { ticks[c.key] = "accept"; });
+
+  const draftAt = path.resolve(path.join(dir, DRAFT_FILE));
+  const realRead = fs.readFileSync, realWrite = fs.writeFileSync;
+  let fired = false;
+  fs.readFileSync = function (p, ...rest) {
+    const got = realRead.call(this, p, ...rest);
+    if (!fired && typeof p === "string" && path.resolve(p) === draftAt && /reviewProposal/.test(new Error().stack)) {
+      fired = true;
+      const other = JSON.parse(realRead.call(fs, draftAt, "utf8"));
+      cardOf(other, bravo).title.en = SAVED;
+      delete other.hash; delete other.sig; other.hash = F.contentHash(other);
+      realWrite.call(fs, draftAt, JSON.stringify(other, null, 1) + "\n", "utf8");
+    }
+    return got;
+  };
+  let done = null, threw = null;
+  try { done = await S.decideProposal(dir, at, ticks, "a desk", ""); }
+  catch (e) { threw = e; }
+  finally { fs.readFileSync = realRead; }
+  const now = readJson(draftAt);
+  const landed = cardOf(now, alpha).body.en === IMPROVED;
+  check(fired && cardOf(now, bravo).title.en === SAVED && (landed || !!threw || (done && !done.ok)),
+    "18a a card saved by another writer while an accepted proposal lands is still saved, and the accept lands beside it or is"
+    + " refused: Bravo reads " + JSON.stringify(cardOf(now, bravo).title.en) + ", the desk's edit "
+    + (landed ? "landed" : "did not land") + (threw ? ", refused: " + threw.message : "") + (fired ? "" : " (the read was never caught)"));
 }
 
 /* ---- 13. A FILE MADE FROM AN EARLIER COPY NEVER UNDOES WHAT LANDED SINCE (sense pass 3, 1) ----
