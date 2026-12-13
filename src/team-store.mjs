@@ -620,6 +620,34 @@ function dropRemoval(file, team, desk) {
   putTeams(file, doc);
   return true;
 }
+/** Keep the catalogs a handover could not sign again under the new lead, [{catalog, name}], on the team: they stay until each is
+ *  published again (dropUnsigned) or the next handover replaces the list. An empty list clears it. */
+function setUnsigned(file, team, list) {
+  const rows = (Array.isArray(list) ? list : []).filter((u) => u && typeof u.name === "string" && u.name)
+    .map((u) => ({ catalog: typeof u.catalog === "string" ? u.catalog.slice(0, 200) : "", name: u.name.slice(0, 200) }));
+  const doc = readTeams(file, true);
+  if (!rows.length && !Object.prototype.hasOwnProperty.call(doc.teams, String(team))) return;
+  const e = entry(doc, String(team));
+  if (rows.length) e.unsigned = rows; else delete e.unsigned;
+  putTeams(file, doc);
+}
+/** The catalogs kept by setUnsigned for `team`, [{catalog, name}]; [] where none. */
+function unsignedOf(file, team) {
+  const doc = readTeams(file, false), e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
+  return (e && Array.isArray(e.unsigned) ? e.unsigned : []).filter((u) => u && typeof u.name === "string" && u.name)
+    .map((u) => ({ catalog: typeof u.catalog === "string" ? u.catalog : "", name: u.name }));
+}
+/** Catalog `catalog` was published again: it leaves the team's list. */
+function dropUnsigned(file, team, catalog) {
+  const doc = readTeams(file, true);
+  const e = Object.prototype.hasOwnProperty.call(doc.teams, String(team)) ? doc.teams[String(team)] : null;
+  if (!e || !Array.isArray(e.unsigned) || !catalog) return false;
+  const rest = e.unsigned.filter((u) => !(u && u.catalog === String(catalog)));
+  if (rest.length === e.unsigned.length) return false;
+  if (rest.length) e.unsigned = rest; else delete e.unsigned;
+  putTeams(file, doc);
+  return true;
+}
 /* A KEY SET ASIDE, never lost: the one this Studio made for an epoch whose team file the relay holds under another key (a fork, the
    other computer's file standing). It moves from the team's keys to `aside`, so the key the relay's file carries can be kept under
    that number, and stays there sealed as it was. */
@@ -1008,7 +1036,7 @@ function followBackupRow(file, vault) {
     chain: f.chain, keys, floor: f.floor };
 }
 
-export { grantNews, TEAMS_FILE, teamsFile, teamsNewer, keepTeamKey, markKeyPending, clearKeyPending, pendingEpochsOf, epochRowsOf, forgetTeam, endTeam, chooseSealed, teamKeysOf, asideTeamKeysOf, unsealedOf, keptTeam, teamHeldBy, teamForFolder, admittedOf, studioTeammates,
+export { grantNews, setUnsigned, unsignedOf, dropUnsigned, TEAMS_FILE, teamsFile, teamsNewer, keepTeamKey, markKeyPending, clearKeyPending, pendingEpochsOf, epochRowsOf, forgetTeam, endTeam, chooseSealed, teamKeysOf, asideTeamKeysOf, unsealedOf, keptTeam, teamHeldBy, teamForFolder, admittedOf, studioTeammates,
   watchedTeams,
   relayMirror, folderHere, folderSaid, placeFor, placeForLooked, keepRelay, relayTeams, markRelay, markAsked, markAskedDone, askedOf, askedDoorDesks, markRemoved, removedOf, removedOfStrict,
   addRemoval, removalsOf, dropRemoval, setAsideTeamKey,

@@ -253,11 +253,12 @@ async function main(argv) {
 
   /* ---- dm11 CONTROL: Undo of a delete across a publish ---- */
   await S.saveCard(dir, id.Cleat, { body: { en: "The cleat answer, once more." } });
-  await S.deleteCard(dir, id.Dock);
+  const unpub = (await S.addCard(dir, shelfId, "Temporary card", "Will be deleted.")).card.id;
+  await S.deleteCard(dir, unpub);
   await publish("seven");
   let undo = null, why = "";
   try { undo = await S.undoDelete(dir); } catch (e) { why = String(e && e.message || e); }
-  check(!!undo && undo.undone === true && draft().cards.some(c => c.id === id.Dock),
+  check(!!undo && undo.undone === true && draft().cards.some(c => c.id === unpub),
     "dm11 CONTROL an Undo of a delete still works across a publish: " + (why || "undone"));
 
   check(asserted === EXPECTED - 1, "dm every check ran: " + (asserted + 1) + " of " + EXPECTED);

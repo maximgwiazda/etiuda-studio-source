@@ -187,7 +187,7 @@ const db = standInD1(fs.readFileSync(path.join(SERVICE, "schema.sql"), "utf8"));
 const service = Core.makeService({ rules: W.RULES, roots: [ROOTK.public], clock: () => clock.now, fetch: jwksFetch });
 const env = { DB: db, SERVICE_KEY: SERVICEK.privateKey.export({ type: "pkcs8", format: "der" }).toString("hex"), DELEGATION: JSON.stringify(DELEGATION),
   HASH_KEY: crypto.randomBytes(32).toString("hex"), PROVIDERS: JSON.stringify([{ id: "microsoft", clientId: MS_CLIENT, service: MS_SERVICE }]) };
-/* The organisation's paid licence of five seats, one per person, admitting its tenant as admits keeps it (the keyed form,
+/* The organisation's paid licence, one lead seat and five desk seats, admitting its tenant as admits keeps it (the keyed form,
    restated with node's own HMAC: "etiuda-licence-org", then the provider and the tenant, a newline between each). */
 const ORG_KEYED = crypto.createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).update("etiuda-licence-org\nmicrosoft\n" + TENANT).digest("hex");
 const LICENCE_ID = Number(db.raw.prepare("INSERT INTO licences (key_hash, email_hash, org, seats, updates_until, paid_until, lead_seats) VALUES (?, ?, ?, ?, ?, ?, ?)")
@@ -215,7 +215,7 @@ globalThis.fetch = async () => { throw new Error("the runtime's fetch was called
 /* Studio: its key, its sealing, the provider it signs in with, and the files take() writes. */
 const LEAD = keyOf(crypto.generateKeyPairSync("ed25519").privateKey), OTHER = keyOf(crypto.generateKeyPairSync("ed25519").privateKey);
 const COLLEAGUE = keyOf(crypto.generateKeyPairSync("ed25519").privateKey);
-/* A colleague in the same tenant signs in for a seat on the licence, as Studio's signIn sends it. */
+/* A colleague in the same tenant signs in for the licence's one lead seat, as Studio's signIn sends it. */
 const colleagueSignsIn = async () => {
   const seed = crypto.randomBytes(32).toString("hex");
   return C.signIn(ask, COLLEAGUE, "microsoft", idToken({ sub: "colleague-person", nonce: await Q.signinNonce(COLLEAGUE.public, seed) }), clock.now, seed);
@@ -231,16 +231,14 @@ const ctx = () => ({ lead: LEAD.public, now: clock.now, licenceFile: path.join(S
 const io = { tokenAsk, ask, seal: (t) => C.sealRefresh(vault, t), unseal: (s) => vault.open(Buffer.from(String(s), "base64")) };
 const CODE_RE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
 const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
-/* One seat per person: the lead's is the seat of the person signed in as "lead-person", keyed as LEAD_PERSON is. */
-const personKeyed = (sub) => crypto.createHmac("sha256", Buffer.from(env.HASH_KEY, "hex")).update(["etiuda-licence-person", "https://login.microsoftonline.com/" + TENANT + "/v2.0", sub].join("\n")).digest("hex");
-const leadSeat = () => db.raw.prepare("SELECT * FROM seats WHERE person = ?").get(LEAD_PERSON) || null;
+const leadSeat = () => db.raw.prepare("SELECT * FROM seats WHERE kind = 'lead' ORDER BY rowid LIMIT 1").get() || null;
 /* What the shell keeps of the activation (licence-service.json), as licenceAct writes it for a sign-in. */
 let st = null;
 const seatsListed = async () => {
   const t = clock.now + Math.floor(Math.random() * 1000);
   const r = JSON.parse(Buffer.from((await ask("seat/list", Buffer.from(JSON.stringify({ lead: LEAD.public, t,
     sig: crypto.sign(null, Buffer.from(Q.seatListBytes({ lead: LEAD.public, t })), LEAD.privateKey).toString("hex") })))).bytes).toString("utf8"));
-  return r && r.counts && Number.isInteger(r.counts.held) ? r.counts.held : "none";
+  return r && r.counts && r.counts.lead ? r.counts.lead.held : "none";
 };
 
 /* ---- the scenario ------------------------------------------------------------------------------------------------- */
@@ -325,7 +323,7 @@ await leg("sr5", "a desk signs its person in to the service itself: seated, with
   clock.now += 5 * MIN;
   const renewal = await deskCall(idToken({ sub: "desk-person" }), deskPair);
   const elsewhere = await deskCall(idToken({ sub: "desk-person" }), otherPair);
-  const seat = db.raw.prepare("SELECT proved_at FROM seats WHERE person = ?").get(personKeyed("desk-person"));
+  const seat = db.raw.prepare("SELECT proved_at FROM seats WHERE kind = 'desk' ORDER BY rowid LIMIT 1").get();
   /* What the lead's Studio makes of the seat.json the desk writes. */
   const cert = renewal.certificate || {};
   const take = (doc, o) => D.checkSeat(doc, Object.assign({ desk, deskKey: deskPub, ref: st.licenceRef, now: clock.now, trustedKey: ROOTK.public }, o || {}));
@@ -357,11 +355,6 @@ await leg("sr7", "at day 30 the check answers \"signin\", the seat stops countin
   const proved = leadSeat().proved_at;
   licenceBytes = fs.existsSync(ctx().licenceFile) ? fs.readFileSync(ctx().licenceFile, "utf8") : "";
   clock.now = proved + 30 * DAY - MIN;
-  /* One seat per person: the licence is made full a minute before, the seats it counts then being all it has, so the colleague is refused. */
-  const was = db.raw.prepare("SELECT seats FROM licences WHERE id = ?").get(LICENCE_ID).seats;
-  const full = db.raw.prepare("SELECT COUNT(*) AS n FROM seats s JOIN licences l ON l.id = s.licence WHERE s.licence = ? "
-    + "AND s.seen_at > ? - l.grace_days * ? AND s.proved_at > ?").get(LICENCE_ID, clock.now, DAY, clock.now - 30 * DAY).n;
-  db.raw.prepare("UPDATE licences SET seats = ? WHERE id = ?").run(full, LICENCE_ID);
   const before = await seatsListed();
   const colleagueBefore = await colleagueSignsIn();
   clock.now = proved + 30 * DAY;
@@ -369,18 +362,17 @@ await leg("sr7", "at day 30 the check answers \"signin\", the seat stops countin
   const after = await C.afterCheck(io, MS, a, st, LEAD, () => clock.now);
   /* The lapsed owner lists nothing now (seat/list needs a proved seat), so the count is read as the service's seatCounts reads it. */
   const ownerList = await seatsListed();
-  const counted = db.raw.prepare("SELECT COUNT(*) AS n FROM seats s JOIN licences l ON l.id = s.licence WHERE s.licence = ? AND s.person = ? "
-    + "AND s.seen_at > ? - l.grace_days * ? AND s.proved_at > ?").get(LICENCE_ID, LEAD_PERSON, clock.now, DAY, clock.now - 30 * DAY).n;
+  const counted = db.raw.prepare("SELECT COUNT(*) AS n FROM seats s JOIN licences l ON l.id = s.licence WHERE s.licence = ? AND s.kind = 'lead' "
+    + "AND s.seen_at > ? - l.grace_days * ? AND s.proved_at > ?").get(LICENCE_ID, clock.now, DAY, clock.now - 30 * DAY).n;
   clock.now += MIN;
   const colleagueAfter = await colleagueSignsIn();
-  db.raw.prepare("UPDATE licences SET seats = ? WHERE id = ?").run(was, LICENCE_ID);
   const file = fs.existsSync(ctx().licenceFile) ? fs.readFileSync(ctx().licenceFile, "utf8") : "";
   const kept = await L.licenceState(L.readLicenceFile(ctx().licenceFile), { file: ctx().licenceFile, trustedKey: ROOTK.public, now: new Date(clock.now).toISOString() });
-  return { ok: full >= 1 && before === full && a.ok === false && a.reason === "signin" && after.answer.reason === "signin-ask" && after.state.signinAsk === true
+  return { ok: before === 1 && a.ok === false && a.reason === "signin" && after.answer.reason === "signin-ask" && after.state.signinAsk === true
     /* No licence file is there to stay, since the licence file goes as an everyday entitlement; it was the file where it was, and active. */
     && after.state.refreshSealed === undefined && after.state.by === "signin" && counted === 0 && ownerList === "none" && file === licenceBytes && file === ""
     && kept.status === "none" && colleagueBefore.reason === "signin-full" && colleagueAfter.ok === true,
-  said: ["counted-before:" + before + "/" + full, "check:" + (a.ok ? "ok" : a.reason), "after:" + after.answer.reason, "ask:" + after.state.signinAsk,
+  said: ["counted-before:" + before, "check:" + (a.ok ? "ok" : a.reason), "after:" + after.answer.reason, "ask:" + after.state.signinAsk,
     "seal:" + (after.state.refreshSealed === undefined ? "forgotten" : "KEPT"), "counted:" + counted, "owner-list:" + ownerList, "licence-file:" + (file === licenceBytes ? "unchanged" : "CHANGED"),
     "licence:" + kept.status, "colleague-before:" + (colleagueBefore.ok ? "SEATED" : colleagueBefore.reason), "colleague-after:" + (colleagueAfter.ok ? "seated" : colleagueAfter.reason)].join(" ") };
 });
@@ -570,7 +562,7 @@ await leg("sr11", "its team on the pinned relay: Studio's lead channel and its s
   return { ok: made.status === 200 && enrol.status === 200 && opened && !bare && told.indexOf("refused") >= 0 && /^[0-9a-f]{64}$/.test(states) && statesBare === "" && memberSessionAsPinned(member.status),
     said: ["made " + made.status, "lead channel " + opened + "/" + bare, "states " + (states ? "session" : "none") + "/" + (statesBare ? "session" : "none"), "member " + member.status, "pin knows the mark " + PIN_MEMBER].join(" ") };
 });
-await leg("sr12", "the role removed: the renewal answers no-role, which the client keeps, and one holding the Agent role alone is taken; once a colleague proved past the lead's certificate, its sessions are refused; Account says it in the desk's words, Polish too", async () => {
+await leg("sr12", "the role removed: the renewal answers no-role, which the client keeps; once a colleague proved past the lead's certificate, its sessions are refused; Account says it in the desk's words, Polish too", async () => {
   /* The provider renews the refresh token with a token that no longer carries the role. */
 
 
@@ -594,15 +586,14 @@ await leg("sr12", "the role removed: the renewal answers no-role, which the clie
   const hc = JSON.parse((await postRelay("/t/" + RT + "/hello", {})).bytes.toString("utf8")).challenge;
   const ch = await postRelay("/t/" + RT + "/session", { challenge: hc, key: cm, pub: CK.public, seat: coCert, sig: crypto.sign(null, R2.core.helloBytes(RT, hc, cm), CK.privateKey).toString("hex") });
   const refused = await Rl.leadSession({ request: relayReq, url: RELAY_URL, rt: RT, open: eopen, seat: () => est.seatCerts.lead });
-  /* The same renewal where the token holds the Agent role and not the Lead's: one seat per person, so Etiuda.Agent seats a Studio as it
-     seats a desk, and the renewal is taken with no removal kept. */
+  /* The same renewal where the token holds the Agent role and not the Lead's: its own words, kept as a removal alike. */
   const back = await eSignIn(["Etiuda.Lead"]);
   const afterAgent = await C.afterCheck(Object.assign({}, io, { ask: managedAsk(ELEAD, "entra-lead", ["Etiuda.Agent"]), member: () => EMEMBER.public, tokenAsk: async (url, form) => {
     const fm = new URLSearchParams(Buffer.from(form).toString("utf8"));
     if (fm.get("grant_type") !== "refresh_token") return tokenAsk(url, form);
     return { status: 200, bytes: Buffer.from(JSON.stringify({ token_type: "Bearer", id_token: idToken({ sub: "entra-lead", tid: TENANT2 }), refresh_token: "rt-entra-3" })) };
   } }), MS, { ok: true, proof: "due" }, Object.assign({}, est, { refreshSealed: C.sealRefresh(vault, "rt-entra") }), ELEAD, () => clock.now);
-  const agentKept = back.ok === true && afterAgent.answer.ok === true && afterAgent.state.signinNoRole === undefined;
+  const agentKept = back.ok === true && afterAgent.state.signinNoRole === true;
   const appText = uiCode(ROOT, { except: [UI_TABLE] }), lang = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
   const words = ["Your organisation no longer gives this account access to Etiuda.", "This account's sign-in needs renewing."];
   const pl = ["Organizacja nie przyznaje już temu kontu dostępu do Etiudy.", "Logowanie tego konta wymaga odnowienia."];
@@ -610,7 +601,7 @@ await leg("sr12", "the role removed: the renewal answers no-role, which the clie
   const wired = /seat: \(\) => leadSeatNow\(\)/.test(shell) && /return seatCertNow\("lead"\) \|\| seatCertNow\("studio"\)/.test(shell) && /seat: \(\) => seatCertNow\("member"\)/.test(shell) && /seat: x\.seat, seatRenew: x\.seatRenew/.test(mem)
     && /relaySeat: st\.by === "signin" && relaySeatRefused\.size \? \(st\.signinNoRole === true \? "removed" : "renew"\)/.test(shell);
   return { ok: lost.signinNoRole === true && agentKept && co.ok === true && ch.status === 200 && refused === "" && words.every((w) => appText.indexOf(w) > 0 && lang.indexOf(w) > 0) && pl.every((w) => lang.indexOf(w) > 0) && wired,
-    said: ["renewal " + (after2.answer.ok ? "ok" : after2.answer.reason), "noRole " + lost.signinNoRole, "agent " + back.ok + " " + (afterAgent.answer.ok ? "ok" : afterAgent.answer.reason) + " " + afterAgent.state.signinNoRole, "colleague " + (co.ok ? "ok" : co.reason), "colleague session " + ch.status,
+    said: ["renewal " + (after2.answer.ok ? "ok" : after2.answer.reason), "noRole " + lost.signinNoRole, "agent " + back.ok + " " + afterAgent.state.signinNoRole, "colleague " + (co.ok ? "ok" : co.reason), "colleague session " + ch.status,
       "lead session " + (refused ? "opened" : "refused"), "wired " + wired].join(" ") };
 });
 

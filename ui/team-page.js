@@ -231,8 +231,8 @@
         l.wc ? T("working copy") : "", l.st === "in" ? T("imported") : l.st === "not" ? T("not imported") : ""].filter(Boolean).join(" · ");
     const act = l.act === "withdraw" ? tpBtn("undo", T("Withdraw"), "catalog-withdraw", ' data-id="' + esc(l.desk) + '"')
       : l.act === "open" ? tpBtn("open-project", T("Open"), "open", ' data-dir="' + esc(l.dir) + '"')
-      : l.act === "copy" ? tpBtn("import", T("Import ##catalog"), "copy-import", ' data-id="' + esc(l.desk) + '" data-ref="' + esc(l.ref) + '"')
-      : l.act === "import" ? tpBtn("import", T("Import ##catalog"), "catalog-import", ' data-id="' + esc(l.desk) + '"') : "";
+      : l.act === "copy" || l.act === "import" ? tpBtn("import", T("Import ##catalog"), "desk-import", ' data-id="' + esc(l.desk)
+        + '"' + (l.act === "copy" ? ' data-ref="' + esc(l.ref) + '"' : "")) : "";
     return '<div class="cline' + (l.k === "team" ? "" : l.k === "old" ? " ring" : " own") + (l.st === "wait" ? " wait" : "") + '" data-tp-line>' + I("catalog")
       + '<span class="ct"><b>' + esc(l.name) + "</b>" + (what ? "<small>" + esc(what) + "</small>" : "") + "</span>"
       + '<span class="ba">' + (l.pc ? '<span class="pcn">' + l.pc + "</span>" : "") + (l.loaded ? tpBadge(T("in use")) : "") + act + "</span></div>";
@@ -285,7 +285,7 @@
     confirms.forEach((c) => out.push(row(" you", "", c.address, (Number.isFinite(c.at) ? T("accepted {DATE}", { DATE: tpDay(c.at) }) + " · " : "") + T("awaiting confirmation"),
       tpBtn("accept", T("Admit ##person"), "person-confirm", ' data-v="' + esc(c.ask) + '"', "go") + tpBtn("close", T("Decline"), "person-decline", ' data-v="' + esc(c.ask) + '"'),
       ' data-person-confirm="' + esc(c.ask) + '"', (Number(c.claimants) > 1 ? '<span class="n" data-person-several>' + esc(T("More than one person accepted this invitation, so confirm only the person you invited.")) + "</span>" : "")
-        + confirmSub(c) + said(c.ask))));
+        + confirmSub(c, true) + said(c.ask))));
     invites.forEach((x) => out.push(row("", "", x.address, (Number.isFinite(x.at) ? T("invited {DATE}", { DATE: tpDay(x.at) }) + " · " : "") + T("awaiting acceptance"),
       tpBtn("undo", T("Withdraw"), "person-invite-withdraw", ' data-v="' + esc(x.invite) + '"'), ' data-person-invited="' + esc(x.invite) + '"', said(x.invite))));
     return out;
@@ -422,16 +422,11 @@
         + '<div class="opart' + (S.tpOpen === p.key ? " shown" : "") + '" data-tp-part="' + esc(p.key) + '"><div>' + (S.tpOpen === p.key ? tpPartHtml(p, team, asBare) : "") + "</div></div>").join("");
     const waits = d && d.team ? tpWaitRows(d) : [];
     /* Every desk seat taken while an invitation waits: the person's Join waits too, said once under Waiting. */
-    /* One seat: the owner's pool is the licence's one count {held, of}; a team leader's, what studio:licence-team gives. */
-    const seatsNow = S.licSeatsCounts && Number.isFinite(Number(S.licSeatsCounts.of)) ? S.licSeatsCounts : null; /* plant:tp-pool-one */
-    const P = S.people && samePath(S.people.dir, dir) ? S.people : null, pool = seatsNow || (S.licTeam && S.licTeam.desks) || null;
+    const P = S.people && samePath(S.people.dir, dir) ? S.people : null, pool = (S.licSeatsCounts && S.licSeatsCounts.desk) || (S.licTeam && S.licTeam.desks) || null;
     const full = P && Array.isArray(P.invites) && P.invites.length && pool && Number(pool.held) >= Number(pool.of) && Number(pool.of) > 0
       ? '<p class="n wfull" data-desk-full>' + esc(T("Every desk seat on this licence is taken, so a person's Join waits until one is free or a seat is added.")) + "</p>" : "";
     /* A people list not read whole leaves Waiting with no row from that list, no count and no seat line: it says so. */
     const unread = !!(P && P.unread); /* plant:tp-waiting-unread */
-    /* A person who left this team for a licence of their own: one line each under the members (the designer's words). */
-    const leftLines = team && P && Array.isArray(P.left) ? P.left.map((x) => '<p class="n" data-person-left>'
-      + esc(T("{PERSON} is no longer on {TEAM}: they bought their own licence.", { PERSON: x.name, TEAM: teamName(team) })) + "</p>").join("") : "";
     const side = (unread ? '<div class="gcard o1" data-tp-waiting><div class="ch">' + I("clock") + esc(T("Waiting ##team")) + "</div>"
         + '<p class="n" data-people-unread>' + esc(T("The list of team members could not be loaded in full.")) + "</p></div>"
       : waits.length ? '<div class="gcard o1" data-tp-waiting><div class="ch">' + I("clock") + esc(T("Waiting ##team")) + '<span class="count">' + waits.length + "</span></div>" + waits.join("") + full + "</div>" : "")
@@ -439,7 +434,7 @@
     return '<div class="tp" data-team-page data-team="' + esc((team && team.id) || "") + '">' + tpHeadHtml(S.teams || [], Math.max(0, (S.teams || []).indexOf(team)), team) + moveLinesHtml(team) + (banners || "")
       + '<div class="tp-two"><div class="tp-col"><div class="gcard o3" data-tp-members><div class="ch">' + I("desks") + esc(T("Team members"))
       + (f ? '<span class="count">' + esc(T("{K} of {N}", { K: shown.length, N: people.length })) + '</span><span class="cchip tp-flt" data-act="tp-filter" data-v="" role="button" tabindex="0" title="' + esc(fWord) + '">' + esc(fWord) + I("close") + "</span>" : "")
-      + '</div><div class="cb">' + invite + "</div>" + rows + leftLines + "</div></div>"
+      + '</div><div class="cb">' + invite + "</div>" + rows + "</div></div>"
       + '<div class="tp-col tp-side">' + side + "</div></div></div>";
   }
   /* THE PEOPLE WHO SIGNED IN, until the colleague search lands (its service half is its own piece): one row that opens in place, as Team
@@ -604,6 +599,9 @@
       /* Desks an erasure took off (section 13; the ruling). The copywriter's words. */
       + (d.erasedLeft ? '<p class="lede" data-erased-left>' + esc(T("A person on this team asked for their data to be deleted from Etiuda, so their desks were taken off the team: {N}.", { N: d.erasedLeft })) + "</p>" : "")
       + (S.handoverDone && dir && samePath(S.handoverDone, dir) ? '<p class="lede" data-handover-done>' + esc(T("The team now uses this Studio.")) + "</p>" : "")
+      /* The catalogs a handover could not sign again under the new lead, kept on the team until each is published again. */
+      + (Array.isArray(d.unsigned) && d.unsigned.length
+        ? '<p class="lede" data-handover-unsigned>' + esc(T("Desks can open these catalogs again once they are published: {NAMES}.", { NAMES: d.unsigned.join(", ") })) + "</p>" : "")
       + (needsLicence ? '<p class="lede" data-licence-needed>' + esc(keepWords) + "</p>" : "")
       + reinviteLine(d) + publishing
       + (S.dkNote && S.dkNote.length ? '<p class="lede">' + S.dkNote.map(esc).join("<br>") + "</p>" : "");
@@ -698,7 +696,7 @@
   /** The list read once a visit of the Team screen, for a signed-in lead: each person by pseudonym, the invitations and Joins waiting. */
   async function peopleLoad(dir) {
     if (!signedIn() || !API || !API.peopleList || !S.desks || !S.desks.team) return;
-    S.people = { dir, list: [], rows: {}, reduction: null, stayOrder: null, staysKept: [], staySaved: false, staySaid: null, invites: [], confirms: [], said: {}, left: [] };
+    S.people = { dir, list: [], rows: {}, reduction: null, stayOrder: null, staysKept: [], staySaved: false, staySaid: null, invites: [], confirms: [], said: {} };
     const r = await API.peopleList(dir);
     if (!onTeamDir(dir) || !S.people || !samePath(S.people.dir, dir)) return;
     /* A list the shell could not read whole (the service refused a page, or the read failed) is said as such, never drawn as an empty team. */
@@ -709,8 +707,6 @@
     S.people.staysKept = whole && Array.isArray(r.staysKept) ? r.staysKept.filter((x) => typeof x === "string" && /^[0-9a-f]{64}$/.test(x)) : [];
     S.people.invites = whole && Array.isArray(r.invites) ? r.invites : [];
     S.people.confirms = whole && Array.isArray(r.confirms) ? r.confirms : [];
-    /* Who left this team for a licence of their own, each by the name the shell gives (studio:people-list's `left`). */
-    S.people.left = whole && Array.isArray(r.left) ? r.left.filter((x) => x && typeof x.name === "string" && x.name) : []; /* plant:left-tp-load */
     S.people.relay = r && !r.error && typeof r.relay === "boolean" ? r.relay : null;
     S.people.stayOrder = S.people.reduction ? S.people.list.filter((p) => p.stays === true && p.owner !== true).map((p) => p.person) : null;
     if (S.screen === "projects" && S.home === "team") paint();

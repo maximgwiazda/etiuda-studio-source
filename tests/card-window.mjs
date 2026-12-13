@@ -168,6 +168,9 @@ async function main(argv) {
   }
   const A = await project("Harbour", [EN, PL]), B = await project("Marina", [EN, PL]);
   const One = await project("Solo", [EN]), Three = await project("Triple", [EN, PL, ZQ]);
+  const edDirA = path.join(A.dir, "archive", "2026-10-01-a");
+  fs.mkdirSync(edDirA, { recursive: true });
+  fs.writeFileSync(path.join(edDirA, "catalog.ec"), JSON.stringify({ rev: 1, cards: [{ id: A.c1 }, { id: A.c2 }] }), "utf8");
   const known = {
     addTag: (...a) => wire(S.addTag(...a)), saveTag: (...a) => wire(S.saveTag(...a)), addCard: (...a) => wire(S.addCard(...a)),
     saveCard: (...a) => wire(S.saveCard(...a)), deleteCard: (...a) => wire(S.deleteCard(...a)), retireCard: (...a) => wire(S.retireCard(...a)), restoreCard: (...a) => wire(S.restoreCard(...a)), cardHistory: (d, i) => wire(S.cardHistory(d, i)),
@@ -246,7 +249,7 @@ async function main(argv) {
   const order = at(html1, ['data-fold="content"', 'data-act="ce-tab"', 'data-f="title"', 'data-f="body"', 'data-f="note"', 'data-fold="next"',
     'data-fold="keywords"', 'data-fold="category"', 'data-fold="intents"', 'data-fold="adv"']);
   const foot = (/<div class="foot">([\s\S]*)<\/div>\s*$/.exec(html1) || [])[1] || "";
-  const footOrder = at(foot, ['data-act="card-del"', 'data-act="card-dup"', 'data-act="card-retire"', 'class="tw-saved"', 'data-act="ce-done"']);
+  const footOrder = at(foot, ['data-act="card-dup"', 'data-act="card-retire"', 'class="tw-saved"', 'data-act="ce-done"']);
   const heads = {
     category: (/data-fold-v="category">([^<]*)</.exec(html1) || [])[1], keywords: /data-fold-v="keywords">/.test(html1),
     adv: (/data-fold-v="adv">([^<]*)</.exec(html1) || [])[1], next: (/data-fold-v="next">([^<]*)</.exec(html1) || [])[1],
@@ -255,7 +258,7 @@ async function main(argv) {
     "ckw2 the body runs Content (tabs, Title, Reply, Note), then Next cards, Keywords, Category, Intents and Advanced, each head saying"
     + " what it holds: " + J({ order, heads }));
   check(rising(footOrder),
-    "ckw2b the foot runs Delete, Duplicate, Retire, the save line and Done: " + J(footOrder));
+    "ckw2b the foot runs Duplicate, Retire, the save line and Done: " + J(footOrder));
 
   /* ---- ckw3: two languages ---------------------------------------------------------------------------------------------- */
   const tabs = (s) => (s.match(/data-act="ce-tab" data-v="([^"]+)"/g) || []).map((x) => /data-v="([^"]+)"/.exec(x)[1]);
