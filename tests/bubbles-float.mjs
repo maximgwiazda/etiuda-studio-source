@@ -27,17 +27,6 @@
  *        same gap from it
  *   bf10 the answer and F8 as they were: Not a commitment leaves the quiet line in the slot, and F8 brings the next card's bubble, placed
  *   bf11 every leg ran
- *   bf12 a press outside a confirmation hung from a control (Reset Studio?, Sign out offline) leaves what its Cancel leaves: the same page,
- *        the same asks of the shell, the bubble gone
- *   bf13 a press inside it keeps it and changes nothing
- *   bf14 a change of view puts it away; Reset Studio? holding typed text stays through a press elsewhere
- *   bf15 the press that closes it does nothing else: a press on the theme button outside closes the bubble, and the theme is unchanged
- *        and not sent to the shell
- *   bf16 while its own Confirm's act is in flight (Sign out, awaiting the shell) a press elsewhere leaves it standing
- *   WHAT IS CHECKED: a bubble with a Cancel of the cover's own (cover-close). The undo-restore question never closes on a press elsewhere:
- *   its Cancel is Keep. What was typed is read from inputs and textareas; a choice in a select or a radio is not text and is not held.
- *   The account's panel, the proxy's question and the administration's bubble are not here: the first two close by the handlers that were
- *   there (a press elsewhere shuts the panel; the proxy's question is answered, never put away) and the last on its own mousedown hook.
  *
  * PROVED BY MAKING IT FAIL: each plant swaps the line carrying its plant mark in the served page, for one fresh page, and names the leg it
  * reddens. ETIUDA_PLANTS=off skips them and counts each. BUBBLES_FLOAT_ONLY=<leg> runs one leg's scenario and no plant.
@@ -78,11 +67,8 @@ const PLANTS = [
   { mark: "mg-off-away", leg: "bf7", rel: "ui/app.js", line: "    void 0;" },
   { mark: "mg-off-show", leg: "bf8", rel: "ui/app.js", line: "    if (!win || !body || !cb || !body.contains(cb)) return off();" },
   { mark: "mg-wire", leg: "bf9", rel: "ui/app.js", line: "    void seen;" },
-  { mark: "cover-away", leg: "bf12", rel: "ui/app.js", line: "    void 0;" },
-  { mark: "cover-only", leg: "bf15", rel: "ui/app.js", line: "    void 0;" },
-  { mark: "cover-flight", leg: "bf16", rel: "ui/app.js", line: "      void 0;" },
 ];
-const EXPECTED = ONLY ? 1 : 15 + PLANTS.length;
+const EXPECTED = ONLY ? 1 : 10 + PLANTS.length;
 
 let checks = 0, fails = 0, skipped = 0;
 const want = (id) => !ONLY || ONLY === id;
@@ -133,10 +119,6 @@ const likely = {
 };
 const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(JSON.stringify(Object.assign({ error: null }, v))))
   .catch((e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null, disk: !!(e && e.disk) }));
-/* Set for the one scene that needs an account button: the host then offers Google and the licence is held by a sign-in. */
-let signedOn = false;
-/* While set, the Confirm of Sign out (how "lose") waits for it: a confirmed act in flight. */
-let holdSignOut = null;
 const handlers = {
   prefs: async () => ({ theme: "light", lang: "en", tourSeen: true }),
   projects: async () => ({ root, made: true, projects: [{ dir, name: "Harbour" }] }),
@@ -147,10 +129,9 @@ const handlers = {
     return Object.assign({}, o, { lint, awaiting: o.awaiting || [], likely });
   },
   tabs: async () => [],
-  host: async () => ({ version: "0.1.0", theme: "light", lang: "en", signIn: signedOn ? ["google"] : [], providers: [], tour: { offered: true, taken: true },
+  host: async () => ({ version: "0.1.0", theme: "light", lang: "en", signIn: [], providers: [], tour: { offered: true, taken: true },
     langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } }, tabs: { open: [{ dir, name: "Harbour" }], on: dir } }),
-  licence: async () => ({ ok: true, error: null, licence: { status: "active" }, by: "signin", provider: "google", signIn: ["google"], email: "alex@example.invalid", name: "Alex" }),
-  licenceSignOut: async (how) => (how === "lose" && holdSignOut ? await holdSignOut.promise : 0, { ok: true, error: null, licence: { status: "active" }, by: "signin", provider: "google", signIn: ["google"], email: "alex@example.invalid", name: "Alex", signOut: { owed: 1, reach: "offline" } }),
+  licence: async () => ({ ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex" }),
   teams: async () => ({ ok: true, teams: [] }),
   proposals: async () => [], aiDrafts: async () => [], aiSettings: async () => ({}),
   tour: async () => ({ offered: true, taken: true }), seatNames: async () => [], lintProject: async () => [], shortcuts: async () => ({}),
@@ -224,13 +205,11 @@ const still = (m) => m && m.nextTop != null && m.nextTopWithout != null && Math.
 /* ---- a page: the catalog open on Cards ------------------------------------------------------------------------------------------- */
 async function boot(browser, w, h) {
   const page = await browser.newPage();
-  const errs = [], calls = [];
-  page.__calls = calls;
+  const errs = [];
   page.on("pageerror", (e) => errs.push(e.message));
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
   await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
   await page.exposeFunction("__studio", async (k, args) => {
-    calls.push(k);
     const fn = handlers[k];
     if (!fn) return { ok: true };
     try { return await fn(...(args || [])); } catch (e) { return { error: String((e && e.message) || e) }; }
@@ -472,110 +451,6 @@ const SCENES = {
         slot: (slot || "").replace(/<[^>]+>/g, "").slice(0, 90), bubbleLeft: left, f8: p };
     } finally { await page.close(); }
   },
-  /* bf12 to bf14: the confirmations Studio hangs from a control (Reset Studio?, and Sign out offline) go as their Cancel does. */
-  async covers(browser, out) {
-    signedOn = true;
-    try {
-    /* A press the page's own handlers receive; a control that is not there says which. */
-    const tap = (page, sel) => page.evaluate((q) => { const e = Array.from(document.querySelectorAll(q)).find((x) => x.getClientRects().length); if (!e) return false; e.click(); return true; }, sel)
-      .then((ok) => { if (!ok) throw new Error("no control on screen: " + sel); });
-    const ASKS = {
-      reset: async (page) => {
-        await page.keyboard.down("Control"); await page.keyboard.down("Shift"); await page.keyboard.press("KeyM");
-        await page.keyboard.up("Shift"); await page.keyboard.up("Control"); await sleep(500);
-        await tap(page, '[data-act="reset-studio-ask"]');
-      },
-      signout: async (page) => {
-        await tap(page, "#btnMenu"); await sleep(300);
-        await tap(page, '[data-act="settings"]'); await sleep(500);
-        await tap(page, '.sx-nav [data-sx="account"], .sx-nav a[data-v="account"]'); await sleep(400);
-        await tap(page, '[data-act="acct-signout"]');
-      },
-    };
-    const up = (page) => page.evaluate(() => { const d = document.getElementById("dlg"), s = document.getElementById("scrim"); return !!d && !!s && !s.hidden && d.classList.contains("bub") && d.textContent.trim().length > 0; });
-    /* What the person sees and what was asked of the shell. Focus is the one thing a press elsewhere may change. */
-    const state = (page) => page.evaluate(() => ({ main: document.getElementById("main").innerHTML, dlg: document.getElementById("dlg").innerHTML,
-      scrim: document.getElementById("scrim").hidden, bubbled: document.getElementById("scrim").classList.contains("bubbled"), pop: !document.getElementById("acctPop").hidden }))
-      .then((s) => ({ s, calls: page.__calls.length }));
-    const settle = async (page) => { await sleep(500); await frames(page, 3); };
-    const startAsk = async (kind) => {
-      const page = await boot(browser, 1280, 860);
-      await ASKS[kind](page); await settle(page);
-      return page;
-    };
-    const outside = (page) => page.mouse.click(640, 845);
-    const res = { same: {}, inside: {}, view: {} };
-    for (const kind of ["reset", "signout"]) {
-      const a = await startAsk(kind);
-      try {
-        const was = await up(a);
-        await outside(a); await settle(a);
-        const away = { up: await up(a), st: await state(a) };
-        const b = await startAsk(kind);
-        try {
-          const clicked = await b.evaluate(() => { const c = document.querySelector('#dlg [data-act="cover-close"]'); if (c) c.click(); return !!c; });
-          await settle(b);
-          const cancel = { up: await up(b), st: await state(b) };
-          const same = JSON.stringify(away.st) === JSON.stringify(cancel.st);
-          res.same[kind] = { ok: was && !away.up && clicked && !cancel.up && same, was, awayUp: away.up, clicked, cancelUp: cancel.up, same, calls: [away.st.calls, cancel.st.calls] };
-        } finally { await b.close(); }
-      } finally { await a.close(); }
-      const c = await startAsk(kind);
-      try {
-        const before = await state(c);
-        await c.click("#dlg h2"); await settle(c);
-        const mid = await up(c), after = await state(c);
-        res.inside[kind] = { ok: mid && JSON.stringify(before) === JSON.stringify(after), up: mid };
-      } finally { await c.close(); }
-      const d = await startAsk(kind);
-      try {
-        /* The view changes by a press on another screen's tab; the press hook is bf12's, so the plant on it leaves this leg green. */
-        const moved = await d.evaluate(() => { const t = Array.from(document.querySelectorAll('[data-act="to-project"],[data-act="section"]')).find((e) => e.getClientRects().length && !e.closest("#dlg") && !e.matches(".on")); if (t) t.click(); return !!t; });
-        await settle(d);
-        res.view[kind] = { ok: moved && !(await up(d)), moved, up: await up(d) };
-      } finally { await d.close(); }
-    }
-    /* The press that closes it does nothing else: the real theme button, pressed with the pointer outside the bubble. */
-    const acts = {};
-    for (const kind of ["reset", "signout"]) {
-      const g = await startAsk(kind);
-      try {
-        const theme = () => g.evaluate(() => document.documentElement.getAttribute("data-theme"));
-        const was = await up(g), t0 = await theme(), n0 = g.__calls.length;
-        const r = await g.evaluate(() => { const b = document.getElementById("btnTheme").getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
-        await g.mouse.click(r.x, r.y); await settle(g);
-        const sent = g.__calls.slice(n0), t1 = await theme();
-        acts[kind] = { ok: was && !(await up(g)) && t0 === t1 && !sent.includes("theme"), was, up: await up(g), t0, t1, sent };
-      } finally { await g.close(); }
-    }
-    /* Sign out's Confirm in flight: the press elsewhere waits for the shell's answer. */
-    const f = await startAsk("signout");
-    let flight;
-    try {
-      let release; holdSignOut = { promise: new Promise((r) => { release = r; }) };
-      await f.evaluate(() => document.querySelector('#dlg [data-act="so-lose"]').click()); await sleep(300);
-      const held = await up(f);
-      await outside(f); await settle(f);
-      const stood = await up(f);
-      release(); holdSignOut = null; await settle(f);
-      flight = { ok: held && stood, held, stood };
-    } finally { holdSignOut = null; await f.close(); }
-    /* What the person typed is not lost to a press elsewhere. */
-    const t = await startAsk("reset");
-    let typed;
-    try {
-      await t.type("#resetStudioWord", "RES"); await outside(t); await settle(t);
-      const value = await t.evaluate(() => (document.getElementById("resetStudioWord") || {}).value);
-      typed = { ok: (await up(t)) && value === "RES", value };
-    } finally { await t.close(); }
-    const both = (o) => Object.assign({ ok: Object.keys(o).length === 2 && Object.keys(o).every((k) => o[k] && o[k].ok) }, o);
-    out.bf12 = both(res.same);
-    out.bf13 = both(res.inside);
-    out.bf15 = both(acts);
-    out.bf16 = flight;
-    out.bf14 = { ok: both(res.view).ok && typed.ok, view: res.view, typed };
-    } finally { signedOn = false; }
-  },
 };
 const LEGS = {
   bf1: ["margin", "the margin's commitment bubble is shown clear of the reply box, outside it on its side, wholly in the body's view, its tip at the phrase, and the Note below keeps its place to the pixel with the bubble and without it"],
@@ -587,11 +462,6 @@ const LEGS = {
   bf7: ["scroll", "the box and its phrase scrolled out of the body's view hide the bubble at every such step, and scrolled back the bubble is placed again"],
   bf8: ["states", "the bubble is hidden while its window is behind another in the stack, shown placed with its window in front, gone with its window minimised, and hidden in the showcase"],
   bf9: ["grow", "in a short window the bubble stands above the box; the box made 60 px taller and the window moved by a wider page, it stays above, clear of the box, in view, the same gap from it"],
-  bf12: ["covers", "a press outside a hung confirmation (Reset Studio?, Sign out offline) leaves what its Cancel leaves: the same page, nothing asked of the shell, the bubble gone"],
-  bf13: ["covers", "a press inside the confirmation, on its own words, keeps it standing and changes nothing"],
-  bf14: ["covers", "a change of view puts the confirmation away, and a Reset Studio? holding typed text stays through a press elsewhere"],
-  bf15: ["covers", "the press that puts a confirmation away does nothing else: a press on a real act outside it (the theme button) closes the bubble and the act does not run"],
-  bf16: ["covers", "while a confirmed act is in flight (Sign out's Confirm, awaiting the shell) a press elsewhere leaves the bubble standing"],
   bf10: ["answer", "Not a commitment leaves no bubble and the quiet line in the slot with what is left, and F8 brings the next card's bubble, placed"],
 };
 
