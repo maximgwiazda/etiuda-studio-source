@@ -17,7 +17,7 @@ import { hmacHolds, joined } from "./pay.mjs";
 
 const PADDLE_HOSTS = Object.freeze({ sandbox: "https://sandbox-api.paddle.com", live: "https://api.paddle.com" });
 const PADDLE_KEY_PREFIX = Object.freeze({ sandbox: "pdl_sdbx_apikey_", live: "pdl_live_apikey_" });
-const PADDLE_KINDS = Object.freeze(["seat"]);
+const PADDLE_KINDS = Object.freeze(["lead", "desk", "desk-only"]);
 const PADDLE_ORIGINS = Object.freeze({ web: "first", subscription_recurring: "renewal", subscription_update: "rise" });
 /* A SUBSCRIPTION WHOSE MONEY IS LATE (review 6): a completed transaction moves it to active, so a payment that reads
    it past_due is retried until it has; paused is held for review. */
@@ -100,7 +100,7 @@ function paddleProvider() {
 
   /** A payment read back: {subscription, status, origin, periodEnd, code, org, items, applied}, or {held}; a retry where Paddle has
    *  not finished it. */
-  async function readPayment(io, cfg, id, look) {
+  async function readPayment(io, cfg, id) {
     const t = dataOf(io, await get(io, cfg, "/transactions/" + id));
     if (t === null || !plain(t) || t.id !== id) return { held: "not-found" };
     if (t.status !== "completed") throw io.retry("transaction " + t.status); /* plant:paddle-completed */
@@ -136,11 +136,7 @@ function paddleProvider() {
     if (givenBack) return heldOn("refunded"); /* plant:paddle-refunded-payment */
     /* What this transaction bills (pay.mjs caps the seats by it, review 6). */
     const billed = titems.map(it => ({ price: it.price.id, quantity: it.quantity }));
-    /* AN OPERATOR'S RELEASE STANDS (the cold review's finding 13): a held purchase released to its corrected buyer binds the subscription to
-       that code (attach.mjs pay_binds), which the provider's own custom data never learns, so every later payment is read by the binding. */
-    const bound = look ? await look.binding(subId) : null;
-    const code = bound && typeof bound.code === "string" && bound.code ? bound.code : cd.etiuda_code; /* plant:paddle-release-binding */
-    return { subscription: subId, status: s.status, origin, periodEnd: period, code, org: cd.org, items, billed, applied: appliedOutcome(t) };
+    return { subscription: subId, status: s.status, origin, periodEnd: period, code: cd.etiuda_code, org: cd.org, items, billed, applied: appliedOutcome(t) };
   }
 
   /** A subscription read back, {status} with Paddle's own words, or null where Paddle has none. */
