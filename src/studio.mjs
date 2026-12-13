@@ -3668,15 +3668,12 @@ async function sheetOver(dir, file) {
 async function sheetPlan(dir, file) {
   const { draft, F, inc, r, fingerprint } = await sheetOver(dir, file);
   const d = sheetDiff(draft, r.patched, F);
-  const known = new Set((draft.cards || []).map(c => c.id));
-  const ambiguous = r.changed.length + r.unchanged.length > 0
-    && inc.ownIds.some(id => id && !known.has(id.replace(/_/g, "-")));
   return { file: path.basename(String(file)), fingerprint, rows: inc.catalog.cards.length,
     counts: { changed: r.changed.length, added: r.added.length, unchanged: r.unchanged.length,
       missing: r.missing.length },
     same: d.same && !r.added.length, diff: { same: d.same, rows: d.rows }, added: r.added,
     notRead: inc.report.columns.some(c => c.field === "requests" || c.field === "role"),
-     missing: r.missing.slice(0, SHEET_SHOWN), notes: r.notes, skippedLangs: r.skippedLangs, ambiguous };
+    missing: r.missing.slice(0, SHEET_SHOWN), notes: r.notes, skippedLangs: r.skippedLangs };
 }
 
 /** The same, put into the draft as one change, and only if the sheet and the catalog are those the fingerprint was made of. */

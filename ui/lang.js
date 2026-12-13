@@ -2538,9 +2538,10 @@
       "Do arkusza",
     "The sheet carries an id column; while it stays, the same cards come back, even retitled.":
       "Arkusz ma kolumnę id; dopóki w nim zostaje, wracają te same karty, nawet z nowym tytułem.",
-    "How should this spreadsheet be imported?": "Jak zaimportować ten arkusz?",
-    "Update matching cards and add the rest": "Zaktualizuj pasujące karty i dodaj pozostałe",
-    "Add every row as a new card": "Dodaj każdy wiersz jako nową kartę",
+    "From a spreadsheet":
+      "Z arkusza",
+    "Choose a spreadsheet":
+      "Wybierz arkusz",
     "{FILE} · {ROWS} · matched by the id column":
       "{FILE} · {ROWS} · dopasowanie po kolumnie id",
     "Changed {N}":
