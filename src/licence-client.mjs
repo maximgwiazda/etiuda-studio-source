@@ -715,7 +715,7 @@ function traceSaid(res, hide) {
   let j = null;
   try { j = JSON.parse(Buffer.from(res && res.bytes ? res.bytes : []).toString("utf8")); } catch { j = null; }
   const o = j && typeof j === "object" && !Array.isArray(j) ? j : {};
-  for (const k of ["id_token", "access_token", "refresh_token"]) if (typeof o[k] === "string") hide.push(o[k]);
+  for (const k of ["id_token", "access_token", "refresh_token"]) if (typeof o[k] === "string") hide.push(o[k]); /* plant:trace-said-hides */
   return { status: res ? res.status : undefined, error: o.error, error_description: o.error_description, error_codes: o.error_codes,
     detail: j ? "" : "the answer is not JSON" };
 }
@@ -819,7 +819,7 @@ async function signInFlow(io, provider, open, clock, same, remembered, post) {
     /* `post`, a fresh interactive sign-in for another act (keyEndFlow): the token and its seed go there alone, and nothing of this sign-in is
        kept here, its refresh token included. */
     if (typeof post === "function") {
-      const card = await post(io.ask, open, provider.id, got.idToken, clock(), pending.seed);
+      const card = await post(io.ask, open, provider.id, got.idToken, clock(), pending.seed, got.accessToken || "");
       trace(io, provider.id, "service", card.ok === true ? "ok" : card.reason, traceAnswer(card), hide);
       return { answer: card, refreshSealed: "" };
     }
@@ -1344,6 +1344,44 @@ async function signOutPerson(ask, open, person, now) {
   if (!PERSON_RE.test(p)) return { ok: false, reason: "malformed" };
   return call(ask, "person/signout", Object.assign({ persons, lead, t, sig: signHex(open, Q.personSignoutBytes(Object.assign({ persons, lead, t }, namedLicence(open)))) }, namedLicence(open))); /* plant:signout-client-named */
 }
+/* SIGN OUT EVERYWHERE ON A LICENCE OF THE DIRECTORY'S SEATS (person/signout's directory arm): its directory administrator's ID token and the
+   service's access token, signed by the Studio key with the licence named. The kept refresh token is refreshed with no browser; where none
+   is kept, the shell asks a browser sign-in (signOutDirectoryFlow). Each refusal keeps its own reason, never a bare failure. */
+const DIRECTORY_SAID = Object.freeze({ "no-role": "signout-no-role", token: "signout-token", "access-token": "signout-token", "no-licence": "signout-no-licence" });
+/** One person signed out by the administrator's tokens `fresh` {provider, idToken, accessToken, seed?}: {ok} or a refusal. */
+async function signOutPersonByToken(ask, open, person, now, fresh) {
+  const p = String(person || ""), lead = open.public, t = Math.floor(now), persons = [p], f = fresh || {};
+  if (!PERSON_RE.test(p) || !f.idToken || !f.accessToken) return { ok: false, reason: "malformed" };
+  const provider = String(f.provider), idToken = String(f.idToken), accessToken = String(f.accessToken), seed = f.seed ? String(f.seed) : undefined;
+  const bytes = Q.personSignoutAdminBytes(Object.assign({ persons, lead, t, provider, tokenHash: await Q.tokenHash(idToken), accessHash: await Q.tokenHash(accessToken), seed },
+    namedLicence(open))); /* plant:signout-token-named */
+  const a = await call(ask, "person/signout", Object.assign({ persons, lead, t, provider, idToken, accessToken }, seed ? { seed } : {}, { sig: signHex(open, bytes) }, namedLicence(open)));
+  return a.ok === true ? a : Object.assign({}, a, { reason: DIRECTORY_SAID[a.reason] || a.reason }); /* plant:signout-token-said */
+}
+/** By the sealed refresh token: {answer, refreshSealed, dead?}, the seal a rotation brought or the one given. None kept answers "signin-ask"
+ *  and asks nothing; a provider not reached or busy is the directory not reached, the seal kept. A seal that does not open, or a token the
+ *  provider refuses, is `dead`: no seal is handed back, and the caller drops it and goes the browser's way. */
+async function signOutDirectory(io, provider, open, sealed, person, clock) {
+  if (!sealed || !provider) return { answer: { ok: false, reason: "signin-ask" }, refreshSealed: sealed || "" }; /* plant:signout-kept-only */
+  let token = "";
+  try { token = String(io.unseal(sealed)); } catch { token = ""; }
+  const dead = { answer: { ok: false, reason: "signout-token" }, refreshSealed: "", dead: true };
+  if (!token) return dead; /* plant:signout-unseal-dead */
+  const hide = [token, provider.clientSecret];
+  const got = await refreshed(io, provider, token, clock, hide, serviceScopeOf(provider));
+  if (!got.ok || !got.accessToken) {
+    /* This computer's clock out ("stale") leaves the token as good as it was, as a renewal keeps it; only a refusal of the token is dead. */
+    if (got.reason === "unreached" || got.reason === "stale") return { answer: { ok: false, reason: got.reason === "stale" ? "stale" : "signout-unreached" }, refreshSealed: sealed }; /* plant:signout-refresh-said */
+    return dead; /* plant:signout-refresh-dead */
+  }
+  const answer = await signOutPersonByToken(io.ask, open, person, clock(), { provider: provider.id, idToken: got.idToken, accessToken: got.accessToken });
+  trace(io, provider.id, "service", answer.ok === true ? "ok" : answer.reason, traceAnswer(answer), hide.concat([got.idToken, got.accessToken]));
+  return { answer, refreshSealed: got.refreshToken ? io.seal(got.refreshToken) || sealed : sealed };
+}
+/** The browser's way, where no refresh token is kept: one sign-in asking the service's scope, its token and seed posted to the route and
+ *  nothing of it kept, as keyEndFlow. {answer}. */
+const signOutDirectoryFlow = (io, provider, open, person, clock) => signInFlow(io, provider, open, clock, undefined, true,
+  (ask, o, id, idToken, now, seed, accessToken) => signOutPersonByToken(ask, o, person, now, { provider: id, idToken, accessToken, seed }));
 
 /** The owner's teams (team/list), signed by the lead's key: {ok, teams: [{team, label, lead, size, members: [{person, name, address}],
  *  waiting?: {order, to, name, at}}], more} or a refusal. A team of no team id's shape is dropped, a leader or member of no pseudonym's shape
@@ -1722,4 +1760,4 @@ export { quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS, ENDED, PAID_E
   setSigninPolicy, pinnedProviders, pinRefuses, whoOf, serviceScopeOf, ACCESS_MAX,
   PICTURE_SCOPE, PICTURE_OFF_MS, PICTURE_MAX, accountOf, accountKept, pictureRefused, pictureTokenOf, pictureType, pictureFetch,
   PLATFORM, keysList, keyEnd, keyEndFlow, administersOf, cancelTransfer, dismissLapse, withdrawCoadmin,
-  seatFind, addCoadmin, removeCoadmin, transferOwner, removePerson, signOutPerson };
+  seatFind, addCoadmin, removeCoadmin, transferOwner, removePerson, signOutPerson, signOutPersonByToken, signOutDirectory, signOutDirectoryFlow };
