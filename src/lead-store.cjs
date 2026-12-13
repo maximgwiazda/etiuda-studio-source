@@ -6,8 +6,8 @@
    key and team rows, as the key's backup copy carries them, so a Studio signed in on another computer has them after sign-in with
    nothing typed and nothing chosen. Reading the store needs K (the folder, through the account) and a store session, which the
    licence service hands only to a Studio whose person holds a lead seat (store/studio). THE STORE ALONE GUARDS THE TEAM LEADER'S
-   SIGNING KEY: whoever holds both the person's cloud folder and a lead-seat session holds it, so the place carries it plainly inside
-   K's seal, with no passphrase of its own.
+   SIGNING KEY: whoever holds both the person's cloud folder and a lead-seat session holds it, so the place carries it sealed under K
+   alone, with no passphrase of its own.
 
    Driven through what its caller passes in (createLeadStore's `o`), so legs run it over stand-ins. */
 const crypto = require("node:crypto");
@@ -63,28 +63,63 @@ function keyOf(seed, pub) {
 }
 
 /* ---- the place's file ---------------------------------------------------------------------------------------------------
-   {kind, format, by, t, gen, pub, copy, host, opened, forgot}: `by` the Studio's id at the store, `t` when written, `gen` the signing
+   {kind, format, by, t, gen, pub, sealed, host, opened}: `by` the Studio's id at the store, `t` when written, `gen` the signing
    key's generation (a key made fresh over another counts one past every generation seen, so it stands over the old one wherever it
-   is read), `pub` the signing key's public half, `copy` the key itself with the rows that lead its teams (src/studio.mjs storeCopy),
-   plain inside K's seal, `host` this computer's name for the notice, `opened` when this Studio took the key from the store, 0 where
-   it made it, and `forgot`, where the person pressed Forget my other computers here, {t, ids}: when, and the store's ids of every
-   other computer then, each of which clears what Studio kept for the person once it reads this. */
+   is read), `pub` the signing key's public half, `sealed` the key itself with the rows that lead its teams (src/studio.mjs storeCopy)
+   sealed under the store's content key K (placeSealKey), `host` this computer's name for the notice, and `opened` when this Studio
+   took the key from the store, 0 where it made it. The channel's mirror on disk holds the place as written, so the copy is sealed
+   here and not only at the upload: no file of the mirror holds a key in the clear, and the mirror reads only with K, which this
+   computer keeps sealed by the system. */
 const PLACE_NAME = "studio.json";
 const PLACE_KIND = "etiuda-studio-place";
-const PLACE_MAX = 4 * 1024 * 1024, PLACE_FORMAT = 2;
+const PLACE_MAX = 4 * 1024 * 1024, PLACE_FORMAT = 3;
+const PLACE_SEAL_INFO = "etiuda-studio-place-copy";
 const HOST_RE = /^[^\u0000-\u001f\u007f]{1,64}$/;
 const placeRel = (id) => "desks/" + id + "/" + PLACE_NAME;
-function placeText(p) {
-  return JSON.stringify({ kind: PLACE_KIND, format: PLACE_FORMAT, by: p.by, t: p.t, gen: p.gen, pub: p.pub, copy: p.copy,
+/* The key a place's copy is sealed under: HKDF-SHA256 of K, bound to the place's writer, so every computer holding K opens it. */
+function placeSealKey(k, by) {
+  if (!HEX64.test(String(k))) return null;
+  return Buffer.from(crypto.hkdfSync("sha256", Buffer.from(String(k), "hex"), Buffer.alloc(0), PLACE_SEAL_INFO + "\n" + String(by), 32));
+}
+const placeAad = (by, pub) => Buffer.from([PLACE_KIND, String(by), String(pub)].join("\n"), "utf8");
+/* The place's text, its copy sealed under K (`k`, hex); null where there is no K to seal it under. */
+function placeText(p, k) {
+  const key = placeSealKey(k, p.by);
+  if (!key) return null;
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, iv);
+  c.setAAD(placeAad(p.by, p.pub));
+  const ct = Buffer.concat([c.update(Buffer.from(JSON.stringify(p.copy), "utf8")), c.final()]);
+  return JSON.stringify({ kind: PLACE_KIND, format: PLACE_FORMAT, by: p.by, t: p.t, gen: p.gen, pub: p.pub,
+    sealed: Buffer.concat([iv, ct, c.getAuthTag()]).toString("base64"),
     host: HOST_RE.test(String(p.host || "")) ? String(p.host) : "", opened: Number.isSafeInteger(p.opened) && p.opened > 0 ? p.opened : 0 });
 }
-function placeRead(text, by) {
+/* A place read and its copy opened under K (`k`), or null: another writer, another shape, an older format holding its copy in the
+   clear, or a seal K does not open. */
+function placeRead(text, by, k) {
   let j = null;
   try { j = typeof text === "string" && text.length <= PLACE_MAX ? JSON.parse(text) : null; } catch { j = null; }
   if (!plain(j) || j.kind !== PLACE_KIND || j.format !== PLACE_FORMAT || j.by !== by || !ID_RE.test(String(j.by)) || !Number.isSafeInteger(j.t) || j.t < 0
-    || !Number.isSafeInteger(j.gen) || j.gen < 1 || !HEX64.test(String(j.pub)) || !plain(j.copy)) return null;
-  return { by: j.by, t: j.t, gen: j.gen, pub: j.pub, copy: j.copy, host: HOST_RE.test(String(j.host || "")) ? String(j.host) : "",
+    || !Number.isSafeInteger(j.gen) || j.gen < 1 || !HEX64.test(String(j.pub)) || typeof j.sealed !== "string") return null;
+  const key = placeSealKey(k, j.by);
+  if (!key) return null;
+  let copy = null;
+  try {
+    const b = Buffer.from(j.sealed, "base64");
+    if (b.length < 12 + 16) return null;
+    const d = crypto.createDecipheriv("aes-256-gcm", key, b.subarray(0, 12));
+    d.setAAD(placeAad(j.by, j.pub));
+    d.setAuthTag(b.subarray(b.length - 16));
+    copy = JSON.parse(Buffer.concat([d.update(b.subarray(12, b.length - 16)), d.final()]).toString("utf8"));
+  } catch { return null; }
+  if (!plain(copy)) return null;
+  return { by: j.by, t: j.t, gen: j.gen, pub: j.pub, copy, host: HOST_RE.test(String(j.host || "")) ? String(j.host) : "",
     opened: Number.isSafeInteger(j.opened) && j.opened > 0 ? j.opened : 0 };
+}
+/* Whether a file's text is a place that holds its copy in the clear, as an older build wrote it. */
+function placePlain(text) {
+  let j = null;
+  try { j = JSON.parse(text); } catch { return false; }
+  return plain(j) && j.kind === PLACE_KIND && j.copy !== undefined;
 }
 /* THE PERSON'S OTHER COMPUTERS, as Account lists them: every computer on the store's roster but this one, newest first, each with
    when it was last seen (its latest enrolment at the relay, which every look makes) and, for a Studio, the name its place carries.
@@ -291,7 +326,7 @@ function createLeadStore(o) {
     if (!keysNow) return [];
     const io = o.C.diskIO(path.join(mirrorRoot, keysNow.rt)), out = [];
     for (const d of keysNow.devices || []) {
-      const b = io.read(placeRel(d.id)), p = b ? placeRead(b.toString("utf8"), d.id) : null;
+      const b = io.read(placeRel(d.id)), p = b ? placeRead(b.toString("utf8"), d.id, keysNow.k) : null;
       if (p) out.push(p);
     }
     return out;
@@ -383,7 +418,8 @@ function createLeadStore(o) {
     if (st.wrote && st.wrote.digest === digest && st.wrote.rt === keysNow.rt) return false;
     const made = await rows.make();
     if (!made || !plain(made.copy) || made.public !== rows.pub) return false;
-    const text = placeText({ by: key.id, t: o.now(), gen, pub: rows.pub, copy: made.copy, host: o.host(), opened: st.opened || 0 });
+    const text = placeText({ by: key.id, t: o.now(), gen, pub: rows.pub, copy: made.copy, host: o.host(), opened: st.opened || 0 }, keysNow.k);
+    if (!text) return false;
     o.C.diskIO(path.join(mirrorRoot, keysNow.rt), o.writeFile).write(placeRel(key.id), text);
     st.wrote = { digest, rt: keysNow.rt, sha: sha(Buffer.from(text, "utf8")) };
     save();
@@ -440,13 +476,19 @@ function createLeadStore(o) {
     save();
   }
   /* At a sign-out everything bound to the account leaves this computer with the person (the folder holds the keys for their return):
-     the key and its generation, when this Studio joined and took it, and the notices seen. The next account starts clean. */
+     the key and its generation, when this Studio joined and took it, the notices seen, and the mirror with the channel's records of
+     it, which the relay holds for their return. The next account starts clean. Answers once a channel still running has stopped and
+     its mirror is gone too. */
   function forget() {
-    stop();
+    const ranRt = chRt, old = ch;
+    ch = null; chRt = ""; chRev = -1;
     keysNow = null; certNow = null; lookNow = null;
     reachedRt = "";
     for (const k of ["keys", "made", "removed", "listed", "wrote", "took", "apart", "seenAt", "gen", "opened", "since", "joined", "seen", "cat"]) delete st[k];
     save();
+    mirrorGone(o.userData); /* plant:ls-forget-mirror */
+    /* A cycle still running may write into its mirror until it stops: that mirror goes again then, unless a later sign-in runs it. */
+    return (old ? old.stop().catch(() => {}) : Promise.resolve()).then(() => { if (ranRt && chRt !== ranRt) mirrorGone(o.userData, ranRt); });
   }
   /* A fact of this Studio's own kept beside the store's (the folder's last answer at a sign-in). */
   function note(k, v) { st[k] = v; save(); }
@@ -459,6 +501,52 @@ function createLeadStore(o) {
     now: () => lookNow, state: () => st, running: () => !!ch, channel: () => ch, keys: () => keysNow, me };
 }
 
-module.exports = { FOLDER_SCOPES, folderScope, OWN_KIND, ownKey, PLACE_NAME, PLACE_KIND, placeRel, placeText, placeRead, bestOf, planOf, noticesOf, personalStoreFrom,
+/* THE MIRROR REMOVED: the store's mirror under `userData` and the channel's records beside it, of the store `rt` alone where named.
+   Only inside userData/lead-store; the relay holds what it held. */
+function mirrorGone(userData, rt) {
+  const root = path.join(userData, MIRROR_DIR);
+  let names = [];
+  try { names = fs.readdirSync(root); } catch { return; }
+  for (const n of names) {
+    if (rt && n !== rt && !n.startsWith(rt + ".")) continue;
+    try { fs.rmSync(path.join(root, n), { recursive: true, force: true }); } catch { /* left; the next start or sign-out takes it */ }
+  }
+}
+/* AT EACH START, BEFORE THE STORE RUNS: a mirror that holds a place with its copy in the clear, as an older build wrote it, is removed
+   with the channel's records of it, and the store's state forgets what it wrote there and its catalogs' merge, so this Studio's place
+   is written again sealed and the channel fetches the rest afresh. The keys stay where they are kept sealed: the signing key file,
+   the teams file, the relay and the person's folder. `writeFile(at, text)` writes the state whole. Answers the stores whose mirrors
+   went. */
+function sweepPlain(userData, writeFile) {
+  const root = path.join(userData, MIRROR_DIR), gone = [];
+  let names = [];
+  try { names = fs.readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch { return gone; }
+  for (const rt of names) {
+    let ids = [];
+    try { ids = fs.readdirSync(path.join(root, rt, "desks")); } catch { ids = []; }
+    const clear = ids.some((id) => {
+      let text = "";
+      try { text = fs.readFileSync(path.join(root, rt, "desks", id, PLACE_NAME), "utf8"); } catch { return false; }
+      return placePlain(text);
+    });
+    if (!clear) continue;
+    mirrorGone(userData, rt);
+    gone.push(rt);
+  }
+  if (gone.length) {
+    const at = path.join(userData, STATE_NAME);
+    try {
+      const s = JSON.parse(fs.readFileSync(at, "utf8"));
+      if (plain(s)) {
+        if (plain(s.wrote) && gone.indexOf(s.wrote.rt) >= 0) delete s.wrote;
+        if (plain(s.cat) && gone.indexOf(s.cat.rt) >= 0) delete s.cat;
+        (typeof writeFile === "function" ? writeFile : (f, t) => fs.writeFileSync(f, t, { mode: 0o600 }))(at, JSON.stringify(s));
+      }
+    } catch { /* no state: nothing to forget */ }
+  }
+  return gone;
+}
+
+module.exports = { FOLDER_SCOPES, folderScope, OWN_KIND, ownKey, PLACE_NAME, PLACE_KIND, placeRel, placeText, placeRead, placePlain, bestOf, planOf, noticesOf, personalStoreFrom,
   othersOf,
-  relayCalls, createLeadStore, STATE_NAME, OWN_NAME, MIRROR_DIR, SEEN_NAME };
+  relayCalls, createLeadStore, mirrorGone, sweepPlain, STATE_NAME, OWN_NAME, MIRROR_DIR, SEEN_NAME };

@@ -5647,6 +5647,9 @@ async function signOutLook() {
   if (ch) { ch.kick(); await settleWithin(ch.idle(), SIGNOUT_LOOK_MS); await settleWithin(ls.tend(), SIGNOUT_LOOK_MS); }
   const out = { owed: 0, reach: "", keeps: false };
   try { out.owed = await ls.owed(); } catch { out.owed = 1; }
+  /* An edition or a team write the team's relay has not taken lives only in that team's mirror, which the clear removes: owed too,
+     so the sign-out waits for it, or the person chooses to lose it. */
+  try { out.owed += (await relayLib()).relayOwed(await teamsAt(), await leadPub()); } catch { out.owed += 1; } /* plant:so-relay-owed */
   const look = ls.now();
   out.why = look ? String(look.why || look.state) : "";
   /* "store" only where the store is unavailable to this account for a reason that stands (refused, blocked, no keyring); off line, the
@@ -5695,7 +5698,8 @@ async function signOutNow(clear) {
   pictureKeep(null); /* plant:st-picture-signout */
   /* The store's keys leave with the person; the folder keeps them for their return (THE PERSON'S STORE). */
   leadStoreAccess = null;
-  if (leadStoreMade) leadStoreMade.forget();
+  if (leadStoreMade) await leadStoreMade.forget();
+  else leadStoreLib.mirrorGone(app.getPath("userData"));
   const doors = st.by === "signin" ? await doorsClosedAtSignOut() : true;
   if (st.by === "signin" && !(await keyEndedAtSignOut())) await keyEndOwe(); /* plant:so-key-end */
   if (clear) clearAtNextStart();
@@ -9189,6 +9193,8 @@ if (!studioRuns) {
     const ud = app.getPath("userData");
     if (ud) performPendingReset(ud);
     if (ud) performPendingClear(ud);
+    /* A store's mirror an older build left holding a key in the clear goes before the store runs (src/lead-store.cjs sweepPlain). */
+    if (ud) leadStoreLib.sweepPlain(ud, (at, text) => writeWhole(at, text, { mode: OWNER_ONLY })); /* plant:ls-sweep-start */
     if (ud) sweepWork(ud, app.getPath("temp"));
   } catch {}
   app.on("second-instance", (e, argv) => {
