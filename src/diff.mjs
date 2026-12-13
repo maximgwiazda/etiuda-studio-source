@@ -12,8 +12,6 @@
  *                      differing field path, with the field's value on each side.
  *   moved              a card whose `shelf` changed, which is called out separately because it
  *                      is the change an author most often makes by accident.
- *   request order      the intents both revisions hold, in each one's order, where the order differs: a desk links an
- *                      intent by its position, so the order is content. One row, `moved   requests`.
  *   a list             is one value: a card's `next` changing is ONE row at the path `next`, the
  *                      whole list on each side, because its order is its meaning. `retired` and
  *                      `commits` are flags and row like any other field (tests/format-pass.mjs).
@@ -150,12 +148,6 @@ function diffCatalogs(a, b, canonical, opts) {
     cardChanged.push({ id, fields });
   });
 
-  /* The ids of the request tags both sides hold, in this side's order; an added or removed one is its own row above. */
-  const requestOrder = (doc, other) => (Array.isArray(doc.tags) ? doc.tags : [])
-    .filter(t => t && t.kind === "request" && t.id && other.has(String(t.id))).map(t => String(t.id));
-  const aOrder = requestOrder(a, bt), bOrder = requestOrder(b, at);
-  const order = aOrder.join("\n") === bOrder.join("\n") ? null : { from: aOrder, to: bOrder }; /* plant:diff-request-order */
-
   kinds.shelves = { added: tagAdded.filter(t => t.kind === "shelf").length,
                     removed: tagRemoved.filter(t => t.kind === "shelf").length };
   kinds.requests = { added: tagAdded.filter(t => t.kind === "request").length,
@@ -165,9 +157,8 @@ function diffCatalogs(a, b, canonical, opts) {
     header,
     tags: { added: tagAdded, removed: tagRemoved, changed: tagChanged },
     cards: { added: cardAdded, removed: cardRemoved, changed: cardChanged, moved: cardMoved },
-    order,
     kinds,
-    same: !header.length && !tagAdded.length && !tagRemoved.length && !tagChanged.length && !order
+    same: !header.length && !tagAdded.length && !tagRemoved.length && !tagChanged.length
           && !cardAdded.length && !cardRemoved.length && !cardChanged.length,
     values: o.values !== false,
   };
@@ -197,7 +188,6 @@ function diffLines(d, opts) {
   d.tags.removed.slice().sort(sortId).forEach(t => push("removed " + t.kind + " " + t.id));
   d.tags.changed.slice().sort(sortId).forEach(t => t.fields.forEach(f =>
     push("changed " + t.kind + " " + t.id + " " + f.path + val(f.from, f.to))));
-  if (d.order) push("moved   requests" + val(d.order.from.join(", "), d.order.to.join(", ")));
   d.cards.added.slice().sort(sortId).forEach(c => push("added   card " + c.id));
   d.cards.removed.slice().sort(sortId).forEach(c => push("removed card " + c.id));
   d.cards.moved.slice().sort(sortId).forEach(c =>
@@ -254,7 +244,7 @@ function diffRows(lines, cuts) {
 function summary(d) {
   return d.cards.added.length + " card(s) added, " + d.cards.removed.length + " removed, "
     + d.cards.changed.length + " changed (" + d.cards.moved.length + " moved shelf), "
-    + (d.tags.added.length + d.tags.removed.length + d.tags.changed.length + (d.order ? 1 : 0))
+    + (d.tags.added.length + d.tags.removed.length + d.tags.changed.length)
     + " tag change(s), " + d.header.length + " header field(s)";
 }
 

@@ -7,9 +7,7 @@
  * which is every caller that has no cover. Land with the hash of the file as it is now
  * writes that file.
  *
- * One plant lifts the comparison, one leaves the tables beside the sheet out of it, and two make an import cut off half
- * way leave its folder or its proposal behind.
- * ETIUDA_PLANTS=off skips that proof and prints NOT RUN.
+ * The plant lifts the comparison. ETIUDA_PLANTS=off skips that proof and prints NOT RUN.
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -167,12 +165,6 @@ async function main() {
       plants: [
         { mark: "file-changed", leg: "iu4", rel: "src/studio.mjs",
           line: "  if (false) throw refuse(FILE_CHANGED);" },
-        { mark: "import-seen-beside", leg: "iu5", rel: "src/studio.mjs",
-          line: "  return sheet;" },
-        { mark: "import-staged", leg: "iu6", rel: "src/studio.mjs",
-          line: "    const made = dir;" },
-        { mark: "import-proposal-whole", leg: "iu6", rel: "src/studio.mjs",
-          line: "      try { /* nothing goes */ }" },
       ],
     });
   }

@@ -1,6 +1,9 @@
 /* Find and replace, the acts on several cards, random card ids and the sheet round trip, on the verbs (board 834, step 10, C09):
  * node tests/bulk.mjs [--keep]. The oracle is the shipped sample at the pin (Mirabelka, 248 cards) and counts made here by
- * regular expressions of this file's own, never by src/bulk.mjs. Markup is tests/bulk-page.mjs, the wiring tests/bulk-wiring.mjs. */
+ * regular expressions of this file's own, never by src/bulk.mjs. Markup is tests/bulk-page.mjs, the wiring tests/bulk-wiring.mjs.
+ * PROVED BY MAKING IT FAIL, in a scratch copy of the tree (tests/plant-copy.mjs): the sheet matching a row by the importer's
+ * renamed id (sheet-own-id) reddens bk5ah; a sheet with two columns under one heading let through (sheet-twice-headed), bk5ai.
+ * ETIUDA_PLANTS=off skips them and counts each. */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,18 +14,21 @@ import { importCsv } from "../src/import.mjs";
 import { rows as csvRows, csvOf } from "../src/csv.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { shippedSample } from "./shipped-sample.mjs";
+import { copyPlants } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
+const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "bulk");
-const EXPECTED = 80;
+const EXPECTED = 83;
 
-let asserted = 0, failed = 0;
+let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
   else { failed++; process.stderr.write("  FAIL " + line + "\n"); }
 }
+function skip(line) { skipped++; process.stdout.write("  skip " + line + "\n"); }
 const draftAt = (dir) => path.join(dir, DRAFT_FILE);
 const bytes = (dir) => fs.readFileSync(draftAt(dir));
 const draftOf = (dir) => JSON.parse(bytes(dir).toString("utf8"));
@@ -503,9 +509,17 @@ async function main(argv) {
   check(old.catalog.cards[0].id === "c-general-hello-there" && minted.catalog.cards[0].id === "c-" + "a".repeat(32),
     "bk6e CONTROL: the importer still mints from the title where no mint is handed it (the command line, the wizard): " + old.catalog.cards[0].id);
 
-  process.stdout.write("\nbulk  " + asserted + " assertion(s), " + failed + " failure(s)\n");
-  if (asserted !== EXPECTED) {
-    process.stderr.write("bulk  expected " + EXPECTED + " assertions, ran " + asserted + "\n");
+  copyPlants({
+    root: ROOT, self: SELF, label: "bulk", onlyVar: "BULK_ONLY", check, skip,
+    plants: [
+      { mark: "sheet-own-id", leg: "bk5ah", rel: "src/sheet.mjs", line: "    const card = byId.get(ic.id);" },
+      { mark: "sheet-twice-headed", leg: "bk5ai", rel: "src/studio.mjs", line: "  void 0;" },
+    ],
+  });
+
+  process.stdout.write("\nbulk  " + asserted + " assertion(s), " + skipped + " skipped, " + failed + " failure(s)\n");
+  if (asserted + skipped !== EXPECTED) {
+    process.stderr.write("bulk  expected " + EXPECTED + " assertions, ran " + asserted + " and skipped " + skipped + "\n");
     failed++;
   }
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "bulk");

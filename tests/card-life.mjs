@@ -10,21 +10,13 @@ import { publishFull, editionsIn, archivedCatalog, ARCHIVE, DRAFT_FILE, PROJECT_
 import * as S from "../src/studio.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { buildProject } from "./card-life-fixture.mjs";
-import { copyPlants } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "card-life");
-const SELF = fileURLToPath(import.meta.url);
-const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-/* The plants' three checks are skipped with plants off (a merge's area run, and each plant's own child). */
-const EXPECTED = 51 + (PLANTS_OFF ? 0 : 3);
+const EXPECTED = 51;
 
-let asserted = 0, failed = 0, skipped = 0;
-function skip(line) {
-  skipped++;
-  process.stdout.write("  NOT RUN " + line + "\n");
-}
+let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + "\n");
@@ -336,7 +328,7 @@ async function main(argv) {
     now: "2026-09-27T10:00:00.000Z" });
   const listed8 = (await S.changesSince(dir)).list;
   check(listed8.length === 0,
-    "cl8c right after a publish with a note for the desks, Changes lists nothing: "
+    "cl8a right after a publish with a note for the desks, Changes lists nothing: "
     + JSON.stringify(listed8.map(e => (e.other ? e.other.keys : []).concat(e.cards.map(c => c.id)))));
 
   /* Intent order is content (the desk links an intent by position), so two editions that differ only in it differ. */
@@ -348,21 +340,10 @@ async function main(argv) {
   const swapped = archivedCatalog(dir, reordered.edition).tags.filter(t => t.kind === "request").map(t => t.id);
   const cmp8 = await S.diffEditions(dir, ordered.edition, reordered.edition);
   check(swapped.indexOf(r2) < swapped.indexOf(r1) && cmp8.lines.some(l => !/^header +(date|rev) /.test(l)),
-    "cl8d two editions whose only difference is the order of two intents show a line for it beside their rev and date: "
+    "cl8b two editions whose only difference is the order of two intents show a line for it beside their rev and date: "
     + JSON.stringify({ order: swapped.filter(id => id === r1 || id === r2), same: cmp8.same, lines: cmp8.lines }));
 
-  /* The plants, in a scratch copy of the tree: the whole suite runs there, since each leg stands on the editions before it. */
-  copyPlants({
-    root: ROOT, self: SELF, label: "card-life", onlyVar: "CARD_LIFE_ONLY", check, skip, timeout: 240000,
-    plants: [
-      { mark: "not-other-notes", leg: "cl8c", rel: "src/studio.mjs",
-        line: 'const NOT_OTHER = new Set(["cards", "facts", "hash", "sig", "rev", "date", "evaluation"]);' },
-      { mark: "diff-request-order", leg: "cl8d", rel: "src/diff.mjs",
-        line: "  const order = null;" },
-    ],
-  });
-
-  process.stdout.write("\ncard-life  " + asserted + " assertion(s), " + skipped + " skipped, " + failed + " failure(s)\n");
+  process.stdout.write("\ncard-life  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   if (asserted !== EXPECTED) {
     process.stderr.write("card-life  expected " + EXPECTED + " assertions, ran " + asserted + "\n");
     failed++;

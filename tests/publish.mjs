@@ -187,10 +187,8 @@ async function legR2(cleanCsv, PASS) {
     return JSON.stringify(doc, null, 1) + "\n";
   };
   fs.writeFileSync(first.ec, newer(5));
-  /* The cover promises the rev the publish will stamp, so it counts past the folder's newer edition as the publisher does. The
-     cover reads the catalog's own folder, as every publish from the screen does, so the share is recorded as that folder. */
-  Studio.setPublishFolder(pR.dir, share);
-  const planR2 = await Studio.publishPlan(pR.dir);
+  /* The cover promises the rev the publish will stamp, so it counts past the folder's newer edition as the publisher does. */
+  const planR2 = await Studio.publishPlan(pR.dir, { folder: share });
   check(planR2.next === 6,
     "r2x the publish cover promises rev 6 over the folder's rev 5, the rev the publish below stamps: it promises rev " + planR2.next);
   let second = null, threw = "";
@@ -1024,22 +1022,19 @@ async function main(argv) {
   await legS1(cleanCsv, PASS);
   await legR1(cleanCsv, PASS);
 
-  /* The plants of r2, in a scratch copy and never in this checkout: the destination's rev not read turns r2a red, the read
-     at the write dropped turns r2b red, and the cover counting past the project's record alone turns r2x red. */
+  /* The plants of r2, in a scratch copy and never in this checkout: the destination's rev not read turns r2a red, and the read
+     at the write dropped turns r2b red. */
   if (PLANTS_OFF) {
-    skip("r2p the plants of r2a, r2b and r2x (plants off)");
+    skip("r2p the plants of r2a and r2b (plants off)");
   } else {
     const { plantsTree, treeSha, dropPlantsTree } = await import("./plants-tree.mjs");
-    const files = ["src/publish.mjs", "src/studio.mjs"];
-    const sha = () => files.map((f) => crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT, f))).digest("hex")).join(",");
+    const sha = () => crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT, "src", "publish.mjs"))).digest("hex");
     const before = treeSha(ROOT), want = sha(), copy = plantsTree(ROOT, "publish-r2");
     const got = {};
     try {
-      for (const [file, mark, swap, red] of [["src/publish.mjs", "/* plant:r2-dest-rev */", "  const atRev = 0;", "r2a"],
-        ["src/publish.mjs", "/* plant:r2-moved-on */", "", "r2b"],
-        ["src/studio.mjs", "/* plant:r2x-plan-rev */", "  const ahead = { rev: (+p.project.rev || 0) + 1 };", "r2x"]]) {
-        const at = path.join(copy, file), buf = fs.readFileSync(at), text = buf.toString("utf8");
-        const nl = text.indexOf("\r\n") >= 0 ? "\r\n" : "\n", lines = text.split(nl);
+      const at = path.join(copy, "src", "publish.mjs"), buf = fs.readFileSync(at), text = buf.toString("utf8");
+      const nl = text.indexOf("\r\n") >= 0 ? "\r\n" : "\n", lines = text.split(nl);
+      for (const [mark, swap, red] of [["/* plant:r2-dest-rev */", "  const atRev = 0;", "r2a"], ["/* plant:r2-moved-on */", "", "r2b"]]) {
         const hits = lines.filter((l) => l.indexOf(mark) >= 0).length;
         if (hits !== 1) { got[red] = "mark on " + hits + " lines"; continue; }
         fs.writeFileSync(at, lines.map((l) => (l.indexOf(mark) >= 0 ? swap : l)).join(nl));
@@ -1050,9 +1045,8 @@ async function main(argv) {
         fs.writeFileSync(at, buf);
       }
     } finally { dropPlantsTree(copy, ROOT); }
-    check(got.r2a === "red" && got.r2b === "red" && got.r2x === "red" && sha() === want && treeSha(ROOT) === before,
-      "r2p the destination's rev not read turns r2a red, the read at the write dropped turns r2b red, the cover's count past the record"
-      + " alone turns r2x red, and this checkout is unchanged: "
+    check(got.r2a === "red" && got.r2b === "red" && sha() === want && treeSha(ROOT) === before,
+      "r2p the destination's rev not read turns r2a red, the read at the write dropped turns r2b red, and this checkout is unchanged: "
       + JSON.stringify(got));
   }
 

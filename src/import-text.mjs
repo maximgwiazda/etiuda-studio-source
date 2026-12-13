@@ -942,6 +942,8 @@ async function importText(o) {
     for (const b of bodies) {
       const lang = String((b && b.lang) || "").trim().toLowerCase();
       if (!/^[a-z]{2,3}$/.test(lang)) { bad = { i, why: "no language code on a body" }; break; }
+      /* A card holds one body per language: a second would overwrite the first while both were counted. */
+      if (out.some(o => o.lang === lang)) { bad = { i, lang, why: "two bodies in one language" }; break; } /* plant:text-one-body-per-lang */
       const r = checkSpans(b && b.spans, source, { reword, cursor, opens: !out.length });
       if (!r.ok) { bad = { i, lang, why: r.why, at: r.at == null ? null : r.at,
                            anchor: !!r.anchor }; break; }
@@ -1218,6 +1220,8 @@ async function importText(o) {
     "no text": "it has no text",
     "no bodies": "it has no reply text",
     "no language code on a body": "a reply text has no language code",
+    /* Placeholder words for the designer to replace. */
+    "two bodies in one language": "it has two reply texts in one language",
   };
   refused.forEach(r => note("error", noteOf("a proposal was refused before it reached the queue:"
     + " {WHY}{LANGPART}{SPAN}", {

@@ -16,7 +16,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import * as Engine from "./engine.mjs";
-import { importCsv, writeImport, awaitingCards, NO_PRIMARY, BESIDE_TABLES } from "./import.mjs";
+import { importCsv, writeImport, awaitingCards, NO_PRIMARY } from "./import.mjs";
 import { pasteCsv, PASTE_NAME, pasteAccount, isPasteFile, pasteFileIn } from "./paste.mjs";
 import { attempt, looksLikeZip } from "./source.mjs";
 import { FIELDS, mapHeaders } from "./mapping.mjs";
@@ -73,7 +73,7 @@ import { writeWhole, renamePatiently, OWNER_ONLY, BUSY } from "./whole-write.cjs
 import { HOLD_FILE } from "./root-hold.cjs";
 import { cloudOf, onSystemDisk } from "./where.cjs";
 import {
-  publishFull, catalogAsItStands, signedEarlier, revAhead, carryEdition, readProject, editionsIn, archivedCatalog, lintOf, awaitingOf, stampEdition, editionRules,
+  publishFull, catalogAsItStands, signedEarlier, carryEdition, readProject, editionsIn, archivedCatalog, lintOf, awaitingOf, stampEdition, editionRules,
   viewInput,
   json, primaryOf, fileSlug, suggestFileName, fixedName, projectName, holdsId, EMPTY_SLUG_REFUSAL,
   DEVICE_NAME,
@@ -1478,30 +1478,11 @@ function intoProject(into) {
            name: projectName(home, p.project), draft: p.draft };
 }
 
-/* WHAT A COVER SHOWED, AND WHAT LAND HOLDS IT TO: the sheet's sha256, and where a table the importer reads beside it stands,
-   a colon and each such table's sha256 in BESIDE_TABLES' order ("-" for one not there), so a table saved again between the
-   cover and Land is refused like the sheet. With no table beside it, the sheet's sha256 alone. */
-function importSeen(at) {
-  const sheet = shaOf(fs.readFileSync(at));
-  const tables = BESIDE_TABLES.map((name) => {
-    const p = path.join(path.dirname(at), name);
-    return fs.existsSync(p) ? shaOf(fs.readFileSync(p)) : "-";
-  });
-  return tables.some((t) => t !== "-") ? [sheet].concat(tables).join(":") : sheet; /* plant:import-seen-beside */
-}
-/* The refusal for a fingerprint `shown` that is not `seen`: the sheet's own where the sheet changed, else the table's by name. */
-function importChanged(shown, seen) {
-  const was = String(shown).split(":"), now = String(seen).split(":");
-  if (was[0] !== now[0]) return refuse(FILE_CHANGED);
-  const at = BESIDE_TABLES.findIndex((name, i) => (was[i + 1] || "-") !== (now[i + 1] || "-"));
-  return at < 0 ? refuse(FILE_CHANGED) : refuse(BESIDE_CHANGED, { FILE: BESIDE_TABLES[at] });
-}
-
 async function importPlan(root, file, override, into) {
   const at = path.resolve(String(file || ""));
   if (!fs.existsSync(at)) throw refuse("no file at {P}", { P: at });
   const target = intoProject(into);
-  const seen = importSeen(at);
+  const seen = shaOf(fs.readFileSync(at));
   const facts = fileFacts(at);
   if (facts.refusal) return refusedPlan(at, target, facts, facts.refusal);
   let made;
@@ -1511,8 +1492,7 @@ async function importPlan(root, file, override, into) {
   const F = await Engine.format();
   try {
     made = await importCsv({ file: at, override: override || {}, id: target ? undefined : newCatalogId(F) });
-    const now = importSeen(at);
-    if (now !== seen) throw importChanged(seen, now);
+    if (shaOf(fs.readFileSync(at)) !== seen) throw refuse(FILE_CHANGED);
   }
   catch (e) {
     if (!e || !e.said) throw e;
@@ -1552,7 +1532,7 @@ async function importPlan(root, file, override, into) {
   }
   /* Object.assign RATHER THAN A LITERAL, and the four facts in the middle of it: the keys come
      out in the order they went in, so a plan that succeeds keeps the order it had before the
-     refusal shared this reading with it. fingerprint is the last key, importSeen of the bytes
+     refusal shared this reading with it. fingerprint is the last key, the sha256 of the bytes
      this plan read, which is what Land compares. */
   return Object.assign({
     file: at, base: path.basename(at), to,
@@ -1580,16 +1560,15 @@ async function importLand(root, file, override, into, fingerprint) {
 async function landImport(root, file, override, into, fingerprint) {
   const at = path.resolve(String(file || ""));
   if (!fs.existsSync(at)) throw refuse("no file at {P}", { P: at });
-  const seen = importSeen(at);
+  const seen = shaOf(fs.readFileSync(at));
   const shown = fingerprint == null ? "" : String(fingerprint);
   /* One line, so a plant can lift the comparison. An empty shown is a caller with no cover. */
-  if (shown && shown !== seen) throw importChanged(shown, seen); /* plant:file-changed */
+  if (shown && shown !== seen) throw refuse(FILE_CHANGED); /* plant:file-changed */
   const target = intoProject(into);
   const F = await Engine.format();
   const { catalog, report, stem } = await importCsv({ file: at, override: override || {},
                                                 id: target ? undefined : newCatalogId(F) });
-  const now = importSeen(at);
-  if (now !== seen) throw importChanged(seen, now);
+  if (shaOf(fs.readFileSync(at)) !== seen) throw refuse(FILE_CHANGED);
 
   /* INTO THIS PROJECT: the pile is written into the inbox as the document it is, and nothing
      else is touched. The catalog keeps its OWN id, which is what makes the review queue read it
@@ -1623,19 +1602,8 @@ async function landImport(root, file, override, into, fingerprint) {
       }
     }
     fs.mkdirSync(inbox, { recursive: true });
-    /* THE PROPOSAL LANDS WITH ITS REPORT OR NOT AT ALL: one left without it would wait in the inbox and refuse the same
-       import's next try. Only what this call wrote goes; a report already standing beside the name is left. */
-    const lintAt = proposalAt.replace(/\.ec$/, ".lint.json");
-    let wrote = false;
-    try {
-      fs.writeFileSync(proposalAt, json(catalog), "utf8");
-      wrote = true;
-      fs.writeFileSync(lintAt, json(report), "utf8");
-    } catch (e) {
-      try { fs.rmSync(proposalAt, { force: true }); if (wrote) fs.rmSync(lintAt, { force: true }); } /* plant:import-proposal-whole */
-      catch { /* the first fault is the one the person is told */ }
-      throw e;
-    }
+    fs.writeFileSync(proposalAt, json(catalog), "utf8");
+    fs.writeFileSync(proposalAt.replace(/\.ec$/, ".lint.json"), json(report), "utf8");
     return { into: true, dir: target.dir, name: target.name, file: proposalAt,
              proposal: path.basename(proposalAt), id: catalog.id, report };
   }
@@ -1654,20 +1622,9 @@ async function landImport(root, file, override, into, fingerprint) {
     if (fs.existsSync(dir)) throw refuse("there is already a folder at {DIR}; an import never writes"
       + " over a catalog that is already there", { DIR: dir });
   }
-  /* A NEW CATALOG LANDS WHOLE OR NOT AT ALL, as the sample does (seedSample): it is made in a folder beside where it will
-     stand and moved into place at the end, so a write that fails half way leaves no folder to refuse the next try. */
-  fs.mkdirSync(root, { recursive: true });
-  const stage = fs.mkdtempSync(path.join(root, ".importing-"));
-  try {
-    const made = path.join(stage, path.basename(dir)); /* plant:import-staged */
-    const { draftAt } = writeImport(made, catalog, report, path.basename(dir));
-    writeProject(made, { id: catalog.id, rev: 0,
-      edition: "", draft: path.basename(draftAt), folder: null });
-    renamePatiently(made, dir);
-  } finally {
-    try { fs.rmSync(stage, { recursive: true, force: true }); }
-    catch { /* the staging folder is empty or goes with the next start's look */ }
-  }
+  const { draftAt } = writeImport(dir, catalog, report, path.basename(dir));
+  writeProject(dir, { id: catalog.id, rev: 0,
+    edition: "", draft: path.basename(draftAt), folder: null });
   return Object.assign(await openProject(dir), { report });
 }
 
@@ -3140,11 +3097,10 @@ const copyOf = (x) => (x === undefined ? null : JSON.parse(JSON.stringify(x)));
 /* THE REST OF THE CATALOG: its categories, requests, variables, languages and whatever else it holds beside its cards and
    quick facts, read key by key at the top level, so that a change there is a change too (the test architect's read of
    2026-10-07: a category renamed or added after a publish left the page saying the draft was the same as the edition).
-   The hash and signature are the engine's, an edition's rev and date are the publish's stamps, evaluation
-   is the mark a publish stamps on an edition, and notes is the lead's note for the desks, the edition's own and never the
-   draft's (OWN_ON_ROLLBACK), so none is a change.
+   The hash and signature are the engine's, an edition's rev and date are the publish's stamps, and evaluation
+   is the mark a publish stamps on an edition, so none is a change.
    A key a side lacks is left out of that side, so an undo can take it off again. */
-const NOT_OTHER = new Set(["cards", "facts", "hash", "sig", "rev", "date", "evaluation", "notes"]); /* plant:not-other-notes */
+const NOT_OTHER = new Set(["cards", "facts", "hash", "sig", "rev", "date", "evaluation"]);
 function otherMoved(was, now, same) {
   const keys = Array.from(new Set(Object.keys(was || {}).concat(Object.keys(now || {}))))
     .filter(k => !NOT_OTHER.has(k) && !same((was || {})[k], (now || {})[k])).sort();
@@ -3698,14 +3654,14 @@ async function exportCards(dir, ids, folder) {
 
 const SHEET_NO_ID = "Rows are matched to cards by an id column, and this sheet has none; every sheet exported from Studio"
   + " has one, headed id";
+/* The importer's own words for a heading two columns carry: on a sheet the first column's edits would be dropped unseen. */
+const SHEET_TWICE_HEADED = "More than one column is headed {NAME}, and only the last of them was read. Once each has a name of"
+  + " its own in the file, a second import reads them all.";
 const SHEET_SHOWN = 20;
 const SHEET_CHANGED = "the sheet has changed since it was shown, so nothing from it has gone into the draft; chosen again, it shows"
   + " what it holds now";
 const FILE_CHANGED = "the file has changed since it was shown, so nothing from it has gone in; chosen again, it shows"
   + " what it holds now";
-/* Words: a placeholder for the copywriter. */
-const BESIDE_CHANGED = "{FILE}, beside the imported file, has changed since it was shown, so nothing has gone in; chosen again,"
-  + " the imported file shows what is there now";
 const CATALOG_CHANGED = "the catalog has changed since the sheet was shown, so nothing from the sheet has gone into the draft; chosen"
   + " again, the sheet is compared with the catalog as it is now";
 /* A catalog id the sheet's own name cannot refuse: the importer takes one from the file's name, a two-character name is no id,
@@ -3726,6 +3682,7 @@ async function sheetOver(dir, file) {
   /* a sheet saved again while it was being read is not the one this answers for */
   if (shaOf(fs.readFileSync(file)) !== sheet) throw refuse(SHEET_CHANGED);
   if (!inc.report.columns.some(c => c.field === "id")) throw refuse(SHEET_NO_ID);
+  if (inc.twiceHeaded.length) throw refuse(SHEET_TWICE_HEADED, { NAME: JSON.stringify(inc.twiceHeaded[0]) }); /* plant:sheet-twice-headed */
   const r = patchFromSheet(draft, inc, { minted, mint });
   return { draft, F, inc, r, minted, fingerprint: sheet + ":" + draft.hash, sheet };
 }
@@ -5573,6 +5530,7 @@ async function publishPlan(dir, opts) {
   const awaiting = awaits.rows;
   const rules = editionRules(null);
   const taken = editionsIn(home);
+  const rev = (Number.isFinite(+p.project.rev) ? +p.project.rev : 0) + 1;
   const edition = stampEdition(rules, p.project.edition || p.draft.date || "", taken);
   const after = stampEdition(rules, edition, taken.concat([edition]));
   const name = projectName(home, p.project);
@@ -5582,14 +5540,9 @@ async function publishPlan(dir, opts) {
   const suggested = fixed || await suggestFileName(
     typeof p.project.fileNameFrom === "string" ? p.project.fileNameFrom : name,
     planFolder, String(p.draft.id));
-  /* The rev the publish will stamp, by the publisher's own count: past the record, the archive and the file it would replace. */
-  let before = null;
-  if (taken.length) { try { before = archivedCatalog(home, taken[taken.length - 1]); } catch { before = null; } }
-  const destAt = planFolder ? path.join(planFolder, suggested) : "";
-  const ahead = revAhead(p.project, before, destAt, String(p.draft.id || p.project.id || ""), opts && opts.teamKeys); /* plant:r2x-plan-rev */
   return {
     dir: home, name, fileName: suggested, fileFixed: !!fixed, id: p.draft.id,
-    rev: p.project.rev || 0, next: ahead.rev,
+    rev: p.project.rev || 0, next: rev,
     /* The dated edition the last publish was stamped with, for the rev it stands beside (board 902). */
     was: String(p.project.edition || ""),
     edition, after,

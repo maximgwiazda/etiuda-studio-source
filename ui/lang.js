@@ -777,6 +777,9 @@
       "nie ma treści odpowiedzi",
     "a reply text has no language code":
       "treść odpowiedzi nie ma kodu języka",
+    /* Placeholder, the designer's to word: a proposed card carrying two reply texts in one language, refused. */
+    "it has two reply texts in one language":
+      "ma dwie treści odpowiedzi w tym samym języku",
     "proposed bodies made of spans that are each in the file but not as one piece, so they join text from more than one place: {N}. The score counts such a body as invented, and a reader should look at them":
       "proponowane treści złożone z fragmentów, z których każdy jest w pliku, ale nie w jednym kawałku, więc łączą tekst z różnych miejsc: {N}. Wynik liczy taką treść jako wymyśloną i należy się im przyjrzeć",
     "two category keys slug to one id; {KEY} was given {ID} so that {TAKEN} stays with the first":
@@ -2046,6 +2049,10 @@
     "this export could not be read: it has no {FIELD} where one is needed":
       "tego eksportu nie da się odczytać: brakuje w nim pola {FIELD} tam, gdzie jest potrzebne",
     "the CSV has no rows at all": "plik CSV nie ma żadnych wierszy",
+    /* Placeholder, the designer's to word: a quoted field still open at the end of a CSV, refused. */
+    "A quoted field opened on line {LINE} is not closed by the end of the file, so the rows after it would be read as part of it. Close the quote, then import again.":
+      "Cudzysłów otwarty w wierszu {LINE} nie zamyka się do końca pliku, więc wszystkie dalsze wiersze stałyby się częścią"
+      + " jednego pola. Po zamknięciu cudzysłowu w pliku można zaimportować go ponownie.",
     /* Placeholder, polish 04 item 7: the copywriter's to replace. */
     "No column holds text in the primary language, {CODE}. Choose the column that holds it, or give a column that language, in the table of headings":
       "Żadna kolumna nie zawiera tekstu w języku głównym ({CODE}). W tabeli nagłówków można"
@@ -2589,9 +2596,6 @@
       "arkusz zmienił się od czasu podglądu, więc nic z niego nie trafiło do szkicu; wybrany jeszcze raz pokaże, co zawiera teraz",
     "the file has changed since it was shown, so nothing from it has gone in; chosen again, it shows what it holds now":
       "plik zmienił się od czasu podglądu, więc nic z niego nie trafiło; wybrany jeszcze raz pokaże, co zawiera teraz",
-    /* Placeholder, a table read beside the imported file saved again after the cover: the copywriter's to replace. */
-    "{FILE}, beside the imported file, has changed since it was shown, so nothing has gone in; chosen again, the imported file shows what is there now":
-      "plik {FILE} obok importowanego pliku zmienił się od czasu podglądu, więc nic nie trafiło; importowany plik wybrany jeszcze raz pokaże, co jest w nich teraz",
     "the catalog has changed since the sheet was shown, so nothing from the sheet has gone into the draft; chosen again, the sheet is compared with the catalog as it is now":
       "katalog zmienił się od czasu podglądu arkusza, więc nic z arkusza nie trafiło do szkicu; arkusz wybrany jeszcze raz zostanie porównany z katalogiem w obecnej postaci",
     "Studio no longer remembers this change, so it cannot be undone":

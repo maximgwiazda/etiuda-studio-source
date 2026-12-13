@@ -125,10 +125,6 @@ function bagOnly(card, catalog, splitWords) {
   return { bag, only: bag.filter(w => !text.has(w)) };
 }
 
-/* THE TABLES READ BESIDE THE SHEET, by the names the readers below use; what a plan's fingerprint covers besides the sheet. */
-const CATEGORIES_TABLE = "categories.csv", INTENTS_TABLE = "intents.csv";
-const BESIDE_TABLES = [CATEGORIES_TABLE, INTENTS_TABLE];
-
 /** A sibling table of two columns, read where it is there and ignored where it is not. */
 function sibling(dir, name, keyCol, valCol) {
   const p = path.join(dir, name);
@@ -593,8 +589,8 @@ async function importCsv(opts) {
   if (!shelfCol) note("warning", noteOf("no column names a category, so every card lands on"
     + " one shelf"));
 
-  const catLabels = sibling(dir, CATEGORIES_TABLE, "key", "label");
-  const declaredClauses = sibling(dir, INTENTS_TABLE, "clause_" + primary, "clause_" + primary);
+  const catLabels = sibling(dir, "categories.csv", "key", "label");
+  const declaredClauses = sibling(dir, "intents.csv", "clause_" + primary, "clause_" + primary);
   /* THE OTHER LANGUAGES' LABELS AND CLAUSES, where the two tables carry them: a `label_<code>`
      column beside `label`, keyed by the category key, and a `clause_<code>` column beside the
      primary clause, keyed by it, for each language the file speaks besides the primary. That is
@@ -602,9 +598,9 @@ async function importCsv(opts) {
      and intents in both; a table without such a column gives nothing, as before. */
   const others = spoken.filter(code => code !== primary);
   const otherLabels = catLabels
-    ? others.map(code => [code, sibling(dir, CATEGORIES_TABLE, "key", "label_" + code)]) : [];
+    ? others.map(code => [code, sibling(dir, "categories.csv", "key", "label_" + code)]) : [];
   const otherClauses = declaredClauses
-    ? others.map(code => [code, sibling(dir, INTENTS_TABLE, "clause_" + primary, "clause_" + code)]) : [];
+    ? others.map(code => [code, sibling(dir, "intents.csv", "clause_" + primary, "clause_" + code)]) : [];
 
   const seenIds = new Map();
   /* The engine's own rule for a taken id, and the engine's own reason: handing the second
@@ -763,6 +759,7 @@ async function importCsv(opts) {
     ref: c.id, shelf: c.shelf,
     title: (c.title || {})[primary] || "", body: (c.body || {})[primary] || "",
   })), F.slug);
+  if (dups.skipped) note("warning", dups.skipped);
   dups.exact.forEach(d => note("error", d.on === "body"
     ? noteOf("card {TWIN} has the same text as {OF}, ignoring letter case, accents and punctuation. Both are "
       + "imported as separate cards. If they are one answer, they can be merged", { TWIN: d.twin, OF: d.of })
@@ -921,8 +918,9 @@ async function importCsv(opts) {
     pin: Engine.pin().commit,
   };
   /* `rowNumbers` are the sheet's own row numbers, `ownIds` the ids it wrote and `ownShelves` the category
-     keys it wrote (blank where it wrote none), one per card in the draft's order. */
-  return { catalog, report, stem, rowNumbers: t.rows.map(r => r.__row),
+     keys it wrote (blank where it wrote none), one per card in the draft's order; `twiceHeaded` the headings
+     more than one column carries, of which only the last column was read. */
+  return { catalog, report, stem, rowNumbers: t.rows.map(r => r.__row), twiceHeaded: t.duplicateHeaders.slice(),
            ownIds: t.rows.map(r => String(idCol ? (r[idCol] || "") : "").trim()),
            ownShelves: t.rows.map(r => String(shelfCol ? (r[shelfCol] || "") : "").trim()) };
 }
@@ -950,5 +948,5 @@ function writeImport(outDir, catalog, report, stem) {
 }
 
 export { importCsv, writeImport, NO_PRIMARY, REPORT_KIND, splitClauses, absentLanguages, awaitingOver, awaitingCards,
-         lintBlock, bagOnly, BESIDE_TABLES,
+         lintBlock, bagOnly,
          SCHEMA };
