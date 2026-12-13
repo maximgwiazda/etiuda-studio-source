@@ -139,6 +139,13 @@ contextBridge.exposeInMainWorld("STUDIO", {
   /* The computers this account is signed in on (Account's Signed in on), and another one signed out after a fresh sign-in. */
   licenceKeys: () => ipcRenderer.invoke("studio:licence-keys"),
   licenceKeyEnd: (key) => ipcRenderer.invoke("studio:licence-key-end", key),
+  /* Board 1017: a lead named by address or from the licence's people, a naming withdrawn, a candidate confirmed. */
+  licenceNameAddress: (address) => ipcRenderer.invoke("studio:licence-name-address", address),
+  licenceNamePerson: (person) => ipcRenderer.invoke("studio:licence-name-person", person),
+  licenceNamingWithdraw: (naming) => ipcRenderer.invoke("studio:licence-naming-withdraw", naming),
+  licenceConfirm: (naming, person) => ipcRenderer.invoke("studio:licence-candidate-confirm", naming, person),
+  /* The named person's own Accept of a naming (board 1011). */
+  licenceAccept: () => ipcRenderer.invoke("studio:licence-accept"),
   licenceTeam: () => ipcRenderer.invoke("studio:licence-team"),
   licenceSwitch: (on) => ipcRenderer.invoke("studio:licence-switch", on),
   /* The lead's list of people who signed in, on a team's screen, each by pseudonym, and one admitted from the list (board 980, 1017). */

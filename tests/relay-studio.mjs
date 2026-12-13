@@ -2820,7 +2820,7 @@ const a4Code = (word) => Array.from(crypto.createHash("sha256").update("code\n" 
    lab's relay trusts (its roots) and Studio trusts here by STUDIO_VENDOR_KEY, as a development tree does. */
 function a4Cert(world, deskPub, word, ref) {
   const now = world.R.clock.now, issued = now - 3600000;
-  const c = { kind: "etiuda-seat-certificate", format: 1, licence: ref || A4_REF, desk: deskPub, person: a4Person(word), code: a4Code(word), issued,
+  const c = { kind: "etiuda-seat-certificate", format: 1, licence: ref || A4_REF, desk: deskPub, person: a4Person(word), mark: sha(Buffer.from("mark\n" + word)), issued,
     until: issued + 20 * 24 * 3600000, via: grantKit.delegationFor(now, { fields: { may: ["licence"] } }) };
   c.sig = { alg: "Ed25519", keyId: grantKit.DELEGATE.id, value: "" };
   c.sig.value = crypto.sign(null, world.core.certBytes(c), grantKit.DELEGATE.privateKey).toString("hex");

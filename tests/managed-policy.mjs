@@ -669,7 +669,7 @@ const PLANTS = [
   /* Re-anchored for the account's picture, the same fault: old, ', "signinAccess"]' to "]", signinAccess the list's last; new, signinName and
      signinPerson after it, so the anchor names them. Re-anchored again for the paid end, the same fault: signinEnded now stands last, so the
      anchor names it too (was: ', "signinAccess", "signinName", "signinPerson"]', which no longer matched, the plant reading "anchor"). */
-  ["main", "ma-signout", ', "signinAccess", "signinName", "signinPerson", "signinEnded", "signinLeft"]', ', "signinName", "signinPerson", "signinEnded", "signinLeft"]', async (t) => all(await shellHolds(t))],
+  ["main", "ma-signout", ', "signinAccess", "signinName", "signinPerson", "signinEnded"]', ', "signinName", "signinPerson", "signinEnded"]', async (t) => all(await shellHolds(t))],
   /* the page */
   ["app", "mp-page-owner", " && !managedOn()", "", async (t) => all(await pageHolds(t))],
   /* the door's Use another account, held back on a managed computer that is not shared */

@@ -148,11 +148,12 @@ const DELEGATION = delegationBy(ROOTK), STRANGER = delegationBy(OTHER_ROOT);
 const REF = "5a".repeat(16), OTHER_REF = "6b".repeat(16);
 const personOf = (word) => crypto.createHash("sha256").update("pseudonym\n" + word).digest("hex");
 const codeOf = (word) => Array.from(crypto.createHash("sha256").update("code\n" + word).digest(), (b) => "0123456789ABCDEFGHJKMNPQRSTVWXYZ"[b & 31]).slice(0, 16).join("");
+const markOf = (word) => crypto.createHash("sha256").update("mark\n" + word).digest("hex");
 /** A seat certificate as the licence service makes one (service/licence/core.mjs certificateFor), signed over the bytes the
  *  interface states (signedBytes, below; ds2c and ds2h hold requests.mjs seatCertBytes to them) by `o.signer` (the delegated service key) with `o.via` (the delegation). */
 function certFor(deskKey, o) {
   const issued = o.issued !== undefined ? o.issued : NOW - 60000;
-  const cert = { kind: "etiuda-seat-certificate", format: 1, licence: o.licence || REF, desk: deskKey, person: personOf(o.person), code: codeOf(o.person),
+  const cert = { kind: "etiuda-seat-certificate", format: 1, licence: o.licence || REF, desk: deskKey, person: personOf(o.person), mark: markOf(o.person),
     issued, until: o.until !== undefined ? o.until : issued + 30 * DAY, via: o.via || DELEGATION, sig: { alg: "Ed25519", keyId: SERVICE_ID } };
   if (o.deskOnly !== undefined) cert.deskOnly = o.deskOnly;
   if (o.member !== undefined) cert.member = o.member;
@@ -166,10 +167,10 @@ function certFor(deskKey, o) {
    line in name order. */
 const canonOf = (v) => (v === null || typeof v !== "object" ? JSON.stringify(v) : Array.isArray(v) ? "[" + v.map(canonOf).join(",") + "]"
   : "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canonOf(v[k])).join(",") + "}");
-const KNOWN_FIELDS = ["kind", "format", "licence", "desk", "person", "code", "issued", "until", "via", "sig", "pooled", "deskOnly", "member", "lead"];
+const KNOWN_FIELDS = ["kind", "format", "licence", "desk", "person", "mark", "issued", "until", "via", "sig", "pooled", "deskOnly", "member", "lead"];
 function signedBytes(c) {
   const more = Object.keys(c).filter((k) => !KNOWN_FIELDS.includes(k)).sort();
-  return Buffer.from(["etiuda-seat-certificate", c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig.keyId]
+  return Buffer.from(["etiuda-seat-certificate", c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig.keyId]
     .concat(c.pooled === true ? ["pooled"] : [], c.deskOnly === true ? ["desk-only"] : [], c.member === true ? ["member"] : [], c.lead === true ? ["lead"] : [])
     .concat(more.map((k) => k + "=" + canonOf(c[k]))).join("\n"), "utf8");
 }
@@ -370,8 +371,9 @@ async function main() {
   await leg("ds2h the shared vectors: each certificate's text is seatCertBytes and certBytes alike, today's forms as they always were, one past the size none, and checkSeat and checkOwnSeat give the file's verdicts", async () => {
     const V = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "seat-cert-vectors.json"), "utf8"));
     const id = Engine.deskRules().branchIdOf(V.desk);
-    /* The line form before further fields, restated from the interface: what every certificate of today's forms is signed over. */
-    const before = (c) => ["etiuda-seat-certificate", c.format, c.licence, c.desk, c.person, c.code, c.issued, c.until, c.sig.keyId]
+    /* The line form before further fields, restated from the interface: what every certificate of today's forms is signed over, the
+       person's mark in the fifth line. */
+    const before = (c) => ["etiuda-seat-certificate", c.format, c.licence, c.desk, c.person, c.mark, c.issued, c.until, c.sig.keyId]
       .concat(c.pooled === true ? ["pooled"] : [], c.deskOnly === true ? ["desk-only"] : [], c.member === true ? ["member"] : [], c.lead === true ? ["lead"] : []).join("\n");
     const o = { desk: id, deskKey: V.desk, ref: V.licence, now: V.now, trustedKey: V.root };
     const said = (r) => (r.ok ? "ok" : r.why);

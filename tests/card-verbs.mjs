@@ -92,7 +92,7 @@ async function main(argv) {
   card(d5, E).next = [{ to: C }, { to: D }];
   delete d5.hash; d5.hash = F.contentHash(d5);
   fs.writeFileSync(file(), JSON.stringify(d5, null, 1) + "\n");
-  await S.retireCard(dir, D); await S.restoreCard(dir, D);
+  await S.saveFacts(dir, draftNow().facts || "");
   const others = (d, ...ids) => JSON.stringify(d.cards.filter(c => !ids.includes(c.id)));
 
   const base = bytes();
