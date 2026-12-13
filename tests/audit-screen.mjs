@@ -255,7 +255,7 @@ async function main(argv) {
     + " by " + JSON.stringify(flat(dec[3])) + " at " + JSON.stringify(flat(dec[4]))
     + ", so 2a is a leg on the word rather than on the table having a third column");
   const tiles = (shown.tiles || []).map(t => flat(t[0]) + " " + flat(t[1]) + " " + flat(t[2]));
-  check(tiles.length === 5 && tiles[0] === "cards 10 Cards in this revision"
+  check(tiles.length === 5 && tiles[0] === "cards 10 Replies in this revision"
         && tiles[1] === "accepted 1 Accepted from a proposal"
         && tiles[2] === "written 1 Written here by the owner"
         && tiles[3] === "unchanged 8 Unchanged since an earlier revision"

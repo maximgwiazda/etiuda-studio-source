@@ -166,7 +166,7 @@ if (want("wlf5")) {
   const frames = new Set();
   files.forEach((rel) => framesIn(read(rel)).forEach((f) => frames.add(f)));
   const bare = Array.from(frames).filter((f) => !declared.has(f));
-  const named = ["this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and cards lacking {LANG}: {N} of {TOTAL}. A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every card. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.",
+  const named = ["this draft is waiting for its {LANG} text: the catalog declares {LANGS}, and replies lacking {LANG}: {N} of {TOTAL}. A language beyond the first is optional, so the import stands as it is and the gap is shown here once rather than on every reply. It publishes as it stands, and what is still missing is counted on the publish cover and in the release notes.",
     "the column override names a column the file does not have: \"{H}\""];
   const seen = named.filter((f) => frames.has(f));
   check(bare.length === 0 && seen.length === named.length,

@@ -4,19 +4,19 @@
  *
  * Studio's card, intent and category editors are windows in the desk's own stack, more capable than the table's fields, and nothing
  * in an editor assumes a catalog has two languages. This leg holds the two bodies as markup and
- * acts; they stand in the editors' host (tests/editor-host.mjs holds the host), which New intent, New category and a row's pencil
+ * acts; they stand in the editors' host (tests/editor-host.mjs holds the host), which New scenario, New category and a row's pencil
  * open. The page runs on tests/page-stand-in.mjs with its bridge answered by the real module, so what the window sends is
  * written to a real draft and read back from the file. Fields are typed through the page's own `input` listener.
  *
  *   twb1   winLangTabs: no strip at one language, one tab per language from two, and never a Both (a Both asked for opens the first)
  *          (was: a tab each and Both at two, a tab each and no Both from three)
- *   twb2   the desk's examples under the fields are the pinned editor's own, word for word
- *   twb3   the intent body at ONE language: no strip, no Both, Name, Clause and Comment action with the desk's examples
+ *   twb2   the examples under a scenario's two forms and its comment action are the pinned editor's own
+ *   twb3   the intent body at ONE language: no strip, no Both, Nominative, Instrumental and Comment action with their examples
  *   twb4   at TWO: English and Polski and no Both; the other language's pane hidden, no pane captioned, a Both asked for opens the first,
  *          the Polish case hint shown; Both, its side-by-side panes and its captions are gone from the page and the words
  *          (was: English, Polski and Both; Both laid the two side by side, each captioned)
  *   twb5   at THREE: a tab each and no Both, the third language with no example, and the toolbar's All opens the first
- *   twb6   an intent's window holds what the file holds, and "Cards that answer it" lists them with Jump and their category's dot (the fold
+ *   twb6   an intent's window holds what the file holds, and "Replies linked to it" lists them with Jump and their category's dot (the fold
  *          was headed "Answered by" until the copywriter's words)
  *   twb7   the category body at one, two and three languages: a name each (the others' example the primary), the icon grid and the
  *          colour swatches as the engine offers them, the pill wearing the look, and the supporting tick; no Both at any count
@@ -26,15 +26,18 @@
  *   twb9   a category's icon, colour and mark are written by the window and Automatic and the second press clear them
  *   twb10  NEW is staged: typed and picked, the draft's file is byte for byte what it was until Create, and a tab keeps the window
  *   twb11  Create makes the intent and the category in one go, and the file is byte for byte the one a second implementation writes
- *   twb12  a refused Create keeps everything typed, says why in the window, and leaves the file as it was
+ *   twb12  a refused Create keeps everything typed, says why in the window, and leaves the file as it was; either form alone makes a
+ *          scenario, and neither is refused
  *   twb13  Delete refuses where cards use the tag, listing them with Jump and leaving the file, and deletes where none does
  *   twb14  Done sends what is typed and ends the window; Cancel ends a new one with nothing written
  *   twb15  the foot says Saving while its own save waits, Saved to the draft when none does, and Not saved yet; Studio tries again while
  *          the disk's refusal of it waits for a retry; another save moves nothing (was: read from the page's global saving and disk
  *          flags, set by hand)
- *   twb16  the window New intent and New category open stands in the editors' host, not the cover; the old one-field cover is gone,
+ *   twb16  the window New scenario and New category open stands in the editors' host, not the cover; the old one-field cover is gone,
  *          and its X leaves nothing staged in the host
- *   twb29  the comment action shows where a card uses {ACTION} or {TOPIC}, where the intent holds one, and in a catalog with no card; and stays once shown
+ *   twb29  the comment action shows where a card uses {ACTION} or {SCENARIO_NOMINATIVE}, where the intent holds one, and in a catalog with no card; and stays once shown
+ *   twb30  a scenario pane with one form filled says what stands in for the other, and the note follows the typing in place
+ *   twb31  a saved scenario emptied to one form is saved with it, nothing refused, and its pane says what stands in
  *   twb17  every leg ran
  *   twb26  a refusal names the primary language in the interface's language (the tabs keep their own words), never by its code
  *
@@ -65,7 +68,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "tag-window");
-const EXPECTED = 41 + 4 + 3 + 2 + 1 + 1 + 1 + 3 + 3 + 5 + 4 + 1 + 1 + 2 + 5 + 3 + 3 + 2 + 3;
+const EXPECTED = 41 + 4 + 3 + 2 + 1 + 1 + 1 + 3 + 3 + 5 + 4 + 1 + 1 + 2 + 5 + 3 + 3 + 2 + 3 + 1 + 2;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -139,7 +142,7 @@ async function main(argv) {
     w.r1 = (await S.addTag(dir, "request", names("changing your berth", "zmianą miejsca", "changin"))).tag.id;
     w.r2 = (await S.addTag(dir, "request", names("asking about the tide", "pytaniem o pływ", "askin"))).tag.id;
     w.r3 = (await S.addTag(dir, "request", names("asking about fuel", "pytaniem o paliwo", "fuelin"))).tag.id;
-    /* mode "plain": cards that use neither {ACTION} nor {TOPIC}; "none": no card at all; else one card writes {ACTION}, so a comment is possible. */
+    /* mode "plain": cards that use neither {ACTION} nor {SCENARIO_NOMINATIVE}; "none": no card at all; else one card writes {ACTION}, so a comment is possible. */
     if (mode !== "none") {
       w.ca = (await S.addCard(dir, w.shelf, "Berths", "Berths are given at the quay.")).card.id;
       w.cb = (await S.addCard(dir, w.other, "Berth fees", mode === "plain" ? "Berth fees are on the board." : "Berth fees are on the board. Noted: {ACTION}")).card.id;
@@ -184,18 +187,18 @@ async function main(argv) {
   const pinnedHint = hintSrc ? new Function("return " + hintSrc[1])() : null;
   const mine = P2.TAG_HINT;
   check(!!pinnedHint && J(mine.text) === J(pinnedHint.clause) && J(mine.topic) === J(pinnedHint.topic) && J(mine.action) === J(pinnedHint.cmt),
-    "twb2 the examples under the fields are the pinned editor's IE_HINT word for word, the case named in the Polish clause: "
+    "twb2 the examples under the fields are the pinned editor's IE_HINT word for word: "
     + J(pinnedHint) + " against " + J(mine));
 
   /* ---- twb3: one language ---------------------------------------------------------------------- */
   const w1 = await world(1, "One language");
   const p1 = w1.win(w1.r2);
   const f1 = fieldsOf(p1.body, "en");
-  check(p1.title === "Edit intent" && p1.tabs === "" && J(panesOf(p1.body)) === J(["en+"]) && !/Both/.test(p1.tabs + p1.body)
-        && J(labelsOf(p1.body)) === J(["topic=Name", "text=Clause", "action=Comment action"])
-        && f1.text[0] === "asking about the tide" && f1.topic[1] === "e.g. flight change" && f1.text[1] === "e.g. changing your flight" && f1.action[1] === "e.g. flight changed"
+  check(p1.title === "Edit scenario" && p1.tabs === "" && J(panesOf(p1.body)) === J(["en+"]) && !/Both/.test(p1.tabs + p1.body)
+        && J(labelsOf(p1.body)) === J(["topic=Nominative", "text=Instrumental", "action=Comment action"])
+        && f1.text[0] === "asking about the tide" && f1.topic[1] === "e.g. seat booking" && f1.text[1] === "e.g. (help with) booking a seat" && f1.action[1] === "e.g. flight changed"
         && !/tw-cap/.test(p1.body),
-    "twb3 an intent window at one language has no strip and no Both, one pane with Name, Clause and Comment action and the desk's examples: "
+    "twb3 an intent window at one language has no strip and no Both, one pane with Nominative, Instrumental and Comment action and the examples: "
     + J([p1.title, p1.tabs, panesOf(p1.body), labelsOf(p1.body), f1]));
 
   /* ---- twb4: two languages ---------------------------------------------------------------------- */
@@ -212,7 +215,7 @@ async function main(argv) {
         && J(tabsOf(p2both.tabs)) === J(["en:English*", "pl:Polski"]) && J(panesOf(p2both.body)) === J(["en+", "pl-"])
         && ![p2, p2pl, p2both].some((p) => /Both|tw-panes both|tw-cap/.test(p.tabs + p.body))
         && !/\.tw-panes\.both|\.tw-cap\b/.test(pageCss) && !/^\s*"Both":/m.test(words) && !/T\("Both"\)/.test(appSrc)
-        && f2pl.text[0] === "pytaniem o pływ" && f2pl.topic[1] === "np. zmiana lotu (mianownik)" && f2pl.text[1] === "np. zmianą lotu (narzędnik po z/ze)",
+        && f2pl.text[0] === "pytaniem o pływ" && f2pl.topic[1] === "np. rezerwacja miejsca" && f2pl.text[1] === "np. (pomoc z) rezerwacją miejsca",
     "twb4 at two languages the strip is English and Polski and no Both, one pane at a time and none captioned, a Both asked for opens the"
     + " first, the Polish case hints shown, and Both, its side-by-side panes, its captions and its words are gone from the page: "
     + J([tabsOf(p2.tabs), panesOf(p2.body), panesOf(p2pl.body), panesOf(p2both.body), f2pl]));
@@ -243,16 +246,16 @@ async function main(argv) {
   const dotHue = (id) => String(w2.P.S.open.looks[w2.P.S.open.draft.cards.find((c) => c.id === id).shelf].hue);
   check(p6.name === "Berth change" && fe.topic[0] === "Berth change" && fe.text[0] === "changing your berth" && fe.action[0] === ""
         && fp.action[0] === "zmieniono miejsce" && fp.topic[0] === "" && fp.text[0] === "zmianą miejsca"
-        && /<span class="tw-fold-n">2[\s\u00a0]cards<\/span>/.test(p6.body) && /<span class="tw-chev" aria-hidden="true"><\/span>Cards that answer it<\/button>/.test(p6.body)
+        && /<span class="tw-fold-n">2[\s\u00a0]replies<\/span>/.test(p6.body) && /<span class="tw-chev" aria-hidden="true"><\/span>Replies linked to it<\/button>/.test(p6.body)
         && J(chips.map((c) => c[0])) === J([w2.ca, w2.cb]) && J(chips.map((c) => c[2])) === J(["Berths", "Berth fees"])
         && chips.every((c) => c[1] === dotHue(c[0])),
-    "twb6 an intent's window shows its Name, Clause and Comment action as the file holds them, and Cards that answer it counts its 2 cards and lists them as"
+    "twb6 an intent's window shows its Name, Clause and Comment action as the file holds them, and Replies linked to it counts its 2 cards and lists them as"
     + " chips with their category's dot, each a Jump: " + J([p6.name, fe, fp, chips]));
   w2.P.S.tagWin.fold = false;
   const shut = w2.P.tagWinParts().body;
   const none = (w2.win(w2.r3), w2.P.tagWinParts().body);
-  check(!/class="tw-chip"/.test(shut) && !/class="tw-chips"/.test(shut) && /aria-expanded="false"/.test(shut) && /<span class="tw-fold-n">2[\s\u00a0]cards<\/span>/.test(shut)
-        && /<span class="tw-fold-n">0[\s\u00a0]cards<\/span>/.test(none) && !/class="tw-chip"/.test(none),
+  check(!/class="tw-chip"/.test(shut) && !/class="tw-chips"/.test(shut) && /aria-expanded="false"/.test(shut) && /<span class="tw-fold-n">2[\s\u00a0]replies<\/span>/.test(shut)
+        && /<span class="tw-fold-n">0[\s\u00a0]replies<\/span>/.test(none) && !/class="tw-chip"/.test(none),
     "twb6b a shut fold lists nothing but still counts, and an intent no card answers says 0 cards");
 
   /* ---- twb29: the comment action shows only where it can be used (the desk's rule, editors.js) ------------------------------ */
@@ -262,7 +265,7 @@ async function main(argv) {
   const cmNone = cmZ.win(cmZ.r2);
   const cmHas = (html) => /data-tw="action"/.test(html);
   check(!cmHas(cmPp.body) && !/Comment action/.test(cmPp.body) && !cmHas(cmNew.body) && cmHas(cmNone.body) && cmHas(p6.body) && cmHas(w2.win(w2.r2).body),
-    "twb29a no card in the catalog uses {ACTION} or {TOPIC}: an intent's window, edit and new, has no Comment action; a catalog with no card offers it, and so does one card using the token: "
+    "twb29a no card in the catalog uses {ACTION} or {SCENARIO_NOMINATIVE}: an intent's window, edit and new, has no Comment action; a catalog with no card offers it, and so does one card using the token: "
     + J([cmHas(cmPp.body), cmHas(cmNew.body), cmHas(cmNone.body), cmHas(p6.body)]));
   await S.saveTag(cmP.dir, cmP.r2, { action: { pl: "zmieniono pływ" } });
   await cmP.open();
@@ -367,7 +370,7 @@ async function main(argv) {
   const wn = await world(2, "Staged");
   const beforeNew = wn.bytes();
   const calls0 = calls.length;
-  await wn.press("tag-new");                               /* the Intents section's New intent */
+  await wn.press("tag-new");                               /* the Intents section's New scenario */
   /* MOVED (board 1018, G). Was: the window stood in the cover, read from #dlg, S.cover "tag", and the tab kept it as the cover
      (coverKept().win). Now it stands in the editors' host: read from #edw-intent, no cover, and the tab keeps it with the editors
      (placeOf().eds.win). */
@@ -380,11 +383,11 @@ async function main(argv) {
   const kept = wn.h.node("#edw-intent").innerHTML;
   const keptByTab = (wn.P.__get("placeOf")() || {}).eds;
   check(wn.P.S.cover === null && wn.P.S.tagWin && wn.P.S.tagWin.id === null && wn.P.S.tagWin.kind === "request"
-        && />Create<\/button>/.test(cover) && />Cancel<\/button>/.test(cover) && !/id="newTag"/.test(cover) && />New intent<\/h2>/.test(cover)
+        && />Create<\/button>/.test(cover) && />Cancel<\/button>/.test(cover) && !/id="newTag"/.test(cover) && />New scenario<\/h2>/.test(cover)
         && Buffer.compare(beforeNew, wn.bytes()) === 0 && calls.length === calls0
         && J(wn.P.S.tagWin.staged.text) === J({ en: "stopping for fuel", pl: "postojem na paliwo" }) && J(wn.P.S.tagWin.staged.topic) === J({ en: "Fuel stop" })
         && J(panesOf(kept)) === J(["en-", "pl+"]) && fieldsOf(kept, "en").topic[0] === "Fuel stop" && keptByTab && keptByTab.win.intent === wn.P.S.tagWin,
-    "twb10a New intent opens the window's new mode in the editors' host, what is typed is staged and no verb is called, the draft's file is byte for byte as it"
+    "twb10a New scenario opens the window's new mode in the editors' host, what is typed is staged and no verb is called, the draft's file is byte for byte as it"
     + " was, a tab change keeps every field, and the tab keeps the window: " + J([wn.P.S.cover, wn.P.S.tagWin && wn.P.S.tagWin.staged, panesOf(kept)]));
   /* the same for a category, with its look picked; MOVED (board 1018, G): the intent window stays open beside it, where the cover
      was closed by hand before (S.tagWin and S.cover set to null), and the category is read from #edw-category, not #dlg */
@@ -455,14 +458,23 @@ async function main(argv) {
         && wr.P.S.tagWin.staged.topic.en === "Dock rates" && wr.P.S.tagWin.staged.text.en === "?" && fieldsOf(refusedHtml, "en").text[0] === "?" && fieldsOf(refusedHtml, "en").topic[0] === "Dock rates",
     "twb12a a name the format refuses is said in the window, every field still holds what was typed, the window stays and the file is untouched: " + J(said));
   wr.type(null, "#tw-text-en", "en", "text", "");
+  calls.length = 0;
+  await wr.press("tw-create");
+  /* Was: a Nominative with no Instrumental refused and kept. Either form is a scenario now, as the pinned reader takes it. */
+  const made12 = readJson(wr.file).tags.find((t) => t.kind === "request" && t.topic && t.topic.en === "Dock rates");
+  check(!!made12 && !made12.clause && wr.P.S.tagWin === null && calls.length >= 1 && calls[0][0] === "addTag" && J(calls[0][3]) === J({ en: "Dock rates" }),
+    "twb12b a Nominative with no Instrumental in the primary language makes the scenario with that one form, and the window is done: "
+    + J({ made12, calls: calls.map((c) => c[0]) }));
+  const bytesR2 = wr.bytes();
+  await wr.press("tag-new");
+  wr.type(null, "#tw-text-pl", "pl", "text", "stawkami w doku");
   await wr.press("tw-create");
   /* MOVED (the field hints): the refusal for an empty required field is the bubble under it, in place of the grey line above the foot, its
      first letter capital. */
   const said2 = unesc((/<div class="bub mg-bub"[^>]*><span class="bub-tip"><\/span><p>([^<]*)<\/p>/.exec(wr.h.node("#edw-intent").innerHTML) || [])[1] || "");
-  /* MOVED (the copywriter's words): was any sentence other than twb12a's; now the module's own, which names the Clause, the
-     field a Name alone does not fill. MOVED (the language named): was "in en", the code; now the word the tab shows. */
-  check(said2 === "An intent needs a clause in English, the catalog's primary language" && said2 !== said && Buffer.compare(bytesR, wr.bytes()) === 0 && wr.P.S.tagWin && wr.P.S.tagWin.staged.topic.en === "Dock rates",
-    "twb12b a Name with no Clause in the primary language is refused in the module's sentence, which asks for a clause, and kept: " + J(said2));
+  /* MOVED (the language named): was "in en", the code; now the word the tab shows. */
+  check(said2 === "A scenario needs its nominative or its instrumental in English, the catalog's primary language" && said2 !== said && Buffer.compare(bytesR2, wr.bytes()) === 0 && wr.P.S.tagWin && wr.P.S.tagWin.staged.text.pl === "stawkami w doku",
+    "twb12c neither form in the primary language, whatever the other language holds, is refused in the module's sentence and kept: " + J(said2));
 
   /* ---- twb13: Delete refuses where cards use the tag ------------------------------------------------- */
   const wd = await world(2, "Deleting");
@@ -473,14 +485,14 @@ async function main(argv) {
   const jumps = Array.from(useHtml.matchAll(/<button class="btn sm" data-act="jump" data-id="([^"]+)">Jump to it<\/button>/g), (m) => m[1]);
   const titles = Array.from(useHtml.matchAll(/<td class="t-title">([^<]*)<\/td>/g), (m) => m[1]);
   const sentence = unesc((/<div class="dashed" data-err>([^<]*)<\/div>/.exec(useHtml) || [])[1] || "");
-  check(Buffer.compare(bytesD, wd.bytes()) === 0 && J(jumps) === J([wd.ca, wd.cb]) && J(titles) === J(["Berths", "Berth fees"]) && /changing your berth is on[\s\u00a0]2[\s\u00a0]cards\./.test(sentence)
+  check(Buffer.compare(bytesD, wd.bytes()) === 0 && J(jumps) === J([wd.ca, wd.cb]) && J(titles) === J(["Berths", "Berth fees"]) && /changing your berth is on[\s\u00a0]2[\s\u00a0]replies\./.test(sentence)
         && wd.P.S.tagWin && wd.P.S.tagWin.id === wd.r1,
     "twb13a an intent two cards point at is not deleted, the file is byte for byte as it was, and the window names the two cards each with Jump, under the module's sentence: "
     + J([sentence, jumps, titles]));
   wd.win(wd.shelf);
   await wd.press("tw-del");
   const catUse = wd.P.tagWinParts().body;
-  check(Buffer.compare(bytesD, wd.bytes()) === 0 && /Move or delete cards in this category first/.test(unesc((/<div class="dashed" data-err>([^<]*)<\/div>/.exec(catUse) || [])[1] || ""))
+  check(Buffer.compare(bytesD, wd.bytes()) === 0 && /Move or delete replies in this category first/.test(unesc((/<div class="dashed" data-err>([^<]*)<\/div>/.exec(catUse) || [])[1] || ""))
         && (catUse.slice(catUse.indexOf('<div class="dashed" data-err>')).match(/data-act="jump"/g) || []).length === 1,
     "twb13b a category with a card in it is refused the same way, in the engine's own sentence, with the card and its Jump in the refusal's list"
     + " (the fold of its cards is beside it, and has its own)");
@@ -541,10 +553,10 @@ async function main(argv) {
   const covered = wc.h.node("#edw-intent").innerHTML, coverUp = wc.P.S.cover, dlgNow = wc.h.node("#dlg").innerHTML;
   await wc.press("ed-x", { "data-k": "intent" });
   const left = wc.P.__get("edsHere")();
-  check(wc.P.S.tagWin === null && wc.P.S.cover === null && coverUp === null && dlgNow === dlgWas && />New intent<\/h2>/.test(covered)
+  check(wc.P.S.tagWin === null && wc.P.S.cover === null && coverUp === null && dlgNow === dlgWas && />New scenario<\/h2>/.test(covered)
         && !/id="newTag"|do-tag-new/.test(covered) && !!left && left.st.wins.length === 0 && !left.win.intent
         && !uiCode(ROOT).includes('"do-tag-new"'),
-    "twb16 New intent opens its window in the editors' host and no cover, the one-field cover and its act are gone, and the X leaves"
+    "twb16 New scenario opens its window in the editors' host and no cover, the one-field cover and its act are gone, and the X leaves"
     + " nothing staged in the host");
 
   /* ---- twb18: the required field, taken to ------------------------------------------------------------------------------- */
@@ -560,7 +572,7 @@ async function main(argv) {
   const html18 = wq.h.node("#edw-intent").innerHTML, marked18 = html18.match(/aria-invalid="true"/g) || [];
   check(lang18a === "pl" && wq.P.S.tagWin.lang === "en" && J(tabsOf(html18)) === J(["en:English*", "pl:Polski"])
         && /<input class="field" id="tw-text-en" data-tw="text" data-l="en"[^>]*aria-invalid="true"/.test(html18) && marked18.length === 1
-        && /^An intent needs a clause/.test(wq.P.__get("tagWinSaid")(wq.P.S.tagWin)) && !wq.P.S.err && sha(wq.bytes()) === was18 && asked18.length === 1,
+        && /^A scenario needs its nominative or its instrumental/.test(wq.P.__get("tagWinSaid")(wq.P.S.tagWin)) && !wq.P.S.err && sha(wq.bytes()) === was18 && asked18.length === 1,
     "twb18a Create with the primary clause empty and the other language's typed opens the primary tab, marks that field and no other, holds"
     + " the caret there, and leaves the file as it was: " + J({ from: lang18a, now: wq.P.S.tagWin.lang, marked: marked18.length, focus: asked18 }));
   wq.type(null, "#tw-text-en", "en", "text", "changing your route");
@@ -575,7 +587,7 @@ async function main(argv) {
   await wrq.press("tw-done");
   const html18c = wrq.h.node("#edw-intent").innerHTML;
   check(!!wrq.P.S.tagWin && wrq.P.S.tagWin.lang === "en" && /<input class="field" id="tw-text-en" data-tw="text" data-l="en"[^>]*aria-invalid="true"/.test(html18c)
-        && /^An intent needs a clause/.test(wrq.P.__get("tagWinSaid")(wrq.P.S.tagWin)) && !wrq.P.S.err && sha(wrq.bytes()) === was18c,
+        && /^A scenario needs its nominative or its instrumental/.test(wrq.P.__get("tagWinSaid")(wrq.P.S.tagWin)) && !wrq.P.S.err && sha(wrq.bytes()) === was18c,
     "twb18c Done on a saved intent whose primary clause was emptied keeps the window, marks the field and says the shell's sentence, the file unchanged: "
     + J({ win: !!wrq.P.S.tagWin, lang: wrq.P.S.tagWin && wrq.P.S.tagWin.lang, marked: /aria-invalid="true"/.test(html18c), said: wrq.P.__get("tagWinSaid")(wrq.P.S.tagWin), same: sha(wrq.bytes()) === was18c }));
   const wkq = await world(2, "Required shelf");
@@ -591,8 +603,8 @@ async function main(argv) {
   const delOf = (id) => { const f = wy.win(id).foot; const m = /<button class="btn" data-act="tw-del"([^>]*)>/.exec(f); return m ? m[1] : null; };
   const attrOf = (a, n) => unesc((new RegExp(" " + n + '="([^"]*)"').exec(a || "") || [])[1] || "");
   const onShelf = delOf(wy.shelf), onIntent = delOf(wy.r1), onEmpty = delOf(wy.empty), onFree = delOf(wy.r3);
-  check(/ disabled aria-disabled="true"/.test(onShelf) && /^Moorings is on[\s\u00a0]1[\s\u00a0]card\. Move or delete cards in this category first\.$/.test(attrOf(onShelf, "title"))
-        && /^changing your berth is on[\s\u00a0]2[\s\u00a0]cards\. Take it off them first\.$/.test(attrOf(onIntent, "title")) && / disabled/.test(onIntent)
+  check(/ disabled aria-disabled="true"/.test(onShelf) && /^Moorings is on[\s\u00a0]1[\s\u00a0]reply\. Move or delete replies in this category first\.$/.test(attrOf(onShelf, "title"))
+        && /^changing your berth is on[\s\u00a0]2[\s\u00a0]replies\. Take it off them first\.$/.test(attrOf(onIntent, "title")) && / disabled/.test(onIntent)
         && wy.win(wy.shelf).foot.indexOf('<span title="Moorings is on') >= 0,
     "twb19a a category with a card in it, and an intent on cards, show Delete off with the shell's own sentence for it on the button and the span"
     + " around it: " + J([onShelf, onIntent]));
@@ -605,8 +617,8 @@ async function main(argv) {
   const shelfHtml = foldOf(wsf.shelf, true), emptyHtml = foldOf(wsf.empty, true), shutHtml = foldOf(wsf.shelf, false);
   const headOf = (h) => (/<button type="button" class="tw-fold-h"[^>]*><span class="tw-chev"[^>]*><\/span>([^<]*)<\/button><span class="tw-fold-n">([^<]*)<\/span>/.exec(h) || []).slice(1, 3).map(unesc);
   const chipsOf = (h) => Array.from(h.matchAll(/<button type="button" class="tw-chip" data-act="jump" data-id="([^"]+)">([^<]*)<\/button>/g), (m) => m[1] + ":" + m[2]);
-  check(J(headOf(shelfHtml).map((x) => x.replace(/[\s\u00a0]+/g, " "))) === J(["Cards in this category", "1 card"]) && J(chipsOf(shelfHtml)) === J([wsf.ca + ":Berths"])
-        && J(headOf(emptyHtml).map((x) => x.replace(/[\s\u00a0]+/g, " "))) === J(["Cards in this category", "0 cards"]) && chipsOf(emptyHtml).length === 0
+  check(J(headOf(shelfHtml).map((x) => x.replace(/[\s\u00a0]+/g, " "))) === J(["Replies in this category", "1 reply"]) && J(chipsOf(shelfHtml)) === J([wsf.ca + ":Berths"])
+        && J(headOf(emptyHtml).map((x) => x.replace(/[\s\u00a0]+/g, " "))) === J(["Replies in this category", "0 replies"]) && chipsOf(emptyHtml).length === 0
         && J(chipsOf(shutHtml)) === J([]) && /aria-expanded="false"/.test(shutHtml) && !/tw-fold/.test((() => { wsf.P.S.tagWin = wsf.P.tagWinNew("shelf"); return wsf.P.tagWinParts().body; })()),
     "twb20 a saved category's window folds the cards on its shelf as an intent's folds the cards that answer it: the head and its count, a Jump chip"
     + " each by the card's title, none while shut, and a new category has no fold: " + J([headOf(shelfHtml), chipsOf(shelfHtml), headOf(emptyHtml)]));
@@ -668,7 +680,7 @@ async function main(argv) {
   /* MOVED (the language named): twb24a read "in en", the code; it reads the word the tab shows. */
   const bub24 = (/<div class="bub mg-bub" data-side="below" id="twMiss"><span class="bub-tip"><\/span><p>([^<]*)<\/p><\/div>/.exec(html24) || [])[1];
   const field24 = (/<input class="field" id="tw-text-en"[^>]*>/.exec(html24) || [""])[0];
-  check(!!bub24 && unesc(bub24) === said24 && /^An intent needs a clause in English,/.test(said24) && /aria-describedby="twMiss"/.test(field24)
+  check(!!bub24 && unesc(bub24) === said24 && /^A scenario needs its nominative or its instrumental in English,/.test(said24) && /aria-describedby="twMiss"/.test(field24)
         && html24.indexOf(field24) < html24.indexOf('id="twMiss"') && html24.indexOf('id="twMiss"') < html24.indexOf('for="tw-action-en"'),
     "twb24a an empty required field carries, under it and before the next field, a bubble with the shell's own sentence, its first letter capital, and the field is described by it: "
     + J({ bub24, said24, field24 }));
@@ -777,24 +789,72 @@ async function main(argv) {
   wp.h.sandbox.STUDIO_T.set("pl"); const pl27 = said27(); wp.h.sandbox.STUDIO_T.set("en");
   const lineP = (h) => (/<div class="kv"><span class="n" data-err>([^<]*)<\/span><\/div>/.exec(h) || [])[1];
   check(errP === null && /id="twMiss"/.test(intentP) && !/data-err/.test(intentP)
-        && !/data-err|An intent needs/.test(catP)
-        && /^An intent needs a clause in English,/.test(unesc(lineP(plP) || "")) && (plP.match(/data-err/g) || []).length === 1
-        && /id="twMiss"/.test(enP) && !/data-err/.test(enP) && /^An intent needs a clause in English/.test(en27) && /^Intencja musi mieć frazę w głównym języku katalogu \(angielski\)/.test(pl27),
+        && !/data-err|A scenario needs/.test(catP)
+        && /^A scenario needs its nominative or its instrumental in English,/.test(unesc(lineP(plP) || "")) && (plP.match(/data-err/g) || []).length === 1
+        && /id="twMiss"/.test(enP) && !/data-err/.test(enP) && /^A scenario needs its nominative or its instrumental in English/.test(en27) && /^Sytuacja musi mieć mianownik albo narzędnik w głównym języku katalogu \(angielski\)/.test(pl27),
     "twb27 an empty required field's refusal belongs to its window: the page holds none, the category window beside it shows none, the intent window shows the bubble on its"
-    + " primary tab and one line above the foot on the other, and never both: " + J({ errP, cat: /data-err|An intent needs/.test(catP), line: lineP(plP), enLine: lineP(enP) }));
+    + " primary tab and one line above the foot on the other, and never both: " + J({ errP, cat: /data-err|A scenario needs/.test(catP), line: lineP(plP), enLine: lineP(enP) }));
 
   /* ---- twb28: said once ------------------------------------------------------------------------------------------------------------ */
   /* The window not in hand has nobody at its field, so its refusal is said; the window in hand reads it with the field's description, so the
      page's live line does not say it too. */
   const said28 = () => unesc(String(wtw.h.node("#said").textContent || ""));
-  check(/^An intent needs a clause in English/.test(said28()) && wtw.P.S.err === null && !/data-err/.test(wtw.h.node("#edw-intent-2").innerHTML),
+  check(/^A scenario needs its nominative or its instrumental in English/.test(said28()) && wtw.P.S.err === null && !/data-err/.test(wtw.h.node("#edw-intent-2").innerHTML),
     "twb28a the refusal of a window that is not in hand is said once and is not the page's: it is not left in the other window: " + J({ said: said28(), err: wtw.P.S.err }));
   wrq.h.node("#said").textContent = "";
   wrq.type(null, "#tw-text-en", "en", "text", "");
   await wrq.press("tw-done");
   await sleep(10);
-  check(wrq.P.S.err === null && !/An intent needs/.test(String(wrq.h.node("#said").textContent)) && /aria-describedby="twMiss"/.test(wrq.h.node("#edw-intent").innerHTML),
+  check(wrq.P.S.err === null && !/A scenario needs/.test(String(wrq.h.node("#said").textContent)) && /aria-describedby="twMiss"/.test(wrq.h.node("#edw-intent").innerHTML),
     "twb28b a saved window's refusal, read with its field's description as the caret lands, is not said again by the page's live line: " + J({ err: wrq.P.S.err, said: wrq.h.node("#said").textContent }));
+
+  /* ---- twb30: the note under a scenario's two forms while one of them is empty --------------------------------- */
+  const NOM_ONLY = "Only the nominative is filled, so it also stands where the instrumental belongs, and after z it reads in the wrong case."
+    + " Adding the instrumental fixes that.";
+  const INS_ONLY = "Only the instrumental is filled, so it also stands where the nominative belongs. Adding the nominative fixes that.";
+  const paneNote = (html, l) => {
+    const m = new RegExp('<div class="hint" id="twNote-' + l + '"( hidden)?>[\\s\\S]*?<span>([^<]*)</span>').exec(html);
+    return !m ? "none" : m[1] ? "" : unesc(m[2]);
+  };
+  const boxNote = (w, l) => { const b = w.h.node("#twNote-" + l); return b.hidden ? "" : paneNote('<div class="hint" id="twNote-' + l + '">' + b.innerHTML, l); };
+  const we = await world(2, "One form, edited");
+  const opened = we.win(we.r3).body;                         /* r3 holds its instrumental in both languages and no nominative */
+  const atOpen = [paneNote(opened, "en"), paneNote(opened, "pl")];
+  we.type(null, "#tw-topic-pl", "pl", "topic", "postój na paliwo");
+  const edited = [boxNote(we, "en"), boxNote(we, "pl")];
+  await we.flush();
+  const wg = await world(2, "One form, new");
+  await wg.press("tag-new");
+  wg.type(null, "#tw-topic-en", "en", "topic", "Fuel stop");
+  const enNom = [boxNote(wg, "en"), boxNote(wg, "pl")];
+  wg.type(null, "#tw-topic-pl", "pl", "topic", "Postój na paliwo");
+  const plNom = boxNote(wg, "pl");
+  wg.type(null, "#tw-text-pl", "pl", "text", "postojem na paliwo");
+  const plBoth = boxNote(wg, "pl");
+  wg.type(null, "#tw-topic-en", "en", "topic", "");
+  wg.type(null, "#tw-text-en", "en", "text", "stopping for fuel");
+  const enIns = boxNote(wg, "en");
+  check(J(atOpen) === J([INS_ONLY, INS_ONLY]) && J(edited) === J([INS_ONLY, ""]) && J(enNom) === J(["", ""])
+        && plNom === NOM_ONLY && plBoth === "" && enIns === INS_ONLY,
+    "twb30 a scenario pane with one form filled says what stands in for the other, the nominative's note on the Polish pane alone,"
+    + " none with both or neither, and the note follows the typing in place in edit and in new mode: "
+    + J({ atOpen, edited, enNom, plNom, plBoth, enIns }));
+
+  /* ---- twb31: a saved scenario keeps one form, and says so ------------------------------------------------------ */
+  const wo = await world(2, "One form, saved");
+  wo.P.S.section = "intents";
+  await wo.press("tw-open", { "data-id": wo.r1 });
+  wo.type(null, "#tw-topic-pl", "pl", "topic", "zmiana miejsca");
+  wo.type(null, "#tw-text-pl", "pl", "text", "");
+  await wo.flush();
+  await wo.press("tw-done");
+  await sleep(10);
+  const kept31 = wo.tag(wo.r1);
+  const note31 = paneNote(wo.win(wo.r1).body, "pl");
+  check(!!kept31 && kept31.topic && kept31.topic.pl === "zmiana miejsca" && kept31.clause && !("pl" in kept31.clause) && kept31.clause.en === "changing your berth"
+        && wo.P.S.err === null && !(wo.P.S.tagWin && wo.P.S.tagWin.miss) && note31 === NOM_ONLY,
+    "twb31 a saved scenario whose Polish instrumental is emptied with its nominative typed is saved with that one form, nothing refused,"
+    + " and its Polish pane says what stands in for the other: " + J({ kept31, err: wo.P.S.err, note31 }));
 
   /* ---- the plants --------------------------------------------------------------------------------------------- */
   copyPlants({

@@ -76,7 +76,7 @@ function main() {
       { id: "s1", kind: "shelf", label: { en: "Delivery", pl: "Dostawa" } },
       { id: "in1", kind: "request", label: { en: "A refund", pl: "Zwrot" } },
     ],
-    cards: [{ id: "c1", shelf: "s1", title: { en: "Card", pl: "Karta" }, body: { en: "Text", pl: "Tekst" },
+    cards: [{ id: "c1", shelf: "s1", title: { en: "Reply", pl: "Karta" }, body: { en: "Text", pl: "Tekst" },
       requests: [] }],
   };
   P.S.host = { tour: { offered: true }, langs: { builtIn: ["en", "pl"], endonyms: { en: "English", pl: "Polski" } } };
@@ -131,7 +131,7 @@ function main() {
   const afterBare = P.S.ticks.has("c1");
   click(table);
   check(from(bare) == null && afterBare === before && P.S.ticks.has("c1") === !before
-      && !/<label[^>]*>[^]*data-act="tick"/.test(P.tickCell(false, "Card", "tick", "")),
+      && !/<label[^>]*>[^]*data-act="tick"/.test(P.tickCell(false, "Reply", "tick", "")),
     "tl6 a table tick answers on its box only: the cell did nothing (" + afterBare + "), the box toggled ("
     + P.S.ticks.has("c1") + ")");
 

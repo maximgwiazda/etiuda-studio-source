@@ -2,7 +2,7 @@
  * said as the first frame that rebuilds it exactly through say(), the pattern being made from the
  * frame; a line none rebuilds is shown as written, which is what a pin's new wording looks like,
  * and tests/lint-jump.mjs holds its fixtures' findings to a frame. `names` are the values a frame
- * carries: other braces in it, {INTENT} or {WHO}, are the engine's own words. */
+ * carries: other braces in it, {WHO} or {GENDER}, are the engine's own words. */
 import { say } from "./refusal.mjs";
 
 const FRAMES = [
@@ -32,7 +32,7 @@ const FRAMES = [
   ["card {ID} ({LANG}): {TOKEN} is not a variable the desk fills, so the customer would read it"
     + " as written", ["ID", "LANG", "TOKEN"]],
   ["tag {ID}: the id is claimed twice", ["ID"]],
-  ["tag {ID}: no clause in {LANG}, the primary language", ["ID", "LANG"]],
+  ["tag {ID} ({LANG}): Write the nominative or the instrumental", ["ID", "LANG"]],
   ["intent {N} (\"{CLAUSE}\") has no {CODE} clause - invisible in {MODE} mode",
     ["N", "CLAUSE", "CODE", "MODE"]],
   ["intent {N} points at unknown category \"{KEY}\"", ["N", "KEY"]],
@@ -82,9 +82,10 @@ const FRAMES = [
   /* The tails of the lines that name a card by its place, after "card N (title): ". */
   ["same title as card {N} in this category, so at the desk the two are hard to tell apart; one"
     + " needs a title of its own, or the two can become one card", ["N"]],
-  ["Polish body puts a bare \"{WORDS}\" in front of {INTENT}. The clause is in the instrumental,"
-    + " so the preposition is the {Z} token, which alternates z and ze by what follows it",
-    ["WORDS"]],
+  /* A former spelling of a scenario token, in a reply (src/placeholders.mjs) and as a variable's name (the pinned reader's). The
+     display keeps the sentence alone: the row names the reply, and the variable's name is the token. */
+  ["card {ID} ({LANG}): {OLD} is no longer a token. Write {NEW} in its place.", ["ID", "LANG", "OLD", "NEW"]],
+  ["variables {NAME}: {OLD} is no longer a token. Write {NEW} in its place.", ["NAME", "OLD", "NEW"]],
   /* Waiting for the pin move past the desk's Words half (by ruling). */
   ["{TOKEN} in the {CODE} body is not a token the desk fills, so it is copied as written",
     ["TOKEN", "CODE"]],
@@ -97,6 +98,88 @@ const FRAMES = [
   ["card {N} (\"{TITLE}\"): {WHAT}", ["N", "TITLE", "WHAT"]],
   ["card {N}: {WHAT}", ["N", "WHAT"]],
 ];
+
+/* Display keys for the pinned engine lines. The parser and finding IDs use the original frames. */
+const DISPLAY_FRAME = new Map([
+  ["card {ID}: no title in {LANG}, the primary language",
+    "reply {ID}: no title in {LANG}, the primary language"],
+  ["card {ID}: no body in {LANG}, the primary language",
+    "reply {ID}: no text in {LANG}, the primary language"],
+  ["card {ID}: shelf absent",
+    "reply {ID}: shelf absent"],
+  ["card {ID}: shelf {SHELF} names no tag",
+    "reply {ID}: shelf {SHELF} names no tag"],
+  ["card {ID}: shelf {SHELF} is a {KIND}",
+    "reply {ID}: shelf {SHELF} is a {KIND}"],
+  ["card {ID}: requests names {TAG}, which is no tag",
+    "reply {ID}: requests names {TAG}, which is no tag"],
+  ["card {ID}: requests names {TAG}, a {KIND}",
+    "reply {ID}: requests names {TAG}, a {KIND}"],
+  ["card {ID}: the id is claimed twice",
+    "reply {ID}: the id is claimed twice"],
+  ["card {ID}: bodyShape absent",
+    "reply {ID}: bodyShape absent"],
+  ["card {ID}: bodyShape \"{SHAPE}\" is not plain, steps or alts",
+    "reply {ID}: bodyShape \"{SHAPE}\" is not plain, steps or alts"],
+  ["card {ID} ({LANG}): {LINE} is a line in brackets that is not a marker",
+    "reply {ID} ({LANG}): {LINE} is a line in brackets that is not a marker"],
+  ["card {ID} ({LANG}): {LINE} labels a step, and only an alternative takes a label",
+    "reply {ID} ({LANG}): {LINE} labels a step, and only an alternative takes a label"],
+  ["card {ID} ({LANG}): bodyShape is plain and the body carries {N} marker(s)",
+    "reply {ID} ({LANG}): bodyShape is plain and the text carries {N} marker(s)"],
+  ["card {ID} ({LANG}): bodyShape is {SHAPE} and the body does not open with a marker",
+    "reply {ID} ({LANG}): bodyShape is {SHAPE} and the text does not open with a marker"],
+  ["card {ID} ({LANG}): bodyShape is {SHAPE} and the body opens with {FIRST}",
+    "reply {ID} ({LANG}): bodyShape is {SHAPE} and the text opens with {FIRST}"],
+  ["card {ID} ({LANG}): {N} block(s) against {M} in {PRIMARY}",
+    "reply {ID} ({LANG}): {N} block(s) against {M} in {PRIMARY}"],
+  ["card {ID} ({LANG}): {TOKEN} is not a variable the desk fills; the desk fills {NEAR}",
+    "reply {ID} ({LANG}): {TOKEN} is not a variable the desk fills; the desk fills {NEAR}"],
+  ["card {ID} ({LANG}): {TOKEN} is not a variable the desk fills, so the customer would read it as written",
+    "reply {ID} ({LANG}): {TOKEN} is not a variable the desk fills, so the customer would read it as written"],
+  ["tag {ID} ({LANG}): Write the nominative or the instrumental",
+    "scenario {ID}: neither a nominative nor an instrumental in {LANG}, the primary language"],
+  ["intent {N} (\"{CLAUSE}\") has no {CODE} clause - invisible in {MODE} mode",
+    "scenario {N} (\"{CLAUSE}\") has neither form in {CODE}, so {MODE} mode does not show it"],
+  ["intent {N} points at unknown category \"{KEY}\"",
+    "scenario {N} points at unknown category \"{KEY}\""],
+  ["no cards",
+    "no replies"],
+  ["intent link {X} is out of range (0..{MAX})",
+    "scenario link {X} is out of range (0..{MAX})"],
+  ["intent link \"{X}\" is not numeric - fine locally, fragile in a distributed file",
+    "scenario link \"{X}\" is not numeric - fine locally, fragile in a distributed file"],
+  ["intent link {X} is out of range",
+    "scenario link {X} is out of range"],
+  ["card {ID}: {FLAG} is {VALUE}, wanted true or absent",
+    "reply {ID}: {FLAG} is {VALUE}, wanted true or absent"],
+  ["card {ID}: next is not a list",
+    "reply {ID}: next is not a list"],
+  ["card {ID}: next[{I}] is not an entry with a to",
+    "reply {ID}: next[{I}] is not an entry with a to"],
+  ["card {ID}: next[{I}] names the card itself",
+    "reply {ID}: next[{I}] names the reply itself"],
+  ["card {ID}: next[{I}] names {TO}, which is no card",
+    "reply {ID}: next[{I}] names {TO}, which is no reply"],
+  ["card {ID}: next[{I}] names {TO} a second time",
+    "reply {ID}: next[{I}] names {TO} a second time"],
+  ["same title as card {N} in this category, so at the desk the two are hard to tell apart; one needs a title of its own, or the two can become one card",
+    "same title as reply {N} in this category, so at the desk the two are hard to tell apart; one needs a title of its own, or the two can become one reply"],
+  ["card {ID} ({LANG}): {OLD} is no longer a token. Write {NEW} in its place.",
+    "{OLD} is no longer a token. Write {NEW} in its place."],
+  ["variables {NAME}: {OLD} is no longer a token. Write {NEW} in its place.",
+    "{OLD} is no longer a token. Write {NEW} in its place."],
+  ["reply {N} is empty in {CODE}, so the desks skip it and every later reply moves up a place",
+    "box {N} is empty in {CODE}, so the desks skip it and every later one moves up a place"],
+  ["This card gives {VAR} fewer words than it has rules; the rest write the first.",
+    "This reply gives {VAR} fewer words than it has rules; the rest write the first."],
+  ["This card gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent.",
+    "This reply gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent."],
+  ["card {N} (\"{TITLE}\"): {WHAT}",
+    "reply {N} (\"{TITLE}\"): {WHAT}"],
+  ["card {N}: {WHAT}",
+    "reply {N}: {WHAT}"],
+]);
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const MATCHERS = FRAMES.map(([frame, names]) => {
@@ -169,18 +252,16 @@ const IMPORT_REWRITE = {
     frame: 'unknown category: "{C}"', vars: v,
   }),
   "intent link {X} is out of range (0..{MAX})": (v) => ({
-    frame: "the intent link {X} is out of range: the intents run from 0 to {MAX}", vars: v,
+    frame: "the scenario link {X} is out of range: the scenarios run from 0 to {MAX}", vars: v,
   }),
   "intent link \"{X}\" is not numeric - fine locally, fragile in a distributed file": (v) => ({
-    frame: 'the intent link "{X}" is not a number. It works on this computer but can break in a'
-      + " file passed to others", vars: v,
+    frame: "the scenario link \"{X}\" is not a number. It works on this computer but can break in a file passed to others", vars: v,
   }),
   "intent link {X} is out of range": (v) => ({
-    frame: "the intent link {X} is out of range", vars: v,
+    frame: "the scenario link {X} is out of range", vars: v,
   }),
   "seq without alt does nothing (blocks only split when alt is set)": () => ({
-    frame: "Steps without Alternatives do nothing: the blocks split only when the card has"
-      + " Alternatives", vars: {},
+    frame: "Steps without Alternatives do nothing: the blocks split only when the reply has Alternatives", vars: {},
   }),
   "{BASE} {PRIMARY} blocks vs {N} {LANG} blocks - copies at the same index will diverge": (v) => ({
     frame: "the {PRIMARY} text has blocks: {BASE}, and the {LANG} text: {N}. Copies at the"
@@ -191,8 +272,7 @@ const IMPORT_REWRITE = {
     frame: 'the team list has the same entry twice: "{W}"', vars: { W: v.ENTRY },
   }),
   "intents.{K} length {A} != intents.{PRIMARY} length {N} (engine pads, but alignment is positional - check for a slipped row)": (v) => ({
-    frame: "the intents' fields {K} and {PRIMARY} hold different numbers of entries ({A} against"
-      + " {N}). Entries are matched by place, so a slipped row pairs the wrong ones",
+    frame: "the scenarios' fields {K} and {PRIMARY} hold different numbers of entries ({A} against {N}). Entries are matched by place, so a slipped row pairs the wrong ones",
     vars: v,
   }),
 };
@@ -200,10 +280,10 @@ const IMPORT_REWRITE = {
 function toImportFrame(said) {
   if (!said) return null;
   if (said.vars && said.vars.WHAT) {
-    return { frame: said.frame, vars: { ...said.vars, WHAT: toImportFrame(said.vars.WHAT) } };
+    return { frame: DISPLAY_FRAME.get(said.frame) || said.frame, vars: { ...said.vars, WHAT: toImportFrame(said.vars.WHAT) } };
   }
   const map = IMPORT_REWRITE[said.frame];
-  return map ? map(said.vars || {}) : said;
+  return map ? map(said.vars || {}) : displayLintSaid(said);
 }
 
 /** Frame an engine lint line for the import cover, applying the cover's wording rewrites while
@@ -214,4 +294,11 @@ function importLintSaid(line) {
   return toImportFrame(said);
 }
 
-export { FRAMES as LINT_FRAMES, lintSaid, importLintSaid };
+function displayLintSaid(said) {
+  if (!said) return said;
+  const frame = DISPLAY_FRAME.get(said.frame) || said.frame;
+  const vars = said.vars && said.vars.WHAT ? { ...said.vars, WHAT: displayLintSaid(said.vars.WHAT) } : said.vars;
+  return { frame, vars };
+}
+
+export { FRAMES as LINT_FRAMES, lintSaid, importLintSaid, displayLintSaid };

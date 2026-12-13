@@ -930,12 +930,12 @@ async function main() {
       const draftPl = pick(pl, "model", "A drafted card"), langPl = pick(pl, "model", "Courier costs");
       const teamPl = pick(pl, "team", "Row 1"), findPl = pick(pl, "check", "Courier costs");
       const ok = chips.indexOf("model:AI drafts 2") >= 0
-        && draftEn.tag === "AI draft: new card" && langEn.tag === "AI draft: Polish text"
+        && draftEn.tag === "AI draft: new reply" && langEn.tag === "AI draft: Polish text"
         && teamEn.src === "from Desk four" && findEn.src === "from the checks"
         && empty === "Nothing waits on you. New changes, drafts, findings and requests will show here."
         && applied === "Nothing waits on you. Applied: 1. New changes, drafts, findings and requests will show here."
         && plChips.indexOf("model:Szkice AI 2") >= 0
-        && draftPl.tag === "Szkic AI: nowa karta" && langPl.tag === "Szkic AI: tekst w języku Polski"
+        && draftPl.tag === "Szkic AI: nowa odpowiedź" && langPl.tag === "Szkic AI: tekst w języku Polski"
         && teamPl.src === "od stanowiska Desk four" && findPl.src === "z kontroli"
         && plEmpty === "Nic nie czeka na decyzję. Tu pojawią się nowe zmiany, szkice, uwagi i prośby."
         && plApplied === "Nic nie czeka na decyzję. Zastosowano: 1. Tu pojawią się nowe zmiany, szkice, uwagi i prośby.";
@@ -1683,7 +1683,7 @@ async function main() {
       await idle(page);
       await answer(page, "r");
       await page.evaluate((cid) => {
-        window.__leaveResult = { error: "no card", said: { frame: "no card {ID} in this catalog", vars: { ID: JSON.stringify(cid) } } };
+        window.__leaveResult = { error: "no card", said: { frame: "no reply {ID} in this catalog", vars: { ID: JSON.stringify(cid) } } };
       }, cardIds[0]);
       await page.evaluate(() => document.querySelector("#stkApply").click());
       await page.waitForFunction(() => /^Apply decided/.test((document.querySelector("#stkApply") || {}).textContent || ""), { timeout: 8000 }).catch(() => {});
@@ -1697,9 +1697,9 @@ async function main() {
       }, { timeout: 8000 }).catch(() => {});
       await idle(page);
       const t2 = await tray(page);
-      check(t1.rows.length === 1 && t1.rows[0].ref === "Not applied: no card " + JSON.stringify(cardIds[0]) + " in this catalog." && t1.rows[0].back
+      check(t1.rows.length === 1 && t1.rows[0].ref === "Not applied: no reply " + JSON.stringify(cardIds[0]) + " in this catalog." && t1.rows[0].back
         && t2.rows.length === 0 && t2.off,
-        "rd42 a finding refused for no card stays in Decided with \"Not applied: no card ...\" and Take back while other items apply; a second Apply after restoring applies it",
+        "rd42 a finding refused for no card stays in Decided with \"Not applied: no reply ...\" and Take back while other items apply; a second Apply after restoring applies it",
         { rows1: t1.rows.map((r) => [r.t, r.ref, r.back]), rows2: t2.rows.length });
       await page.close();
     });
@@ -2191,7 +2191,7 @@ async function main() {
           && en.hand1Light.notes[0].borderLeftColor === "rgb(166, 27, 86)"
           && en.hand1Dark.notes[0].borderLeftColor === "rgb(244, 114, 166)"
           && en.hand1Light.was === "Other desks that flagged it too: 1."
-          && en.hand1Light.btns.join("|") === "A Mend the card|R Leave as it is|S Later"
+          && en.hand1Light.btns.join("|") === "A Mend the reply|R Leave as it is|S Later"
           && noTime(en.hand1Light)
           && en.hand2 && en.hand2.kind === "flag" && en.hand2.src === "from a desk"
           && en.hand2.notes.length === 0 && en.hand2.was === "" && noTime(en.hand2);
@@ -2200,7 +2200,7 @@ async function main() {
           && pl.hand1Light && pl.hand1Light.tag === "Zgłoszone ze stanowiska"
           && pl.hand1Light.src === "od stanowiska Marta, desk 4"
           && pl.hand1Light.was === "Inne stanowiska, które też to zgłosiły: 1."
-          && pl.hand1Light.btns.join("|") === "A Popraw kartę|R Zostaw bez zmian|S Później"
+          && pl.hand1Light.btns.join("|") === "A Popraw odpowiedź|R Zostaw bez zmian|S Później"
           && pl.hand2 && pl.hand2.src === "od jednego ze stanowisk" && pl.hand2.was === "";
         check(okEn && okPl,
           "rd52 flags from two desks (two on one card, one with a note, one nameless) show one item per card of the sixth kind with count, tag, note, source, other desks, no time, both themes and both languages",
@@ -2227,7 +2227,7 @@ async function main() {
         const afterS = await look(pg);
         const stillWaitingAfterS = Flags.flagsWaiting(fx.fDir, { folder: fx.shareDir }).length === 2 && !fs.existsSync(flagsFile);
 
-        /* A (Mend the card) opens card in Cards editor with body focused, nothing settled */
+        /* A (Mend the reply) opens card in Cards editor with body focused, nothing settled */
         const secondTitle = (afterS.hand || {}).title;
         await answer(pg, "a");
         await idle(pg);

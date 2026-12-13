@@ -9,7 +9,6 @@
  *       P1f the relay to refusing any other field.
  *   P2  The seat certificate held the same way to its own form's list, the person named by the mark and never by the code.
  *   P5  Studio's privacy paragraph against the engine's, which carries the exception for the customer's own AI service.
- *       Its candidate is counted not run while the clause waits on the owner's signature; its controls still run.
  *
  * The helpers below are copied from tests/licence-service.mjs, which runs its whole suite on import.
  *   node tests/privacy-sends.mjs
@@ -27,7 +26,7 @@ const ROOT = path.resolve(HERE, "..");
 const SERVICE = path.join(ROOT, "service", "licence");
 const NL = "\n";
 
-let asserted = 0, failed = 0, notRun = 0;
+let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
   if (cond) process.stdout.write("  ok   " + line + NL);
@@ -400,14 +399,10 @@ const exception = (/except to an AI service[\s\S]*?turned off\./.exec(engine) ||
 check(studio.startsWith("Privacy.") && engine.startsWith("Privacy.") && studio.includes("learns only the team leader's public key") && engine.includes("learns only the team leader's public key"),
   "P5c1 both paragraphs were found and are the same clause: " + studio.length + " and " + engine.length + " characters");
 check(AI.test(engine) && exception.length > 0, "P5c2 the engine's paragraph names the AI service exception");
-/* THE CANDIDATE: Studio's names it as the engine's does. Held back, counted not run and never passed, until the clause is signed. */
-const P5_HELD = "waiting on the owner's signature of the Studio licence clause";
-if (P5_HELD) { notRun++; process.stdout.write("  NOT RUN P5 Studio's privacy paragraph names the AI service exception as the engine's does ("
-  + P5_HELD + "); Studio's paragraph names it now: " + AI.test(studio) + NL); }
-else check(AI.test(studio),
+/* THE CANDIDATE: Studio's names it as the engine's does. */
+check(AI.test(studio),
   "P5 Studio's privacy paragraph names the AI service exception as the engine's does; the engine's words Studio's paragraph lacks ("
   + exception.split(/\s+/).length + " words): " + JSON.stringify(exception));
 
-process.stdout.write(NL + "privacy-sends  " + asserted + " assertion(s), " + failed + " failure(s), " + notRun + " not run" + NL);
-process.stdout.write("#counts checks=" + asserted + " failures=" + failed + " notRun=" + notRun + NL);
+process.stdout.write(NL + "privacy-sends  " + asserted + " assertion(s), " + failed + " failure(s)" + NL);
 process.exit(Math.min(failed, 77));

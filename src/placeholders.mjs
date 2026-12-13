@@ -162,6 +162,10 @@ function nearestToken(name, tokens) {
 /* A name only Polish declines differently is never named as the nearest in a catalog that does not declare Polish and does not
    set it itself; it is still filled there, so it is no finding. */
 const POLISH_ONLY = ["NAME_GENITIVE"];
+/* THE SCENARIO TOKENS' FORMER SPELLINGS, each with what is written in its place: no desk fills one, and the line says so in
+   the words the pinned reader uses for a variable of that name (catalog-v2.js v2VarProblems). */
+const RETIRED = { INTENT: "{SCENARIO_INSTRUMENTAL}", TOPIC: "{SCENARIO_NOMINATIVE}", Z: "z" };
+const retiredAs = (name, args) => (RETIRED[name] === "z" ? "z" : RETIRED[name].slice(0, -1) + (args || "") + "}");
 function tokensMet(catalog, engineTokens, engineLines) {
   const tokens = engineTokens || [];
   const polish = ((catalog && catalog.langs) || []).some((l) => (l && typeof l === "object" ? l.code : l) === "pl");
@@ -173,11 +177,16 @@ function tokensMet(catalog, engineTokens, engineLines) {
     const body = c && c.body && typeof c.body === "object" ? c.body : {};
     for (const code of Object.keys(body)) {
       const seen = new Set();
-      const met = (raw, near, platform) => out.push({ ix, id: c.id, code, raw, near, platform });
+      const met = (raw, near, platform, retired) => out.push(Object.assign({ ix, id: c.id, code, raw, near, platform },
+        retired ? { retired } : {}));
       const text = String(body[code] == null ? "" : body[code]);
       text.replace(SINGLE, (raw, name, at) => {
         if (paired(text, at, raw) || tokens.indexOf(name) >= 0 || seen.has(raw) || said.indexOf(raw) >= 0) return raw;
         seen.add(raw);
+        if (Object.prototype.hasOwnProperty.call(RETIRED, name) && tokens.indexOf(name) < 0) {
+          met(raw, null, false, retiredAs(name, (/^\{[A-Za-z0-9_]+(:[^{}]*)?\}$/.exec(raw) || [])[1]));
+          return raw;
+        }
         const near = nearestToken(name, tokens.indexOf(name.toUpperCase()) >= 0 ? tokens : nearOf);
         met(raw, near ? "{" + near + "}" : null, false);
         return raw;
@@ -195,9 +204,10 @@ function tokensMet(catalog, engineTokens, engineLines) {
 }
 
 function unknownTokens(catalog, engineTokens, engineLines) {
-  return tokensMet(catalog, engineTokens, engineLines).map(t => "card " + t.id + " (" + t.code
-    + "): " + t.raw + " is not a variable the desk fills"
-    + (t.near ? "; the desk fills " + t.near : ", so the customer would read it as written"));
+  return tokensMet(catalog, engineTokens, engineLines).map(t => "card " + t.id + " (" + t.code + "): " + (t.retired
+    ? t.raw + " is no longer a token. Write " + t.retired + " in its place."
+    : t.raw + " is not a variable the desk fills"
+      + (t.near ? "; the desk fills " + t.near : ", so the customer would read it as written")));
 }
 
 /* The engine's line about a token: the card by its place from 1, the language in capitals. */

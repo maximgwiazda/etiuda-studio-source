@@ -24,7 +24,7 @@
  *   cwd9   typing in the reply brings the open bubble up to the words in place
  *   cwdj   a body finding on a card of alternatives lands on a reply box (data-rp) from the Checks list
  *   cwdv   Another customer turns the window's own card, whatever S.sel says
- *   cwd11 to cwd16, cwdo, cwdc   the words are the pinned engine's fill() for the same card and customer, the chips' too
+ *   cwd11 to cwd17, cwdo, cwdc   the words are the pinned engine's fill() for the same card and customer, the chips' too
  *   cwdz   every leg ran
  *
  * WHAT IT CANNOT SEE, said rather than implied: how the bubble and the folds look, and the in-place paint on a live page (the stand-in
@@ -52,7 +52,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-window-desk");
-const EXPECTED = 38;
+const EXPECTED = 39;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const source = process.env.CARD_WINDOW_DESK_APP ? fs.readFileSync(path.resolve(process.env.CARD_WINDOW_DESK_APP), "utf8") : undefined;
 
@@ -124,8 +124,9 @@ async function main(argv) {
   await S.saveCard(Two.dir, Two.altn, { title: { pl: "Pozne godziny" }, replies: { shape: "alts", blocks: [
     { label: { en: "Short", pl: "Krotko" }, text: { en: "Open from 8 to 17.", pl: "Otwarte od 8 do 18." } },
     { label: {}, text: { en: "We open early.", pl: "Otwieramy wczesnie." } }] } });
-  const REQS = [{ en: "emailing us", pl: "mailem" }, { en: "changing a booking", pl: "zmianą rezerwacji" }];
-  for (const r of REQS) r.id = (await S.addTag(Two.dir, "request", { en: r.en, pl: r.pl })).tag.id;
+  /* The first scenario carries an English nominative alone, so the Polish one borrows the Polish instrumental, never the English name. */
+  const REQS = [{ en: "emailing us", pl: "mailem", topic: { en: "email" } }, { en: "changing a booking", pl: "zmianą rezerwacji" }];
+  for (const r of REQS) r.id = (await S.addTag(Two.dir, "request", { en: r.en, pl: r.pl }, r.topic || null)).tag.id;
   const VARS_LIT = { list: [{ name: "REPLYBY", rules: [{ when: [{ fact: "daypart", op: "is", value: "evening" }], write: { en: "tomorrow", pl: "jutro" } },
     { when: [], write: { en: "today", pl: "dziś" } }] }] };
   await S.saveVariables(Two.dir, VARS_LIT);
@@ -137,7 +138,8 @@ async function main(argv) {
   }
   /* a card with a path, which the reader of a one-card document would refuse were the path kept */
   await rowCard("dp", "Day part", "{DAYPART:a|b}", "{DAYPART:a|b}", { next: [Two.c1] });
-  await rowCard("z", "Agreement", "Re {Z} {INTENT}.", "Dot. {Z} {INTENT}.");
+  await rowCard("z", "Agreement", "Re {SCENARIO_INSTRUMENTAL}.", "Dot. z {SCENARIO_INSTRUMENTAL}.");
+  await rowCard("nom", "Nominative", "About {SCENARIO_NOMINATIVE}.", "Temat: {SCENARIO_NOMINATIVE}.");
   await rowCard("addrA", "Address A", "{NAME}", "{NAME}");
   await rowCard("addrB", "Address B", "{NAME_VOCATIVE}", "{NAME_VOCATIVE}");
   await rowCard("addrC", "Address C", "{NAME_NOMINATIVE}", "{NAME_NOMINATIVE}");
@@ -335,7 +337,7 @@ async function main(argv) {
     "cwdv Another customer turns the window's own card, though S.sel names another: " + J({ from: turnedFrom, to: turnedTo, sel: P.S.sel }));
   await press("vr-test"); await press("vr-test"); await press("vr-test");
 
-  /* ---- cwd11 to cwd16, cwdo: the words are the pinned engine's fill(), for the same card and customer ---------------------------------- */
+  /* ---- cwd11 to cwd17, cwdo: the words are the pinned engine's fill(), for the same card and customer ---------------------------------- */
   const CUST = [{ name: "Anna Kowalska", g: "f", minutes: 17 * 60 + 20, weekday: "2", intent: 0 }, { name: "Tomasz Nowak", g: "m", minutes: 9 * 60 + 5, weekday: "6", intent: 1 },
     { name: "Kim Lee", g: "n", minutes: 21 * 60 + 40, weekday: "4", intent: -1 }];
   const two = (n) => (n < 10 ? "0" : "") + n, today = new Date();
@@ -344,7 +346,7 @@ async function main(argv) {
     const cu = CUST[k], rq = cu.intent >= 0 ? REQS[cu.intent] : null;
     const ctx = { clock: { minutes: cu.minutes, weekday: cu.weekday, date: two(today.getMonth() + 1) + "-" + two(today.getDate()) }, langs: ["en", "pl"], lang: "en",
       vars: vars || null, greet: ET.G.greetTableOf(null), pax: cu.name, role: "", agent: "Ola", gender: cu.g,
-      intents: rq ? [{ id: rq.id, clause: { en: rq.en, pl: rq.pl }, topic: { en: "", pl: "" }, cmt: { en: "", pl: "" } }] : [], intentText: "" };
+      intents: rq ? [{ id: rq.id, clause: { en: rq.en, pl: rq.pl }, topic: { en: (rq.topic || {}).en || "", pl: (rq.topic || {}).pl || "" }, cmt: { en: "", pl: "" } }] : [], intentText: "" };
     const flags = {};
     if (row.flags.lockLang) flags.lockLang = row.flags.lockLang;
     const m = Object.assign({ en: row.en, pl: row.pl }, flags), Lp = ET.M.cardLang(m, ["en", "pl"], L);
@@ -372,7 +374,9 @@ async function main(argv) {
   await rowCheck("cwd11", ["dp"], { "dp:en": ["a", "a", "b"], "dp:pl": ["a", "a", "b"] },
     "a two-part {DAYPART} gives the evening its second part and every other hour the first, for the three test customers (09:05, 17:20, 21:40)");
   await rowCheck("cwd12", ["z"], { "z:en": ["Re emailing us.", "Re changing a booking.", "Re ."], "z:pl": ["Dot. z mailem.", "Dot. ze zmianą rezerwacji.", "Dot. z ."] },
-    "{Z} is Polish agreement with the customer's intent (z, ze, a plain z with none) and nothing in English");
+    "a z written before {SCENARIO_INSTRUMENTAL} agrees with the customer's scenario in Polish (z, ze, the z as written with none)");
+  await rowCheck("cwd17", ["nom"], { "nom:en": ["About email.", "About changing a booking.", "About ."], "nom:pl": ["Temat: mailem.", "Temat: zmianą rezerwacji.", "Temat: ."] },
+    "{SCENARIO_NOMINATIVE} is the scenario's nominative, else its instrumental in the same language, never another language's nominative before it");
   await rowCheck("cwd13", ["addrA", "addrB", "addrC"], {
     "addrA:en": ["Anna Kowalska", "Tomasz Nowak", "Kim Lee"], "addrA:pl": ["Anna Kowalska", "Tomasz Nowak", "Kim Lee"],
     "addrB:en": ["Anna", "Tomasz", "Kim"], "addrB:pl": ["Anno", "Tomaszu", "Kimie"],
@@ -394,14 +398,15 @@ async function main(argv) {
     const html = P.chipsFor(body, L, P.cardById(ROW.dp.id));
     return [...html.matchAll(/<span class="chip">([^<]*)<\/span>(?:<span class="vr-val">([^<]*)<\/span>)?/g)].map((m) => m[1] + "=" + (m[2] || ""));
   };
-  const chipWant = { pl: ["{DAYPART:a|b}=a|{Z}=z", "{DAYPART:a|b}=a|{Z}=ze", "{DAYPART:a|b}=b|{Z}=z"], en: ["{DAYPART:a|b}=a|{Z}=", "{DAYPART:a|b}=a|{Z}=", "{DAYPART:a|b}=b|{Z}="] };
+  const chipWant = { pl: ["{DAYPART:a|b}=a|{SCENARIO_NOMINATIVE}=mailem", "{DAYPART:a|b}=a|{SCENARIO_NOMINATIVE}=zmianą rezerwacji", "{DAYPART:a|b}=b|{SCENARIO_NOMINATIVE}="],
+    en: ["{DAYPART:a|b}=a|{SCENARIO_NOMINATIVE}=email", "{DAYPART:a|b}=a|{SCENARIO_NOMINATIVE}=changing a booking", "{DAYPART:a|b}=b|{SCENARIO_NOMINATIVE}="] };
   const chipGot = { pl: [], en: [] };
   for (let k = 0; k < 3; k++) {
     while (((P.S.vrTest || 0) % 3 + 3) % 3 !== k) await press("vr-test");
-    for (const L of ["pl", "en"]) chipGot[L].push(chipsAt("{DAYPART:a|b} {Z}", L).join("|"));
+    for (const L of ["pl", "en"]) chipGot[L].push(chipsAt("{DAYPART:a|b} {SCENARIO_NOMINATIVE}", L).join("|"));
   }
   while (((P.S.vrTest || 0) % 3 + 3) % 3 !== 0) await press("vr-test");
-  check(J(chipGot) === J(chipWant), "cwdc the Reply field's chips write each token by the same fill(): the part of the day, and {Z} as z, ze or nothing: " + J(chipGot));
+  check(J(chipGot) === J(chipWant), "cwdc the Reply field's chips write each token by the same fill(): the part of the day, and the scenario's nominative as the desk borrows it: " + J(chipGot));
 
   /* ---- plants -------------------------------------------------------------------------------------------------------------------- */
   copyPlants({
@@ -424,7 +429,7 @@ async function main(argv) {
       { mark: "cwd-chip", leg: "cwdc", rel: "ui/app.js", line: "      const val = null;" },
       { mark: "cwd-role", leg: "cwd14", rel: "ui/app.js", line: "      greet: X.greetTableOf(draft.greet || null), pax: t.name, role: \"Ops\"," },
       { mark: "cwd-lock", leg: "cwd15", rel: "ui/app.js", line: "    const Lp = L;" },
-      { mark: "cwd-vars", leg: "cwd16", rel: "ui/app.js", line: "      langs: codes, lang: codes[0] || \"en\", vars: null," },
+      { mark: "cwd-vars", leg: "cwd16", rel: "ui/app.js", line: "      langs: codes, lang: codes[0] || \"en\", commentLang: commentLangOf(draft, codes), vars: null," },
     ],
   });
 

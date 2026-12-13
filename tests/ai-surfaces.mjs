@@ -459,7 +459,7 @@ await block(async () => {
   const user = JSON.parse(sh.sent[n].body).messages[1].content;
   sitDraft = r.draft;
   check(!r0.error && r0.line.examples === 4 && r0.line.category === "Returns" && r0.line.chars === 49 && sh.sent.length === n + 1
-    && /Categories: Returns; Billing/.test(user) && /Intents: Asks for a refund; Asks where the parcel is/.test(user)
+    && /Categories: Returns; Billing/.test(user) && /Scenarios: Asks for a refund; Asks where the parcel is/.test(user)
     && user.indexOf("Invoice") < 0 && r.draft && r.draft.fields.shelf === returns && r.draft.fields.requests.join() === refundIntent
     && readDraft(dir) === before,
   "as12 a situation's line counts the description and the four cards of Returns; Send sends those and the names of the"
@@ -642,7 +642,7 @@ await block(async () => {
   S.ai = Object.assign({}, SET, { managed: { provider: true, endpoint: true, model: true, key: true } });
   const managed = textOf(editor());
   check(asked.filter((a) => a[0] === "send").length === 1 && asked[0].slice(0, 4).join("|") === "line|D|language|c1"
-    && /Sends this card \(1,?240[\s ]characters\) to gateway\.example\.test, model m-7, with 3[\s ]cards already written in that language as examples\./.test(line)
+    && /Sends this reply \(1,?240[\s ]characters\) to gateway\.example\.test, model m-7, with 3[\s ]replies already written in that language as examples\./.test(line)
     && /<span class="mono">gateway\.example\.test<\/span>/.test(html) && /data-act="ai-send"/.test(html) && /data-act="ai-cancel"/.test(html)
     && /data-act="ai-ask"/.test(back) && !/data-act="ai-send"/.test(back)
     && /gateway\.example\.test<\/span> did not accept the key, so nothing was drafted\./.test(failed) && /data-act="ai-settings"/.test(failed)
@@ -687,8 +687,8 @@ await block(async () => {
   const some = textOf(lineOf("situation", { host: "h.test", model: "m", chars: 50, examples: 4, category: "Returns" })).replace(/ ([,.)])/g, "$1");
   check(/The connection to gateway\.example\.test broke before an answer came, so nothing was drafted\./.test(drop) && !/Could not reach/.test(drop)
     && /title="net::ERR_CONNECTION_RESET"/.test(fail({ why: "dropped", said: null, code: "net::ERR_CONNECTION_RESET", host: "g" }, ""))
-    && /^Sends the description \(50[\s ]characters\) and the names of the categories and intents to h\.test, model m\.$/.test(none.trim())
-    && /4[\s ]cards from Returns as examples/.test(some),
+    && /^Sends the description \(50[\s ]characters\) and the names of the categories and scenarios to h\.test, model m\.$/.test(none.trim())
+    && /4[\s ]replies from Returns as examples/.test(some),
   "as28 a drop says the connection broke and nothing was drafted, its network word in the title; a situation with no category's"
     + " cards names no examples (\"" + none.trim() + "\"), one with them names them");
 });
@@ -740,7 +740,7 @@ await block(async () => {
   const wiz = S.wiz;
   await ACTS["ai-send"](b);
   check(asked[0].slice(0, 6).join("|") === "line|D|import|||Some replies" && sends0 === 0
-    && /Sends this text \(18,?400[\s\u00a0]characters\) and the names of the categories and intents to gateway\.example\.test, model m-7\./.test(line)
+    && /Sends this text \(18,?400[\s\u00a0]characters\) and the names of the categories and scenarios to gateway\.example\.test, model m-7\./.test(line)
     && /data-act="wiz-paste-go"/.test(back) && !/data-act="ai-send"/.test(back)
     && asked.filter((a) => a[0] === "send").length === 1 && asked.find((a) => a[0] === "send").slice(1, 3).join("|") === "D|import"
     && S.wiz === null && S.section === "proposals" && asked.some((a) => a[0] === "open" && a[2] === "D/inbox/model-import.ec")
@@ -764,8 +764,8 @@ await block(async () => {
     + " row, Split into cards still there");
 });
 /* as35b: an answer every proposal of which was refused says why in the failure's line itself, not only in its title. */
-const NONE_KEPT_SAID = { frame: "None of the proposed cards reached Proposals. Refused: {N}. The first was refused because {WHY}{LANGPART}.",
-  vars: { N: 1, WHY: { frame: "it has two reply texts in the same language" }, LANGPART: " (en)" } };
+const NONE_KEPT_SAID = { frame: "None of the proposed replies reached Proposals. Refused: {N}. The first was refused because {WHY}{LANGPART}.",
+  vars: { N: 1, WHY: { frame: "it has two texts in the same language" }, LANGPART: " (en)" } };
 async function as35bRun(source, uiLang) {
   const { S, door, ACTS } = importPage(SET, { aiJobSend: async () => ({ error: null, draft: null, proposal: null,
     failed: { why: "unusable", said: NONE_KEPT_SAID, sent: true, host: "gateway.example.test" } }) }, uiLang, source);
@@ -775,8 +775,8 @@ async function as35bRun(source, uiLang) {
   S.aiJob[P_KEY] = { state: "line", line: { host: "gateway.example.test", model: "m-7", chars: 12, file: "" }, words: "Some replies", shelf: "" };
   await ACTS["ai-send"](b);
   const seen = textOf(door()).replace(/\s+/g, " ");
-  const want = uiLang === "pl" ? "Pierwszą odrzucono, ponieważ ma dwie treści odpowiedzi w tym samym języku (en)."
-    : "The first was refused because it has two reply texts in the same language (en).";
+  const want = uiLang === "pl" ? "Pierwszą odrzucono, ponieważ ma dwie treści w tym samym języku (en)."
+    : "The first was refused because it has two texts in the same language (en).";
   return { ok: seen.indexOf(want) >= 0, said: seen.slice(0, 240) };
 }
 await block(async () => {
@@ -844,15 +844,15 @@ await block(async () => {
 
 const JOB1 = [
   ["Split with the organisation's model", "Podział przez model organizacji"],
-  ["Sends this text ({CHARS}) and the names of the categories and intents to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi ten tekst ({CHARS}) oraz nazwy kategorii i intencji."],
-  ["Sends the text of {FILE} ({CHARS}) and the names of the categories and intents to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi tekst pliku {FILE} ({CHARS}) oraz nazwy kategorii i intencji."],
+  ["Sends this text ({CHARS}) and the names of the categories and scenarios to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi ten tekst ({CHARS}) oraz nazwy kategorii i sytuacji."],
+  ["Sends the text of {FILE} ({CHARS}) and the names of the categories and scenarios to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi tekst pliku {FILE} ({CHARS}) oraz nazwy kategorii i sytuacji."],
   ["Splitting…", "Dzielenie…"],
-  ["Sends this text ({CHARS}), in {PARTS}, and the names of the categories and intents to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi ten tekst ({CHARS}), podzielony na części: {N}, oraz nazwy kategorii i intencji."],
-  ["Sends the text of {FILE} ({CHARS}), in {PARTS}, and the names of the categories and intents to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi tekst pliku {FILE} ({CHARS}), podzielony na części: {N}, oraz nazwy kategorii i intencji."],
+  ["Sends this text ({CHARS}), in {PARTS}, and the names of the categories and scenarios to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi ten tekst ({CHARS}), podzielony na części: {N}, oraz nazwy kategorii i sytuacji."],
+  ["Sends the text of {FILE} ({CHARS}), in {PARTS}, and the names of the categories and scenarios to {HOST}, model {MODEL}.", "Do {HOST}, model {MODEL}, trafi tekst pliku {FILE} ({CHARS}), podzielony na części: {N}, oraz nazwy kategorii i sytuacji."],
   ["Splitting… part {N} of {TOTAL}", "Dzielenie… część {N} z {TOTAL}"],
   /* the Polish was "… są w kolejce do przeglądu." before Review became „Do przejrzenia” in Studio's Polish */
-  ["{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their cards are in the review queue.", "Przed anulowaniem wysłano części: {N} z {TOTAL}; pozostałych nie wysłano. Karty z nich czekają w części Do przejrzenia."],
-  ["This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it split with Split into cards, which sends nothing.", "Ten tekst ma {CHARS}, a jeden import obejmuje najwyżej {MAX}, więc nic nie zostało wysłane. Zamiast tego można wczytać jego krótszą część albo podzielić całość przyciskiem Podziel na karty, który niczego nie wysyła."],
+  ["{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their replies are in the review queue.", "Przed anulowaniem wysłano części: {N} z {TOTAL}; pozostałych nie wysłano. Odpowiedzi z nich czekają w części Do przejrzenia."],
+  ["This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it split with Split into replies, which sends nothing.", "Ten tekst ma {CHARS}, a jeden import obejmuje najwyżej {MAX}, więc nic nie zostało wysłane. Zamiast tego można wczytać jego krótszą część albo podzielić całość przyciskiem Podziel na odpowiedzi, który niczego nie wysyła."],
 ];
 await block(async () => {
   const off = rowsOff(JOB1);
@@ -862,19 +862,19 @@ await block(async () => {
 const STAGE4 = [
   ["Draft with the organisation's model", "Szkic przez model organizacji"],
   ["What happened, and what does the team do about it?", "Co się stało i co zespół z tym robi?"],
-  ["Sends this card ({CHARS}) to {HOST}, model {MODEL}, with {CARDS} already written in that language as examples.",
-    "Do {HOST}, model {MODEL}, trafi ta karta ({CHARS}), a jako przykłady karty już napisane w tym języku: {N}."],
-  ["Sends the description ({CHARS}), {CARDS} from {CATEGORY} as examples, and the names of the categories and intents to {HOST}, model {MODEL}.",
-    "Do {HOST}, model {MODEL}, trafi opis ({CHARS}), nazwy kategorii i intencji, a jako przykłady karty z kategorii {CATEGORY}: {N}."],
-  ["Send", "Wyślij"], ["Drafting…", "Szkicowanie…"], ["model", "model"], ["other language", "drugi język"], ["new card", "nowa karta"],
+  ["Sends this reply ({CHARS}) to {HOST}, model {MODEL}, with {CARDS} already written in that language as examples.",
+    "Do {HOST}, model {MODEL}, trafi ta odpowiedź ({CHARS}), a jako przykłady odpowiedzi już napisane w tym języku: {N}."],
+  ["Sends the description ({CHARS}), {CARDS} from {CATEGORY} as examples, and the names of the categories and scenarios to {HOST}, model {MODEL}.",
+    "Do {HOST}, model {MODEL}, trafi opis ({CHARS}), nazwy kategorii i sytuacji, a jako przykłady odpowiedzi z kategorii {CATEGORY}: {N}."],
+  ["Send", "Wyślij"], ["Drafting…", "Szkicowanie…"], ["model", "model"], ["other language", "drugi język"], ["new reply", "nowa odpowiedź"],
   ["no source: written by the model", "bez źródła: napisane przez model"],
   ["Written by the model, not yet accepted", "Napisane przez model, jeszcze nie przyjęte"],
   ["Drafts waiting to be accepted, not in this revision: {N}", "Szkice czekające na przyjęcie, poza tym wydaniem: {N}"],
   ["Could not reach {HOST}, so nothing was drafted.", "Nie udało się połączyć z {HOST}, więc nic nie powstało."],
   ["{HOST} did not accept the key, so nothing was drafted.", "{HOST} nie przyjął klucza, więc nic nie powstało."],
   ["{HOST} is busy and asked for a pause, so nothing was drafted.", "{HOST} jest zajęty i poprosił o przerwę, więc nic nie powstało."],
-  ["No answer came in time. The text was sent; nothing was added.", "Odpowiedź nie nadeszła na czas. Tekst został wysłany; nic nie dodano."],
-  ["The answer could not be used. Nothing was added.", "Odpowiedzi nie dało się wykorzystać. Nic nie dodano."],
+  ["No answer came in time. The text was sent; nothing was added.", "Usługa AI nie odpowiedziała na czas. Tekst został wysłany; nic nie dodano."],
+  ["The answer could not be used. Nothing was added.", "Tego, co przysłała usługa AI, nie dało się wykorzystać. Nic nie dodano."],
   ["{HOST} answered with an error, so nothing was drafted.", "{HOST} odpowiedział błędem, więc nic nie powstało."],
   ["Open Settings", "Otwórz Ustawienia"], ["Cancel", "Anuluj"], ["Accept", "Przyjmij"], ["Discard", "Odrzuć"], ["Try again", "Spróbuj ponownie"],
 ];
@@ -938,9 +938,9 @@ await block(async () => {
   const s20k1 = textOf(aiLineHtml("import", l20k1.line || {})).replace(/ ([,.)])/g, "$1");
   const s61k = textOf(aiLineHtml("import", l61k.line || {})).replace(/ ([,.)])/g, "$1");
   check(l20k.line && l20k.line.parts === 1 && l20k1.line && l20k1.line.parts === 2 && l61k.line && l61k.line.parts === 4
-    && /Sends this text \(20,?000[\s\u00a0]characters\) and the names of the categories and intents to gateway\.example\.test, model m-7\./.test(s20k)
-    && /Sends this text \(20,?001[\s\u00a0]characters\), in 2 parts, and the names of the categories and intents to gateway\.example\.test, model m-7\./.test(s20k1)
-    && /Sends this text \(61,?300[\s\u00a0]characters\), in 4 parts, and the names of the categories and intents to gateway\.example\.test, model m-7\./.test(s61k),
+    && /Sends this text \(20,?000[\s\u00a0]characters\) and the names of the categories and scenarios to gateway\.example\.test, model m-7\./.test(s20k)
+    && /Sends this text \(20,?001[\s\u00a0]characters\), in 2 parts, and the names of the categories and scenarios to gateway\.example\.test, model m-7\./.test(s20k1)
+    && /Sends this text \(61,?300[\s\u00a0]characters\), in 4 parts, and the names of the categories and scenarios to gateway\.example\.test, model m-7\./.test(s61k),
   "as40 the line's part count equals importText's cut, for 20,000 (1), 20,001 (2) and 61,300 (4) characters");
 });
 
@@ -984,7 +984,7 @@ await block(async () => {
   const cancelledText = textOf(door()).replace(/\u00a0/g, " ").replace(/ ([,.)])/g, "$1");
   const wrote = inboxNames().filter((x) => was.indexOf(x) < 0);
   check(asks === 2 && r.proposal && wrote.some((x) => x.endsWith(".ec"))
-    && /2 of 4 parts were sent before Cancel; the rest were not\. Their cards are in the review queue\./.test(cancelledText),
+    && /2 of 4 parts were sent before Cancel; the rest were not\. Their replies are in the review queue\./.test(cancelledText),
   "as43 Cancel after piece 2 of 4 makes no third ask, its line says 2 of 4, and the two answered pieces' proposals are in the queue");
 });
 

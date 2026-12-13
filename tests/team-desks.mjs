@@ -1448,9 +1448,9 @@ async function main(argv) {
   const RELAY_AT = "C:/ud/relay/0123456789abcdef0123456789abcdef";
   /* MOVED 2026-12-02 (Team settings' second row, the copywriter's words): was "Members can share single cards of their own with named teammates,
      who keep or decline them. Turned off, no desk can share a new card; cards already kept, or already waiting, stay." */
-  const LINE_EN = "Team members can send individual cards to named colleagues.";
+  const LINE_EN = "Team members can send individual replies to named colleagues.";
   const PEND_OFF_EN = "Off here; the desks stop offering it once the next publish reaches them.", PEND_ON_EN = "On here; the desks offer it once the next publish reaches them.";
-  await leg("1013sw2 a relay team this Studio leads shows Sharing cards between teammates, On chosen where the team file says nothing and Off"
+  await leg("1013sw2 a relay team this Studio leads shows Sharing replies between team members, On chosen where the team file says nothing and Off"
     + " where it says off, with the copywriter's line beneath; a team on a folder, or one that is not this Studio's, shows no such row", async () => {
     const seen = async (a) => { answer = a; await P.desksLoad(); return mainHtml(); };
     const on = await seen(withTeam({}, { folder: RELAY_AT })), off = await seen(withTeam({ sharing: "off" }, { folder: RELAY_AT }));
@@ -1458,7 +1458,7 @@ async function main(argv) {
     answer = facts();
     await P.desksLoad();
     return /aria-checked="true" data-act="team-sharing" data-v="on"/.test(on) && /aria-checked="true" data-act="team-sharing" data-v="off"/.test(off)
-      && /Sharing cards between team members On .*Off On/.test(text(on)) && /Sharing cards between team members Off /.test(text(off)) && text(on).indexOf(LINE_EN) > 0
+      && /Sharing replies between team members On .*Off On/.test(text(on)) && /Sharing replies between team members Off /.test(text(off)) && text(on).indexOf(LINE_EN) > 0
       && !/team-sharing/.test(folder) && !/team-sharing/.test(theirs);
   });
   await leg("1013sw3 pressing Off sends the one word off and nothing else, shows what came back, and pressing what is chosen sends nothing", async () => {
@@ -1491,7 +1491,7 @@ async function main(argv) {
     await P.desksLoad();
     return eOff.indexOf(PEND_OFF_EN) > 0 && eOff.indexOf(PEND_ON_EN) < 0 && eOn.indexOf(PEND_ON_EN) > 0 && eOn.indexOf(PEND_OFF_EN) < 0
       && eDone.indexOf(PEND_OFF_EN) < 0 && eDone.indexOf(PEND_ON_EN) < 0
-      && pOff.indexOf("Udostępnianie kart między członkami zespołu") > 0
+      && pOff.indexOf("Udostępnianie odpowiedzi między członkami zespołu") > 0
       && pOff.indexOf("Wyłączone tutaj; stanowiska przestaną to oferować, gdy dotrze do nich następna publikacja.") > 0
       && pOn.indexOf("Włączone tutaj; stanowiska zaczną to oferować, gdy dotrze do nich następna publikacja.") > 0;
   });

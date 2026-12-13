@@ -2,7 +2,7 @@
  *
  *     node tests/card-new-shape.mjs
  *
- * A card was made plain and its shape chosen in the editor afterwards. The New card cover now offers One reply,
+ * A card was made plain and its shape chosen in the editor afterwards. The New card cover now offers One text,
  * Alternatives or Steps, so a lead making a card of steps says so once, at the start; the shape goes through addCard, and
  * the text typed on the cover is the first reply, written as the Replies block writes it.
  *
@@ -15,25 +15,25 @@
  *        pinned engine's v2Mark (a blank line kept as one break), lint clean, and the desk's own read finds one step; in a
  *        catalog whose primary language is Polish the step is written under pl, beside the title
  *   ns2  the same with Alternatives: an unlabelled alternative, read back by the desk as one
- *   ns3  One reply is today's card byte for byte, whether the shape is left out, empty or "plain": the text as typed, the
+ *   ns3  One text is today's card byte for byte, whether the shape is left out, empty or "plain": the text as typed, the
  *        fields in the order the importer writes them
  *   ns4  a shape the format has not got is refused in saveCard's words and nothing is written, by addCard and by saveCard's
  *        `replies` alike, "alternatives" (the word the refusal itself says) among them; a shape with no text is a card of
  *        that shape with no body, as a plain card with no text has none
- *   ns5  the cover offers the shape as the editor's own three, One reply set, the text box called Text, and no line under
- *        the choice: the editor's line for One reply points to boxes the cover has not got
+ *   ns5  the cover offers the shape as the editor's own three, One text set, the text box called Text, and no line under
+ *        the choice: the editor's line for One text points to boxes the cover has not got
  *   ns6  choosing Steps or Alternatives sets it, names the text box for the first reply, says what the shape is in the
  *        editor's words and that line alone, and keeps what was typed in the title, the category and the text; a tab
  *        keeping the cover keeps it
  *   ns7  with a shape set, a blank line typed in the text is said under it in the Replies block's words, and still after
- *        the cover is painted again for another shape; not otherwise, and never with One reply
- *   ns8  New card with Steps set asks addCard with the shape and makes a step card, open in the editor; with One reply the
+ *        the cover is painted again for another shape; not otherwise, and never with One text
+ *   ns8  New card with Steps set asks addCard with the shape and makes a step card, open in the editor; with One text the
  *        call is the four values it always was; with Alternatives the call's shape is alts, the card's bodyShape is alts
  *        and its body starts [alt]; the first card of a new catalog, its category named on the cover, keeps its shape the
  *        same way, for Steps and for Alternatives
  *   ns14 a press with Steps, and one with Alternatives, each with a body of only spaces, asks addCard with the shape and
  *        makes a card of that shape with no body
- *   ns9  the cover opens at One reply again, whatever was chosen the time before
+ *   ns9  the cover opens at One text again, whatever was chosen the time before
  *   ns10 a Polish Studio's cover says all of it in Polish, the Replies row's own label included
  *   ns11 choosing a shape puts the hand back on the shape chosen, where the keyboard left it, and not in the card's title
  *   ns12 a tab that hides the cover and comes back shows it at the shape it kept, with what was typed, whatever another
@@ -135,7 +135,7 @@ async function main() {
     "ns2 Alternatives makes an alternatives card with one unlabelled alternative, lint clean, read back by the desk as one: "
     + JSON.stringify([alDisk.body, alErr.length, alBack]));
 
-  /* ns3: One reply, three ways of not choosing, each today's card to the byte */
+  /* ns3: One text, three ways of not choosing, each today's card to the byte */
   const want = JSON.stringify({ shelf, title: { en: "Widuma plain" }, bodyShape: "plain", body: { en: TYPED } });
   const plains = [];
   for (const shape of [undefined, "", "plain"]) {
@@ -144,7 +144,7 @@ async function main() {
     plains.push([sansId(c), sansId(cardOnDisk(dir, c.id))]);
   }
   check(plains.every(([r, d]) => r === want && d === want),
-    "ns3 One reply is today's card byte for byte, the text as typed, with the shape left out, empty or plain: "
+    "ns3 One text is today's card byte for byte, the text as typed, with the shape left out, empty or plain: "
     + JSON.stringify(plains.map(([r, d]) => r === want && d === want)));
 
   /* ns4: a shape the format has not got; a shape with no text */
@@ -161,7 +161,7 @@ async function main() {
   const untouched = fs.readFileSync(path.join(dir, "draft.json"), "utf8") === bytes;
   const bare = (await S.addCard(dir, shelf, "Widuma bare", "  ", "steps")).card;
   const bareDisk = cardOnDisk(dir, bare.id);
-  check(odd.length === 12 && odd.every((e) => e === "a card holds one reply, alternatives or steps") && untouched
+  check(odd.length === 12 && odd.every((e) => e === "a reply holds one text, alternatives or steps") && untouched
         && bareDisk.bodyShape === "steps" && !("body" in bareDisk),
     "ns4 a shape the format has not got is refused in saveCard's words by addCard and saveCard alike and the draft is"
     + " untouched; a step card with no text has no body: " + JSON.stringify([odd, untouched, bareDisk.bodyShape, "body" in bareDisk]));
@@ -220,11 +220,11 @@ async function main() {
   Object.assign(P.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", sel: null, err: null });
   await newCard(P);
   const c0 = h.node("#edw-card").innerHTML;
-  check(radios(c0).join() === "plain*,alts,steps" && /role="radiogroup" aria-label="Replies"/.test(c0)
-        && /data-v="plain"[^>]*>One reply</.test(c0) && /data-v="alts"[^>]*>Alternatives</.test(c0) && /data-v="steps"[^>]*>Steps</.test(c0)
+  check(radios(c0).join() === "plain*,alts,steps" && /role="radiogroup" aria-label="Text"/.test(c0)
+        && /data-v="plain"[^>]*>One text</.test(c0) && /data-v="alts"[^>]*>Alternatives</.test(c0) && /data-v="steps"[^>]*>Steps</.test(c0)
         && label(c0) === "Text" && !/newCardBlank/.test(c0) && !/The agent chooses|Sent one after another/.test(c0)
         && shapeLine(c0) === null,
-    "ns5 the cover offers One reply, Alternatives and Steps, One reply set, the text box is Text, and no line is said under"
+    "ns5 the cover offers One text, Alternatives and Steps, One text set, the text box is Text, and no line is said under"
     + " the choice: " + JSON.stringify([radios(c0), label(c0), shapeLine(c0)]));
 
   /* ns6: typed first, then the shape chosen */
@@ -248,7 +248,7 @@ async function main() {
   /* ns7: the blank-line note, through the page's own input handler */
   const typeIn = (v) => { const box = h.node("#newCardBody"); box.value = v; box.id = "newCardBody";
     h.doc.heard.filter((x) => x.type === "input").forEach((x) => x.fn({ target: box })); return !h.node("#newCardBlank").hidden; };
-  const note = /<span class="n rp-warn" id="newCardBlank" hidden>A blank line would split this reply in two on the desks, so it is saved as a single line break\.<\/span>/;
+  const note = /<span class="n rp-warn" id="newCardBlank" hidden>A blank line would split this text in two on the desks, so it is saved as a single line break\.<\/span>/;
   const said = [typeIn("Line one.\n\nLine two.")];
   await P.ACTS["card-new-shape"](el({ "data-v": "steps" }));            /* painted again over the blank line typed */
   said.push(!h.node("#newCardBlank").hidden, typeIn("Line one.\nLine two."), typeIn("Line one.\n \nLine two."));
@@ -256,9 +256,9 @@ async function main() {
   const c3 = h.node("#edw-card").innerHTML;
   check(note.test(c2) && said.join() === "true,true,false,true" && !/newCardBlank/.test(c3) && label(c3) === "Text",
     "ns7 with a shape set a blank line typed in the text is said under it in the Replies block's words, still after the"
-    + " shape is changed, and with One reply there is no such line: " + JSON.stringify(said));
+    + " shape is changed, and with One text there is no such line: " + JSON.stringify(said));
 
-  /* ns8: New card, with Steps and with One reply */
+  /* ns8: New card, with Steps and with One text */
   await P.ACTS["card-new-shape"](el({ "data-v": "steps" }));
   h.node("#newCard").value = "Widuma made"; h.node("#newCardCat").value = shelf; h.node("#newCardBody").value = "Pierwszy.\n\nNadal pierwszy.";
   calls.length = 0;
@@ -315,7 +315,7 @@ async function main() {
         && !!nexanShelf
         && JSON.stringify(askedNexan) === JSON.stringify([[nexanShelf.id, "Widuma nexan", "Sarnesk raz.", "alts"]])
         && nexanCard && nexanCard.bodyShape === "alts" && !!(nexanCard.body && nexanCard.body.en && nexanCard.body.en.startsWith("[alt]\n")),
-    "ns8 New card with Steps asks addCard with the shape and makes a step card, open in the editor; with One reply the call"
+    "ns8 New card with Steps asks addCard with the shape and makes a step card, open in the editor; with One text the call"
     + " is the four values it was; with Alternatives the call's shape is alts and the body starts [alt]; a new catalog's"
     + " first card, its category named on the cover, keeps Steps and Alternatives alike: "
     + JSON.stringify([asked, madeCard && madeCard.body, askedPlain, askedFirst, firstCard && [firstCard.bodyShape, firstCard.body],
@@ -345,7 +345,7 @@ async function main() {
     + JSON.stringify([askedSpaces, spacesCard && [spacesCard.bodyShape, "body" in spacesCard],
       askedSpacesAlts, spacesAltsCard && [spacesAltsCard.bodyShape, "body" in spacesAltsCard]]));
 
-  /* ns15: a card created as Steps or Alternatives opens with a second empty reply focused; One reply holds one */
+  /* ns15: a card created as Steps or Alternatives opens with a second empty reply focused; One text holds one */
   P.__set("CV2", await import("data:text/javascript;base64," + Buffer.from(CV2src).toString("base64")));
   await newCard(P);
   await P.ACTS["card-new-shape"](el({ "data-v": "steps" }));
@@ -390,17 +390,17 @@ async function main() {
         && alRp.blocks[0].text.en === "Wariant pierwszy." && !alRp.blocks[1].text.en && alFocus === '[data-rp="1"]'
         && alDiskBefore && alDiskBefore.body.en === "[alt]\nWariant pierwszy." && alErrBefore.length === 0
         && plRp && plRp.shape === "plain" && plRp.blocks.length === 1 && plRp.blocks[0].text.en === "Tylko jedna odpowiedz.",
-    "ns15 a card created as Steps or Alternatives opens with a second empty reply focused; One reply holds one: "
+    "ns15 a card created as Steps or Alternatives opens with a second empty reply focused; One text holds one: "
     + JSON.stringify([stRp && stRp.blocks, stFocus, alRp && alRp.blocks, alFocus, plRp && plRp.blocks]));
 
-  /* ns9: the cover opens at One reply whatever was chosen last */
+  /* ns9: the cover opens at One text whatever was chosen last */
   await newCard(P);
   await P.ACTS["card-new-shape"](el({ "data-v": "alts" }));
   await P.ACTS["ce-cancel"]();   /* the cover left (moved, board 1018 H: was P.S.cover = null) */
   await newCard(P);
   const c4 = h.node("#edw-card").innerHTML;
   check(radios(c4).join() === "plain*,alts,steps" && label(c4) === "Text" && shapeLine(c4) === null,
-    "ns9 the cover opens at One reply again after Alternatives was chosen and the cover left: " + JSON.stringify(radios(c4)));
+    "ns9 the cover opens at One text again after Alternatives was chosen and the cover left: " + JSON.stringify(radios(c4)));
 
   /* ns10: in Polish */
   const hp = page("pl"), PP = hp.page;
@@ -411,10 +411,10 @@ async function main() {
   const p1 = hp.node("#edw-card").innerHTML;
   await PP.ACTS["card-new-shape"](el({ "data-v": "alts" }));
   const p2 = hp.node("#edw-card").innerHTML;
-  /* `>Replies<` is the row's visible label, which a screen reader's aria-label does not stand in for */
-  const english = /One reply|Alternatives|>Steps<|>Replies<|First step|First alternative|Sent one after|The agent chooses|A blank line|aria-label="Replies"/;
+  /* `>Text<` is the row's visible label, which a screen reader's aria-label does not stand in for */
+  const english = /One text|Alternatives|>Steps<|>Text<|First step|First alternative|Sent one after|The agent chooses|A blank line|aria-label="Text"/;
   const rowLabel = (html) => (/<span class="k">([^<]*)<\/span><div class="row2">/.exec(html) || [])[1] || null;
-  check(/aria-label="Odpowiedzi"/.test(p0) && rowLabel(p0) === "Odpowiedzi" && />Jedna odpowiedź</.test(p0) && />Warianty</.test(p0) && />Kroki</.test(p0)
+  check(/aria-label="Treść"/.test(p0) && rowLabel(p0) === "Treść" && />Jeden tekst</.test(p0) && />Warianty</.test(p0) && />Kroki</.test(p0)
         && label(p1) === "Pierwszy krok" && label(p2) === "Pierwszy wariant"
         // MOVED (wording): && /Wysyłane po kolei/.test(p1) && /Agent wybiera/.test(p2) && /Pusta linijka podzieliłaby/.test(p2)
         && /Wysyłane po kolei/.test(p1) && /Agent wybiera/.test(p2) && /Pusta linia podzieliłaby/.test(p2)

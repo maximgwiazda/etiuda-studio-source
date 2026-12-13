@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as Engine from "../src/engine.mjs";
-import { LINT_FRAMES, lintSaid } from "../src/lint-said.mjs";
+import { LINT_FRAMES, lintSaid, displayLintSaid } from "../src/lint-said.mjs";
 import { say } from "../src/refusal.mjs";
 import * as S from "../src/studio.mjs";
 import { DRAFT_FILE, PROJECT_FILE } from "../src/publish.mjs";
@@ -14,7 +14,7 @@ import { clearScratch, dropScratch } from "./scratch.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "format-said");
-const EXPECTED = 5;
+const EXPECTED = 9;
 const PENDING = "[PL pending] ";
 
 let asserted = 0, failed = 0;
@@ -26,12 +26,12 @@ function check(cond, line) {
 
 /* THE SIXTEEN SENTENCES, as the frames src/lint-said.mjs holds for the six fields. */
 const NEW_FRAMES = [
-  "card {ID}: {FLAG} is {VALUE}, wanted true or absent",
-  "card {ID}: next is not a list",
-  "card {ID}: next[{I}] is not an entry with a to",
-  "card {ID}: next[{I}] names the card itself",
-  "card {ID}: next[{I}] names {TO}, which is no card",
-  "card {ID}: next[{I}] names {TO} a second time",
+  "reply {ID}: {FLAG} is {VALUE}, wanted true or absent",
+  "reply {ID}: next is not a list",
+  "reply {ID}: next[{I}] is not an entry with a to",
+  "reply {ID}: next[{I}] names the reply itself",
+  "reply {ID}: next[{I}] names {TO}, which is no reply",
+  "reply {ID}: next[{I}] names {TO} a second time",
   "notes: not a table of text by language",
   "notes.{CODE}: a language this catalog does not declare",
   "notes.{CODE}: not text",
@@ -104,6 +104,7 @@ async function main(argv) {
   /* ---- 2. THE CONTROLS ----------------------------------------------------------------------- */
 
   check(lintSaid("card c-one: shelf absent").frame === "card {ID}: shelf absent"
+        && displayLintSaid(lintSaid("card c-one: shelf absent")).frame === "reply {ID}: shelf absent"
         && lintSaid("tag t-one: the id is claimed twice").frame === "tag {ID}: the id is claimed twice",
     "fs2a CONTROL: lines said before this build are still said by the frame they had, not by a new one");
   check(lintSaid("card c-one: retired is, wanted true or absent") === null
@@ -126,6 +127,49 @@ async function main(argv) {
         && row.go && row.go.section === "cards" && row.go.id === d.cards[0].id,
     "fs3a the lint list's row for a bad `retired` carries the frame for a Polish screen and still jumps to its card: "
     + JSON.stringify(row && { said: row.said && row.said.frame, card: row.card }));
+
+  /* ---- 4. THE SCENARIO TOKENS' FORMER SPELLINGS, AND z OR ze WRITTEN BEFORE THE INSTRUMENTAL ----------------------- */
+
+  const SENTENCE = "{OLD} is no longer a token. Write {NEW} in its place.";
+  const langText = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
+  const req = { id: F.tagId("Seat booking"), kind: "request", topic: { en: "seat booking", pl: "rezerwacja miejsca" },
+    clause: { en: "booking a seat", pl: "rezerwacją miejsca" } };
+  const openRows = async (name, edit) => {
+    const at = path.join(SCRATCH, name);
+    fs.mkdirSync(at, { recursive: true });
+    const dd = JSON.parse(JSON.stringify(base)); dd.tags.push(JSON.parse(JSON.stringify(req))); edit(dd); rehash(dd);
+    fs.writeFileSync(path.join(at, DRAFT_FILE), JSON.stringify(dd, null, 1) + "\n");
+    fs.writeFileSync(path.join(at, PROJECT_FILE), JSON.stringify({ id: dd.id, rev: 0, edition: "", draft: DRAFT_FILE }, null, 1) + "\n");
+    return { d: dd, rows: (await S.openProject(at)).lint.rows };
+  };
+  const old = await openRows("old", (dd) => { dd.cards[0].body.pl += " Pomoc z {INTENT}. Temat: {TOPIC}. {Z} {SCENARIO_INSTRUMENTAL}."; });
+  const oldRows = old.rows.filter((r) => /\{(INTENT|TOPIC|Z)\}/.test(r.why));
+  const newOf = (r) => r.said && r.said.frame === SENTENCE ? r.said.vars.OLD + ">" + r.said.vars.NEW : "";
+  check(oldRows.length === 3 && oldRows.every((r) => r.severity === "error" && r.card === old.d.cards[0].id && r.go && r.go.field === "body" && r.go.lang === "pl")
+        && oldRows.map(newOf).sort().join(" ") === "{INTENT}>{SCENARIO_INSTRUMENTAL} {TOPIC}>{SCENARIO_NOMINATIVE} {Z}>z"
+        && oldRows.every((r) => r.what === say(SENTENCE, r.said.vars))
+        && langText.indexOf(JSON.stringify(SENTENCE) + ":\n      " + JSON.stringify("{OLD} nie jest już tokenem. W jego miejsce należy wpisać {NEW}.")) >= 0,
+    "fs4a {INTENT}, {TOPIC} and {Z} in a reply are each one error in the designer's sentence naming what to write in its place, jumping to that"
+    + " reply's Polish text, and none is said as a variable the desk does not fill: " + JSON.stringify(old.rows.map((r) => r.what)));
+  const zz = await openRows("zze", (dd) => { dd.cards[0].body.pl += " Pomoc z {SCENARIO_INSTRUMENTAL}, ze {SCENARIO_INSTRUMENTAL} i Z {SCENARIO_INSTRUMENTAL}."; });
+  const oz = await openRows("o", (dd) => { dd.cards[0].body.pl += " Pytanie o {SCENARIO_INSTRUMENTAL}."; });
+  check(zz.rows.filter((r) => r.card === zz.d.cards[0].id).length === 0
+        && oz.rows.some((r) => r.card === oz.d.cards[0].id && /^card 1: Polish body puts a bare "o" in front of \{SCENARIO_INSTRUMENTAL\}/.test(r.why))
+        && !/Write a plain z there/.test(langText),
+    "fs4b z, ze and Z written before {SCENARIO_INSTRUMENTAL} are no finding, and no Studio words ask for a plain z; CONTROL: an o there is"
+    + " still the pinned lint's: " + JSON.stringify({ zz: zz.rows.map((r) => r.what), o: oz.rows.map((r) => [r.why, r.card]), lang: /Write a plain z there/.test(langText) }));
+  const named = lintCatalog(rehash(Object.assign(JSON.parse(JSON.stringify(base)),
+    { variables: { list: [{ name: "TOPIC", rules: [{ when: [], write: { en: "x", pl: "y" } }] }] } }))).errors;
+  const namedSaid = named.map((l) => displayLintSaid(lintSaid(l)));
+  check(named.length === 1 && namedSaid[0] && namedSaid[0].frame === SENTENCE && namedSaid[0].vars.OLD === "{TOPIC}"
+        && namedSaid[0].vars.NEW === "{SCENARIO_NOMINATIVE}" && say(lintSaid(named[0]).frame, lintSaid(named[0]).vars) === named[0],
+    "fs4c a variable named TOPIC is the pinned reader's line, said in the same sentence: " + JSON.stringify({ named, namedSaid }));
+  const tagLine = lintCatalog(rehash(Object.assign(JSON.parse(JSON.stringify(base)), { tags: [shelf, { id: req.id, kind: "request" }] }))).errors;
+  const tagSaid = tagLine.map((l) => displayLintSaid(lintSaid(l)));
+  check(tagLine.length === 1 && tagSaid[0] && tagSaid[0].frame === "scenario {ID}: neither a nominative nor an instrumental in {LANG}, the primary language"
+        && tagSaid[0].vars.ID === req.id && tagSaid[0].vars.LANG === "en",
+    "fs4d a scenario with neither form in the primary language is the pinned reader's line, said in Studio's words for it: "
+    + JSON.stringify({ tagLine, tagSaid }));
 
   process.stdout.write("\nformat-said  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   if (asserted !== EXPECTED) {

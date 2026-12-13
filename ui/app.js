@@ -1456,7 +1456,7 @@
       : "";
     $("#chrome").innerHTML =
       '<input class="field grow" id="q" placeholder="'
-      + esc(S.find && S.find.scope ? T("Find in the ticked cards") : T("Search cards, intents and categories")) + '" value="' + esc(S.q) + '">'
+      + esc(S.find && S.find.scope ? T("Find in the ticked replies") : T("Search replies, scenarios and categories")) + '" value="' + esc(S.q) + '">'
       /* FIND AND REPLACE, BESIDE THE SEARCH THAT HOLDS THE WORD (C09, 9a): a glyph and no word, as the table's order
          arrows are, so the row keeps the room the 900px minimum needs; Ctrl+H does the same. */
       + (S.section === "cards" ? '<button class="btn icon" data-act="find-open" title="'
@@ -1599,8 +1599,8 @@
     }
     const c = S.open.counts, f = S.open.lint;
     $("#rail").innerHTML = '<div class="grp">' + esc(T("The catalog")) + "</div>"
-      + railRow("cards", T("Cards"), c.cards, S.section === "cards", I("cards"))
-      + railRow("intents", T("Intents"), c.intents, S.section === "intents", I("intents"))
+      + railRow("cards", T("Replies"), c.cards, S.section === "cards", I("cards"))
+      + railRow("intents", T("Scenarios"), c.intents, S.section === "intents", I("intents"))
       + railRow("categories", T("Categories"), c.cats, S.section === "categories", I("categories"))
       /* THE PATHS MAP (S3c). The number is how many paths start in this catalog, pathsStarts()'s count: each live card
          that links on and that no live card links to, and one card for a loop nothing leads into; empty at nought. */
@@ -1925,7 +1925,7 @@
      was read from. Every edit on this screen replaces those maps rather than writing into them
      (the input handler, saveJob); one written into in place would be searched as it was. */
   const HAY = new WeakMap();
-  /* THE SEARCH BOX PROMISES CATEGORIES AND INTENTS ("Search cards, intents and categories"), so a card is also found by the
+  /* THE SEARCH BOX PROMISES CATEGORIES AND INTENTS ("Search replies, scenarios and categories"), so a card is also found by the
      name of the category it sits in and by the name of each intent it carries, in every declared language as its own text
      is: a category's `label`, an intent's `topic` and `clause` (board 1018, piece C). That text is NOT kept in HAY: a card's shelf and intents are written in
      place (the category select, the intent ticks, the save's answer) and a tag is renamed by replacing the tag list, so
@@ -2068,10 +2068,10 @@
   function headHtml() {
     const shown = visibleCards();
     const all = shown.length > 0 && shown.every((c) => S.ticks.has(c.id));
-    return '<tr><th class="tk">' + tickCell(all, T("Cards"), "tick-all", "") + "</th><th>" + esc(T("Card")) + viewBar() + "</th><th>" + esc(T("Category"))
+    return '<tr><th class="tk">' + tickCell(all, T("Replies"), "tick-all", "") + "</th><th>" + esc(T("Reply")) + viewBar() + "</th><th>" + esc(T("Category"))
       + "</th>" + langs().map((l) => '<th data-lang="' + esc(l) + '">' + esc(langName(l))
         + "</th>").join("")
-      + '<th class="wide-only">' + esc(T("Intent")) + "</th><th>" + esc(T("Last edit"))
+      + '<th class="wide-only">' + esc(T("Scenario")) + "</th><th>" + esc(T("Last edit"))
       + "</th></tr>";
   }
 
@@ -2233,18 +2233,18 @@
    * retired: their stored fields stay in the format, and nothing here writes them. */
   const CARD_TICKS = ["allIntents", "intentTop"];
   const cardTickOn = (c, k) => !!c[k];
-  const linkedTag = () => '<span class="cbadge hit" title="' + esc(T("Linked to the selected intent")) + '">' + esc(T("Linked ##tag")) + "</span>";
+  const linkedTag = () => '<span class="cbadge hit" title="' + esc(T("Linked to the selected scenario")) + '">' + esc(T("Linked ##tag")) + "</span>";
   /** The language a card is pinned to, where the catalog still declares it; else "". */
   /** What a card's Advanced fold holds, in a line. */
   function advWords(c) {
     const sh = c && c.bodyShape && c.bodyShape !== "plain" ? rpShapes().find((x) => x[0] === c.bodyShape) : null, pin = pinOf(c);
-    return [sh ? sh[1].toLowerCase() : "", c && c.allIntents ? T("every intent") : "", c && c.intentTop ? T("top") : "",
+    return [sh ? sh[1].toLowerCase() : "", c && c.allIntents ? T("every scenario") : "", c && c.intentTop ? T("top") : "",
       pin ? T("{L} only", { L: langCode(pin) }) : ""].filter(Boolean).join(" · ") || T("nothing set");
   }
   const pinOf = (c) => (c && langs().length > 1 && langs().indexOf(c.lockLang) >= 0 ? c.lockLang : "");
   /** The sentence that says what a shape does. */
   const rpSays = (shape) => (shape === "alts" ? T("The agent chooses one of these to send.")
-    : shape === "steps" ? T("Sent one after another, each when the agent is ready.") : T("One reply, written above in each language's box."));
+    : shape === "steps" ? T("Sent one after another, each when the agent is ready.") : T("One text, written above in each language's box."));
   function cardOwnHtml(c) {
     const r = repliesOf(c);
     const tick = (k, said) => {
@@ -2253,7 +2253,7 @@
         + '" tabindex="0" aria-label="' + esc(said.split("{INT}").join(T("Linked ##tag"))) + '"></span>'
         + "<span>" + withHtml(said, "INT", linkedTag()) + "</span></label>";
     };
-    const shape = r ? '<div class="adv-shape">' + seg("rp-shape", rpShapes(), r.shape, "", T("Reply shape"))
+    const shape = r ? '<div class="adv-shape">' + seg("rp-shape", rpShapes(), r.shape, "", T("Text shape"))
       + '<span class="adv-n">' + esc(rpSays(r.shape)) + "</span></div>" : "";
     /* One language declared, a pin stored on a language no longer declared still shows, ticked and with no segment, so it can be cleared. */
     const ls = langs(), pin = pinOf(c), stale = ls.length < 2 && !!c.lockLang && ls.indexOf(c.lockLang) < 0, on = !!pin || stale;
@@ -2264,7 +2264,7 @@
       + esc(T("Always one language")) + "</span></label>"
       + (on ? pinSeg : pinSeg.split(' tabindex="0"').join(' tabindex="-1" aria-disabled="true"')) + "</div>"; /* plant:pin-off-keys */
     return '<div class="kv adv" id="cardOwn">' + shape
-      + tick("allIntents", T("Wears {INT} under every intent")) + tick("intentTop", T("First among the cards marked {INT}"))
+      + tick("allIntents", T("Wears {INT} under every scenario")) + tick("intentTop", T("First among the replies marked {INT}"))
       + pinRow + "</div>";
   }
   const cardOwnPaint = (c, keep) => { onScreen("cards"); if (S.sel === c.id) edPart("cardOwn", cardOwnHtml(c), keep); };
@@ -2273,7 +2273,7 @@
   function stampHtml(c, l) {
     const on = !!c.commits;
     return '<button type="button" class="ce-stamp" id="cardStamp-' + esc(l) + '" data-act="commits" aria-pressed="' + (on ? "true" : "false") + '" title="'
-      + esc(T("For a card that tells the customer what the firm will do, or has done: a refund, a parcel sent, a date kept.")) + '">'
+      + esc(T("For a reply that tells the customer what the firm will do, or has done: a refund, a parcel sent, a date kept.")) + '">'
       + I("commitment") + esc(T("Commits the firm")) + "</button>";
   }
 
@@ -2392,7 +2392,7 @@
       const walk = mgWalk(), at = walk.findIndex((x) => x.r && x.card === c.id); /* plant:ml-count */
       return '<div class="bub mg-bub" data-side="below" id="mgBub"><span class="bub-tip"></span><p>'
         + esc(T("Reads like {KIND}.", { KIND: ruleSaid(sug.kind) || sug.rule || "" })) + " "
-        + esc(T("If the card commits the firm, mark it, and desks show it with a stamp.")) + '</p><div class="mg-acts">'
+        + esc(T("If the reply commits the firm, mark it, and desks show it with a stamp.")) + '</p><div class="mg-acts">'
         + '<button class="btn sm" data-act="mg-mark">' + I("commitment") + esc(T("Mark as a commitment")) + "</button>"
         + '<button class="btn sm" data-act="mg-not">' + esc(T("Not a commitment")) + "</button>"
         + '<span class="mg-next">' + keyed(T("{AT} of {ALL} · F8: next", { AT: at < 0 ? walk.length + 1 : at + 1, ALL: walk.length + (at < 0 ? 1 : 0) }))
@@ -2414,10 +2414,11 @@
   function mgField(c, l, i) {
     const one = i == null, sug = mgSug(c, l, i), v = boxText(c, l, i), desc = mlDesc(c, l, i); /* plant:ml-desc */
     const w = ceWinOf(c.id), marks = ckWith(c, l, i, mlMarks(c, l, i)); /* plant:ml-marks */
+    const word = one ? "" : c.bodyShape === "steps" ? T("Step {N}", { N: i + 1 }) : T("Alternative {N}", { N: i + 1 });
     if (w) mlBaseOf(w, boxKey(l, i), v);
     return '<div class="mg-field"><div class="mg-mirror" aria-hidden="true">' + mgMirror(v, sug ? sug.phrase : "", marks)
       + '</div><textarea class="ta' + (one ? ' tall" data-f="body"' : '" data-rp="' + i + '"') + ' data-l="' + esc(l) + '"'
-      + (one ? "" : ' aria-label="' + esc(T("Reply {N}", { N: i + 1 }) + " " + langCode(l)) + '"')
+      + (one ? "" : ' aria-label="' + esc(word + " " + langCode(l)) + '"')
       + (desc ? ' aria-description="' + esc(desc) + '"' : sug ? ' aria-description="' + esc(T("Checks: “{PHRASE}” reads like a commitment.", { PHRASE: mgPhrase(sug.phrase) })) + '"' : ckDesc(c, l, i, false))
       + ">" + esc(v) + '</textarea></div><div class="mg-slot" data-mg="' + esc(boxKey(l, i)) + '">' + mgSlot(c, l, i) + "</div>";
   }
@@ -2757,8 +2758,11 @@
    *
    * THE LOGIC IS THE DESK'S src/modules/card-margin.js, copied: this page cannot import that module (it needs the desk's DOM), and
    * tests/card-window.mjs ckw45 holds each copy equal to the pin's own function, sliced out of its text. */
-  const ML_BARE = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "AGENT", "INIT", "ROLE", "INTENT", "ACTION", "TOPIC", "Z"];
-  const ML_ARGS = ["GENDER", "GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "INTENT", "TOPIC", "AGENT", "ROLE", "DAYPART"];
+  const ML_BARE = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "AGENT", "INIT", "ROLE", "SCENARIO_INSTRUMENTAL", "ACTION", "SCENARIO_NOMINATIVE"];
+  const ML_ARGS = ["GENDER", "GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "SCENARIO_INSTRUMENTAL", "SCENARIO_NOMINATIVE", "AGENT", "ROLE", "DAYPART"];
+  /* The scenario tokens' former spellings, each with what is written in its place: Studio's own words for a finding about one,
+     where the desk's copy above says only that it goes out as typed. */
+  const ML_RETIRED = { "{INTENT}": "{SCENARIO_INSTRUMENTAL}", "{TOPIC}": "{SCENARIO_NOMINATIVE}", "{Z}": "z" };
   /* Filled where an older edition carries it, so a chip, and never offered as a near name. */
   const ML_KEPT = ["PAX"];
   const ML_NAME = /^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
@@ -2794,7 +2798,7 @@
     return d[a.length][b.length];
   }
   /* NEAR is one edit, two where the longer name has six letters or more, and none where either has two or fewer, so {X} is never
-     offered {Z}; case never counts. Offered only where exactly one field is near, and never GENDER or a kept name. */
+     offered {Y}; case never counts. Offered only where exactly one field is near, and never GENDER or a kept name. */
   function mlNear(inner, known) {
     const m = /^([^:]*)(:[^]*)?$/.exec(String(inner == null ? "" : inner));
     const name = m[1].toUpperCase(), rest = m[2] || "";
@@ -2912,6 +2916,7 @@
         base: w.mlBase && boxKey(x, null) in w.mlBase ? w.mlBase[boxKey(x, null)] : null })) : [];
       mlFindings({ text, base, known, silenced: ml.sil, others }).forEach((f) => {
         if (f.kind === "field") f.sug = mlNearHere(f, known);
+        if (f.kind === "field" && ML_RETIRED[f.raw]) { f.retired = true; f.sug = ML_RETIRED[f.raw]; }
         out.push(Object.assign(f, { bl: l, i: f.kind === "lang" ? null : i }));
       });
     });
@@ -2964,10 +2969,9 @@
       case "AGENT": return T("the name customers see");
       case "INIT": return T("the initials of the name customers see");
       case "ROLE": return T("who is on the chat");
-      case "INTENT": return T("the intent chosen in this conversation");
+      case "SCENARIO_INSTRUMENTAL": return T("the chosen scenario in the instrumental");
       case "ACTION": return T("what was done, for internal comments");
-      case "TOPIC": return T("the topic of the chosen intent");
-      case "Z": return T("z or ze, to suit the word after it");
+      case "SCENARIO_NOMINATIVE": return T("the chosen scenario in the nominative");
       case "DAYPART": return T("words chosen by the time of day");
     }
     return "";
@@ -2976,11 +2980,13 @@
   /** The heading of a finding, plain: said aloud, and the box's description. */
   function mlHead(f) {
     if (f.kind === "lang") return T("{TAB} still has the previous text", { TAB: winLangWord(f.l) });
+    if (f.retired) return T("{OLD} is no longer a token. Write {NEW} in its place.", { OLD: f.raw, NEW: f.sug });
     if (f.sug) return T("Perhaps {SUGGESTED}, {WHAT}?", { SUGGESTED: f.sug, WHAT: mlWhat(mlSugName(f.sug), mlKnown()) });
     return T("{TOKEN} reaches the customer exactly as typed", { TOKEN: f.raw });
   }
   function mlLine(f) {
-    if (f.kind === "lang") return T("In that language, the card still goes out as it was before this edit.");
+    if (f.kind === "lang") return T("In that language, the reply still goes out as it was before this edit.");
+    if (f.retired) return "";
     if (f.sug) return T("{TOKEN} is not a variable this catalog fills, so the customer would see it as typed, braces and all.", { TOKEN: f.raw });
     return T("This catalog fills no variable by that name.");
   }
@@ -2994,6 +3000,11 @@
       head = esc(T("{TAB} still has the previous text", { TAB: winLangWord(f.l) }));
       line = esc(mlLine(f));
       acts = '<button class="btn sm solid" data-act="ml-open">' + esc(T("Open {TAB}", { TAB: winLangWord(f.l) })) + "</button>";
+    } else if (f.retired) {
+      head = mlCode(T("{OLD} is no longer a token. Write {NEW} in its place.", { OLD: "{OLD}", NEW: "{NEW}" }), "{OLD}", f.raw)
+        .split("{NEW}").join("<code>" + esc(f.sug) + "</code>");
+      line = "";
+      acts = '<button class="btn sm solid" data-act="ml-fix">' + esc(T("Change it to {SUGGESTED}", { SUGGESTED: f.sug })) + "</button>";
     } else if (f.sug) {
       head = mlCode(T("Perhaps {SUGGESTED}, {WHAT}?", { SUGGESTED: "{SUGGESTED}", WHAT: mlWhat(mlSugName(f.sug), mlKnown()) }), "{SUGGESTED}", f.sug);
       line = mlCode(T("{TOKEN} is not a variable this catalog fills, so the customer would see it as typed, braces and all.", { TOKEN: "{TOKEN}" }), "{TOKEN}", f.raw);
@@ -3147,7 +3158,7 @@
 
   function nextFoundHtml(c) {
     const p = S.nextPick, hits = nextFound(c, p.q);
-    if (!hits.length) return '<div class="cn-end">' + esc(T("No card's title holds that.")) + "</div>";
+    if (!hits.length) return '<div class="cn-end">' + esc(T("No reply's title holds that.")) + "</div>";
     const at = Math.min(p.at, hits.length - 1);
     return hits.map((x, i) => "<button" + saidOn("option", i === at, "cn-hit") + ' data-act="next-add" data-id="'
       + esc(x.id) + '" tabindex="-1">'
@@ -3209,10 +3220,10 @@
     /* THE DOOR TO THE PATHS MAP (S3c: something to click within the Next field that brings you to
        the Paths map): it opens the map at this card, and on the map's own panel it opens the chosen card's map. */
     const mapHere = S.section === "paths" && !!S.paths && S.paths.root === c.id;
-    return '<div class="kv" id="cardNext"><div class="cn-head"><span class="k">' + esc(T("Next cards")) + "</span>"
+    return '<div class="kv" id="cardNext"><div class="cn-head"><span class="k">' + esc(T("Next replies")) + "</span>"
       + (mapHere ? "" : '<button class="btn sm cn-door" data-act="paths-show" data-id="' + esc(c.id) + '">' + I("paths")
         + esc(T("Show on the Paths map")) + "</button>") + "</div>"
-      + '<span class="n">' + esc(T("After this card, every desk offers these in this order. Drag to reorder.")) + "</span>"
+      + '<span class="n">' + esc(T("After this reply, every desk offers these in this order. Drag to reorder.")) + "</span>"
       + (rows ? '<ol class="cn-list">' + rows + "</ol>" : "")
       + teamHtml(c)
       + (ends ? '<div class="cn-end"><span>' + esc(T("Terminus: nothing comes next on the path.")) + "</span>"
@@ -3220,12 +3231,12 @@
         : "")
       + (p
         ? '<div class="cn-pick"><div class="row2"><input class="field" id="nextFind" autocomplete="off" role="combobox"'
-          + ' aria-expanded="true" aria-controls="nextFound" placeholder="' + esc(T("Find a card by its title"))
+          + ' aria-expanded="true" aria-controls="nextFound" placeholder="' + esc(T("Find a reply by its title"))
           + '" value="' + esc(p.q) + '"><button class="btn sm icon" data-act="next-pick-close" title="' + esc(T("Close"))
           + '" aria-label="' + esc(T("Close")) + '">' + I("close") + "</button></div>"
           + '<div class="cn-found" id="nextFound" role="listbox">' + nextFoundHtml(c) + "</div>"
-          + (S.section === "paths" ? '<span class="n">' + esc(T("Shift+Enter adds the card and carries the path on from it.")) + "</span>" : "") + "</div>"
-        : '<div class="cn-foot"><button class="btn sm" data-act="next-pick">' + I("add") + esc(T("Add a card"))
+          + (S.section === "paths" ? '<span class="n">' + esc(T("Shift+Enter adds the reply and carries the path on from it.")) + "</span>" : "") + "</div>"
+        : '<div class="cn-foot"><button class="btn sm" data-act="next-pick">' + I("add") + esc(T("Add a reply"))
           + "</button></div>")
       + "</div>";
   }
@@ -3271,7 +3282,7 @@
   function intentFoundHtml(c) {
     const p = S.intentPick || { q: "", at: 0 };
     const hits = intentFound(c, p.q);
-    if (!hits.length) return '<div class="ci-none">' + esc(T("No intent matches this.")) + "</div>";
+    if (!hits.length) return '<div class="ci-none">' + esc(T("No scenario matches this.")) + "</div>";
     const at = Math.max(0, Math.min(p.at || 0, hits.length - 1));
     return hits.map((t, i) => "<button" + saidOn("option", i === at, "ci-hit")
       + ' data-act="intent-add" data-id="' + esc(t.id) + '" tabindex="-1">'
@@ -3285,10 +3296,10 @@
       + chosen.map((id) => {
           const t = intents().find((x) => x.id === id);
           const name = t ? intentLabel(t) : id;
-          const remTitle = T("Remove {NAME} from this card", { NAME: name });
+          const remTitle = T("Remove {NAME} from this reply", { NAME: name });
           /* THE CHIP'S NAME OPENS THE INTENT'S WINDOW (board 1018, I); its cross still takes the intent off the card. A name the draft
              no longer has stays a word. */
-          const nm = t ? '<button type="button" class="nm" data-act="tw-open" data-id="' + esc(id) + '" title="' + esc(T("Edit intent")) + '">' + esc(name) + "</button>" : '<span class="nm">' + esc(name) + "</span>"; /* plant:ij-chip */
+          const nm = t ? '<button type="button" class="nm" data-act="tw-open" data-id="' + esc(id) + '" title="' + esc(T("Edit scenario")) + '">' + esc(name) + "</button>" : '<span class="nm">' + esc(name) + "</span>"; /* plant:ij-chip */
           return '<span class="chip" data-id="' + esc(id) + '">' + nm
             + '<button class="x" data-act="intent-remove" data-id="' + esc(id) + '" aria-label="'
             + esc(remTitle) + '" title="' + esc(remTitle) + '">' + I("close") + "</button></span>";
@@ -3300,11 +3311,11 @@
       ? '<div class="ci-pick">'
         + '<input class="field" id="intentFind" autocomplete="off" role="combobox" aria-expanded="'
         + (open ? "true" : "false") + '" aria-controls="intentFound" placeholder="'
-        + esc(T("Find an intent to add")) + '" value="' + esc(q) + '">'
+        + esc(T("Find a scenario to add")) + '" value="' + esc(q) + '">'
         + (open ? '<div class="ci-found" id="intentFound" role="listbox">' + intentFoundHtml(c) + "</div>" : "")
         + "</div>"
       : "";
-    return '<div class="kv" id="cardIntents"><span class="k">' + esc(T("Intent")) + "</span>"
+    return '<div class="kv" id="cardIntents"><span class="k">' + esc(T("Scenario")) + "</span>"
       + chips + picker + "</div>";
   }
   function intentAdd(c, id) {
@@ -3787,13 +3798,13 @@
         + (n.ends ? '<span class="pm-ends" role="img" aria-label="' + esc(T("terminus")) + '" title="'
           + esc(T("Terminus: nothing comes next on the path")) + '">' + I("lint") + "</span>" : "")
         + (n.hidden ? '<button class="pm-more" data-act="paths-show" data-id="' + esc(n.id) + '" tabindex="-1" title="'
-          + esc(T("Show the paths from this card")) + '">+' + n.hidden + "</button>" : "")
+          + esc(T("Show the paths from this reply")) + '">+' + n.hidden + "</button>" : "")
         + '<button class="pm-dot' + (p.link === n.id ? " armed" : "") + '" aria-pressed="' + (p.link === n.id ? "true" : "false")
-        + '" data-act="paths-link" data-id="' + esc(n.id) + '" tabindex="-1" title="' + esc(T("Drag from a card's dot onto another card to link them.")) + '" aria-label="'
-        + esc(T("Link this card to another")) + '"></button></div>';
+        + '" data-act="paths-link" data-id="' + esc(n.id) + '" tabindex="-1" title="' + esc(T("Drag from a reply's dot onto another reply to link them.")) + '" aria-label="'
+        + esc(T("Link this reply to another")) + '"></button></div>';
     }).join("");
     const stubs = m.stubs.map((s) => '<div class="pm-stub" style="left:' + s.x + "px;top:" + s.y + "px;width:" + PM.w
-      + "px;height:" + PM.h + 'px">' + esc(C(s.n, "{N} more card", "{N} more cards")) + "</div>").join("");
+      + "px;height:" + PM.h + 'px">' + esc(C(s.n, "{N} more reply", "{N} more replies")) + "</div>").join("");
     return '<div class="pm-canvas" id="pmCanvas" style="width:' + m.width + "px;height:" + m.height + 'px">'
       + '<svg class="pm-svg" width="' + m.width + '" height="' + m.height + '" aria-hidden="true"><defs>'
       + '<marker id="pmHead" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">'
@@ -3804,8 +3815,8 @@
       /* THE END TILE IS THE WAY ON (paths-next-hop): it opens the card's finder, where the next card is one choice away. */
       + nodes + stubs + (m.end ? '<button class="pm-end" data-act="paths-add-next" data-id="' + esc(m.root) + '" tabindex="-1"'
         + ' style="left:' + m.end.x + "px;top:" + m.end.y + "px;width:" + PM.w + "px;height:" + PM.h + 'px">' + I("add")
-        + esc(T("Add the next card")) + "</button>" : "")
-      + '<span class="pm-hint" id="pmHint" hidden>' + esc(T("onto a card to link")) + "</span></div>";
+        + esc(T("Add the next reply")) + "</button>" : "")
+      + '<span class="pm-hint" id="pmHint" hidden>' + esc(T("onto a reply to link")) + "</span></div>";
   }
 
   /** The panel, only where it was asked for (pm().panel); hidden and empty otherwise, so the canvas has the frame. */
@@ -3818,7 +3829,7 @@
       return '<div class="pm-panel" id="pmPanel"><span class="k">' + esc(T("Arrow")) + "</span>"
         + '<b class="pm-t">' + esc(pmTitle(f)) + '</b><span class="pm-to">' + I("forward") + "</span>"
         + '<b class="pm-t">' + esc(pmTitle(t)) + "</b>"
-        + (n ? '<span class="n">' + esc(T("The team: {TIMES}, {P}% of the copies after this card.",
+        + (n ? '<span class="n">' + esc(T("The team: {TIMES}, {P}% of the copies after this reply.",
           { TIMES: C(n, "{N} time", "{N} times"), P: m.team.share(sel.from, sel.to) })) + "</span>" : "")
         /* the aftermath of Link them, said where the act was (W13) */
         + (!a.team && pmSame(p.fresh, sel) ? '<span class="n pm-did">' + I("accept")
@@ -3834,7 +3845,7 @@
     }
     const c = cardById(sel.id);
     if (!c) return '<div class="pm-panel" id="pmPanel" hidden></div>';
-    return '<div class="pm-panel" id="pmPanel"><span class="k">' + esc(T("Card")) + "</span>"
+    return '<div class="pm-panel" id="pmPanel"><span class="k">' + esc(T("Reply")) + "</span>"
       + '<b class="pm-t">' + esc(pmTitle(c)) + "</b>"
       + '<div class="row2"><button class="btn sm" data-act="paths-edit" data-id="' + esc(c.id) + '">' + I("edit")
       + esc(T("Open in the editor")) + "</button></div>"
@@ -3854,7 +3865,7 @@
       const n = pathsReach(c.id);
       return '<tr data-act="paths-show" data-id="' + esc(c.id) + '" tabindex="0"><td class="t-title">' + esc(pmTitle(c))
         + (c.commits ? markOf() : "") + "</td><td>" + esc(label(shelves().find((t) => t.id === c.shelf), shown().concat(langs()))) + "</td>"
-        + '<td style="text-align:right">' + esc(n ? C(n, "{N} card", "{N} cards") : "") + "</td></tr>";
+        + '<td style="text-align:right">' + esc(n ? C(n, "{N} reply", "{N} replies") : "") + "</td></tr>";
     }).join("");
     return '<div class="pad"><div class="pm-head"><h1>' + esc(T("Paths")) + "</h1>"
       + '<button class="btn sm" data-act="paths-new">' + I("add") + esc(T("New path")) + "</button></div>"
@@ -3862,8 +3873,8 @@
       + (body
         ? '<div class="pane"><table><tr><th>' + esc(T("Starts at")) + "</th><th>" + esc(T("Category")) + "</th>"
           + '<th style="text-align:right">' + esc(T("Leads to")) + "</th></tr>" + body + "</table></div>"
-        : '<div class="dashed">' + esc(words.length ? T("No card's title holds that.")
-          : T("Paths appear here once a card leads to another.")) + "</div>")
+        : '<div class="dashed">' + esc(words.length ? T("No reply's title holds that.")
+          : T("Paths appear here once a reply leads to another.")) + "</div>")
       + "</div>";
   }
 
@@ -3888,12 +3899,12 @@
     const hits = pathsNewFound(p.q), at = Math.min(p.at, hits.length - 1);
     return '<div class="cn-pick pm-new"><div class="row2"><input class="field" id="pathsNewFind" autocomplete="off"'
       + ' role="combobox" aria-expanded="true" aria-controls="pathsNewFound" placeholder="'
-      + esc(T("Find the card the path starts from")) + '" value="' + esc(p.q) + '"><button class="btn sm icon"'
+      + esc(T("Find the reply the path starts from")) + '" value="' + esc(p.q) + '"><button class="btn sm icon"'
       + ' data-act="paths-new-close" title="' + esc(T("Close")) + '" aria-label="' + esc(T("Close")) + '">' + I("close")
       + "</button></div>" + '<div class="cn-found" id="pathsNewFound" role="listbox">' + pathsNewFoundHtml(hits, at) + "</div></div>";
   }
   function pathsNewFoundHtml(hits, at) {
-    if (!hits.length) return '<div class="cn-end">' + esc(T("No card's title holds that.")) + "</div>";
+    if (!hits.length) return '<div class="cn-end">' + esc(T("No reply's title holds that.")) + "</div>";
     return hits.map((x, i) => "<button" + saidOn("option", i === at, "cn-hit") + ' data-act="paths-new-start" data-id="'
       + esc(x.id) + '" tabindex="-1"><span class="tt">' + esc(titleShown(x)) + "</span>" + (x.commits ? markOf() : "")
       + '<span class="n">' + esc(label(shelves().find((t) => t.id === x.shelf))) + "</span></button>").join("");
@@ -3928,7 +3939,7 @@
     $("#main").innerHTML = '<div class="pad pm-pad"><div class="pm-head">'
       + '<button class="btn sm icon" data-act="paths-index" title="' + esc(T("Paths")) + '" aria-label="' + esc(T("Paths"))
       + '">' + I("back") + "</button>"
-      + "<h1>" + esc(T("Paths from the card: {TITLE}", { TITLE: pmTitle(cardById(m.root)) })) + "</h1>"
+      + "<h1>" + esc(T("Paths from the reply: {TITLE}", { TITLE: pmTitle(cardById(m.root)) })) + "</h1>"
       + '<span class="pm-keys"><span><i></i>' + esc(T("link in the catalog")) + "</span>"
       + (team ? '<span><i class="team"></i>' + esc(T("the team's copies, not yet a link")) + "</span>" : "")
       + (ends ? "<span>" + I("lint") + esc(T("terminus")) + "</span>" : "") + "</span>"
@@ -3944,11 +3955,11 @@
       + "</div>";
   }
   function pathsLede(m, win) {
-    if (pm().link) return T("Click the card it should lead to. Esc cancels.");
+    if (pm().link) return T("Click the reply it should lead to. Esc cancels.");
     const thick = !m.team.any ? ""
       : win ? T("Thickness shows how often the team went this way, {FROM} to {TO}.", { FROM: win.from, TO: win.to })
       : T("Thickness shows how often the team went this way.");
-    return (thick ? thick + " " : "") + T("The first card opens its panel.");
+    return (thick ? thick + " " : "") + T("The first reply opens its panel.");
   }
   /** The way walked to this card, each crumb a step back, the card the map is drawn from last and not a door; and the
    *  two keys, said once at the right. Its words stay whole on one line; a crumb that runs out fades (CUT_SEL). */
@@ -3956,7 +3967,7 @@
     const p = pm();
     const crumbs = p.trail.map((id, i) => '<button class="cr" data-act="paths-back" data-i="' + i + '" tabindex="-1">'
       + esc(pmTitle(cardById(id))) + '</button><span class="sepr" aria-hidden="true">' + I("chevron-right") + "</span>").join("");
-    const keys = esc(T("Press a card, or Enter, to walk on; Backspace steps back."))
+    const keys = esc(T("Press a reply, or Enter, to walk on; Backspace steps back."))
       .replace("Enter", "<kbd>Enter</kbd>").replace("Backspace", "<kbd>Backspace</kbd>");
     return '<nav class="pm-trail" id="pmTrail" aria-label="' + esc(T("Walked so far")) + '"><span class="k">'
       + esc(T("Walked so far")) + "</span>" + crumbs + '<span class="cr here" aria-current="step">'
@@ -4120,7 +4131,7 @@
     pmMotion(was, 1, left, -1); pmPanelMotion(was);
     const f = open ? $("#nextFind") : null;
     if (f) f.focus({ preventScroll: true }); else pmFocus(id);
-    pmSay(T("Paths from the card: {TITLE}", { TITLE: pmTitle(cardById(id)) }));
+    pmSay(T("Paths from the reply: {TITLE}", { TITLE: pmTitle(cardById(id)) }));
     return true;
   }
   /** The map's card with its panel open on the Next field and the finder ready: the end tile's press, and New path's. */
@@ -4161,7 +4172,7 @@
     paintPaths();
     pmMotion(was, -1, null, i); pmPanelMotion(was);
     pmFocus(id);
-    pmSay(T("Paths from the card: {TITLE}", { TITLE: pmTitle(cardById(id)) }));
+    pmSay(T("Paths from the reply: {TITLE}", { TITLE: pmTitle(cardById(id)) }));
     return true;
   }
   /** A paint of the map with only the panel's coming and going drawn over it, and, after Link them, the new link
@@ -4380,7 +4391,7 @@
     queueSave(c.id, { replies: { shape: r.shape, blocks: r.blocks } });
   }
   /** The three shapes, in the one order the editor's block and the New card cover both offer them. */
-  const rpShapes = () => [["plain", T("One reply")], ["alts", T("Alternatives")], ["steps", T("Steps")]];
+  const rpShapes = () => [["plain", T("One text")], ["alts", T("Alternatives")], ["steps", T("Steps")]];
   function repliesHtml(c) {
     const r = repliesOf(c);
     if (!r) return "";
@@ -4402,8 +4413,8 @@
           + esc(T("Label, {LANG} (optional)", { LANG: langCode(l) })) + '" value="' + esc(b.label[l] || "") + '">' : "")
         /* each reply's box is the body's own (E3): the mirror and the line naming a likely commitment, and Insert variable */
         + mgField(c, l, i)
-        + (RP_BLANK.test(b.text[l] || "") ? '<span class="n rp-warn">' + esc(T("A blank line would split this reply in two on the desks, so it is saved as a single line break.")) + "</span>"
-          : rpGap(r, b, l) ? '<span class="n rp-warn rp-gap">' + esc(T("Empty here, so the desks skip it in {LANG} and every later reply moves up a place.", { LANG: langCode(l) })) + "</span>" : "")
+        + (RP_BLANK.test(b.text[l] || "") ? '<span class="n rp-warn">' + esc(T("A blank line would split this text in two on the desks, so it is saved as a single line break.")) + "</span>"
+          : rpGap(r, b, l) ? '<span class="n rp-warn rp-gap">' + esc(T("Empty here, so the desks skip it in {LANG} and every later one moves up a place.", { LANG: langCode(l) })) + "</span>" : "")
         + vrInsRow(l, i, c)
         + "</div>").join("") + "</div></li>").join("");
     return '<div class="kv rp" id="cardReplies">' + head + '<ol class="rp-list">' + rows + "</ol>"
@@ -4446,12 +4457,12 @@
    * opener was pressed, and the list scrolls inside the bubble. It stays and redraws while the author types in that reply, and goes on
    * any other press, on Escape or on a second press of its opener. One bubble at a time: while it stands no margin bubble shows, and
    * F8 puts it away. Its state is the window's w.pv, {bl, i, l}: the box it hangs from and the language it shows. */
-  /** An intent as the desk's context holds it: its clause, topic and action in each language, a topic or action the language lacks
-   *  falling to the catalog's comment language, else the first. */
+  /** A scenario as the desk's context holds it (intent-text.js deskContext): its two forms in each language as stored, for fill()
+   *  to borrow between, and its action with one the language lacks falling to the catalog's comment language. */
   function deskIntent(tag, codes, draft) {
     const own = (f, l) => String(((tag && tag[f]) || {})[l] || "");
-    const base = codes.indexOf(draft.commentLang) >= 0 ? draft.commentLang : codes[0];
-    const by = (f) => { const o = {}; codes.forEach((l) => { o[l] = own(f, l) || (f === "clause" ? "" : own(f, base)); }); return o; };
+    const base = commentLangOf(draft, codes);
+    const by = (f) => { const o = {}; codes.forEach((l) => { o[l] = own(f, l) || (f === "action" ? own(f, base) : ""); }); return o; };
     return { id: String(tag.id), clause: by("clause"), topic: by("topic"), cmt: by("action") };
   }
   /** THE DESK'S TRUTH FOR ONE CARD AND THE TEST CUSTOMER: the card as the desk holds it (the engine's own reader, catalogFromV2, over a
@@ -4475,7 +4486,7 @@
     const now = new Date(), two = (n) => (n < 10 ? "0" : "") + n;
     const ctx = {
       clock: { minutes: t.hm[0] * 60 + t.hm[1], weekday: String(t.day), date: two(now.getMonth() + 1) + "-" + two(now.getDate()) }, /* plant:cwd-clock */
-      langs: codes, lang: codes[0] || "en", vars: draft.variables || null, /* plant:cwd-vars */
+      langs: codes, lang: codes[0] || "en", commentLang: commentLangOf(draft, codes), vars: draft.variables || null, /* plant:cwd-vars */
       greet: X.greetTableOf(draft.greet || null), pax: t.name, role: "", /* plant:cwd-role */
       agent: "Ola", gender: t.g,
       intents: req ? [deskIntent(req, codes, draft)] : [], /* plant:cwd-intents */
@@ -4512,7 +4523,7 @@
     const who = T("As {NAME} sees it", { NAME: t.name });
     const sw = ls.length < 2 ? "" : '<span class="pv-lang" role="radiogroup" aria-label="' + esc(T("Language")) + '">'
       + ls.map((l) => "<span" + saidOn("radio", l === L, "") + ' data-act="pv-lang" data-v="' + esc(l) + '" tabindex="0">' + esc(langCode(l)) + "</span>").join("") + "</span>";
-    const when = req ? T("{DAY} {TIME} · intent: {INTENT}", { DAY: vrDay(t.day), TIME: vrClock(t), INTENT: label(req) })
+    const when = req ? T("{DAY} {TIME} · scenario: {INTENT}", { DAY: vrDay(t.day), TIME: vrClock(t), INTENT: label(req) })
       : T("{DAY} {TIME}", { DAY: vrDay(t.day), TIME: vrClock(t) });
     return '<div class="bub pv-bub" data-side="below" role="dialog" aria-label="' + esc(who) + '" id="pvBub"><span class="bub-tip"></span>'
       + '<div class="pv-head"><span class="pv-who">' + esc(who) + '</span><span class="sp"></span>' + sw
@@ -4612,7 +4623,8 @@
     if (r.kind === "numbers") return { r, at: "body", ls: (r.languages || [lang]).filter(Boolean), i: null, find: "" };
     if (go.field === "title" || go.field === "body") {
       const tok = go.field === "body" ? (String(r.why || "").match(CK_TOKEN) || [""])[0] : "";
-      const empty = /^reply (\d+) is empty/.exec(String(r.what || ""));
+      /* The box is read off the line Studio built (src/studio.mjs emptyReplies), never off the words shown. */
+      const empty = /^card \d+: reply (\d+) is empty /.exec(String(r.why || ""));
       return { r, at: go.field, ls: [lang].filter(Boolean), i: empty ? +empty[1] - 1 : null, find: tok };
     }
     if (go.field === "shelf") return { r, at: "category", ls: [], i: null, find: "" };
@@ -4659,7 +4671,7 @@
   }
   /** A box's label, waved where the box as a whole has a finding, its pill and sentence the wave's tooltip. */
   function ckLabHtml(c, l, t) {
-    const word = t ? T("Title") : T("Reply"), p = ckWhole(c, l, t), pill = ckPillHtml(c, l, t);
+    const word = t ? T("Title") : T("Text"), p = ckWhole(c, l, t), pill = ckPillHtml(c, l, t);
     return '<span class="n" data-ck-lab="' + (t ? "t" : "r") + '">' + (p ? '<span class="mg-w lit" title="' + esc(ckPillSays(p.r)) + '">' + esc(word) + "</span>" : esc(word)) + pill + "</span>"; /* plant:ck-tip */
   }
   /* THE PILL BESIDE A LABEL is a box's findings when their bubble does not stand: the worst one's severity, in its colour, every finding
@@ -4970,9 +4982,7 @@
        a box people fill wrongly until somebody says what it is for. */
     const bag = '<div class="kv" id="cardBag">'
       + '<input class="field" data-f="k" aria-label="' + esc(T("Keywords")) + '" value="' + esc(String(c.k || "")) + '">'
-      + '<span class="n">' + esc(T("Keywords are a place for words somebody might search for"
-        + " that the card's own text does not contain. A word already in the title or the text"
-        + " is found without them.")) + "</span>"
+      + '<span class="n">' + esc(T("Keywords are a place for words somebody might search for that the reply's own text does not contain. A word already in the title or the text is found without them.")) + "</span>"
       + "</div>";
 
     const cat = '<div class="kv">'
@@ -4990,10 +5000,10 @@
       + blocks + (rows && !inPlace ? rows : "");
     const parts = {
       content: fold("content", T("Content"), content),
-      next: fold("next", T("Next cards"), nextHtml(c)),
+      next: fold("next", T("Next replies"), nextHtml(c)),
       keywords: fold("keywords", T("Keywords"), bag),
       category: fold("category", T("Category"), cat),
-      intents: fold("intents", T("Intents"), intentHtml(c)),
+      intents: fold("intents", T("Scenarios"), intentHtml(c)),
       adv: fold("adv", T("Advanced"), cardOwnHtml(c)),
     };
     const order = ["content", "next", "keywords", "category", "intents", "adv"]; /* plant:ckw-order */
@@ -5160,7 +5170,7 @@
       const list = visibleCards().map((x) => x.id), at = list.indexOf(c.id);
       const step = (d, icon, word) => '<button type="button" class="edw-b" data-act="ed-step" data-k="' + key + '" data-d="' + d + '"'
         + (at < 0 || !list[at + d] ? " disabled" : "") + edStepSays(d, word) + ">" + I(icon) + "</button>";
-      nav = step(-1, "chevron-up", T("Previous card")) + step(1, "chevron-down", T("Next card"));
+      nav = step(-1, "chevron-up", T("Previous reply")) + step(1, "chevron-down", T("Next reply"));
       const said = S.err ? '<div class="kv"><span class="n" data-err>' + esc(errText()) + "</span></div>" : "";
       body = editorHtml(c) + said;
       foot = cardActs(c) + '<span class="spacer"></span><span class="tw-saved" role="status">' + esc(ceSaveWord()) + "</span>"
@@ -5170,7 +5180,7 @@
       body = p.body; foot = p.foot;
     }
     return '<div class="edw-head"><span class="edw-i">' + I("card") + "</span>"
-      + '<h2 class="edw-t" id="edwT-' + key + '">' + esc(c ? T("Edit card") : T("New card")) + "</h2>"
+      + '<h2 class="edw-t" id="edwT-' + key + '">' + esc(c ? T("Edit reply") : T("New reply")) + "</h2>"
       + '<span class="edw-name ce-name">' + (c ? edHead(c) : "") + "</span>"
       + '<span class="edw-dot" title="' + esc(T("Not created yet")) + '"></span>'
       + '<span class="edw-ch">' + esc(T("Changed ##card")) + "</span>"
@@ -5332,22 +5342,22 @@
       }, monoVars(im));
       if (parts > 1) {
         return monoSaid(line.file
-          ? T("Sends the text of {FILE} ({CHARS}), in {PARTS}, and the names of the categories and intents to {HOST}, model {MODEL}.", iv)
-          : T("Sends this text ({CHARS}), in {PARTS}, and the names of the categories and intents to {HOST}, model {MODEL}.", iv), im);
+          ? T("Sends the text of {FILE} ({CHARS}), in {PARTS}, and the names of the categories and scenarios to {HOST}, model {MODEL}.", iv)
+          : T("Sends this text ({CHARS}), in {PARTS}, and the names of the categories and scenarios to {HOST}, model {MODEL}.", iv), im);
       }
       return monoSaid(line.file
-        ? T("Sends the text of {FILE} ({CHARS}) and the names of the categories and intents to {HOST}, model {MODEL}.", iv)
-        : T("Sends this text ({CHARS}) and the names of the categories and intents to {HOST}, model {MODEL}.", iv), im);
+        ? T("Sends the text of {FILE} ({CHARS}) and the names of the categories and scenarios to {HOST}, model {MODEL}.", iv)
+        : T("Sends this text ({CHARS}) and the names of the categories and scenarios to {HOST}, model {MODEL}.", iv), im);
     }
     const mono = { HOST: line.host, MODEL: line.model };
-    const vars = Object.assign({ CHARS: C(line.chars, "{N} character", "{N} characters"), CARDS: C(line.examples, "{N} card", "{N} cards"),
+    const vars = Object.assign({ CHARS: C(line.chars, "{N} character", "{N} characters"), CARDS: C(line.examples, "{N} reply", "{N} replies"),
       N: String(line.examples), CATEGORY: line.category || "" }, monoVars(mono));
     /* A situation with no category, or none with a card, sends no example, so its line names none (finding 2 of the 992
        review: "{CARDS} from {CATEGORY}" read "0 cards from  as examples"). */
     return monoSaid(job === "language"
-      ? T("Sends this card ({CHARS}) to {HOST}, model {MODEL}, with {CARDS} already written in that language as examples.", vars)
-      : !line.examples || !line.category ? T("Sends the description ({CHARS}) and the names of the categories and intents to {HOST}, model {MODEL}.", vars)
-      : T("Sends the description ({CHARS}), {CARDS} from {CATEGORY} as examples, and the names of the categories and intents to {HOST}, model {MODEL}.", vars), mono);
+      ? T("Sends this reply ({CHARS}) to {HOST}, model {MODEL}, with {CARDS} already written in that language as examples.", vars)
+      : !line.examples || !line.category ? T("Sends the description ({CHARS}) and the names of the categories and scenarios to {HOST}, model {MODEL}.", vars)
+      : T("Sends the description ({CHARS}), {CARDS} from {CATEGORY} as examples, and the names of the categories and scenarios to {HOST}, model {MODEL}.", vars), mono);
   }
   const aiManaged = () => { const m = (S.ai && S.ai.managed) || {}; return !!(m.provider || m.endpoint || m.model || m.key); };
   /** A failure in the button's place: one sentence of what happened and what state things are in, then one action; the
@@ -5366,8 +5376,8 @@
       dropped: [T("The connection to {HOST} broke before an answer came, so nothing was drafted.", mv), again],
       unusable: [T("The answer could not be used. Nothing was added."), again],
       changed: [T("What would be sent changed after the line was shown, so nothing was sent. Ask for a new line before sending."), again],
-      cancelled: [T("{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their cards are in the review queue.", { N: String(f.sent || 0), TOTAL: String(f.total || 0) }), ""],
-      ceiling: [T("This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it split with Split into cards, which sends nothing.", { CHARS: C(f.chars, "{N} character", "{N} characters"), MAX: C(f.max || AI_IMPORT_MAX, "{N} character", "{N} characters") }), ""],
+      cancelled: [T("{N} of {TOTAL} parts were sent before Cancel; the rest were not. Their replies are in the review queue.", { N: String(f.sent || 0), TOTAL: String(f.total || 0) }), ""],
+      ceiling: [T("This text is {CHARS}, and one import carries at most {MAX}, so nothing was sent. A shorter part of it can be brought in instead, or the whole of it split with Split into replies, which sends nothing.", { CHARS: C(f.chars, "{N} character", "{N} characters"), MAX: C(f.max || AI_IMPORT_MAX, "{N} character", "{N} characters") }), ""],
     };
     const own = f.said ? saidText(f.said) : String(f.code || "");
     /* An answer that could not be used says why where the refusal carries it, in the line itself and not only in its title. */
@@ -5449,7 +5459,7 @@
       + '<div class="kv"><span class="k">' + esc(T("Category")) + '</span><div class="ai-draft"><select class="field" data-ai-d="shelf" data-draft="'
         + esc(d.id) + '">' + shelves().map((t) => '<option value="' + esc(t.id) + '"' + (t.id === shelf ? " selected" : "") + ">"
         + esc(label(t)) + "</option>").join("") + "</select></div></div>"
-      + (asked.length ? '<div class="kv"><span class="k">' + esc(T("Intents")) + '</span><div class="ai-draft"><select class="field" multiple'
+      + (asked.length ? '<div class="kv"><span class="k">' + esc(T("Scenarios")) + '</span><div class="ai-draft"><select class="field" multiple'
         + ' data-ai-d="requests" data-draft="' + esc(d.id) + '">' + asked.map((t) => '<option value="' + esc(t.id) + '"'
         + (reqs.indexOf(t.id) >= 0 ? " selected" : "") + ">" + esc(label(t)) + "</option>").join("") + "</select></div></div>" : "")
       + (S.err ? '<div class="kv"><span class="n" data-err>' + esc(errText()) + "</span></div>" : "") + "</div>",
@@ -5460,7 +5470,7 @@
     const c = d.job === "language" ? cardById(d.card) : null;
     const name = c ? titleShown(c) : String((((d.fields || {}).title) || {})[langs()[0]] || "");
     return '<tr data-ai-draft="' + esc(d.id) + '"><td class="t-title">' + esc(name) + "</td>"
-      + '<td><span class="chip model">' + esc(T("model")) + "</span> " + esc(d.job === "language" ? T("other language") : T("new card"))
+      + '<td><span class="chip model">' + esc(T("model")) + "</span> " + esc(d.job === "language" ? T("other language") : T("new reply"))
       + (d.job === "language" ? " " + esc(langCode(d.lang)) : "") + "</td>"
       + '<td class="n" colspan="4">' + esc(T("no source: written by the model")) + "</td><td></td>"
       + '<td style="text-align:right"><button class="btn sm" data-act="ai-open-draft" data-draft="' + esc(d.id) + '">'
@@ -5474,7 +5484,7 @@
   function ledeText() {
     const f = S.open.lint;
     const vars = {
-      CARDS: C(cards().length, "{N} card", "{N} cards"),
+      CARDS: C(cards().length, "{N} reply", "{N} replies"),
       /* ERRORS AND WARNINGS ONLY: a language awaiting is a state, said by the strip above. */
       FINDINGS: C(f.errors + f.warnings, "{N} finding", "{N} findings"),
     };
@@ -5501,7 +5511,7 @@
               + "</button>"
             : '<button class="btn sm" data-act="card-retire">' + esc(T("Retire")) + "</button>")
         : '<button class="btn sm" data-act="card-del">' + I("delete")
-          + esc(T("Delete card")) + "</button>"
+          + esc(T("Delete reply")) + "</button>"
           + '<button class="btn sm" data-act="card-dup">' + I("duplicate")
           + esc(T("Duplicate")) + "</button>"
           + (c.retired
@@ -5533,7 +5543,7 @@
     const rows = awaitsMarked();
     if (!rows.length) return "";
     const said = rows.map((a) => T("Awaiting its {LANG} text on {CARDS}.", {
-      LANG: langCode(a.lang), CARDS: C(a.cards, "{N} card", "{N} cards") })).join(" ");
+      LANG: langCode(a.lang), CARDS: C(a.cards, "{N} reply", "{N} replies") })).join(" ");
     return '<div class="strip">' + I("awaiting") + "<span>" + esc(said) + "</span>"
       + '<span class="spacer"></span>'
       + '<button class="btn sm" data-act="await-filter">' + I("filter")
@@ -5575,7 +5585,7 @@
     return '<span class="viewbar">' + seg("card-view", [
       ["active", T("Active {N}", { N: all - off })],
       ["retired", T("Retired {N}", { N: off })],
-      ["all", T("All {N}", { N: all })]], S.cardView, "", T("Cards shown")) + "</span>";
+      ["all", T("All {N}", { N: all })]], S.cardView, "", T("Replies shown")) + "</span>";
   }
 
   const retChip = () => '<span class="chip ret">' + esc(T("retired")) + "</span>";
@@ -5712,7 +5722,7 @@
     if (!S.undo || S.screen !== "project" || S.wiz || !S.open || S.undo.dir !== S.open.dir) {
       bar.hidden = true; bar.innerHTML = ""; return;
     }
-    const said = S.undo.bulk || S.undo.vars || S.undo.eds ? S.undo.said : T("Deleted the card “{TITLE}”.", { TITLE: S.undo.title });
+    const said = S.undo.bulk || S.undo.vars || S.undo.eds ? S.undo.said : T("Deleted the reply “{TITLE}”.", { TITLE: S.undo.title });
     bar.innerHTML = (S.undo.bulk || S.undo.vars || S.undo.eds ? I("undo") : I("delete"))
       + "<span>" + esc(said) + "</span>"
       + '<button class="btn sm" data-act="card-undo">' + esc(T("Undo")) + "</button>"
@@ -5804,7 +5814,7 @@
 
   /** The two ways in, said while a project holds no card and nothing is searched for. */
   const emptyLede = () => (cards().length || S.q ? "" : '<p class="lede">'
-    + esc(T("Write the first card with +, or drop a file anywhere on the window to bring its rows in for review.")) + "</p>");
+    + esc(T("Write the first reply with +, or drop a file anywhere on the window to bring its rows in for review.")) + "</p>");
   function paintCardsOnce() {
     onScreen("cards");
     /* The last retired card restored with Retired or All chosen: the switch leaves the heading and the view is every card. */
@@ -6070,7 +6080,7 @@
     shvSpineCut(document.querySelectorAll("#shv .shelf-spine span"));
     const q = S.q.trim();
     if (q && q !== shvAsked) {
-      const n = shelfRows(list).filter((r) => r.cards.length).length, found = C(list.length, "{N} card", "{N} cards");
+      const n = shelfRows(list).filter((r) => r.cards.length).length, found = C(list.length, "{N} reply", "{N} replies");
       tell(n === 1 ? T("Found: {CARDS}, in one category.", { CARDS: found })
         : T("Found: {CARDS}, in {N} categories.", { CARDS: found, N: n }));
     }
@@ -6228,7 +6238,7 @@
        undo bar is the way back. Its first option is the button's word. */
     /* THE TRAY (board 862): the bar shows each ticked card by name, in its category's dress, in the order
        ticked, and keeps them through any search; a card's cross unticks it. Shift+click's range is the head's tooltip. */
-    const was = bar.hidden, head = esc(C(n, "{N} card ticked", "{N} cards ticked")).replace(String(n), '<span class="tr-n">' + n + "</span>");
+    const was = bar.hidden, head = esc(C(n, "{N} reply ticked", "{N} replies ticked")).replace(String(n), '<span class="tr-n">' + n + "</span>");
     const tickedIds = Array.from(S.ticks);
     const allPub = tickedIds.length > 0 && tickedIds.every(isCardPublished);
     const allUnpub = tickedIds.length > 0 && tickedIds.every((id) => !isCardPublished(id));
@@ -6243,7 +6253,7 @@
       + "</select>"
       + '<button class="btn sm" data-act="tray-replace">' + I("replace") + esc(T("Replace in these")) + "</button>"
       + (showRetire ? '<button class="btn sm" data-act="bulk-retire">' + esc(T("Retire")) + "</button>" : "")
-      + '<button class="btn sm" data-act="export-cards">' + I("export") + esc(T("Export cards")) + "</button>"
+      + '<button class="btn sm" data-act="export-cards">' + I("export") + esc(T("Export replies")) + "</button>"
       + (showDelete ? '<button class="btn sm" data-act="bulk-delete">' + I("delete") + esc(T("Delete")) + "</button>" : "")
       + '<span class="spacer"></span>'
       + (S.bulkSent ? pathObject(S.bulkSent)
@@ -6291,7 +6301,7 @@
 
   /** What the undo bar says of a bulk change. Counted nouns after a colon, so Polish needs no case. */
   function bulkSaid(d) {
-    const cards2 = (n) => C(n, "{N} card", "{N} cards");
+    const cards2 = (n) => C(n, "{N} reply", "{N} replies");
     if (d.kind === "rollback") return rollSaid(d);
     if (d.kind === "replace") return T("Replaced: {PLACES} ({WHERE}).",
       { PLACES: C(d.places, "{N} place", "{N} places"), WHERE: findWhere(d) });
@@ -6362,7 +6372,7 @@
   /** Where the places are: the cards and the quick facts, as the strip says them and the undo bar's line after a replace. */
   function findWhere(k) {
     const where = [];
-    if (k.cards) where.push(C(k.cards, "{N} card", "{N} cards"));
+    if (k.cards) where.push(C(k.cards, "{N} reply", "{N} replies"));
     if (k.facts) where.push(T("Quick facts"));
     if (k.vars) where.push(T("Variables"));
     return where.join(", ");
@@ -6370,8 +6380,8 @@
 
   function findSaid(k) {
     const sc = S.find && S.find.scope;
-    if (sc) return sc.size === 1 ? T("{PLACES} in the one ticked card", { PLACES: C(k.places, "{N} place", "{N} places") })
-      : T("{PLACES} in {N} of the {M} ticked cards", { PLACES: C(k.places, "{N} place", "{N} places"), N: k.cards, M: sc.size });
+    if (sc) return sc.size === 1 ? T("{PLACES} in the one ticked reply", { PLACES: C(k.places, "{N} place", "{N} places") })
+      : T("{PLACES} in {N} of the {M} ticked replies", { PLACES: C(k.places, "{N} place", "{N} places"), N: k.cards, M: sc.size });
     const where = findWhere(k);
     const places = C(k.places, "{N} place", "{N} places");
     return where ? T("{PLACES}: {WHERE}", { PLACES: places, WHERE: where }) : places;
@@ -6383,7 +6393,7 @@
   function findStrip() {
     const f = S.find, k = findCounts();
     return '<div class="fstrip" id="findStrip">' + (f.scope ? '<span class="chip tr-scope">'
-      + esc(T("Ticked: {CARDS}", { CARDS: C(f.scope.size, "{N} card", "{N} cards") })) + "</span>" : "")
+      + esc(T("Ticked: {CARDS}", { CARDS: C(f.scope.size, "{N} reply", "{N} replies") })) + "</span>" : "")
       + '<span class="k">' + esc(T("Replace with")) + "</span>"
       + '<input class="field" id="findTo" aria-label="' + esc(T("Replace with")) + '" value="' + esc(f.to) + '">'
       + findTick(f.whole, T("Whole words"), "find-whole", T("Whole words"))
@@ -6416,8 +6426,8 @@
         + '</td><td class="t-title">' + esc(r.kind === "facts" ? T("Quick facts") : r.title)
         + (r.retired ? retChip() : "") + "</td><td>" + esc(shelf ? label(shelf, ctx.langs) : "") + '</td><td class="fp">' + lines + "</td></tr>";
     };
-    return '<div class="pane"><table><tr><th class="tk">' + tickCell(allOn, T("Cards"), "find-tick-all", "") + "</th><th>"
-      + esc(T("Card")) + "</th><th>" + esc(T("Category")) + "</th><th>" + esc(T("Preview")) + "</th></tr>"
+    return '<div class="pane"><table><tr><th class="tk">' + tickCell(allOn, T("Replies"), "find-tick-all", "") + "</th><th>"
+      + esc(T("Reply")) + "</th><th>" + esc(T("Category")) + "</th><th>" + esc(T("Preview")) + "</th></tr>"
       + rows.map(row).join("") + "</table></div>";
   }
 
@@ -6461,7 +6471,7 @@
     const row = (what, was, becomes, line) => '<tr' + (line ? ' title="' + esc(line) + '"' : "") + '><td class="mono diff">' + what
       + '</td><td class="mono diff">' + was + '</td><td class="mono diff">' + becomes + "</td></tr>";
     const rows = (p.diff.rows || []).map((r) => row(esc(r.what), diffSide(r, "was"), diffSide(r, "becomes"), r.line))
-      .concat(p.added.map((a) => row(esc(T("new card, row {ROW}", { ROW: a.row })), "", esc(a.title))))
+      .concat(p.added.map((a) => row(esc(T("new reply, row {ROW}", { ROW: a.row })), "", esc(a.title))))
       .concat(p.missing.map((m) => row(esc(T("{ID} · not in the sheet", { ID: m.id })), esc(m.title),
         "<i>" + esc(T("stays as it is")) + "</i>")));
     return '<table><tr><th>' + esc(T("What changes")) + "</th><th>" + esc(T("Was")) + "</th><th>" + esc(T("Becomes"))
@@ -6474,7 +6484,7 @@
       ? T("Row {ROW} waits for a title in the primary language, so it stays out of the draft.", { ROW: n.row })
       : n.kind === "category" ? T("Row {ROW} waits for a category, so it stays out of the draft.", { ROW: n.row })
       : T("Row {ROW} stays out of the draft: its id {ID} already belongs to an earlier row.", { ROW: n.row, ID: n.id }));
-    if (p.notRead) out.push(T("Intents and roles are edited in Studio itself, so the sheet's columns for them are passed over."));
+    if (p.notRead) out.push(T("Scenarios and roles are edited in Studio itself, so the sheet's columns for them are passed over."));
     if (p.skippedLangs.length) out.push(T("Text in languages outside this catalog is passed over: {LANGS}. Languages are added in Catalog details.",
       { LANGS: p.skippedLangs.join(", ") }));
     return out.map((l) => '<p class="n" style="margin:6px 0 0">' + esc(l) + "</p>").join("");
@@ -6482,25 +6492,25 @@
 
   function sheetPane(p, going) {
     const n = p.counts.changed + p.counts.added;
-    return '<div class="pane" id="sheetIn"><h3>' + esc(T("Update matching cards and add the rest")) + "</h3>"
+    return '<div class="pane" id="sheetIn"><h3>' + esc(T("Update matching replies and add the rest")) + "</h3>"
       + '<div style="padding:12px 14px"><div class="mono">'
       + esc(T("{FILE} · {ROWS} · matched by the id column", { FILE: p.file, ROWS: C(p.rows, "{N} row", "{N} rows") })) + "</div>"
       + '<div style="font-weight:600;margin-top:6px">' + esc([T("Changed {N}", { N: p.counts.changed }), T("New {N}", { N: p.counts.added }),
         T("Unchanged {N}", { N: p.counts.unchanged }), T("Not in the sheet {N}", { N: p.counts.missing })].join(" · ")) + "</div>"
-      + '<div class="n" style="margin-top:4px">' + esc(T("A card missing from the sheet is left alone: the sheet is a patch, not the whole catalog.")) + "</div>"
+      + '<div class="n" style="margin-top:4px">' + esc(T("A reply missing from the sheet is left alone: the sheet is a patch, not the whole catalog.")) + "</div>"
       + sheetNotes(p) + "</div>" + sheetTable(p)
        + '<div class="row2" style="justify-content:flex-end;padding:12px 14px"><button class="btn" data-act="wiz-cancel"'
        + (going ? " disabled" : "") + ">" + esc(T("Cancel")) + "</button>"
        + '<button class="btn solid" data-act="wiz-patch-land"' + (n && !going ? "" : " disabled") + ">" + I("accept")
-      + esc(T("Put into the draft ({CARDS})", { CARDS: C(n, "{N} card", "{N} cards") })) + "</button></div></div>";
+      + esc(T("Put into the draft ({CARDS})", { CARDS: C(n, "{N} reply", "{N} replies") })) + "</button></div></div>";
   }
 
   function paintImportAffordance() {
     onScreen("import");
     $("#main").innerHTML = '<div class="pad"><h1>' + esc(T("Spreadsheet")) + "</h1>"
       + '<div class="pane"><h3>' + esc(T("To a spreadsheet")) + '</h3><div class="row2" style="padding:12px 14px">'
-      + '<button class="btn" data-act="export-cards">' + I("export") + esc(T("Export cards")) + "</button>"
-      + '<span class="n">' + esc(T("The sheet carries an id column; while it stays, the same cards come back, even retitled.")) + "</span></div></div>"
+      + '<button class="btn" data-act="export-cards">' + I("export") + esc(T("Export replies")) + "</button>"
+      + '<span class="n">' + esc(T("The sheet carries an id column; while it stays, the same replies come back, even retitled.")) + "</span></div></div>"
       + sentLine(S.sent)
       + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
       + "</div>";
@@ -6545,7 +6555,7 @@
     const offered = (S.open && S.open.offered) || { icons: [], hues: [] };
     const lh = (w, l) => "<th>" + esc(w + " (" + langName(l) + ")") + "</th>";
     const heads = req
-      ? ls.map((l) => lh(T("Name"), l)).join("") + ls.map((l) => lh(T("Clause"), l)).join("") + ls.map((l) => lh(T("Comment action"), l)).join("")
+      ? ls.map((l) => lh(T("Nominative"), l)).join("") + ls.map((l) => lh(T("Instrumental"), l)).join("") + ls.map((l) => lh(T("Comment action"), l)).join("")
       : ls.map((l) => "<th>" + esc(langName(l)) + "</th>").join("")
         + "<th>" + esc(T("Icon")) + "</th><th>" + esc(T("Colour")) + "</th><th>" + esc(T("Supporting category")) + "</th>";
     /* NOT data-tag: every selector that asks for `input[data-tag]` means a tag's name field (the focus a finding lands on,
@@ -6576,8 +6586,8 @@
       + '<td class="mono">' + used(t.id) + "</td>"
       + '<td style="text-align:right"><div class="row2" style="justify-content:flex-end">'
       /* THE ROW'S PENCIL OPENS ITS EDITOR WINDOW (board 1018, G), the table's own fields staying as they were. */
-      + '<button class="btn sm" data-act="tw-open" data-id="' + esc(t.id) + '" title="' + esc(req ? T("Edit intent") : T("Edit category"))
-      + '" aria-label="' + esc(req ? T("Edit intent") : T("Edit category")) + '">' + I("edit") + "</button>"
+      + '<button class="btn sm" data-act="tw-open" data-id="' + esc(t.id) + '" title="' + esc(req ? T("Edit scenario") : T("Edit category"))
+      + '" aria-label="' + esc(req ? T("Edit scenario") : T("Edit category")) + '">' + I("edit") + "</button>"
       /* THE SET'S OWN ARROWS, AND THE WORD THEY DO NOT SHOW IS THE TOOLTIP AND THE ACCESSIBLE
          NAME (board 479). The band's two buttons already work this way and
          for the same reason: a glyph that stands alone on the screen still has to answer to a
@@ -6593,7 +6603,7 @@
       + I("delete") + esc(T("Delete")) + "</button></div></td></tr>").join("");
     const use = S.tagUse && S.tagUse.cards && S.tagUse.cards.length
       ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>"
-        + '<div class="pane" style="margin-top:14px"><table><tr><th>' + esc(T("Card"))
+        + '<div class="pane" style="margin-top:14px"><table><tr><th>' + esc(T("Reply"))
         + "</th><th></th></tr>"
         + S.tagUse.cards.map((c) => '<tr><td class="t-title">' + esc(c.title) + "</td>"
           + '<td style="text-align:right"><button class="btn sm" data-act="jump" data-id="'
@@ -6601,11 +6611,11 @@
         + "</table></div>"
       : (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "");
     $("#main").innerHTML = '<div class="pad"><h1>' + esc(head) + "</h1>"
-      + '<div class="pane"><table><tr>' + heads + "<th>" + esc(T("Cards"))
+      + '<div class="pane"><table><tr>' + heads + "<th>" + esc(T("Replies"))
       + "</th><th></th></tr>" + rows + "</table></div>"
       + '<div class="row2" style="margin-top:12px"><span class="spacer"></span>'
       + '<button class="btn solid" data-act="tag-new">' + I("add")
-      + esc(kind === "request" ? T("New intent") : T("New category")) + "</button></div>"
+      + esc(kind === "request" ? T("New scenario") : T("New category")) + "</button></div>"
       + use + "</div>";
   }
 
@@ -6629,8 +6639,8 @@
    * from two. There is no Both: a window shows one language at a time, as the toolbar's segment does since it lost its Both and All, and a
    * Both still asked for (a window state from before) opens the first language. */
   const TAG_HINT = {
-    topic: { en: "e.g. flight change", pl: "np. zmiana lotu (mianownik)" },
-    text: { en: "e.g. changing your flight", pl: "np. zmianą lotu (narzędnik po z/ze)" },
+    topic: { en: "e.g. seat booking", pl: "np. rezerwacja miejsca" },
+    text: { en: "e.g. (help with) booking a seat", pl: "np. (pomoc z) rezerwacją miejsca" },
     action: { en: "e.g. flight changed", pl: "np. zmieniono lot" } };
   function winLangTabs(codes, on) {
     const list = (codes || []).filter(Boolean);
@@ -6696,6 +6706,33 @@
     if (id && ((tagPending && tagPending.dir === dir && tagPending.id === id) || tagSaving.get(key))) return T("Saving"); /* plant:ij-foot-saving */
     return T("Saved to the draft");
   }
+  function tagWinFormNote(v, lang) {
+    const nominative = !!v.topic(lang).trim(), instrumental = !!v.text(lang).trim();
+    if (lang === "pl" && nominative && !instrumental)
+      return T("Only the nominative is filled, so it also stands where the instrumental belongs, and after z it reads in the wrong case. Adding the instrumental fixes that.");
+    if (instrumental && !nominative)
+      return T("Only the instrumental is filled, so it also stands where the nominative belongs. Adding the nominative fixes that.");
+    return "";
+  }
+  /** The note's box, in every scenario pane, hidden while the two forms agree; tagWinNotePaint fills it as the person types. */
+  const tagWinNoteHtml = (note, l, sfx) => '<div class="hint" id="twNote-' + esc(l) + sfx + '"' + (note ? "" : " hidden") + ">"
+    + I("info") + "<span>" + esc(note) + "</span></div>";
+  function tagWinNotePaint() {
+    const w = S.tagWin;
+    if (!w || w.kind !== "request") return;
+    const sfx = edSfx(edKeyOfWin(edsHere(), w)), t = w.id ? tags().find((x) => x.id === w.id) || null : null, v = tagWinVals(w, t);
+    /* In edit mode what is typed waits in tagPending until its save, so the note reads it there first. */
+    const pend = w.id && tagPending && S.open && tagPending.dir === S.open.dir && tagPending.id === w.id ? tagPending : null;
+    const now = (f) => (l) => (pend && pend[f] && pend[f][l] != null ? String(pend[f][l]) : v[f](l));
+    const seen = { topic: now("topic"), text: now("text") };
+    langs().forEach((l) => {
+      const box = $("#twNote-" + l + sfx);
+      if (!box) return;
+      const note = tagWinFormNote(seen, l);
+      box.innerHTML = I("info") + "<span>" + esc(note) + "</span>";
+      box.hidden = !note;
+    });
+  }
   /** The window as parts, or null where there is none. See the seam above. */
   function tagWinParts() {
     const w = S.tagWin;
@@ -6722,17 +6759,21 @@
       + (missing(f, l) && missSaid ? tagWinMissHtml(missSaid, missId) : "") /* plant:rq-bubble */
       + "</div>";
     const primary = langs()[0] || "";
-    /* THE COMMENT ACTION SHOWS ONLY WHERE IT CAN BE USED (the desk's own, editors.js): a card in the catalog carries {ACTION} or {TOPIC}, this
+    /* THE COMMENT ACTION SHOWS ONLY WHERE IT CAN BE USED (the desk's own, editors.js): a card in the catalog carries {ACTION} or {SCENARIO_NOMINATIVE}, this
        intent already holds one, or the catalog has no card to say. Once shown in a window it stays, so a field emptied by hand does not leave. */
-    if (req && !w.cmtShown) w.cmtShown = !cards().length || cards().some((c) => /\{(?:ACTION|TOPIC)\}/.test(allText(c.body)))
+    if (req && !w.cmtShown) w.cmtShown = !cards().length || cards().some((c) => /\{(?:ACTION|SCENARIO_NOMINATIVE)\}/.test(allText(c.body)))
       || langs().some((l) => !!v.action(l).trim());
-    const panes = langs().map((l) => '<div class="tw-pane" role="group" aria-label="' + esc(winLangWord(l)) + '" data-lp="' + esc(l) + '"'
+    const panes = langs().map((l) => {
+      const note = req ? tagWinFormNote(v, l) : "";
+      return '<div class="tw-pane" role="group" aria-label="' + esc(winLangWord(l)) + '" data-lp="' + esc(l) + '"'
       + (lt.shown.indexOf(l) < 0 ? " hidden" : "") + ">"
-      + (req ? field("topic", l, T("Name"), hint("topic", l), l === lt.shown[0]) + field("text", l, T("Clause"), hint("text", l))
+      + (req ? field("topic", l, T("Nominative"), hint("topic", l), l === lt.shown[0]) + field("text", l, T("Instrumental"), hint("text", l))
+          + tagWinNoteHtml(note, l, sfx)
           + (w.cmtShown ? field("action", l, T("Comment action"), hint("action", l)) : "")
         /* A category's second name falls back to the first when left empty (the desk's own placeholder). */
         : field("text", l, T("Name"), l === primary ? "" : v.text(primary), l === lt.shown[0]))
-      + "</div>").join("");
+      + "</div>";
+    }).join("");
     let look = "", answered = "";
     if (!req) {
       const icons = v.icon && offered.icons.indexOf(v.icon) < 0 ? offered.icons.concat([v.icon]) : offered.icons;
@@ -6755,15 +6796,15 @@
        category's are the cards on its shelf, which share the dot, so they have none. A press on a chip is the lint list's own Jump. */
     if (t) { /* plant:shf-fold */
       answered = '<div class="tw-fold"><button type="button" class="tw-fold-h" data-act="tw-fold" aria-expanded="' + (w.fold ? "true" : "false") + '">'
-        + '<span class="tw-chev" aria-hidden="true"></span>' + esc(req ? T("Cards that answer it") : T("Cards in this category")) + '</button><span class="tw-fold-n">'
-        + esc(C(used.length, "{N} card", "{N} cards")) + "</span>"
+        + '<span class="tw-chev" aria-hidden="true"></span>' + esc(req ? T("Replies linked to it") : T("Replies in this category")) + '</button><span class="tw-fold-n">'
+        + esc(C(used.length, "{N} reply", "{N} replies")) + "</span>"
         + (w.fold ? '<div class="tw-chips">' + used.map((c) => '<button type="button" class="tw-chip" data-act="jump" data-id="' + esc(c.id) + '">' + (req ? dotOf(c.shelf) : "")
           + esc(firstText(c.title, langs()) || c.id) + "</button>").join("") + "</div>" : "") + "</div>";
     }
     /* A DELETE THE DRAFT REFUSED PRINTS THE CARDS, each with the lint list's own Jump: the person has to reach them for the delete to
        become possible (the sentence above is the module's, shown as every refusal from the shell is). */
     const use = w.use && w.use.cards && w.use.cards.length
-      ? '<div class="dashed" data-err>' + esc(saidText(w.use.said)) + "</div>" + '<div class="pane"><table><tr><th>' + esc(T("Card")) + "</th><th></th></tr>"
+      ? '<div class="dashed" data-err>' + esc(saidText(w.use.said)) + "</div>" + '<div class="pane"><table><tr><th>' + esc(T("Reply")) + "</th><th></th></tr>"
         + w.use.cards.map((c) => '<tr><td class="t-title">' + esc(c.title) + '</td><td style="text-align:right"><button class="btn sm" data-act="jump" data-id="'
           + esc(c.id) + '">' + esc(T("Jump to it")) + "</button></td></tr>").join("") + "</table></div>" : "";
     /* THE WINDOW'S OWN REFUSAL (w.missErr, said in the screen's language at each draw) is the bubble under the field while that field is on screen, and a line above the foot on
@@ -6775,13 +6816,13 @@
        for the entry on the button and on the span around it, which a disabled button does not answer for. */
     /* The shell's own sentence, from the same name (the primary language's topic, else clause or name, else the id: src/studio.mjs
        tagWords) and the same two frames (deleteTag there): tests/tag-window.mjs holds this equal to the refusal the press would get. */
-    const frame = req ? "{TAG} is on {CARDS}. Take it off them first." : "{TAG} is on {CARDS}. Move or delete cards in this category first.";
+    const frame = req ? "{TAG} is on {CARDS}. Take it off them first." : "{TAG} is on {CARDS}. Move or delete replies in this category first.";
     const nameOf = t ? (req ? text(t.topic, langs()[0]) || text(t.clause, langs()[0]) : text(t.label, langs()[0])) || t.id : ""; /* plant:ndl-name */
-    const why = used.length && t ? saidText({ frame, vars: { TAG: nameOf, CARDS: C(used.length, "{N} card", "{N} cards") } }) : ""; /* plant:ndl-why */
+    const why = used.length && t ? saidText({ frame, vars: { TAG: nameOf, CARDS: C(used.length, "{N} reply", "{N} replies") } }) : ""; /* plant:ndl-why */
     const delBtn = (why ? '<span title="' + esc(why) + '">' : "") + '<button class="btn" data-act="tw-del"'
       + (why ? ' disabled aria-disabled="true" title="' + esc(why) + '"' : "") + ">" + I("delete") + esc(T("Delete")) + "</button>" + (why ? "</span>" : "");
     return {
-      title: isNew ? (req ? T("New intent") : T("New category")) : (req ? T("Edit intent") : T("Edit category")),
+      title: isNew ? (req ? T("New scenario") : T("New category")) : (req ? T("Edit scenario") : T("Edit category")),
       name: t ? label(t, langs()) : "",
       tabs: winTabsHtml(lt),
       body: (req ? "" : '<div class="tw-prev" id="twPrev' + sfx + '">' + tagWinPrevHtml(t, v, lt) + "</div>") + '<div class="tw-panes">' + panes + "</div>"
@@ -6845,12 +6886,12 @@
   /** A name typed into the primary language of an entry that has a window marked missing ends the mark, whichever door typed it. */
   function tagWinFilled(id, l, v, f) {
     const e = edsHere(), t = tags().find((x) => x.id === id), k = t && e ? edKeyOf(ED_OF_TAG[t.kind], id) : null, w = k && e.win[k];
-    if (!w || !w.miss || f !== "text" || l !== langs()[0] || !String(v || "").trim()) return;
+    if (!w || !w.miss || (f !== "text" && !(f === "topic" && w.kind === "request")) || l !== langs()[0] || !String(v || "").trim()) return;
     const el = $("#tw-" + (w.kind === "request" ? "text" : "name") + "-" + l + edSfx(k));
     tagWinUnmark(w, el); /* plant:rq-filled */
   }
-  /** Whether a staged or typed name leaves the primary language empty. */
-  const tagWinNeeds = (text) => !String((text || {})[langs()[0] || ""] || "").trim();
+  /** Whether a staged or typed name leaves the primary language empty; a scenario's, whether neither of its forms is left there. */
+  const tagWinNeeds = (text, topic) => !String((text || {})[langs()[0] || ""] || "").trim() && !String((topic || {})[langs()[0] || ""] || "").trim();
   /** The live pill follows the name typed and the look picked, in place, so the field keeps its caret. */
   function tagWinPrevPaint() {
     const w = S.tagWin, box = $("#twPrev" + edSfx(edKeyOfWin(edsHere(), w)));
@@ -6864,9 +6905,12 @@
     if (!w) return;
     const f = el.getAttribute("data-tw"), l = el.getAttribute("data-l");
     if (w.miss && f === "text" && l === langs()[0]) tagWinUnmark(w, el);
+    /* Either form fills a scenario, so a nominative typed ends the mark the instrumental's field carries. */
+    else if (w.miss && f === "topic" && l === langs()[0] && el.value.trim()) tagWinUnmark(w, $("#tw-text-" + l + edSfx(edKeyOfWin(edsHere(), w))));
     if (w.id) queueTagSave(w.id, l, el.value, f);
     else w.staged[f] = Object.assign({}, w.staged[f], { [l]: el.value }); /* plant:twb-stage */
     tagWinPrevPaint();
+    tagWinNotePaint();
     if (!w.id) edPlace();   /* the head's amber dot follows a new entry's typing, in place */
   }
   /** The window in hand ends (Done, Cancel, Create, Delete: the person's own leaving, so nothing is kept for Undo). */
@@ -6885,12 +6929,12 @@
     if (!w || w.id || !S.open) return;
     const dir = S.open.dir, req = w.kind === "request";
     const given = (m) => Object.keys(m || {}).reduce((o, l) => { if (String(m[l] || "").trim()) o[l] = String(m[l]).trim(); return o; }, {});
-    const r = await API.addTag(dir, w.kind, given(w.staged.text));
+    const r = await API.addTag(dir, w.kind, given(w.staged.text), req ? given(w.staged.topic) : null);
     /* An answer that lands after its tab went away is that tab's window's own (edSettle), as a cover's was (settleCover); a name that
        was made is made whole there first, the rest written by the second save before the window ends. */
     if (!r || r.error) {
       if (!onDir(dir)) { edSettle(w, errOf(r)); return; }
-      const k = edKeyOfWin(edsHere(), w), miss = !!k && tagWinNeeds(w.staged.text) && !(r && r.disk);
+      const k = edKeyOfWin(edsHere(), w), miss = !!k && tagWinNeeds(w.staged.text, req ? w.staged.topic : null) && !(r && r.disk);
       /* An empty required field's refusal is the window's own (tagWinMissing); every other is the page's. */
       if (!miss) S.err = errOf(r); /* plant:rq-err */
       if (miss) tagWinMissing(k, errOf(r)); else tagWinPaint();
@@ -7237,8 +7281,8 @@
     const step = (d, icon, word) => '<button type="button" class="edw-b" data-act="ed-step" data-k="' + key + '" data-d="' + d + '"'
       + (at < 0 || !list[at + d] ? " disabled" : "") + edStepSays(d, word) + ">" + I(icon) + "</button>";
     const req = kind === "intent";
-    const nav = w.id ? step(-1, "chevron-up", req ? T("Previous intent") : T("Previous category"))
-      + step(1, "chevron-down", req ? T("Next intent") : T("Next category")) : "";
+    const nav = w.id ? step(-1, "chevron-up", req ? T("Previous scenario") : T("Previous category"))
+      + step(1, "chevron-down", req ? T("Next scenario") : T("Next category")) : "";
     return '<div class="edw-head"><span class="edw-i">' + I(req ? "intent" : "categories") + "</span>"
       + '<h2 class="edw-t" id="edwT-' + key + '">' + esc(p.title) + "</h2>"
       + '<span class="edw-name">' + esc(p.name) + "</span>"
@@ -7653,7 +7697,7 @@
     $("#main").innerHTML = '<div class="pad"><h1>' + esc(T("Archive")) + "</h1>"
       + (eds.length
         ? '<div class="pane"><table><tr><th>' + esc(T("Rev")) + "</th><th>" /* plant:txrd-rd13-2 */
-          + esc(T("Revision")) + "</th><th>" + esc(T("Cards")) + "</th><th>"
+          + esc(T("Revision")) + "</th><th>" + esc(T("Replies")) + "</th><th>"
           + esc(T("Notes")) + "</th><th></th></tr>" + rows + "</table></div>"
         : '<div class="dashed">' + esc(T("never published")) + "</div>")
       + diff
@@ -7691,7 +7735,7 @@
     /* THE TITLE IS A VALUE IN THE HEADING'S FRAME, painted unbreakable and set heavier by the sheet's
        own CSS, so that no literal here joins a value to a word across a space (tests/few-forms.mjs 2e). */
     const title = firstText(c.title) || c.id;
-    const head = '<h1 class="hist-h1">' + unbroken(T("Card history: {TITLE}", { TITLE: title }), [title])
+    const head = '<h1 class="hist-h1">' + unbroken(T("Reply history: {TITLE}", { TITLE: title }), [title])
       + "</h1>";
     if (!h) { histFor(p.id); $("#main").innerHTML = '<div class="pad">' + head + "</div>"; return; }
     const items = stripOf(h);
@@ -7807,15 +7851,14 @@
       + '<td class="mono">' + esc(c.at || "") + "</td>"
       + '<td class="mono wide-only">' + esc(c.from || "") + "</td></tr>").join("");
 
-    const tiles = countTile("cards", p.counts.cards, T("Cards in this revision"))
+    const tiles = countTile("cards", p.counts.cards, T("Replies in this revision"))
       + countTile("accepted", p.counts.accepted, T("Accepted from a proposal"))
       + countTile("written", p.counts.written, T("Written here by the owner"))
       + countTile("unchanged", p.counts.unchanged, T("Unchanged since an earlier revision"))
       + countTile("unaccounted", p.counts.unaccounted, T("Unaccounted for"));
 
     $("#main").innerHTML = '<div class="pad"><h1>' + esc(T("Audit")) + "</h1>"
-      + '<p class="lede">' + esc(T("What this revision contains, how every card in it came to be"
-        + " there, and who decided.")) + "</p>"
+      + '<p class="lede">' + esc(T("What this revision contains, how every reply in it came to be there, and who decided.")) + "</p>"
       + '<div class="strip"><span>' + esc(T("Revision")) + "</span>" + seg
       + '<span class="spacer"></span><button class="btn sm" data-act="audit-export">'
       + I("export") + esc(T("Export this pack")) + "</button></div>"
@@ -7838,9 +7881,9 @@
       + esc(auditSig(p.signature)) + "</span></div>"
       + "</div></div></div>"
       + '<div class="pane" style="margin-top:14px"><h3 class="t">'
-      + esc(hasRev(p.rev) ? bindTo(T("Every card in rev {R}", { R: revText(p.rev, p.edition) }), revText(p.rev, p.edition)) : T("Every card in revision {E}", { E: p.edition })) /* plant:txrd-rd10-2 */
+      + esc(hasRev(p.rev) ? bindTo(T("Every reply in rev {R}", { R: revText(p.rev, p.edition) }), revText(p.rev, p.edition)) : T("Every reply in revision {E}", { E: p.edition })) /* plant:txrd-rd10-2 */
       + "</h3><table>"
-      + "<tr><th>" + esc(T("Card")) + "</th><th>" + esc(T("Title")) + "</th><th>"
+      + "<tr><th>" + esc(T("Reply")) + "</th><th>" + esc(T("Title")) + "</th><th>"
       + esc(T("How it got here")) + "</th><th>" + esc(T("Who decided")) + "</th><th>"
       + esc(T("When")) + '</th><th class="wide-only">' + esc(T("From")) + "</th></tr>"
       + rows + "</table></div>"
@@ -7875,8 +7918,8 @@
   }
   /* The pinned variables.js VAR_BUILTIN_NAMES and VAR_BUILTIN_EDITABLE, copied so the rail can count before the module loads;
      tests/variables-page.mjs holds both equal to the pin. {PAX} is in neither: Studio renames it when it opens a catalog. */
-  const VR_OWN = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "GENDER", "DAYPART", "INTENT", "TOPIC", "AGENT", "INIT", "ROLE", "ACTION"];
-  const VR_EDITABLE = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "INTENT", "TOPIC", "AGENT", "ROLE"];
+  const VR_OWN = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "GENDER", "DAYPART", "SCENARIO_INSTRUMENTAL", "SCENARIO_NOMINATIVE", "AGENT", "INIT", "ROLE", "ACTION"];
+  const VR_EDITABLE = ["GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "SCENARIO_INSTRUMENTAL", "SCENARIO_NOMINATIVE", "AGENT", "ROLE"];
   /* A name only Polish declines differently is offered only where the catalog declares Polish, unless the catalog already sets it. */
   const VR_POLISH = ["NAME_GENITIVE"];
   const vrOwnShown = () => VR_OWN.filter((n) => VR_POLISH.indexOf(n) < 0 || langs().indexOf("pl") >= 0 || !!vrCat(n));
@@ -7894,8 +7937,8 @@
       case "NAME": return T("The customer's full name, for a mention");
       case "GENDER": return T("Words by the customer's gender");
       case "DAYPART": return T("Words by the time of day");
-      case "INTENT": return T("The intent picked");
-      case "TOPIC": return T("The chat's topic");
+      case "SCENARIO_INSTRUMENTAL": return T("The scenario picked");
+      case "SCENARIO_NOMINATIVE": return T("The chat's topic");
       case "AGENT": return T("The agent's name as customers see it");
       case "INIT": return T("The agent's initials");
       case "ROLE": return T("Who is on the chat, for a note");
@@ -7954,6 +7997,15 @@
     catch (e) { return String(d); }
   }
   const vrIntentOf = (t) => (t.intent >= 0 ? intents()[t.intent] || null : null);
+  /** The catalog's comment language as the desk reads it (content-model.js commentLang): its own where declared, else the first. */
+  const commentLangOf = (draft, codes) => (codes.indexOf(draft && draft.commentLang) >= 0 ? draft.commentLang : codes[0]);
+  /* A SCENARIO'S FORM AS THE PINNED DESK FILLS IT (intent-text.js scenarioForm): each borrows its sibling in the same language, the
+     nominative last the comment language's nominative, and the instrumental never another language's. */
+  function scenarioForm(req, f, L) {
+    const w = (g, l) => { const v = text(req && req[g], l); return v.trim() ? v : ""; };
+    if (f === "clause") return w("clause", L) || w("topic", L);
+    return w("topic", L) || w("clause", L) || w("topic", commentLangOf(S.open && S.open.draft, langs()));
+  }
   function vrFacts(t, L) {
     const v = V(), w = t.name.split(" "), typed = w[0], surname = w.length > 1 ? w[w.length - 1] : "";
     /* The first name as the pinned desk reads it: in Polish with its letters restored and declined by the customer's gender. */
@@ -7961,15 +8013,14 @@
     const firstVoc = L === "pl" && v.plVocative ? v.plVocative(first, t.g) : first; /* plant:vr-name-gender */
     const firstGen = L === "pl" && v.plGenitive ? v.plGenitive(first, t.g) : first;
     const req = vrIntentOf(t);
-    /* What a card substitutes is the clause, never the topic the lists name an intent by (board 1018, piece C). */
-    const clause = req ? (text(req.clause, L) || firstText(req.clause) || req.id) : "";
+    const clause = req ? scenarioForm(req, "clause", L) : "";
     const min = t.hm[0] * 60 + t.hm[1], now = new Date();
     const mo = now.getMonth() + 1, da = now.getDate();
     return { minutes: min, weekday: String(t.day), date: (mo < 10 ? "0" : "") + mo + "-" + (da < 10 ? "0" : "") + da,
       daypart: v.VAR_DAYPARTS[v.varDayPart(min, vrVars())], lang: L, name: t.name, first: first, surname: surname,
       surnameOr: surname || firstVoc, firstVoc: firstVoc, firstGen: firstGen, gender: t.g, intentIds: req ? [req.id] : [],
       intentSet: !!req, intents: req ? 1 : 0, intentWords: clause, intentsWords: clause,
-      topic: req ? text(req.topic, L) : "", action: "", agent: "Ola", agentDisplay: "Ola", init: "O", role: "" };
+      topic: req ? scenarioForm(req, "topic", L) : "", action: "", agent: "Ola", agentDisplay: "Ola", init: "O", role: "" };
   }
   /* What a token writes for the test customer in a language, its nested tokens filled as a desk
      fills them; null where the token is no variable of this catalog. */
@@ -8082,9 +8133,9 @@
       case "name": return T("Full name");
       case "first": return T("First name");
       case "gender": return T("Gender");
-      case "intent": return T("Intent");
-      case "intents": return T("Number of intents");
-      case "topic": return T("Topic");
+      case "intent": return T("Scenario, instrumental");
+      case "intents": return T("Number of scenarios");
+      case "topic": return T("Scenario, nominative");
       case "agent": return T("Agent");
       case "role": return T("Role");
     }
@@ -8093,7 +8144,7 @@
   function vrGroupName(g) {
     switch (g) {
       case "clock": return T("The clock");
-      case "card": return T("The card");
+      case "card": return T("The reply");
       case "customer": return T("The customer");
       case "chat": return T("The chat");
       case "desk": return T("The desk");
@@ -8219,10 +8270,10 @@
       case "first-gen": return T("first name, genitive");
       case "first": return T("first name");
       case "surname": return T("surname");
-      case "intent": return T("the intent's own words");
-      case "intents": return T("the intents, joined with “and”");
+      case "intent": return T("the chosen scenario in the instrumental");
+      case "intents": return T("the chosen scenarios in the instrumental, joined with “and”");
       case "name": return T("Full name");
-      case "topic": return T("Topic");
+      case "topic": return T("Scenario, nominative");
       case "agent": return T("Agent");
       case "role": return T("Role");
     }
@@ -8295,10 +8346,10 @@
     }).join("");
     const choice = (k, name) => '<button type="button"' + saidOn("radio", at.pl === k, "vr-choice") + ' data-act="vr-pax" data-l="pl" data-v="'
       + k + '"><span class="vr-cn">' + esc(name) + "</span>" + ex(k) + "</button>";
-    const pl = ls.indexOf("pl") < 0 ? "" : '<div class="vr-lab2">' + esc(T("Polish cards")) + '</div><div class="vr-choices" role="radiogroup">'
+    const pl = ls.indexOf("pl") < 0 ? "" : '<div class="vr-lab2">' + esc(T("Polish replies")) + '</div><div class="vr-choices" role="radiogroup">'
       + choice("first", T("First name ##address")) + choice("titleFirst", T("Pani or Pan, with the first name"))
       + choice("titleSurname", T("Pani or Pan, with the surname")) + choice("none", T("No name")) + "</div>";
-    const en = ls.indexOf("en") < 0 ? "" : '<div class="vr-en"><span class="vr-lab2">' + esc(T("English cards")) + '</span><span class="seg" role="radiogroup">'
+    const en = ls.indexOf("en") < 0 ? "" : '<div class="vr-en"><span class="vr-lab2">' + esc(T("English replies")) + '</span><span class="seg" role="radiogroup">'
       + "<span" + saidOn("radio", at.en === "first") + ' data-act="vr-pax" data-l="en" data-v="first" tabindex="0">'
       + esc(T("First name ##address")) + "</span>"
       + "<span" + saidOn("radio", at.en === "titleSurname") + ' data-act="vr-pax" data-l="en" data-v="titleSurname" tabindex="0">'
@@ -8331,10 +8382,10 @@
         + "</span></div>");
     });
     lines.push('<div class="vr-in"><span class="mono">' + esc("{" + name + ":" + def.rules.map(() => "…").join("|") + "}")
-      + "</span><span>" + esc(T("This card's own words, rule by rule:")) + " "
+      + "</span><span>" + esc(T("This reply's own words, rule by rule:")) + " "
       + def.rules.map((r, i) => '<span class="chip vr-n">' + (i + 1) + " " + esc(vrRuleName(def, i)) + "</span>").join(" ")
       + "</span></div>");
-    return '<div class="vr-sec vr-foot"><div class="vr-h">' + esc(T("In a card")) + "</div>" + lines.join("") + "</div>";
+    return '<div class="vr-sec vr-foot"><div class="vr-h">' + esc(T("In a reply")) + "</div>" + lines.join("") + "</div>";
   }
   function vrOpenHtml() {
     const n = S.vr.name, fresh = n === "" && S.vr.fresh;
@@ -8368,7 +8419,8 @@
   function vrNameSaid(s, was) {
     if (!String(s || "")) return "";
     if (!V().VAR_NAME_RE.test(s)) return T("Capital letters and digits, starting with a letter.");
-    if (s !== was && (vrNames().indexOf(s) >= 0 || s === "Z")) return T("{VAR} is already a variable here.", { VAR: "{" + s + "}" });
+    if (s !== was && ML_RETIRED["{" + s + "}"]) return T("{OLD} is no longer a token. Write {NEW} in its place.", { OLD: "{" + s + "}", NEW: ML_RETIRED["{" + s + "}"] });
+    if (s !== was && vrNames().indexOf(s) >= 0) return T("{VAR} is already a variable here.", { VAR: "{" + s + "}" });
     return "";
   }
   function paintVariables() {
@@ -8381,7 +8433,7 @@
     }
     if (S.vr.name && (vrNames().indexOf(S.vr.name) < 0 || (VR_OWN.indexOf(S.vr.name) >= 0 && vrOwnShown().indexOf(S.vr.name) < 0))) S.vr.name = "NAME_VOCATIVE";
     $("#main").innerHTML = '<div class="pad vr"><div class="vr-top"><div><h1>' + esc(T("Variables")) + "</h1>"
-      + '<p class="lede">' + esc(T("Words a desk writes in as a card is copied, chosen by the hour, the language, the customer's name and gender, the intent and the agent. Change Etiuda's own, or make your own.")) + "</p></div>"
+      + '<p class="lede">' + esc(T("Words a desk writes in as a reply is copied, chosen by the hour, the language, the customer's name and gender, the scenario and the agent. Change Etiuda's own, or make your own.")) + "</p></div>"
       + '<button class="btn" data-act="vr-new">' + I("add") + esc(T("New variable")) + "</button></div>"
       + '<div class="vr-work">' + vrListHtml() + vrOpenHtml() + "</div>"
       + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
@@ -8433,7 +8485,7 @@
     return "<h2>" + esc(row && row.rev != null ? T("Restore rev {R} to the draft?", { R: row.rev })
         : T("Restore this revision to the draft?")) + "</h2>"
       + '<div class="body">'
-      + [T("The draft takes this revision's cards, languages and other content. Its revision number, date, note and any unpublished category rename are kept."),
+      + [T("The draft takes this revision's replies, languages and other content. Its revision number, date, note and any unpublished category rename are kept."),
         T("The next Publish sends it out as revision {N}.", { N: next }),
         T("Nothing in the archive changes, and every revision already published stays as it is."),
         T("The restore can be undone from Changes, even after a later edit: the draft comes back as it was just before the restore, its unpublished changes included.")]
@@ -8752,10 +8804,10 @@
         const name = vrRuleName(def, i);
         if (tk.parts[i] != null) return esc(T("{RULE}: {WORDS}", { RULE: name, WORDS: tk.parts[i] }));
         if (tk.name === "GENDER" && i === 2)
-          return esc(T("This card gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent."));
+          return esc(T("This reply gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent."));
         return esc(T("{RULE}: the first words stand in", { RULE: name }));
       });
-      out.push('<div class="vr-inl"><div>' + esc(T("{TOKEN} gives this card's own words to each rule of {VAR}, in order:",
+      out.push('<div class="vr-inl"><div>' + esc(T("{TOKEN} gives this reply's own words to each rule of {VAR}, in order:",
         { TOKEN: tk.raw, VAR: "{" + tk.name + "}" })) + "</div>" + lines.map((x) => "<div>" + x + "</div>").join("") + "</div>");
     });
     return out.join("");
@@ -8950,25 +9002,25 @@
         if (stable(a.get(id)) !== stable(b.get(id))) kinds.add((a.get(id) || b.get(id) || {}).kind);
       });
       if (kinds.size === 1 && kinds.has("shelf")) return T("Changed the categories");
-      if (kinds.size === 1 && kinds.has("request")) return T("Changed the intents");
+      if (kinds.size === 1 && kinds.has("request")) return T("Changed the scenarios");
     }
     if (ks.every((k) => k === "langs" || k === "commentLang")) return T("Changed the languages");
     if (ks.length === 1 && ks[0] === "variables") return T("Changed the variables");
-    return T("Changed the catalog beyond its cards");
+    return T("Changed the catalog beyond its replies");
   }
   /* A note on the Changes list, not a change: the open's line that a {PAX} was left in place (src/dated.mjs noted). */
   const chgNote = (e) => !!(e && e.did && e.did.names && e.did.places === 0 && e.did.kept > 0); /* plant:note-not-change */
   /** What a change was, in one line, and its size beneath. */
   function chgLine(e) {
-    const d = e.did, cs = e.cards || [], one = cs[0], cards = (n) => C(n, "{N} card", "{N} cards");
+    const d = e.did, cs = e.cards || [], one = cs[0], cards = (n) => C(n, "{N} reply", "{N} replies");
     /* The rename as a catalog opens: the old name is not shown, since nothing offers it any more (src/studio.mjs paxRename). */
     if (d && d.kind === "replace" && d.names && !d.places)
       return { line: T("Kept the old customer-name variable where the new name would change the words: {N}.", { N: d.kept }), size: "" };
     if (d && d.kind === "replace" && d.names) return { line: T("Renamed the old customer-name variable to {NAME}", { NAME: d.to }),
       size: findWhere(d) + (d.kept ? ". " + T("Kept as it was where the new name would change the words: {N}.", { N: d.kept }) : "") };
     if (d && d.kind === "replace") return { line: T("Replaced “{WAS}” with “{NOW}”", { WAS: d.find, NOW: d.to }),
-      size: d.vars ? findWhere(d) : d.cards === 1 ? T("{PLACES} in {N} card", { PLACES: C(d.places, "{N} place", "{N} places"), N: 1 })
-        : T("{PLACES} in {N} cards", { PLACES: C(d.places, "{N} place", "{N} places"), N: d.cards }) };
+      size: d.vars ? findWhere(d) : d.cards === 1 ? T("{PLACES} in {N} reply", { PLACES: C(d.places, "{N} place", "{N} places"), N: 1 })
+        : T("{PLACES} in {N} replies", { PLACES: C(d.places, "{N} place", "{N} places"), N: d.cards }) };
     if (d && d.kind === "move") { const t = tags().find((x) => x.id === d.shelf);
       return { line: T("Moved to “{CATEGORY}”: {CARDS}.", { CATEGORY: t ? label(t) : d.shelf, CARDS: cards(d.cards) }), size: "" }; }
     if (d && d.kind === "commit") return { line: T("Marked as commitments: {N}.", { N: d.cards }), size: "" };
@@ -8976,16 +9028,16 @@
     if (d && d.kind === "delete") return { line: T("Deleted: {CARDS}.", { CARDS: cards(d.cards) }), size: "" };
     if (d && d.kind === "sheet") return { line: T("Taken from the sheet: {CARDS}.", { CARDS: cards(d.cards) }), size: "" };
     /* An acceptance from Proposals of one card is said as that card's own change, below. */
-    if (d && d.kind === "accept" && cs.length > 1) return { line: T("Accepted cards from Proposals: {N}", { N: cs.length }), size: "" }; /* plant:chg-accept-many */
+    if (d && d.kind === "accept" && cs.length > 1) return { line: T("Accepted replies from Proposals: {N}", { N: cs.length }), size: "" }; /* plant:chg-accept-many */
     if (d && d.kind === "rollback") return { line: rollSaid(d), size: cs.length ? cards(cs.length) : "" };
     if (!one && e.facts) return { line: T("Edited the quick facts"), size: "" };
     if (!one && e.other) return { line: chgOtherLine(e.other), size: "" };
     const gone = cs.find((c) => c.now === null), born = cs.find((c) => c.was === null);
-    if (gone) return { line: T("Deleted the card “{TITLE}”.", { TITLE: chgTitle(gone) }), size: "" };
-    if (born) return { line: T("Added the card “{TITLE}”", { TITLE: chgTitle(born) }), size: "" };
+    if (gone) return { line: T("Deleted the reply “{TITLE}”.", { TITLE: chgTitle(gone) }), size: "" };
+    if (born) return { line: T("Added the reply “{TITLE}”", { TITLE: chgTitle(born) }), size: "" };
     const moved = chgMoved(one.was, one.now), title = chgTitle(one);
-    if (moved.join() === "retired") return { line: one.now.retired ? T("Retired the card “{TITLE}”", { TITLE: title })
-      : T("Restored the card “{TITLE}”", { TITLE: title }), size: "" };
+    if (moved.join() === "retired") return { line: one.now.retired ? T("Retired the reply “{TITLE}”", { TITLE: title })
+      : T("Restored the reply “{TITLE}”", { TITLE: title }), size: "" };
     if (moved.join() === "commits" && one.now.commits) return { line: T("Marked “{TITLE}” as a commitment", { TITLE: title }), size: "" };
     if (moved.join() === "shelf") { const t = tags().find((x) => x.id === one.now.shelf);
       return { line: T("Moved to “{CATEGORY}”: {CARDS}.", { CATEGORY: t ? label(t) : one.now.shelf || "", CARDS: cards(1) }), size: "" }; }
@@ -8997,7 +9049,7 @@
       return { line: T("Edited the {LANG} of “{TITLE}”", { LANG: langName(ls[0]), CODE: langCode(ls[0]), TITLE: title }),
         size: w ? C(w, "{N} word", "{N} words") : "" };
     }
-    return { line: T("Changed the card “{TITLE}”", { TITLE: title }), size: "" };
+    return { line: T("Changed the reply “{TITLE}”", { TITLE: title }), size: "" };
   }
   const hhmm = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
   function chgRowHtml(e) {
@@ -9023,8 +9075,8 @@
     const nexts = (c) => nextIds(c).map((id) => titleShown(cardById(id)) || id).join(", ");
     const adv = (c) => (c.bodyShape && c.bodyShape !== "plain") || c.allIntents || c.intentTop || pinOf(c) ? advWords(c) : "";
     let out = "";
-    if (changed(["requests"]) && (intents2(w) || intents2(n))) out += chgPair(T("Intents"), intents2(w), intents2(n));
-    if (changed(["next"]) && (nexts(w) || nexts(n))) out += chgPair(T("Next cards"), nexts(w), nexts(n));
+    if (changed(["requests"]) && (intents2(w) || intents2(n))) out += chgPair(T("Scenarios"), intents2(w), intents2(n));
+    if (changed(["next"]) && (nexts(w) || nexts(n))) out += chgPair(T("Next replies"), nexts(w), nexts(n));
     if (changed(["k"]) && (w.k || n.k)) out += chgPair(T("Keywords"), String(w.k || ""), String(n.k || ""));
     if (changed(["bodyShape", "allIntents", "intentTop", "lockLang"]) && (adv(w) || adv(n))) out += chgPair(T("Advanced"), adv(w), adv(n));
     return out;
@@ -9049,7 +9101,7 @@
         const a = new Map((was.tags || []).map((t) => [t && t.id, t])), b = new Map((now.tags || []).map((t) => [t && t.id, t]));
         return Array.from(new Set([...a.keys(), ...b.keys()])).filter((id) => stable(a.get(id)) !== stable(b.get(id))).map((id) => {
           const t = a.get(id) || b.get(id) || {};
-          return chgPair(t.kind === "request" ? T("Intents") : T("Category"), a.has(id) ? label(a.get(id)) : "", b.has(id) ? label(b.get(id)) : "");
+          return chgPair(t.kind === "request" ? T("Scenarios") : T("Category"), a.has(id) ? label(a.get(id)) : "", b.has(id) ? label(b.get(id)) : "");
         }).join("");
       }
       return chgPair(k === "langs" || k === "commentLang" ? T("Languages") : k === "variables" ? T("Variables") : T("Catalog"), said(was[k]), said(now[k]));
@@ -9080,13 +9132,13 @@
           + '<span class="n">' + esc(from ? label(from) : "") + "</span>" + I("forward") + dotOf(c.now.shelf) + "<span>"
           + esc(to ? label(to) : "") + "</span></div>";
       }
-      if (moved.join() === "commits") return '<p>' + esc(T("This card commits the firm")) + " · " + esc(T("Desks then show it with a stamp.")) + "</p>";
+      if (moved.join() === "commits") return '<p>' + esc(T("This reply commits the firm")) + " · " + esc(T("Desks then show it with a stamp.")) + "</p>";
       if (moved.join() === "retired") return c.now.retired ? "<p>" + esc(T("Retired in this draft. Once the draft is published, the desks keep it out of sight, together with its stars, own edits and counts, until it is restored.")) + "</p>" : "";
       return moved.filter((k) => k === "title" || k === "body" || k === "note").map((k) =>
         chgMoved(c.was[k], c.now[k]).map((l) => { const p = chgWords((c.was[k] || {})[l], (c.now[k] || {})[l]);
           return '<div class="chg-ed"><span class="k">' + esc(langName(l)) + "</span>" + chgRun(p.pre, p.was, p.now, p.post) + "</div>"; }).join("")).join("")
         + chgFieldsHtml(c.was, c.now, moved);
-    }).join("") + (cut > 0 ? '<p class="n">' + esc(T("Other changed cards: {N}", { N: cut })) + "</p>" : "")
+    }).join("") + (cut > 0 ? '<p class="n">' + esc(T("Other changed replies: {N}", { N: cut })) + "</p>" : "")
       + (e.other ? chgOtherHtml(e.other) : "");
     const fw = e.facts ? chgWords(e.facts.was, e.facts.now) : null;
     return head + '<div class="sc">' + body + (fw ? '<div class="chg-ed"><span class="k">' + esc(T("Quick facts")) + "</span>"
@@ -9197,7 +9249,7 @@
     why: T("before it on the path: {FROM}", { FROM: (r.from || []).join(", ") }),
   } : r.kind === "changed-number" ? {
     what: T("Still uses {NUMBER}", { NUMBER: r.number }),
-    why: r.fromTitle ? T("Removed from {FROM}", { FROM: r.fromTitle }) : T("Removed from another card"),
+    why: r.fromTitle ? T("Removed from {FROM}", { FROM: r.fromTitle }) : T("Removed from another reply"),
   } : {
     what: T("“{PHRASE}” reads like a commitment", { PHRASE: r.phrase }),
     whatHtml: withHtml(T("“{PHRASE}” reads like a commitment", { PHRASE: "{PHRASE}" }), "PHRASE", phraseHtml(r.phrase)),
@@ -9219,7 +9271,7 @@
     what: r.cards == null
       ? T("Awaiting its {LANG} text.", { LANG: langCode(r.lang) })
       : T("Awaiting its {LANG} text on {CARDS}.",
-          { LANG: langCode(r.lang), CARDS: C(r.cards, "{N} card", "{N} cards") }),
+          { LANG: langCode(r.lang), CARDS: C(r.cards, "{N} reply", "{N} replies") }),
     where: T("the whole catalog"),
   });
   const numRow = (r) => (r.kind !== "numbers" ? null : {
@@ -9272,7 +9324,7 @@
       + '<td style="text-align:right">' + (a
         ? (Array.isArray(r.ids) && r.ids.length
           ? '<button class="btn sm" data-act="await-show">' + I("filter")
-            + esc(T("Show the cards")) + "</button>"
+            + esc(T("Show the replies")) + "</button>"
           : "")
         : r.go
         ? '<button class="btn sm" data-act="jump" data-id="' + esc(r.go.id)
@@ -9314,8 +9366,7 @@
         : "");
     $("#main").innerHTML = '<div class="pad">' + (kinds ? bkHtml() : "<h1>" + esc(T("What the checks found")) + "</h1>"
       + '<p class="lede">'
-      + esc(T("Run on open, on import, and again before you publish. Jump goes to the card with"
-              + " the finding still on screen.")) + "</p>")
+      + esc(T("Run on open, on import, and again before you publish. Jump goes to the reply with the finding still on screen.")) + "</p>")
       /* "FINDING", NOT "WHAT IS WRONG" (S3e, the copywriter's note 9): one neutral heading over four kinds, two of which
          are not faults; the pill says which kind a row is. "What is wrong" stays the import cover's, over faults alone. */
       + (kinds && !rows.length ? "" : '<div class="pane"><table><tr><th></th><th>' + esc(T("Finding")) + "</th><th>"
@@ -9525,11 +9576,11 @@
       ? '<div class="dashed lsgo"><p class="lsh">' + esc(T("Remove {LANG} and its text?", { LANG: r.name })) + "</p>"
         + "<p>" + esc(r.held ? T("A published revision keeps a copy of it.") : T("This catalog has no other copy of it.")) + "</p>"
         + "<p>" + esc(T("The removal can be undone from Changes.")) + "</p>"
-        + '<p class="row2 lsc">' + langCount(T("Cards"), r.cards, L.of.cards)
-        + langCount(T("Intents"), r.intents, L.of.intents)
+        + '<p class="row2 lsc">' + langCount(T("Replies"), r.cards, L.of.cards)
+        + langCount(T("Scenarios"), r.intents, L.of.intents)
         + langCount(T("Categories"), r.cats, L.of.cats)
         /* words: placeholder */
-        + langCount(T("Pinned cards"), r.pins, L.of.cards) + "</p>"
+        + langCount(T("Pinned replies"), r.pins, L.of.cards) + "</p>"
         + '<div class="row2"><button class="btn sm" data-act="lang-keep">' + esc(T("Cancel")) + "</button>"
         + '<button class="btn sm" data-act="lang-go" data-v="' + esc(r.code)
         + '">' + I("delete") + esc(T("Confirm")) + "</button></div>"
@@ -9540,8 +9591,7 @@
     const ask = heading
       ? '<div class="dashed lsgo"><p class="lsh">' + esc(T("{LANG}: as the primary language",
           { LANG: r.name })) + "</p>"
-        + "<p>" + esc(T("Every card must carry the primary language. Without text in this one:"
-          + " {CARDS}.", { CARDS: C(heading.lacking, "{N} card", "{N} cards") })) + "</p>"
+        + "<p>" + esc(T("Every reply must carry the primary language. Without text in this one: {CARDS}.", { CARDS: C(heading.lacking, "{N} reply", "{N} replies") })) + "</p>"
         + '<div class="row2"><button class="btn sm" data-act="lang-primary-go">'
         + esc(T("Make it the primary")) + "</button>"
         + '<button class="btn sm" data-act="lang-primary-keep">' + esc(T("Keep the order"))
@@ -9550,8 +9600,7 @@
     /* THE PRIMARY'S SENTENCE IS THE ENGINE'S OWN BEHAVIOUR SAID ONCE, and it is here rather than
        in a legend because the first row is the only row it is true of. */
     const note = r.primary
-      ? '<p class="lss">' + esc(T("Every card must carry this one. A card with no text in"
-        + " another language shows this one on the desk instead of a gap.")) + "</p>"
+      ? '<p class="lss">' + esc(T("Every reply must carry this one. A reply with no text in another language shows this one on the desk instead of a gap.")) + "</p>"
       : "";
     const hard = r.readable ? ""
       : '<p class="lss hard">' + esc(T("{LANG}: a desk built from this engine has no columns for"
@@ -9566,8 +9615,8 @@
          : '<span class="lsm">' + esc(r.name) + "</span>")
       + (r.primary ? '<span class="chip">' + esc(T("Primary")) + "</span>" : "")
       + '<span class="spacer"></span>'
-      + langCount(T("Cards"), r.cards, L.of.cards)
-      + langCount(T("Intents"), r.intents, L.of.intents)
+      + langCount(T("Replies"), r.cards, L.of.cards)
+      + langCount(T("Scenarios"), r.intents, L.of.intents)
       + arrow("lang-up", T("Move up"), "move-up", r.primary)
       + arrow("lang-down", T("Move down"), "move-down", n <= 1)
       + '<button class="btn sm" data-act="lang-rm" data-v="' + esc(r.code) + '">'
@@ -9758,7 +9807,7 @@
     if (S.screen === "projects") return paintProjects();
     if (S.section === "cards") return paintCards();
     if (S.section === "categories") return paintTags("shelf", T("Categories"));
-    if (S.section === "intents") return paintTags("request", T("Intents"));
+    if (S.section === "intents") return paintTags("request", T("Scenarios"));
     if (S.section === "lint") return paintLint();
     if (S.section === "changes") return paintChanges();
     if (S.section === "archive") return paintArchive();
@@ -10238,9 +10287,9 @@
   function proposeBits(p) {
     const q = p || {};
     const bits = [];
-    if (q.cards) bits.push(C(q.cards, "{N} new card", "{N} new cards"));
+    if (q.cards) bits.push(C(q.cards, "{N} new reply", "{N} new replies"));
     if (q.changes) bits.push(C(q.changes, "{N} change", "{N} changes"));
-    if (q.intents) bits.push(C(q.intents, "{N} intent", "{N} intents"));
+    if (q.intents) bits.push(C(q.intents, "{N} scenario", "{N} scenarios"));
     if (q.cats) bits.push(C(q.cats, "{N} category", "{N} categories"));
     if (q.tagChanges) bits.push(C(q.tagChanges, "{N} label", "{N} labels"));
     if (q.removed) bits.push(C(q.removed, "{N} removal", "{N} removals"));
@@ -10533,8 +10582,8 @@
   const HEAD_WORD = () => ({
     "desk": T("Team member"), "catalog": T("Catalog"),
     "period (declared, not computed)": T("Period (declared, not computed)"), "since": T("Since"),
-    "uses": T("Uses"), "intents": T("Intents"), "misses": T("Misses"), "langs": T("Langs"),
-    "card": T("Card"), "title": T("Title"), "desks": T("Team members"), "last used": T("Last used"),
+    "uses": T("Uses"), "intents": T("Scenarios"), "misses": T("Misses"), "langs": T("Langs"),
+    "card": T("Reply"), "title": T("Title"), "desks": T("Team members"), "last used": T("Last used"),
     "first published": T("First published"),
   });
   const headWord = (h) => HEAD_WORD()[h] || h;
@@ -10546,7 +10595,7 @@
       + "</button>" : "";
 
   const VIEW_TILE = () => ({
-    "cards": T("Cards in the catalog"),
+    "cards": T("Replies in the catalog"),
     "used": T("Used at least once"),
     "rotting": T("Used by nobody"),
     "not judged": T("Not judged"),
@@ -10652,9 +10701,7 @@
       + (v.window.late ? " " + esc(T("Answers counted from a day later than {FROM}: {N}, the"
         + " latest from {SINCE}. For those team members the figures below"
         + " cover only part of the period.", { FROM: v.window.from, N: v.window.late, SINCE: v.window.since })) : "")
-      + (v.window.lifetime ? " " + esc(T("Answers holding every copy since that team member began rather"
-        + " than the period's: {N}. A card counts as used from such an"
-        + " answer only when its last copy falls within the period.", { N: v.window.lifetime })) : "")
+      + (v.window.lifetime ? " " + esc(T("Answers holding every copy since that team member began rather than the period's: {N}. A reply counts as used from such an answer only when its last copy falls within the period.", { N: v.window.lifetime })) : "")
       /* A REFUSED ANSWER IS IN NO FIGURE, and the count says so where the figures are read. */
       + ((t.refused || []).length ? " " + esc(T("Answers Studio could not read, and which no"
         + " figure below counts: {N}.", { N: t.refused.length })) : "");
@@ -10670,19 +10717,15 @@
     /* THE RULE THE ROTTING LIST RUNS BY, said where the list is, because it is the one view
        whose number moves with a choice this build made rather than with what the desks sent. */
     const rotWhy = v.rotting.why === "nothing published yet"
-      ? esc(T("Nothing has been published yet, so no card has a date to be judged by."))
+      ? esc(T("Nothing has been published yet, so no reply has a date to be judged by."))
       : v.rotting.why === "no desk declared a period"
-        ? esc(T("No team member declared a period, so there is no span to judge a card against."))
+        ? esc(T("No team member declared a period, so there is no span to judge a reply against."))
         : v.rotting.why === "no desk has answered"
           ? esc(T("No team member has answered yet."))
-          : esc(T("A card is here when no team member that answered reports a use of it"
-            + " within the period and it was published before {FROM}. A card published"
-            + " after that day is not judged.",
+          : esc(T("A reply is here when no team member that answered reports a use of it within the period and it was published before {FROM}. A reply published after that day is not judged.",
             { FROM: v.window.from }));
 
-    const coverWhy = esc(T("Not judged: a card published after the period began, one"
-      + " never published at all, or one a team member last copied on a"
-      + " day that cannot be placed in the period."))
+    const coverWhy = esc(T("Not judged: a reply published after the period began, one never published at all, or one a team member last copied on a day that cannot be placed in the period."))
       + " " + esc(T("Searches that found nothing are counted; how many searches there were"
         + " is not a figure a team member sends, so there is no share to give."));
 
@@ -10693,15 +10736,14 @@
           + " under another catalog rather than as one revision behind."))
       : esc(T("Nothing has been published yet, so there is no release to have been taken up."));
 
-    const left = v.top.left ? " " + esc(T("Only answers counted within the period rank the cards. Left"
-      + " out for holding every copy since that team member began: {N}.", { N: v.top.left }))
+    const left = v.top.left ? " " + esc(T("Only answers counted within the period rank the replies. Left out for holding every copy since that team member began: {N}.", { N: v.top.left }))
       : "";
 
     const cut = (key, x) => S.statsAll[key] && x.every ? x.every : null;
     return pane(T("What the team members have answered"), b.team ? teamTable(b.team, v.team) : "", knows)
-      + pane(T("Most used cards"), viewTable(b.top, cut("top", v.top))
+      + pane(T("Most used replies"), viewTable(b.top, cut("top", v.top))
           + moreBtn("top", v.top.all), shown(v.top, cut("top", v.top)) + left)
-      + pane(T("Cards nobody used"), viewTable(b.rotting, cut("rotting", v.rotting))
+      + pane(T("Replies nobody used"), viewTable(b.rotting, cut("rotting", v.rotting))
           + moreBtn("rotting", v.rotting.all),
         shown(v.rotting, cut("rotting", v.rotting)) + " " + rotWhy)
       + pane(T("How much of the catalog is used"),
@@ -10813,7 +10855,7 @@
     if (c.cards) {
       const pct = Math.round((100 * c.used) / c.cards);
       rows.push({ key: "use",
-        s: smSay(T("The catalog was used {TIMES}, and {USED} of its {ALL} cards at least once.",
+        s: smSay(T("The catalog was used {TIMES}, and {USED} of its {ALL} replies at least once.",
           { TIMES: smTimes(team.uses), USED: smFig(c.used), ALL: smNum(c.cards) })),
         f: '<span class="sm-bar" aria-hidden="true"><i style="width:' + ((100 * c.used) / c.cards).toFixed(2) + '%"></i></span>'
           + '<span class="mono sm-pct"><span data-count="' + pct + '">' + pct + "</span>%</span>" });
@@ -10823,7 +10865,7 @@
     if (top.length >= 2) {
       const a = top[0], b = top[1];
       rows.push({ key: "top",
-        s: smSay(T("The most used card was {A}, {TIMES_A}, then {B}, {TIMES_B}.", {
+        s: smSay(T("The most used reply was {A}, {TIMES_A}, then {B}, {TIMES_B}.", {
           TIMES_A: smTimes(+a[2]), TIMES_B: smTimes(+b[2]) }),
         { A: smCard(a[0]), B: smCard(b[0]) }),
         f: smBars(top.map((r) => ({ name: titleShown(cardById(r[0])), n: +r[2] })), 4) });
@@ -10859,16 +10901,16 @@
     const rot = v.rotting;
     if (rot.why && rot.why !== "no desk has answered") {
       rows.push({ key: "rot", s: esc(rot.why === "nothing published yet"
-        ? T("Nothing has been published yet, so no card has a date to be judged by.")
-        : T("No team member declared a period, so there is no span to judge a card against.")), f: "" });
+        ? T("Nothing has been published yet, so no reply has a date to be judged by.")
+        : T("No team member declared a period, so there is no span to judge a reply against.")), f: "" });
     } else if (rot.all > 0) {
       const n = rot.all;
       rows.push({ key: "rot", act: true,
-        s: smSay(n === 1 ? T("One card was used by nobody, though it was published before the period began.")
-          : T("{COUNT} cards were used by nobody, each published before the period began.",
-            { COUNT: smFig(n), CARDS: smMarked(C(n, "{N} card", "{N} cards"), n) }))
+        s: smSay(n === 1 ? T("One reply was used by nobody, though it was published before the period began.")
+          : T("{COUNT} replies were used by nobody, each published before the period began.",
+            { COUNT: smFig(n), CARDS: smMarked(C(n, "{N} reply", "{N} replies"), n) }))
           + '<span class="sm-acts"><button class="btn sm" data-act="stats-show-cards">' + I("cards")
-          + esc(n === 1 ? T("Show it in Cards") : T("Show them in Cards")) + "</button></span>",
+          + esc(n === 1 ? T("Show it in Replies") : T("Show them in Replies")) + "</button></span>",
         f: smSquares(n, 0, "sm-cards", 52) });
     }
     /* M16: what the team searched for and could not find, and what it was asked most. */
@@ -10953,8 +10995,8 @@
     /* Most used */
     const topRows = ((S.statsAll.top && v.top.every) || v.top.rows || []);
     const max = Math.max(1, ...topRows.map((r) => +r[2] || 0));
-    const top = '<div class="pane fg-pane">' + fgHead("top", T("Most used cards"),
-      esc(T("Only answers counted within the period rank the cards.")) + " "
+    const top = '<div class="pane fg-pane">' + fgHead("top", T("Most used replies"),
+      esc(T("Only answers counted within the period rank the replies.")) + " "
         + esc(T("Showing {N} of {ALL}.", { N: topRows.length, ALL: v.top.all })))
       + '<ul class="fg-list">' + topRows.map((r) => '<li><span class="tt">' + esc(cardById(r[0]) ? titleShown(cardById(r[0])) : r[1])
         + '</span><i class="b" style="width:' + ((100 * (+r[2] || 0)) / max).toFixed(1) + '%"></i><span class="v">' + esc(fgNum(r[2]))
@@ -10985,23 +11027,21 @@
     const items = list.map(pathRow);
     if (noteHtml) items.splice(Math.min(note.at || 0, items.length), 0, noteHtml);
     const paths = '<div class="pane fg-pane" id="fgPaths">' + fgHead("paths", T("The team's paths, not yet links"),
-      esc(T("The team's moves from one card to the next within the period, where the catalog has no link between the two."
-        + " A link made here goes into the draft, and the team has it from the next revision.")))
+      esc(T("The team's moves from one reply to the next within the period, where the catalog has no link between the two. A link made here goes into the draft, and the team has it from the next revision.")))
       + (items.length ? '<ul class="fg-list paths">' + items.join("") + "</ul>" : "")
       + '<div class="fg-foot"><button class="btn sm" data-act="' + (list.length ? "paths-show" : "section") + '" data-'
       + (list.length ? 'id="' + esc(list[0].from) + '"' : 'v="paths"') + ">" + I("paths") + esc(T("Open the Paths map")) + "</button></div></div>";
     /* Cards nobody used */
     const rot = v.rotting, rotRows = ((S.statsAll.rotting && rot.every) || rot.rows || []);
-    const rotWhy = rot.why === "nothing published yet" ? esc(T("Nothing has been published yet, so no card has a date to be judged by."))
-      : rot.why === "no desk declared a period" ? esc(T("No team member declared a period, so there is no span to judge a card against."))
-      : esc(T("A card is here when no team member that answered reports a use of it within the period and it was published"
-        + " before {FROM}. A card published after that day is not judged.", { FROM: v.window.from }));
-    const rotting = '<div class="pane fg-pane">' + fgHead("rot", T("Cards nobody used"), rotWhy)
+    const rotWhy = rot.why === "nothing published yet" ? esc(T("Nothing has been published yet, so no reply has a date to be judged by."))
+      : rot.why === "no desk declared a period" ? esc(T("No team member declared a period, so there is no span to judge a reply against."))
+      : esc(T("A reply is here when no team member that answered reports a use of it within the period and it was published before {FROM}. A reply published after that day is not judged.", { FROM: v.window.from }));
+    const rotting = '<div class="pane fg-pane">' + fgHead("rot", T("Replies nobody used"), rotWhy)
       + (rotRows.length ? '<ul class="fg-list rot">' + rotRows.map((r) => '<li><span class="tt">'
         + esc(cardById(r[0]) ? titleShown(cardById(r[0])) : r[1]) + '</span><span class="v">' + esc(r[2]) + "</span></li>").join("") + "</ul>" : "")
       + (rot.all ? '<div class="fg-foot">' + (rot.all > 10 ? moreBtn("rotting", rot.all) : "")
         + '<button class="btn sm solid" data-act="stats-show-cards">' + I("cards")
-        + esc(rot.all === 1 ? T("Show it in Cards") : T("Show them in Cards")) + "</button></div>" : "") + "</div>";
+        + esc(rot.all === 1 ? T("Show it in Replies") : T("Show them in Replies")) + "</button></div>" : "") + "</div>";
     return '<div id="stBody" class="st-figures"><div class="pane fg-top">' + tiles + cover + "</div>"
       + '<div class="fg-grid">' + top + paths + rotting + "</div></div>";
   }
@@ -12058,7 +12098,7 @@
      step "Land it as a draft" while the block above says the opposite is the kind of small lie
      a person notices and then stops trusting the rest of the screen for. */
   const toProposals = () => !!(S.wiz && !wizDirect() && S.wiz.into && S.wiz.intoDir);
-  const steps = () => S.wiz.patch && !S.wiz.sheetChoice ? ["Update matching cards and add the rest"]
+  const steps = () => S.wiz.patch && !S.wiz.sheetChoice ? ["Update matching replies and add the rest"]
     : S.wiz.patch || S.wiz.readingSheet ? [STEPS[0]]
     : toProposals() ? [STEPS[0], "Send it to Proposals"] : STEPS;
 
@@ -12072,7 +12112,7 @@
      and "note, Angielski". Keywords is the card editor's own word; Identifier and Note are this
      seat's draft, and the copywriter's to confirm. */
   const FIELD_WORD = { title: "Title", body: "Text", shelf: "Categories",
-                       requests: "Intents", role: "Who", id: "Identifier", keys: "Keywords",
+                       requests: "Scenarios", role: "Who", id: "Identifier", keys: "Keywords",
                        k: "Keywords", note: "Note" };
 
   function fieldWord(field, lang) {
@@ -12101,7 +12141,7 @@
     Object.keys(plan.fields || {}).forEach((f) => {
       /* A choice that cannot work is not offered: a bare Note has no language key and
          would fail with a raw override error (board 783). */
-      if (f !== "note") out.push({ value: f, label: f === "requests" ? T("Intents, separated by ;") : fieldWord(f, null) });
+      if (f !== "note") out.push({ value: f, label: f === "requests" ? T("Scenarios, separated by ;") : fieldWord(f, null) });
       if (plan.fields[f].lang) langs.forEach(l =>
         out.push({ value: f + "." + l, label: fieldWord(f, l) }));
     });
@@ -12358,13 +12398,12 @@
       return shown + (list.length > 8 ? " " + esc(T("and {N} more", { N: list.length - 8 })) : "");
     };
     return '<div class="pane wiz-makes" style="margin-top:14px"><h3>' + esc(T("This will make {CARDS}, {CATS} and {INTENTS}.", {
-        CARDS: C(n.cards, "{N} card", "{N} cards"), CATS: C(n.cats, "{N} category", "{N} categories"),
-        INTENTS: C(n.intents, "{N} intent", "{N} intents") })) + "</h3>"
+        CARDS: C(n.cards, "{N} reply", "{N} replies"), CATS: C(n.cats, "{N} category", "{N} categories"),
+        INTENTS: C(n.intents, "{N} scenario", "{N} scenarios") })) + "</h3>"
       + '<div class="sc" style="padding:8px 14px 12px">'
       + ((rep.categories || []).length ? '<p><span class="k">' + esc(T("Categories")) + "</span> " + few(rep.categories, (x) => x.label) + "</p>" : "")
-      + ((rep.intents || []).length ? '<p><span class="k">' + esc(T("Intents")) + "</span> " + few(rep.intents, (x) => x.clause) + "</p>" : "")
-      + (rep.joinedIntentRows ? '<p class="n">' + esc(T("{ROWS} have commas or slashes in the intents column; each such cell stays one intent."
-          + " To make separate intents, put a semicolon between them.", { ROWS: C(rep.joinedIntentRows, "{N} row", "{N} rows") }))
+      + ((rep.intents || []).length ? '<p><span class="k">' + esc(T("Scenarios")) + "</span> " + few(rep.intents, (x) => x.clause) + "</p>" : "")
+      + (rep.joinedIntentRows ? '<p class="n">' + esc(T("{ROWS} have commas or slashes in the scenarios column; each such cell stays one scenario. To make separate scenarios, put a semicolon between them.", { ROWS: C(rep.joinedIntentRows, "{N} row", "{N} rows") }))
         + "</p>" : "")
       + "</div></div>";
   }
@@ -12401,7 +12440,7 @@
        parallel in both choices; the switch under it says which choice it is. */
     const landed = target === "into" && p.into ? T("Catalog: {CATALOG}", { CATALOG: shown }) : T("New catalog: {NAME}", { NAME: shown });
     const under = target === "into" && wizDirect()
-        ? T("This catalog has no cards yet, so the import comes into it rather than making a new catalog, and its rows go straight in rather than waiting in Proposals.")
+        ? T("This catalog has no replies yet, so the import comes into it rather than making a new catalog, and its rows go straight in rather than waiting in Proposals.")
       : target === "into"
         ? T("Nothing lands in the catalog. Every row arrives in Proposals, where it is accepted"
             + " or rejected one at a time or all at once.")
@@ -12505,7 +12544,7 @@
       ' <span class="chip await">' + esc(x.cards == null
         ? T("awaiting {LANG}", { LANG: langCode(x.lang) })
         : T("{CARDS} awaiting {LANG}", { LANG: langCode(x.lang),
-            CARDS: C(x.cards, "{N} card", "{N} cards") })) + "</span>").join("");
+            CARDS: C(x.cards, "{N} reply", "{N} replies") })) + "</span>").join("");
   }
 
   function wizLanded() {
@@ -12516,14 +12555,14 @@
     return '<div class="pad"><h1>' + esc(T("Landed as a draft")) + "</h1>"
       + '<p class="lede">'
       + esc(T("{CARDS}, {CATS}, {INTENTS}. Nothing is published, and no desk can see it yet.", {
-          CARDS: C(c.cards, "{N} card", "{N} cards"),
+          CARDS: C(c.cards, "{N} reply", "{N} replies"),
           CATS: C(c.cats, "{N} category", "{N} categories"),
-          INTENTS: C(c.intents, "{N} intent", "{N} intents") })) + "</p>"
+          INTENTS: C(c.intents, "{N} scenario", "{N} scenarios") })) + "</p>"
       + '<div class="cols three">'
       + '<div class="pane"><h3>' + esc(T("What came in")) + '</h3><div style="padding:14px">'
-      + '<p style="margin:0 0 6px">' + esc(C(c.cards, "{N} card", "{N} cards")) + "</p>"
+      + '<p style="margin:0 0 6px">' + esc(C(c.cards, "{N} reply", "{N} replies")) + "</p>"
       + '<p style="margin:0 0 6px">' + esc(C(c.cats, "{N} category", "{N} categories")) + "</p>"
-      + '<p style="margin:0">' + esc(C(c.intents, "{N} intent", "{N} intents")) + "</p>"
+      + '<p style="margin:0">' + esc(C(c.intents, "{N} scenario", "{N} scenarios")) + "</p>"
       + "</div></div>"
       + '<div class="pane"><h3>' + esc(T("What the checks found")) + '</h3><div style="padding:14px">'
       + '<p style="margin:0 0 8px"><span class="chip err">'
@@ -12549,7 +12588,7 @@
       + "</div></div></div>"
       + '<div class="pane" style="margin-top:14px"><h3>'
       + esc(T("The first of the {CARDS}, as they landed", {
-          CARDS: C(c.cards, "{N} card", "{N} cards") })) + "</h3>"
+          CARDS: C(c.cards, "{N} reply", "{N} replies") })) + "</h3>"
       + tableHtml(cards.slice(0, 9)) + "</div>"
       + '<div class="dashed" style="margin-top:14px">'
       + esc(T("The draft lives in Studio only. It becomes a revision the desks can read"
@@ -12582,7 +12621,7 @@
     if (model) model.disabled = empty;
     if (!why) return;
     why.hidden = !empty;
-    why.textContent = empty ? T("Split into cards opens once text is pasted above.") : "";
+    why.textContent = empty ? T("Split into replies opens once text is pasted above.") : "";
   }
 
   /* THE DOOR IN FRONT OF THE FILE. A paste is handed to the importer as text; Choose a file is
@@ -12593,7 +12632,7 @@
     const err = errText();
     const splitting = (S.aiJob[aiKey("import", "", "")] || {}).state === "drafting";
     return '<div class="pad"><h1>' + esc(T("Import")) + "</h1>"
-      + '<p class="lede">' + esc(T("Paste replies from OneNote, Word, Google Docs or any text file. Each heading starts a new card, and blank lines stay inside it; in text with no headings, a blank line starts a new card. Each card's first line becomes its title.")) + "</p>"
+      + '<p class="lede">' + esc(T("Paste replies from OneNote, Word, Google Docs or any text file. Each heading starts a new reply, and blank lines stay inside it; in text with no headings, a blank line starts a new reply. Each reply's first line becomes its title.")) + "</p>"
       + (err ? '<div class="dashed" style="margin-top:14px">' + esc(err) + "</div>" : "")
       + '<label for="wizPaste">' + esc(T("Replies to bring in")) + "</label>"
       + '<textarea class="ta" id="wizPaste" rows="14"' + (splitting ? " readonly" : "") + ">" + esc(S.wiz.pasteText || "") + "</textarea>"
@@ -12607,10 +12646,10 @@
     const empty = pasteBlank(S.wiz.pasteText || "");
     return '<button class="btn" data-act="wiz-pick">' + esc(T("Choose a file")) + "</button>"
       + '<button class="btn solid" data-act="wiz-paste-go"' + (empty ? " disabled" : "") + ">"
-      + esc(T("Split into cards")) + "</button>"
+      + esc(T("Split into replies")) + "</button>"
       + (withModel ? aiImportBtn("", empty) : "")
       + '<span class="why" id="wizPasteWhy"' + (empty ? "" : " hidden") + ">"
-      + (empty ? esc(T("Split into cards opens once text is pasted above.")) : "") + "</span>";
+      + (empty ? esc(T("Split into replies opens once text is pasted above.")) : "") + "</span>";
   }
   /* BRINGING IN OLD REPLIES WITH THE ORGANISATION'S MODEL (board 992, job 1; first version of
      those three jobs). Offered while a service is set and the import lands in a project, whose inbox takes the proposal:
@@ -12676,8 +12715,8 @@
     onScreen("wizard");
     if (S.wiz.pasteDoor && !S.wiz.plan) return S.wiz.pasteRead ? wizPasteRead() : wizDoor();
     if (S.wiz.sheetChoice) return '<div class="pad"><h1>' + esc(T("How should this spreadsheet be imported?")) + '</h1><div class="row2">'
-      + '<button class="btn" data-act="wiz-sheet-route" data-v="patch">' + esc(T("Update matching cards and add the rest")) + "</button>"
-      + '<button class="btn" data-act="wiz-sheet-route" data-v="new">' + esc(T("Add every row as a new card")) + "</button></div></div>";
+      + '<button class="btn" data-act="wiz-sheet-route" data-v="patch">' + esc(T("Update matching replies and add the rest")) + "</button>"
+      + '<button class="btn" data-act="wiz-sheet-route" data-v="new">' + esc(T("Add every row as a new reply")) + "</button></div></div>";
     if (S.wiz.patch) return '<div class="pad">' + sheetPane(S.wiz.patch, S.wiz.patchGoing)
       + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "") + "</div>";
     if (S.wiz.readingSheet) return '<div class="pad"></div>';
@@ -12743,7 +12782,7 @@
     else if (S.wiz.step === 0) /* plant:oc-land */
       bits = cancel()
         + btn("wiz-land", T("Next: land it as a draft"), 1, I("forward"));
-    else bits = btn("wiz-cards", T("Go to the cards"), 0, I("cards"))
+    else bits = btn("wiz-cards", T("Go to the replies"), 0, I("cards"))
       + btn("wiz-lint", T("Open the checks"), 1, I("lint"));
     foot.innerHTML = (S.wiz.plan && S.wiz.step === 0 ? wizClosing() : "") + '<span class="spacer"></span>' + bits; /* plant:oc-line */
     foot.hidden = false;
@@ -13008,14 +13047,14 @@
     const key = (cls, said) => "<span><i" + (cls ? ' class="' + cls + '"' : "") + "></i>" + prFig(said) + "</span>";
     const far = (said) => '<span class="pwc-out">' + esc(said) + "</span>";
     const legend = after
-      ? key("", prRev(C(out, "{N} card as in rev {REV}", "{N} cards as in rev {REV}"), revText(p.next, p.edition)))
+      ? key("", prRev(C(out, "{N} reply as in rev {REV}", "{N} replies as in rev {REV}"), revText(p.next, p.edition)))
         + far(T("Since rev {REV}: nothing yet", { REV: revText(p.next, p.edition) }))
       : st.first
-        ? key("c", C(out, "{N} card, new", "{N} cards, every one new")) + far(T("The first revision of {name}", { name: p.name }))
-        : key("n", C(tally.n, "{N} new card", "{N} new cards")) + key("c", C(tally.c, "{N} card changed", "{N} cards changed"))
-          + key("r", C(tally.r, "{N} card retired", "{N} cards retired"))
-          + key("", prRev(C(tally.u, "{N} card as in rev {REV}", "{N} cards as in rev {REV}"), revText(p.rev, p.was)))
-          + far(prRev(C(out, "{N} card goes out in rev {REV}", "{N} cards go out in rev {REV}"), revText(p.next, p.edition))); /* plant:txrd-rd6 */
+        ? key("c", C(out, "{N} reply, new", "{N} replies, every one new")) + far(T("The first revision of {name}", { name: p.name }))
+        : key("n", C(tally.n, "{N} new reply", "{N} new replies")) + key("c", C(tally.c, "{N} reply changed", "{N} replies changed"))
+          + key("r", C(tally.r, "{N} reply retired", "{N} replies retired"))
+          + key("", prRev(C(tally.u, "{N} reply as in rev {REV}", "{N} replies as in rev {REV}"), revText(p.rev, p.was)))
+          + far(prRev(C(out, "{N} reply goes out in rev {REV}", "{N} replies go out in rev {REV}"), revText(p.next, p.edition))); /* plant:txrd-rd6 */
     return '<div class="pwc-bars" id="pwcBars">' + bars + '</div><div class="pwc-labels" aria-hidden="true">' + labels
       + '</div><div class="pwc-legend" id="pwcLegend">' + legend + "</div>";
   }
@@ -13126,7 +13165,7 @@
        state the press reports and not a question it asks), by its code and not its name (boards 532 and 549). */
     const awaits = (p.awaiting || []).map((a) => esc(a.cards == null
       ? T("Awaiting its {LANG} text.", { LANG: langCode(a.lang) })
-      : T("Awaiting its {LANG} text on {CARDS}.", { LANG: langCode(a.lang), CARDS: C(a.cards, "{N} card", "{N} cards") })));
+      : T("Awaiting its {LANG} text on {CARDS}.", { LANG: langCode(a.lang), CARDS: C(a.cards, "{N} reply", "{N} replies") })));
     const lic = p.licence ? licenceSaid(p.licence) : null;
     const locked = !!(p.licence && p.licence.canPublish === false);
     const team = prTeam();
@@ -13148,7 +13187,7 @@
     const drafted = aiSet() ? aiDrafts().length : 0;
     const langGate = prGate("langs", "translate", "ok", esc((p.langs || []).map(langCode).join(", ")),
       (awaits.length ? awaits.join(" ") + " " + esc(T("It is a state, not a fault: the draft publishes as it stands, and the count"
-        + " travels with it.")) : esc(T("Every card has its text in each language.")))
+        + " travels with it.")) : esc(T("Every reply has its text in each language.")))
       + (drafted ? ' <span data-ai-waiting>' + esc(T("Drafts waiting to be accepted, not in this revision: {N}", { N: drafted })) + "</span>" : ""));
     /* THE FIRST PUBLISH NAMES THE FILE FROM THE CATALOG'S TITLE (publishPlan's suggestion), and nothing is typed here;
        Settings renames it afterwards. */
@@ -13216,7 +13255,7 @@
         + '<div class="pwc-con mini" id="pwcCon"><div class="dm"></div></div>' + where
         + "</div></section>"
       + "</div>"
-      + '<div class="foot pwc-foot"><span class="say">' + I("info") + esc(T("Enter publishes; Esc goes back to the cards."))
+      + '<div class="foot pwc-foot"><span class="say">' + I("info") + esc(T("Enter publishes; Esc goes back to the replies."))
       + '</span><span class="pwc-mini"><span class="mf"></span>' + (p.folder ? '<span class="pw-path"><span class="mono">'
         + esc(prFolderName(p.folder)) + "</span></span>" : "") + "</span>"
       + '<span class="spacer"></span>' + prOlderHtml() /* plant:p5-older-line */
@@ -13807,8 +13846,8 @@
           + "</select>"
         : '<input class="field" id="newCardCatName" value="' + esc(s.newCardCatName || "") + '" autocomplete="off">')
       + "</div>"
-      + '<div class="kv"><span class="k">' + esc(T("Replies")) + "</span>"
-      + '<div class="row2">' + seg("card-new-shape", rpShapes(), shape, "", T("Replies")) + "</div>"
+      + '<div class="kv"><span class="k">' + esc(T("Text")) + "</span>"
+      + '<div class="row2">' + seg("card-new-shape", rpShapes(), shape, "", T("Text")) + "</div>"
       + (shape === "plain" ? "" : '<span class="n">' + esc(shape === "alts" ? T("The agent chooses one of these to send.")
         : T("Sent one after another, each when the agent is ready.")) + "</span>")
       + "</div>"
@@ -13821,7 +13860,7 @@
         : T("Text")) + "</span>"
       + '<textarea class="ta" id="newCardBody">' + esc(s.newCardBody || "") + "</textarea>"
       + (shape === "plain" ? "" : '<span class="n rp-warn" id="newCardBlank"' + (RP_BLANK.test(s.newCardBody || "") ? "" : " hidden") + ">"
-        + esc(T("A blank line would split this reply in two on the desks, so it is saved as a single line break.")) + "</span>")
+        + esc(T("A blank line would split this text in two on the desks, so it is saved as a single line break.")) + "</span>")
       + "</div>"
       + (S.err ? '<div class="kv"><span class="n" data-err>' + esc(errText()) + "</span></div>" : "");
     const foot = '<span class="spacer"></span>'
@@ -13860,9 +13899,9 @@
             + " as a second copy under the name above.", { DIR: p.dir })) + "</span></div>"
         : "")
       + '<div class="kv"><span class="k">' + esc(T("What came in")) + "</span>"
-      + '<span class="v">' + esc(C(p.counts.cards, "{N} card", "{N} cards")) + "</span>"
+      + '<span class="v">' + esc(C(p.counts.cards, "{N} reply", "{N} replies")) + "</span>"
       + '<span class="n">' + esc(C(p.counts.cats, "{N} category", "{N} categories")) + "</span>"
-      + '<span class="n">' + esc(C(p.counts.intents, "{N} intent", "{N} intents")) + "</span>"
+      + '<span class="n">' + esc(C(p.counts.intents, "{N} scenario", "{N} scenarios")) + "</span>"
       + '<span class="n">' + esc(p.langs.join(", ")) + "</span></div>"
       + changed
       + (bad.length
@@ -14221,7 +14260,7 @@
           : ctxRow(T("Retire"), "", () => cardDo(id, "card-retire")));
       } else {
         if (c.retired) acts.push(ctxRow(T("Restore"), I("restore"), () => cardDo(id, "card-restore")));
-        acts.push(ctxRow(T("Delete card"), I("delete"), () => cardDo(id, "card-del")));
+        acts.push(ctxRow(T("Delete reply"), I("delete"), () => cardDo(id, "card-del")));
       }
       if (S.section !== "paths") acts.push(ctxRow(T("Show on the Paths map"), I("paths"), () => pathsOpen(id)));
       return { copy: [[T("Copy the title"), text(c.title, l)], [T("Copy the text"), text(c.body, l)], [T("Copy the id"), id]],
@@ -14234,8 +14273,8 @@
       const said = cell ? String(cell.textContent || "").replace(/\s+/g, " ").trim() : "";
       const id = el.getAttribute("data-id") || "", c = cardById(id);
       const jump = el.querySelector ? el.querySelector('[data-act="jump"]') : null;
-      return { copy: [[T("Copy the finding"), said]].concat(c ? [[T("Copy the card's title"), text(c.title, cardTitleLang(c))]] : []),
-        acts: c && !jump ? [ctxRow(T("Open the card"), I("edit"), () => cardOpen(id))] : [] };
+      return { copy: [[T("Copy the finding"), said]].concat(c ? [[T("Copy the reply's title"), text(c.title, cardTitleLang(c))]] : []),
+        acts: c && !jump ? [ctxRow(T("Open the reply"), I("edit"), () => cardOpen(id))] : [] };
     },
     /* AN EDITION IN THE ARCHIVE: the catalog file it keeps, and its row's own pick for the comparison. */
     edition(el) {
@@ -14443,7 +14482,7 @@
   /** A card's title as that field, in the language its row, tile or node shows. */
   const cardNameField = (c) => {
     const l = cardTitleLang(c);
-    return nameField(' data-rename="card" data-id="' + esc(c.id) + '" data-l="' + esc(l) + '"', text(c.title, l), T("Card title"));
+    return nameField(' data-rename="card" data-id="' + esc(c.id) + '" data-l="' + esc(l) + '"', text(c.title, l), T("Reply title"));
   };
   function namePaint(where) {
     if (where === "tab") paintTabs(); else paintMain();
@@ -14858,7 +14897,7 @@
     return o && Array.isArray(o.changes) ? o.changes.filter((c) => !c.decided) : null;
   }
   const stkShown = () => (S.screen === "project" && S.section === "proposals" && !!S.rv && !S.rv.open && !S.rv.table);
-  const stkTag = (c) => (c.op === "add" && c.scope === "card" ? T("New card") : c.op === "remove" ? T("Removed ##card")
+  const stkTag = (c) => (c.op === "add" && c.scope === "card" ? T("New reply") : c.op === "remove" ? T("Removed ##card")
     : T("Changed ##card"));
   const stkShelf = (c) => (((c.also || []).find((a) => a.field === "shelf") || {}).text || "");
   /** A shelf named in any of its languages is said as the Cards table says it: the catalog's own order. */
@@ -14953,7 +14992,7 @@
         const d = x.draft, c = d.job === "language" ? cardById(d.card) : null, l = d.lang || langs()[0];
         const text = aiHeld(d, "body", l);
         out.push({ key: x.key, kind: "model", draft: d, title: c ? titleShown(c) : aiHeld(d, "title", langs()[0]) || d.id,
-          tag: d.job === "language" ? T("AI draft: {LANG} text", { LANG: langName(l) }) : T("AI draft: new card"),
+          tag: d.job === "language" ? T("AI draft: {LANG} text", { LANG: langName(l) }) : T("AI draft: new reply"),
           src: "", where: stkDraftWhere(d),
           body: text ? "<p><ins>" + esc(text) + "</ins></p>" : "" });
       } else if (x.kind === "check") {
@@ -15077,7 +15116,7 @@
   }
   /** One card: its edge (tag, title, source, category) and the body and answers a card in hand shows. */
   function stkCardHtml(x) {
-    const yes = x.kind === "check" || x.kind === "flag" ? T("Mend the card") : T("Accept ##door");
+    const yes = x.kind === "check" || x.kind === "flag" ? T("Mend the reply") : T("Accept ##door");
     const no = x.kind === "check" || x.kind === "flag" ? T("Leave as it is") : T("Reject");
     const changed = x.changed;
     /* Who sent it again, and when, on every such card; her dropped clause only when an answer was dropped. */
@@ -15201,7 +15240,7 @@
     if (w === "paused") return T("the licence is paused");
     if (w === "limit") return T("the team already has as many members as the licence allows");
     if (w === "discard-gone" || w === "not left") return T("it changed after it was opened");
-    if (w === "no-card") return saidText({ frame: "no card {ID} in this catalog", vars: { ID: "\"\"" } });
+    if (w === "no-card") return saidText({ frame: "no reply {ID} in this catalog", vars: { ID: "\"\"" } });
     if (w === "aboveEngine" || w === "unknownHead") return rvAboveText(ref.open);
     if (ref.said) return saidText(ref.said);
     return w;
@@ -15321,7 +15360,7 @@
     stkRefresh();
     stkSay(() => stkSaid(st.answers[took[0].key]), took.map((y) => y.title));
   }
-  /** A finding's or flag's yes, "Mend the card": its card opens at the finding's field (or body), and it stays waiting. */
+  /** A finding's or flag's yes, "Mend the reply": its card opens at the finding's field (or body), and it stays waiting. */
   function stkMend(x) {
     if (x.kind === "flag") {
       S.stack.stale = true;
@@ -15899,7 +15938,7 @@
     box.hidden = !!S.wiz || doorShown() || !(cat || ed.visible || n > 0); /* plant:ce-every-tab */
     if (box.hidden) { document.body.removeAttribute("data-discs"); return; }
     ["#discNew", "#discImport", "#discPublish"].forEach((s) => { if ($(s)) $(s).hidden = !cat; });
-    discBtn($("#discNew"), I("add"), T("New card"), true);
+    discBtn($("#discNew"), I("add"), T("New reply"), true);
     /* THE ROW'S TWO BUTTONS, AS DISCS (board 938, condition U1, for Publish: it is the main act from the first edit, and on a catalog
        with no team it opens that catalog's Team page). They join from the left of New card, Publish first, and keep the words they had:
        Import into this catalog names where the file goes (board 539, frame B: this door lands the pile in THIS project as a
@@ -16123,7 +16162,7 @@
         else unsaved.set(key, { dir: job.dir, id: job.id,
           patch: mergePatch(job.patch, unsaved.has(key) ? unsaved.get(key).patch : {}) });
       }
-      S.err = errOf(r) || T("the card was not saved"); S.diskErr = !!(r && r.disk);
+      S.err = errOf(r) || T("the reply was not saved"); S.diskErr = !!(r && r.disk);
       if (!(r && r.disk)) saveRefused = true;
       paint();
       return false;
@@ -16607,7 +16646,9 @@
     if (!r || r.error) {
       if (r && r.disk) keepTag(job);
       /* an emptied primary name is the window's to show: its tab, its field, its own refusal, so the page's live line says nothing of it */
-      const t = !(r && r.disk) && job.text && langs()[0] in job.text && tagWinNeeds(job.text) ? tags().find((x) => x.id === job.id) : null;
+      const was = tags().find((x) => x.id === job.id);
+      const t = !(r && r.disk) && job.text && langs()[0] in job.text
+        && tagWinNeeds(job.text, was && was.kind === "request" ? Object.assign({}, was.topic, job.topic) : null) ? was : null;
       const wk = t && S.open && S.open.dir === job.dir ? edKeyOf(ED_OF_TAG[t.kind], t.id) : null;
       if (!wk) S.err = errOf(r); /* plant:rq-err-save */
       S.diskErr = !!(r && r.disk); if (!(r && r.disk)) saveRefused = true;
@@ -17359,7 +17400,7 @@
       title: "Bring in the replies you already have",
       body: "Point this at a spreadsheet or an export and Studio reads it here, on this computer."
         + " It shows you what it made of every column and lets you correct the guesses before"
-        + " anything is kept. Into an empty catalog the rows go straight in; once it has cards, they" /* plant:s1-proposals */
+        + " anything is kept. Into an empty catalog the rows go straight in; once it has replies, they" /* plant:s1-proposals */
         + " land in <b>Proposals</b>, not in the catalog, so an import you dislike is discarded"
         + " rather than undone.<br><br>Under Catalogs, <b>Bring in your replies</b> turns any file into"
         + " a new catalog, a whole catalog file included.",
@@ -17385,13 +17426,8 @@
           width: Math.max.apply(null, boxes.map((b) => b.right)) - left,
           height: Math.max.apply(null, boxes.map((b) => b.bottom)) - top };
       },
-      title: "Every card, in every language",
-      body: "One row a card. A language gets a column, and the column says whether that card has"
-        + " text in it yet, not what the text is. <b>empty</b> is a card waiting for its"
-        + " translation, which is a state and not a fault: the catalog publishes as it stands"
-        + " and a desk set to that language shows the first language instead of a gap.<br><br>"
-        + "Add or remove a language under <b>Catalog details</b> in the list at the left, and a column"
-        + " appears here.",
+      title: "Every reply, in every language",
+      body: "One row a reply. A language gets a column, and the column says whether that reply has text in it yet, not what the text is. <b>empty</b> is a reply waiting for its translation, which is a state and not a fault: the catalog publishes as it stands and a desk set to that language shows the first language instead of a gap.<br><br>Add or remove a language under <b>Catalog details</b> in the list at the left, and a column appears here.",
     },
     {
       key: "editor",
@@ -17404,12 +17440,8 @@
       },
       /* The window's title field, not the window: the window fills the height, so a panel beside it finds no side at the minimum. */
       sel: () => document.querySelector('#cardEditor input[data-f="title"]') || document.querySelector("#cardEditor"),
-      title: "Writing a card",
-      body: "Click a row and it opens here. What you type is kept as you type it, in the catalog's"
-        + " draft, so there is nothing to save; the desks see it once you publish.<br><br>A word in"
-        + " braces like <span class='mono'>{AGENT}</span> is filled in at the desk that uses the"
-        + " card, so one card serves everybody. The chip under the text says which ones this card"
-        + " uses.",
+      title: "Writing a reply",
+      body: "Click a row and it opens here. What you type is kept as you type it, in the catalog's draft, so there is nothing to save; the desks see it once you publish.<br><br>A word in braces like <span class='mono'>{AGENT}</span> is filled in at the desk that uses the reply, so one reply serves everybody. The chip under the text says which ones this reply uses.",
     },
     {
       key: "lint",
@@ -17417,13 +17449,7 @@
       /* The findings' head: the list under it sits too low at the minimum for the panel to take a side. */
       sel: () => document.querySelector("#main .bk-head") || document.querySelector("#main .pane") || document.querySelector("#main"),
       title: "What the checks are for",
-      body: "Studio checks the catalog when you open it, after an import, and again before you"
-        + " publish. A finding names the card it is about and <b>Jump to it</b> opens that"
-        + " card with the finding still on screen. A row about a language still awaited names"
-        + " that language instead, and <b>Show the cards</b> opens the cards still waiting for"
-        + " its text.<br><br>A"
-        + " duplicate title, a variable no desk fills, a card with nothing in it: the sort of"
-        + " thing nobody notices until an agent sends it to a customer.",
+      body: "Studio checks the catalog when you open it, after an import, and again before you publish. A finding names the reply it is about and <b>Jump to it</b> opens that reply with the finding still on screen. A row about a language still awaited names that language instead, and <b>Show the replies</b> opens the replies still waiting for its text.<br><br>A duplicate title, a variable no desk fills, a reply with nothing in it: the sort of thing nobody notices until an agent sends it to a customer.",
     },
     {
       key: "publish",
@@ -17451,11 +17477,7 @@
         || document.querySelector("#main table tr.pick")
         || document.querySelector("#main .pane") || document.querySelector("#main"),
       title: "Changes coming back",
-      body: "An agent who improves a card at their own desk exports it, and the file lands in"
-        + " this folder. Studio reads it, shows you each change beside the wording it would"
-        + " replace, and writes nothing until you say so.<br><br>When something is waiting, two"
-        + " circles appear in the corner beside <b>+</b>: one opens the queue, one opens it with"
-        + " every row already ticked.",
+      body: "An agent who improves a reply at their own desk exports it, and the file lands in this folder. Studio reads it, shows you each change beside the wording it would replace, and writes nothing until you say so.<br><br>When something is waiting, two circles appear in the corner beside <b>+</b>: one opens the queue, one opens it with every row already ticked.",
     },
     {
       key: "audit",
@@ -17463,11 +17485,7 @@
       sel: () => document.querySelector("#main .tiles") || document.querySelector("#main .pane")
         || document.querySelector("#main"),
       title: "Proving what you shipped",
-      body: "Every revision you publish is kept in <b>Archive</b>, and any two of them can be"
-        + " compared line by line. <b>Audit</b> on a revision accounts for it: how many cards were"
-        + " written here, how many came from a proposal and who accepted it, and whether the"
-        + " content still hashes to what the file claims.<br><br><b>Export this pack</b> writes"
-        + " that account out as a folder to hand to somebody who asks.",
+      body: "Every revision you publish is kept in <b>Archive</b>, and any two of them can be compared line by line. <b>Audit</b> on a revision accounts for it: how many replies were written here, how many came from a proposal and who accepted it, and whether the content still hashes to what the file claims.<br><br><b>Export this pack</b> writes that account out as a folder to hand to somebody who asks.",
     },
     {
       key: "menu",
@@ -18288,7 +18306,7 @@
        ticks left from the tray do not count. */
     "export-cards": async () => {
       const ids = S.section === "cards" && S.ticks.size ? Array.from(S.ticks) : null; /* plant:export-ids */
-      const to = await API.csvPick(T("Export cards"));
+      const to = await API.csvPick(T("Export replies"));
       if (!to || to.error || !to.folder) return;
       const r = await API.exportCards(S.open.dir, ids, to.folder);
       /* the tray carries the answer on the cards table; the Spreadsheet page carries its own line */
@@ -19545,7 +19563,7 @@
       S.section = "cards"; S.ticks = new Set(ids); S.tickAt = null; S.q = ""; S.sel = null; S.find = null; S.err = null;
       S.cardView = "active";
       paint();
-      statsSay(T("Cards, with these {CARDS} ticked.", { CARDS: C(ids.length, "{N} card", "{N} cards"), N: ids.length }));
+      statsSay(T("Replies, with these {CARDS} ticked.", { CARDS: C(ids.length, "{N} reply", "{N} replies"), N: ids.length }));
     },
     /* THE COUNTING PERIOD, rewritten at once. A greyed preset does not write. data-v is the token. */
     "stats-span": async (el) => {
@@ -19570,10 +19588,10 @@
       const to = await API.statsExportPick(T("Export the statistics"), statsExportName(t), T("Excel workbook"));
       if (!to || to.error || !to.file) return;
       const r = await API.statsExport(dir, to.file, JSON.stringify({
-        cards: T("Cards"), searches: T("Searches that found nothing"), intents: T("Intents"),
+        cards: T("Replies"), searches: T("Searches that found nothing"), intents: T("Scenarios"),
         title: T("Title"), category: T("Category"), status: T("Status"), retired: T("Retired"), copies: T("Copies in the period"),
-        copiesLang: T("Copies, {LANG}"), count: T("Searches in the period"), intent: T("Intent"),
-        times: T("Times asked"), totals: T("All cards"), unranked: T("Copies not counted by day (not in the ranking)"), lang: S.uiLang,
+        copiesLang: T("Copies, {LANG}"), count: T("Searches in the period"), intent: T("Scenario"),
+        times: T("Times asked"), totals: T("All replies"), unranked: T("Copies not counted by day (not in the ranking)"), lang: S.uiLang,
       }));
       if (!onDir(dir)) return;
       if (!r || r.error) { S.err = errOf(r); S.sent = ""; paintMain(); return; }

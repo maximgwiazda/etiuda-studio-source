@@ -261,7 +261,7 @@ function assignRoles(groups) {
     if (!r.profile.identical) return;
     r.field = "note";
     r.rule = "identical in all " + r.profile.filled + " of its occurrences, so it distinguishes"
-      + " no card; kept as the card's note rather than dropped";
+      + " no reply; kept as the reply's note rather than dropped";
   });
 
   const rest = left();

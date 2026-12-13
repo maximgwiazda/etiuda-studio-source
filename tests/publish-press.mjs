@@ -121,7 +121,7 @@ async function main(argv) {
     const legend = said((/id="pwcLegend">([\s\S]*?)<\/div>/.exec(h) || [])[1]);
     const line = said((/<p class="pwc-line">([\s\S]*?)<\/p>/.exec(h) || [])[1]);
     check(P.S.cover === "publish" && /<h2>Publish Press<\/h2>/.test(h) && said((/aria-label="(rev[^"]*)"/.exec(h) || [])[1]) === "rev 1 becomes rev 2"
-          && /^1 new card 1 card changed 2 cards retired 1 card as in rev 1 \(\S+\) 3 cards go out in rev 2 \(\S+\)$/.test(legend)
+          && /^1 new reply 1 reply changed 2 replies retired 1 reply as in rev 1 \(\S+\) 3 replies go out in rev 2 \(\S+\)$/.test(legend)
           && line === "Every desk that reads the folder is offered this revision, and nothing changes for anyone until they accept it.",
       "pr2a the press names the project, the revision it makes, the strip's counts and the line under the title: "
       + JSON.stringify([legend, line]));
@@ -189,12 +189,12 @@ async function main(argv) {
       cover: "publish" });
     const ph = said(pl.page.coverHtml());
     const english = ["Publish", "Checks", "Note for this revision", "What it passes", "What you write", "Where it goes",
-      "Rev", "Revision", "Last published", "Second today", "card", "go out", "Sealed", "admitted", "Change folder",
+      "Rev", "Revision", "Last published", "Second today", "reply", "go out", "Sealed", "admitted", "Change folder",
       "Enter publishes", "of 5", "Every desk that reads the folder is offered this revision",
       "rev "].filter(w => ph.indexOf(w) >= 0);
     check(pl.sandbox.STUDIO_T.ready("publish") && english.length === 0 && /Kontrola/.test(ph) && !/Przez co przechodzi/.test(ph)
           && !/Opis wydania/.test(ph) && /5 z 5/.test(ph)
-          && /3 karty wycofane|2 karty wycofane/.test(ph) && /Osoby z zespołu dopuszczone do tego folderu: 2\./.test(ph)
+          && /3 odpowiedzi wycofane|2 odpowiedzi wycofane/.test(ph) && /Osoby z zespołu dopuszczone do tego folderu: 2\./.test(ph)
           && ph.indexOf("Notatka do tego wydania") >= 0
           && ph.indexOf("Każde stanowisko, które czyta ten folder, dostanie propozycję tego wydania, a u nikogo nic się nie zmieni, dopóki jej nie przyjmie.") >= 0
           && !/epok/i.test(ph),

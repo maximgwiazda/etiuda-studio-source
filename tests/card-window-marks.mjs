@@ -241,7 +241,7 @@ async function main(argv) {
 
   /* ---- mk5: an empty reply ---- */
   const h5 = await open(A.alt, "en");
-  check(/aria-description="Finding: reply.2.is empty/.test(box(h5, "en", 1)) && !/reply.2.is empty/.test(box(h5, "en", 0)) && waved(h5, "r"),
+  check(/aria-description="Finding: box.2.is empty/.test(box(h5, "en", 1)) && !/box.2.is empty/.test(box(h5, "en", 0)) && waved(h5, "r"),
     "mk5 an empty reply's box is described by its finding, the first reply's not, and the Reply label is waved: "
     + J({ second: box(h5, "en", 1).slice(0, 200), first: box(h5, "en", 0).slice(0, 220), label: lab(h5, "r"), labs: (h5.match(/data-ck-lab="r"/g) || []).length }));
 
@@ -309,7 +309,7 @@ async function main(argv) {
     b.replace(/(data-[a-z]+)="([^"]*)"/g, (m, k, v) => { a[k] = v; return m; });
     return a;
   };
-  const jz = jumpOf(rowOf(A.three, /\{OLDZ\}/)), je = jumpOf(rowOf(A.alt, /reply.2.is empty/));
+  const jz = jumpOf(rowOf(A.three, /\{OLDZ\}/)), je = jumpOf(rowOf(A.alt, /box.2.is empty/));
   await open(A.three, "en");
   focusedSel.length = 0;
   await press("jump", jz);

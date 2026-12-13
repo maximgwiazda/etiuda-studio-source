@@ -54,7 +54,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "tag-save");
-const EXPECTED = 33;
+const EXPECTED = 34;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -290,6 +290,22 @@ async function main(argv) {
         && !("topic" in tagIn(r3)) && J(tagIn(r1).topic) === J({ en: "Berth change" }) && J(tagIn(r1).action) === J({ en: "berth changed" }),
     "tgs16b removing Polish takes it off every topic and action, a topic left with no language goes whole, and the other"
     + " language's words stay: " + J(left.map((t) => [t.id, t.topic, t.action])));
+
+  /* tgs17: either form names a scenario in the primary language, and neither is refused, whichever verb would empty the last */
+  const NEITHER = "a scenario needs its nominative or its instrumental in {LANG}, the catalog's primary language";
+  const r4 = (await S.addTag(dir, "request", {}, { en: "Fuel stop" })).tag;
+  const b17 = bytes();
+  const noNew = await wire(S.addTag(dir, "request", { en: " " }, { en: "" }));
+  const noTopic = await wire(S.saveTag(dir, r4.id, { topic: { en: "" } }));
+  const same17 = Buffer.compare(bytes(), b17) === 0;
+  const toTopic = await wire(S.saveTag(dir, r1, { text: { en: "" } }));
+  const lastGone = await wire(S.saveTag(dir, r1, { topic: { en: "" } }));
+  check(J(r4.topic) === J({ en: "Fuel stop" }) && !("clause" in r4) && /fuel-stop/.test(r4.id)
+        && noNew.said && noNew.said.frame === NEITHER && noTopic.said && noTopic.said.frame === NEITHER && same17
+        && !toTopic.error && !("clause" in tagIn(r1)) && J(tagIn(r1).topic) === J({ en: "Berth change" })
+        && lastGone.said && lastGone.said.frame === NEITHER && J(tagIn(r1).topic) === J({ en: "Berth change" }),
+    "tgs17 a scenario made or kept with its nominative alone stands, named by it; one left with neither form is refused, made or"
+    + " saved, and the file keeps what it had: " + J({ r4, noNew: noNew.said, noTopic: noTopic.said, toTopic: toTopic.error, r1: tagIn(r1), lastGone: lastGone.said }));
 
   copyPlants({
     root: ROOT, self: SELF, label: "tag-save", onlyVar: "TAG_SAVE_ONLY", check, skip,

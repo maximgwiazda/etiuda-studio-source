@@ -229,11 +229,11 @@ async function main(argv) {
       return [Q.ledeText().replace(NB, " "), h.node('#main .pad>.lede[data-lede="cards"]').textContent.replace(NB, " ")];
     };
     const ledeEn = ledeAt("en");
-    check(ledeEn[0] === "2 cards. 3 findings." && ledeEn[1] === ledeEn[0],
+    check(ledeEn[0] === "2 replies. 3 findings." && ledeEn[1] === ledeEn[0],
       "ls3j the cards lede counts the 2 errors and the 1 warning and neither the 4 awaiting nor the 8 suggestions, in the sentence "
       + "and on the counts line: " + JSON.stringify(ledeEn));
     const ledePl = ledeAt("pl");
-    check(ledePl[0] === "2 karty. 3 uwagi." && ledePl[1] === ledePl[0],
+    check(ledePl[0] === "2 odpowiedzi. 3 uwagi." && ledePl[1] === ledePl[0],
       "ls3k the same count, and the same three, in Polish: " + JSON.stringify(ledePl));
 
     /* ---- 4. WORDS ---------------------------------------------------------------------------------- */
@@ -245,7 +245,7 @@ async function main(argv) {
     pl.page.paintLint();
     const plHtml = pl.node("#main").innerHTML;
     check(/>Podpowiedź</.test(plHtml) && /<small>„We will send you a replacement today”<\/small>/.test(plHtml)
-          && /<b>[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż ]+<\/b>/.test(plHtml) && /stacja końcowa: po tej karcie nie ma następnej/.test(plHtml) && /wcześniej na ścieżce: Card A, Card B/.test(plHtml)
+          && /<b>[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż ]+<\/b>/.test(plHtml) && /stacja końcowa: po tej odpowiedzi nie ma następnej/.test(plHtml) && /wcześniej na ścieżce: Card A, Card B/.test(plHtml)
           && /<th>Uwagi<\/th>/.test(plHtml) && /Podpowiedź czeka na decyzję/.test(plHtml)
           && !/>Suggestion<|nothing comes next|before it on|recognised by|>Finding<|A promise|A thing promised|A charge|An act/.test(plHtml),
       "ls4b the list's new parts turn Polish whole with the screen: " + (plHtml.match(/<tr(?: [^>]*)?>.*?<\/tr>/g) || [])
@@ -287,7 +287,7 @@ async function main(argv) {
       + " naming the cards before it now: " + JSON.stringify(backC && backC.from));
     const projSha = sha(projAt);
     const noEnd = await S.dismissEnd(dir, "c-nowhere").then(() => null, (e) => e);
-    check(noEnd && /no card "c-nowhere"/.test(noEnd.message) && sha(projAt) === projSha,
+    check(noEnd && /no reply "c-nowhere"/.test(noEnd.message) && sha(projAt) === projSha,
       "ls5d CONTROL: a dismissal for a card that is not there is refused and project.json is untouched");
     await S.saveCard(dir, id.a, { next: [id.c] });
 

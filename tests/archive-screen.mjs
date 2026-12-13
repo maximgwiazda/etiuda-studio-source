@@ -496,8 +496,8 @@ async function main(argv) {
   /* The two rows the fixture was built to produce, read off the SCREEN's own columns: the card
      that moved shelf, whose two sides are two shelf ids, and the body that changed, whose two
      sides are two excerpts of the text. */
-  const moved = onScreen.filter(r => /^moved card/.test(flat(r.cells[0])));
-  const changed = onScreen.filter(r => /^changed card c-1 body\.pl/.test(flat(r.cells[0])));
+  const moved = onScreen.filter(r => /^moved reply/.test(flat(r.cells[0])));
+  const changed = onScreen.filter(r => /^changed reply c-1 text\.pl/.test(flat(r.cells[0])));
   check(moved.length === 1 && changed.length === 1
         && !!flat(moved[0].cells[1]) && !!flat(moved[0].cells[2])
         && !!flat(changed[0].cells[1]) && !!flat(changed[0].cells[2]),

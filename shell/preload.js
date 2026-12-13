@@ -182,7 +182,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   proposalRevert: (dir, file, reverts) => ipcRenderer.invoke("studio:proposal-revert", dir, file, reverts),
   flagKeep: (dir, id) => ipcRenderer.invoke("studio:flag-keep", dir, id),
 
-  addTag: (dir, kind, text) => ipcRenderer.invoke("studio:tag-add", dir, kind, text),
+  addTag: (dir, kind, text, topic) => ipcRenderer.invoke("studio:tag-add", dir, kind, text, topic),
   renameTag: (dir, id, text) => ipcRenderer.invoke("studio:tag-rename", dir, id, text),
   saveTag: (dir, id, patch) => ipcRenderer.invoke("studio:tag-save", dir, id, patch),
   moveTag: (dir, id, delta) => ipcRenderer.invoke("studio:tag-move", dir, id, delta),

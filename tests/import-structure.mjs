@@ -24,7 +24,7 @@ import * as S from "../src/studio.mjs";
 import * as Engine from "../src/engine.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 
-const EXPECTED = 7;
+const EXPECTED = 8;
 let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
@@ -39,17 +39,31 @@ async function main() {
   const projects = path.join(LAB, "projects");
   fs.mkdirSync(projects, { recursive: true });
   const sheet = path.join(LAB, "replies.csv");
-  fs.writeFileSync(sheet, csv([["Title", "Body", "Category", "Intents"],
+  const rows = [
     ["Widuma tosork", "Sarnesk kelbun one.", "Greeting", "Asked twice; Baggage"],
     ["Ondrave plasib", "Sarnesk kelbun two.", "Greeting", "Asked twice"],
     ["Kelbun sarnesk", "Sarnesk kelbun three.", "Refunds", "Refund, Late"],
-    ["Plasib ondrave", "Sarnesk kelbun four.", "Refunds", ""]]));
+    ["Plasib ondrave", "Sarnesk kelbun four.", "Refunds", ""]];
+  fs.writeFileSync(sheet, csv([["Title", "Reply", "Category", "Scenarios"], ...rows]));
   const plan = await S.importPlan(projects, sheet, {}, "");
   const rep = plan.report || {};
   const intents = (rep.intents || []).map((x) => x.clause + ":" + x.cards).join(",");
   check(intents === "Asked twice:2,Baggage:1,Refund, Late:1" && rep.joinedIntentRows === 1 && rep.counts.intents === 3,
     "is1 the report names each intent with its cards, and counts the one row whose cell joins two with a comma: "
     + intents + "; joined " + rep.joinedIntentRows);
+  const legacy = path.join(LAB, "older-headings.csv");
+  fs.writeFileSync(legacy, csv([["Title", "Body", "Category", "Intents"], ...rows]));
+  const legacyPlan = await S.importPlan(projects, legacy, {}, "");
+  const plNew = path.join(LAB, "naglowki-nowe.csv"), plOld = path.join(LAB, "naglowki-dawne.csv");
+  fs.writeFileSync(plNew, csv([["Tytuł", "Treść", "Kategoria", "Sytuacje"], ...rows]));
+  fs.writeFileSync(plOld, csv([["Tytuł", "Treść", "Kategoria", "Intencje"], ...rows]));
+  const plNewRep = (await S.importPlan(projects, plNew, {}, "")).report || {}, plOldRep = (await S.importPlan(projects, plOld, {}, "")).report || {};
+  const linked = (r) => (r.intents || []).map((x) => x.clause + ":" + x.cards).join(",");
+  check(JSON.stringify(legacyPlan.report.intents) === JSON.stringify(rep.intents)
+    && JSON.stringify(legacyPlan.report.counts) === JSON.stringify(rep.counts)
+    && linked(plNewRep) === intents && linked(plOldRep) === intents && plNewRep.counts.intents === 3 && plOldRep.counts.intents === 3,
+    "is1b old and new headings, English (Intents, Scenarios) and Polish (Intencje, Sytuacje), make the same reply and scenario counts"
+    + " and links: " + JSON.stringify([linked(legacyPlan.report), linked(plNewRep), linked(plOldRep)]));
 
   const V1 = ['window.PB_SAMPLE={', '  format:1, kind:"playbook-catalog", name:"Ondrave",', '  version:"2026-09-17",',
     '  categories:{ gr:"Greeting" }, categoriesPl:{ gr:"Powitanie" },',
@@ -83,9 +97,9 @@ async function main() {
   P.S.screen = "projects";
   const map = String(P.__get("wizMap")()).replace(/ /g, " ");
   const opts = P.__get("wizOptions")(plan).map((o) => o.label);
-  check(/This will make 4 cards, 2 categories and 3 intents\./.test(map) && /Asked twice <span class="n">2<\/span>/.test(map)
-        && /Greeting <span class="n">2<\/span>/.test(map) && /1 row have commas or slashes in the intents column/.test(map)
-        && opts.indexOf("Intents, separated by ;") >= 0,
+  check(/This will make 4 replies, 2 categories and 3 scenarios\./.test(map) && /Asked twice <span class="n">2<\/span>/.test(map)
+        && /Greeting <span class="n">2<\/span>/.test(map) && /1 row have commas or slashes in the scenarios column/.test(map)
+        && opts.indexOf("Scenarios, separated by ;") >= 0,
     "is3 the mapping step says what it will make by count and by name, what a comma cell does, and the intents field names ;");
 
   /* is7: the same sheet landed for real, counted from the draft it made rather than from the report it returns */

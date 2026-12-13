@@ -46,7 +46,7 @@ async function plant(root, F, id, name, extra) {
   const cat = { format: F.FORMAT, kind: F.KIND, id, rev: 0,
     langs: [{ code: "en", label: "EN" }, { code: "pl", label: "PL" }], commentLang: "en",
     tags: [shelf], minEngine: "2.0.0",
-    cards: [{ id: "c-1", shelf: shelf.id, bodyShape: "plain", title: { en: "Card", pl: "Karta" },
+    cards: [{ id: "c-1", shelf: shelf.id, bodyShape: "plain", title: { en: "Reply", pl: "Karta" },
               body: { en: "Widuma tosork.", pl: "Widuma tosork." } }] };
   cat.hash = F.contentHash(cat);
   fs.writeFileSync(path.join(dir, DRAFT_FILE), json(cat), "utf8");

@@ -7318,18 +7318,18 @@ answer("studio:ai-test", async () => guard(async () => {
    Each prompt asks for the card's text only, in the language asked for, in the catalog's voice the example cards show, as
    JSON so that title and body come back apart; an answer that is not that is "could not be used", and nothing is kept. */
 const AI_PROMPTS = {
-  language: "You write one card of a customer service catalog: a reply a support agent sends to a customer. The message holds"
-    + " the card in {FROM} and, where there are any, cards of the same catalog already written in {TO}, which show the"
-    + " catalog's voice. Write this card in {TO}, in that voice: the same meaning and the same facts, every placeholder in"
-    + " curly braces left exactly as it is, and nothing the card does not say. Answer with the card's text only, as one JSON"
+  language: "You write one reply a support agent sends to a customer. The message holds"
+    + " the reply in {FROM} and, where there are any, replies of the same catalog already written in {TO}, which show the"
+    + " catalog's voice. Write this reply in {TO}, in that voice: the same meaning and the same facts, every placeholder in"
+    + " curly braces left exactly as it is, and nothing the reply does not say. Answer with the reply's text only, as one JSON"
     + ' object and nothing else: {"title": "the title in {TO}", "body": "the body in {TO}"}',
-  situation: "You write one new card of a customer service catalog: a reply a support agent sends to a customer. The message"
-    + " holds what happened and what the team does about it, cards of the catalog's category {CATEGORY} that show the"
-    + " catalog's voice, and the names of its categories and intents. Write the card in each of these languages: {LANGS},"
-    + " in that voice, saying what the team does and nothing it does not, with no greeting or signature the example cards do"
-    + " not have. Choose its category, and any intents it answers, from the names given, by name. Answer with the card's"
+  situation: "You write one new reply a support agent sends to a customer. The message"
+    + " holds what happened and what the team does about it, replies of the catalog's category {CATEGORY} that show the"
+    + " catalog's voice, and the names of its categories and scenarios. Write the reply in each of these languages: {LANGS},"
+    + " in that voice, saying what the team does and nothing it does not, with no greeting or signature the example replies do"
+    + " not have. Choose its category, and any scenarios it answers, from the names given, by name. Answer with the reply's"
     + ' text only, as one JSON object and nothing else: {"title": {"<language code>": "..."}, "body": {"<language code>":'
-    + ' "..."}, "category": "a category name", "intents": ["an intent name"]}',
+    + ' "..."}, "category": "a category name", "intents": ["a scenario name"]}',
 };
 const AI_JOBS_HERE = ["language", "situation", "import"];
 /** The prompt and the message a job sends, from jobParts' answer: the message is its texts in order, each under a plain line
@@ -7337,12 +7337,12 @@ const AI_JOBS_HERE = ["language", "situation", "import"];
 function aiJobAsk(job, p) {
   if (job === "language") return {
     prompt: AI_PROMPTS.language.split("{FROM}").join(p.fromName).split("{TO}").join(p.toName),
-    body: "The card, in " + p.fromName + ":\n\n" + p.text
-      + (p.examples.length ? "\n\nCards already written in " + p.toName + ":\n\n" + p.examples.join("\n\n---\n\n") : "") };
+    body: "The reply, in " + p.fromName + ":\n\n" + p.text
+      + (p.examples.length ? "\n\nReplies already written in " + p.toName + ":\n\n" + p.examples.join("\n\n---\n\n") : "") };
   return {
     prompt: AI_PROMPTS.situation.split("{CATEGORY}").join(p.category || "-").split("{LANGS}").join(p.langNames.join(", ")),
     body: "What happened, and what the team does about it:\n\n" + p.text
-      + (p.examples.length ? "\n\nCards of the category " + p.category + ":\n\n" + p.examples.join("\n\n---\n\n") : "")
+      + (p.examples.length ? "\n\nReplies of the category " + p.category + ":\n\n" + p.examples.join("\n\n---\n\n") : "")
       + "\n\n" + p.names };
 }
 /** The model's answer as the draft's fields, or null where it is not a card: one JSON object, perhaps fenced, with a body in
@@ -7792,8 +7792,8 @@ answer("studio:proposal-revert", async (e, dir, file, reverts) => guard(async ()
 
 /* THE INTENTS AND THE CATEGORIES. Five verbs, and every one of them is a whole act on the
    draft rather than a path and a payload: the page names a tag and a direction, never a file. */
-answer("studio:tag-add", async (e, dir, kind, text) => guard(async () => {
-  return thread.call("addTag", projectDir(dir), String(kind || ""), text || {});
+answer("studio:tag-add", async (e, dir, kind, text, topic) => guard(async () => {
+  return thread.call("addTag", projectDir(dir), String(kind || ""), text || {}, topic || null);
 }));
 
 answer("studio:tag-rename", async (e, dir, id, text) => guard(async () => {

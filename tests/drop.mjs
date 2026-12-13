@@ -249,7 +249,7 @@ async function main(argv) {
   await P.ACTS.open(el({ "data-act": "open", "data-dir": empty2.dir }));
   await sleep(30);
   P.S.section = "cards"; P.paint();
-  const line = "Write the first card with +, or drop a file anywhere on the window to bring its rows in for review.";
+  const line = "Write the first reply with +, or drop a file anywhere on the window to bring its rows in for review.";
   check(home.node("#main").innerHTML.indexOf(line) >= 0, "dr8a a project with no card says the two ways in");
   /* AND A SAVE'S COUNTS LAND ON THE COUNTS LINE, NOT ON THAT ONE: the first line
      is also a .pad>.lede, and touchRail wrote the counts over the first match. The stand-in gives each selector a node of
@@ -301,7 +301,7 @@ const FD5 = {
     P.paint();
     const foot0 = home.node("#foot").innerHTML, main0 = home.node("#main").innerHTML;
     const direct = /Next: land it as a draft/.test(foot0) && !/data-v="one"/.test(foot0)
-      && main0.indexOf("This catalog has no cards yet, so the import comes into it rather than making a new catalog, and its rows go straight in rather than waiting in Proposals.") >= 0;
+      && main0.indexOf("This catalog has no replies yet, so the import comes into it rather than making a new catalog, and its rows go straight in rather than waiting in Proposals.") >= 0;
     const foot1 = foot0;
     await P.ACTS["wiz-land"](el({ "data-act": "wiz-land" }));
     await sleep(30);

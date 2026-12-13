@@ -189,10 +189,10 @@ async function main(argv) {
   await press("tag-new");
   const e1 = eds();
   check(P.S.cover === null && node("#dlg").innerHTML === dlgBefore && !!e1 && e1.st.wins.length === 1 && node("#eds").hidden === false
-        && /<h2 class="edw-t" id="edwT-intent">New intent<\/h2>/.test(html("intent")) && /data-act="ed-min" data-k="intent"/.test(html("intent"))
+        && /<h2 class="edw-t" id="edwT-intent">New scenario<\/h2>/.test(html("intent")) && /data-act="ed-min" data-k="intent"/.test(html("intent"))
         && /data-act="ed-x" data-k="intent"/.test(html("intent")) && /data-act="tw-create"/.test(html("intent"))
         && lay().mode === "alone" && at() === "intent 360 190" && modal(),
-    "edh1 New intent opens the intent window's new mode in the host, not the cover: one window, alone, centred at 1280 (x 360, top 190"
+    "edh1 New scenario opens the intent window's new mode in the host, not the cover: one window, alone, centred at 1280 (x 360, top 190"
     + " for a window 500 high): " + J({ cover: P.S.cover, mode: lay().mode, at: at() }));
 
   /* ---- edh2: a second kind, side by side at 1280 ---------------------------------------------------- */

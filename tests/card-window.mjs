@@ -124,7 +124,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-window");
-const EXPECTED = 78 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 6;
+const EXPECTED = 80 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 6;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const source = process.env.CARD_WINDOW_APP ? fs.readFileSync(path.resolve(process.env.CARD_WINDOW_APP), "utf8") : undefined;
 
@@ -236,7 +236,7 @@ async function main(argv) {
   P.paint();
   await press("pick", { "data-id": A.c1 });
   const main1 = node("#main").innerHTML, html1 = card();
-  check(P.S.cover === null && !!win() && W().id === A.c1 && P.S.sel === A.c1 && /<h2 class="edw-t" id="edwT-card">Edit card<\/h2>/.test(html1)
+  check(P.S.cover === null && !!win() && W().id === A.c1 && P.S.sel === A.c1 && /<h2 class="edw-t" id="edwT-card">Edit reply<\/h2>/.test(html1)
         && /Berths/.test((/<span class="edw-name[^"]*"[^>]*>([\s\S]*?)<\/span>/.exec(html1) || [])[1] || "") && /id="cardEditor"/.test(html1)
         && lay().mode === "alone" && atLay() === "card 360 190" && modal(),
     "ckw1 a row's pick opens the card's window in the host, Edit card and its title in the head, the editor inside, alone at 1280: "
@@ -333,7 +333,7 @@ async function main(argv) {
   const html6 = card(), f10b = focused.slice();
   typeIn("#newCard", {}, "Slipway");
   typeIn("#newCardBody", {}, "The slipway opens at dawn.");
-  check(P.S.cover === null && !!win() && W().id === null && /<h2 class="edw-t" id="edwT-card">New card<\/h2>/.test(html6)
+  check(P.S.cover === null && !!win() && W().id === null && /<h2 class="edw-t" id="edwT-card">New reply<\/h2>/.test(html6)
         && /id="newCard"/.test(html6) && /id="newCardBody"/.test(html6) && /id="newCardCat"/.test(html6)
         && /class="btn solid" data-act="do-card-new"/.test(html6) && W().staged.newCard === "Slipway"
         && W().staged.newCardBody === "The slipway opens at dawn." && draftCards(A) === n6 && modal(),
@@ -369,7 +369,7 @@ async function main(argv) {
   h.doc.absent = null;
   const made = readJson(A.file).cards.find((c) => (c.title || {}).en === "Slipway") || null;
   check(!!made && made.shelf === A.shelf2 && (made.body || {}).en === "The slipway opens at dawn." && draftCards(A) === n6 + 1
-        && !!win() && W().id === made.id && P.S.sel === made.id && /<h2 class="edw-t" id="edwT-card">Edit card<\/h2>/.test(card())
+        && !!win() && W().id === made.id && P.S.sel === made.id && /<h2 class="edw-t" id="edwT-card">Edit reply<\/h2>/.test(card())
         && E().st.active && E().st.active.kind === "card" && !E().st.active.min,
     "ckw8 Create writes the card from the window and the window becomes that card's own, in hand: "
     + J({ made: made && { id: made.id, shelf: made.shelf }, win: win() && W().id }));
@@ -866,7 +866,7 @@ async function main(argv) {
   const w40 = lwin(), ml40 = lcall("mlOf", w40) || {};
   ml40.at = (lcall("mlFinds", lc()) || []).find((f) => f.kind === "lang");
   const slot40 = sp(lcall("mgSlot", lc(), "en", null) || "");
-  check(slot40.indexOf("<p><b>Polski still has the previous text</b> In that language, the card still goes out as it was before this edit.</p>") > 0
+  check(slot40.indexOf("<p><b>Polski still has the previous text</b> In that language, the reply still goes out as it was before this edit.</p>") > 0
         && slot40.indexOf('<button class="btn sm solid" data-act="ml-open">Open Polski</button><button class="btn sm" data-act="ml-leave">Leave as it is</button>') > 0
         && slot40.indexOf("2 of 2 · <kbd>F8</kbd>: next") > 0 && lcall("mlStale", lc()) === "pl",
     "ckw40b the language finding's bubble: the tab named, what happens if it is left, Open the tab as the main button, and the F8 count: " + slot40);
@@ -1003,6 +1003,14 @@ async function main(argv) {
   const w47 = (OP.__get("edsHere")().win.card || {}).mlBase;
   check(J(one47) === J(["field:{GONER}#1"]) && !!w47 && w47.en === "Berths {NAME} {GONE}.",
     "ckw47 at one language there is no language finding, and a name the card had when it opened ({GONE}) is not flagged where the one typed after ({GONER}) is: " + J({ one47, w47 }));
+  /* ckw47r: a former spelling of a scenario token is said as one, with what to write in its place as the fix */
+  oc.body = Object.assign({}, oc.body, { en: "Berths {NAME} {GONE} {INTENT} {TOPIC} {Z}." });
+  const f47r = (((p, n) => { try { return p.__get(n)(oc, true); } catch (e) { return undefined; } })(OP, "mlFinds") || []).filter((f) => f.kind === "field");
+  const head47r = f47r.map((f) => OP.__get("mlHead")(f));
+  check(J(lkeys(f47r)) === J(["field:{INTENT}>{SCENARIO_INSTRUMENTAL}", "field:{TOPIC}>{SCENARIO_NOMINATIVE}", "field:{Z}>z"])
+        && J(head47r) === J(["{INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place.",
+          "{TOPIC} is no longer a token. Write {SCENARIO_NOMINATIVE} in its place.", "{Z} is no longer a token. Write z in its place."]),
+    "ckw47r {INTENT}, {TOPIC} and {Z} typed in the Reply are each said in the designer's sentence, the new spelling offered as the fix: " + J({ f: lkeys(f47r), head47r }));
   lset("mlPauseMs", defaultPause);
 
   /* ckw48: the words reach a Polish page, the desk's own */
@@ -1015,9 +1023,13 @@ async function main(argv) {
   check(pl48[0].indexOf("<b>Może <code>{NAME}</code>, czyli imię i nazwisko klienta?</b> Zmiennej <code>{NMAE}</code> katalog nie wypełnia, więc klient zobaczyłby ją dosłownie, razem z nawiasami.</p>") > 0
         && pl48[0].indexOf('data-act="ml-fix">Zamień na {NAME}</button><button class="btn sm" data-act="ml-leave">Zostaw bez zmian</button>') > 0
         && pl48[0].indexOf("1 z 2 · <kbd>F8</kbd>: następna") > 0
-        && pl48[1].indexOf("<b>W zakładce Polski jest jeszcze poprzedni tekst</b> W tym języku karta nadal wychodzi w postaci sprzed tej zmiany.") > 0
+        && pl48[1].indexOf("<b>W zakładce Polski jest jeszcze poprzedni tekst</b> W tym języku odpowiedź nadal wychodzi w postaci sprzed tej zmiany.") > 0
         && pl48[1].indexOf('data-act="ml-open">Otwórz Polski</button>') > 0,
     "ckw48 on a Polish page the bubbles say the desk's own Polish, the main button first: " + J(pl48));
+  const ret48 = sp(bub48({ f: { kind: "field", raw: "{Z}", sug: "z", retired: true, bl: "pl", i: null, nth: 1, at: 0, end: 3 }, at: 0, all: 1 }));
+  check(ret48.indexOf("<b><code>{Z}</code> nie jest już tokenem. W jego miejsce należy wpisać <code>z</code>.</b> </p>") > 0
+        && ret48.indexOf('data-act="ml-fix">Zamień na z</button>') > 0,
+    "ckw48r on a Polish page a former spelling is said in the designer's Polish, the fix its new spelling: " + ret48);
 
   /* ckw49: a shaped card's reply is a box of its own: its names are read, the card's own are not, and no language finding is made of it */
   await S.saveCard(LV.dir, LV.c2, { replies: { shape: "steps", blocks: [{ label: {}, text: { en: "First {NAME}." } }, { label: {}, text: { en: "Then {OLD}." } }] } });
@@ -1429,15 +1441,15 @@ async function main(argv) {
   nh.node("#ncMiss").remove = () => gone64.push("bubble");
   nh.doc.heard.filter((v) => v.type === "input").forEach((v) => v.fn({ target: edge64 }));
   const win64 = eds64[keyNew];
-  const pl64 = (() => { win64.miss = true; win64.missErr = { frame: "a card needs a title in {LANG}, the catalog's primary language", vars: { LANG: { lang: "en", name: "English" } } };
+  const pl64 = (() => { win64.miss = true; win64.missErr = { frame: "a reply needs a title in {LANG}, the catalog's primary language", vars: { LANG: { lang: "en", name: "English" } } };
     const said = (w) => { try { return NP.__get("tagWinSaid")(w); } catch (err) { return "absent"; } };
     nh.sandbox.STUDIO_T.set("pl"); const v = said(win64); nh.sandbox.STUDIO_T.set("en"); const e = said(win64); win64.miss = false; win64.missErr = null; return [v, e]; })();
-  check(NP.S.err === null && /id="newCard"[^>]*aria-invalid="true"[^>]*aria-describedby="ncMiss"/.test(newHtml) && /id="ncMiss"><span class="bub-tip"><\/span><p>A card needs a title in English/.test(newHtml)
+  check(NP.S.err === null && /id="newCard"[^>]*aria-invalid="true"[^>]*aria-describedby="ncMiss"/.test(newHtml) && /id="ncMiss"><span class="bub-tip"><\/span><p>A reply needs a title in English/.test(newHtml)
         && !/needs a title|data-err/.test(savedHtml) && !/needs a title|data-err/.test(savedAfter) && /id="ncMiss"/.test(newAfter),
     "ckw64a a new card with no title is refused in its own window, by the bubble under the field: the page holds no error and no other window draws the sentence, through a paint of all: "
     + J({ err: NP.S.err, saved: /needs a title/.test(savedHtml), fieldHtml: (/<input class="field" id="newCard"[^>]*>/.exec(newHtml) || [])[0] }));
   check(gone64.length === 1 && !("aria-invalid" in edge64.attrs) && !("aria-describedby" in edge64.attrs) && !win64.miss
-        && /^Karta musi mieć tytuł w głównym języku katalogu \(angielski\)/.test(pl64[0]) && /^A card needs a title in English/.test(pl64[1]),
+        && /^Odpowiedź musi mieć tytuł w głównym języku katalogu \(angielski\)/.test(pl64[0]) && /^A reply needs a title in English/.test(pl64[1]),
     "ckw64b the first key in the title ends the mark and the bubble in place, and the refusal is kept as the shell gave it, so a Polish screen says it in Polish: " + J({ gone64, attrs: edge64.attrs, pl64 }));
 
   /* ckw65: Mark as a commitment on Paths ticks the window's own box */

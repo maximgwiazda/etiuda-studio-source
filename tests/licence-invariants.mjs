@@ -106,10 +106,8 @@ const INV = globalThis.__licenceInvariantsStore;
   once(`      const res = await service.fetch(new Request((co.base || "https://licence.test") + (co.prefix || "/licence/v1/") + route + (co.query || ""), init), env);
       const text = await res.text();`,
     `      let pre = INV.snap(db), preSeats = INV.seats(db), preLeft = INV.leftState(db), preInv = INV.invState(db, env.HASH_KEY);
-      const early = new Set();
       const act = { overlapped: INV.active > 0, leg: INV.leg };
       act.rebase = () => { pre = INV.snap(db); preSeats = INV.seats(db); preLeft = INV.leftState(db); preInv = INV.invState(db, env.HASH_KEY); };
-      act.cut = () => { const at = INV.snap(db); for (const k of Object.keys(at)) if (at[k] !== pre[k]) early.add(k); };
       INV.active++; if (INV.cur) INV.cur.overlapped = true; const was = INV.cur; INV.cur = act;
       let res;
       try { res = await service.fetch(new Request((co.base || "https://licence.test") + (co.prefix || "/licence/v1/") + route + (co.query || ""), init), env); }
@@ -118,7 +116,7 @@ const INV = globalThis.__licenceInvariantsStore;
       let said = null; try { said = JSON.parse(text); } catch {}
       const named = res.status < 400 && !!said && said.ok === true && typeof said.reason === "string" && said.reason !== "";
       if (res.status >= 400 || named) { const post = INV.snap(db);
-        INV.rows.push({ route, status: res.status, reason: (said && said.reason) || "", wait: named, tables: Object.keys(post).filter(k => post[k] !== pre[k] || early.has(k)),
+        INV.rows.push({ route, status: res.status, reason: (said && said.reason) || "", wait: named, tables: Object.keys(post).filter(k => post[k] !== pre[k]),
           took: named ? INV.took(preSeats, INV.seats(db)) : [], left: named ? INV.left(preLeft, INV.leftState(db), init.body) : [], overlapped: act.overlapped,
           taken: named ? INV.taken(preInv, INV.invState(db, env.HASH_KEY)) : false, leg: act.leg }); }`);
   /* THE LEG THE CALL CAME FROM, named in a finding's line, so a red points at its scene. */
@@ -131,12 +129,6 @@ const INV = globalThis.__licenceInvariantsStore;
   /* Every leg that injects an act this way (OA12 and AN12, at the Join since board 1017): each such line, at least one. */
   const every = (x, y) => { if (src.split(x).length < 2) { blind.push(x.slice(0, 70)); return; } src = src.split(x).join(y); };
   every("if (!done && r) { done = true; await act(); } return r; };", "if (!done && r) { done = true; await act(); if (INV.cur && INV.cur.rebase) INV.cur.rebase(); } return r; };");
-  /* A RACE STAGED BY beforeBatch (LR11, VX1 and their kin): a payment by raw SQL lands inside the renewal's call, before its seat batch.
-     The call keeps every table it changed before that act; the act's own writes are set aside by a fresh baseline, so what the call
-     writes from its batch on is still judged. */
-  once("      if (!fired && stmts.some(x => re.test(String(x.sql)))) { fired = true; db.batch = real; await between(); }",
-    "      if (!fired && stmts.some(x => re.test(String(x.sql)))) { fired = true; db.batch = real; const cur = INV.cur; if (cur && cur.cut) cur.cut();"
-    + " await between(); if (cur && cur.rebase) cur.rebase(); }");
   once("  try { await legs(real, check); } finally { globalThis.fetch = realFetch; }",
     `  try { await legs(real, check);
     await globalThis.__licenceInvariants(real, { world, attach, signin, setDoors, doorFor, deskSignin, onTeams, msToken, handed, doorLines, newKey, TENANT_A, MS, DAY });

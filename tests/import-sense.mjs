@@ -409,7 +409,7 @@ async function main(argv) {
    * column for most of what that card holds. What the file does not carry must be left as it is:
    * the queue offered to empty every such field, and Accept all took it. */
   const RICH = [["id", "Category", "Title_en", "Title_pl", "Body_en", "Body_pl", "Note_en",
-                 "Intents", "Keywords"],
+                 "Scenarios", "Keywords"],
     ["back-in-stock", "orders", "Back in stock", "Znowu dostępne", "It is back on the shelf.",
      "Znowu jest na półce.", "Check the storeroom first.", "restock", "restock shelf"],
     ["order-shipped", "orders", "Order shipped", "Wysłane", EN[0][1], PL[0][1], "", "", ""]];

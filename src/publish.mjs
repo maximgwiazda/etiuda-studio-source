@@ -50,6 +50,7 @@ import { readKeyFile, unlockKey, signCatalog, verifySignature } from "./sign.mjs
    and nowhere else, because the binding is to a catalog id and this is where the id is settled. */
 import { entryFor, addToRing, ringPath } from "./ring.mjs";
 import { diffCatalogs, diffLines, summary } from "./diff.mjs";
+import { lintSaid, displayLintSaid } from "./lint-said.mjs";
 /* The review queue's own file and its own key, read here and written nowhere else: src/review.mjs
    holds the log's shape, and this file holds the archive's. The import goes one way - review.mjs
    reaches this file only through a dynamic import inside a function - so there is no cycle. */
@@ -61,7 +62,7 @@ import { clearKeyPending, teamsFile, teamForFolder, relayTeams, keptTeam } from 
    the Error's message and carries the frame and its variables beside it so the page can say
    the same thing in Polish (board 523, src/refusal.mjs). A plain `throw new Error` below
    names a flag or reports a fault in this program, and stays English on purpose. */
-import { refuse } from "./refusal.mjs";
+import { refuse, say } from "./refusal.mjs";
 import { minEngineFor } from "./engine-floor.mjs";
 import { CHANGES_FILE, datesFor, datesIntoDraft } from "./dated.mjs";
 import { readJson, jsonText as json } from "./plain-json.mjs";
@@ -465,11 +466,15 @@ function verdictOf(lint, classed, catalog) {
 /* THE REFUSAL NAMES WHAT IS IN THE WAY. It names errors only since 510: a language nobody has
  * written yet no longer stands in the way, and "fix them" was always the wrong instruction for
  * it. */
+/* An engine line as a person reads it: its display frame where lint-said knows the line, else the line as the engine wrote it.
+   The record keeps the engine's own lines (errorLines, warningLines). */
+const lintShown = (line) => { const s = displayLintSaid(lintSaid(String(line))); return s ? say(s.frame, s.vars) : String(line); };
+
 function refusalLine(lint) {
   return "the lint found " + lint.errors.length + " error(s) and nothing was published."
     + " Fix them, or publish over them with an override note that will be recorded in the"
     + " archive and printed in the release notes."
-    + "\n  " + lint.errors.slice(0, 8).join("\n  ")
+    + "\n  " + lint.errors.slice(0, 8).map(lintShown).join("\n  ")
     + (lint.errors.length > 8 ? "\n  " + "and " + (lint.errors.length - 8) + " more" : "");
 }
 
@@ -487,9 +492,9 @@ function releaseNotes(o) {
   L.push("");
   L.push("## What is in it");
   L.push("");
-  L.push("- " + o.counts.cards + " cards");
+  L.push("- " + o.counts.cards + " replies");
   L.push("- " + o.counts.macros + " macros");
-  L.push("- " + o.counts.intents + " intents");
+  L.push("- " + o.counts.intents + " scenarios");
   L.push("- " + o.counts.cats + " categories");
   L.push("- languages: " + o.langs.join(", "));
   L.push("");
@@ -516,15 +521,15 @@ function releaseNotes(o) {
     if (awaits.length) {
       L.push("");
       awaits.forEach(a => L.push("- awaiting: " + a.lang
-        + (a.cards == null ? "" : ", " + a.cards + " card(s) lacking text")));
+        + (a.cards == null ? "" : ", replies lacking text: " + a.cards)));
     }
     if (o.lint.errors.length) {
       L.push("");
-      o.lint.errors.slice().sort().forEach(e => L.push("- error: " + e));
+      o.lint.errors.slice().sort().forEach(e => L.push("- error: " + lintShown(e)));
     }
     if (o.lint.warnings.length) {
       L.push("");
-      o.lint.warnings.slice().sort().forEach(w => L.push("- warning: " + w));
+      o.lint.warnings.slice().sort().forEach(w => L.push("- warning: " + lintShown(w)));
     }
   }
   L.push("");
@@ -1072,7 +1077,7 @@ async function publishFull(o) {
             raw: { errors: lint.raw, warnings: lint.rawWarnings },
             awaiting: awaiting.length,
             awaitingLines: awaiting.map(a => a.lang
-              + (a.cards == null ? "" : ": " + a.cards + " card(s) lacking text")).sort() },
+              + (a.cards == null ? "" : ": replies lacking text: " + a.cards)).sort() },
     override: override || null,
     diff: summary(diff),
     pin: Engine.pin().commit,

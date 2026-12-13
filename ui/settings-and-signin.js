@@ -74,7 +74,7 @@ let doorButtonsWere = false;
       groups: () => [{ rows: [sxLicenceRow(), followedRowHtml()].filter(Boolean) }].concat(sxTechRows().length ? [sxTechGroup()] : []),
       note: () => T("A catalog's own team and invitations are on its Team screen, and its name, folder and languages in its Catalog details.") },
     { id: "ai", glyph: "external-link", name: () => T("AI service"),
-      lede: () => T("Studio can use an AI service chosen by the organisation to import old replies, draft a card's other language, or draft a new card from a short description. Nothing is sent until the team leader starts a job and selects Send, and then only to the address below."),
+      lede: () => T("Studio can use an AI service chosen by the organisation to import old replies, draft a reply's other language, or draft a new reply from a short description. Nothing is sent until the team leader starts a job and selects Send, and then only to the address below."),
       rows: () => sxAiRows() },
     { id: "data", glyph: "backup", name: () => T("Data and defaults"),
       lede: () => T("Default settings, and what Studio keeps on this computer."), rows: () => [sxResetRow()] },
@@ -1143,7 +1143,7 @@ let doorButtonsWere = false;
         + (S.acctCheckSaid ? '<p class="si-cap">' + esc(saidText(S.acctCheckSaid)) + "</p>" : "")
         + (saveShown ? '<div class="si-door-out" style="margin-top:18px;padding-top:18px;border-top:1px solid var(--line)">'
         + '<button type="button" class="btn" data-act="door-save" data-door-save>' + esc(T("Save the drafts as files…")) + "</button>"
-        + '<p class="si-cap">' + esc(T("Each catalog's draft can still be saved to a chosen folder as a catalog file, with its cards as a CSV file. Published revisions are already files in each catalog's archive on this computer.")) + "</p>"
+        + '<p class="si-cap">' + esc(T("Each catalog's draft can still be saved to a chosen folder as a catalog file, with its replies as a CSV file. Published revisions are already files in each catalog's archive on this computer.")) + "</p>"
         + (S.sent ? '<p class="si-cap">' + esc(S.sent) + "</p>" : "")
         + (S.err ? '<p class="si-cap">' + esc(errText()) + "</p>" : "")
         + "</div>" : S.err ? '<p class="si-cap">' + esc(errText()) + "</p>" : "");

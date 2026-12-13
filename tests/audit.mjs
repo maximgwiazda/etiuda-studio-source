@@ -341,7 +341,7 @@ async function main(argv) {
     "3d the README states all three limits, says the name is not verified, and names each of"
     + " the " + names.length + " files");
   const rows = table(fs.readFileSync(path.join(out, RECORD_CSV), "utf8")).rows;
-  const csvRow = rows.find(r => r.card === MOVED);
+  const csvRow = rows.find(r => r.reply === MOVED);
   check(rows.length === 14 && csvRow && csvRow["how it got here"] === "accepted"
         && csvRow["who decided"] === ACCOUNT,
     "3e the approval record is one row per card read back through this tree's own CSV reader ("
