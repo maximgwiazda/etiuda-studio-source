@@ -970,6 +970,7 @@ function unknownHeadKeys(doc, named) {
  *                     readProject answers it, the file as readCatalogDocument does, the review
  *                     log, and the engine's canonical form kept per object. For a look only.
  * @param o.beside     false where the listing has found no report beside the file
+ * @param o.seen       each row's fingerprint as the screen showed it, by key: a decision on a row that has moved since waits
  *
  * NOTHING IS WRITTEN BY A REVIEW THAT DECIDES NOTHING. Reading the queue is the commonest
  * thing anybody does with it, and a read that leaves a log entry behind turns the log into a
@@ -1055,6 +1056,11 @@ async function reviewProposal(o) {
 
   const verdicts = resolveDecisions(opts.rules || [], fresh.map(c => c.key),
     new Set(fresh.filter(c => c.conflict).map(c => c.key)));
+  /* DECIDED AS SHOWN, OR LEFT WAITING: where the caller names each row's fingerprint as it was shown (o.seen), a decision on a row that
+     has moved since, another writer's save of the same field included, is not taken; the row waits and shows again as it now stands. */
+  const seen = opts.seen && typeof opts.seen === "object" && !Array.isArray(opts.seen) ? opts.seen : null;
+  const moved = seen ? new Set(fresh.filter(c => verdicts.has(c.key) && !(Object.prototype.hasOwnProperty.call(seen, c.key) && seen[c.key] === c.fingerprint)).map(c => c.key)) : new Set(); /* plant:rv-seen-moved */
+  moved.forEach(k => verdicts.delete(k));
   const accepted = fresh.filter(c => verdicts.get(c.key) === "accept");
   const rejected = fresh.filter(c => verdicts.get(c.key) === "reject");
   const pending = fresh.filter(c => !verdicts.has(c.key));

@@ -1053,6 +1053,10 @@
     /* {N} sits after a colon, so the noun does not inflect. The English builds the noun with C(). */
     "Live from {COUNT}, as of {TIME}.": "Na bieżąco ze stanowisk: {N}. Stan na {TIME}.",
     "No new figures from {DESK} since {TIME}.": "Stanowisko {DESK}: brak nowych danych od {TIME}.",
+    /* The desks' folder that cannot be listed: the designer's. The line says the label through {UNKNOWN}, from the label's own key. */
+    "Unknown ##member": "Brak danych",
+    "The catalog's folder cannot be reached just now, so Studio cannot see which team members have answered. Those it cannot see are marked {UNKNOWN}: their use is not known, which is not the same as none.":
+    "Folder katalogu jest teraz niedostępny, więc Studio nie widzi, którzy członkowie zespołu odpowiedzieli. Osoby, których nie widać, mają oznaczenie {UNKNOWN}: ich użycie jest nieznane, a nie zerowe.",
 
     /* THE FOUR AGGREGATE VIEWS on the same section (M2, off the deferred shelf 2026-09-16
        16:08). The engineer seat's, written with the screen rather than after it, as the
@@ -2334,7 +2338,7 @@
     "{NAME} leaves the team on all their computers in it at once. Computers leaving: {N}.": "{NAME} opuści zespół naraz na wszystkich swoich komputerach, które do niego należą. Komputery, które go opuszczą: {N}.",
     "{NAME} is in none of this Studio's other teams, so your admission of them to the licence is withdrawn too, until you admit them again.": "{NAME} nie należy do żadnego innego zespołu tego Studia, więc przyjęcie tej osoby do licencji też zostanie wycofane, do czasu ponownego przyjęcia.",
     "{NAME} is still in another of this Studio's teams, so your admission of them to the licence stays.": "{NAME} należy jeszcze do innego zespołu tego Studia, więc przyjęcie tej osoby do licencji zostaje.",
-    "{NAME}'s team leader seat on the licence becomes available too.": "Miejsce lidera zespołu, które {NAME} ma w licencji, też będzie dostępne dla kogoś innego.",
+    "{NAME}'s team leader seat on the licence is freed too.": "Zwolnione zostanie też miejsce lidera zespołu, które {NAME} ma w licencji.",
     /* Board 1017's B, the condition 2: the copywriter's words. */
     "{NAME} is taken off this team only, wherever you lead it from; their place in their other team stays. They come back to this team only by joining it again or by your admitting them.":
       "Usunięcie dotyczy tylko tego zespołu, niezależnie od komputera, z którego jest prowadzony; miejsce tej osoby w innym zespole zostaje. {NAME} wraca do tego zespołu tylko po ponownym dołączeniu albo po ponownym przyjęciu.",
@@ -3105,6 +3109,9 @@
     "To mend": "Do poprawy",
     "Leave as it is": "Zostaw bez zmian",
     "Left as it is": "Bez zmian",
+    /* A Keep refused because the flag settlement store cannot be read: the designer's. */
+    "{FILE} could not be read, so nothing was kept. Publishing still works, only without the answers to proposals. Check that the catalog's folder can be reached and that no other program has the file open, then press {KEEP} again.":
+    "Nie udało się odczytać pliku {FILE}, więc niczego nie zachowano. Publikowanie nadal działa, tylko bez odpowiedzi na propozycje. Należy sprawdzić, czy folder katalogu jest dostępny i czy żaden inny program nie ma otwartego tego pliku, a potem ponownie kliknąć {KEEP}.",
     "Accept the rest from {DESK}: {N}": "Akceptuj pozostałe od stanowiska {DESK}: {N}",
     "Decided: {N}": "Zdecydowano: {N}",
     "Not written yet. Any of them can be taken back.": "Jeszcze niezapisane. Każdą decyzję można cofnąć.",
@@ -3383,7 +3390,7 @@
       "Przekaźnik nie prowadzi już tego zespołu, bo jego licencja dobiegła końca, więc zespołu nie przekazano i nic się nie zmieniło. Aby pracować dalej z nowym kluczem, trzeba zalogować się kontem z licencją, z menu, w Ustawieniach, w części Konto, i założyć tu nowy zespół na ekranie Zespół.",
     "The handover did not complete, as no licence was issued for it. Sign in again under Account, then try again.":
       "Przekazanie nie zostało ukończone, ponieważ nie wydano dla niego licencji. Należy zalogować się ponownie w części Konto i spróbować jeszcze raz.",
-    "The new signing key already leads 25 teams on the relay, the most it may, so this team was not handed over and stays as it was, under the old key. A place opens when the relay deletes a team's copy after its licence ends, or write to us through etiuda.dev.":
+    "The new signing key already leads 25 teams on the relay, the most it may, so this team was not handed over and stays as it was, under the old key. A place frees when the relay deletes a team's copy after its licence ends, or write to us through etiuda.dev.":
       "Nowy klucz podpisu prowadzi już na przekaźniku 25 zespołów, czyli najwięcej, ile może, więc tego zespołu nie przekazano; zostaje bez zmian, przy starym kluczu. Miejsce zwalnia się, gdy przekaźnik usunie kopię zespołu po wygaśnięciu jego licencji; można też napisać do nas przez etiuda.dev.",
     "The handover did not complete. Try again shortly.":
       "Przekazanie nie zostało ukończone. Należy spróbować ponownie za chwilę.",
@@ -3427,12 +3434,12 @@
     "This account's sign-in was not accepted, so nothing was changed. Try again; if it happens again, write to us through etiuda.dev.":
       "Logowania tym kontem nie przyjęto, więc nic nie zmieniono. Można spróbować ponownie, a jeśli to się powtórzy, prosimy o wiadomość przez etiuda.dev.",
     /* A desk's seat (board 980, stage 3): the Desks screen and the shell's refusals. */
-    "Release seat": "Zwolnij miejsce",
-    "This desk holds no seat to release, so nothing was changed.": "To stanowisko nie ma miejsca do zwolnienia, więc nic nie zmieniono.",
+    "Free seat": "Zwolnij miejsce",
+    "This desk holds no seat to free, so nothing was changed.": "To stanowisko nie ma miejsca do zwolnienia, więc nic nie zmieniono.",
     /* Decision 46, the copywriter's words: the seat stays, and the licence's owner can free it; and this Studio's own lead seat gone. */
-    "This Studio may not release this seat, so nothing was changed. The licence's owner can release it.": "To Studio nie może zwolnić tego miejsca, więc nic nie zmieniono. Może je zwolnić osoba, do której należy licencja.",
+    "This Studio may not free this seat, so nothing was changed. The licence's owner can free it.": "To Studio nie może zwolnić tego miejsca, więc nic nie zmieniono. Może je zwolnić osoba, do której należy licencja.",
     /* A co-lead's desk seat, the owner's alone to free (decision 29 (b)): the copywriter's words. */
-    "This team member holds a team leader seat, which only the licence owner can release.": "Ta osoba ma miejsce lidera zespołu, które może zwolnić tylko właściciel licencji.",
+    "This team member holds a team leader seat, which only the licence owner can free.": "Ta osoba ma miejsce lidera zespołu, które może zwolnić tylko właściciel licencji.",
     "{NAME} is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.":
       "{NAME} współadministruje tą licencją, więc nic nie zmieniono. Może to zrobić tylko właściciel licencji albo inny administrator.",
     "A removal was refused because that person is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.":
@@ -3523,7 +3530,7 @@
     "Its IT department can allow it; another account can be used meanwhile.": "Może to zmienić jej dział IT; do tego czasu można użyć innego konta.",
     "No Etiuda licence has a seat for this account.": "Żadna licencja Etiudy nie ma miejsca dla tego konta.",
     "This licence has no free team leader seat.": "Ta licencja nie ma wolnego miejsca lidera zespołu.",
-    "The licence's owner can release one in Studio, from the Menu, under Settings, then Account.":
+    "The licence's owner can free one in Studio, from the Menu, under Settings, then Account.":
       "Osoba, do której należy licencja, może zwolnić jedno w Studiu, z menu, w Ustawieniach, w części Konto.",
     /* The relay's refusal of a trial's grant over a paid licence not yet run out (the Team page): the copywriter's words. */
     "The team keeps working on its paid licence until the paid time it already holds runs out, within 45 days.":
@@ -3537,7 +3544,7 @@
       "Organizacja tego konta nie dopuściła Etiudy u swojego dostawcy logowania. Może to zmienić jej dział IT; do tego czasu można użyć innego konta.",
     "No Etiuda licence has a seat for this account. A trial, a purchase, or the licence owner assigning this account as team leader gives it one. Another account can be used instead.":
       "Żadna licencja Etiudy nie ma miejsca dla tego konta. Miejsce daje okres próbny, zakup albo przypisanie tego konta jako lidera zespołu przez właściciela licencji. Można też użyć innego konta.",
-    "This licence has no free team leader seat. The licence's owner can release one in Studio, from the Menu, under Settings, then Account.":
+    "This licence has no free team leader seat. The licence's owner can free one in Studio, from the Menu, under Settings, then Account.":
       "Ta licencja nie ma wolnego miejsca lidera zespołu. Osoba, do której należy licencja, może zwolnić jedno w Studiu, z menu, w Ustawieniach, w części Konto.",
     "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account. The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.":
       "Okres próbny, w którym to konto miało miejsce, zakończył się, a w kupionej potem licencji nie ma dla niego wolnego miejsca. Dodać miejsca albo przyjąć to konto ponownie może osoba, do której należy licencja, albo administrator. Praca zostaje na tym komputerze.",
@@ -3642,11 +3649,11 @@
     "{HELD} of {OF} in use": "W użyciu: {HELD} z {OF}",
     "this Studio · owner": "to Studio · licencja tego konta",
     "free": "wolne",
-    "Releasing a seat is immediate and asks nothing more. That Studio is signed out at its next check; its catalogs and teams stay where they are, and the seat is available to another account.":
+    "Freeing a seat is immediate and asks nothing more. That Studio is signed out at its next check; its catalogs and teams stay where they are, and the seat is free for another account.":
       "Zwolnienie miejsca działa od razu i o nic więcej nie pyta. Tamto Studio zostanie wylogowane przy najbliższym sprawdzeniu; jego katalogi i zespoły zostają na miejscu, a miejsce jest wolne dla innego konta.",
-    "Seat released just now. {NAME} can take a seat again by signing in, while one is free.":
+    "Seat freed just now. {NAME} can take a seat again by signing in, while one is free.":
       "Miejsce zwolnione przed chwilą. {NAME} może zająć miejsce ponownie, logując się, o ile któreś będzie wolne.",
-    "Seat released just now. That account can take a seat again by signing in, while one is free.":
+    "Seat freed just now. That account can take a seat again by signing in, while one is free.":
       "Miejsce zwolnione przed chwilą. To konto może zająć miejsce ponownie, logując się, o ile któreś będzie wolne.",
     "Account settings": "Ustawienia konta",
     "Publishing to a team waits for sign-in.": "Publikowanie dla zespołu czeka na logowanie.",
@@ -3678,7 +3685,7 @@
     /* The sign-in's code and the owner's lead seats (decision 15 (b) and (c)): the copywriter's words. A seat is "miejsce w licencji"
        throughout, since "stanowisko" is the desk. */
     "signed in {DATE}": "logowanie {DATE}",
-    "released": "zwolnione",
+    "freed": "zwolnione",
     /* A team is its lead's own (decision 47, held for a ruling): the copywriter's,
        2026-11-13. */
     "Your organisation has an Etiuda licence": "Organizacja ma licencję Etiudy",
@@ -3904,7 +3911,7 @@
       "Synchronizacja nie została ukończona z powodu, którego Studio nie rozpoznaje. Studio ponowi próbę w ciągu kilku minut. Jeśli to się powtarza, można napisać do nas przez etiuda.dev, podając tę odpowiedź: {STATUS} {ERROR}.",
     "Sync did not complete, and no reason was given. Studio retries within a few minutes. If it continues, write to us through etiuda.dev with this answer: {STATUS}.":
       "Synchronizacja nie została ukończona i nie podano powodu. Studio ponowi próbę w ciągu kilku minut. Jeśli to się powtarza, można napisać do nas przez etiuda.dev, podając tę odpowiedź: {STATUS}.",
-    "This team was not made: this Studio already leads 25 teams, the most allowed. A place opens when an ended team's copy is deleted, or write to us through etiuda.dev.":
+    "This team was not made: this Studio already leads 25 teams, the most allowed. A place frees when an ended team's copy is deleted, or write to us through etiuda.dev.":
       "Nie utworzono zespołu: to Studio prowadzi już 25 zespołów, czyli najwięcej, ile można. Miejsce zwolni się po usunięciu kopii zespołu, którego licencja wygasła. Można też napisać do nas przez etiuda.dev.",
     "Not sent. This Studio cannot sign on this computer. Sign in again to restore signing.":
       "Nie wysłano. To Studio nie może podpisywać na tym komputerze. Należy zalogować się ponownie, aby przywrócić podpisywanie.",
@@ -3922,7 +3929,7 @@
     "Team id": "Identyfikator zespołu",
     "Copy for support": "Kopiuj dla pomocy technicznej",
     "Copies these details as plain text, to paste into a message to support.": "Kopiuje te dane jako zwykły tekst do wklejenia w wiadomości do pomocy technicznej.",
-    "Every seat on the licence is taken, so {NAME} was not invited. The licence's owner can add seats or release one, from the Menu, under Settings, then Account.":
+    "Every seat on the licence is taken, so {NAME} was not invited. The licence's owner can add seats or free one, from the Menu, under Settings, then Account.":
       "Wszystkie miejsca w licencji są zajęte, więc nie zaproszono tej osoby ({NAME}). Właściciel licencji może dodać miejsca albo zwolnić jedno z menu, w Ustawieniach, w części Konto.",
     "{CATALOG} is not assigned to a team": "Katalog {CATALOG} nie jest przypisany do żadnego zespołu",
     "Publishing sends a catalog to a team.": "Publikacja wysyła katalog do zespołu.",
@@ -4004,15 +4011,15 @@
     "{TEAM} · team leader": "{TEAM} · lider zespołu",
     "Remove from licence": "Usuń z licencji",
     "Remove {PERSON} from the licence": "Usunięcie z licencji: {PERSON}",
-    "This person loses access to Etiuda, and their seat on the licence becomes available to someone else at once. Etiuda stops working on their computers within the hour, or the next time they go online. Their work stays on their computers, the team's catalogs do not change, and the licence's owner or an administrator can add them again.":
-      "Ta osoba straci dostęp do Etiudy, a jej miejsce w licencji od razu będzie dostępne dla kogoś innego. Na jej komputerach Etiuda przestanie działać w ciągu godziny albo przy najbliższym połączeniu z internetem. Jej praca zostaje na jej komputerach, katalogi zespołu się nie zmieniają, a ponownie dodać ją może właściciel licencji lub administrator.",
+    "Their seat is freed at once, and no sign-in, code or invitation lets them in. Their computers that are online stop within an hour, and any other when it next connects. Their work stays on each of their computers, and the team's catalogs are unchanged. Only the owner or an administrator can add them back to this licence, by name or address.":
+      "Miejsce tej osoby zostaje od razu zwolnione i żadne logowanie, kod ani zaproszenie nie przywróci jej dostępu. Jej komputery, które są online, przestają działać w ciągu godziny, a pozostałe przy najbliższym połączeniu. Jej praca zostaje na jej komputerach, a katalogi zespołu się nie zmieniają. Ponownie dodać ją do tej licencji może tylko właściciel lub administrator.",
     /* Sign out everywhere on one person, from their row or a member's chip: the designer's button, the bubble's title and the live-timing
        words of an ordinary licence; the title in Polish takes the Remove title's form, since a name is not declined. */
     "Sign out everywhere": "Wyloguj wszędzie",
     "Sign out {PERSON} everywhere": "Wylogowanie wszędzie: {PERSON}",
     /* On a licence of the directory's seats: the designer's words for its body, the line before a browser sign-in and the refusals. */
-    "Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.":
-      "Etiuda poprosi tę osobę o ponowne zalogowanie w ciągu godziny albo przy najbliższym połączeniu z internetem. Zalogowanie przywraca dostęp, dopóki daje go system kont firmy, więc to tam należy go odebrać. Miejsce i praca tej osoby pozostają.",
+    "Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.":
+      "Komputery tej osoby, które są online, poproszą o ponowne zalogowanie w ciągu godziny, a pozostałe przy najbliższym połączeniu. Zalogowanie przywraca dostęp, dopóki daje go system kont firmy, więc to tam należy go odebrać. Miejsce i praca tej osoby pozostają.",
     "Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.":
       "Potwierdź otworzy najpierw logowanie kontem służbowym, ponieważ system kont firmy musi potwierdzić uprawnienia administratora Etiudy.",
     "This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company directory, so no one was signed out. Whoever manages the directory can give the role.":
@@ -4023,8 +4030,8 @@
       "Nie udało się połączyć z systemem kont firmy, więc nikogo nie wylogowano. Można spróbować ponownie za kilka minut.",
     "This work account belongs to a different company's directory from this licence's, so no one was signed out. Sign in with a work account from the company that holds this licence.":
       "To konto służbowe należy do systemu kont innej firmy niż ta licencja, więc nikogo nie wylogowano. Należy zalogować się kontem służbowym firmy, która ma tę licencję.",
-    "Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back. To keep them out, use Remove from licence.":
-      "Etiuda poprosi tę osobę o ponowne zalogowanie w ciągu godziny albo przy najbliższym połączeniu z internetem. Zalogowanie przywraca dostęp, więc aby go zablokować, należy usunąć tę osobę z licencji.",
+    "Their computers that are online ask them to sign in again within an hour, and any other when it next connects. Signing in brings them back. To keep them out, use Remove from licence.":
+      "Komputery tej osoby, które są online, poproszą o ponowne zalogowanie w ciągu godziny, a pozostałe przy najbliższym połączeniu. Zalogowanie przywraca dostęp, więc aby go zablokować, należy usunąć tę osobę z licencji.",
     "Add a co-administrator": "Dodaj współadministratora",
     "takes effect at once · uses no seat": "od razu · nie zajmuje miejsca",
     "{PERSON} can then change team leaders, and add or remove co-administrators.": "{PERSON} może wtedy zmieniać liderów zespołów, dodawać i usuwać współadministratorów.",

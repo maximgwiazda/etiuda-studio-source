@@ -2680,13 +2680,20 @@ answer("studio:proposal-open", async (e, dir, file, lang) => guard(async () => {
     { lang: String(lang || ""), teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow() });
 }));
 
-answer("studio:proposal-decide", async (e, dir, file, decisions, from, note) =>
+/* Each decided row's fingerprint as the page showed it: a plain object of strings, capped as the flag digests are; anything else
+   is passed as an empty list, which decideProposal refuses, so no decision lands unchecked. None sent stays none. */
+function shownFingerprints(seen) {
+  if (seen == null) return undefined;
+  if (typeof seen !== "object" || Array.isArray(seen)) return [];
+  return Object.fromEntries(Object.keys(seen).slice(0, 4096).map((k) => [String(k).slice(0, 512), String(seen[k]).slice(0, 128)]));
+}
+answer("studio:proposal-decide", async (e, dir, file, decisions, from, note, seen) =>
   guard(async () => {
     await signInWaits(PROPOSALS_WAIT);
     await notPaused();
     const home = projectDir(dir);
     return thread.call("decideProposal", home, proposalFile(home, file, true), decisions || {},
-      String(from || ""), note == null ? null : String(note), { teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow() });
+      String(from || ""), note == null ? null : String(note), { teamKeys: (await teamsNow()).teamKeys, key: await keyFileNow(), seen: shownFingerprints(seen) }); /* plant:decide-seen-wall */
   }));
 
 answer("studio:flag-keep", async (e, dir, id) => guard(async () => {
@@ -2967,7 +2974,7 @@ answer("studio:member-remove", async (e, dir, team, member, confirm) => guard(as
        so in place of the confirmation, and this refusal holds where the page's facts were older. */
     if (await adminStays(named, first)) { /* plant:admin-stays-shell */
       const NAME = await deskNameOf(dir, first);
-      throw (await refusal()).refuse(licenceSaid(NAME ? "administrator" : "administrator-unnamed"), NAME ? { NAME } : {});
+      throw (await refusal()).refuse(NAME ? LICENCE_SAID.administrator : LICENCE_SAID["administrator-unnamed"], NAME ? { NAME } : {});
     }
     const others = desksOfPerson(named, first);
     let reply = await removeDeskNow(project, named, first);
@@ -4998,7 +5005,7 @@ const LICENCE_SAID = {
      its place. Her "All {N} are in use." is left out of the lead seat's: the service's answer names no count. */
   "signin-org": "This account's organisation has not allowed Etiuda at its sign-in provider. Its IT department can allow it; another account can be used meanwhile.",
   "signin-no-licence": "No Etiuda licence has a seat for this account. A trial, a purchase, or the licence owner assigning this account as team leader gives it one. Another account can be used instead.",
-  "signin-full": "This licence has no free team leader seat. The licence's owner can release one in Studio, from the Menu, under Settings, then Account.",
+  "signin-full": "This licence has no free team leader seat. The licence's owner can free one in Studio, from the Menu, under Settings, then Account.",
   /* The licence service's "trial-full": the trial this account had a seat on has ended and the licence bought after it has no seat free. The
      designer's words. */
   "signin-trial-full": "The trial this account had a seat on has ended, and the licence bought after it has no free seat for this account. The licence's owner or an administrator can add seats or admit you again. Your work stays on this computer.",
@@ -5020,10 +5027,10 @@ const LICENCE_SAID = {
   /* A provider pressed in the sign-in preview (signInOffer): the copywriter's. */
   "signin-preview": "Sign-in is not set up yet, so nothing was sent. This is a preview.",
   /* A desk's seat freed by the lead (board 980, stage 3); how each desk stands is said on its row. */
-  "seat-none": "This desk holds no seat to release, so nothing was changed.",
+  "seat-none": "This desk holds no seat to free, so nothing was changed.",
   /* A desk seat this lead may not free (decision 46: "a press the service refused must read
      as refused, with the owner named as the one to ask"): the copywriter's words. */
-  "seat-owner": "This Studio may not release this seat, so nothing was changed. The licence's owner can release it.",
+  "seat-owner": "This Studio may not free this seat, so nothing was changed. The licence's owner can free it.",
   /* Sign out everywhere on a licence of the directory's seats, refused: the designer's words. */
   "signout-no-role": "This work account does not hold Etiuda's administrator role (Etiuda.Admin) in your company directory, so no one was signed out. Whoever manages the directory can give the role.",
   "signout-token": "The sign-in with your work account has expired and could not be renewed, so no one was signed out. Sign in again, then repeat this.",
@@ -5034,7 +5041,7 @@ const LICENCE_SAID = {
   "administrator": "{NAME} is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.", /* plant:said-administrator */
   "administrator-unnamed": "A removal was refused because that person is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.",
   /* A co-lead's desk seat, which only the licence's owner frees (the owner's decision 29 (b); the service's 403 lead-seat). Words: a placeholder for the copywriter. */
-  "seat-lead": "This team member holds a team leader seat, which only the licence owner can release.",
+  "seat-lead": "This team member holds a team leader seat, which only the licence owner can free.",
   /* Free seat, of either kind, pressed where this Studio's own lead seat is not current (lapsed, freed, a licence refunded): the
      service's 403 not-lead. The copywriter's words. */
   "not-lead": "This Studio no longer holds a team leader seat. Sign in again under Account to take one, if the licence still has one for this account.", /* plant:s46-not-lead */
@@ -5065,7 +5072,7 @@ const LICENCE_SAID = {
   /* A team leader's admission (person/admit, by the list or by a Join's confirmation) on a licence with no seat free: the service's "full",
      the one limit on a team's size. The copywriter's ordinary line; a managed licence refuses invite and admit outright
      ("managed") and never reaches this. {NAME} is left for the page, which knows whom the row shows (fullSaid). */
-  "seat-full": "Every seat on the licence is taken, so {NAME} was not invited. The licence's owner can add seats or release one, from the Menu, under Settings, then Account.",
+  "seat-full": "Every seat on the licence is taken, so {NAME} was not invited. The licence's owner can add seats or free one, from the Menu, under Settings, then Account.",
   "stay-none": "One of the people chosen no longer holds a seat on this licence, so nothing was changed.",
 };
 const licenceSaid = (reason) => LICENCE_SAID[reason] || LICENCE_SAID.unreached;

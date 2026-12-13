@@ -529,7 +529,7 @@ async function main() {
       const rowText = (h, name) => { const i = h.indexOf(">" + name + "<"); return i < 0 ? "" : h.slice(i, h.indexOf('data-act="tp-row"', i) > 0 ? h.indexOf('data-act="tp-row"', i) : h.length).replace(/<[^>]*>/g, " ").replace(/\s+/g, " "); };
       /* MOVED (the copywriter's one state): the desk past the limit reads "Cannot sign in"; was "Desk limit reached". */
       seen[lang] = rowText(h, "Harbour one").includes(T("Signed in")) && rowText(h, "Harbour two").includes(T("Cannot sign in"))
-        && rowText(h, "Harbour three").includes(T("Signed in")) && !/data-act="seat-free"|Release seat|Zwolnij miejsce/.test(h)
+        && rowText(h, "Harbour three").includes(T("Signed in")) && !/data-act="seat-free"|Free seat|Zwolnij miejsce/.test(h)
         && (lang === "en" || T("Cannot sign in") !== "Cannot sign in");
       if (lang === "en") {
         signedIn = false;

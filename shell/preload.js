@@ -176,7 +176,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   onRelayLapse: (fn) => ipcRenderer.on("studio:relay-lapse-due", (_e, v) => fn(v)),
   onRelaySyncNote: (fn) => ipcRenderer.on("studio:relay-sync-note", (_e, v) => fn(v)),
   proposalOpen: (dir, file, lang) => ipcRenderer.invoke("studio:proposal-open", dir, file, lang),
-  proposalDecide: (dir, file, decisions, from, note) => ipcRenderer.invoke("studio:proposal-decide", dir, file, decisions, from, note),
+  proposalDecide: (dir, file, decisions, from, note, seen) => ipcRenderer.invoke("studio:proposal-decide", dir, file, decisions, from, note, seen),
   /* THE SIBLING OF proposalDecide (604): the marked passages a person pressed, put back into
      the proposal before the ticks land. A list of {card, lang, marks}. */
   proposalRevert: (dir, file, reverts) => ipcRenderer.invoke("studio:proposal-revert", dir, file, reverts),
