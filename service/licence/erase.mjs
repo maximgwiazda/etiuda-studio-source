@@ -12,7 +12,7 @@
  * an owner's unnaming hands a lead's team (core.mjs unnamed), so nobody else's seat moves, or where the seats follow Entra kept on their team admitted by nobody; their admissions, their name as a lead and
  * the owner's mark on another's name; their Studio keys' doors, proofs, ended member keys and bindings; their desks' places, their seats, their
  * staying choices (seat_stays: who stays when seats in force fall below the seated, the review's D5 of 2026-11-22), their
- * removal stamps and their held desks; the administrative acts that touched them (admin_acts), and their name on those they took; a team of theirs that still has members kept by its relay team and name alone (teams_left), and their name on a move order (move_orders, move_desks), what an order nobody took kept of them (move_kept) and such an order's end (move_ended); their seat's departures for a licence of their own (departures); their Studio keys on an Entra licence (entra_keys) and their desks and their bound Studio keys named as freed (freed_desks, public keys alone); their ownership of a licence, the licence staying live and counted with no owner until the
+ * removal stamps and their held desks; the administrative acts that touched them (admin_acts), and their name on those they took; a team of theirs that still has members kept by its relay team and name alone (teams_left), and their name on a move order (move_orders, move_desks), what an order nobody took kept of them (move_kept) and such an order's end (move_ended); their Studio keys on an Entra licence (entra_keys) and their desks and their bound Studio keys named as freed (freed_desks, public keys alone); their ownership of a licence, the licence staying live and counted with no owner until the
  * vendor names one; a payment binding of theirs that never paid, and the name typed on one that pays; their name on a held payment's
  * notice; their asks and every invitation to
  * their address (the one act); and their own row last, since the hand script finds the person
@@ -96,7 +96,6 @@ function eraseStatements(o) {
     /* An order kept as ended (move_ended) names no erased leader: a former one is no longer one, so its team reads as having none. */
     statement(q => "UPDATE move_ended SET from_person = NULL, leads = 0 WHERE from_person = " + P(q)), /* plant:erase-ended-from */
     statement(q => "UPDATE move_ended SET to_person = NULL WHERE to_person = " + P(q)), /* plant:erase-ended-to */
-    statement(q => "DELETE FROM departures WHERE person = " + P(q)), /* plant:erase-departures */
     statement(q => "DELETE FROM proofs WHERE lead IN (" + leads(q) + ")"),
     /* Where the managed half and the relay seats met this (the integration of 2026-11-14): the person's Studio keys on an Entra licence,
        and their pooled desks named as freed, both read through what the statements below take away. */

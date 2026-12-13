@@ -249,6 +249,18 @@ let doorButtonsWere = false;
     home = S.screen === "projects" && S.home === "overview" && !S.cover; /* plant:cz-repaint */
     if (home) { if (S.places) S.places.repaint = true; else paintOverview(true); }
   }
+  /* A QUIET RENEWAL ASKED FOR THE SIGN-IN (shell/main.js licenceSignal): the licence is read again, and Account, the Licence cover and
+     the band's account button and panel say it at once; on any other screen the next paint shows it. */
+  async function licenceChanged() {
+    if (!API || !API.licence) return;
+    let r = null;
+    try { r = await API.licence(); } catch { r = null; }
+    if (!r || r.error) return;
+    S.lic = r; /* plant:licence-reread */
+    if (S.screen === "settings" && !S.cover) sxPagePaint();
+    else if (S.cover === "licence") paintCover();
+    paintAcctPop();
+  }
   function followedRowHtml() {
     const f = S.follow;
     if (!f) return "";
@@ -1691,67 +1703,6 @@ let doorButtonsWere = false;
     S.namingStep = "ask";
     namingMount();
   }
-  /* A SEAT THAT LEFT A TEAM FOR A LICENCE THIS ACCOUNT BOUGHT (S.lic.left: [{key, team}], the licence service's `left`): the same bubble from
-     the account button, each entry once and until Done or Escape dismisses it, the team by the name this Studio knows for its id, else
-     unnamed; never while a naming's bubble is open. The entries dismissed are kept on this computer. The designer's words. */
-  const leftTeamName = (id) => {
-    const t = id ? (S.teams || []).find((x) => x && x.id === id) : null;
-    const n = t ? teamName(t) : "";
-    return n && n !== t.id ? n : "";
-  };
-  function leftBubbleHtml() {
-    const e = S.leftShown && S.lic && Array.isArray(S.lic.left) ? S.lic.left.find((x) => x && x.key === S.leftShown) : null;
-    if (!e) return "";
-    const team = leftTeamName(e.team); /* plant:left-ui-team */
-    return "<p>" + esc(team ? T("This account now works on its own licence and has left {TEAM}. Ending that licence's subscription returns it to {TEAM} while the team's trial lasts.", { TEAM: team })
-      : T("This account now works on its own licence and has left the team it was on. Ending that licence's subscription returns it to that team while the team's trial lasts.")) + "</p>"
-      + '<div class="s-proxy-acts"><button type="button" class="btn solid" data-act="left-done">' + esc(T("Done")) + "</button></div>";
-  }
-  let leftEl = null, leftWired = false;
-  function leftUnmount() {
-    if (leftEl) { try { leftEl.remove(); } catch (_) { /* already gone */ } }
-    leftEl = null;
-  }
-  function leftDone() {
-    if (!S.leftShown) return;
-    S.leftSeen = (Array.isArray(S.leftSeen) ? S.leftSeen : []).concat([S.leftShown]).slice(-20);
-    try { window.localStorage.setItem("studio.leftSeen", JSON.stringify(S.leftSeen)); } catch (_) { /* not kept: said again next time */ }
-    S.leftShown = null;
-    leftUnmount();
-  }
-  function leftMount() {
-    leftUnmount();
-    const html = leftBubbleHtml();
-    if (!html) return;
-    const el = document.createElement("div");
-    el.id = "sLeft";
-    el.className = "bub paper s-proxy-ask s-naming";
-    el.setAttribute("role", "dialog");
-    el.innerHTML = html;
-    el.__said = html;
-    document.body.appendChild(el);
-    leftEl = el;
-    try { proxyAskHang(el); } catch (_) { /* it stays centred */ }
-    if (!leftWired && typeof document.addEventListener === "function") {
-      leftWired = true;
-      document.addEventListener("keydown", (e) => { if (S.leftShown && !S.namingStep && e.key === "Escape") { leftDone(); paint(); } });
-    }
-  }
-  /* Offered at each paint: the first entry not yet dismissed, kept open across paints and drawn again where the team's name has come since. */
-  function leftOffer() {
-    const list = S.lic && Array.isArray(S.lic.left) ? S.lic.left : [];
-    if (S.leftShown && !list.some((x) => x && x.key === S.leftShown)) { S.leftShown = null; leftUnmount(); } /* plant:left-ui-gone */
-    if (S.leftShown) { if (!leftEl || leftEl.__said !== leftBubbleHtml()) leftMount(); return; }
-    if (S.namingStep) return;
-    let seen = S.leftSeen;
-    if (seen === undefined) { try { seen = JSON.parse(window.localStorage.getItem("studio.leftSeen") || "[]"); } catch (_) { seen = []; } }
-    if (!Array.isArray(seen)) seen = [];
-    S.leftSeen = seen;
-    const e = list.find((x) => x && typeof x.key === "string" && seen.indexOf(x.key) < 0); /* plant:left-ui-once */
-    if (!e) return;
-    S.leftShown = e.key;
-    leftMount();
-  }
   /* The Seat row's partner while a naming waits and its bubble is not open. */
   function namingRow() {
     const n = S.lic && S.lic.naming;
@@ -2239,7 +2190,6 @@ let doorButtonsWere = false;
     /* THE NAMED PERSON'S OWN PRESS (board 1011): Not now and Done change nothing and leave the row; Accept is sent at the press. */
     "naming-notnow": () => { namingClose(); paint(); },
     "naming-done": () => { namingClose(); paint(); },
-    "left-done": () => { leftDone(); paint(); },
     "naming-open": () => { if (!S.lic || !S.lic.naming) return; S.namingStep = "ask"; namingMount(); paint(); },
     "naming-accept": async () => {
       if (S.namingStep !== "ask" || !API || !API.licenceAccept) return;
@@ -2494,8 +2444,8 @@ let doorButtonsWere = false;
   return {
     COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, confirmSub, doorFocus, doorHtml,
-    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, leadSugHtml, licenceCoverHtml, licenceTook,
-    loadMaintenance, makerHtml, namingBubbleHtml, namingOffer, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
+    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, leadSugHtml, licenceChanged, licenceCoverHtml, licenceTook,
+    loadMaintenance, makerHtml, namingBubbleHtml, namingOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     leadSeatsLoad, relayLapseSeen, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutCoverHtml, signedIn, studioDoorState, switchAsking,
     sxAiRows, sxKeysRows, sxListed, sxPageHtml, sxPagePaint

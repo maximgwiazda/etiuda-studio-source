@@ -700,14 +700,3 @@ CREATE TABLE IF NOT EXISTS move_ended (
   at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS move_ended_by_licence ON move_ended (licence, at);
--- A SEAT THAT LEFT ANOTHER OWNER'S LICENCE AT ITS PERSON'S OWN PURCHASE (migrations/0052_departures.sql, whose header says what each row holds;
--- attach.mjs step 4, core.mjs leftOf and person/list's `left`).
-CREATE TABLE IF NOT EXISTS departures (
-  licence INTEGER NOT NULL,
-  person TEXT NOT NULL,
-  to_licence INTEGER NOT NULL,
-  why TEXT NOT NULL CHECK (why IN ('own-licence')),
-  at INTEGER NOT NULL,
-  PRIMARY KEY (licence, person)
-);
-CREATE INDEX IF NOT EXISTS departures_by_person ON departures (person, at);
