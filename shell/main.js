@@ -1093,7 +1093,9 @@ const OPEN_STOPPED = new Set([
   /* The licence, the sign-in and its door, the check, and the owner's seats and teams. */
   "studio:licence", "studio:licence-signin", "studio:licence-signin-stop", "studio:licence-signin-again", "studio:licence-signout",
   "studio:signin-door", "studio:licence-check", "studio:licence-team",
-  "studio:licence-switch", "studio:licence-seats", "studio:licence-teams", "studio:licence-team-leader", "studio:licence-seat-free",
+  "studio:licence-switch", "studio:licence-seats", "studio:licence-teams", "studio:licence-team-leader", "studio:licence-choose",
+  "studio:licence-transfer-cancel", "studio:licence-lapse-dismiss", "studio:licence-coadmin-withdraw", "studio:licence-seat-free",
+  "studio:licence-coadmin-add", "studio:licence-coadmin-remove", "studio:licence-transfer", "studio:licence-person-remove", "studio:licence-person-signout", "studio:licence-seat-find",
   /* The computers this account is signed in on, and one of them signed out. */
   "studio:licence-keys", "studio:licence-key-end",
   /* Updates, the company proxy's question, and the clipboard the door's Copy writes through. */
@@ -3479,12 +3481,6 @@ function followSignal() {
   const win = theWindow;
   try { if (win && !win.isDestroyed()) win.webContents.send("studio:follow-changed"); } catch { /* the page has gone */ }
 }
-/* THE PAGE IS TOLD WHEN A RENEWAL ASKS FOR THE SIGN-IN (seatRenewStep, licenceStep): it reads studio:licence again, so Account says it with no
-   visit elsewhere. Nothing crosses but the signal. */
-function licenceSignal() {
-  const win = theWindow;
-  try { if (win && !win.isDestroyed()) win.webContents.send("studio:licence-changed"); } catch { /* the page has gone */ }
-}
 /* A follow still in the joining state ends as a leave ends it, its mirror moved to the Recycle Bin: no request of this Studio's reaches a team. */
 async function followJoiningEnd() {
   const M = await memberLib(), at = await teamsAt();
@@ -4979,6 +4975,10 @@ const LICENCE_SAID = {
   /* The licence service's "other-account" (its keyHeld): the account signed in here is not the one this computer's team licence belongs
      to, which is never named. The copywriter's words. */
   "signin-other-account": "This computer's team licence belongs to another account. Sign in with that account instead. To use this one here, first sign out, from the Menu, under Settings, then Account.",
+  /* A person removed from the licence by its owner or a co-administrator (the service's "removed"): at their own sign-in, and at a
+     team leader's invitation or confirmation of them. The designer's words. */
+  "signin-removed": "An administrator has removed you from this licence. To work on it again, ask them to add you back.",
+  removed: "An administrator has removed this person from the licence, so only an administrator can add them back.",
   /* A licence whose seats follow Microsoft Entra (decision 49, held for a ruling): the copywriter's words. */
   "signin-no-role": "This account has no Etiuda role in its organisation, so it holds no seat. Its IT department assigns the roles.",
   /* A token holding the Agent role and not the Team leader's: the copywriter's words. */
@@ -4995,6 +4995,8 @@ const LICENCE_SAID = {
      as refused, with the owner named as the one to ask"): the copywriter's words. */
   "seat-owner": "This Studio may not free this seat, so nothing was changed. The licence's owner can free it.",
   /* A co-lead's desk seat, which only the licence's owner frees (the owner's decision 29 (b); the service's 403 lead-seat). Words: a placeholder for the copywriter. */
+  /* A team leader's act on a co-administrator (a withdrawal, a seat freed), refused "administrator": the designer's words, {NAME} the person. */
+  "administrator": "{NAME} is a co-administrator of this licence, so nothing was changed. Only the licence's owner or another administrator can do this.", /* plant:said-administrator */
   "seat-lead": "This team member holds a team leader seat, which only the licence owner can free.",
   /* Free seat, of either kind, pressed where this Studio's own lead seat is not current (lapsed, freed, a licence refunded): the
      service's 403 not-lead. The copywriter's words. */
@@ -5044,7 +5046,28 @@ async function leadOpen() {
   if (!read) return null;
   const secret = await keySecret("licence");
   if (!secret) return null;
-  try { return S.unlockKey(read, secret); } catch { return null; }
+  let open = null;
+  try { open = S.unlockKey(read, secret); } catch { return null; }
+  return open ? Object.assign({}, open, administered()) : open;
+}
+/* THE LICENCE THIS STUDIO ACTS ON, the one place a request names it (the client's namedLicence): of the licences its person administers,
+   the one last chosen on this computer, else the one they own, else the first; where they administer none, the licence its key sits on. */
+function administered() {
+  const st = readServiceState(), ref = adminLicenceOf(st);
+  return ref ? { licence: ref } : {};
+}
+const REF_RE = /^[0-9a-f]{32}$/;
+function adminLicenceOf(st) {
+  const list = st.by === "signin" && Array.isArray(st.signinAdministers) ? st.signinAdministers : [];
+  const chosen = readStore().adminLicence;
+  const pick = list.find((x) => x.licence === chosen) || list.find((x) => x.role === "owner") || list[0]; /* plant:admin-chosen */
+  if (pick) return pick.licence;
+  return typeof st.licenceRef === "string" && REF_RE.test(st.licenceRef) ? st.licenceRef : "";
+}
+/** The licences the page's chooser lists, each {licence, name, role, held, of}, and the one the tab shows. */
+function administersView(st) {
+  const list = st.by === "signin" && Array.isArray(st.signinAdministers) ? st.signinAdministers : [];
+  return { administers: list.map((x) => Object.assign({}, x)), adminLicence: list.length ? adminLicenceOf(st) : "" };
 }
 /** The lead's key's public half now, or "". */
 async function leadPub() {
@@ -5222,8 +5245,8 @@ async function licenceNow() {
     accountName: (st.by === "signin" || st.by === "admin") && typeof st.signinName === "string" ? st.signinName : "", /* plant:st-account-name-handed */
     picture: pictureNow(st),
     signinAsk: st.signinAsk === true,
-    /* Why, where the trial this account was on has ended and the licence bought after it has no seat for it (the service's "trial-full"). */
-    signinTrialFull: st.signinAsk === true && st.signinTrialFull === true, /* plant:shell-trial-full */
+    /* A renewal refused because the person was removed from the licence: Account says so in place of the renewal's line. */
+    signinRemoved: st.by === "signin" && st.signinAsk === true && st.signinRemoved === true,
     /* The person's store as Account says it (leadStoreShown). */
     store: await leadStoreShown(),
     /* A sign-out waiting for the account (signOutWaitStart), and how much it still waits for. */
@@ -5235,6 +5258,8 @@ async function licenceNow() {
     admin: adminNow(st),
     /* Whether this person owns the licence. The sign-in's code stays in this process: no screen shows, asks or copies one (board 1017). */
     signinOwner: ownerHere(st),
+    /* The licences this person administers, for the Administration tab's chooser, and the one it shows. */
+    ...administersView(st),
     /* A team is its lead's own (decision 47): whether this lead, on a trial of its own, should ask its organisation's owner to name
        it; and to the owner of a paid licence its switch, and whether this Studio has yet asked the owner about it once. */
     signinAskOwner: st.by === "signin" && st.signinAskOwner === true,
@@ -5331,7 +5356,9 @@ async function licenceAct(way, act, sealed, provider) {
   /* A sign-in answered that the paid licence has ended is taken: the sign-in, the person and what they pay for are kept, and the door says
      the licence ended, with Buy or the portal (src/licence-client.mjs keepWho, signinEnded). Nothing else is taken without a licence or a grant. */
   const ended = way === "signin" && got.licence === "ended" && a.ended === C.PAID_ENDED; /* plant:signin-ended-taken */
-  if (!ended && got.licence !== "kept" && got.grant !== "kept" && got.grant !== "older") throw R.refuse(licenceSaid("untrusted"));
+  /* A co-administrator with no seat signs in to no licence and no grant: the sign-in and what they administer are kept, nothing else. */
+  const seatless = way === "signin" && C.keepWho({}, a).signinSeatless === true; /* plant:signin-seatless-taken */
+  if (!ended && !seatless && got.licence !== "kept" && got.grant !== "kept" && got.grant !== "older") throw R.refuse(licenceSaid("untrusted"));
   const next = Object.assign({}, readServiceState(), { by: way, lead: open.public, checked: now, tried: now });
   /* A purchase key sealed by an activation before sign-in is forgotten at a sign-in (the test architect's note 7 on S6); a
      sign-in's refresh token is kept only sealed and only for a sign-in (board 980). */
@@ -5339,7 +5366,6 @@ async function licenceAct(way, act, sealed, provider) {
   delete next.keyUnread;
   delete next.refreshSealed;
   delete next.signinAsk;
-  delete next.signinTrialFull;
   delete next.provider;
   const keep = typeof sealed === "function" ? sealed() : sealed;
   /* A sign-in keeps its refresh token's seal for the quiet renewal, which signin/renew binds by this key (decision 15 item 1),
@@ -5358,6 +5384,7 @@ async function licenceAct(way, act, sealed, provider) {
   delete next.signinCause;
   delete next.seatCerts;
   delete next.signinNoRole;
+  delete next.signinRemoved;
   delete next.signinBuy;
   delete next.signinManaged;
   delete next.signinEnded;
@@ -5365,6 +5392,7 @@ async function licenceAct(way, act, sealed, provider) {
   delete next.signinName;
   delete next.signinPerson;
   delete next.signinNoLicence;
+  delete next.signinSeatless;
   if (way === "signin") {
     next.provider = String(provider || "");
     if (keep && keep.refreshSealed) next.refreshSealed = keep.refreshSealed;
@@ -5563,7 +5591,9 @@ async function signInAsked(e, id) {
     if (r.folder) kept.folder = r.folder;
     return r.answer;
   }, () => kept, provider.id).then(async (v) => {
-    land(v && v.by === "admin" ? "back" : kept && kept.folder && kept.folder.landing === "folderorg" ? "folderorg" : "seat");
+    /* A co-administrator with no seat lands as an administrator does: the sign-in received, no seat claimed. */
+    land(v && (v.by === "admin" || readServiceState().signinSeatless === true) ? "back" /* plant:signin-seatless-land */
+      : kept && kept.folder && kept.folder.landing === "folderorg" ? "folderorg" : "seat");
     /* The folder's answer at this sign-in, and the person's store looked at under it (THE PERSON'S STORE). */
     if (kept && kept.folder) leadStoreFolderTake(provider.id, kept.folder);
     if (v && v.by === "signin") leadStoreLook(true);
@@ -5603,7 +5633,7 @@ answer("studio:licence-signin-again", async () => guard(async () => {
    rather than when the lead's proof lapses; then a sync, which closes the standing doors at the relay (src/relay.mjs keepDoor). A
    service not reached or refusing leaves the sign-out done, says so (`doorsLeft`), and the relay's next sync sets the empty set
    (keepServiceDoors). A Studio that never held a door sends nothing. */
-const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signinOwner", "signinOrg", "signinAsk", "signinTrialFull", "signinSeed", "signinAskOwner", "signinNaming", "orgDesks", "adminCard", "signinCause", "seatCerts", "signinNoRole", "signinWho", "signinBuy", "signinManaged", "signinNoLicence", "signinAccess", "signinName", "signinPerson", "signinEnded", "signinLeft"]; /* plant:ma-signout */
+const SIGNED_IN_STATE = ["by", "provider", "refreshSealed", "signinCode", "signinOwner", "signinAdministers", "signinSeatless", "signinOrg", "signinAsk", "signinSeed", "signinAskOwner", "signinNaming", "orgDesks", "adminCard", "signinCause", "seatCerts", "signinNoRole", "signinRemoved", "signinWho", "signinBuy", "signinManaged", "signinNoLicence", "signinAccess", "signinName", "signinPerson", "signinEnded", "signinLeft"]; /* plant:ma-signout */
 /* SIGNING OUT, ONE ACT (the team leadership paper's R9): every sign-out clears what Studio made here for this person (clearAtNextStart),
    since the person's account holds it and it comes back at their next sign-in, wherever that is; nothing is asked. Where clearing now
    would lose work, the sign-out waits or asks: changes not yet on the account, with the account reached, are waited for, and Studio
@@ -5618,7 +5648,8 @@ answer("studio:licence-signout", async (e, how) => guard(async () => {
   const want = how === "state" || how === "lose" ? how : "out";
   const now = await signOutState();
   if (want === "state") return now;
-  if (now.keeps) return signOutNow(false); /* plant:so-keeps */
+  /* An administrator with no seat keeps nothing here: their key ends at the service (signOutNow) and this computer is cleared. */
+  if (now.keeps) return signOutNow(readServiceState().signinSeatless === true); /* plant:so-keeps */
   if (now.owed > 0 && want !== "lose") { /* plant:so-owed-stays */
     if (now.reach === "") signOutWaitStart(); /* plant:so-offline-asks */
     return Object.assign(await licenceNow(), { signOut: now });
@@ -6053,8 +6084,8 @@ function readTyped() {
   try {
     const s = JSON.parse(fs.readFileSync(typedAt(), "utf8"));
     const part = (o) => (o && typeof o === "object" && !Array.isArray(o) ? o : {});
-    return { lead: part(s && s.lead), desk: part(s && s.desk) };
-  } catch { return { lead: {}, desk: {} }; }
+    return { lead: part(s && s.lead), desk: part(s && s.desk), coadmin: part(s && s.coadmin) };
+  } catch { return { lead: {}, desk: {}, coadmin: {} }; }
 }
 function writeTyped(next) {
   fs.mkdirSync(path.dirname(typedAt()), { recursive: true });
@@ -6078,8 +6109,9 @@ function pruneTyped(kind, listed) {
    sent for them. The page hands over only the pseudonym; the shell signs. */
 async function leadSeatsNow() {
   const st = readServiceState();
-  if (st.by !== "signin" || st.signinOwner !== true) return { seats: [] };
-  if (!ownerHere(st)) return { seats: [] };
+  const admin = administersView(st).administers.length > 0;
+  if (st.by !== "signin" || (st.signinOwner !== true && !admin)) return { seats: [] };
+  if (!admin && !ownerHere(st)) return { seats: [] };
   const open = await leadOpen();
   if (!open) return { seats: [] };
   const C = await licenceClient(), a = await C.seatList(wire.licenceRequest, open, Date.now());
@@ -6087,8 +6119,64 @@ async function leadSeatsNow() {
   /* Studio sends no person's code, and none reaches the page or stays here (board 1017): each seat by the pseudonym the service gave, which
      the client keeps and nothing else (src/licence-client.mjs seatList). */
   const seats = a.seats.filter((x) => x.person);
-  return { seats, counts: a.counts, orgDesks: a.orgDesks }; /* plant:owner-seats-one */
+  return Object.assign({ seats, counts: a.counts, orgDesks: a.orgDesks }, adminSeatsOf(a)); /* plant:owner-seats-one */
 }
+/* What an administrator's seat/list adds, for the page: each pending co-administrator and lapsed address with the address this Studio typed
+   for its handle (the service keeps none in the clear), or null where another computer typed it. */
+function adminSeatsOf(a) {
+  if (!a.as) return {};
+  const typed = readTyped().coadmin || {};
+  const addr = (h) => (typed[h] && typeof typed[h].address === "string" ? typed[h].address : null);
+  return { as: a.as, coadmins: (a.coadmins || []).map((x) => (x.coadmin ? Object.assign({ address: addr(x.coadmin) }, x) : x)),
+    lapsed: (a.lapsed || []).map((x) => (x.coadmin ? Object.assign({ address: addr(x.coadmin) }, x) : x)), transfer: a.transfer || null };
+}
+/* THE ADMINISTRATOR'S ACTS ON WHAT WAITS AND WHAT LAPSED, each on the licence the tab shows, each answered with the seats read again: the
+   licence chosen on this computer; the owner's cancel of the open transfer; a lapse dismissed on every computer; a pending address withdrawn. */
+async function adminAct(R, run) {
+  const st = readServiceState();
+  if (st.by !== "signin" || !administersView(st).administers.length) throw R.refuse(licenceSaid("refused"));
+  const open = await leadReady(R);
+  const a = await run(await licenceClient(), open);
+  if (!a || a.ok !== true) throw R.refuse(licenceSaid((a && a.reason && LICENCE_SAID[a.reason]) ? a.reason : "refused"));
+  return leadSeatsNow();
+}
+answer("studio:licence-choose", async (e, ref) => guard(async () => {
+  const st = readServiceState(), r = String(ref == null ? "" : ref);
+  if (!administersView(st).administers.some((x) => x.licence === r)) return administersView(st);
+  writeStore(Object.assign({}, readStore(), { adminLicence: r })); /* plant:admin-choose */
+  return administersView(readServiceState());
+}));
+answer("studio:licence-transfer-cancel", async () => guard(async () => adminAct(await refusal(), (C, open) => C.cancelTransfer(wire.licenceRequest, open, Date.now()))));
+answer("studio:licence-lapse-dismiss", async (e, lapse) => guard(async () => adminAct(await refusal(), (C, open) => C.dismissLapse(wire.licenceRequest, open, String(lapse == null ? "" : lapse), Date.now()))));
+answer("studio:licence-coadmin-withdraw", async (e, coadmin) => guard(async () => adminAct(await refusal(), (C, open) => C.withdrawCoadmin(wire.licenceRequest, open, String(coadmin == null ? "" : coadmin), Date.now()))));
+/* THE ACTS ON ONE PERSON, each on the licence the tab shows and each answered with the seats read again: a co-administrator added by the
+   pseudonym seat/list gave or by an address, which this Studio then keeps for the handle the service answers; one removed; ownership
+   transferred to one; a person removed from the licence. The page hands over a pseudonym or an address; the shell signs. */
+const PERSON_ARG = (v) => { const p = String(v == null ? "" : v); return /^[0-9a-f]{64}$/.test(p) ? p : ""; };
+answer("studio:licence-coadmin-add", async (e, who) => guard(async () => {
+  const w = who && typeof who === "object" ? who : {}, person = PERSON_ARG(w.person), address = person ? "" : String(w.address == null ? "" : w.address).trim().slice(0, 254);
+  return adminAct(await refusal(), async (C, open) => {
+    const a = await C.addCoadmin(wire.licenceRequest, open, person ? { person } : { address }, Date.now());
+    if (a && a.ok === true && !person && /^[0-9a-f]{32}$/.test(String(a.coadmin))) keepTyped("coadmin", a.coadmin, { address, at: Date.now() }); /* plant:coadmin-add-typed */
+    return a;
+  });
+}));
+answer("studio:licence-coadmin-remove", async (e, person) => guard(async () => adminAct(await refusal(), (C, open) => C.removeCoadmin(wire.licenceRequest, open, PERSON_ARG(person), Date.now()))));
+answer("studio:licence-transfer", async (e, to) => guard(async () => adminAct(await refusal(), (C, open) => C.transferOwner(wire.licenceRequest, open, PERSON_ARG(to), Date.now()))));
+answer("studio:licence-person-remove", async (e, person) => guard(async () => adminAct(await refusal(), (C, open) => C.removePerson(wire.licenceRequest, open, PERSON_ARG(person), Date.now()))));
+/* Sign out everywhere: one person, on the licence the tab shows; this computer's own sign-in is untouched. */
+answer("studio:licence-person-signout", async (e, person) => guard(async () => adminAct(await refusal(), (C, open) => C.signOutPerson(wire.licenceRequest, open, PERSON_ARG(person), Date.now()))));
+/* FIND A PERSON: the licence's people by a word of their name or the start of their address, for anyone who administers it; anyone else is
+   answered none and nothing is sent. A refusal is said. */
+answer("studio:licence-seat-find", async (e, q) => guard(async () => {
+  const st = readServiceState();
+  if (st.by !== "signin" || !administersView(st).administers.length) return { people: [] };
+  const open = await leadOpen();
+  if (!open) return { people: [] };
+  const a = await (await licenceClient()).seatFind(wire.licenceRequest, open, String(q == null ? "" : q).slice(0, 254), Date.now());
+  if (a.ok !== true) throw (await refusal()).refuse(licenceSaid(a.reason && LICENCE_SAID[a.reason] ? a.reason : "refused"));
+  return { people: a.people, more: a.more };
+}));
 /* A NAMED LEAD'S OWN TEAM (a team is its lead's own; decision 47): for a signed-in lead who does not own the licence, from seat/list,
    whether the owner holds a lead seat, this lead's team's seated desks and the licence's desk seats in use; the owner, and a
    Studio not signed in, are answered nothing and nothing is sent for them. */
@@ -7300,10 +7388,9 @@ function leadSeatNow() {
 function leadRoleNow() {
   return readServiceState().by !== "admin"; /* plant:lead-role-now */
 }
-/* `taken`: seatTaken's, past the hour. */
-function seatRenewNow(taken) {
+function seatRenewNow() {
   const now = Date.now();
-  if (taken !== true && seatRenewAt && now >= seatRenewAt && now - seatRenewAt < SEAT_RENEW_MS) return Promise.resolve(); /* plant:c1-renew-gap */
+  if (seatRenewAt && now >= seatRenewAt && now - seatRenewAt < SEAT_RENEW_MS) return Promise.resolve(); /* plant:c1-renew-gap */
   seatRenewAt = now;
   return seatRenewStep().catch(() => {});
 }
@@ -7318,27 +7405,12 @@ async function seatRenewStep() {
   const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), { ok: true, proof: "due" }, st, open, Date.now);
   if (!sameSignIn(st, readServiceState())) return;
   writeServiceState(after.state);
-  if (after.state && after.state.signinAsk === true && st.signinAsk !== true) licenceSignal(); /* plant:licence-told */
   if (after.account) await accountRenewed(st.provider, after.account);
 }
 function relaySeatTold(team, state) {
   const was = relaySeatRefused.has(String(team));
   if (state === "refused") relaySeatRefused.add(String(team)); else relaySeatRefused.delete(String(team)); /* plant:c1-told */
   if (was !== relaySeatRefused.has(String(team))) followSignal(); /* plant:c6-signal */
-  if (state === "refused" && !was) seatTaken(); /* plant:seat-taken */
-}
-/* A SEAT TAKEN BACK WHILE ONLINE (Sign out everywhere; the relay answers it as any lapse): a relay that newly refuses this Studio while a
-   seat certificate it holds still runs is answered by one renewal at once, past the hour, unless one was asked within SEAT_TAKEN_FRESH_MS.
-   At most one in SEAT_RENEW_MS, so a flapping relay cannot hammer the service; one that ends in a sign-in asked counts for nothing. */
-const SEAT_TAKEN_FRESH_MS = 30 * 1000;
-let seatTakenAt = 0;
-function seatTaken() {
-  const now = Date.now();
-  if (!["lead", "member", "studio"].some((w) => { const c = seatCertNow(w); return !!c && Number.isSafeInteger(c.until) && now < c.until; })) return null;
-  if (seatRenewAt && now >= seatRenewAt && now - seatRenewAt < SEAT_TAKEN_FRESH_MS) return null; /* plant:seat-taken-fresh */
-  if (seatTakenAt && now >= seatTakenAt && now - seatTakenAt < SEAT_RENEW_MS) return null; /* plant:seat-taken-once */
-  seatTakenAt = now;
-  return seatRenewNow(true).then(() => { if (readServiceState().signinAsk === true) seatTakenAt = 0; }); /* plant:seat-taken-rearm */
 }
 
 /* THE QUIET CHECK. One run at a time; `force` (Check now) skips the schedule's timing and nothing else. Answers {plan} or
@@ -7382,7 +7454,6 @@ async function licenceStep(force) {
   const after = await C.afterCheck(await signInIo(), C.providerOf(st.provider), a, was, open, Date.now);
   if (!sameSignIn(was, readServiceState())) return { plan };
   writeServiceState(after.state);
-  if (after.state && after.state.signinAsk === true && was.signinAsk !== true) licenceSignal(); /* plant:licence-told-check */
   if (after.account) await accountRenewed(st.provider, after.account); /* plant:st-picture-renew */
   a = after.answer;
   if (!a || a.ok !== true) {
