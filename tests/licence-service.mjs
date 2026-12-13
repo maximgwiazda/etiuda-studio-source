@@ -9554,8 +9554,11 @@ async function legs(K, ck) {
       };
       const endOf = (desk, rtv, signer) => { const t = tn(); return w.call("store/end", { desk: desk.pub, rt: rtv, t, sig: (signer || desk).sign(RQ.storeEndBytes({ desk: desk.pub, rt: rtv, t })) }); };
       const rows = () => w.db.raw.prepare("SELECT rt, ended_at FROM stores ORDER BY rt").all().map(r => r.rt.slice(0, 6) + (r.ended_at ? "-ended" : ""));
-      const holds = (r, desk, S, code) => r.status === 200 && !!r.body && !!r.body.grant && r.body.grant.kind === "etiuda-store-grant" && r.body.grant.code === code
-        && RELAY.grantWhy(r.body.grant, S.pub, w.clock.now, [ROOTK.pub]) === null && !!r.body.store
+      /* The grant and certificate name the person by the service's keyed mark of their code, and never the code itself. */
+      const markOf = code => hmac(w.hashKey, "etiuda-licence-store-mark", code);
+      const holds = (r, desk, S, code) => r.status === 200 && !!r.body && !!r.body.grant && r.body.grant.kind === "etiuda-store-grant"
+        && r.body.grant.mark === markOf(code) && !("code" in r.body.grant) && !!r.body.store && r.body.store.mark === markOf(code) && !("code" in r.body.store)
+        && RELAY.grantWhy(r.body.grant, S.pub, w.clock.now, [ROOTK.pub]) === null
         && RELAY.storeCertWhy(r.body.store, desk.pub, w.clock.now, [ROOTK.pub]) === null && r.body.store.until - r.body.store.issued === DAY;
 
       /* S1: g1 and g2, just signed in on the licence, each make a company store; g3, on the second licence, a store of its own. */
@@ -9568,7 +9571,7 @@ async function legs(K, ck) {
       const c = await grantOf(T.g3.desk, rt(3), S3);
       const made3 = holds(c, T.g3.desk, S3, T.g3.code) && await relay.make(rt(3), S3, c.body.grant, T.g3.desk, w.clock.now, c.body.store);
       ck(made1 && open1 === "open" && made2 && made3,
-        "S1a a desk its sign-in just seated is handed its person's store grant for S, naming their code, and its store certificate for a day; the"
+        "S1a a desk its sign-in just seated is handed its person's store grant for S, naming the keyed mark of their code, and its store certificate for a day; the"
         + " relay makes the store and opens the desk's session with it: " + JSON.stringify([a.status, open1, b.status, c.status]));
 
       /* Only a desk its own sign-in seated within the hour: two hours on, refused; renewed, handed again. Another person's store, another

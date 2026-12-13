@@ -3214,7 +3214,6 @@
     "Undo here": "Cofnij w tym miejscu",
     "undone": "cofnięte",
     "and {PLACES} more": "i jeszcze {PLACES}",
-    "Other changed cards: {N}": "Pozostałe zmienione karty: {N}",
     "{TITLE}, from “{FROM}” to “{TO}”": "{TITLE}, z kategorii „{FROM}” do „{TO}”",
     "A new change: {LINE}": "Nowa zmiana: {LINE}",
     "Undone: {LINE}": "Cofnięto: {LINE}",

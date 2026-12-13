@@ -1872,7 +1872,7 @@ async function readInbox(home, teamKeys, removed, o) {
   const countFlags = flagsInReviewCount();
   /* THE PROJECT, THE LOG AND THE CANONICAL FORM ONCE FOR THE WHOLE LISTING. Where the project
      will not read, every file is reviewed on its own as before and says why. */
-  let look = null, headStamp = null, desks = [], formerly = {}, teamRoster = null, team = null, cardsById = new Map(), cardIds = new Set(), settled = new Set();
+  let look = null, headStamp = null, desks = [], formerly = {}, teamRoster = null, cardsById = new Map(), cardIds = new Set(), settled = new Set();
   try {
     const head = readProject(home);
     head.draft = held(kept, head.draft);
@@ -1886,7 +1886,6 @@ async function readInbox(home, teamKeys, removed, o) {
     const teamRead = folder ? await readTeam(folder) : null;
     if (teamRead && teamRead.team && Array.isArray(teamRead.team.roster)) {
       teamRoster = new Set(teamRead.team.roster.map(e => e && e.desk && e.desk.id).filter(Boolean).map(String));
-      team = ownTeam(teamRead, o);
     }
     headStamp = [stampOf(head.draftAt), head.draft.hash, head.project.id, head.project.rev,
       stampOf(path.join(home, REVIEW_LOG)), stampOf(path.join(home, FLAGS_FILE)),
@@ -1959,7 +1958,7 @@ async function readInbox(home, teamKeys, removed, o) {
     try {
       r = await reviewProposal(Object.assign({ project: home, file, rules: [], write: false },
         look || {}, doc ? { proposal: doc } : {}, stamps[i][1] === "-" ? { beside: false } : {},
-        desk ? { deskName: deskLabel(desk, rosterName(team, desk.id)) } : {}));
+        desk ? { deskName: deskLabel(desk) } : {}));
     }
     catch (e) { refusal = e && e.message ? e.message : String(e); said = (e && e.said) || null; }
     if (r && !r.ok) { refusal = r.refusal; said = r.said || null; }
@@ -1997,13 +1996,13 @@ async function readInbox(home, teamKeys, removed, o) {
       /* A FILE THE IMPORTER WROTE, a sheet's or a paste's (its report beside it): the review door's "Imported" with `foreign`. */
       imported: !!(r && r.ok && (r.importedFrom || r.paste)),
       /* WHOSE OWN FILE IT IS, where it is a desk's: the name it goes by here and its id. */
-      desk: r && r.ok && r.desk ? { id: r.desk.id, name: deskLabel(r.desk, rosterName(team, r.desk.id)) } : null,
+      desk: r && r.ok && r.desk ? { id: r.desk.id, name: deskLabel(r.desk) } : null,
       /* THE ORIGINAL'S ID, where this is the file a linked copy's press brought (src/link.mjs). */
       linked: (r && r.ok && r.linked) || null,
     };
     if (gone) row.removed = true; /* plant:f2-queue-mark */
     const identity = desk && doc && typeof doc.id === "string" && doc.id ? desk.id + "\n" + doc.id : null;
-    const flagEntry = desk && deskFlags.length ? { deskId: desk.id, deskLabel: deskLabel(desk, rosterName(team, desk.id)) || desk.id, deskName: desk.name || "", flags: deskFlags } : null;
+    const flagEntry = desk && deskFlags.length ? { deskId: desk.id, deskLabel: deskLabel(desk), deskName: desk.name || "", flags: deskFlags } : null;
     proposals.push(row);
     identities.push(identity);
     flagEntries.push(flagEntry);
@@ -2143,23 +2142,6 @@ function alsoOf(c, lang, head, proposal, named) {
 
 /** One proposal as rows a person decides, each carrying the key the command line prints.
  *  `o.lang` is the screen's reading language, where it names one the catalog declares. */
-/** A team file read from a share, where it is this Studio's own team: it verifies and names the lead key this Studio signs with
- *  (`o.key`, the signing key file). A file any other key signed, or none where no key is given, is no one's roster. */
-function ownTeam(read, o) {
-  try {
-    const key = o && o.key ? readKeyFile(o.key) : null, t = read && read.valid ? read.team : null;
-    return key && t && t.lead && t.lead.keyId === key.keyId && t.lead.public === key.public ? t : null;
-  } catch { return null; }
-}
-/** The roster of the team file in the folder a project is published to, where ownTeam takes it: what names a desk that
- *  names none itself. Null otherwise. */
-async function rosterTeam(project, o) {
-  try {
-    const folder = folderHere(project, o);
-    return ownTeam(folder ? await readTeam(folder) : null, o);
-  } catch { return null; }
-}
-
 async function openProposal(dir, file, o) {
   const home = path.resolve(dir);
   const at = path.resolve(file);
@@ -2167,7 +2149,6 @@ async function openProposal(dir, file, o) {
   const r = await reviewProposal({ project: home, file: at, rules: [], write: false, teamKeys: (o && o.teamKeys) || null,
     inbox: path.join(home, INBOX) });
   const name = path.basename(at);
-  const team = r.ok && r.desk ? await rosterTeam(p.project, o) : null;
   if (!r.ok) return { ok: false, refusal: r.refusal, said: r.said || null, file: at, name };
   const known = new Set(r.known.map(k => k.c.key));
   const head = p.draft;
@@ -2188,8 +2169,8 @@ async function openProposal(dir, file, o) {
     /* A paste, so the queue can say so beside the file's own name. Absent is not a paste. */
     paste: !!r.paste,
     /* A DESK'S OWN FILE: the name it goes by, which the attribution field starts from. */
-    desk: r.desk ? { id: r.desk.id, name: deskLabel(r.desk, rosterName(team, r.desk.id)) } : null,
-    deskName: r.desk ? deskLabel(r.desk, rosterName(team, r.desk.id)) : null,
+    desk: r.desk ? { id: r.desk.id, name: deskLabel(r.desk) } : null,
+    deskName: r.desk ? deskLabel(r.desk) : null,
     /* The head pane's four facts. `fromCatalog` is null where the file is this project's own
        catalog come back from a desk, and the pane says so in its own words rather than showing
        an empty cell. */
@@ -2398,11 +2379,11 @@ async function decideProposal(dir, file, decisions, from, note, o) {
   const rules = Object.keys(d).sort()
     .filter(k => d[k] === "accept" || d[k] === "reject")
     .map(k => ({ verb: d[k], pattern: k }));
-  const deskName = await (async () => {
+  const deskName = (() => {
     try { let doc = readCatalogDocument(path.resolve(file));
           if (teamKeys) doc = openedDeskFile(doc, file, teamKeys, Engine.sealRules(), path.join(home, INBOX));
           const dk = deskOf(doc, file, Engine.deskRules());
-          return dk ? deskLabel(dk, rosterName(await rosterTeam(readProject(home).project, o), dk.id)) : null; } catch { return null; }
+          return dk ? deskLabel(dk) : null; } catch { return null; }
   })();
   const r = await reviewProposal({ project: home, file: path.resolve(file), rules,
     from: typeof from === "string" ? from : null, deskName, teamKeys, inbox: path.join(home, INBOX),
