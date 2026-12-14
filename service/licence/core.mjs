@@ -74,7 +74,7 @@
  *                                                          seat freed, admissions ended, their organisation's admission excluded
  *   owner/transfer    {to, lead, t, sig}                   the owner transfers the licence to a co-administrator, done at the new
  *                                                          owner's next signed-in open, lapsing after PENDING_DAYS
- *   owner/transfer/cancel {lead, t, sig}                   the owner cancels the open transfer
+ *   owner/transfer/cancel {to?, lead, t, sig}              the owner cancels the open transfer, the one to `to` alone where it is named
  *   lapse/dismiss     {lapse, lead, t, sig}                an administrator dismisses a lapsed address, the owner a lapsed transfer, seat/list shows
  *   admin/org         {provider, org, t, sig}              the vendor's root asks for an organisation as admits keeps it
  *   person/erase      {provider, idToken, key, seed, t, sig}  a person, proved by a fresh token bound to the asking key, has
@@ -2743,7 +2743,11 @@ function makeService(o) {
   const adminProved = async (c, person, lead, renewing) => (await c.db.prepare("DELETE FROM admin_proofs WHERE lead = ?1 AND person <> ?2").bind(lead, person).run(), /* plant:admin-proof-one-person */
     c.db.prepare("INSERT INTO admin_proofs (lead, licence, person, proved_at) SELECT ?1, l.id, ?2, ?3 FROM licences l "
     + "WHERE l.seat_source = 'admit' AND l.refunded = 0 AND l.trial_ends IS NULL AND (l.owner = ?2 OR EXISTS (SELECT 1 FROM co_admins a WHERE a.licence = l.id AND a.person = ?2 "
-    + "AND a.became_at IS NOT NULL)) ON CONFLICT (lead, licence) DO UPDATE SET person = excluded.person, proved_at = excluded.proved_at"
+    + "AND a.became_at IS NOT NULL))"
+    /* A renewal writes a proof only for a key still held, by its binding or a proof of its own: one ended since the renewal read it gains none
+       (ownership 18). */
+    + (renewing ? " AND (EXISTS (SELECT 1 FROM bindings WHERE lead = ?1) OR EXISTS (SELECT 1 FROM admin_proofs p WHERE p.lead = ?1))" : "") /* plant:admin-proof-key-held */
+    + " ON CONFLICT (lead, licence) DO UPDATE SET person = excluded.person, proved_at = excluded.proved_at"
     + (renewing ? " WHERE admin_proofs.proved_at > 0" : "")) /* plant:admin-proof-ended-stays */
     .bind(lead, person, c.now).run()); /* plant:admin-proof-written */
   /* THE OWNER'S OWN, the one test of it: an act only the owner takes (`whom` undefined: renewing, transferring, paying for or closing the
@@ -2760,6 +2764,9 @@ function makeService(o) {
   const leaderOnAdmin = async (db, L, by, P) => !await liftsRemoval(db, L, by)
     && !!(await db.prepare("SELECT 1 AS c FROM co_admins WHERE licence = ?1 AND person = ?2 AND became_at IS NOT NULL").bind(L, P).first());
   const aboveLeader = () => answer(403, { ok: false, reason: "administrator" });
+  /* THE ASKER ?3 STILL ADMINISTERS licence ?1, the owner or a co-administrator who has become one, read inside a batch's own statement. */
+  const ADMIN_STILL = "(EXISTS (SELECT 1 FROM licences WHERE id = ?1 AND owner = ?3) OR EXISTS (SELECT 1 FROM co_admins s WHERE s.licence = ?1 "
+    + "AND s.person = ?3 AND s.became_at IS NOT NULL))";
   /* WHO ASKS A ROUTE A TEAM LEADER OR THE GATE MAY ANSWER: the key leadOf admits, else the one the gate admits, as `mine`; a co-administrator
      who leads no team is answered there as the owner would be, each act on a person still judged by ownerAllows. */
   const leaderOrAdmin = async (c, lead) => {
@@ -2809,7 +2816,8 @@ function makeService(o) {
      the administrator's card: a first sign-in's token bound to that key and the seed, else a refreshed one issued within RENEW_IAT_MS; spent
      once; its tenant's licence the one acted on; the access token's roles holding Etiuda.Admin. No seat is asked for. {admin} or {no}, the
      answer to give. */
-  async function adminByToken(c, b, bytes) {
+  /* `want`, where given, is the licence the request names: one other than the directory's is refused "no-licence" before the token is spent. */
+  async function adminByToken(c, b, bytes, want) {
     const no = await signedOk(c.db, c.cfg, bytes, b.lead, b.sig, b.t, c.now);
     if (no) return { no: await unsigned(c, no) };
     if (await signedOver(c)) return { no: slowDown() };
@@ -2826,6 +2834,7 @@ function makeService(o) {
     const ent = await entraLicence(c.db, s);
     const r = ent ? await rolesIn(b, p, j, c.now) : null;
     if (r && r.no) return { no: r.no };
+    if (ent && want !== null && want !== undefined && await refOf(c.cfg, ent.id) !== want) return { no: noLicence() }; /* plant:everywhere-token-named */
     const spentId = await tokenSpend(c.cfg, await Q.tokenHash(b.idToken), j.exp);
     if (!await spendOnly(c.db, spentId, c.now)) return { no: badToken() };
     if (!ent) return { no: noLicence() };
@@ -2903,13 +2912,15 @@ function makeService(o) {
   /* A TRANSFER COMPLETES at the new owner's next signed-in open (rule 6): a quiet check, sign-in or renewal of a key proved through `person`,
      for each open transfer to them whose licence the asker still owns and on which they are still a co-administrator. One batch: the move
      done, the owner swapped, the new owner's co-administrator row gone and the old owner made one, the old owner kept a team leader so their
-     teams stand, and the act written with the new owner its actor. Anything else leaves the move open. */
+     teams stand, and the act written with the new owner its actor. Anything else leaves the move open. Answers the ids of the licences moved,
+     so the same call's answer names the new owner as the owner (ownership 14). */
   async function ownerMoved(c, person) {
+    const moved = new Set();
     const open = await c.db.prepare("SELECT id, licence, from_person AS person FROM ownership_moves WHERE to_person = ?1 AND kind = 'transfer' AND " + MOVE_OPEN
       + " AND asked_at > ?2").bind(person, c.now - PENDING_MS).all(); /* plant:transfer-done-read */ /* plant:transfer-lapses */
     for (const m of open.results) {
       const DONE = "EXISTS (SELECT 1 FROM ownership_moves WHERE id = ?1 AND done_at = ?2)";
-      await c.db.batch([
+      const res = await c.db.batch([
         c.db.prepare("UPDATE ownership_moves SET done_at = ?2 WHERE id = ?1 AND " + MOVE_OPEN + " AND EXISTS (SELECT 1 FROM licences WHERE id = ?3 AND owner = ?4 "
           + "AND seat_source = 'admit' AND refunded = 0) AND EXISTS (SELECT 1 FROM co_admins WHERE licence = ?3 AND person = ?5 AND became_at IS NOT NULL)")
           .bind(m.id, c.now, m.licence, m.person, person),
@@ -2922,7 +2933,9 @@ function makeService(o) {
         adminAct(c, { licence: m.licence, person, via: "coadmin" }, "owner/transfer:done", { whom: m.person,
           when: "EXISTS (SELECT 1 FROM ownership_moves WHERE id = ?9 AND done_at = ?8)", vals: [m.id] }),
       ]);
+      if (res[0].meta.changes === 1) moved.add(m.licence);
     }
+    return moved;
   }
   /* A CO-ADMINISTRATOR ADDED BY ADDRESS BECOMES ONE (rule 4) at their person's Studio sign-in with that address vouched by the provider, as an
      invitation's safeguard reads one (inviteSafe): every pending row for the address, on an ordinary licence they do not own, takes the
@@ -3824,7 +3837,12 @@ function makeService(o) {
          everywhere or a removal landing after the check's reads still asks it to sign in; no further statement. */
       const seen = await c.db.prepare("UPDATE bindings SET seen_at = ?1 WHERE lead = ?2 AND (?3 = 0 OR proved_at > 0)").bind(c.now, b.lead, h.person ? 1 : 0).run(); /* plant:check-seen */
       if (h.person && seen.meta.changes !== 1) return answer(403, Object.assign({ ok: false, reason: "signin" }, rev)); /* plant:check-key-batch */
-      if (h.person) await ownerMoved(c, h.person); /* plant:transfer-at-check */
+      if (h.person && h.row && (await ownerMoved(c, h.person)).has(h.row.id)) h.owner = true; /* plant:transfer-at-check */
+      /* A key held by its administrator's proof alone (no seat) opens a transfer to its person too (ownership 13). */
+      if (!h.person) {
+        const ap = await c.db.prepare("SELECT person FROM admin_proofs WHERE lead = ?1 AND proved_at > 0").bind(b.lead).first();
+        if (ap) await ownerMoved(c, ap.person); /* plant:transfer-seatless-check */
+      }
       if (h.kind !== "none" && b.proofs !== undefined) {
         await c.db.batch([c.db.prepare("DELETE FROM proofs WHERE lead = ?1").bind(b.lead)]
           .concat(b.proofs.map(p => c.db.prepare("INSERT INTO proofs (lead, proof) VALUES (?1, ?2)").bind(b.lead, p))));
@@ -3950,10 +3968,10 @@ function makeService(o) {
       await bindPerson(c.db, b.lead, s.person, row.id, c.now, true, b.platform); /* plant:key-proved-signin */
       const member = await memberCertificate(c.db, c.cfg, row, b, s.person, got.row.code, c.now, true); /* plant:member-signin */
       await coadminsBecome(c, s);
-      await ownerMoved(c, s.person);
+      const movedHere = (await ownerMoved(c, s.person)).has(row.id);
       await adminProved(c, s.person, b.lead);
       const studio = await studioCertificate(c, row, b.lead, s.person, got.row.code); /* plant:studio-signin */
-      return signedIn(c.cfg, row, b.lead, c.now, Object.assign({ me: got.row.code, owner: !!row.owner && row.owner === s.person }, leadAnswerCerts(studio, member),
+      return signedIn(c.cfg, row, b.lead, c.now, Object.assign({ me: got.row.code, owner: movedHere || (!!row.owner && row.owner === s.person) }, leadAnswerCerts(studio, member),
         await askOwner(c.db, s, row, c.now) ? { ask: "owner", leads: await leadsFor(c.db, c.cfg, s, c.now) } : {}), c.db, c.env); /* plant:leads-studio */
     },
 
@@ -4006,10 +4024,10 @@ function makeService(o) {
       /* A key ended since this call's reads (Sign out everywhere, a removal) is not proved again by it: it signs in afresh, with no certificate. */
       if (!await bindPerson(c.db, b.lead, s.person, row.id, c.now, "renew", b.platform) /* plant:key-proved-renew */) return signinAgain(); /* plant:renew-key-batch */
       const member = await memberCertificate(c.db, c.cfg, row, b, s.person, got.row.code, c.now, false); /* plant:member-renew */
-      await ownerMoved(c, s.person);
+      const movedHere = (await ownerMoved(c, s.person)).has(row.id);
       await adminProved(c, s.person, b.lead, true); /* plant:admin-proof-renew */
       const studio = await studioCertificate(c, row, b.lead, s.person, got.row.code); /* plant:studio-renew */
-      return signedIn(c.cfg, row, b.lead, c.now, Object.assign({ me: got.row.code, owner: !!row.owner && row.owner === s.person }, leadAnswerCerts(studio, member),
+      return signedIn(c.cfg, row, b.lead, c.now, Object.assign({ me: got.row.code, owner: movedHere || (!!row.owner && row.owner === s.person) }, leadAnswerCerts(studio, member),
         await askOwner(c.db, s, row, c.now) ? { ask: "owner", leads: await leadsFor(c.db, c.cfg, s, c.now) } : {}), c.db, c.env);
     },
 
@@ -4436,6 +4454,8 @@ function makeService(o) {
         const own = await c.db.prepare("SELECT person FROM admitted_by WHERE licence = ?1 AND lead = ?2 AND team = ?3").bind(mine.licence, mine.person, b.team).all();
         for (const r of own.results) {
           if (await personOutOf(c.cfg, mine.licence, r.person) !== b.person) continue;
+          /* Off one team too, a team leader does not act on an administrator (ownership 10): refused, the placement kept. */
+          if (await leaderOnAdmin(c.db, mine.licence, mine.person, r.person)) return aboveLeader(); /* plant:withdraw-team-coadmin */
           await c.db.prepare("UPDATE admitted_by SET team = NULL WHERE licence = ?1 AND person = ?2 AND lead = ?3 AND team = ?4") /* plant:withdraw-team */
             .bind(mine.licence, r.person, mine.person, b.team).run();
         }
@@ -4887,8 +4907,9 @@ function makeService(o) {
       if (byAddress) {
         const key = await addressKeyed(c.cfg, b.address);
         await c.db.batch(pendingLapse(c.db, c.now, L));
-        await c.db.batch([c.db.prepare("INSERT INTO co_admins (licence, address, added_by, added_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO NOTHING")
-          .bind(L, key, admin.person, c.now), adminAct(c, admin, "coadmin/add", { what: key, when: "changes() > 0" })]);
+        await c.db.batch([c.db.prepare("INSERT INTO co_admins (licence, address, added_by, added_at) SELECT ?1, ?2, ?3, ?4 WHERE " + ADMIN_STILL
+          + " ON CONFLICT DO NOTHING").bind(L, key, admin.person, c.now), adminAct(c, admin, "coadmin/add", { what: key, when: "changes() > 0" })]); /* plant:coadmin-add-still */
+        if (!await c.db.prepare("SELECT 1 AS x FROM co_admins WHERE licence = ?1 AND address = ?2").bind(L, key).first()) return noSeatHere();
         return answer(200, { ok: true, coadmin: await handleOf(c.cfg, "coadmin", L, key) });
       }
       const held = await c.db.prepare("SELECT person FROM seats WHERE licence = ?1 AND proved_at > 0").bind(L).all();
@@ -4896,8 +4917,13 @@ function makeService(o) {
       for (const r of held.results) if (await personOutOf(c.cfg, L, r.person) === b.person) { who = r.person; break; }
       if (!who) return noSeatHere();
       if (!notOwner(admin, who)) return ownersOnly(); /* plant:coadmin-add-owner */
-      await c.db.batch([c.db.prepare("INSERT INTO co_admins (licence, person, added_by, added_at, became_at) VALUES (?1, ?2, ?3, ?4, ?4) ON CONFLICT DO NOTHING")
+      /* Written only while the person still holds a proved seat, is not removed, and the asker still administers, all read in the batch
+         itself, so a removal or a lost role landing between the reads and the write leaves no contradictory row (ownership 15, 17). */
+      await c.db.batch([c.db.prepare("INSERT INTO co_admins (licence, person, added_by, added_at, became_at) SELECT ?1, ?2, ?3, ?4, ?4 WHERE " + ADMIN_STILL
+        + " AND EXISTS (SELECT 1 FROM seats WHERE licence = ?1 AND person = ?2 AND proved_at > 0)"
+        + " AND NOT EXISTS (SELECT 1 FROM licence_exclusions WHERE licence = ?1 AND person = ?2) ON CONFLICT DO NOTHING") /* plant:coadmin-add-standing */
         .bind(L, who, admin.person, c.now), adminAct(c, admin, "coadmin/add", { whom: who, when: "changes() > 0" })]); /* plant:coadmin-add-person */
+      if (!await c.db.prepare("SELECT 1 AS x FROM co_admins WHERE licence = ?1 AND person = ?2 AND became_at IS NOT NULL").bind(L, who).first()) return noSeatHere();
       return answer(200, { ok: true, person: b.person, coadmin: true });
     },
 
@@ -5029,12 +5055,17 @@ function makeService(o) {
       return answer(200, { ok: true, transfer: { to: b.to, at: c.now, lapses: c.now + PENDING_MS } });
     },
 
-    /* THE OPEN TRANSFER CANCELLED: the owner alone (ownerAllows) makes it void, writing its row; with none open, "no-transfer" and nothing
-       written; a co-administrator is "owner"; anyone else is answered as a key with no seat. */
+    /* THE OPEN TRANSFER CANCELLED: the owner alone (ownerAllows) makes it void, writing its row; with none open, or the open one not to `to`
+       (the transfer the owner was shown, replaced since), "no-transfer" and nothing written, a body with no `to` matching the open one; a co-administrator is "owner"; anyone else is
+       answered as a key with no seat. */
     async "owner/transfer/cancel"(c) {
       const b = c.body;
-      if (!exactly(b, ["lead", "t", "sig"]) || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      const no = await signedOk(c.db, c.cfg, namedBytes(c, Q.ownerTransferCancelBytes({ lead: b.lead, t: b.t })), b.lead, b.sig, b.t, c.now);
+      /* A Studio from before the cancel named the transfer sends {lead, t, sig}, verified over its own bytes and cancelling the open one. */
+      const old = exactly(b, ["lead", "t", "sig"]); /* plant:cancel-old-shape */
+      if (!(old || (exactly(b, ["to", "lead", "t", "sig"]) && HEX64.test(String(b.to)))) || !HEX64.test(String(b.lead)) || !isT(b.t)
+        || !HEX128.test(String(b.sig))) return malformed();
+      const no = await signedOk(c.db, c.cfg, namedBytes(c, Q.ownerTransferCancelBytes(old ? { lead: b.lead, t: b.t } : { to: b.to, lead: b.lead, t: b.t })),
+        b.lead, b.sig, b.t, c.now);
       if (no) return unsigned(c, no);
       if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed();
@@ -5045,6 +5076,7 @@ function makeService(o) {
       await c.db.batch(pendingLapse(c.db, c.now, L));
       const open = await c.db.prepare("SELECT id, to_person FROM ownership_moves WHERE licence = ?1 AND kind = 'transfer' AND " + MOVE_OPEN).bind(L).first();
       if (!open) return answer(409, { ok: false, reason: "no-transfer" });
+      if (!old && await personOutOf(c.cfg, L, open.to_person) !== b.to) return answer(409, { ok: false, reason: "no-transfer" }); /* plant:cancel-names-transfer */
       await c.db.batch([
         c.db.prepare("UPDATE ownership_moves SET void_at = ?2 WHERE id = ?1 AND " + MOVE_OPEN).bind(open.id, c.now), /* plant:cancel-void */
         adminAct(c, admin, "owner/transfer:cancel", { whom: open.to_person, when: "changes() > 0" }),
@@ -5321,8 +5353,7 @@ function makeService(o) {
           || (b.seed !== undefined && !HEX64.test(String(b.seed)))))) return malformed();
       if (byToken) {
         const g = await adminByToken(c, b, namedBytes(c, Q.personSignoutAdminBytes({ persons: b.persons, lead: b.lead, t: b.t, provider: b.provider,
-          tokenHash: await Q.tokenHash(b.idToken), accessHash: await Q.tokenHash(b.accessToken), seed: b.seed })));
-        if (!g.no && c.ref !== null && c.ref !== undefined && await refOf(c.cfg, g.admin.licence) !== c.ref) return noLicence(); /* plant:everywhere-token-named */
+          tokenHash: await Q.tokenHash(b.idToken), accessHash: await Q.tokenHash(b.accessToken), seed: b.seed })), c.ref);
         return g.no || signOutEverywhere(c, g.admin, b.persons, rowOf(g.admin)); /* plant:everywhere-by-token */
       }
       const no = await signedOk(c.db, c.cfg, namedBytes(c, Q.personSignoutBytes({ persons: b.persons, lead: b.lead, t: b.t })), b.lead, b.sig, b.t, c.now);

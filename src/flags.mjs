@@ -59,7 +59,8 @@ function flagDigest(r) {
   return Engine.flagRules().flagDigest(r);
 }
 
-/** Validate a desk file's `flags` array. Breaks any rule -> ignore whole list and log one line with desk id and rule, never the note. */
+/** Validate a desk file's `flags` array. Breaks any rule -> ignore whole list and log one line with desk id and rule, never the note.
+ *  A flag on a card not in `cardIds` breaks no rule and is left out by itself. */
 function validateDeskFlags(flags, deskId, cardIds) {
   if (flags === undefined) return { ok: true, flags: [], reason: null };
   const fail = (reason) => {
@@ -79,7 +80,7 @@ function validateDeskFlags(flags, deskId, cardIds) {
     for (let k = 0; k < keys.length; k++) {
       if (!ALLOWED_KEYS.has(keys[k])) return fail("extra key " + keys[k]);
     }
-    if (typeof e.card !== "string" || !cardIds.has(e.card)) return fail("unknown card"); /* plant:flag-unknown-card */
+    if (typeof e.card !== "string") return fail("unknown card");
     if (typeof e.lang !== "string" || !e.lang || CONTROL_RE.test(e.lang)) return fail("bad lang");
     if (typeof e.seen !== "string" || !SEEN_RE.test(e.seen)) return fail("bad seen");
     if (typeof e.r !== "string" || !R_RE.test(e.r)) return fail("bad r");
@@ -90,6 +91,9 @@ function validateDeskFlags(flags, deskId, cardIds) {
       if (CONTROL_RE.test(e.note)) return fail("note control character");
       note = e.note;
     }
+    /* A well-formed flag on a card this draft does not hold (an earlier edition restored over it) is left out alone; the desk's other
+       flags stay answerable, and it comes back with its card. */
+    if (!cardIds.has(e.card)) continue; /* plant:flag-unknown-card */
     const rec = { card: e.card, lang: e.lang, seen: e.seen, r: e.r };
     if (note) rec.note = note;
     out.push(rec);

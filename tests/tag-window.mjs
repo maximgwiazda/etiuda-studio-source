@@ -68,7 +68,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "tag-window");
-const EXPECTED = 41 + 4 + 3 + 2 + 1 + 1 + 1 + 3 + 3 + 5 + 4 + 1 + 1 + 2 + 5 + 3 + 3 + 2 + 3 + 1 + 2;
+const EXPECTED = 41 + 4 + 3 + 2 + 1 + 1 + 1 + 3 + 3 + 5 + 4 + 1 + 1 + 2 + 5 + 3 + 3 + 2 + 3 + 1 + 2 + 1;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -823,22 +823,40 @@ async function main(argv) {
   we.type(null, "#tw-topic-pl", "pl", "topic", "postój na paliwo");
   const edited = [boxNote(we, "en"), boxNote(we, "pl")];
   await we.flush();
+  /* In a new scenario's window the note waits until the caret leaves both forms (the designer's ruling): `leave` is the caret going from
+     one field to another node, or to none. */
+  const leave = (w, sel, l, field, to) => {
+    const e = w.h.node(sel); e.attrs["data-tw"] = field; e.attrs["data-l"] = l;
+    const rt = to ? { getAttribute: (k) => ({ "data-tw": to[0], "data-l": to[1] })[k] || null } : null;
+    w.h.doc.heard.filter((x) => x.type === "focusout").forEach((x) => x.fn({ target: e, relatedTarget: rt }));
+  };
   const wg = await world(2, "One form, new");
   await wg.press("tag-new");
   wg.type(null, "#tw-topic-en", "en", "topic", "Fuel stop");
   const enNom = [boxNote(wg, "en"), boxNote(wg, "pl")];
   wg.type(null, "#tw-topic-pl", "pl", "topic", "Postój na paliwo");
+  const plTyping = boxNote(wg, "pl");
+  leave(wg, "#tw-topic-pl", "pl", "topic", ["text", "pl"]);
+  const plToOther = boxNote(wg, "pl");
+  leave(wg, "#tw-text-pl", "pl", "text", ["action", "pl"]);
   const plNom = boxNote(wg, "pl");
   wg.type(null, "#tw-text-pl", "pl", "text", "postojem na paliwo");
   const plBoth = boxNote(wg, "pl");
+  wg.type(null, "#tw-text-pl", "pl", "text", "");
+  const plAgain = boxNote(wg, "pl");
   wg.type(null, "#tw-topic-en", "en", "topic", "");
   wg.type(null, "#tw-text-en", "en", "text", "stopping for fuel");
+  const enTyping = boxNote(wg, "en");
+  leave(wg, "#tw-text-en", "en", "text", null);
   const enIns = boxNote(wg, "en");
+  wg.type(null, "#tw-text-en", "en", "text", "stopping for fuel and water");
+  const enLive = boxNote(wg, "en");
   check(J(atOpen) === J([INS_ONLY, INS_ONLY]) && J(edited) === J([INS_ONLY, ""]) && J(enNom) === J(["", ""])
-        && plNom === NOM_ONLY && plBoth === "" && enIns === INS_ONLY,
+        && plTyping === "" && plToOther === "" && plNom === NOM_ONLY && plBoth === "" && plAgain === ""
+        && enTyping === "" && enIns === INS_ONLY && enLive === INS_ONLY,
     "twb30 a scenario pane with one form filled says what stands in for the other, the nominative's note on the Polish pane alone,"
-    + " none with both or neither, and the note follows the typing in place in edit and in new mode: "
-    + J({ atOpen, edited, enNom, plNom, plBoth, enIns }));
+    + " none with both or neither; in edit mode it follows the typing, and in a new scenario it waits until the caret has left both forms,"
+    + " then stays live until the empty one is filled: " + J({ atOpen, edited, enNom, plTyping, plToOther, plNom, plBoth, plAgain, enTyping, enIns, enLive }));
 
   /* ---- twb31: a saved scenario keeps one form, and says so ------------------------------------------------------ */
   const wo = await world(2, "One form, saved");
@@ -863,6 +881,7 @@ async function main(argv) {
       { mark: "twb-both", leg: "twb1", rel: "ui/app.js",
         line: '    return { tabs: list.map((c) => ({ v: c, word: winLangWord(c) })).concat(list.length === 2 ? [{ v: "both", word: "Both" }] : []), shown: [at], on: at };' },
       { mark: "twb-stage", leg: "twb10a", rel: "ui/app.js", line: "    else void 0;" },
+      { mark: "tw-note-waits", leg: "twb30", rel: "ui/app.js", line: "    return note;" },
       { mark: "twb-create-rest", leg: "twb11a", rel: "ui/app.js", line: "      const r2 = { tag: r.tag, tags: r.tags, looks: r.looks, counts: r.counts, lint: r.lint, awaiting: r.awaiting };" },
       { mark: "twb-del-refused", leg: "twb13a", rel: "ui/app.js", line: "      if (r.refused) { S.err = null; w.use = null; tagWinPaint(); return; }" },
       { mark: "twb-look", leg: "twb9a", rel: "ui/app.js", line: '    "tw-icon": () => tagWinLook({}),' },
