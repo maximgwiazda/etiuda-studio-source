@@ -30,6 +30,9 @@ import * as Engine from "../src/engine.mjs";
 import { json, PROJECT_FILE, DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { pressWhen, settleOn } from "./press.mjs";
+import { teamsFile, chooseSealed } from "../src/team-store.mjs";
+import { lintSaid, displayLintSaid } from "../src/lint-said.mjs";
+import { say } from "../src/refusal.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -142,6 +145,17 @@ function plant(root, key, catalog) {
     json({ id: catalog.id, name: key, rev: 0, edition: "", draft: DRAFT_FILE, folder: share }),
     "utf8");
   return dir;
+}
+
+/* A TEAM FOR THE PAGE, PLAIN FOR THE PUBLISH, as tests/publish-screen.mjs stages it: the page opens the
+   publish cover only for a catalog its record puts on a team, and the window's profile keeps that team plain. */
+const TEAM = "t-0123456789abcdef";
+function onTeam(dir, userData) {
+  const at = path.join(dir, PROJECT_FILE);
+  const p = JSON.parse(fs.readFileSync(at, "utf8"));
+  fs.writeFileSync(at, json(Object.assign(p, { sealedTeam: TEAM })), "utf8");
+  fs.mkdirSync(userData, { recursive: true });
+  chooseSealed(teamsFile(userData), TEAM, false, p.folder);
 }
 
 async function main(argv) {
@@ -308,6 +322,7 @@ async function main(argv) {
       + opened.lint.awaiting + " = " + rows.length + ")");
   }
 
+  onTeam(dirs["duplicate-card-title"], path.join(SCRATCH, "ud"));
   const studio = await openStudio("tests/lint-jump.mjs", { words: true,
     projects, userDataDir: path.join(SCRATCH, "ud"),
   });
@@ -455,8 +470,8 @@ async function main(argv) {
      row, which the engine no longer writes. The bare-preposition warning is the same shape and
      the engine still has it, so the claim is the claim it always was, on a row that is there at
      either pin. */
-  check((landed["polish-bare-preposition"] || {}).lang === "Both",
-    "2a a finding about the Polish of a card turns the EN/PL control to Both, so that the field"
+  check((landed["polish-bare-preposition"] || {}).lang === "PL",
+    "2a a finding about the Polish of a card turns the EN/PL control to PL, so that the field"
     + " it names is on the screen at all (control reads "
     + JSON.stringify((landed["polish-bare-preposition"] || {}).lang) + ")");
   check((landed["duplicate-card-title"] || {}).value === "Tosan widil",
@@ -482,11 +497,13 @@ async function main(argv) {
   /* ---- the override note ---------------------------------------------------------------------- */
 
   const draft = JSON.parse(fs.readFileSync(path.join(dirs["duplicate-card-title"], DRAFT_FILE), "utf8"));
-  const errs = S.findings(draft).rows.filter(r => r.severity === "error").map(r => r.why);
+  /* The cover prints each error as the screen says it (the row's whySaid), not as the engine wrote it. */
+  const shownText = (line) => { const s = displayLintSaid(lintSaid(String(line))); return s ? say(s.frame, s.vars) : String(line); };
+  const errs = S.findings(draft).rows.filter(r => r.severity === "error").map(r => shownText(r.why));
   const printed = (cover.notes || []).filter(n => errs.indexOf(n) >= 0);
   check(cover.box && errs.length > 0 && printed.length === errs.length,
     "3a the publish cover prints every error the note would be written over, word for word as"
-    + " the engine wrote it: " + printed.length + " of " + errs.length + " above the note box");
+    + " the screen says it: " + printed.length + " of " + errs.length + " above the note box");
   check(/^0 errors/.test(cover.checked) === false && /error/.test(cover.checked),
     "3b beside the count it already carried (" + JSON.stringify(cover.checked) + ")");
 

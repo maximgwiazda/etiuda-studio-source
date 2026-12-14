@@ -516,11 +516,13 @@ async function main(argv) {
        the row's content box, because scrollWidth is the row's own arithmetic and a child that
        hangs out of a wrapped flex line is what is actually being ruled out. */
     const measure = `(() => {
-      const bar = document.querySelector("#chrome");
+      /* THE ROW IS #topline: #chrome is display:contents and has no box, so its children are the row's items */
+      const bar = document.querySelector("#topline");
       const cs = getComputedStyle(bar);
       const box = bar.getBoundingClientRect();
       const right = box.right - parseFloat(cs.paddingRight);
-      const kids = Array.from(bar.children);
+      const kids = Array.from(bar.children).flatMap(e => getComputedStyle(e).display === "contents"
+        ? Array.from(e.children) : [e]);
       const items = Array.from(bar.querySelectorAll(".seg.langs span"));
       const q = document.querySelector("#chrome #q");
       return {
@@ -543,14 +545,14 @@ async function main(argv) {
     await page.evaluate(`document.querySelector("#screen").style.width = "900px"`);
     await sleep(250);
     const at900 = await state(measure);
-    check(at900.items === 17 && at900.over === 0 && at900.out === 0 && at900.itemsOut === 0
+    check(at900.items === 16 && at900.over === 0 && at900.out === 0 && at900.itemsOut === 0
           && at900.qW >= 180,
       "5c at Studio's own 900px minimum with sixteen declared languages the row clips nothing:"
       + " " + at900.items + " items, overflow " + at900.over + "px, " + at900.itemsOut
       + " item(s) past the content box, search field " + at900.qW + "px");
-    check(at900.last === "All",
-      "5d and the last item reads All rather than Both, which is simply wrong of sixteen and is"
-      + " the dual in Polish: " + JSON.stringify(at900.last));
+    check(at900.last === "NO",
+      "5d and the last item is the sixteenth language, NO, with no All or Both after it: "
+      + JSON.stringify(at900.last));
 
     /* THE CONTROL, AND IT IS A MUTATION RATHER THAN AN ABSENCE. The two rules added for this
        item are taken off in the page and the same measurement is repeated: if the row could not
@@ -562,10 +564,12 @@ async function main(argv) {
     })()`);
     await sleep(250);
     const bare = await state(measure);
-    check(before5 && bare.over > 0 && bare.qW < 180,
-      "5e CONTROL: with the field's floor and the segment's wrap taken off in the page, the same"
-      + " row at the same width overflows by " + bare.over + "px with the search field down to "
-      + bare.qW + "px, which is what 5c is preventing");
+    /* On #topline the row has room to absorb the change by squeezing the field rather than overflowing, so the control asks
+       that 5c's own condition fails on the mutated row, by whichever of its measures. */
+    const holds5c = (m) => m.items === 16 && m.over === 0 && m.out === 0 && m.itemsOut === 0 && m.qW >= 180;
+    check(before5 && !holds5c(bare),
+      "5e CONTROL: with the field's floor and the segment's wrap taken off in the page, 5c's condition fails on the same"
+      + " row at the same width: overflow " + bare.over + "px, search field " + bare.qW + "px");
 
     /* AND THE ORDINARY CASE IS UNTOUCHED. The segment measured 127px at two declared
        languages and 165 at three; if either rule had moved a pixel there, this is

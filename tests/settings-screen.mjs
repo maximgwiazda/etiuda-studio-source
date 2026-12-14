@@ -115,6 +115,11 @@ function readNetLog(filePath) {
  * after shut() has returned, so the file is never read while anything still writes it. */
 const IDLE_MS = 1500;
 async function netLogArm(who, opts, logAt) {
+  /* A close here is a close: a fresh profile hides to the tray, so the arm's profile chooses Quit on
+     close and the process ends by itself, as tests/bad-day.mjs and tests/window-place.mjs plant it. */
+  fs.mkdirSync(opts.userDataDir, { recursive: true });
+  fs.writeFileSync(path.join(opts.userDataDir, "studio.json"),
+    JSON.stringify({ format: 1, writtenBy: "0.1.0", quitOnClose: true }), "utf8");
   const s = await openStudio(who, opts);
   let exitedAlone = false;
   try {
@@ -410,7 +415,7 @@ async function main(argv) {
       + ": " + JSON.stringify(opened.values));
     const words1 = themeWordsHeld(opened.words);
     check(words1.ok
-      && opened.note === "System follows your computer's own setting.",
+      && opened.note === "System follows this computer's setting.",
       "1e in the engine's own words, the hint included"
       + (words1.missing.length ? ", missing " + words1.missing.join(", ") : "")
       + ": " + JSON.stringify(opened.words) + " "

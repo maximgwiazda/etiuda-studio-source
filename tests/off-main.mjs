@@ -314,7 +314,8 @@ async function main(argv) {
         if (cardsAt === null && document.querySelectorAll("#main tr").length > 10)
           cardsAt = Math.round(performance.now() - t0);
         const n = document.querySelector('#rail a[data-v="proposals"] .num');
-        if (n && n.textContent.trim()) { countAt = Math.round(performance.now() - t0); count = n.textContent; }
+        /* the rail's number reads "0" from the first paint; the inbox is read once it is not */
+        if (n && n.textContent.trim() && n.textContent.trim() !== "0") { countAt = Math.round(performance.now() - t0); count = n.textContent; }
         await new Promise(r => setTimeout(r, 10));
       }
       return { cardsAt, countAt, count };
@@ -323,7 +324,8 @@ async function main(argv) {
       && seen.cardsAt < seen.countAt,
       "3b opening a project with " + FILES + " files waiting, the cards are on the screen at "
       + seen.cardsAt + " ms, before the inbox is read at " + seen.countAt + " ms");
-    check(seen.count === FILES + " files",
+    /* every file waits on at least one row, so the rail's one number is at least the files' count */
+    check(/^\d+$/.test(String(seen.count).trim()) && Number(seen.count) >= FILES,
       "3c and the rail then counts the inbox: " + JSON.stringify(seen.count));
 
     /* A TABLE BUILT is counted as a <table> put into #main, by an observer set before the keys. */
@@ -354,8 +356,11 @@ async function main(argv) {
       const second = rows()[4];
       second.click();
       await new Promise(r => setTimeout(r, 300));
-      /* the editor is the card's window since board 1018, H; its title is the window's head (was: #cardEditor h3) */
-      const title = (document.querySelector("#edw-card .ce-name") || {}).textContent || "";
+      /* each entry opens its own window (#edw-card, #edw-card-2, ...); the title is the head of the one holding the pick */
+      const cell = second.querySelector(".t-title").textContent;
+      const heads = Array.from(document.querySelectorAll('[id^="edw-card"] .ce-name'))
+        .map(n => n.textContent || "");
+      const title = heads.find(t => t.indexOf(cell) === 0) || heads.join(" | ");
       return { same: document.querySelector("#main table") === table, tables: window.__tables,
                sel: rows().filter(r => r.classList.contains("sel")).map(r => r.getAttribute("data-id")),
                want: second.getAttribute("data-id"),

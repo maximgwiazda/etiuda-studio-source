@@ -492,7 +492,7 @@ async function main(argv) {
     + " values and " + parsed.filter(p => p.was === null).length + " not"
     + (mismatched.length ? ": " + JSON.stringify(mismatched[0]) : ""));
 
-  check(/card\(s\) added/.test(summaryLine) && summaryLine === String(out.find(l => /^diff {2}\d+ card\(s\) added/.test(l)) || "").replace(/^diff {2}/, ""),
+  check(/replies added/.test(summaryLine) && summaryLine === String(out.find(l => /^diff {2}replies added: \d+/.test(l)) || "").replace(/^diff {2}/, ""),
     "2e and the summary under it is the tool's own summary line: " + JSON.stringify(summaryLine));
   /* The two rows the fixture was built to produce, read off the SCREEN's own columns: the card
      that moved shelf, whose two sides are two shelf ids, and the body that changed, whose two
