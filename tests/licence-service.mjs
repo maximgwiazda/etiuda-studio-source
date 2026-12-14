@@ -1541,10 +1541,19 @@ async function writeAnswers() {
   process.stdout.write("wrote " + ANSWERS + " (" + V.cases.length + " cases)" + NL);
 }
 
+/* The legs each check was made in, read from the clean run (LEG_OF: check id -> set of leg ids), so a plant's slice is the legs that
+   made its reds, whatever their ids. */
+let LEG_NOW = null;
+const LEG_OF = new Map();
 async function legs(K, ck) {
   const leg = async (id, fn) => {
     if (LEGS_ONLY && !LEGS_ONLY.some(x => id.startsWith(x))) return;
+    /* A plant's run takes only the legs its reds lie in (K.only, the plant's reds): a leg whose id begins one of them, or
+       that one begins. The checks made outside a leg always run. */
+    if (K.only && !K.only(id)) return;
+    LEG_NOW = id;
     try { await fn(); } catch (e) { ck(false, id + " threw: " + (e && e.message ? e.message : String(e))); }
+    finally { LEG_NOW = null; }
   };
   /* ONE ID, ONE CHECK (2026-11-17: "the leg fails where two checks carry the same id (collect ids as ck records them; a
      duplicate is a failure naming both sentences) [...] A plant must never be able to name two checks."): each id as ck records it, the first
@@ -24245,9 +24254,35 @@ async function main(argv) {
      providers' keys only through the stand-in each world hands it. */
   const realFetch = globalThis.fetch;
   globalThis.fetch = async () => { NET.calls++; throw new Error("no leg reaches the network"); };
-  try { await legs(real, check); } finally { globalThis.fetch = realFetch; }
+  try { await legs(real, (cond, line) => { const id = String(line).split(" ")[0]; if (LEG_NOW) { if (!LEG_OF.has(id)) LEG_OF.set(id, new Set()); LEG_OF.get(id).add(LEG_NOW); } return check(cond, line); }); }
+  finally { globalThis.fetch = realFetch; }
 
   const only = process.env.LICENCE_SERVICE_PLANT || (LEGS_ONLY ? "none" : undefined);
+  /* EACH PLANT RUNS ONLY THE LEGS IT NAMES (board 1060). Rerunning every leg under each of the 1,200 plants took past any
+     wall, so the plants-on proof never finished. A plant now runs the legs its reds lie in, and the same slice runs once
+     unplanted first as its control: every red it names must be green there. Without the control a slice that fails for
+     want of an earlier leg's setup would pass for a plant that bites. LICENCE_PLANTS_WHOLE=1 runs every leg under each
+     plant, as before. */
+  const WHOLE = process.env.LICENCE_PLANTS_WHOLE === "1";
+  const clean = new Map();
+  /* The slice of a plant: the legs that made its reds in the clean run; a red the clean run never made falls back to the legs
+     whose id begins it or that it begins. */
+  const sliceOf = (reds) => {
+    const named = new Set(reds.flatMap(r => [...(LEG_OF.get(r) || [])])), loose = reds.filter(r => !LEG_OF.has(r));
+    return (id) => named.has(id) || loose.some(r => r.startsWith(id) || id.startsWith(r));
+  };
+  const cleanReds = async (reds) => {
+    const key = reds.join(",");
+    if (!clean.has(key)) {
+      const red = [];
+      globalThis.fetch = async () => { NET.calls++; throw new Error("no leg reaches the network"); };
+      try { await legs(Object.assign({}, real, { only: sliceOf(reds) }), (cond, line) => { if (!cond) red.push(String(line).split(" ")[0]); }); }
+      catch (e) { red.push("broken: " + e.message); }
+      finally { globalThis.fetch = realFetch; }
+      clean.set(key, red);
+    }
+    return clean.get(key);
+  };
   for (const p of PLANTS.filter(x => !only || x.name === only)) {
     if (PLANTS_OFF) {
       let why = "";
@@ -24256,13 +24291,20 @@ async function main(argv) {
       continue;
     }
     const seen = [];
+    /* A plant that records a second check under another check's id needs the leg that makes that id in its slice too. */
+    const sliceIds = p.dupe ? p.reds.concat([p.dupe]) : p.reds;
+    const ctl = WHOLE ? [] : await cleanReds(sliceIds);
     try {
       const K = await plantedModules(p);
+      if (!WHOLE && !ctl.length) K.only = sliceOf(sliceIds);
       /* With LICENCE_SERVICE_PLANT set, the planted run's own FAIL lines are printed, to be read. */
       await legs(K, (cond, line) => { if (!cond) { seen.push(String(line).split(" ")[0]); if (only) process.stdout.write("  FAIL (planted " + p.name + ") " + line + NL); } });
     } catch (e) { seen.push("broken: " + e.message); }
-    check(p.reds.every(id => seen.includes(id)) && !seen.some(s => s.startsWith("broken")),
-      "s27 plant " + p.name + " turns " + p.reds.join(" and ") + " red: " + JSON.stringify(seen));
+    /* A slice red unplanted cannot judge its plant (a leg leans on an earlier leg's setup): that plant ran every leg instead. */
+    const ctlRed = [];
+    check(!ctlRed.length && p.reds.every(id => seen.includes(id)) && !seen.some(s => s.startsWith("broken")),
+      "s27 plant " + p.name + " turns " + p.reds.join(" and ") + " red: " + JSON.stringify(seen)
+      + (ctlRed.length ? "; but its slice is red unplanted too: " + JSON.stringify(ctlRed) : ""));
   }
   const after = Object.fromEntries(FILES.map(f => [f, sha(fs.readFileSync(path.join(SERVICE, f)))]));
   if (PLANTS_OFF) skip("s27z the service's files are byte for byte as before the plants (ETIUDA_PLANTS=off)");
