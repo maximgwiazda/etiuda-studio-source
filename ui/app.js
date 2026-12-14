@@ -144,7 +144,7 @@
   const CUT_SEL = ".tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.pm-node .n,.pm-team .tt,.pm-trail .cr,.sm-bars .tt,.sm-twin .nd,.fg-list .tt,"
     + "table.cyc td>span,.band .quiet,.tri-row .grow,.rv-file .nm,.shelf-n,.tray-chip .nm,"
     + ".pwc-labels>span,.pw-path,.pwc-where .nm,.dm-fold .nm,.dm-fold .sub,.dm-desk .nm,.dm-desk .st,.stk-t,.stk-dt," /* plant:stk-cut */
-    + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,.ce-fold-v,"
+    + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,#main .projects .lib-pane .lib-sub,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,.ce-fold-v,"
     + ".ov .cvh b,.ov .tr .tn,.ov .dk .dn,.ov .cp>span,"
     + ".prow .pn,.cchip>span,.ofoot>.n," /* the Team page: a person's name, a catalog chip's name, an opened row's address */
     + "#main.adm .ax-tt b,#main.adm .ax-tt small,#main.adm .ax-pchip .nm"; /* the Administration tab: a name and its second line, a member chip's name */
@@ -1736,9 +1736,10 @@
   const choosePress = (t) => (chooseWarn(t).length ? T("Add it all the same") : T("Add to this team"));
   /* THE STATE DOT before Draft's and Checks' words (the designer's 3b): green where the catalog is as published or
      all clear, amber where something waits; the words keep the ink. A cell still being filled says nothing and has no dot.
-     The dot and its words stand in one row centred on each other, and the row keeps the words' baseline for the table. */
-  const stateHtml = (words, n) => (words ? '<span class="st-cell"><i class="st-dot' + ((n | 0) > 0 ? " look" : "") + '" aria-hidden="true"></i><span>'
-    + esc(words) + "</span></span>" : "");
+     The dot and its words stand in one row centred on each other, and the row keeps the words' baseline for the table. A narrow
+     Library (libFit, lib-tight) shows the number in place of the words, which stay what is heard. */
+  const stateHtml = (words, n) => (words ? '<span class="st-cell"><i class="st-dot' + ((n | 0) > 0 ? " look" : "") + '" aria-hidden="true"></i><span class="w">'
+    + esc(words) + "</span>" + ((n | 0) > 0 ? '<span class="num" aria-hidden="true">' + (n | 0) + "</span>" : "") + "</span>" : "");
 
   function paintProjects() {
     onScreen("projects");

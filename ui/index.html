@@ -901,16 +901,30 @@ body.e-launch-out #band,body.e-launch-out #chrome,body.e-launch-out #rail,body.e
 #main .projects .lib-pane th:first-child,
 #main .projects .lib-pane td.t-title{min-width:0;max-width:0;width:100%;overflow:hidden}
 #main .projects .lib-pane td.t-title .pn{display:block}
+/* A damaged row's message wraps: on one line it would hold the table wider than a narrow box and push every Open out. */
+#main .projects .lib-pane tr.unread td[colspan]{white-space:normal}
 #main .projects .lib-pane .st-cell{display:inline-flex;align-items:center;max-width:100%}
 #main .projects .lib-pane .st-cell > span{align-self:baseline;overflow:hidden}
 #main .projects .lib-pane .st-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;margin-right:8px;background:var(--state-ok)}
 #main .projects .lib-pane .st-dot.look{background:var(--state-look)}
 #main .projects .lib-pane th.lib-acts,
 #main .projects .lib-pane td.lib-acts{width:1%;white-space:nowrap;text-align:right}
-/* What the box cannot hold goes in this order (ui/repertoire-home.js libFit): Last edited, Languages, then the buttons' words. */
+/* What the box cannot hold goes in this order (ui/repertoire-home.js libFit): Last edited, Languages, the buttons' words, the Published
+   date, the words of Draft and Checks (the number shows, the words stay what is heard), then Published and Reaches, which become
+   the line under the name. */
 #main .projects .lib-pane.lib-no-edited .col-edited,
 #main .projects .lib-pane.lib-no-lang .col-lang,
 #main .projects .lib-pane.lib-bare td.lib-acts .w{display:none}
+#main .projects .lib-pane.lib-no-date .col-pub .mono{display:none}
+#main .projects .lib-pane .st-cell .num{display:none;font:500 12.5px var(--mono);color:var(--ink)}
+#main .projects .lib-pane.lib-tight .st-cell .num{display:inline}
+#main .projects .lib-pane.lib-tight .st-cell .w{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#main .projects .lib-pane.lib-tight .st-cell:not(:has(.num)) .st-dot{margin-right:0}
+#main .projects .lib-pane .lib-sub{display:none;font:400 12.5px var(--sans);color:var(--dim);overflow:hidden;white-space:nowrap;margin-top:1px}
+#main .projects .lib-pane .lib-sub.quiet{color:var(--miss)}
+#main .projects .lib-pane.lib-two .lib-sub{display:block}
+#main .projects .lib-pane.lib-two .col-reach,
+#main .projects .lib-pane.lib-two .col-pub{display:none}
 #main .projects .lib-pane td.lib-acts .btn+.btn{margin-left:6px}
 .lib-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px}
 .lib-filters{display:flex;flex-wrap:wrap;gap:6px;min-width:0}

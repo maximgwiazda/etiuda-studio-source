@@ -123,6 +123,33 @@ async function several(root, lang, theme) {
       "2b CONTROL " + lang + ": the " + LONG_NAME.length + "-character name reads as cut, so the"
       + " cut measure bites");
 
+    /* At the narrowest window the name keeps the 160 px floor, every row's Open is drawn inside its row and the pane, the long
+       name fades at its end with its whole self as the tooltip, and where Published and Reaches have become the line under the
+       name each line reads by itself. Teams cannot be planted here; tests/library-screen.mjs l17 holds a twelve-team row. */
+    await size(page, 900, 560);
+    const nar = await state(`(() => {
+      const pane = document.querySelector("#main .lib-pane"), pr = pane.getBoundingClientRect();
+      const rows = Array.from(pane.querySelectorAll("tr[data-dir]"));
+      const long = Array.from(pane.querySelectorAll(".pn")).find(n => n.textContent === ${JSON.stringify(LONG_NAME)});
+      const subs = Array.from(pane.querySelectorAll(".lib-sub")).filter(s => s.getClientRects().length > 0).map(s => s.textContent.replace(/\\u00a0/g, " "));
+      return { name: Math.round(pane.querySelector("th").getBoundingClientRect().width), sideways: pane.scrollWidth - pane.clientWidth,
+        sheds: Array.from(pane.classList).filter(c => /^lib-(no|bare|tight|two)/.test(c)),
+        opens: rows.map(tr => { const b = tr.querySelector('button[data-act="open"]'); if (!b) return false;
+          const r = b.getBoundingClientRect(), t = tr.getBoundingClientRect();
+          return b.getClientRects().length > 0 && r.right <= pr.right + 0.5 && r.top >= t.top - 0.5 && r.bottom <= t.bottom + 0.5; }),
+        faded: !!long && long.classList.contains("is-cut") && long.classList.contains("cut-r") && long.getAttribute("title") === ${JSON.stringify(LONG_NAME)},
+        readable: rows.filter(tr => !tr.classList.contains("unread")).length, subs };
+    })()`);
+    const subRe = lang === "pl" ? /^(wersja \d+|nieopublikowany) · (trafia do: .+|nie trafia jeszcze do nikogo)$/
+      : /^(rev \d+|not published) · (reaches: .+|reaches nobody yet)$/;
+    const twoOn = nar.sheds.indexOf("lib-two") >= 0;
+    check(nar.name >= 160 && nar.sideways <= 0 && nar.opens.length >= 5 && nar.opens.every(Boolean) && nar.faded
+      && (twoOn ? nar.subs.length === nar.readable && nar.subs.every(s => subRe.test(s)) : nar.subs.length === 0),
+      "7a " + lang + ": at 900x560 the name column is " + nar.name + "px (floor 160), every row's Open is inside its row and the pane,"
+      + " the long name fades at its end with its whole self as tooltip, and the line under the name, where shown, reads by itself: "
+      + JSON.stringify({ sheds: nar.sheds, opens: nar.opens, faded: nar.faded, subs: nar.subs }));
+    await size(page, 1280, 880);
+
     const rows = await state(`Array.from(document.querySelectorAll("#main tr")).slice(1).map(tr => ({
       name: (tr.querySelector(".pn") || {}).textContent || "",
       unread: tr.classList.contains("unread"),

@@ -173,11 +173,6 @@ module.exports = sellerAddress.sellerConfig(testService.testServiceConfig({
     "!engine/pinned/tests/card-flag-vectors.json",
     "!engine/pinned/tests/door-relays.json",
     "!engine/pinned/tests/signin-answers.json",
-    // The pinned harness's guards against a crash dialog and the registry (tests/engine.js preloads them when it launches a
-    // shell): read by the legs alone, and the stand-in names child_process.
-    "!engine/pinned/tests/no-crash-dialog.js",
-    "!engine/pinned/tests/reg-stand-preload.cjs",
-    "!engine/pinned/tests/reg-stand.cjs",
   ],
   // `engine/pinned/**` DOES take the dotfile .engine-pin.json, which is the shipped app's record
   // of which engine commit its bytes are; 141 entries go in and that is one of them, read back
