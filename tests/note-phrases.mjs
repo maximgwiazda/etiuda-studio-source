@@ -193,7 +193,9 @@ function nested(said, trail, out) {
    src/*.mjs file src/import.mjs reaches through its relative imports, and the count of `frame:`
    written as an object key in each, comments out. A change in any count is a phrase added or
    taken away, and the line says what to do about it. */
-const SITES = { "src/import.mjs": 13, "src/refusal.mjs": 2, "src/source.mjs": 1, "src/mapping.mjs": 2, "src/lint-said.mjs": 20 };
+/* lint-said's seven in UNREADABLE_WHY are said only with a file named (importLintSaid's second argument, the upgrade cover), which no import
+   note passes, so no sheet here raises them; tests/format-said.mjs fs4l is their oracle. */
+const SITES = { "src/import.mjs": 13, "src/refusal.mjs": 2, "src/source.mjs": 1, "src/mapping.mjs": 2, "src/lint-said.mjs": 27 };
 
 function sitesNow() {
   const seen = new Set(), counts = {};

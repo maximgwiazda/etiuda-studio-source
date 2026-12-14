@@ -3,7 +3,7 @@
  * frame; a line none rebuilds is shown as written, which is what a pin's new wording looks like,
  * and tests/lint-jump.mjs holds its fixtures' findings to a frame. `names` are the values a frame
  * carries: other braces in it, {WHO} or {GENDER}, are the engine's own words. */
-import { say } from "./refusal.mjs";
+import { say, langNamed } from "./refusal.mjs";
 
 const FRAMES = [
   ["card {ID}: no title in {LANG}, the primary language", ["ID", "LANG"]],
@@ -200,7 +200,8 @@ const MATCHERS = FRAMES.map(([frame, names]) => {
   const order = [];
   const src = frame.split(/(\{[A-Z]+\})/).map((bit) => {
     const m = /^\{([A-Z]+)\}$/.exec(bit);
-    if (m && names.indexOf(m[1]) >= 0) { order.push(m[1]); return "([^]+?)"; }
+    /* A scenario's instrumental may be empty in the engine's line (a nominative-only scenario), so {CLAUSE} may match nothing. */
+    if (m && names.indexOf(m[1]) >= 0) { order.push(m[1]); return m[1] === "CLAUSE" ? "([^]*?)" : "([^]+?)"; } /* plant:lint-clause-empty */
     return esc(bit);
   }).join("");
   return { frame, order, re: new RegExp("^" + src + "$") };
@@ -300,9 +301,34 @@ function toImportFrame(said) {
   return map ? map(said.vars || {}) : displayLintSaid(said);
 }
 
+/* A READER'S REFUSAL OF A FILE (the pinned catalog-v2.js and macros-json.js), in the designer's words: the desk's own first sentence,
+   then the reason, with no key shown. Matched on the readers' lines as written, which are no lint frames. {LANG} is a language the
+   page names in the interface's language, lower-cased in Polish (langSaid). */
+const UNREADABLE_WHY = [
+  [/^cards: absent, or not a list$/, () => ({ frame: "{FILE} is not a catalog file Etiuda can read. It holds no list of replies.", vars: {} })],
+  [/^expected \{ cards: \[\.\.\.\] \} or an array of cards$/, () => ({ frame: "{FILE} is not a catalog file Etiuda can read. It holds no list of replies.", vars: {} })],
+  [/^no cards in file$/, () => ({ frame: "{FILE} is not a catalog file Etiuda can read. It holds no replies.", vars: {} })],
+  [/^card (\d+): not an object$/, (m) => ({ frame: "{FILE} is not a catalog file Etiuda can read. Reply {N} cannot be read.", vars: { N: m[1] } })],
+  [/^card (\d+): title \([^()]*\) is required$/, (m) => ({ frame: "{FILE} is not a catalog file Etiuda can read. Reply {N} has no title.", vars: { N: m[1] } })],
+  [/^card (\d+) \("([^]*)"\): ([A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*) \([^()]*\) is required$/, (m) => ({
+    frame: "{FILE} is not a catalog file Etiuda can read. Reply {N} (“{TITLE}”) has no text in {LANG}, the primary language.",
+    vars: { N: m[1], TITLE: m[2], LANG: langNamed(m[3].toLowerCase(), { en: "English", pl: "Polish" }[m[3].toLowerCase()]) } })],
+];
+function unreadableSaid(line, file) {
+  const s = String(line == null ? "" : line);
+  for (const [re, said] of UNREADABLE_WHY) {
+    const m = re.exec(s);
+    if (m) { const why = said(m); return { frame: why.frame, vars: Object.assign({ FILE: String(file) }, why.vars) }; } /* plant:unreadable-said */
+  }
+  return null;
+}
+
 /** Frame an engine lint line for the import cover, applying the cover's wording rewrites while
- *  preserving lintSaid()'s verbatim reconstruction contract for other callers. */
-function importLintSaid(line) {
+ *  preserving lintSaid()'s verbatim reconstruction contract for other callers. With `file`, a reader's
+ *  refusal of that file is said as the desk says an unreadable catalog file, with its reason. */
+function importLintSaid(line, file) {
+  const unreadable = file != null && file !== "" ? unreadableSaid(line, file) : null;
+  if (unreadable) return unreadable;
   const said = lintSaid(line);
   if (!said) return null; /* plant:frames-unframed */
   return toImportFrame(said);

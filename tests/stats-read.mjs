@@ -33,7 +33,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "stats-read-legs");
 const TOOL = path.join(ROOT, "tools", "stats-read.mjs");
-const EXPECTED = 29;
+const EXPECTED = 31;
 const PASS = "Brindle quarvy lantern for the reading door";
 const WRONG = "Not the lantern words";
 /* Every stream a run of the tool wrote, and the passphrase files this leg wrote itself, for 5a. */
@@ -227,6 +227,22 @@ async function lineLegs() {
         && placed.join("|") === [D1.id + " (nested too deep)", "quiet Deeper lamp"].sort().join("|"),
     "1e an answer nested 1,000 deep is refused as nested too deep, one nested 5,000 deep opens to nothing and its desk"
     + " is quiet, and the good desk's row stays: " + (deepThrew || (deepGot.rows.length + " row(s), " + JSON.stringify(placed))));
+
+  /* ANOTHER TEAM'S GENUINE ANSWER IS NOT THIS TEAM'S (flags-stats 16). Two teams share a leader and a desk: the desk's answer
+     sealed for the other team, under the same box, and laid in this team's folder opens, but names the other team, so it is
+     not counted here and the desk is quiet. */
+  const T1 = deskPair(0x68);
+  const twin = await led("twin", [[T1, "Twin lamp"]]);
+  const other = "t-" + "9e".repeat(8);
+  const inner = Object.assign({}, answer("dtest-twin"), { sig: { alg: "Ed25519", keyId: T1.id } });
+  inner.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(inner), T1.priv).toString("hex");
+  const twinEnv = Engine.statsRules().sealStatsLead(twin.team.lead.box, other, twin.team.lead.keyId, T1.id, JSON.stringify(inner));
+  fs.mkdirSync(path.join(twin.share, "desks", T1.id), { recursive: true });
+  fs.writeFileSync(path.join(twin.share, "desks", T1.id, "stats.estat"), jsonText(twinEnv));
+  const twinGot = await Studio.statsFor(twin.dir, { key: twin.keyAt, passphrase: PASS });
+  check(twinGot && twinGot.rows.length === 0 && (twinGot.quiet || []).some((q) => q.desk === "Twin lamp"),
+    "1f a desk's genuine answer sealed for another team that shares this leader is not counted here, and the desk is quiet: "
+    + JSON.stringify({ rows: twinGot && twinGot.rows.map((r) => r.cells[0]), quiet: twinGot && twinGot.quiet }));
 }
 
 /* ---- SECTION 3: AN ANSWER COUNTED BY DAY AND ONE COUNTED FOR LIFE, SIDE BY SIDE ------------------------------------
@@ -371,6 +387,16 @@ async function bothAnswers() {
         && vAug.team.uses === 4,
     "3k viewing August, the removed desk's August uses are counted: window "
     + vAug.window.from + ".." + vAug.window.to + ", uses " + vAug.team.uses);
+
+  /* Only the removed desk answered the period: its four copies are the total, as in the ranking, and nothing is live (flags-stats 7). */
+  const vGone = viewsOf([removedRow], {
+    cards: CARDS.map((id) => ({ id, title: id })),
+    editions: [{ edition: "2026-08-01a", rev: 1, ids: CARDS.slice(0, 5) }],
+    catalogId: "lamp-shop" });
+  const ranked = (vGone.top.every.find((r) => r[0] === "c-two") || [])[2];
+  check(vGone.team.uses === 4 && vGone.window.from === "2026-08-01" && vGone.adoption.answers === 0,
+    "3l a period only a removed desk answered counts its copies in the total as the ranking does, and none as live: uses "
+    + vGone.team.uses + ", ranked " + ranked + ", window " + vGone.window.from + ", live answers " + vGone.adoption.answers);
 
   pinSpan(g, "range-2026-09-01-2026-09-30");
   const printed = runRead(g);

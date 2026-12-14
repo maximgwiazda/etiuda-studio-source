@@ -167,6 +167,9 @@ const POLISH_ONLY = ["NAME_GENITIVE"];
 const RETIRED = { INTENT: "{SCENARIO_INSTRUMENTAL}", TOPIC: "{SCENARIO_NOMINATIVE}", Z: "z" }; /* plant:lint-retired-map */
 /* Outside Polish {Z} is deleted with the space after it, as the pinned engine's converter does (tools/catalog-v2/v1-to-v2.mjs):
    a z there is no preposition the desk agrees. "" says so. */
+/* A former spelling: {INTENT}, {TOPIC} and {Z}, the first two with or without inline words; {Z} never took any, so {Z:x} is no former
+   spelling here, as the open's rename and the page's live note read it (rename review 14), and is said as a token the desk does not fill. */
+const retiredSpelling = (name, raw) => Object.prototype.hasOwnProperty.call(RETIRED, name) && !(name === "Z" && /^\{Z:/.test(raw)); /* plant:lint-z-args */
 const retiredAs = (name, args, code) => (RETIRED[name] === "z" ? (code === "pl" ? "z" : "") /* plant:lint-z-outside-polish */
   : RETIRED[name].slice(0, -1) + (args || "") + "}");
 function tokensMet(catalog, engineTokens, engineLines) {
@@ -186,7 +189,7 @@ function tokensMet(catalog, engineTokens, engineLines) {
       text.replace(SINGLE, (raw, name, at) => {
         if (paired(text, at, raw) || tokens.indexOf(name) >= 0 || seen.has(raw)) return raw;
         /* A former spelling is said here whatever the engine says: its only line naming one is about a variable of that name. */
-        if (Object.prototype.hasOwnProperty.call(RETIRED, name)) { /* plant:lint-retired */
+        if (retiredSpelling(name, raw)) { /* plant:lint-retired */
           seen.add(raw);
           met(raw, null, false, retiredAs(name, (/^\{[A-Za-z0-9_]+(:[^{}]*)?\}$/.exec(raw) || [])[1], code));
           return raw;
@@ -217,7 +220,7 @@ function tokensMet(catalog, engineTokens, engineLines) {
       const text = String(r.write[code] == null ? "" : r.write[code]);
       text.replace(SINGLE, (raw, name, at) => {
         if (paired(text, at, raw) || tokens.indexOf(name) >= 0
-          || !Object.prototype.hasOwnProperty.call(RETIRED, name)) return raw; /* plant:lint-retired-words */
+          || !retiredSpelling(name, raw)) return raw; /* plant:lint-retired-words */
         const retired = retiredAs(name, (/^\{[A-Za-z0-9_]+(:[^{}]*)?\}$/.exec(raw) || [])[1], code);
         if (seen.has(raw + ">" + retired)) return raw;
         seen.add(raw + ">" + retired);
@@ -233,7 +236,7 @@ function tokensMet(catalog, engineTokens, engineLines) {
     FORM_FIELDS.forEach((field) => Object.keys(t[field] && typeof t[field] === "object" ? t[field] : {}).forEach((code) => {
       const text = String(t[field][code] == null ? "" : t[field][code]), seen = new Set();
       text.replace(SINGLE, (raw, name, at) => {
-        if (paired(text, at, raw) || !Object.prototype.hasOwnProperty.call(RETIRED, name) || seen.has(raw)) return raw;
+        if (paired(text, at, raw) || !retiredSpelling(name, raw) || seen.has(raw)) return raw;
         seen.add(raw);
         out.push({ tag: t.id, field, code, raw, near: null, platform: false,
           retired: retiredAs(name, (/^\{[A-Za-z0-9_]+(:[^{}]*)?\}$/.exec(raw) || [])[1], code) });
@@ -256,7 +259,7 @@ function unknownTokens(catalog, engineTokens, engineLines) {
 
 /* A LINE NO NOTE PUBLISHES OVER AND NO LEAVE HIDES: a former scenario token, Studio's line or the pinned reader's about a
    variable of that name. No desk reads one, so the customer would get it as written. */
-const NOTELESS = /^(?:card \S+ \([a-z]{2,3}\)|tag \S+ (?:clause|topic|action) \([a-z]{2,3}\)|variables [A-Za-z0-9_]+): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./;
+const NOTELESS = /^(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./; /* plant:noteless-code */
 const noteless = (line) => NOTELESS.test(String(line)); /* plant:noteless */
 
 /* The engine's line about a token: the card by its place from 1, the language in capitals. */

@@ -220,7 +220,10 @@ async function boot(browser, o) {
     /* The administrator's acts on what waits and lapsed, and the licence chosen, each kept in window.__adm as [act, value]. */
     window.__adm = [];
     /* window.__admRefuse refuses an act as the shell does, with its sentence; window.__finds keeps each search asked. */
-    const adm = (k) => async (v) => { window.__adm.push([k, v === undefined ? null : v && typeof v === "object" ? JSON.stringify(v) : v]);
+    /* window.__shown keeps the licence each act names beside it (ownership 7), as [act, licence]. */
+    window.__shown = [];
+    const adm = (k) => async (v, shown) => { window.__adm.push([k, v === undefined ? null : v && typeof v === "object" ? JSON.stringify(v) : v]);
+      if (k !== "choose") window.__shown.push([k, shown === undefined ? null : shown]);
       if (window.__admRefuse && k !== "choose") return window.__admRefuse === true ? { error: "The licence service did not accept this, so nothing was changed." } : { error: window.__admRefuse, said: { frame: window.__admRefuse, vars: {} } };
       return k === "choose" ? { administers: lic.administers, adminLicence: v } : JSON.parse(JSON.stringify(seats)); };
     window.__finds = [];
@@ -951,7 +954,8 @@ Object.assign(LEGS, {
       f[L + "Elsewhere"] = elsewhere[0] === (pl ? "@ Adres dodany na innym komputerze Dołączy do administratorów po zalogowaniu przed 10 stycznia Wycofaj"
         : "@ Address added on another computer Becomes a co-administrator on signing in before 10 January Withdraw");
       f[L + "NoSeat"] = noSeat[0] === (pl ? "Nie zajmuje miejsca" : "Uses no seat") && seated;
-      f[L + "Asked"] = asked.join() === (as === "owner" ? "cancel:,withdraw:" + REF("5e") : "withdraw:" + REF("5e"));
+      /* Cancel names the licence the tab showed (shownRef), as every administrative act does. */
+      f[L + "Asked"] = asked.join() === (as === "owner" ? "cancel:" + REF("1a") + ",withdraw:" + REF("5e") : "withdraw:" + REF("5e"));
       f[L + "Clean"] = errors.length === 0;
     }
     check(Object.values(f).every(Boolean), "ad28 waiting: the transfer's new owner carries its line, Cancel transfer for the owner alone, asked once; an address pending is a row"
@@ -1194,10 +1198,13 @@ Object.assign(LEGS, {
       await press(page, '#admFound [data-act="adm-act-open"][data-v="remove"]');
       await hung(page);
       const b = await actBub(page);
+      const findsBefore = await page.evaluate(() => window.__finds.length);
       await page.evaluate(() => { window.__admRefuse = true; });
       await press(page, '#admActBub [data-act="adm-act-go"]');
       await W(300);
       const refused = await actBub(page);
+      /* Ownership 9: a refused Remove reads the people found again, so an action no longer the person's is not left offered. */
+      f[L + "FoundAgain"] = (await page.evaluate(() => window.__finds.length)) === findsBefore + 1;
       await page.evaluate(() => { window.__admRefuse = false; window.__asked.length = 0; });
       await press(page, '#admActBub [data-act="adm-act-go"]');
       await W(500);
@@ -1237,7 +1244,7 @@ Object.assign(LEGS, {
         && b.out[1] === (pl ? "Support north nie będzie mieć lidera zespołu, dopóki ktoś nie zostanie wyznaczony." : "Support north will have no team leader until one is named.");
     }
     check(Object.values(f).every(Boolean), "ad34 Remove from licence: one bubble hung from the press, marked; its title, the person's team and role, what ends and"
-      + " what stays, and for a team leader the team left with none; Cancel and Confirm; a refusal said in the bubble; Confirm asks the shell"
+      + " what stays, and for a team leader the team left with none; Cancel and Confirm; a refusal said in the bubble, the people found read again; Confirm asks the shell"
       + " once for the person, and the seats and teams are read again; English and Polish", f);
   },
   async ad35(browser) {
@@ -1265,7 +1272,9 @@ Object.assign(LEGS, {
       await press(page, '#admActBub [data-act="adm-act-go"]');
       await W(400);
       const asked = await page.evaluate(() => window.__adm.map((x) => x.join(":")));
+      const shown = await page.evaluate(() => window.__shown.map((x) => x.join(":")));
       await page.close();
+      f[L + "Shown"] = shown.join() === "co-add:" + OWNED[0].licence + ",co-add:" + OWNED[0].licence;
       f[L + "Button"] = button[0] === (pl ? "Dodaj współadministratora" : "Add a co-administrator");
       f[L + "Hung"] = doneAct(empty, "co-add") && empty.pressed === "co-add" && empty.title === (pl ? "Dodaj współadministratora" : "Add a co-administrator")
         && empty.sub === (pl ? "od razu · nie zajmuje miejsca" : "takes effect at once · uses no seat") && empty.rows.length === 0 && empty.presses[1][2] === true;
@@ -1279,7 +1288,7 @@ Object.assign(LEGS, {
     }
     check(Object.values(f).every(Boolean), "ad35 Add a co-administrator, for the owner and a co-administrator: one bubble hung from the button, marked; the people found but"
       + " the owner and co-administrators, or an address typed whole; the line for the one chosen; Confirm asks the shell once, by pseudonym or"
-      + " by address; English and Polish", f);
+      + " by address, naming the licence the tab shows; English and Polish", f);
   },
   async ad36(browser) {
     const f = {};
@@ -1334,6 +1343,10 @@ Object.assign(LEGS, {
     const co = await bootPeople(browser, { seats: PEOPLE.asCo, owner: false });
     f.coNoPress = await co.page.evaluate(() => { const r = document.querySelector("#admRoot [data-adm-owner]"); return !!r && !r.hasAttribute("data-act"); });
     await co.page.close();
+    /* An owner holding no seat (ownership 13) is not among the seats, and still has the row to transfer from. */
+    const so = await bootPeople(browser, { seats: Object.assign({}, PEOPLE.seats, { seats: PEOPLE.seats.seats.filter((x) => !x.owner) }) });
+    f.seatlessPress = await so.page.evaluate(() => { const r = document.querySelector("#admRoot [data-adm-owner]"); return !!r && r.getAttribute("data-act") === "adm-act-open"; });
+    await so.page.close();
     check(Object.values(f).every(Boolean), "ad37 Transfer ownership: the owner's own row, for the owner alone, hangs one bubble from it with the co-administrators to choose"
       + " from; the line for the one chosen; Confirm asks the shell once for them; English and Polish", f);
   },
@@ -1449,8 +1462,8 @@ Object.assign(LEGS, {
         && crypto.verify(null, Buffer.from(Q.personSignoutBytes(b)), keys.publicKey, Buffer.from(String(b.sig), "hex")),
       answered: !!out && out.ok === true,
       nothing: !!bad && bad.ok === false && sent.length === n,
-      shell: /answer\("studio:licence-person-signout", async \(e, person\) => guard\(async \(\) => \{[^}]*P = PERSON_ARG\(typeof person === "string" \? person : ""\);[^}]*return adminAct\(R, \(C, open\) => C\.signOutPerson\(wire\.licenceRequest, open, P,/.test(shell)
-        && shell.includes('"studio:licence-person-signout"') && pre.includes('licencePersonSignout: (person) => ipcRenderer.invoke("studio:licence-person-signout", person)'),
+      shell: /answer\("studio:licence-person-signout", async \(e, person, shown\) => guard\(async \(\) => \{[^}]*P = PERSON_ARG\(typeof person === "string" \? person : ""\);[^}]*return adminAct\(R, \(C, open\) => C\.signOutPerson\(wire\.licenceRequest, open, P,/.test(shell)
+        && shell.includes('"studio:licence-person-signout"') && pre.includes('licencePersonSignout: (person, shown) => ipcRenderer.invoke("studio:licence-person-signout", person, shown)'),
     };
     check(Object.values(f).every(Boolean), "ad41 the client signs Sign out everywhere for one person over requests.mjs's bytes with the licence named and sends nothing malformed;"
       + " the shell answers it through the administrator's one act", f);
@@ -1868,6 +1881,8 @@ async function directoryShell() {
 }
 
 const PLANTS = [
+  { mark: "adm-shown-ref", leg: "ad35", rel: "ui/app.js", line: "  const shownRef = () => undefined;" },
+  { mark: "adm-remove-refused-find", leg: "ad34", rel: "ui/app.js", line: "      if (false) {" },
   { mark: "seat-find-client", leg: "ad32", rel: "src/licence-client.mjs", line: "      leader: x.leader === true, coadmin: x.coadmin === true, owner: x.owner === true, you: x.you === true, code: x.code }));" },
   { mark: "coadmin-add-typed", leg: "ad32", rel: "shell/main.js", line: "    void keepTyped;" },
   { mark: "adm-removable", leg: "ad33", rel: "ui/app.js", line: "  const removable = (x) => !!x;" },
@@ -1898,6 +1913,7 @@ const PLANTS = [
   { mark: "adm-seats-head", leg: "ad39", rel: "ui/app.js", line: "    const seats = unread + bar || \" \";" },
   { mark: "adm-day-bound", leg: "ad38", rel: "ui/administration.js", line: "    return say(dayOf(d));" },
   { mark: "adm-wait-wraps", leg: "ad38", rel: "ui/index.html", line: "#main.adm .ax-tt small.adm-wait{white-space:nowrap;overflow:hidden}" },
+  { mark: "adm-owner-seatless", leg: "ad37", rel: "ui/administration.js", line: "      || null;" },
   { mark: "adm-owner-press", leg: "ad37", rel: "ui/app.js", line: "      + (owner ? '<li data-adm-owner' + (coadminsOn().length ? pressable(\"transfer\", \"owner\", \"\") : \"\") + '><span class=\"si-av s\">' + esc(initials(owner.name))" },
   { mark: "keep-administers", leg: "ad31", rel: "src/licence-client.mjs", line: "  next.signinAdministers = a.administers;" },
   { mark: "seat-list-client-coadmins", leg: "ad31", rel: "src/licence-client.mjs", line: "      ? { coadmin: x.coadmin, added: x.added, lapses: x.lapses } : x)).filter(Boolean);" },

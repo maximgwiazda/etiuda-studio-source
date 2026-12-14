@@ -5,18 +5,19 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as Engine from "../src/engine.mjs";
-import { LINT_FRAMES, lintSaid, displayLintSaid } from "../src/lint-said.mjs";
+import { LINT_FRAMES, lintSaid, displayLintSaid, importLintSaid } from "../src/lint-said.mjs";
 import { say } from "../src/refusal.mjs";
 import * as S from "../src/studio.mjs";
 import { noteless } from "../src/placeholders.mjs";
 import { DRAFT_FILE, PROJECT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { copyPlants } from "./plant-copy.mjs";
+import { loadPage } from "./page-stand-in.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "format-said");
-const EXPECTED = 15 + 8;
+const EXPECTED = 16 + 19;
 const PENDING = "[PL pending] ";
 
 let asserted = 0, failed = 0;
@@ -158,6 +159,72 @@ async function main(argv) {
   const afterLeave = await S.lintProject(path.join(SCRATCH, "old"));
   check(leftOld && leftOld.left === false && afterLeave.rows.filter((r) => /\{(INTENT|TOPIC|Z)\}/.test(r.why)).length === 3,
     "fs4g a former spelling cannot be left as it is: the leave is refused and its error stays listed: " + JSON.stringify({ left: leftOld && leftOld.left, error: leftOld && leftOld.error }));
+  /* A regional code the pinned reader accepts (pt-br) names its place in the same line, and no note publishes over it there either. */
+  const regional = (await import("../src/placeholders.mjs")).unknownTokens(
+    { langs: [{ code: "pt-br" }], cards: [{ id: "c-reg", body: { "pt-br": "Oi {INTENT:a|b}" } }] }, Engine.cardTokens().tokens, []);
+  const pageNoteless = (/const PR_NOTELESS = (\/.*\/);/.exec(fs.readFileSync(path.join(ROOT, "ui", "app.js"), "utf8")) || [])[1];
+  const srcNoteless = (/const NOTELESS = (\/.*\/);/.exec(fs.readFileSync(path.join(ROOT, "src", "placeholders.mjs"), "utf8")) || [])[1];
+  check(regional.length === 1 && /\(pt-br\)/.test(regional[0]) && noteless(regional[0]) && pageNoteless && pageNoteless === srcNoteless
+        && noteless("tag t-x clause (zh-hant-tw): {TOPIC} is no longer a token. Write {SCENARIO_NOMINATIVE} in its place."),
+    "fs4k a former spelling in a regional language (pt-br) is published over by no note, and the page holds the same rule: "
+    + JSON.stringify({ regional, noteless: regional.map(noteless), same: pageNoteless === srcNoteless }));
+  /* The pinned readers' refusals of a file that is no catalog, as their source builds them, said through importLintSaid in the designer's
+     words: the desk's own sentence naming the file, then the reason, no key shown, and a Polish pair for each. */
+  const pinSrc = ["catalog-v2.js", "macros-json.js"].map((m) => fs.readFileSync(path.join(ROOT, "engine", "pinned", "src", "modules", m), "utf8")).join("\n");
+  const built = ['"cards: absent, or not a list"', '"expected { cards: [...] } or an array of cards"', '"no cards in file"',
+    '"card "+(bi+1)+": not an object"', '"card "+(bi+1)+": title ("+tKey+") is required"', `"card "+(bi+1)+' ("'+title+'"): '`, '+codes[0].toUpperCase()+" ("+bodyKey+") is required"'];
+  const lines = { "cards: absent, or not a list": "{FILE} is not a catalog file Etiuda can read. It holds no list of replies.",
+    "expected { cards: [...] } or an array of cards": "{FILE} is not a catalog file Etiuda can read. It holds no list of replies.",
+    "no cards in file": "{FILE} is not a catalog file Etiuda can read. It holds no replies.",
+    "card 3: not an object": "{FILE} is not a catalog file Etiuda can read. Reply {N} cannot be read.",
+    "card 2: title (t) is required": "{FILE} is not a catalog file Etiuda can read. Reply {N} has no title.",
+    'card 4 ("Hello"): EN (en) is required': "{FILE} is not a catalog file Etiuda can read. Reply {N} (“{TITLE}”) has no text in {LANG}, the primary language." };
+  const saidAs = Object.keys(lines).map((l) => { const s = importLintSaid(l, "old.json"); return { l, frame: s && s.frame, text: s && say(s.frame, s.vars) }; });
+  const FMT = await Engine.format();
+  fs.mkdirSync(path.join(SCRATCH, "unreadable"), { recursive: true });
+  const noCards = path.join(SCRATCH, "unreadable", "no-cards.ec");
+  fs.writeFileSync(noCards, JSON.stringify({ format: FMT.FORMAT, kind: FMT.KIND, id: "c-none", rev: 1, langs: [{ code: "en" }] }));
+  const plan = await S.upgradePlan(path.join(SCRATCH, "unreadable", "root"), noCards).catch((e) => ({ error: e.message }));
+  const planSaid = plan.problemsSaid && plan.problemsSaid[0];
+  const pageSays = (lang) => loadPage({ uiLang: lang, api: {} }).page.__get("saidText")(saidAs[5] && importLintSaid('card 4 ("Hello"): EN (en) is required', "old.json"));
+  /* The page binds a number to the word before it with a no-break space; compared as plain spaces. */
+  const pagePl = pageSays("pl").replace(/\u00a0/g, " "), pageEn = pageSays("en").replace(/\u00a0/g, " ");
+  const plPair = (k) => new RegExp(JSON.stringify(k).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ":\\s+\"\\{FILE\\} nie jest plikiem katalogu, który Etiuda potrafi odczytać\\. ").test(langText);
+  check(built.every((b) => pinSrc.indexOf(b) >= 0) && saidAs.every((x) => x.frame === lines[x.l] && plPair(x.frame) && !/\((t|en)\)/.test(x.text))
+        && saidAs[5].text === "old.json is not a catalog file Etiuda can read. Reply 4 (“Hello”) has no text in English, the primary language."
+        && importLintSaid("no cards in file") === null
+        && pagePl === "old.json nie jest plikiem katalogu, który Etiuda potrafi odczytać. Odpowiedź 4 („Hello”) nie ma treści w języku głównym (angielski)."
+        && pageEn === saidAs[5].text
+        && !!planSaid && say(planSaid.frame, planSaid.vars) === "no-cards.ec is not a catalog file Etiuda can read. It holds no list of replies.",
+    "fs4l a reader's refusal of a file is said as the desk says an unreadable catalog file, with its reason and no key, in both languages: "
+    + JSON.stringify({ pagePl, pageEn, plan: plan.problems || plan.error, missing: built.filter((b) => pinSrc.indexOf(b) < 0), saidAs: saidAs.filter((x) => x.frame !== lines[x.l] || !plPair(x.frame)) }));
+  /* Rename review 16: an awaiting row shows no engine English beside its own sentence, and a nominative-only scenario's line is a frame. */
+  const awaitWhy = ["en", "pl"].map((l) => loadPage({ uiLang: l, api: {} }).page.__get("lintLine")({ severity: "awaiting", lang: "pl", cards: 1, why: "pl: 1 card(s) lacking text" }).why);
+  const emptyClause = lintSaid('intent 0 ("") has no PL clause - invisible in PL mode');
+  check(JSON.stringify(awaitWhy) === '["",""]' && !!emptyClause && emptyClause.vars.CLAUSE === "" && displayLintSaid(emptyClause).frame.indexOf("scenario {N}") === 0,
+    "fs4m an awaiting row says no raw engine line in either language, and a scenario with no instrumental is said in a frame: "
+    + JSON.stringify({ awaitWhy, emptyClause }));
+  /* Rename review 14: {Z:x} is no former spelling ({Z} took no inline words), on opening, in the live note and at publishing alike: kept as
+     written and said as a token the desk does not fill, never "delete it". */
+  const zArgs = await openRows("z-args", (dd) => { dd.cards[0].body.en += " Ask {Z:about it} now."; });
+  const zRows = zArgs.rows.filter((r) => /\{Z:about it\}/.test(r.why));
+  const zOpened = path.join(SCRATCH, "z-args");
+  const zKept = (await S.openProject(zOpened)).draft.cards[0].body.en.indexOf("{Z:about it}") >= 0;
+  const zLive = loadPage({ uiLang: "en", api: {} }).page.__get("mlRetired")("{Z:about it}", "en");
+  check(zRows.length === 1 && zRows[0].severity === "error" && !/no longer a/.test(zRows[0].why) && zKept && zLive === null,
+    "fs4n {Z:x} is no former spelling on opening, in the live note or at publishing: kept as written and said as a token the desk does not fill: "
+    + JSON.stringify({ rows: zRows.map((r) => r.why), zKept, zLive }));
+  /* Rename review 15: a former spelling in a variable's words alone is sent to that variable on Checks and at Publish, by its name, and Checks
+     promises no note for it. */
+  const vOld = await openRows("var-old", (dd) => { dd.variables = { list: [{ name: "SIGNOFF", rules: [{ when: [], write: { en: "About {TOPIC}", pl: "W sprawie" } }] }] }; });
+  const vRows = vOld.rows.filter((r) => r.severity === "error" && /^variables SIGNOFF: /.test(r.why));
+  const VP = loadPage({ uiLang: "en", api: {} }).page;
+  const vSaid = VP.__get("notelessSaid")(vRows), rSaid = VP.__get("notelessSaid")([{ severity: "error", why: "card c-x (en): {TOPIC} is no longer a token. Write {SCENARIO_NOMINATIVE} in its place." }]);
+  const vLine = vRows.length ? VP.__get("refuseLine")(vRows[0]) : "";
+  check(vRows.length === 1 && /variable's words/.test(vSaid) && /its reply/.test(rSaid) && VP.__get("notelessSaid")([]) === null
+        && vLine.indexOf("{SIGNOFF}") === 0 && vLine.indexOf("{TOPIC}") > 0,
+    "fs4o a former spelling only in a variable's words is sent to that variable, by its name, and the reply's and none keep theirs: "
+    + JSON.stringify({ rows: vRows.map((r) => r.why), vSaid, rSaid, vLine }));
   const ownRows = await openRows("own", (dd) => { dd.variables = { list: [{ name: "LINE", rules: [{ when: [], write: { en: "the help line", pl: "infolinia" } }] }] };
     dd.cards[0].body.en += " Call {LINE} or {LINE:a|b} or {LINEX}."; });
   const ownWhy = ownRows.rows.filter((r) => /\{LINE/.test(r.why)).map((r) => r.why);
@@ -227,8 +294,15 @@ async function main(argv) {
       { mark: "lint-retired-words", leg: "fs4f", rel: "src/placeholders.mjs", line: "          || true) return raw;" },
       { mark: "lint-z-outside-polish", leg: "fs4h", rel: "src/placeholders.mjs", line: 'const retiredAs = (name, args, code) => (RETIRED[name] === "z" ? "z"' },
       { mark: "noteless", leg: "fs4g", rel: "src/placeholders.mjs", line: "const noteless = () => false;" },
+      { mark: "noteless-code", leg: "fs4k", rel: "src/placeholders.mjs", line: "const NOTELESS = /^(?:card \\S+ \\([a-z]{2,3}\\)|tag \\S+ (?:clause|topic|action) \\([a-z]{2,3}\\)|variables [A-Za-z0-9_]+): \\{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\\} is no longer a (?:token|variable)\\./;" },
       { mark: "lint-own-variable", leg: "fs4i", rel: "src/placeholders.mjs", line: "        void own;" },
       { mark: "lint-retired-forms", leg: "fs4j", rel: "src/placeholders.mjs", line: "    return;" },
+      { mark: "unreadable-said", leg: "fs4l", rel: "src/lint-said.mjs", line: "    if (false) void m;" },
+      { mark: "lint-z-args", leg: "fs4n", rel: "src/placeholders.mjs", line: "const retiredSpelling = (name) => Object.prototype.hasOwnProperty.call(RETIRED, name);" },
+      { mark: "noteless-variables", leg: "fs4o", rel: "ui/app.js", line: "    const inVariables = false;" },
+      { mark: "lint-await-why", leg: "fs4m", rel: "ui/app.js", line: "      why: g ? g.why : n ? n.why : r.whySaid ? saidText(r.whySaid) : r.why," },
+      { mark: "lint-clause-empty", leg: "fs4m", rel: "src/lint-said.mjs", line: '    if (m && names.indexOf(m[1]) >= 0) { order.push(m[1]); return "([^]+?)"; }' },
+      { mark: "up-problems-said", leg: "fs4l", rel: "src/studio.mjs", line: "    problemsSaid: u.problems.map(() => null)," },
     ],
   });
 

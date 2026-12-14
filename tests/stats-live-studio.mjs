@@ -35,7 +35,7 @@ const SELF = fileURLToPath(import.meta.url);
 let tree = null;
 const ONLY = process.env.STATS_LIVE_ONLY || "";
 const PASS = "harbour-gate-pass";
-const IDS = ["891sa", "891sb", "891sd", "891se", "891sf", "891sg", "891sh", "891si", "891sj", "891sk", "891sl", "vxs", "u4a", "u4b"];
+const IDS = ["891sa", "891sb", "891sd", "891se", "891sf", "891sg", "891sh", "891si", "891sj", "891sk", "891sl", "vxs", "vxu", "vxt", "u4a", "u4b"];
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plants of u4a and u4b, which quote their marks, and says so; the release
    profile runs with plants on, so they still run there. */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
@@ -381,10 +381,38 @@ async function checkUnlisted() {
   return true;
 }
 
+/* A desk whose answer is there but cannot be read (here a folder where the file is) is unknown, never quiet: nothing is known of what it
+   copied. CONTROL: a member with no folder yet stays quiet beside it. */
+async function checkUnreadable() {
+  const g = await led("vxu");
+  await writeTeam(g.share, withDesk(withDesk(g.team, block(A), "Live lamp"), block(B), "New lamp"), opts(g));
+  fs.mkdirSync(path.join(g.share, "desks", A, "stats.estat"), { recursive: true });
+  const got = await Studio.statsFor(g.dir, opts(g));
+  const quiet = (got.quiet || []).map((q) => q.desk), unknown = (got.unknown || []).map((q) => q.desk);
+  const ok = (got.rows || []).length === 0 && quiet.join(",") === "New lamp" && unknown.join(",") === "Live lamp" && !got.refusal;
+  if (!ok) return no("vxu", JSON.stringify({ rows: (got.rows || []).length, quiet, unknown, refusal: got.refusal }));
+  return true;
+}
+
+/* A desk's genuine answer sealed for another team that shares this leader and desk opens under the same box, but names that team, so it
+   is not this team's and the desk is quiet (flags-stats 16). */
+async function checkOtherTeam() {
+  const g = await led("vxt");
+  const wrote = await writeTeam(g.share, withDesk(g.team, block(A), "Lamp A"), opts(g));
+  const other = "t-" + "9e".repeat(8);
+  const env = Engine.statsRules().sealStatsLead(wrote.team.lead.box, other, wrote.team.lead.keyId, A, JSON.stringify(signed(answer("Lamp A"), A)));
+  fs.mkdirSync(path.join(g.share, "desks", A), { recursive: true });
+  fs.writeFileSync(path.join(g.share, "desks", A, "stats.estat"), jsonText(env));
+  const got = await Studio.statsFor(g.dir, opts(g));
+  const ok = (got.rows || []).length === 0 && got.live.n === 0 && (got.quiet || []).map((q) => q.desk).join(",") === "Lamp A";
+  if (!ok) return no("vxt", JSON.stringify({ rows: (got.rows || []).length, quiet: got.quiet, live: got.live, refusal: got.refusal }));
+  return true;
+}
+
 const CHECKS = {
   "891sa": checkBox, "891sb": checkSpan, "891sd": checkOpen, "891se": checkTeamKey,
   "891sf": checkOff, "891sg": checkMoved, "891sh": checkWatch, "891si": checkAsk, "891sj": checkTotals, "891sk": checkSigned,
-  "891sl": checkNewMember, "vxs": checkUnlisted,
+  "891sl": checkNewMember, "vxs": checkUnlisted, "vxu": checkUnreadable, "vxt": checkOtherTeam,
   "u4a": checkNewerDesk, "u4b": checkOtherFormat,
 };
 
@@ -401,6 +429,8 @@ const PLANTS = [
   ["891sj", "src/stats.mjs", "uses += (c && c.n) | 0", "uses += 0"],
   ["891sl", "src/stats.mjs", "if (!there.has(id)) quiet.push({ desk: id, since: \"-\" });", "if (false) quiet.push({ desk: id, since: \"-\" });"],
   ["vxs", "src/stats.mjs", "listed = made; /* plant:stats-unlisted */", "listed = true; /* plant:stats-unlisted */"],
+  ["vxu", "src/stats.mjs", "if (e && e.code !== \"ENOENT\") unknown.push({ desk: id }); /* plant:stats-unreadable */", "if (false && e) unknown.push({ desk: id }); /* plant:stats-unreadable */"],
+  ["vxt", "src/studio.mjs", "if (!doc || typeof doc !== \"object\" || doc.team !== String(held.team.id)) return null;", "if (false) return null;"],
   ["891sk", "src/studio.mjs", "return R.statsAnswerGenuine(answer, deskId, keyOf.get(String(deskId)) || \"\") ? text : null;", "return text;"],
 ];
 /* Updates 4's guards, each found by its mark: the judge kept strict, the envelope handed over as it came, the format let through. */

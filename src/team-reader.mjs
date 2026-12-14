@@ -329,7 +329,7 @@ export async function readAllTeams(opts) {
             let ver = "", statPresent = false;
             try {
               const sdoc = JSON.parse(fs.readFileSync(statsPath, "utf8").replace(/^\uFEFF/, ""));
-              if (sdoc && sdoc.kind === "etiuda-stats-sealed") {
+              if (sdoc && sdoc.kind === "etiuda-stats-sealed" && sdoc.team === String(teamObj.id)) {
                 statPresent = true;
                 if (haveBox) {
                   let text = null;

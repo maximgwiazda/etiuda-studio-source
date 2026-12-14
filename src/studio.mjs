@@ -21,7 +21,7 @@ import { pasteCsv, PASTE_NAME, pasteAccount, isPasteFile, pasteFileIn } from "./
 import { attempt, looksLikeZip } from "./source.mjs";
 import { FIELDS, mapHeaders } from "./mapping.mjs";
 import { translate, unknownTokens, tokensMet, untold, noteless } from "./placeholders.mjs";
-import { lintSaid, displayLintSaid } from "./lint-said.mjs";
+import { lintSaid, displayLintSaid, importLintSaid } from "./lint-said.mjs";
 import { likelyCommitment } from "./commitment.mjs";
 import { cardNumbers, syncChangedWatches, changedNumberRows, dismissWatches } from "./numbers.mjs";
 import { newCardId, findRows, replaceRows, unknownIds, retireMany, moveMany, deleteMany } from "./bulk.mjs";
@@ -3568,6 +3568,9 @@ function scenarioRename(draft) {
   (draft.tags || []).forEach((t) => { if (t && t.kind === "request") places.push({ kind: "scenario", at: ["clause", "topic", "action"].reduce((out, f) => strings(t[f], out), []) }); }); /* plant:open-scenario-forms */
   const made = new Map();
   const did = (find, to) => made.set(find + ">" + to, [find, to]);
+  /* A reply's marker line, [alt:label], is no copyable text: its label is left as written, for Checks to name (rename review 10). */
+  const MARK = Engine.bodyRules().V2_MARKER_RE;
+  const onMarker = (s, at) => { const a = s.lastIndexOf("\n", at - 1) + 1, e = s.indexOf("\n", at); return MARK.test(s.slice(a, e < 0 ? s.length : e).trim()); };
   let n = 0, cards = 0, vars = 0, scenarios = 0;
   places.forEach((pl) => {
     let hit = false;
@@ -3578,6 +3581,7 @@ function scenarioRename(draft) {
       while ((m = SCENARIO_OLD.exec(s)) !== null) {
         const at = m.index, end = at + m[0].length;
         if ((s.charAt(at - 1) === "{" && s.charAt(end) === "}") || (m[1] === "Z" && m[2] != null) || at < read) continue; /* plant:open-paired */
+        if (pl.kind === "card" && onMarker(s, at)) continue; /* plant:open-label-kept */
         let from = at, to = end, put;
         if (m[1] !== "Z") {
           put = (m[1] === "INTENT" ? "{SCENARIO_INSTRUMENTAL" : "{SCENARIO_NOMINATIVE") + (m[2] || "") + "}";
@@ -4158,6 +4162,8 @@ function upgradeFacts(root, u) {
     langs: (v2.langs || []).map(l => l.code),
     declared: u.declared,
     problems: u.problems,
+    /* Each problem as the page says it: a reader's refusal of the file in the desk's words, else as written. */
+    problemsSaid: u.problems.map(l => importLintSaid(l, path.basename(u.at)) || null), /* plant:up-problems-said */
     differs: u.differs,
   };
 }
@@ -4489,6 +4495,9 @@ async function removeLang(dir, code, opts) {
     for (const c of draft.cards || []) if (c.lockLang === code) delete c.lockLang; /* plant:f2-pin */
     if (draft.greet) delete draft.greet[code];
     if (draft.stop) delete draft.stop[code];
+    /* The variables' words in the language go too, as a reply's do; a rule left with none stays, for the desk to write nothing (rename review 7). */
+    for (const d of (draft.variables && Array.isArray(draft.variables.list) ? draft.variables.list : []))
+      for (const r of (d && Array.isArray(d.rules) ? d.rules : [])) if (r && r.write && typeof r.write === "object") delete r.write[code]; /* plant:lang-off-variables */
     if (draft.commentLang === code) draft.commentLang = langs[0].code;
     return { uses, removed: true, primary: langs[0].code };
   });
@@ -4602,6 +4611,7 @@ function deskVersions(folder, team, keyFile, secret) {
     let doc = null;
     try { doc = JSON.parse(fs.readFileSync(path.join(folder, "desks", id, "stats.estat"), "utf8").replace(/^\uFEFF/, "")); }
     catch { continue; }
+    if (!doc || typeof doc !== "object" || doc.team !== String(team.id)) continue;
     const text = statsOpenAny(R, keys, statsEnvelopeByName(doc), id);
     if (text == null) continue;
     let answer = null;
@@ -5514,6 +5524,8 @@ async function statsFor(dir, o) {
   const opener = keys.length
     ? (doc, deskId) => {
       const R = Engine.statsRules();
+      /* The seal binds the team it was sealed for; another team sharing this leader and desk is not this team (flags-stats 16). */
+      if (!doc || typeof doc !== "object" || doc.team !== String(held.team.id)) return null; /* plant:stats-team-bound */
       const text = statsOpenAny(R, keys, statsEnvelopeByName(doc), deskId); /* plant:u4-envelope */
       if (text == null) return null;
       let answer = null;

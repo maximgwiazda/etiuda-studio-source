@@ -54,7 +54,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "tag-save");
-const EXPECTED = 34;
+const EXPECTED = 36;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -307,6 +307,16 @@ async function main(argv) {
     "tgs17 a scenario made or kept with its nominative alone stands, named by it; one left with neither form is refused, made or"
     + " saved, and the file keeps what it had: " + J({ r4, noNew: noNew.said, noTopic: noTopic.said, toTopic: toTopic.error, r1: tagIn(r1), lastGone: lastGone.said }));
 
+  /* Rename review Studio 3: an instrumental erased in the page goes from the page's tag too, so its preview borrows the nominative as the
+     desk does, never the words deleted. */
+  calls.length = 0;
+  P.queueTagSave(r2, "en", "", "text");
+  P.queueTagSave(r2, "pl", "", "text");
+  await P.__get("flushTag")(); await settle();
+  const paged = P.S.open.draft.tags.find((t) => t.id === r2) || {};
+  check(!("clause" in tagIn(r2)) && !("clause" in paged) && !!paged.topic && J(paged.topic) === J(tagIn(r2).topic),
+    "tgs18 an instrumental erased in the page leaves the page's tag with none, as the file has it: " + J({ file: tagIn(r2), page: paged, calls }));
+
   copyPlants({
     root: ROOT, self: SELF, label: "tag-save", onlyVar: "TAG_SAVE_ONLY", check, skip,
     plants: [
@@ -321,6 +331,7 @@ async function main(argv) {
       { mark: "f1-tag-words", leg: "tgs13", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "f1-tag-supporting", leg: "tgs13", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "f2-uses", leg: "tgs16a", rel: "src/studio.mjs", line: "    && inLang(t.clause, code)).length;" },
+      { mark: "tag-clause-follows", leg: "tgs18", rel: "ui/app.js", line: '      if (r.tag.label) t.label = r.tag.label; if (r.tag.clause) t.clause = r.tag.clause;' },
     ],
   });
 

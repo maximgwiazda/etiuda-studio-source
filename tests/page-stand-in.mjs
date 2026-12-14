@@ -89,7 +89,7 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   "winMaxSay",
   /* the Variables page and a card using variables (board 845, tests/variables-page.mjs) */
   "paintVariables", "vrInput", "vrValue", "vrFacts", "vrWordsOf", "vrWordsHtml", "vrInsHtml", "vrInsTake", "vrInlineHtml",
-  "vrMoveRule", "flushVars", "vrPut", "vrDef", "vrCat", "vrTest", "vrNameSaid", "VR_OWN", "VR_TEST",
+  "vrMoveRule", "flushVars", "vrPut", "vrDef", "vrCat", "vrTest", "vrNameSaid", "vrNameLeave", "VR_OWN", "VR_TEST",
   /* a window kept as a still, and the travel to its card that replaced the places (board 862, tests/places.mjs) */
   "faceOf", "faceBlank", "travelOut", "travelIn", "travelStop",
   /* a file dropped on the window (board 862, tests/drop.mjs) */

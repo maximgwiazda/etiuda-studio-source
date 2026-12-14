@@ -92,10 +92,13 @@ const PLANTS = [
     line: "  void keepRefused; /* plant:flag-keep-refused */" },
   { mark: "publish-answers-unread", leg: "vx3p", rel: "src/studio.mjs",
     line: "    ...({}), /* plant:publish-answers-unread */" },
+  { mark: "stk-keep-count", leg: "vx3k", rel: "ui/app.js", line: "" },
+  { mark: "flag-unknown-card", leg: "fl3u", rel: "src/flags.mjs", line: "" },
+  { mark: "stk-flag-changed", leg: "fl5c", rel: "ui/app.js", line: '    const edited = "";' },
   { mark: "flag-publish-none", leg: "vx3", rel: "src/flags.mjs",
     line: "  if (false) return { home, answered: [], newlyChanged: [] }; /* plant:flag-publish-none */" },
 ];
-const EXPECTED = 20 + PLANTS.length + 1;
+const EXPECTED = 23 + PLANTS.length + 1;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -375,7 +378,8 @@ async function main(argv) {
       ["bad-seen", [Object.assign({}, valid, { seen: "1234", note: CANARY })]],
       ["note-501", [Object.assign({}, valid, { note: CANARY + "x".repeat(501 - CANARY.length) })]],
       ["control-char", [Object.assign({}, valid, { note: CANARY + "\u0007" })]],
-      ["unknown-card", [Object.assign({}, valid, { card: "c-no-such-card", note: CANARY })]],
+      /* A card that is no id breaks the list; a well-formed id the draft does not hold is fl3u's. */
+      ["unknown-card", [Object.assign({}, valid, { card: 7, note: CANARY })]],
     ];
     for (let i = 0; i < cases.length; i++) {
       const [tag, badFlags] = cases[i];
@@ -917,6 +921,79 @@ async function main(argv) {
     if (!fs.statSync(storeAt).isDirectory()) bad.push("the store was touched");
     if (bad.length) process.stderr.write("       vx3 failed: " + bad.join(", ") + "\n");
     return bad.length === 0;
+  });
+
+  await leg("fl3u a desk's flag on a card the draft no longer holds is left out alone, and its other flags still wait to be answered", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("fl3u");
+    const draft = readJson(path.join(p.dir, DRAFT_FILE));
+    const ala = newDesk("Ala");
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [
+      { card: "c-0123456789abcdef0123456789abcdef", lang: "en", seen: Flags.flagSeenOfCard(draft.cards.find((c) => c.id === p.c1), "en"), r: "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6" },
+      { card: p.c2, lang: "en", seen: Flags.flagSeenOfCard(draft.cards.find((c) => c.id === p.c2), "en"), r: "a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7", note: "Still here" },
+    ] }));
+    const waiting = Flags.flagsWaiting(p.dir);
+    const ok = waiting.length === 1 && waiting[0].card === p.c2 && waiting[0].notes.some((n) => n.note === "Still here");
+    if (!ok) process.stderr.write("       fl3u failed: " + JSON.stringify(waiting) + "\n");
+    return ok;
+  });
+
+  await leg("fl5c a flagged reply edited in the flagged language since the desk saw it says so on its card in the pile", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("fl5c");
+    const draft = readJson(path.join(p.dir, DRAFT_FILE));
+    const ala = newDesk("Ala");
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [
+      { card: p.c1, lang: "en", seen: Flags.flagSeenOfCard(draft.cards.find((c) => c.id === p.c1), "en"), r: "b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8" },
+      { card: p.c2, lang: "en", seen: Flags.flagSeenOfCard(draft.cards.find((c) => c.id === p.c2), "en"), r: "c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9" },
+    ] }));
+    await S.saveCard(p.dir, p.c1, { title: { en: "Renamed after the flag" } });
+    const listed = await S.listProposals(p.dir);
+    const { page } = loadPage({ api: {} });
+    page.S.open = await S.openProject(p.dir);
+    page.S.open.lint = { errors: 0, warnings: 0, rows: [] };
+    page.S.screen = "project";
+    page.S.rv = page.rvState(clone(listed));
+    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, changed: {}, seen: {}, later: {}, from: {}, applied: 0, wholes: [], seq: 0 };
+    const items = page.__get("stkGather")();
+    const SAID = "This reply has changed since the desk flagged it.";
+    const one = items.find((x) => x.kind === "flag" && x.cardId === p.c1), two = items.find((x) => x.kind === "flag" && x.cardId === p.c2);
+    const ok = !!one && !!two && one.body.indexOf(SAID) >= 0 && two.body.indexOf(SAID) < 0;
+    if (!ok) process.stderr.write("       fl5c failed: " + JSON.stringify({ flags: listed.flags, one: one && one.body, two: two && two.body }) + "\n");
+    return ok;
+  });
+
+  await leg("vx3k a Keep refused for an unreadable store names the Apply press with the count it showed when pressed", async () => {
+    if (!Flags) return false;
+    const p = await makeCatalog("vx3k");
+    const draft = readJson(path.join(p.dir, DRAFT_FILE));
+    const seen = (c) => Flags.flagSeenOfCard(draft.cards.find((x) => x.id === c), "en");
+    const ala = newDesk("Ala");
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [
+      { card: p.c1, lang: "en", seen: seen(p.c1), r: "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4", note: "One" },
+      { card: p.c2, lang: "en", seen: seen(p.c2), r: "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5", note: "Two" },
+    ] }));
+    const listed = await S.listProposals(p.dir);
+    fs.mkdirSync(path.join(p.dir, Flags.FLAGS_FILE));
+    /* The shell's guard hands a refusal over the wire as {error, said}. */
+    const flagKeep = async (dir, pick) => { try { return clone(Flags.flagKeep(dir, pick)); } catch (e) { return clone({ error: e.message, said: e.said || null }); } };
+    const { page } = loadPage({ api: { flagKeep } });
+    page.S.open = await S.openProject(p.dir);
+    page.S.open.lint = { errors: 0, warnings: 0, rows: [] };
+    page.S.screen = "project";
+    page.S.section = "cards";
+    page.S.rv = page.rvState(clone(listed));
+    page.S.stack = { dir: p.dir, files: {}, fresh: new Set(), answers: {}, changed: {}, seen: {}, later: {}, from: {}, applied: 0, wholes: [], seq: 0 };
+    const items = page.__get("stkGather")();
+    page.S.stack.items = items;
+    const record = page.__get("stkRecord");
+    const flags = items.filter((x) => x.kind === "flag");
+    flags.forEach((x, i) => { page.S.stack.answers[x.key] = record(x, "no", i + 1); });
+    await page.__get("stkApply")();
+    const words = page.__get("saidText")(page.S.err);
+    const ok = flags.length === 2 && /press Apply decided:\s2 again\.$/.test(String(words)) && !/\{N\}/.test(String(words));
+    if (!ok) process.stderr.write("       vx3k failed: " + JSON.stringify({ flags: flags.length, words, err: page.S.err }) + "\n");
+    return ok;
   });
 
   await leg("vx3p a publish that could not read the store says the revision went out without the answers, naming the file, in English and Polish", async () => {

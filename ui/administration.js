@@ -12,6 +12,8 @@
   /** The licences this person administers, as the shell hands them ({licence, name, role, held, of}), and the one the tab shows. */
   const adminsOf = () => (S.lic && Array.isArray(S.lic.administers) ? S.lic.administers : []);
   const shownLic = () => adminsOf().find((x) => x.licence === (S.lic && S.lic.adminLicence)) || null;
+  /* The licence the tab shows, handed with each administrative act so the shell refuses one asked of a licence it no longer acts on. */
+  const shownRef = () => (S.lic && typeof S.lic.adminLicence === "string" && S.lic.adminLicence ? S.lic.adminLicence : undefined); /* plant:adm-shown-ref */
   /** Whether the tab is offered: a signed-in owner of an ordinary licence, or anyone who administers one, the directory's administrator who
       came in by the administrator's card included. */
   const cardIn = () => !!(S.lic && S.lic.by === "admin" && S.lic.admin); /* plant:adm-tab-card */
@@ -140,7 +142,9 @@
   function rootHtml(m) {
     const on = shownLic();
     const org = on ? on.name || T("Organisation not named") : (S.lic && S.lic.licence && S.lic.licence.org) || T("Organisation");
-    const owner = m.leaders.find((l) => l.owner);
+    /* An owner holding no seat is not among the seats; their own row still stands, named as their account, to transfer from (ownership 13). */
+    const owner = m.leaders.find((l) => l.owner)
+      || (isOwner() ? { owner: true, name: S.lic && typeof S.lic.accountName === "string" ? S.lic.accountName.trim() : "" } : null); /* plant:adm-owner-seatless */
     const c = S.licSeatsCounts || {};
     /* seat/list refused: no owner and no seat bars can be drawn, and the panel says why rather than standing empty. */
     const unread = S.licSeatsUnread ? '<p class="n" data-adm-seats-unread>' + esc(T("The licence's seats could not be read.")) + "</p>" : ""; /* plant:adm-seats-unread */
@@ -681,11 +685,12 @@
     const a = S.admAct;
     if (!a || S.admActBusy || !API) return;
     const pick = S.admActPick || "";
-    const run = a.kind === "co-add" ? () => API.licenceCoadminAdd(pick.charAt(0) === "@" ? { address: pick.slice(1) } : { person: pick })
-      : a.kind === "co-remove" ? () => API.licenceCoadminRemove(a.person)
-        : a.kind === "transfer" ? () => API.licenceTransfer(pick)
-          : a.kind === "remove" ? () => API.licencePersonRemove(a.person) : null; /* plant:adm-act-run */
-    const out = a.kind === "signout" ? () => API.licencePersonSignout(a.person) : null; /* plant:adm-signout-run */
+    const shown = shownRef();
+    const run = a.kind === "co-add" ? () => API.licenceCoadminAdd(pick.charAt(0) === "@" ? { address: pick.slice(1) } : { person: pick }, shown)
+      : a.kind === "co-remove" ? () => API.licenceCoadminRemove(a.person, shown)
+        : a.kind === "transfer" ? () => API.licenceTransfer(pick, shown)
+          : a.kind === "remove" ? () => API.licencePersonRemove(a.person, shown) : null; /* plant:adm-act-run */
+    const out = a.kind === "signout" ? () => API.licencePersonSignout(a.person, shown) : null; /* plant:adm-signout-run */
     const go = run || out;
     if (!go || ((a.kind === "co-add" || a.kind === "transfer") && !pick)) return;
     S.admActBusy = true; S.admActSaid = null;
@@ -698,6 +703,12 @@
     if (!r || r.error) {
       S.admActSaid = errOf(r) || T("Cannot reach the licence service.");
       if (S.screen === "admin") paintAdmin();
+      /* A Remove refused: the person may have changed meanwhile (made a co-administrator elsewhere), so the people found are read again and
+         an action no longer theirs is not offered (ownership 9). */
+      if (a.kind === "remove") { /* plant:adm-remove-refused-find */
+        const q = String(S.admFindQ || "").trim();
+        if (q.length >= FIND_MIN) { const again = await findAsk(q); if (S.admAct === a) { S.admFound = again; if (S.screen === "admin") paintAdmin(); } }
+      }
       return;
     }
     S.admAct = null; S.admActQ = ""; S.admActFound = null; S.admActPick = null;
@@ -810,9 +821,9 @@
       paint();
       await admLoad();
     },
-    "adm-transfer-cancel": () => (isOwner() && API && API.licenceTransferCancel ? adminPress(() => API.licenceTransferCancel()) : null),
-    "adm-lapse-dismiss": (el) => (API && API.licenceLapseDismiss ? adminPress(() => API.licenceLapseDismiss(el.getAttribute("data-v"))) : null),
-    "adm-co-withdraw": (el) => (API && API.licenceCoadminWithdraw ? adminPress(() => API.licenceCoadminWithdraw(el.getAttribute("data-v"))) : null),
+    "adm-transfer-cancel": () => (isOwner() && API && API.licenceTransferCancel ? adminPress(() => API.licenceTransferCancel(shownRef())) : null),
+    "adm-lapse-dismiss": (el) => (API && API.licenceLapseDismiss ? adminPress(() => API.licenceLapseDismiss(el.getAttribute("data-v"), shownRef())) : null),
+    "adm-co-withdraw": (el) => (API && API.licenceCoadminWithdraw ? adminPress(() => API.licenceCoadminWithdraw(el.getAttribute("data-v"), shownRef())) : null),
     "to-admin": async () => {
       if (!adminOn()) return;
       core.leave();
