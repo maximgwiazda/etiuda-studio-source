@@ -47,8 +47,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { importCsv } from "../src/import.mjs";
 import { FIELDS } from "../src/mapping.mjs";
-import { LINT_FRAMES, importLintSaid } from "../src/lint-said.mjs";
-import { say } from "../src/refusal.mjs";
+import { LINT_FRAMES } from "../src/lint-said.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { uiCode } from "./ui-code.mjs";
 
@@ -69,19 +68,11 @@ function check(cond, line) {
    langName). Written from the screen's words and the copywriter's filled examples ("Treść
    (polski)", "Treść (angielski)", "Kategorie"), not read out of ui/lang.js. */
 const PL_WORD = {
-  id: "Identyfikator", shelf: "Kategorie", requests: "Sytuacje", role: "Kto",
+  id: "Identyfikator", shelf: "Kategorie", requests: "Intencje", role: "Kto",
   keys: "Słowa kluczowe", title: "Tytuł", body: "Treść", note: "Notatka",
 };
 const PL_LANG = (l) => l === "en" ? "angielski" : l === "pl" ? "polski" : l.toUpperCase();
 const plField = (f, l) => PL_WORD[f] + (l ? " (" + PL_LANG(l) + ")" : "");
-/* The frame a note nests for each engine line LINT_FRAMES parses: the parse frame keeps the engine's
-   raw wording, and importLintSaid() says it in Studio's own, so the shown frame is the one held to a pair. */
-const LINT_SHOWN = LINT_FRAMES.map(([f, names]) => {
-  const vars = {};
-  names.forEach((n, i) => { vars[n] = n === "N" ? "7" : n === "WHAT" ? "no categories declared" : "v" + i; });
-  const s = importLintSaid(say(f, vars));
-  return [f, s ? s.frame : null];
-});
 /* A language no pair names, for the third branch of a field's phrase. */
 const OTHER = "de";
 
@@ -266,7 +257,7 @@ async function main() {
   /* Every nested frame met is of a kind this file holds to an oracle, and is a pair. */
   const KIND = (n) => n.trail[0] === "FIELD" ? "field" : n.trail[0] === "COLUMNS" ? "join"
     : n.trail[0] === "LANG" && (n.frame === "Polish" || n.frame === "English") ? "lang"
-    : (n.trail[0] === "LINE" && LINT_SHOWN.some(([, f]) => f === n.frame)) ? "lint" : null;
+    : (n.trail[0] === "LINE" && LINT_FRAMES.some(([f]) => f === n.frame)) ? "lint" : null;
   const unkinded = allNested.filter(n => !KIND(n));
   const unpaired = Array.from(new Set(allNested.map(n => n.frame)))
     .filter(f => !Object.prototype.hasOwnProperty.call(PL, f));
@@ -341,14 +332,14 @@ async function main() {
   /* ---- 3. THE LINT LINE INSIDE "Etiuda's checks: {LINE}" ------------------------------------------ */
 
   const braces = (s) => (String(s).match(/\{\w+\}/g) || []).slice().sort().join(" ");
-  const badLint = LINT_SHOWN.filter(([, f]) => !f || !Object.prototype.hasOwnProperty.call(PL, f)
+  const badLint = LINT_FRAMES.map(([f]) => f).filter(f => !Object.prototype.hasOwnProperty.call(PL, f)
     || PL[f] === f || braces(PL[f]) !== braces(f));
   const outer = PL["Etiuda's checks: {LINE}"];
   check(LINT_FRAMES.length >= 30 && badLint.length === 0 && outer && outer.indexOf("{LINE}") >= 0,
-    "3a each of the " + LINT_FRAMES.length + " lint lines src/lint-said.mjs can nest in a note, as"
-    + " importLintSaid says it, has a Polish value that is not its English and carries exactly its"
-    + " braces, and the note around it keeps {LINE}" + (badLint.length ? "; not so for "
-      + JSON.stringify(badLint.slice(0, 3).map(([raw, f]) => [raw, f, f && PL[f]])) : ""));
+    "3a each of the " + LINT_FRAMES.length + " lint lines src/lint-said.mjs can nest in a note has"
+    + " a Polish value that is not its English and carries exactly its braces, and the note around"
+    + " it keeps {LINE}" + (badLint.length ? "; not so for " + JSON.stringify(badLint.slice(0, 3)
+      .map(f => [f, PL[f]])) : ""));
 
   process.stdout.write("#counts checks=" + asserted + " failed=" + failed + " sheets=" + runs.length
     + " notes=" + met.length + " nested=" + allNested.length + " lint=" + LINT_FRAMES.length + "\n");

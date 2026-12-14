@@ -6309,7 +6309,7 @@ answer("studio:licence-seats", async () => guard(async () => leadSeatsNow()));
    owner's list names into the book. */
 async function leadTeamsNow() {
   const st = readServiceState();
-  if (st.by !== "signin" || st.signinOwner !== true || !ownerHere(st)) return { teams: [] };
+  if (!adminHere(st)) return { teams: [] };
   const open = await leadOpen();
   if (!open) return { teams: [] };
   const a = await (await licenceClient()).teamList(wire.licenceRequest, open, Date.now());
@@ -6326,7 +6326,7 @@ answer("studio:licence-teams", async () => guard(async () => leadTeamsNow()));
 answer("studio:licence-team-leader", async (e, team, to) => guard(async () => {
   const R = await refusal(), C = await licenceClient(), st = readServiceState();
   const id = String(team == null ? "" : team), p = String(to == null ? "" : to);
-  if (!ownerHere(st) || !/^t-[0-9a-f]{16}$/.test(id) || !/^([0-9a-f]{64}|-)$/.test(p)) throw R.refuse(licenceSaid("refused"));
+  if (!adminHere(st) || !/^t-[0-9a-f]{16}$/.test(id) || !/^([0-9a-f]{64}|-)$/.test(p)) throw R.refuse(licenceSaid("refused"));
   const open = await leadReady(R);
   const a = await C.teamLeader(wire.licenceRequest, open, id, p, Date.now()); /* plant:adm-shell-press */
   /* The order's own refusals (no such team or leader, the same leader, an order named meanwhile) changed nothing the service could
@@ -6368,7 +6368,7 @@ answer("studio:licence-seat-free", async (e, person) => guard(async () => {
   /* The page names the seat by the pseudonym the list gave, and the service frees a lead seat by it (board 1017: Studio sends no person's code). */
   const c = String(person == null ? "" : person);
   await notManaged(R);
-  if (!ownerHere(st) || !/^[0-9a-f]{64}$/.test(c)) throw R.refuse(licenceSaid("lead-seat-none")); /* plant:cr-shell-free */
+  if (!adminHere(st) || !/^[0-9a-f]{64}$/.test(c)) throw R.refuse(licenceSaid("lead-seat-none")); /* plant:cr-shell-free */
   const open = await leadReady(R);
   const a = await C.freeSeat(wire.licenceRequest, open, c, Date.now()); /* plant:free-shell-person */
   if (!a || a.ok !== true) throw R.refuse(licenceSaid(a && a.reason === "no-seat" ? "lead-seat-none" : a && a.reason));
@@ -6545,8 +6545,9 @@ async function leadPersonsNow(fresh) {
   let a = null;
   try { a = await (await licenceClient()).seatList(wire.licenceRequest, open, Date.now()); } catch { a = null; }
   if (!a || a.ok !== true) return leadPersonsKept.persons;
-  /* A co-administrator who leads no team is listed to a team leader marked (seat/list), and is no lead; the co-administrators kept apart. */
-  leadPersonsKept = { at: Date.now(), persons: new Set(a.seats.filter((s) => !s.you && !(s.coadmin === true && s.leader !== true)).map((s) => s.person)),
+  /* A lead is a seat seat/list marks a leader: an administrator's list names every seat, and a co-administrator leading no team is no lead;
+     the co-administrators kept apart. */
+  leadPersonsKept = { at: Date.now(), persons: new Set(a.seats.filter((s) => !s.you && s.leader === true).map((s) => s.person)), /* plant:lead-persons-leader */
     admins: new Set(a.seats.filter((s) => !s.you && s.coadmin === true).map((s) => s.person)) }; /* plant:admin-persons-kept */
   return leadPersonsKept.persons;
 }
@@ -7207,6 +7208,11 @@ const sharedHere = () => managedHere() && managedNow().shared === true;
 /** Whether the person signed in here owns the licence, as an act may treat them: never on a managed computer, where every act of
  *  the licence's owner is the organisation's (decision 49). */
 const ownerHere = (st) => st.by === "signin" && st.signinOwner === true && !managedHere(); /* plant:mp-owner */
+/** The role the person signed in here holds on the licence chosen for Administration ("owner", "coadmin", "directory"), or "". */
+const chosenRole = (st) => { const v = administersView(st), on = v.administers.find((x) => x.licence === v.adminLicence); return on && typeof on.role === "string" ? on.role : ""; };
+/** Whether this Studio may take the licence's administrative acts the service lets an owner or a co-administrator take: the teams, a
+ *  team's leader, a seat freed. The service judges each; a directory's licence is the directory's. */
+const adminHere = (st) => ownerHere(st) || (st.by === "signin" && !managedHere() && ["owner", "coadmin"].indexOf(chosenRole(st)) >= 0); /* plant:admin-here */
 /* What the page is told of the policy: nothing where none is set, so the answer is today's byte for byte. */
 function managedShown() {
   const p = managedNow();
