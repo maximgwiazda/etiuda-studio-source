@@ -79,9 +79,8 @@ function keepTeamKey(file, vault, team, epoch, key) {
   if (!Number.isInteger(epoch) || epoch < 1) throw new Error("a team key is kept under a whole number from 1");
   let can = false;
   try { can = !!vault && vault.available(); } catch { can = false; }
-  if (!can) throw new Error(process.platform === "win32"
-    ? "this computer cannot keep a key sealed for this Windows account, so no team key was kept. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this."
-    : "A team key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.");
+  if (!can) throw new Error("this computer cannot keep a key sealed for this " + (process.platform === "win32" ? "Windows " : "")
+    + "account, so no team key was kept");
   const doc = readTeams(file, true), e = entry(doc, String(team));
   const was = Object.prototype.hasOwnProperty.call(e.keys, String(epoch)) ? openOne(vault, e.keys[String(epoch)]) : null;
   if (Object.prototype.hasOwnProperty.call(e.keys, String(epoch)) && !(was && was.equals(k)))

@@ -81,6 +81,7 @@ const thread = require(path.join(ROOT, "src", "studio-thread.cjs"));
 const { roomFor } = require(path.join(ROOT, "src", "window-size.cjs"));
 const { windowFile, readWindowPlace, saveWindowPlace, maximizedArea } = require(path.join(ROOT, "src", "window-place.cjs"));
 const { ownFrame } = require(path.join(ROOT, "src", "own-frame.cjs"));
+const { setLinuxAutostart, linuxAutostartOn } = require(path.join(ROOT, "src", "linux-autostart.cjs"));
 const { watchPage } = require("../engine/pinned/shell/page-watch.cjs");
 const { wordsFor, LOOK: RECOVERY_LOOK } = require(path.join(ROOT, "src", "recovery.cjs"));
 const { editWordsFor, editMenuFor } = require(path.join(ROOT, "src", "edit-menu.cjs"));
@@ -123,7 +124,7 @@ if (testOnly("STUDIO_NO_PROXY_SERVER") !== "off") {
  * refuses, so nothing sealed can be orphaned there. On those alone, and only where a keyring answers unlocked
  * (src/keyring-bus.cjs), libsecret is asked for; a recognised desktop's store, or one the command line names, is never
  * changed, since a key sealed under it would be orphaned. The engine's shell does the same; tests/shell-guards.mjs 14. */
-const { keyringAnswers } = require(path.join(ROOT, "src", "keyring-bus.cjs"));
+const { keyringAnswers, trayHostAnswers } = require(path.join(ROOT, "src", "keyring-bus.cjs"));
 function chromiumDesktop(env) {
   const session = env.DESKTOP_SESSION || "", has = n => Object.prototype.hasOwnProperty.call(env, n);
   if (env.XDG_CURRENT_DESKTOP !== undefined) for (const v of String(env.XDG_CURRENT_DESKTOP).split(":").map(s => s.trim()).filter(Boolean)) {
@@ -1265,8 +1266,8 @@ function todayStamp() {
 async function keepHere(pair, fits) {
   const R = await refusal(), S = await signLib();
   if (!vault.available()) throw R.refuse(noKeyring()
-    ? "A signing key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available."
-    : "This computer cannot keep a signing key for this Windows account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.");
+    ? "This computer cannot keep a signing key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio."
+    : "This computer cannot keep a signing key for this Windows account.");
   const at = await keyFileNow();
   if (fits) fits(at, R, S);
   fs.mkdirSync(path.dirname(at), { recursive: true });
@@ -1744,7 +1745,8 @@ answer("studio:host", async () => ({
 /* THE ONE DOOR TO THE WINDOWS LOGIN ITEMS (a write to the HKCU Run key): only a packaged Studio writes, and only when the
    state differs, so a reset, a clear or a lab run of an unpackaged Studio never touches the installed app's entry (the
    test architect). The Start with Windows switch, Reset defaults and Clear local memory all come through here.
-   Off Windows there is no login item to write, and the act is refused.
+   Off Windows and Linux there is no login item to write, and the act is refused. On Linux the item is Studio's own XDG
+   autostart file, written and removed here and nowhere else.
    STUDIO'S OWN NAME, app.etiuda.studio, the one its uninstaller deletes: the pinned tray.cjs names the desk's value when
    given no name, so until 2026-11-12 Studio's switch replaced a desk's own start entry with Studio, and its read through
    openAtLogin, which compares the arguments and so never matches the --hidden written, said off: an Off, a Reset or a Clear
@@ -1758,6 +1760,11 @@ function loginItemsNow() {
   return { own: loginItemOn(got, APP_IDS.studio), strays, any: items.some((i) => i && i.enabled !== false) };
 }
 function loginItemTo(on) {
+  if (process.platform === "linux") {
+    if (!app.isPackaged) return false; /* plant:login-packaged-linux */
+    setLinuxAutostart(!!on);
+    return true;
+  }
   if (process.platform !== "win32") return false;
   if (!app.isPackaged) return false; /* plant:login-packaged */
   let now = null;
@@ -1770,7 +1777,7 @@ function loginItemTo(on) {
 }
 
 answer("studio:login-item-set", async (e, on) => {
-  if (process.platform !== "win32") return { ok: false };
+  if (process.platform !== "win32" && process.platform !== "linux") return { ok: false };
   try { loginItemTo(!!on); return { ok: true }; }
   catch (err) { return { error: String(err && err.message || err) }; }
 });
@@ -1779,7 +1786,7 @@ answer("studio:login-item-state", async () => {
 });
 answer("studio:close-policy-set", async (e, quit) => {
   storeQuitOnClose(!!quit);
-  return { ok: true, quitOnClose: !!quit };
+  return { ok: true, quitOnClose: readQuitOnClose() };
 });
 answer("studio:close-policy-state", async () => {
   return { quitOnClose: readQuitOnClose() };
@@ -2956,8 +2963,8 @@ answer("studio:member-remove", async (e, dir, team, member, confirm) => guard(as
     if (!vault.available()) {
       const R = await refusal();
       throw R.refuse(noKeyring()
-        ? "A team key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available."
-        : "This computer cannot keep a team key for this Windows account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.");
+        ? "This computer cannot keep a team key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio."
+        : "This computer cannot keep a team key for this Windows account.");
     }
     /* REMOVE TAKES THE PERSON OFF THE TEAM, ON ALL THEIR COMPUTERS (decision 27 (a) and (b): "removing a signed-in desk removes its
        person, on all their computers"; the chief of staff's test, "Remove does what a lead would expect of the word, and nothing happens
@@ -4407,8 +4414,8 @@ async function startTeamOnRelay(name) {
     const R = await refusal(), K = await teamStore(), Rl = await relayLib(), S = await signLib(), at = await teamsAt(), key = await keyFileNow(); /* plant:nc-shell-teams */
     if (!vault.available()) {
       throw R.refuse(noKeyring()
-        ? "A team key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available."
-        : "This computer cannot keep a team key for this Windows account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.");
+        ? "This computer cannot keep a team key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio."
+        : "This computer cannot keep a team key for this Windows account.");
     }
     /* THE CATALOG-KEYED PRESS IS GONE: "This catalog has a team already, so no other was started." refused a catalog whose folder had a team kept for it
        (plant:rs926-kept), one that remembered sealing (plant:rs926-mark), or whose folder held a team file (plant:rs926-file), at plant:rs926-first. A team is made with no
@@ -5344,7 +5351,6 @@ async function licenceNow() {
       && st.orgDesksAsked !== st.licenceRef, /* plant:t-ask-once */
     /* Whether this system's store seals for real (vault.available); where it does not, no sign-in is kept and Account says so. */
     signinKeeps: vault.available(),
-    ...(vault.available() ? {} : { signinUnkept: noKeyring() ? "keyring" : "windows-seal" }),
     hasKey: !!lead,
     signing: await signingNow(),
     relayTeams: (await relayLapses()).teams, /* plant:g2s-cover */
@@ -6111,13 +6117,13 @@ async function leadStoreRebind() {
     if (got.grant === "kept") relaySync();
   } catch (err) { process.stderr.write("studio  the sign-in was not renewed under the key the account carries: " + String(err && err.message || err) + "\n"); }
 }
-/* What Account shows of the store: `line` "org" where the organisation has not allowed the folder, "keyring" where no keyring is open (Linux), "windows-seal" where Windows could not seal, "blocked" where another step was,
+/* What Account shows of the store: `line` "org" where the organisation has not allowed the folder, "blocked" where another step was,
    "" otherwise; `notice` the latest other Studio that opened this key from the store within LEAD_STORE_NOTICE_MS ({host, at}), or
    null; `held` whether the store holds everything this Studio carries (heldAll). Null before any look in this run. */
 async function leadStoreShown() {
   if (!leadStoreMade || readServiceState().by !== "signin") return null;
   const look = leadStoreMade.now(), why = look && look.state === "unavailable" ? look.why : "";
-  const line = !why || why === "offline" || why === "signin" ? "" : why === "org" || why === "consent" ? "org" : why === "keyring" ? (noKeyring() ? "keyring" : "windows-seal") : "blocked";
+  const line = !why || why === "offline" || why === "signin" ? "" : why === "org" || why === "consent" ? "org" : "blocked";
   const n = leadStoreMade.notices().find((x) => Date.now() - x.at < LEAD_STORE_NOTICE_MS) || null;
   let held = false;
   try { held = await leadStoreMade.heldAll(); } catch { held = false; }
@@ -7322,7 +7328,7 @@ answer("studio:ai-save", async (e, provider, endpoint, model, key, forget) => gu
   /* Whether a kept key is forgotten below because the address moved: the answer says so (keyDropped), and the card with it. */
   const dropped = !drop && !newKey && next.endpoint !== cfg.endpoint && !!aiKeyRead();
   let sealed = null;
-  if (newKey) { sealed = C.keySealed(vault, next.endpoint, newKey); if (!sealed) throw R.refuse(noKeyring() ? C.SAID.unsealed : C.SAID.unsealedWindows); }
+  if (newKey) { sealed = C.keySealed(vault, next.endpoint, newKey); if (!sealed) throw R.refuse(C.SAID.unsealed); }
   fs.mkdirSync(path.dirname(aiServiceAt()), { recursive: true });
   writeWhole(aiServiceAt(), JSON.stringify({ format: 1, kind: "etiuda-studio-ai", provider: want.provider, endpoint: want.endpoint, model: want.model }, null, 1) + "\n");
   if (drop) aiKeyWrite(null);
@@ -8721,12 +8727,29 @@ function trayWords() {
 }
 
 function launchHidden() {
-  return Array.isArray(process.argv) && process.argv.includes("--hidden");
+  return Array.isArray(process.argv) && process.argv.includes("--hidden")
+    && trayHostShown(); /* plant:hidden-tray */
 }
 
 let quitOnClose = false;
 let quitOnCloseKnown = false;
+/* A WINDOW CLOSED INTO THE TRAY MUST BE FOUND THERE AGAIN. On Linux an icon shows only where a StatusNotifier host runs,
+   and Electron makes a tray whether or not one does, so there the host's answer decides and no answer is no host: the
+   close quits as Quit on close would, a start with --hidden opens its window, and Settings shows Quit. Asked at start and
+   again when the tray is made, through src/keyring-bus.cjs trayHostAnswers. */
+function trayShown(platform, hostAnswers) {
+  if (platform !== "linux") return true; /* plant:tray-shown-platform */
+  let shown = false;
+  try { shown = hostAnswers() === true; } catch { shown = false; } /* plant:tray-shown-host */
+  return shown;
+}
+let trayHostSeen = null;
+function trayHostShown(fresh) {
+  if (fresh || trayHostSeen === null) trayHostSeen = trayShown(process.platform, trayHostAnswers);
+  return trayHostSeen;
+}
 function readQuitOnClose() {
+  if (!trayHostShown()) return true; /* plant:tray-host-quit */
   if (!quitOnCloseKnown) {
     const s = readStore();
     quitOnClose = !!(s && s.quitOnClose);
@@ -8764,6 +8787,10 @@ function setTrayNotes(on) {
    does (loginItemTo above). */
 function loginItemStateNow() {
   let openAtLogin = false;
+  if (process.platform === "linux") {
+    try { openAtLogin = linuxAutostartOn(); } catch { /* the file could not be read */ }
+    return { openAtLogin };
+  }
   try {
     const now = loginItemsNow();
     openAtLogin = !!(now && now.any);
@@ -8931,6 +8958,7 @@ function ensureTray() {
       onQuit: () => { trayQuit(); },
       items: trayMenuItems(),
     });
+    trayHostShown(true);
     if (typeof rebuildTrayMenu === "function") rebuildTrayMenu();
   } catch (e) {
     console.error("studio: the tray could not be created - " + e.message);
@@ -9491,6 +9519,7 @@ if (studioRuns) app.whenReady().then(async () => {
   session.defaultSession.setPermissionCheckHandler(() => false);
   session.defaultSession.setDevicePermissionHandler(() => false);
   if (SPELLING) spellingFromPackage(session.defaultSession);
+  trayHostShown(true);
   const win = createWindow();
   const asideAt = app.isPackaged ? setTimeout(dropSetAside, 10000) : null; /* only a packaged build has a copy aside to drop */
   if (asideAt && asideAt.unref) asideAt.unref();

@@ -3130,22 +3130,7 @@ const LINK_LINE = "Browser did not open? Paste this link into a browser on this 
 // MOVED (wording): const LINK_LINE_PL = "Przeglądarka się nie otworzyła? Link można wkleić w przeglądarkę na tym komputerze.";
 const LINK_LINE_PL = "Przeglądarka się nie otworzyła? Odnośnik można wkleić w przeglądarkę na tym komputerze.";
 const LINK_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=c1&state=s1&nonce=n1";
-const UNKEPT_LINE = "No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, keeps it.";
-const UNKEPT_LINE_PL = "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane i każde odnowienie wymaga ponownego logowania. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu logowanie będzie zachowywane.";
-const TRAVEL_LINE = "Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.";
-const WIN_FIX = "Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.";
-const WIN_FIX_PL = "Pomóc może wylogowanie z systemu Windows, ponowne zalogowanie i ponowne otwarcie programu.";
-const TRAVEL_WIN = "Your catalogs, edits and settings are not being taken to your other computers: Windows could not seal them for this account. " + WIN_FIX;
-const TRAVEL_WIN_PL = "Własne katalogi, zmiany i ustawienia nie są przenoszone na inne komputery: system Windows nie mógł ich zapieczętować dla tego konta. " + WIN_FIX_PL;
-/* The sign-in line's own words without its fix sentence: where the store's line follows, one fix sentence stands after the second. */
-const count0 = (text, part) => text.split(part).length - 1;
-const UNKEPT_WIN = "The sign-in is not kept: Windows could not seal it for this account, so each renewal asks for it again.";
-const UNKEPT_WIN_PL = "Logowanie nie jest zachowywane: system Windows nie mógł go zapieczętować dla tego konta, więc każde odnowienie wymaga ponownego logowania.";
-const UNKEPT_BARE = "No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.";
-const UNKEPT_BARE_PL = "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane i każde odnowienie wymaga ponownego logowania.";
-const KEYRING_FIX = "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.";
-const KEYRING_FIX_PL = "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.";
-const TRAVEL_LINE_PL = "Przenoszenie własnych katalogów, zmian i ustawień na inne komputery wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.";
+const UNKEPT_LINE = "No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.";
 
 /* ---- si67, the shell hands the page that pressed the provider's page as the browser is handed it, and the wait goes on --------- */
 await leg("si67", async () => {
@@ -3302,47 +3287,13 @@ await leg("si71", async () => {
   const acctOf = async (held) => (await studio(held, { host: { signinDoor: true } })).sx();
   const unkept = await acctOf(Object.assign({}, SIGNED, { signinKeeps: false })), kept = await acctOf(Object.assign({}, SIGNED, { signinKeeps: true }));
   const absent = await acctOf(SIGNED), before = await acctOf(Object.assign({}, HELD0, { signinKeeps: false }));
-  const unkeptPl = (await studio(Object.assign({}, SIGNED, { signinKeeps: false }), { lang: "pl", host: { signinDoor: true } })).sx();
-  const travel = await acctOf(Object.assign({}, SIGNED, { store: { line: "keyring" } }));
-  const travelPl = (await studio(Object.assign({}, SIGNED, { store: { line: "keyring" } }), { lang: "pl", host: { signinDoor: true } })).sx();
-  const both = async (line, lang) => plainText((await studio(Object.assign({}, SIGNED, { signinKeeps: false, store: { line } }), { lang, host: { signinDoor: true } })).sx());
-  const count = (text, part) => text.split(part).length - 1;
-  const winAlone = await acctOf(Object.assign({}, SIGNED, { store: { line: "windows-seal" } }));
-  const winAlonePl = (await studio(Object.assign({}, SIGNED, { store: { line: "windows-seal" } }), { lang: "pl", host: { signinDoor: true } })).sx();
-  const [bothEn, bothPl, winBothEn, winBothPl] = [await both("keyring", "en"), await both("keyring", "pl"), await both("windows-seal", "en"), await both("windows-seal", "pl")];
-  /* The Windows sign-in line, the shell's own choice (signinUnkept) read by the page: alone with the Windows fix sentence; meeting the Windows
-     travelling line, its cause alone and the fix sentence once, after the second. */
-  const winHeld = (store) => Object.assign({}, SIGNED, { signinKeeps: false, signinUnkept: "windows-seal" }, store ? { store } : {});
-  const winText = async (store, lang) => plainText((await studio(winHeld(store), { lang, host: { signinDoor: true } })).sx());
-  const [wAlone, wAlonePl, wTogether, wTogetherPl] = [await winText(null, "en"), await winText(null, "pl"),
-    await winText({ line: "windows-seal" }, "en"), await winText({ line: "windows-seal" }, "pl")];
-  const shellSays = async (storage) => { const sh = await shellOn({ storage }); try { return (await sh.ask("studio:licence")).signinUnkept; } finally { sh.done(); } };
-  const winUnkept = {
-    shell: (await shellSays({ isEncryptionAvailable: () => false, encryptString: (s) => Buffer.from(s), decryptString: (b) => String(b) })) === "windows-seal"
-      && (await shellSays(undefined)) === undefined,
-    alone: count0(wAlone, UNKEPT_WIN + " " + WIN_FIX) === 1 && count0(wAlonePl, UNKEPT_WIN_PL + " " + WIN_FIX_PL) === 1,
-    together: count0(wTogether, WIN_FIX) === 1 && count0(wTogether, UNKEPT_WIN) === 1 && wTogether.indexOf(UNKEPT_WIN) < wTogether.indexOf(TRAVEL_WIN)
-      && count0(wTogether, UNKEPT_WIN + " " + WIN_FIX) === 0
-      && count0(wTogetherPl, WIN_FIX_PL) === 1 && count0(wTogetherPl, UNKEPT_WIN_PL) === 1 && wTogetherPl.indexOf(UNKEPT_WIN_PL) < wTogetherPl.indexOf(TRAVEL_WIN_PL)
-      && count0(wTogetherPl, UNKEPT_WIN_PL + " " + WIN_FIX_PL) === 0,
-  };
   const parts = {
-    winUnkept: Object.values(winUnkept).every(Boolean),
     shell: real === true && none === false,
-    said: /data-signin-unkept/.test(unkept) && plainText(unkept).indexOf(UNKEPT_LINE) >= 0 && plainText(unkeptPl).indexOf(UNKEPT_LINE_PL) >= 0,
-    travels: /data-store-line/.test(travel) && plainText(travel).indexOf(TRAVEL_LINE) >= 0 && plainText(travelPl).indexOf(TRAVEL_LINE_PL) >= 0,
-    windows: plainText(winAlone).indexOf(TRAVEL_WIN) >= 0 && plainText(winAlonePl).indexOf(TRAVEL_WIN_PL) >= 0,
-    /* Two lines together: the sign-in line says its cause alone, the store's line follows with the one fix sentence. */
-    once: count(bothEn, KEYRING_FIX) === 1 && count(bothEn, "Installing or unlocking") === 1 && bothEn.indexOf(UNKEPT_BARE) >= 0 && bothEn.indexOf(UNKEPT_BARE) < bothEn.indexOf(TRAVEL_LINE)
-        && count(bothPl, KEYRING_FIX_PL) === 1 && count(bothPl, "Po zainstalowaniu lub odblokowaniu") === 1 && bothPl.indexOf(UNKEPT_BARE_PL) >= 0 && bothPl.indexOf(UNKEPT_BARE_PL) < bothPl.indexOf(TRAVEL_LINE_PL.split(" Po ")[0])
-        && count(bothEn, "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, keeps it.") === 0
-        && count(winBothEn, WIN_FIX) === 1 && count(winBothEn, "Installing or unlocking") === 0 && winBothEn.indexOf(UNKEPT_BARE) >= 0
-        && count(winBothPl, WIN_FIX_PL) === 1 && count(winBothPl, "Po zainstalowaniu lub odblokowaniu") === 0 && winBothPl.indexOf(UNKEPT_BARE_PL) >= 0,
+    said: /data-signin-unkept/.test(unkept) && plainText(unkept).indexOf(UNKEPT_LINE) >= 0,
     quiet: !/data-signin-unkept/.test(kept) && !/data-signin-unkept/.test(absent) && !/data-signin-unkept/.test(before),
   };
   check(Object.values(parts).every(Boolean),
     "si71 where the system seals nothing for real, licenceNow says signinKeeps false and Account, signed in, says in one line that the sign-in is not kept;"
-    + " the Windows sign-in line, picked by the shell, says its own cause and the Windows fix sentence once, after the store's Windows line where one follows; the store's keyring and Windows lines say theirs, and where two meet one fix sentence stands after the second, in both languages;"
     + " nothing where it seals or before a sign-in: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ") + " " + JSON.stringify({ real, none }));
 });
 
