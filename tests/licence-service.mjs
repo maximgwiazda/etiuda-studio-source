@@ -348,6 +348,8 @@
  *   TW19 an expired licence names nobody (finding 2); its owner still reads "ended: expired" (c)
  *   TW20 freed on one licence and signed in afresh, an accepted ask seats the desk (finding 9, A5c); freed after that sign-in, not (b)
  *   TW21 a freed desk diverted to their own desk trial keeps their admission by name on quiet renewals (a) and late diversion (b)
+ *   TW22 a person whose own Studio trial runs is seated on it, never left waiting on another's full licence, whichever licence is newer (a, b)
+ *   TW23 a person whose own Studio trial is full for them is seated on another's licence that admits them with room, whichever is newer (a, b)
  * THE MEMBER CERTIFICATE MARKED AND BOUNDED (the addendum on the member certificate; the decisions):
  *   RS7m the pinned relay takes the service's marked member certificate (skipped at a pin before the relay's part C)
  *   RS15 one member key standing per Studio key and person: a change inside MEMBER_CHANGE_DAYS refused, the standing key's certificate
@@ -403,7 +405,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2414; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2417; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -14946,6 +14948,99 @@ async function legs(K, ck) {
       + JSON.stringify({ s1: e2s1.body && e2s1.body.seat, s1b: e2s1b.body && e2s1b.body.seat, s3: [e2s3.status, e2s3.body && e2s3.body.reason, e2s3.body && e2s3.body.seat] }));
   });
 
+  /* A LICENCE OF THEIR OWN BEFORE A WAIT ON ANOTHER'S: a person whose own Studio trial runs is seated on it, never left waiting on another's full
+     licence, whichever is the newer id. Staged by sign-ins, admissions and the attach: they sit on a third licence whose paid end then passes,
+     colleagues fill their trial, another's full trial admits them. (a) their trial the older licence, (b) the newer. */
+  await leg("TW22", async () => {
+    const tok = (w, sub) => googleToken(w, { sub });
+    const studio = async (w, sub) => { const k = newKey(); const r = await signin(w, k, GOOG, tok(w, sub)); return { k, sub, code: r.body && r.body.me, trial: w.bound(k) }; };
+    const corner = async (label, ownFirst) => {
+      const w = world(K), pp = personHash(w, G_ISS, label + "-p");
+      let p, q;
+      if (ownFirst) { p = await studio(w, label + "-p"); w.clock.now += 1000; q = await studio(w, label + "-q"); }
+      else { q = await studio(w, label + "-q"); w.clock.now += 1000; p = await studio(w, label + "-p"); }
+      /* Colleagues of each, with codes of their own, admitted onto the person's trial and the other's while the person still sits on theirs. */
+      const mates = [], others = [];
+      for (let i = 0; i < 3; i++) mates.push(await studio(w, label + "-m" + i));
+      for (let i = 0; i < 2; i++) others.push(await studio(w, label + "-o" + i));
+      for (const m of mates) await admitPerson(w, p.k, m.code);
+      for (const o of others) await admitPerson(w, q.k, o.code);
+      /* A third licence, paid two days, admits the person, and their Studio sign-in moves their seat onto it. */
+      const z = await studio(w, label + "-z");
+      const paid = await attach(w, { personal: true, owner: z.code, org: "Third", seats: 3, order: "INV-" + label,
+        paidUntil: new Date(w.clock.now + 2 * DAY).toISOString().slice(0, 10) });
+      await admitPerson(w, z.k, p.code);
+      w.clock.now += 1000;
+      const moved = await signin(w, newKey(), GOOG, tok(w, label + "-p"));
+      /* The colleagues sign in again and fill the person's trial; the other's fills likewise, and then admits the person. */
+      w.clock.now += 1000;
+      for (const m of mates.concat(others)) await signin(w, newKey(), GOOG, tok(w, m.sub));
+      await admitPerson(w, q.k, p.code);
+      w.clock.now += 4 * DAY;
+      const seated = L => w.db.raw.prepare("SELECT COUNT(*) AS n FROM seats WHERE licence = ? AND person <> ? AND proved_at > ? AND seen_at > ?")
+        .get(L, pp, w.clock.now - 30 * DAY, w.clock.now - 30 * DAY).n;
+      const seatP = w.db.raw.prepare("SELECT licence FROM seats WHERE person = ?").get(pp);
+      const staged = { moved: moved.status === 200 && !!seatP && seatP.licence === paid.id,
+        ownFull: seated(p.trial) >= 3, otherFull: seated(q.trial) >= 3, ownNewer: p.trial > q.trial,
+        paidEnded: w.db.raw.prepare("SELECT paid_until FROM licences WHERE id = ?").get(paid.id).paid_until < w.clock.now };
+      const d = await deskSignin(w, tok(w, label + "-p"), { desk: label + "-p" });
+      const on = d.body && d.body.certificate ? (d.body.certificate.licence === refFor(w, p.trial) ? "own" : d.body.certificate.licence === refFor(w, q.trial) ? "other's" : "another") : null;
+      return { ok: staged.moved && staged.ownFull && staged.otherFull && staged.ownNewer === !ownFirst && staged.paidEnded
+        && d.status === 200 && certHolds(d.body.certificate) && on === "own" && !!d.body.seat && d.body.seat.on === "studio-trial" && d.body.reason !== "waiting",
+        said: JSON.stringify({ staged, answer: why(d), on, seat: d.body && d.body.seat }) };
+    };
+    const a = await corner("tw22a", true), b = await corner("tw22b", false);
+    ck(a.ok, "TW22a a person whose own Studio trial runs, older than another's full trial admitting them, is seated on their own and never left waiting: " + a.said);
+    ck(b.ok, "TW22b the same with their own trial the newer licence: seated on their own, never waiting: " + b.said);
+  });
+
+  /* ANOTHER'S LICENCE WITH ROOM BEFORE THEIR OWN FULL TRIAL (the person's own Studio trial comes after every licence with room): a person whose
+     own Studio trial is full for them is seated on another's licence that admits them and has room, never waiting, whichever is the newer id.
+     Staged as TW22, the other's trial left with room. (a) their trial the older licence, (b) the newer. */
+  await leg("TW23", async () => {
+    const tok = (w, sub) => googleToken(w, { sub });
+    const studio = async (w, sub) => { const k = newKey(); const r = await signin(w, k, GOOG, tok(w, sub)); return { k, sub, code: r.body && r.body.me, trial: w.bound(k) }; };
+    const corner = async (label, ownFirst) => {
+      const w = world(K), pp = personHash(w, G_ISS, label + "-p");
+      let p, q;
+      if (ownFirst) { p = await studio(w, label + "-p"); w.clock.now += 1000; q = await studio(w, label + "-q"); }
+      else { q = await studio(w, label + "-q"); w.clock.now += 1000; p = await studio(w, label + "-p"); }
+      /* Colleagues of the person, with codes of their own, admitted onto the person's trial while the person still sits on it. */
+      const mates = [];
+      for (let i = 0; i < 3; i++) mates.push(await studio(w, label + "-m" + i));
+      for (const m of mates) await admitPerson(w, p.k, m.code);
+      /* A third licence, paid two days, admits the person, and their Studio sign-in moves their seat onto it. */
+      const z = await studio(w, label + "-z");
+      const paid = await attach(w, { personal: true, owner: z.code, org: "Third", seats: 3, order: "INV-" + label,
+        paidUntil: new Date(w.clock.now + 2 * DAY).toISOString().slice(0, 10) });
+      await admitPerson(w, z.k, p.code);
+      w.clock.now += 1000;
+      const moved = await signin(w, newKey(), GOOG, tok(w, label + "-p"));
+      /* The colleagues sign in again and fill the person's trial; the other's trial, its owner alone on it, admits the person. */
+      w.clock.now += 1000;
+      for (const m of mates) await signin(w, newKey(), GOOG, tok(w, m.sub));
+      await admitPerson(w, q.k, p.code);
+      w.clock.now += 4 * DAY;
+      const seated = L => w.db.raw.prepare("SELECT COUNT(*) AS n FROM seats WHERE licence = ? AND person <> ? AND proved_at > ? AND seen_at > ?")
+        .get(L, pp, w.clock.now - 30 * DAY, w.clock.now - 30 * DAY).n;
+      const seatsOf = L => w.db.raw.prepare("SELECT seats FROM licences WHERE id = ?").get(L).seats;
+      const seatP = w.db.raw.prepare("SELECT licence FROM seats WHERE person = ?").get(pp);
+      const staged = { moved: moved.status === 200 && !!seatP && seatP.licence === paid.id,
+        ownFull: seated(p.trial) >= seatsOf(p.trial), otherRoom: seated(q.trial) < seatsOf(q.trial), ownNewer: p.trial > q.trial,
+        admitted: !!w.db.raw.prepare("SELECT 1 AS a FROM admits WHERE licence = ? AND org = ?").get(q.trial, "person:" + pp),
+        paidEnded: w.db.raw.prepare("SELECT paid_until FROM licences WHERE id = ?").get(paid.id).paid_until < w.clock.now };
+      const d = await deskSignin(w, tok(w, label + "-p"), { desk: label + "-p" });
+      const on = d.body && d.body.certificate ? (d.body.certificate.licence === refFor(w, p.trial) ? "own" : d.body.certificate.licence === refFor(w, q.trial) ? "other's" : "another") : null;
+      return { on, ok: staged.moved && staged.ownFull && staged.otherRoom && staged.admitted && staged.ownNewer === !ownFirst && staged.paidEnded
+        && d.status === 200 && certHolds(d.body.certificate) && on === "other's" && d.body.reason !== "waiting",
+        said: JSON.stringify({ staged, answer: why(d), on, seat: d.body && d.body.seat }) };
+    };
+    const a = await corner("tw23a", true), b = await corner("tw23b", false);
+    ck(a.ok, "TW23a a person whose own Studio trial is full for them, older than another's trial that admits them with room, is seated on the other's"
+      + " and never left waiting: " + a.said);
+    ck(b.ok && a.on === b.on, "TW23b the same with their own trial the newer licence: seated on the other's, as with it the older: " + b.said);
+  });
+
   /* REVIEW 4, FINDINGS 3 AND 4. Away from the seat-count checks: a running trial is handed when the paid licence that would
      outrank it cannot serve this person. r4b1 is N1 (the paid date has passed). r4b2 is A2c's lockout reached by setting the
      lead count on the row, not by N10's mid-period payment, so a later seat write that keeps the second seat until renewal
@@ -16992,11 +17087,18 @@ async function legs(K, ck) {
     /* The person signs in again on one computer; the other, never signed in on since the removal, stays ended, its renewal refused too. */
     const back = await signin(w, q2, MS, msToken(w, { sub: "kp3-q" }), { t: w.clock.now + 1 });
     const c2 = await check_(w, q2, { t: w.clock.now + 2 }), c1 = await check_(w, q1, { t: w.clock.now + 3 });
+    /* The ended key renews a minute on: refused before the seat is written, its refusal neither sees nor proves the person's seat. The batch
+       that binds the key refuses it too, so the answer alone cannot tell the read that refuses first from the one that refuses last. */
+    const seatRow = () => w.db.raw.prepare("SELECT seen_at, proved_at FROM seats WHERE code = ?" + KIND(w, "lead")).get(s.body.me) || null;
+    const seatWas = JSON.stringify(seatRow());
+    w.clock.now += 60000;
     const r1 = await renew(w, q1, MS, msToken(w, { sub: "kp3-q" }), { t: w.clock.now + 4 });
+    const seatNow = JSON.stringify(seatRow());
     ck(freed.status === 200 && ended.every(x => x === 0) && back.status === 200 && c2.status === 200 && !!c2.body.licence
-      && c1.status === 403 && c1.body.reason === "signin" && r1.status === 403 && r1.body.reason === "signin",
+      && c1.status === 403 && c1.body.reason === "signin" && r1.status === 403 && r1.body.reason === "signin" && seatWas !== "null" && seatNow === seatWas,
       "KP3 an owner's removal ends every key of the person: their sign-in again on one computer brings that one back, and the other is asked"
-      + " to sign in, its quiet renewal refused: " + [freed.status, JSON.stringify(ended), back.status, c2.status, c1.status, r1.status, r1.body && r1.body.reason].join(" "));
+      + " to sign in, its quiet renewal refused without seeing or proving the seat: " + [freed.status, JSON.stringify(ended), back.status, c2.status, c1.status, r1.status,
+        r1.body && r1.body.reason, seatWas, seatNow].join(" "));
   });
   await leg("KP4", async () => {
     const w = world(K), home = newKey(), stolen = newKey(), xk = newKey();
@@ -23404,10 +23506,11 @@ const PLANTS = [
   { name: "desk-renew-trial-holds", reds: ["TW8"], subs: [["core.mjs", "+ \"(?8 = 1 AND NOT \" + DESK_TRIAL_ROW + \" \" /* plant:desk-renew-holds */", "+ \"(?8 = 1 AND 1 \" /* plant:desk-renew-holds */"]] },
   { name: "owner-bars-running", reds: ["TW15"], subs: [["core.mjs", `+ " AND o.paid_until > " + q(now) + ") " /* plant:owner-bars-running */`, `+ ") "`]] },
   { name: "desk-renew-stays", reds: ["s118e"], subs: [["core.mjs", "+ \"(?8 = 1 AND NOT ", "+ \"(?8 = 2 AND NOT "]] },
-  /* Q9 alone: since the one seat the order's later keys already choose Q14's personal licence, so Q14 no longer shows room-first. */
-  { name: "desk-room-first", reds: ["Q9"], subs: [["core.mjs", "+ \"(NOT (trial_ends IS NOT NULL AND owner = ?5) AND \" + room + \") DESC, \" /* plant:desk-room-first */", "/* plant:desk-room-first */"]] },
-  /* A person's own Studio trial back among the rest: their desk-only purchase loses to it and rides their desk trial (B-1's order). */
-  { name: "desk-own-paid-first", reds: ["s77d", "s77e", "TW7"], subs: [["core.mjs", "+ \"(NOT \" + DESK_TRIAL_ROW + \" AND trial_ends IS NOT NULL AND owner = ?5) ASC, \" + DESK_TRIAL_ROW + \" ASC, \" /* plant:desk-own-paid-first */", "+ DESK_TRIAL_ROW + \" ASC, \" /* plant:desk-own-paid-first */"]] },
+  /* Without the term the next one ranks the person's own Studio trial with room before another's licence with room, so a fresh sign-in stays on
+     their trial: every check below, as one run of every leg under the plant found it. Q9 is not among them: the order's later keys choose alike. */
+  { name: "desk-room-first", reds: ["s81a", "s87e", "CR4", "CR5", "s102k", "s109e", "s109f", "s115a", "s118b", "d5f", "OB15", "Q15b", "TW8", "TW2", "TW10", "TW11", "TW11b", "TW21a", "TW21b", "TW22a", "TW22b", "TW23a", "TW23b", "r4b3", "SB2c", "SB2f", "LM2", "SR7", "MM1c", "MM6", "MM9", "MM21", "MM22", "MM26", "MM33", "MM34", "MM45a", "TETH1c", "CA11b", "CA11c", "CA11e", "CA11i", "MU5", "MU5t", "MU5r", "CA18", "CA20"], subs: [["core.mjs", "+ \"(NOT (trial_ends IS NOT NULL AND owner = ?5) AND \" + room + \") DESC, \" /* plant:desk-room-first */", "/* plant:desk-room-first */"]] },
+  /* plant:desk-own-paid-first is retired: the term it took out decides only between licences with no room for the person, and there it
+     leaves them waiting on another's full licence while their own trial runs, the fault TW22 shows; its mend removes the term. */
   { name: "desk-room-in-force", reds: ["Q15a"], subs: [["core.mjs", `      + "AND o.proved_at > ?1 - ?7) < " + inForceCol("seats", "licences.id", "?1", "licences") + ")"; /* plant:desk-room-in-force */`,
     `      + "AND o.proved_at > ?1 - ?7) < licences.seats)";`]] },
   { name: "lead-holds-in-force", reds: ["Q15b"], subs: [["core.mjs", "\" END)) < \" + inForceCol(\"seats\", \"l.id\", NOW, \"l\") + \")\"; /* plant:lead-holds-in-force */", "\" END)) < l.seats)\"; /* plant:lead-holds-in-force */"]] },
