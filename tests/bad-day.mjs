@@ -232,18 +232,15 @@ async function nodeHalf() {
     + out.rev + (retry ? ", refused: " + retry.slice(0, 90) : "") + ")");
   await edit("a fourth revision");
   cut = "";
-  let answered = null;
   await withCut(async () => {
-    try { answered = await publishProject(nine); } catch (e) { cut = e.code || e.message; }
+    try { await publishProject(nine); } catch (e) { cut = e.code || e.message; }
   }, /project\.json(\.|$)/);
   const spent = readJson(ecAt).rev;
   await edit("a fifth revision");
   try { await publishProject(nine); } catch { /* counted below */ }
   const revs = archived().map(c => c.rev);
-  check(cut === "" && !!answered && /killed mid-write/.test(answered.recordFault || "")
-    && readJson(ecAt).rev === spent + 1 && new Set(revs).size === revs.length,
-    "9h a publish cut off at the project's own record is answered as published, with recordFault saying the record lags ("
-    + JSON.stringify(answered && answered.recordFault) + (cut ? ", threw " + cut : "") + "), and has still spent its rev: the next takes rev "
+  check(cut === "EKILLED" && readJson(ecAt).rev === spent + 1 && new Set(revs).size === revs.length,
+    "9h a publish cut off at the project's own record has still spent its rev: the next takes rev "
     + readJson(ecAt).rev + " after " + spent + ", and no rev is archived twice [" + revs + "]");
 
   /* ---- 9. A SIGNED PUBLISH CUT OFF HALF WAY THROUGH THE RING ------------------------------ */

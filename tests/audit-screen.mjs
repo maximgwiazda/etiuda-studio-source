@@ -154,7 +154,6 @@ async function main(argv) {
     };
     const state = async (js) => JSON.parse(await page.evaluate("JSON.stringify(" + js + ")"));
 
-    await press('#rail [data-act="home"][data-v="library"]', 500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await press('[data-act="open"][data-dir="' + dir.replace(/\\/g, "\\\\") + '"]', 900);
     /* EACH READ WAITS FOR THE SCREEN IT READS (board 801): the audit section and an edition's
        pick both ask the disk and paint when the answer comes, so the fact is the screen painted

@@ -77,7 +77,7 @@ if (want("wlf1")) {
     return out;
   };
   const en = cellsOf("en"), pl = cellsOf("pl");
-  check(en.harbour.text === "rev 1 2026-09-17" && /^<td class="col-pub">rev(?: |&nbsp;|\u00a0)1 <span class="mono">2026-09-17<\/span><\/td>$/.test(en.harbour.cell.split(NB).join(" "))
+  check(en.harbour.text === "rev 1 2026-09-17" && /^<td>rev(?: |&nbsp;|\u00a0)1 <span class="mono">2026-09-17<\/span><\/td>$/.test(en.harbour.cell.split(NB).join(" "))
     && en.pier.text === "rev 4" && !/mono/.test(en.pier.cell) && en.quay.text === "not yet"
     && pl.harbour.text === "wersja 1 2026-09-17" && /<span class="mono">2026-09-17<\/span>/.test(pl.harbour.cell) && pl.pier.text === "wersja 4",
     "wlf1 the Library's Published cell says the rev, then the dated edition in the dim small type, and the rev alone where there is no date", { en, pl });

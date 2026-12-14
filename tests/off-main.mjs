@@ -301,8 +301,6 @@ async function main(argv) {
     check(!planned.error && planned.planMs > 400 && planned.hostMs < 250,
       "3a a trivial call made while a " + planned.rows + "-row plan runs for " + planned.planMs
       + " ms is answered in " + planned.hostMs + " ms");
-    await page.evaluate(() => { const b = document.querySelector('#rail [data-act="home"][data-v="library"]'); if (b) b.click(); }); /* the start screen is the Overview: a catalog's row is in Catalogs */
-    await new Promise(r => setTimeout(r, 500));
     const seen = await page.evaluate(async (dir) => {
       const row = Array.from(document.querySelectorAll('[data-act="open"]'))
         .find(x => x.getAttribute("data-dir") === dir);

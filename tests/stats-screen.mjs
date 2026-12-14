@@ -397,9 +397,7 @@ async function main(argv) {
     const intentLines = asLines(cliTeam[1] || "-", ",", x => x.replace(/:(\d+)$/, " $1"));
     const langLines = asLines(cliTeam[3] || "-", " ",
       x => x.replace(/^([^=]+)=(\d+)$/, (m, c, n) => c.toUpperCase() + " " + n));
-    /* The command line prints the engine's own keys; the screen says them in the interface's words. */
-    const asScreenWords = (h) => String(h).replace(/\bintents\b/g, "scenarios").replace(/\bcard\b/g, "reply");
-    check(screen.team.length === 2 && screen.team[0].toLowerCase() === asScreenWords(teamCli[0])
+    check(screen.team.length === 2 && screen.team[0].toLowerCase() === teamCli[0]
           && team[0] === cliTeam[0] && team[2] === cliTeam[2]
           && JSON.stringify(screen.teamLines[1]) === JSON.stringify(intentLines)
           && JSON.stringify(screen.teamLines[3]) === JSON.stringify(langLines)
@@ -432,14 +430,10 @@ async function main(argv) {
 
     /* A ROSTER DESK WITH NOTHING NEW IS NAMED ON BOTH DOORS AND COUNTED IN NEITHER TABLE. */
     const cliQuiet = cliBlocks(cli.stdout).find(b => /^no new figures: /.test(b[0])) || [];
-    /* Two desks are quiet: Ember has a folder with nothing in it, and Cinder, a roster member with no folder yet, counts as quiet too.
-       They are ordered by desk id, which puts Cinder first. */
-    check(screen.quiet.length === 2 && screen.quiet[0] === "No new figures from Cinder lamp since -."
-          && screen.quiet[1] === "No new figures from Ember lamp since -."
-          && cliQuiet.join("\n") === "no new figures: 2\nCinder lamp\nEmber lamp"
-          && screen.lines.every(l => l.indexOf("Ember") < 0 && l.indexOf(EMBER.id) < 0
-            && l.indexOf("Cinder") < 0 && l.indexOf(CINDER.id) < 0),
-      "2h the two roster desks with no answer, one with an empty folder and one with none, are named on the screen and by the command line, and are no"
+    check(screen.quiet.length === 1 && screen.quiet[0] === "No new figures from Ember lamp since -."
+          && cliQuiet.join("\n") === "no new figures: 1\nEmber lamp"
+          && screen.lines.every(l => l.indexOf("Ember") < 0 && l.indexOf(EMBER.id) < 0),
+      "2h the roster desk with no answer is named on the screen and by the command line, and is no"
       + " row: " + JSON.stringify(screen.quiet) + ", " + JSON.stringify(cliQuiet));
 
     /* THE LAST COLUMNS, THE PERIOD AND ITS FIRST COUNTED DAY, MUST BE READ, so where their

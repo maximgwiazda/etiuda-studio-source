@@ -2108,7 +2108,7 @@ async function main(argv) {
     const k = crypto.createPublicKey(priv).export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
     return { id: "k-" + crypto.createHash("sha256").update(Buffer.from(k, "hex")).digest("hex").slice(0, 16), key: k, priv };
   };
-  const [DA, DB, DC, DD] = [pairOf5(0x51), pairOf5(0x52), pairOf5(0x53), pairOf5(0x54)];
+  const [DA, DB, DC, DD, DE] = [pairOf5(0x51), pairOf5(0x52), pairOf5(0x53), pairOf5(0x54), pairOf5(0x55)];
   const p5 = fresh("p5"), p5share = path.join(p5, "share");
   fs.mkdirSync(p5share, { recursive: true });
   const p5dir = (await S.newProject(path.join(p5, "projects"), "Versions", [{ code: "en", name: "English" }])).dir;
@@ -2117,21 +2117,23 @@ async function main(argv) {
   fs.writeFileSync(p5key, JSON.stringify(await makeKeyFile({ passphrase: PASS }), null, 1) + "\n");
   const p5lead = readJson(p5key);
   let p5team = T.newTeam({ catalogs: [readJson(path.join(p5dir, "draft.json")).id], lead: { keyId: p5lead.keyId, public: p5lead.public } });
-  for (const [d5, n5] of [[DA, "Up to date"], [DB, "Forged"], [DC, "Older"], [DD, "Silent"]])
+  for (const [d5, n5] of [[DA, "Up to date"], [DB, "Forged"], [DC, "Older"], [DD, "Silent"], [DE, "Elsewhere"]])
     p5team = T.withDesk(p5team, { id: d5.id, key: d5.key, box: crypto.randomBytes(32).toString("hex") }, n5);
   const p5wrote = (await T.writeTeam(p5share, p5team, { key: p5key, passphrase: PASS })).team;
   const StatsE = (await import("../src/engine.mjs")).statsRules();
-  const answer5 = (desk, engine, by) => {
+  const answer5 = (desk, engine, by, team) => {
     const body = { format: 1, kind: "etiuda-statistics", desk: desk.id, engine, period: { from: "2026-10-01", to: "2026-10-31" },
       sync: "2026-10-31 09:00", cards: [], intents: [], misses: 0, langs: {}, sig: { alg: "Ed25519", keyId: desk.id } };
     body.sig.value = crypto.sign(null, StatsE.statsAnswerSignedBytes(body), (by || desk).priv).toString("hex");
-    const env = StatsE.sealStatsLead(p5wrote.lead.box, p5wrote.id, p5wrote.lead.keyId, desk.id, JSON.stringify(body));
+    const env = StatsE.sealStatsLead(p5wrote.lead.box, team || p5wrote.id, p5wrote.lead.keyId, desk.id, JSON.stringify(body));
     fs.mkdirSync(path.join(p5share, "desks", desk.id), { recursive: true });
     fs.writeFileSync(path.join(p5share, "desks", desk.id, "stats.estat"), JSON.stringify(env, null, 1) + "\n");
   };
   answer5(DA, "2.0.0");
   answer5(DB, "2.0.0", DA);
   answer5(DC, "1.9.0");
+  /* Sealed to the same lead for another of their teams, and left in this team's folder: no version here. */
+  answer5(DE, "2.0.0", null, T.newTeam({ catalogs: [], lead: { keyId: p5lead.keyId, public: p5lead.public } }).id);
   const p5a = async (Sm) => {
     const f = await Sm.desksFor(p5dir, p5key, { passphrase: PASS });
     const by = {};
@@ -2140,11 +2142,11 @@ async function main(argv) {
     process.stdout.write("       versions " + JSON.stringify(Object.keys(by).map((k) => [k, by[k].version, by[k].below])) + "\n");
     return f.minEngine === "2.0.0" && by["Up to date"] && by["Up to date"].version === "2.0.0" && by["Up to date"].below === false
       && by.Forged && by.Forged.version === "" && by.Older && by.Older.version === "1.9.0" && by.Older.below === true
-      && by.Silent && by.Silent.version === "" && by.Silent.below === false
+      && by.Silent && by.Silent.version === "" && by.Silent.below === false && by.Elsewhere && by.Elsewhere.version === ""
       && ((shut.team && shut.team.roster) || []).every((r) => r.version === "");
   };
   await leg("p5a the Desks screen's read gives each member the Etiuda version its own signed statistics answer reports, none for an"
-    + " answer another desk's key signed or no answer, marks a desk below the next edition's minEngine, and reads nothing without"
+    + " answer another desk's key signed, one sealed for another team or no answer, marks a desk below the next edition's minEngine, and reads nothing without"
     + " the lead's secret (red where a version is not read, or is taken from an answer the desk did not sign)", async () => p5a(S));
 
   const p5b = async (src) => {
@@ -2179,6 +2181,7 @@ async function main(argv) {
     ["u2p", "ui/app.js", "u2-hold-licence", async (c) => !(await u2h(uiSources(c)))],
     ...SHELL_U2_PLANTS,
     ["p5p", "src/studio.mjs", "p5-version-genuine", async (c) => !(await p5a(await import(pathToFileURL(path.join(c, "src", "studio.mjs")).href)))],
+    ["p5p", "src/studio.mjs", "p5-version-team", async (c) => !(await p5a(await import(pathToFileURL(path.join(c, "src", "studio.mjs")).href)))],
     ["p5p", "src/studio.mjs", "p5-version-row", async (c) => !(await p5a(await import(pathToFileURL(path.join(c, "src", "studio.mjs")).href)))],
     ["p5p", "ui/app.js", "p5-page-version", async (c) => !(await p5b(uiSources(c)))],
   ];
@@ -2193,6 +2196,7 @@ async function main(argv) {
     "u2-hold-act": () => "",
     "u2-hold-licence": (l) => l.replace("(newerStands() ?", "(false ?"),
     "p5-version-genuine": () => "",
+    "p5-version-team": (l) => l.replace(" || doc.team !== String(team.id)", ""),
     "p5-version-row": (l) => l.replace(/version: [^/]*,/, "version: \"\","),
     "p5-page-version": (l) => l.replace("if (top.r.version)", "if (false)"),
   }, SHELL_U2_REMOVE);

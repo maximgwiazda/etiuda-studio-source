@@ -4981,6 +4981,10 @@ function writeServiceState(next) {
 const LICENCE_SAID = {
   /* The copywriter's. */
   refused: "The licence service did not accept this, so nothing was changed. Try again; if it happens again, write to us through etiuda.dev.",
+  /* A Remove from the licence of a person who became a co-administrator meanwhile (the service's "coadmin", ownership 9). */
+  coadmin: "This person has become a co-administrator, so they were not removed. Take away their co-administrator role first; the owner or any co-administrator can.", /* plant:said-coadmin */
+  /* An act asked from a sheet of a licence this Studio no longer acts on (ownership 7). */
+  "shown-moved": "The licence shown changed while this was open, so nothing was sent. Start again.",
   /* "Nothing changed." added by the copywriter for the sign-in bug hunt, finding 5, so the desk's sentence and Studio's read alike. */
   stale: "This computer's clock is more than five minutes out, so the licence service did not take the request. Nothing changed. Once the clock is right, try again.",
   "slow-down": "There have been too many tries in the last hour. Try again later.",
@@ -5110,6 +5114,12 @@ function administeredList(st) {
   const c = st.by === "admin" && st.adminCard && typeof st.adminCard === "object" ? st.adminCard : null; /* plant:admin-card-administers */
   return c && REF_RE.test(String(c.licence)) && c.seats ? [{ licence: c.licence, name: typeof c.org === "string" && c.org ? c.org : null, role: "directory",
     held: Number(c.seats.held) || 0, of: Number(c.seats.of) || 0 }] : [];
+}
+/** The licence this person owns, as {licence}, from what they administer, else the one their key sits on; {} where neither is known. */
+function ownedLicence(st) {
+  const own = administeredList(st).find((x) => x.role === "owner");
+  const ref = own ? own.licence : st.licenceRef;
+  return typeof ref === "string" && REF_RE.test(ref) ? { licence: ref } : {};
 }
 function adminLicenceOf(st) {
   const list = administeredList(st);
@@ -6189,11 +6199,18 @@ function adminSeatsOf(a) {
   return { as: a.as, coadmins: (a.coadmins || []).map((x) => (x.coadmin ? Object.assign({ address: addr(x.coadmin) }, x) : x)),
     lapsed: (a.lapsed || []).map((x) => (x.coadmin ? Object.assign({ address: addr(x.coadmin) }, x) : x)), transfer: a.transfer || null };
 }
+/* AN ACT ASKED FROM A SHEET OF ANOTHER LICENCE (ownership 7): the page hands the licence its tab showed; where this Studio no longer acts on
+   it (chosen elsewhere, or authority over it lost and the next check keeping another), the act is refused and nothing is sent. A call
+   that names none ("") is taken as before. */
+function shownHolds(R, st, shown) {
+  if (shown && shown !== adminLicenceOf(st)) throw R.refuse(licenceSaid("shown-moved")); /* plant:admin-shown-holds */
+}
 /* THE ADMINISTRATOR'S ACTS ON WHAT WAITS AND WHAT LAPSED, each on the licence the tab shows, each answered with the seats read again: the
    licence chosen on this computer; the owner's cancel of the open transfer; a lapse dismissed on every computer; a pending address withdrawn. */
-async function adminAct(R, run) {
+async function adminAct(R, run, shown) {
   const st = readServiceState();
   if (st.by !== "signin" || !administersView(st).administers.length) throw R.refuse(licenceSaid("refused"));
+  shownHolds(R, st, shown);
   const open = await leadReady(R);
   const a = await run(await licenceClient(), open);
   if (!a || a.ok !== true) throw R.refuse(licenceSaid((a && a.reason && LICENCE_SAID[a.reason]) ? a.reason : "refused"));
@@ -6205,31 +6222,33 @@ answer("studio:licence-choose", async (e, ref) => guard(async () => {
   writeStore(Object.assign({}, readStore(), { adminLicence: r })); /* plant:admin-choose */
   return administersView(readServiceState());
 }));
-answer("studio:licence-transfer-cancel", async () => guard(async () => adminAct(await refusal(), (C, open) => C.cancelTransfer(wire.licenceRequest, open, Date.now()))));
-answer("studio:licence-lapse-dismiss", async (e, lapse) => guard(async () => adminAct(await refusal(), (C, open) => C.dismissLapse(wire.licenceRequest, open, String(lapse == null ? "" : lapse), Date.now()))));
-answer("studio:licence-coadmin-withdraw", async (e, coadmin) => guard(async () => adminAct(await refusal(), (C, open) => C.withdrawCoadmin(wire.licenceRequest, open, String(coadmin == null ? "" : coadmin), Date.now()))));
+answer("studio:licence-transfer-cancel", async (e, to, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.cancelTransfer(wire.licenceRequest, open, PERSON_ARG(to), Date.now()), String(shown == null ? "" : shown))));
+answer("studio:licence-lapse-dismiss", async (e, lapse, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.dismissLapse(wire.licenceRequest, open, String(lapse == null ? "" : lapse), Date.now()), String(shown == null ? "" : shown))));
+answer("studio:licence-coadmin-withdraw", async (e, coadmin, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.withdrawCoadmin(wire.licenceRequest, open, String(coadmin == null ? "" : coadmin), Date.now()), String(shown == null ? "" : shown))));
 /* THE ACTS ON ONE PERSON, each on the licence the tab shows and each answered with the seats read again: a co-administrator added by the
    pseudonym seat/list gave or by an address, which this Studio then keeps for the handle the service answers; one removed; ownership
    transferred to one; a person removed from the licence. The page hands over a pseudonym or an address; the shell signs. */
 /* Each channel below takes its argument only as a string, where the page's type is seen, and PERSON_ARG then holds it to a pseudonym's shape. */
 const PERSON_ARG = (v) => { const p = String(v == null ? "" : v); return /^[0-9a-f]{64}$/.test(p) ? p : ""; };
-answer("studio:licence-coadmin-add", async (e, who) => guard(async () => {
+answer("studio:licence-coadmin-add", async (e, who, shown) => guard(async () => {
   const w = who && typeof who === "object" ? who : {}, person = PERSON_ARG(w.person), address = person ? "" : String(w.address == null ? "" : w.address).trim().slice(0, 254);
   return adminAct(await refusal(), async (C, open) => {
     const a = await C.addCoadmin(wire.licenceRequest, open, person ? { person } : { address }, Date.now());
     if (a && a.ok === true && !person && /^[0-9a-f]{32}$/.test(String(a.coadmin))) keepTyped("coadmin", a.coadmin, { address, at: Date.now() }); /* plant:coadmin-add-typed */
     return a;
-  });
+  }, String(shown == null ? "" : shown));
 }));
-answer("studio:licence-coadmin-remove", async (e, person) => guard(async () => adminAct(await refusal(), (C, open) => C.removeCoadmin(wire.licenceRequest, open, PERSON_ARG(typeof person === "string" ? person : ""), Date.now()))));
-answer("studio:licence-transfer", async (e, to) => guard(async () => adminAct(await refusal(), (C, open) => C.transferOwner(wire.licenceRequest, open, PERSON_ARG(typeof to === "string" ? to : ""), Date.now()))));
-answer("studio:licence-person-remove", async (e, person) => guard(async () => adminAct(await refusal(), (C, open) => C.removePerson(wire.licenceRequest, open, PERSON_ARG(typeof person === "string" ? person : ""), Date.now()))));
+answer("studio:licence-coadmin-remove", async (e, person, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.removeCoadmin(wire.licenceRequest, open, PERSON_ARG(typeof person === "string" ? person : ""), Date.now()), String(shown == null ? "" : shown))));
+answer("studio:licence-transfer", async (e, to, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.transferOwner(wire.licenceRequest, open, PERSON_ARG(typeof to === "string" ? to : ""), Date.now()), String(shown == null ? "" : shown))));
+answer("studio:licence-person-remove", async (e, person, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.removePerson(wire.licenceRequest, open, PERSON_ARG(typeof person === "string" ? person : ""), Date.now()), String(shown == null ? "" : shown))));
 /* Sign out everywhere: one person, on the licence the tab shows; this computer's own sign-in is untouched. On a licence of the directory's
    seats, by its directory administrator's tokens (directorySignOut); on any other, by this Studio's key. */
-answer("studio:licence-person-signout", async (e, person) => guard(async () => {
+answer("studio:licence-person-signout", async (e, person, shown) => guard(async () => {
   const R = await refusal(), st = readServiceState(), P = PERSON_ARG(typeof person === "string" ? person : "");
+  const S = String(shown == null ? "" : shown);
+  shownHolds(R, st, S);
   if (directoryShown(st)) return directorySignOut(e, R, st, P);
-  return adminAct(R, (C, open) => C.signOutPerson(wire.licenceRequest, open, P, Date.now()));
+  return adminAct(R, (C, open) => C.signOutPerson(wire.licenceRequest, open, P, Date.now()), S);
 }));
 /** Whether a sealed refresh token is kept for this sign-in; the page is told the yes or no alone, and Sign out everywhere goes by the same
  *  answer, so the line that a browser sign-in comes first is shown exactly where one will. */
@@ -6299,7 +6318,8 @@ answer("studio:licence-switch", async (e, on) => guard(async () => {
   if (st.by !== "signin" || st.signinOwner !== true || typeof on !== "boolean") throw R.refuse(licenceSaid("switch-owner"));
   let orgDesks = typeof st.orgDesks === "boolean" ? st.orgDesks : null;
   if (orgDesks !== on) {
-    const open = await leadReady(R);
+    /* Account's switch is the owner's own licence, whichever one the Administration tab shows (ownership 8). */
+    const open = Object.assign({}, await leadReady(R), ownedLicence(st)); /* plant:switch-owned */
     const a = await C.setOrgDesks(wire.licenceRequest, open, on, Date.now());
     if (!a || a.ok !== true) throw R.refuse(licenceSaid(a && a.reason === "no-seat" ? "switch-owner" : a && a.reason));
     orgDesks = a.orgDesks === true;
@@ -6744,16 +6764,20 @@ async function withdrawPass() {
   /* A withdrawal the service took frees the person's desks, named in the next grant, which reaches the relay only through a check:
      asked once the pass ends, not awaited. */
   let took = false;
+  const above = new Set();
   try {
     for (const p of owed) {
       const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now());
       if (!settled(a)) { if (held(a)) return; continue; }
       took = took || a.ok === true;
-      /* A co-administrator's withdrawal refused (MU5): settled, and the lead told on the Desks screen, by the name kept with it. */
-      if (a.reason === "administrator") adminRefusedTell(p); /* plant:withdraw-admin-told */
+      /* A co-administrator's withdrawal refused (MU5): settled, and the lead told on the Desks screen, by the name kept with it. Their unplaces
+         are refused alike, so they are settled with it and not sent. */
+      if (a.reason === "administrator") { adminRefusedTell(p); above.add(p); } /* plant:withdraw-admin-told */
       settle((id, q, e) => q === p && owedOf(e), "withdraw");
+      if (above.has(p)) settle((id, q, e) => q === p && unplaceOf(e), "unplace");
     }
     for (const [id, p] of unplaced) {
+      if (above.has(p)) continue; /* plant:withdraw-admin-unplace */
       const a = await C.withdrawPerson(wire.licenceRequest, open, p, Date.now(), id); /* plant:jd-shell-unplace-send */
       if (!settled(a)) { if (held(a)) return; continue; }
       took = took || a.ok === true;

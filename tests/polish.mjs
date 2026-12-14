@@ -683,7 +683,7 @@ async function main(argv) {
     const NB1 = String.fromCharCode(160);
     const wantAwait = [1, 3, 12, 22].map((n, i) =>
       "PL: tekst jeszcze do uzupełnienia, " + n + NB1
-      + ["odpowiedź", "odpowiedzi", "odpowiedzi", "odpowiedzi"][i] + ".");
+      + ["karta", "karty", "kart", "karty"][i] + ".");
     const badAwait = T.await1.filter((s, i) => s !== wantAwait[i]);
     check(badAwait.length === 0 && T.await0 === "PL: tekst jeszcze do uzupełnienia.",
       "1b2 the publish cover's awaiting line reads as written at every form of the count - "
@@ -694,14 +694,17 @@ async function main(argv) {
       "1c the table holds " + T.table.plain.length + " pairs and a few-form for every counted noun"
       + (few1.missing.length ? ", missing " + few1.missing.join(", ") : ""));
 
-    /* THE FORMS OF THE COUNTED NOUN, AGAINST A SECOND IMPLEMENTATION OF THE RULE written here from the
-       copywriter's statement of it rather than from the code under test. This noun's few and many forms are the same
-       string, so only the singular against the rest can be told from the text; the few/many split is held by 1c (fewFormsHeld) and
-       the PL_FEW row. */
-    const want = (n) => n === 1 ? "one" : "other";
-    const form = (s) => s.endsWith("odpowiedź") ? "one" : s.endsWith("odpowiedzi") ? "other" : "?";
+    /* THE THREE FORMS, AGAINST A SECOND IMPLEMENTATION OF THE RULE written here from the
+       copywriter's statement of it rather than from the code under test. */
+    const want = (n) => {
+      if (n === 1) return "one";
+      const ten = n % 10, hundred = n % 100;
+      return (ten >= 2 && ten <= 4 && !(hundred >= 12 && hundred <= 14)) ? "few" : "many";
+    };
+    const form = (s) => s.endsWith("karta") ? "one" : s.endsWith("karty") ? "few"
+      : s.endsWith("kart") ? "many" : "?";
     const wrong = T.forms.filter(([n, s]) => form(s) !== want(n));
-    check(wrong.length === 0, "1d all 18 counts take the singular or the plural as the rule says (" + wrong.length
+    check(wrong.length === 0, "1d all 18 counts inflect as the rule says (" + wrong.length
       + " wrong; 0 " + T.forms[0][1] + ", 1 " + T.forms[1][1] + ", 2 " + T.forms[2][1]
       + ", 5 " + T.forms[5][1] + ", 12 " + T.forms[7][1] + ", 22 " + T.forms[12][1] + ")");
 
@@ -709,7 +712,7 @@ async function main(argv) {
     check(nb === 160, "1e the space between the count and the Polish noun is a no-break space,"
       + " charCode " + nb);
     const enSpace = T.en[2][1].charCodeAt(1);
-    check(T.en[2][1] === "2" + String.fromCharCode(160) + "replies" && enSpace === 160,
+    check(T.en[2][1] === "2" + String.fromCharCode(160) + "cards" && enSpace === 160,
       "1f and so is the English one, charCode " + enSpace);
 
     /* ---- 2. THE WALK, IN POLISH -------------------------------------------------------------- */
@@ -749,7 +752,7 @@ async function main(argv) {
      counted nouns at once, so a reader of the record sees the Polish forms the rule produced
      beside the English the same import wrote, on a real screen rather than in the table. */
   const landedLine = (w, re) => (((w["wizard-landed"] || {}).nodes) || []).find(n => re.test(n)) || "";
-  const plLine = landedLine(plWiz, /^\d+ odpowied/), enLine = landedLine(enWiz, /^\d+ replies/);
+  const plLine = landedLine(plWiz, /^\d+ kart/), enLine = landedLine(enWiz, /^\d+ cards/);
   const wiz = wizardWalkHeld(Object.keys(plWiz || {}), Object.keys(enWiz || {}),
     ((plWiz || {})["wizard-landed"] || {}).nodes, ((enWiz || {})["wizard-landed"] || {}).nodes);
   check(wiz.ok && plLine && enLine,
@@ -858,7 +861,7 @@ async function main(argv) {
      sentences took its place (and one more), being the frames the walk now paints where the projects table painted its own. */
   /* "kept so far" left the list with the publish window's archive row, which no longer stands. */
   const FRAGMENTS = ["unfixed since the last publish", "edits not published", "to look at",
-    " replies.", "days ago", "weeks ago", "a moment ago", "never published", "no folder chosen"];
+    " cards.", "days ago", "weeks ago", "a moment ago", "never published", "no folder chosen"];
   const frag = [];
   plFlat.forEach(([screen, v]) => FRAGMENTS.forEach(f => {
     if (v.indexOf(f) >= 0) frag.push(screen + ": " + JSON.stringify(v));
@@ -1164,7 +1167,7 @@ async function main(argv) {
   /* THE REFUSAL, AS THE PERSON AT THE POLISH DESK MET IT. The count is read as a counted noun
      with the no-break space the rule puts in, so this cannot pass against a bare number. */
   const NB = String.fromCharCode(160);
-  const plCount = new RegExp("[0-9]+" + NB + "odpowied");
+  const plCount = new RegExp("[0-9]+" + NB + "kart");
   check(/jest jeszcze w u/.test(refusalSeen) && plCount.test(refusalSeen),
     "6d and a refusal driven on that desk is Polish too, its count inflected: "
     + JSON.stringify(refusalSeen));

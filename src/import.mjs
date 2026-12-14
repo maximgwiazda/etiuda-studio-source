@@ -145,6 +145,24 @@ function sibling(dir, name, keyCol, valCol) {
   return out;
 }
 
+/* BOTH FORMS OF EACH SCENARIO, where intents.csv carries a topic_<primary> column (src/export-csv.mjs writes one where a scenario
+   has a nominative): a Map from the name the rows use, the primary instrumental or else the primary nominative, to
+   { clause, topic } by language. null where there is no such column, so an older pile is read as before. */
+function scenarioForms(dir, primary, codes) {
+  const p = path.join(dir, "intents.csv");
+  if (!fs.existsSync(p)) return null;
+  const text = decode(fs.readFileSync(p)).text;
+  const t = table(text, delimiterOf(text), "intents.csv");
+  if (!t.head.includes("topic_" + primary)) return null; /* plant:csv-read-nominative */
+  const out = new Map();
+  t.rows.forEach(r => {
+    const form = (field) => codes.reduce((o, code) => { const v = cellText(r["" + field + "_" + code] || ""); if (v) o[code] = v; return o; }, {});
+    const clause = form("clause"), topic = form("topic"), key = clause[primary] || topic[primary];
+    if (key && !out.has(key)) out.set(key, { clause, topic });
+  });
+  return out;
+}
+
 /* A label the sibling file gives is what the shelf shows, including where it is the same words
    as the key. The cover names the ones a row uses. Eight are written out and the rest are
    counted. A blank label is not one: the key stands, and this line does not name it. */
@@ -587,6 +605,7 @@ async function importCsv(opts) {
     ? others.map(code => [code, sibling(dir, "categories.csv", "key", "label_" + code)]) : [];
   const otherClauses = declaredClauses
     ? others.map(code => [code, sibling(dir, "intents.csv", "clause_" + primary, "clause_" + code)]) : [];
+  const formsOf = declaredClauses || fs.existsSync(path.join(dir, "intents.csv")) ? scenarioForms(dir, primary, [primary].concat(others)) : null;
 
   const seenIds = new Map();
   /* The engine's own rule for a taken id, and the engine's own reason: handing the second
@@ -649,6 +668,14 @@ async function importCsv(opts) {
   clauseOrder.forEach(cl => {
     const c = claim(F.tagId(cl), "request " + cl);
     requestOf[cl] = c.id;
+    const both = formsOf && formsOf.get(cl);
+    if (both) {
+      const tag = { id: c.id, kind: "request" };
+      if (Object.keys(both.clause).length) tag.clause = both.clause;
+      if (Object.keys(both.topic).length) tag.topic = both.topic;
+      tags.push(tag);
+      return;
+    }
     const clause = {}; clause[primary] = cl;
     otherClauses.forEach(([code, m]) => { if (m.get(cl)) clause[code] = m.get(cl); });
     tags.push({ id: c.id, kind: "request", clause });

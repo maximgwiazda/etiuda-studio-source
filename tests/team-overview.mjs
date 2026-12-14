@@ -612,6 +612,28 @@ async function main(argv) {
     return !!(withPass && withPass.version === "2.0.4" && withPass.statistics);
   });
 
+  /* A desk's statistics sealed to the same lead for another of their teams, left in this team's folder, give no version and no statistics;
+     the file is put back as this team's after, its stamp moved on so the cache reads it again. */
+  await leg("974s5 statistics sealed for another of the lead's teams give this team's desk no version", async () => {
+    if (!Reader || !Reader.readAllTeams) return false;
+    const statsAt = path.join(share1, "desks", alice.id, "stats.estat");
+    const stamp = (n) => { const at = new Date(fs.statSync(statsAt).mtimeMs + n); fs.utimesSync(statsAt, at, at); };
+    const read = async () => {
+      const res = await Reader.readAllTeams({ userData: ud, teamsFile: teamsJsonPath, projectsRoot, keyFile: leadKeyPath, passphrase: PASS, teamKeys: teamKeysMap });
+      const t1 = res.teams.find((t) => t.id === team1Id);
+      return t1 && t1.teammates.find((m) => m.id === alice.id);
+    };
+    try {
+      writeStatsDoc(statsAt, leadBox.public, leadKey.keyId, team2Id, alice, "2.0.9");
+      stamp(7000);
+      const other = await read();
+      return !!other && other.version === "" && !other.statistics;
+    } finally {
+      writeStatsDoc(statsAt, leadBox.public, leadKey.keyId, team1Id, alice, "2.0.4");
+      stamp(9000);
+    }
+  });
+
   // --- Claim 2: A relay mirror away (was: a shared folder away; a team kept for a folder is held, fh1) ---
   await leg("2 a relay mirror that is away shows last known from teams.json, marked as away (was: a folder that is away)", async () => {
     if (!Reader || !Reader.readAllTeams) return false;
@@ -2364,6 +2386,7 @@ async function main(argv) {
   /* THE DECIDING LINES OF fh1 TO fh3 AND mv1, each proved in a scratch copy of the tree: with the line lifted, its leg is red and the
      checkout is unchanged. Not run with ETIUDA_PLANTS=off or for one leg. */
   const FH_PLANTS = [
+    ["stats-team-reader", "src/team-reader.mjs", "974s5", "              if (sdoc && sdoc.kind === \"etiuda-stats-sealed\") {"],
     ["fh-held-reader", "src/team-reader.mjs", "fh1", "    if (isRelay === null) continue;"],
     ["fh-watch-relay-only", "src/team-store.mjs", "fh2",
       "  return Object.keys(doc.teams).filter(t => TEAM_ID.test(t) && doc.teams[t] && typeof doc.teams[t].folder === \"string\" && doc.teams[t].folder)"],

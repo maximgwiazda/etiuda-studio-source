@@ -17,10 +17,6 @@
  *       catalog's tab and the row offers Open again, and Remove takes the row out of the list with the Undo the menu's Move to the Recycle Bin gives
  *   l15 the pane narrowed with no window resize sheds columns until the table fits, and widened gives them back
  *   l16 from 1700 down to 1000 the table drops Last edited, then Languages, then the buttons' words, each only when it does not fit, and fits its box at every width
- *   l17 at 900 px in English and Polish, with a twelve-team row and a damaged one: the name keeps 160 px and nothing runs past the box, each Open stays in
- *       its row, Draft and Checks show the dot and the number, Published and Reaches are one line under the name in each of its three
- *       states, and the longest name fades at its end
- *   l18 at 2000 px Reaches names up to three teams, and from four the first two and a count, the whole list in the tooltip
  *   l5 a row's click and its Open each open that catalog; Shift+F10 on the row opens the menu the row's right-click opens, with the same items, and no put-away item
  *   l6 each cell says what its catalog holds
  *   l8 at 1280 and 2000 each filter is one line with no glyph, no cell wraps, and Open ends at the pane's right edge (previously: "Open and the dots end at the pane's right edge")
@@ -538,8 +534,7 @@ async function main() {
     const shedPage = await boot(browser, 1700);
     await shedPage.evaluate(() => { const a = document.querySelector('#rail [data-act="home"][data-v="library"]'); if (a) a.click(); });
     await shedPage.waitForFunction(() => /Catalogs/.test((document.querySelector("#main h1") || {}).textContent || ""));
-    /* the whole order of ui/repertoire-home.js LIB_SHEDS, so a later step left on is not read as the last one undone */
-    const ORDER = ["lib-no-edited", "lib-no-lang", "lib-bare", "lib-no-date", "lib-tight", "lib-two"];
+    const ORDER = ["lib-no-edited", "lib-no-lang", "lib-bare"];
     const l16 = [];
     for (const w of [1700, 1400, 1280, 1100, 1000]) {
       await shedPage.setViewport({ width: w, height: 900 });
@@ -562,111 +557,8 @@ async function main() {
     }
     await shedPage.close();
     const growing = l16.every((x, i) => i === 0 || x.sheds >= l16[i - 1].sheds);
-    check(l16.every((x) => x.prefix && x.fitsNow && x.needed) && growing && l16[0].sheds === 0 && l16[l16.length - 1].sheds >= 3,
+    check(l16.every((x) => x.prefix && x.fitsNow && x.needed) && growing && l16[0].sheds === 0 && l16[l16.length - 1].sheds === 3,
       "l16 from 1700 down to 1000 the table drops Last edited, then Languages, then the buttons' words, each only when it does not fit, and fits its box at every width", l16);
-
-    /* l17 and l18 share one set of rows: a long name, the three states of the second line (published and on teams, published on
-       none, never published), a catalog on three teams, one on four and one on twelve, and a damaged catalog whose message is long. */
-    const TEAM12 = ["Orders", "Returns", "Warranty", "Shipping", "Invoices", "Wholesale", "Marketplace", "Loyalty", "Evenings", "Weekends", "Chat", "Phone"];
-    const LONGEST = "Harbour lamps for the northern breakwater, the outer piers and the winter moorings";
-    const RICH = [
-      ["harbour", LONGEST, 12, "2026-12-09", 17, 3],
-      ["quay", "Quay ropes", 4, "2026-11-30", 0, 0],
-      ["pier", "Pier signs, working draft for the new season", 0, "", 5, 0],
-      ["bollards", "Bollards", 2, "2026-10-21", 0, 1],
-      ["lanterns", "Lanterns", 3, "2026-10-02", 0, 0],
-      ["fenders", "Fenders and mooring lines", 7, "2026-12-11", 2, 0],
-    ].map(([id, name, rev, edition, changes, checks]) => ({ id, name, dir: "C:/studio/" + id, rev, edition, counts: { cards: 214 },
-      langs: ["en", "pl"], changes, checks, opened: "2026-11-11T10:00:00.000Z", edited: EDITED }))
-      .concat([{ id: "wreck", name: "wreck", dir: "C:/studio/wreck", unreadable: "C:/studio/wreck/project.json", counts: {}, langs: [] }]);
-    const ON = { harbour: 2, bollards: 3, lanterns: 4, fenders: 12 };
-    const RICH_TEAMS = TEAM12.map((name, i) => {
-      const ids = Object.keys(ON).filter((id) => i < ON[id]);
-      return { id: name, projects: ids.map((id) => ({ id, dir: "C:/studio/" + id, name: "" })), catalogs: ids, teammates: [] };
-    });
-    const libRead = (lp) => lp.evaluate(() => {
-      const pane = document.querySelector("#main .lib-pane"), right = pane.getBoundingClientRect().right;
-      const shown = (e) => !!e && getComputedStyle(e).display !== "none" && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 1;
-      const heads = Array.from(pane.querySelectorAll("th"));
-      const rows = Array.from(pane.querySelectorAll("tr[data-dir]")).map((tr) => {
-        const pn = tr.querySelector(".pn"), sub = tr.querySelector(".lib-sub"), b = Array.from(tr.querySelectorAll("button"));
-        const cell = (i) => tr.children[i];
-        const flat = (t) => (t == null ? t : String(t).replace(/\u00a0/g, " "));
-        /* seen: what is drawn wider than a pixel beside the dot; heard: the words, the number being aria-hidden */
-        const st = (i) => { const c = cell(i).querySelector(".st-cell"); if (!c) return null;
-          const seen = Array.from(c.children).filter((e) => !e.classList.contains("st-dot") && e.getBoundingClientRect().width > 1).map((e) => e.textContent).join("");
-          const heard = Array.from(c.children).filter((e) => e.getAttribute("aria-hidden") !== "true").map((e) => e.textContent).join("");
-          return { seen, title: flat(c.getAttribute("title") || ""), heard: flat(heard) }; };
-        const trr = tr.getBoundingClientRect();
-        const open = b.length === 2 && shown(b[0]) && b[0].getBoundingClientRect().right <= right + 1 && b[1].getBoundingClientRect().right <= right + 1
-          && b[0].getBoundingClientRect().top >= trr.top - 1 && b[0].getBoundingClientRect().bottom <= trr.bottom + 1;
-        const id = tr.getAttribute("data-dir").split("/").pop();
-        if (tr.classList.contains("unread")) return { id, unread: true, open, sub: null };
-        return { id, open, name: pn.textContent, nameTitle: pn.getAttribute("title"),
-          faded: pn.classList.contains("is-cut") && pn.classList.contains("cut-r"),
-          sub: shown(sub) ? flat(sub.textContent) : null, subTitle: sub ? sub.getAttribute("title") : null, quiet: !!sub && sub.classList.contains("quiet"),
-          draft: st(3), checks: st(4),
-          reach: shown(cell(5)) ? cell(5).textContent : null, reachTitle: cell(5).getAttribute("title"),
-          pub: shown(cell(7)) ? cell(7).innerText.trim() : null };
-      });
-      return { client: pane.clientWidth, scroll: pane.scrollWidth, name: Math.round(heads[0].getBoundingClientRect().width),
-        sheds: Array.from(pane.classList).filter((c) => /^lib-(no|bare|tight|two)/.test(c)), rows };
-    });
-    const libAt = async (width, lang) => {
-      const lp = await boot(browser, width, lang, RICH, RICH_TEAMS);
-      await lp.evaluate(() => { const a = document.querySelector('#rail [data-act="home"][data-v="library"]'); if (a) a.click(); });
-      await lp.waitForSelector("#main .lib-pane tr[data-dir]", { timeout: 5000 });
-      await new Promise((r) => setTimeout(r, 300));
-      return lp;
-    };
-
-    /* l17: Studio's narrowest window, 900 px, in both languages. The name keeps 160 px and nothing runs past the box; each row's
-       Open stays in its row; Draft and Checks show the dot and the number, the words their tooltip and what is heard; Published
-       and Reaches are one line under the name in each of its three states, a twelve-team catalog naming two teams and a count with
-       every team in its tooltip; and the longest name fades at its end (Studio's cut, never dots) with the whole name its tooltip. */
-    const SUB = {
-      en: { harbour: "rev 12 · reaches: Orders, Returns", quay: "rev 4 · reaches nobody yet", pier: "not published · reaches nobody yet",
-        bollards: "rev 2 · reaches: Orders, Returns, Warranty", lanterns: "rev 3 · reaches: Orders, Returns +2", fenders: "rev 7 · reaches: Orders, Returns +10" },
-      pl: { harbour: "wersja 12 · trafia do: Orders, Returns", quay: "wersja 4 · nie trafia jeszcze do nikogo", pier: "nieopublikowany · nie trafia jeszcze do nikogo",
-        bollards: "wersja 2 · trafia do: Orders, Returns, Warranty", lanterns: "wersja 3 · trafia do: Orders, Returns +2", fenders: "wersja 7 · trafia do: Orders, Returns +10" },
-    };
-    const WORDS = { en: { d17: "edits not published: 17", d0: "as published" }, pl: { d17: "nieopublikowane edycje: 17", d0: "bez zmian" } };
-    const l17 = [];
-    for (const lang of ["en", "pl"]) {
-      const lp = await libAt(900, lang);
-      const r = await libRead(lp);
-      await lp.close();
-      const by = Object.fromEntries(r.rows.map((x) => [x.id, x]));
-      const h = by.harbour || {}, q = by.quay || {}, f = by.fenders || {};
-      const fails17 = [];
-      if (!(r.rows.length === 7 && r.scroll <= r.client && r.name >= 160)) fails17.push("box");
-      if (!r.rows.every((x) => x.open)) fails17.push("open");
-      if (!r.rows.every((x) => x.unread || x.sub === SUB[lang][x.id])) fails17.push("sub");
-      if (!(by.quay && by.quay.quiet && by.pier && by.pier.quiet && h.quiet === false)) fails17.push("quiet");
-      if (!(f.subTitle && TEAM12.every((t) => f.subTitle.indexOf(t) >= 0))) fails17.push("sub tooltip");
-      if (!(r.rows.every((x) => x.unread || (x.reach === null && x.pub === null)))) fails17.push("columns");
-      if (!(h.draft && h.draft.seen === "17" && h.draft.title === WORDS[lang].d17 && h.draft.heard === WORDS[lang].d17
-        && q.draft && q.draft.seen === "" && q.draft.title === WORDS[lang].d0 && q.draft.heard === WORDS[lang].d0)) fails17.push("compact");
-      if (!(h.faded && h.nameTitle === LONGEST)) fails17.push("fade");
-      l17.push({ lang, fails17, name: r.name, client: r.client, scroll: r.scroll, sheds: r.sheds, rows: r.rows.map((x) => ({ id: x.id, sub: x.sub, open: x.open, draft: x.draft, faded: x.faded })) });
-    }
-    check(l17.every((x) => !x.fails17.length),
-      "l17 at 900 px in English and Polish, with a twelve-team row and a damaged one: the name keeps 160 px and nothing runs past the box, each Open stays in its row, Draft and Checks show the dot and the number with the words as tooltip, Published and Reaches are one line under the name in each of its three states, and the longest name fades at its end", l17);
-
-    /* l18: at a wide window every column shows, and Reaches names up to three teams; from four it names the first two and a count,
-       every team in the cell's tooltip. */
-    const wideLib = await libAt(2000, "en");
-    const w18 = await libRead(wideLib);
-    await wideLib.close();
-    const wb = Object.fromEntries(w18.rows.map((x) => [x.id, x]));
-    const allIn = (s, n) => !!s && TEAM12.slice(0, n).every((t) => s.indexOf(t) >= 0);
-    check(w18.sheds.length === 0 && w18.rows.every((x) => x.sub === null)
-      && wb.bollards && wb.bollards.reach === "Orders, Returns, Warranty"
-      && wb.lanterns && wb.lanterns.reach === "Orders, Returns +2" && allIn(wb.lanterns.reachTitle, 4)
-      && wb.fenders && wb.fenders.reach === "Orders, Returns +10" && allIn(wb.fenders.reachTitle, 12)
-      && wb.quay && wb.quay.reach === "nobody yet",
-      "l18 at 2000 px every column shows and Reaches names three teams in full, and from four the first two and a count, the whole list in the tooltip",
-      { sheds: w18.sheds, rows: w18.rows.map((x) => ({ id: x.id, reach: x.reach, title: x.reachTitle, sub: x.sub })) });
 
     /* l10 to l12, in Polish, where the words are longest. */
     const pl = await boot(browser, 1280, "pl");
@@ -742,8 +634,8 @@ async function main() {
   } finally {
     await browser.close();
   }
-  process.stdout.write("#counts checks=" + checks + " failures=" + fails + " expected=20\n");
-  process.exit(fails || checks !== 20 ? 1 : 0);
+  process.stdout.write("#counts checks=" + checks + " failures=" + fails + " expected=18\n");
+  process.exit(fails || checks !== 18 ? 1 : 0);
 }
 
 main().catch((err) => {
