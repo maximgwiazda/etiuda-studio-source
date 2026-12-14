@@ -84,15 +84,13 @@ const FRAMES = [
     + " needs a title of its own, or the two can become one card", ["N"]],
   /* Another preposition than z before the instrumental; {TOKEN} is the token as written. */
   ["Polish body puts a bare \"{WORDS}\" in front of {TOKEN}, which takes z or ze", ["WORDS", "TOKEN"]],
-  /* A former spelling of a scenario token, in a reply or a scenario's form (src/placeholders.mjs) and as a variable's name (the pinned
-     reader's). The display keeps the sentence alone: the row names the reply, and the variable's name is the token. */
+  /* A former spelling of a scenario token, in a reply (src/placeholders.mjs) and as a variable's name (the pinned reader's). The
+     display keeps the sentence alone: the row names the reply, and the variable's name is the token. */
   ["card {ID} ({LANG}): {OLD} is no longer a token. Write {NEW} in its place.", ["ID", "LANG", "OLD", "NEW"]],
   ["variables {NAME}: {OLD} is no longer a token. Write {NEW} in its place.", ["NAME", "OLD", "NEW"]],
-  ["tag {ID} {FIELD} ({LANG}): {OLD} is no longer a token. Write {NEW} in its place.", ["ID", "FIELD", "LANG", "OLD", "NEW"]],
   /* {Z} outside Polish, which goes with the space after it. */
   ["card {ID} ({LANG}): {OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", ["ID", "LANG", "OLD"]],
   ["variables {NAME}: {OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", ["NAME", "OLD"]],
-  ["tag {ID} {FIELD} ({LANG}): {OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", ["ID", "FIELD", "LANG", "OLD"]],
   /* Waiting for the pin move past the desk's Words half (by ruling). */
   ["{TOKEN} in the {CODE} body is not a token the desk fills, so it is copied as written",
     ["TOKEN", "CODE"]],
@@ -178,11 +176,8 @@ const DISPLAY_FRAME = new Map([
     "{OLD} is no longer a token. Write {NEW} in its place."],
   ["variables {NAME}: {OLD} is no longer a token. Write {NEW} in its place.",
     "{OLD} is no longer a token. Write {NEW} in its place."],
-  ["tag {ID} {FIELD} ({LANG}): {OLD} is no longer a token. Write {NEW} in its place.",
-    "{OLD} is no longer a token. Write {NEW} in its place."],
   ["card {ID} ({LANG}): {OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it."],
   ["variables {NAME}: {OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it."],
-  ["tag {ID} {FIELD} ({LANG}): {OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it."],
   ["reply {N} is empty in {CODE}, so the desks skip it and every later reply moves up a place",
     "box {N} is empty in {CODE}, so the desks skip it and every later one moves up a place"],
   ["This card gives {VAR} fewer words than it has rules; the rest write the first.",

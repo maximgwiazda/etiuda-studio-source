@@ -1701,6 +1701,8 @@ function makeService(o) {
       db.prepare("DELETE FROM doors WHERE lead IN (SELECT lead FROM releases WHERE token = ?1 || releases.lead)").bind(tag), /* plant:release-doors */
       /* A released key administers nothing either: the gate's proof arm would admit a key with no binding on its proof alone. */
       db.prepare("DELETE FROM admin_proofs WHERE lead IN (SELECT lead FROM releases WHERE token = ?1 || releases.lead)").bind(tag), /* plant:release-admin-proofs */
+      /* Nor reads on an administrator's card beside it: the card's arm admits a key once it is bound to nothing. */
+      db.prepare("DELETE FROM directory_cards WHERE lead IN (SELECT lead FROM releases WHERE token = ?1 || releases.lead)").bind(tag), /* plant:release-cards */
       db.prepare("DELETE FROM bindings WHERE person = ?1 AND lead IN (SELECT lead FROM releases WHERE token = ?2 || releases.lead)")
         .bind(person, tag),
     ];
@@ -1795,15 +1797,19 @@ function makeService(o) {
     const tag = randomHex(16);
     await db.batch([db.prepare("INSERT INTO releases (licence, lead, at, token) SELECT licence, lead, ?2, ?3 || lead FROM bindings WHERE lead = ?1 AND person = ?4")
       .bind(lead, now, tag, person)].concat(releasedStatements(db, person, licence, now, tag), /* plant:keys-end-release */
+      [db.prepare("DELETE FROM directory_cards WHERE lead = ?1 AND person = ?2").bind(lead, person)], /* plant:keys-end-cards */
       [db.prepare("DELETE FROM admin_proofs WHERE lead = ?1 AND person = ?2").bind(lead, person)])); /* plant:keys-end-proofs */
   }
   /* A SEATLESS ADMINISTRATOR'S KEY (seatlessAdmin): bound to nothing, its person's proof within PROOF_DAYS; {person} or null. */
   const proofKey = (db, lead, now) => db.prepare("SELECT person FROM admin_proofs WHERE lead = ?1 AND proved_at > ?2 AND NOT EXISTS (SELECT 1 FROM bindings WHERE lead = ?1) "
     + "LIMIT 1").bind(lead, now - PROOF_MS).first();
-  /* A person's keys: each bound through them, and each held by their administrator's proof alone, newest seen first. */
+  /* A person's keys: each bound through them, each held by their administrator's proof alone, and each held by an administrator's card
+     alone (directory_cards), newest seen first. */
   const keysOf = (db, person) => db.prepare("SELECT lead, platform, proved_at, seen_at, licence FROM bindings WHERE person = ?1 UNION ALL "
     + "SELECT lead, NULL, MAX(proved_at), MAX(proved_at), NULL FROM admin_proofs a WHERE person = ?1 AND NOT EXISTS (SELECT 1 FROM bindings WHERE lead = a.lead) "
-    + "GROUP BY lead ORDER BY 4 DESC, 1").bind(person).all(); /* plant:keys-seatless */
+    + "GROUP BY lead UNION ALL SELECT lead, NULL, proved_at, proved_at, NULL FROM directory_cards d WHERE person = ?1 " /* plant:keys-cards */
+    + "AND NOT EXISTS (SELECT 1 FROM bindings WHERE lead = d.lead) AND NOT EXISTS (SELECT 1 FROM admin_proofs p WHERE p.lead = d.lead) "
+    + "ORDER BY 4 DESC, 1").bind(person).all(); /* plant:keys-seatless */
   /* A STUDIO KEY'S PROOF (bindings.proved_at beside seats.proved_at): the older of the two, the key's own being when its person last proved
      themselves on that very key, 0 where a removal ended it. followSeat, seatLapsed and SQL's KEY_PROOF read a key's lapse and its renewal
      by it, PROOF_DAYS or, where the seats follow Entra, ENTRA_PROOF_DAYS, so a key unproved on itself stops working whatever its person
@@ -2418,6 +2424,9 @@ function makeService(o) {
       .concat(held ? [removalStamp(db, licence, person, now)] : []) /* plant:removal-entra */
       .concat(release ? releaseBefore(person, release, unspent(spend), now).map(build => statementOf(db, build)) : []) /* plant:release-no-role */
       .concat(roles === undefined ? [] : [db.prepare("UPDATE persons SET roles = ?2 WHERE person = ?1" + UNSPENT).bind(person, roles, spend.digest)])
+      /* A token without Etiuda.Admin ends every administrator's card of the person, on any key (directoryOf). */
+      .concat(roles === undefined ? [] : [db.prepare("DELETE FROM directory_cards WHERE person = ?1 AND (?2 & " + ROLE_BITS.admin + ") = 0" + UNSPENT)
+        .bind(person, roles, spend.digest)]) /* plant:no-role-cards */
       .concat([endedLeadKeys(db, person, licence, now, "NOT EXISTS (SELECT 1 FROM seen WHERE digest = ?4)", [spend.digest])]) /* plant:no-role-ends-keys */
       .concat([db.prepare("INSERT INTO seen (digest, until) VALUES (?1, ?2) ON CONFLICT (digest) DO NOTHING").bind(spend.digest, spend.until)]));
     return res[res.length - 1].meta.changes === 1;
@@ -2763,7 +2772,8 @@ function makeService(o) {
   async function namedOf(c, lead) {
     if (c.ref === null || c.ref === undefined) return null;
     if (c.named !== undefined) return c.named;
-    const rows = await c.db.prepare("SELECT licence FROM bindings WHERE lead = ?1 AND licence IS NOT NULL UNION SELECT licence FROM admin_proofs WHERE lead = ?1")
+    const rows = await c.db.prepare("SELECT licence FROM bindings WHERE lead = ?1 AND licence IS NOT NULL UNION SELECT licence FROM admin_proofs WHERE lead = ?1 "
+      + "UNION SELECT licence FROM directory_cards WHERE lead = ?1")
       .bind(lead).all();
     c.named = null;
     for (const r of rows.results) if (await refOf(c.cfg, r.licence) === c.ref) { c.named = r.licence; break; }
@@ -2774,6 +2784,26 @@ function makeService(o) {
   /* IN WHOSE NAME AN ACT IS WRITTEN: a co-administrator's in the owner's, so each row naming a lead (an admission, a team falling to the
      owner, a seat freed as the owner frees one) reads as the owner's own act leaves it; adminAct records who took it. */
   const actsAs = (mine, admin) => (admin && admin.via === "coadmin" ? { licence: mine.licence, person: admin.owner } : mine);
+  /* THE DIRECTORY'S ADMINISTRATOR, READING (seat/list, its find, team/list): on the licence the request names, whose seats follow Entra and
+     which runs, the key keySeated admits there whose person's latest proved sign-in held Etiuda.Admin (persons.roles), or a key bound to
+     nothing holding that licence's administrator's card proved within ENTRA_PROOF_DAYS (directory_cards). It admits no act: each still takes a
+     fresh token (adminByToken). {licence, person, via: "directory", owner} or null. */
+  async function directoryOf(c, lead) {
+    const id = await namedOf(c, lead);
+    if (id === null) return null;
+    const l = await c.db.prepare("SELECT owner FROM licences WHERE id = ?1 AND seat_source = 'entra' AND refunded = 0 AND trial_ends IS NULL AND paid_until > ?2")
+      .bind(id, c.now).first();
+    if (!l) return null;
+    const m = await keySeated(c.db, lead, c.now);
+    const who = m && m.licence === id
+      ? await c.db.prepare("SELECT person FROM persons WHERE person = ?1 AND (roles & " + ROLE_BITS.admin + ") <> 0").bind(m.person).first() /* plant:dir-role */
+      : await c.db.prepare("SELECT person FROM directory_cards d WHERE lead = ?1 AND licence = ?2 AND proved_at > ?3 "
+        + "AND NOT EXISTS (SELECT 1 FROM bindings WHERE lead = ?1) " /* plant:dir-card-unbound */
+        /* A proved sign-in after the card whose roles lack Etiuda.Admin ends it, whichever key it came by. */
+        + "AND NOT EXISTS (SELECT 1 FROM persons p WHERE p.person = d.person AND p.signed_at > d.proved_at AND (p.roles & " + ROLE_BITS.admin + ") = 0)") /* plant:dir-card-role */
+        .bind(lead, id, c.now - ENTRA_PROOF_MS).first(); /* plant:dir-card */
+    return who ? { licence: id, person: who.person, via: "directory", owner: l.owner } : null;
+  }
   /* THE GATE'S DIRECTORY ARM, for a licence whose seats follow Entra: the call carries the person's ID token and the licence service's access
      token, signed under the Studio key b.lead over `bytes`, which name both tokens' hashes and the seed, and is judged as licence/admin judges
      the administrator's card: a first sign-in's token bound to that key and the seed, else a refreshed one issued within RENEW_IAT_MS; spent
@@ -2807,8 +2837,8 @@ function makeService(o) {
      pseudonym, code, name and address, the team each was placed on ({team, label}, the first by id, or null), whether each leads a team,
      is a co-administrator or the owner, and whether there are more. One read of FIND_MAX + 1 rows, so a licence of thousands answers as
      one of ten. */
-  async function seatsFound(c, lead, q) {
-    const admin = await adminOf(c, lead); /* plant:seat-find-gate */
+  async function seatsFound(c, lead, q, dir) {
+    const admin = dir || await adminOf(c, lead); /* plant:seat-find-gate */
     if (!admin) return noSeatHere();
     const L = admin.licence;
     const rows = (await c.db.prepare("SELECT s.person AS person, s.code AS code, p.name AS name, p.address AS address, " + leadsOn("s.person", "s.licence") + " AS leader, "
@@ -2933,7 +2963,8 @@ function makeService(o) {
   const SIGNOUT_PERSONS_MAX = 50;
   async function signOutEverywhere(c, admin, persons, rowOf) {
     const L = admin.licence, here = await c.db.prepare("SELECT person FROM seats WHERE licence = ?1 UNION SELECT person FROM bindings WHERE licence = ?1 "
-      + "AND person IS NOT NULL UNION SELECT person FROM desk_keys WHERE licence = ?1 UNION SELECT person FROM admin_proofs WHERE licence = ?1").bind(L).all(); /* plant:everywhere-here */
+      + "AND person IS NOT NULL UNION SELECT person FROM desk_keys WHERE licence = ?1 UNION SELECT person FROM admin_proofs WHERE licence = ?1 "
+      + "UNION SELECT person FROM directory_cards WHERE licence = ?1").bind(L).all(); /* plant:everywhere-here */
     const byOut = new Map();
     for (const r of here.results) byOut.set(await personOutOf(c.cfg, L, r.person), r.person);
     if (!persons.every(p => byOut.has(p))) return noSeatHere(); /* plant:everywhere-found */
@@ -2972,6 +3003,8 @@ function makeService(o) {
       c.db.prepare("UPDATE desk_keys SET seen_at = 0 WHERE person = ?1 AND licence = ?2").bind(P, L), /* plant:everywhere-desk-places */
       /* Ended rather than deleted, so a renewal on a key bound elsewhere does not prove it again (adminProved). */
       c.db.prepare("UPDATE admin_proofs SET proved_at = 0 WHERE person = ?1 AND licence = ?2").bind(P, L), /* plant:everywhere-admin-proofs */
+      /* And every administrator's card of theirs there, so a lost computer holding one reads no more; the next card proves it again. */
+      c.db.prepare("DELETE FROM directory_cards WHERE person = ?1 AND licence = ?2").bind(P, L), /* plant:everywhere-cards */
     ];
   };
 
@@ -4678,9 +4711,10 @@ function makeService(o) {
       const no = await signedOk(c.db, c.cfg, namedBytes(c, finding ? Q.seatListFindBytes({ q: b.q, lead: b.lead, t: b.t }) : Q.seatListBytes({ lead: b.lead, t: b.t })), b.lead, b.sig, b.t, c.now);
       if (no) return unsigned(c, no);
       if (await keyOver(c, b.lead)) return slowDown();
-      if (await managedKey(c.db, b.lead)) return managed(); /* plant:managed-seat-list */
-      if (finding) return seatsFound(c, b.lead, foldSearch(b.q));
-      const mine = await leaderOrAdmin(c, b.lead);
+      const dir = await directoryOf(c, b.lead); /* plant:dir-seat-list */
+      if (!dir && await managedKey(c.db, b.lead)) return managed(); /* plant:managed-seat-list */
+      if (finding) return seatsFound(c, b.lead, foldSearch(b.q), dir);
+      const mine = dir || await leaderOrAdmin(c, b.lead);
       if (!mine) return noSeatHere();
       const row = await c.db.prepare("SELECT " + LICENCE_COLUMNS + " FROM licences WHERE id = ?1").bind(mine.licence).first();
       const rows = await c.db.prepare("SELECT s.person AS person, s.code AS code, s.seen_at AS seen_at, s.proved_at AS proved_at, p.name AS name, p.address AS address, "
@@ -4688,7 +4722,7 @@ function makeService(o) {
         + "ORDER BY s.seated_at, s.code, s.person").bind(mine.licence).all(); /* plant:seat-list-all */
       const teams = await teamSizes(c.db, row, c.now);
       const counts = await seatCounts(c.db, row, c.now);
-      if (!await adminOf(c, b.lead, mine)) { /* plant:list-owner */
+      if (!dir && !await adminOf(c, b.lead, mine)) { /* plant:list-owner */
         const shown = [];
         /* A co-administrator is marked, so a team leader's Studio refuses its own act on one before anything is sent (MU5). */
         const co = new Set((await c.db.prepare("SELECT person FROM co_admins WHERE licence = ?1 AND became_at IS NOT NULL").bind(mine.licence).all()).results.map(r => r.person));
@@ -4697,7 +4731,7 @@ function makeService(o) {
           co.has(r.person) ? { coadmin: true } : {})); /* plant:seat-list-leader-coadmin */
         return answer(200, { ok: true, seats: shown, counts });
       }
-      const seats = [], admin = await adminOf(c, b.lead, mine);
+      const seats = [], admin = dir || await adminOf(c, b.lead, mine);
       await c.db.batch(pendingLapse(c.db, c.now, mine.licence));
       /* The day each team leader was made, the owner's own row none. */
       const made = new Map((await c.db.prepare("SELECT person, at FROM lead_names WHERE licence = ?1").bind(mine.licence).all()).results.map(n => [n.person, n.at]));
@@ -4786,8 +4820,9 @@ function makeService(o) {
       const no = await signedOk(c.db, c.cfg, namedBytes(c, Q.teamListBytes({ lead: b.lead, t: b.t })), b.lead, b.sig, b.t, c.now);
       if (no) return unsigned(c, no);
       if (await keyOver(c, b.lead)) return slowDown();
-      if (await managedKey(c.db, b.lead)) return managed();
-      const admin = await adminOf(c, b.lead); /* plant:team-list-owner */
+      const dir = await directoryOf(c, b.lead); /* plant:dir-team-list */
+      if (!dir && await managedKey(c.db, b.lead)) return managed();
+      const admin = dir || await adminOf(c, b.lead); /* plant:team-list-owner */
       if (!admin) return noSeatHere();
       const L = admin.licence;
       const rows = (await c.db.prepare("SELECT team, label, person FROM (SELECT d.team AS team, d.label AS label, bb.person AS person, "
@@ -5242,9 +5277,10 @@ function makeService(o) {
       if (b.key === b.lead) {
         const mine = await c.db.prepare("SELECT licence, person FROM bindings WHERE lead = ?1 AND person IS NOT NULL").bind(b.lead).first();
         if (!mine) {
-          /* A key held by its administrator's proof alone: Sign out ends that. */
+          /* A key held by its administrator's proof alone, or by the administrator's card: Sign out ends that. */
           const gone = await c.db.prepare("DELETE FROM admin_proofs WHERE lead = ?1").bind(b.lead).run(); /* plant:keys-end-seatless */
-          return answer(200, { ok: true, ended: gone.meta.changes > 0 });
+          const card = await c.db.prepare("DELETE FROM directory_cards WHERE lead = ?1").bind(b.lead).run(); /* plant:keys-end-card */
+          return answer(200, { ok: true, ended: gone.meta.changes > 0 || card.meta.changes > 0 });
         }
         await endKey(c.db, mine.person, mine.licence, b.lead, c.now);
         return answer(200, { ok: true, ended: true });
@@ -5336,6 +5372,10 @@ function makeService(o) {
       if (!await spendOnly(c.db, spentId, c.now)) return badToken();
       if (!ent) return noLicence();
       keepRole(c, s, r.roles, spentId.digest); /* plant:role-kept-admin */
+      /* The card's proof on this key (directoryOf): kept while the role holds; where it does not, every card of the person ends, on any key. */
+      await (r.roles && r.roles.has(ROLE.admin) ? c.db.prepare("INSERT INTO directory_cards (lead, licence, person, proved_at) VALUES (?1, ?2, ?3, ?4) "
+        + "ON CONFLICT (lead) DO UPDATE SET licence = excluded.licence, person = excluded.person, proved_at = excluded.proved_at").bind(b.lead, ent.id, s.person, c.now)
+        : c.db.prepare("DELETE FROM directory_cards WHERE person = ?1").bind(s.person)).run(); /* plant:card-kept */
       if (!r.roles || !r.roles.has(ROLE.admin)) return answer(403, { ok: false, reason: "no-role" }); /* plant:admin-role */
       const waiting = await c.db.prepare("SELECT COUNT(DISTINCT d.person) AS n FROM person_desks d WHERE d.signed_at > ?2 "
         + "AND d.org IN (SELECT org FROM admits WHERE licence = ?1 AND substr(org, 1, ?4) <> ?5) "
@@ -5345,7 +5385,7 @@ function makeService(o) {
            to their own from before the turn; the test architect's low on b2803b8a). */
         + "AND NOT EXISTS (SELECT 1 FROM seats o WHERE o.person = d.person AND o.licence <> ?1 AND o.seen_at > 0 AND o.proved_at > 0)")
         .bind(ent.id, c.now - ENTRA_PROOF_MS, c.now - ent.grace_days * DAY, PERSON.length, PERSON).first();
-      return answer(200, { ok: true, admin: true, org: ent.org, seats: await seatCounts(c.db, ent, c.now), waiting: waiting.n,
+      return answer(200, { ok: true, admin: true, licence: await refOf(c.cfg, ent.id), org: ent.org, seats: await seatCounts(c.db, ent, c.now), waiting: waiting.n,
         paidUntil: dayOf(ent.paid_until), updatesUntil: ent.updates_until });
     },
 
@@ -6378,6 +6418,7 @@ async function purgeRetention(db, now) {
     db.prepare("DELETE FROM co_admins WHERE licence IN (" + deadId + ")").bind(cutoff), /* plant:retention-coadmins */
     db.prepare("DELETE FROM ownership_moves WHERE licence IN (" + deadId + ")").bind(cutoff),
     db.prepare("DELETE FROM admin_proofs WHERE licence IN (" + deadId + ")").bind(cutoff),
+    db.prepare("DELETE FROM directory_cards WHERE licence IN (" + deadId + ") OR proved_at <= ?2").bind(cutoff, now - ENTRA_PROOF_MS), /* plant:retention-cards */
     db.prepare("DELETE FROM admin_lapses WHERE licence IN (" + deadId + ")").bind(cutoff),
     db.prepare("DELETE FROM coadmin_revokes WHERE licence IN (" + deadId + ")").bind(cutoff),
     db.prepare("DELETE FROM admits WHERE licence IN (" + deadId + ")").bind(cutoff),

@@ -781,3 +781,13 @@ CREATE TABLE IF NOT EXISTS coadmin_revokes (
   PRIMARY KEY (licence, person)
 );
 CREATE INDEX IF NOT EXISTS coadmin_revokes_by_person ON coadmin_revokes (person);
+-- The administrator's card kept on the key that signed it (migrations/0057_directory_cards.sql, whose header says what each row holds;
+-- core.mjs licence/admin and directoryOf): that key, bound to nothing, reads the licence's seats and teams while the card is proved.
+CREATE TABLE IF NOT EXISTS directory_cards (
+  lead TEXT PRIMARY KEY,
+  licence INTEGER NOT NULL,
+  person TEXT NOT NULL,
+  proved_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS directory_cards_by_person ON directory_cards (person);
+CREATE INDEX IF NOT EXISTS directory_cards_by_licence ON directory_cards (licence);

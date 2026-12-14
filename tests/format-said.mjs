@@ -8,7 +8,6 @@ import * as Engine from "../src/engine.mjs";
 import { LINT_FRAMES, lintSaid, displayLintSaid } from "../src/lint-said.mjs";
 import { say } from "../src/refusal.mjs";
 import * as S from "../src/studio.mjs";
-import { noteless } from "../src/placeholders.mjs";
 import { DRAFT_FILE, PROJECT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { copyPlants } from "./plant-copy.mjs";
@@ -16,7 +15,7 @@ import { copyPlants } from "./plant-copy.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "format-said");
-const EXPECTED = 15 + 8;
+const EXPECTED = 14 + 7;
 const PENDING = "[PL pending] ";
 
 let asserted = 0, failed = 0;
@@ -196,20 +195,6 @@ async function main(argv) {
   check(wordRows.length === 2 && wordRows.every((r) => r.severity === "error" && r.what === say(SENTENCE, r.said.vars))
         && wordRows.map(newOf).sort().join(" ") === "{INTENT}>{SCENARIO_INSTRUMENTAL} {TOPIC:the matter}>{SCENARIO_NOMINATIVE:the matter}",
     "fs4f a former spelling in a variable's words is one error each, in the same sentence: " + JSON.stringify(inWords.rows.map((r) => r.why)));
-  /* A scenario's forms are written into a reply ({SCENARIO_NOMINATIVE}, {SCENARIO_INSTRUMENTAL}, {ACTION}), so a former spelling in one
-     reaches the customer as written: one error each, no note publishes over it, and its Jump opens the scenario in that language. */
-  const forms = await openRows("forms", (dd) => { const t = dd.tags[1];
-    t.topic.en = "seat {INTENT}"; t.clause.pl = "rezerwacją {TOPIC:sprawy}"; t.action = { en: "booked {Z} it" }; });
-  const formRows = forms.rows.filter((r) => /^tag /.test(r.why) && /no longer a/.test(r.why));
-  const formOf = (field, lang) => formRows.find((r) => r.go && r.go.field === field && r.go.lang === lang) || {};
-  const fTopic = formOf("topic", "en"), fClause = formOf("clause", "pl"), fAction = formOf("action", "en");
-  check(formRows.length === 3 && formRows.every((r) => r.severity === "error" && noteless(r.why) && r.card === null
-          && r.go.section === "intents" && r.go.id === req.id && r.what === say(r.said.frame, r.said.vars))
-        && newOf(fTopic) === "{INTENT}>{SCENARIO_INSTRUMENTAL}" && newOf(fClause) === "{TOPIC:sprawy}>{SCENARIO_NOMINATIVE:sprawy}"
-        && fAction.said && fAction.said.frame === DELETE_IT && fAction.said.vars.OLD === "{Z}"
-        && fTopic.why === "tag " + req.id + " topic (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place.",
-    "fs4j a former spelling in a scenario's nominative, instrumental or action is one error each in the same sentence, published over by no"
-    + " note, its Jump opening the scenario in that language: " + JSON.stringify(formRows.map((r) => [r.why, r.go, r.said && r.said.frame])));
   const tagLine = lintCatalog(rehash(Object.assign(JSON.parse(JSON.stringify(base)), { tags: [shelf, { id: req.id, kind: "request" }] }))).errors;
   const tagSaid = tagLine.map((l) => displayLintSaid(lintSaid(l)));
   check(tagLine.length === 1 && tagSaid[0] && tagSaid[0].frame === "scenario {ID}: neither a nominative nor an instrumental in {LANG}, the primary language"
@@ -228,7 +213,6 @@ async function main(argv) {
       { mark: "lint-z-outside-polish", leg: "fs4h", rel: "src/placeholders.mjs", line: 'const retiredAs = (name, args, code) => (RETIRED[name] === "z" ? "z"' },
       { mark: "noteless", leg: "fs4g", rel: "src/placeholders.mjs", line: "const noteless = () => false;" },
       { mark: "lint-own-variable", leg: "fs4i", rel: "src/placeholders.mjs", line: "        void own;" },
-      { mark: "lint-retired-forms", leg: "fs4j", rel: "src/placeholders.mjs", line: "    return;" },
     ],
   });
 

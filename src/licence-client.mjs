@@ -632,7 +632,9 @@ function adminCard(a) {
   const seats = pool(a && a.seats); /* plant:admin-card-one */
   if (!seats) return null;
   const org = typeof a.org === "string" && ORG_SHOWN.test(a.org.trim()) ? a.org.trim() : "";
-  return { org, seats, waiting: count(a.waiting) || 0, paidUntil: day(a.paidUntil), updatesUntil: day(a.updatesUntil) };
+  /* The licence by its public reference, which the administrator's reads name (shell/main.js administered). */
+  const licence = /^[0-9a-f]{32}$/.test(String(a.licence)) ? a.licence : null; /* plant:admin-card-licence */
+  return { org, seats, waiting: count(a.waiting) || 0, paidUntil: day(a.paidUntil), updatesUntil: day(a.updatesUntil), licence };
 }
 /** The `licence/admin` route: the ID token, signed by the Studio key over requests.mjs licenceAdminBytes; `seed` only for a first
  *  sign-in's token, whose nonce it made, and none for a refreshed one. {ok: true, admin: true, card} or a refusal, said as signin's. */
@@ -1281,8 +1283,10 @@ async function seatList(ask, open, now) {
   return Object.assign({ ok: true, seats, counts, orgDesks: typeof a.orgDesks === "boolean" ? a.orgDesks : null }, adminsOf(a, day));
 }
 /* WHAT AN ADMINISTRATOR'S seat/list ADDS, each kept only whole: how the asker was admitted (`as`), the co-administrators (by pseudonym with
-   name, address and the day they became one, or pending by handle with the days added and lapsing), the open transfer and what lapsed. */
+   name, address and the day they became one, or pending by handle with the days added and lapsing), the open transfer and what lapsed.
+   The directory's administrator reads the seats alone: none of these is theirs. */
 function adminsOf(a, day) {
+  if (a.as === "directory") return { as: "directory", coadmins: [], lapsed: [] }; /* plant:seat-list-client-directory */
   if (a.as !== "owner" && a.as !== "coadmin") return {};
   const co = (Array.isArray(a.coadmins) ? a.coadmins : []).slice(0, 100).map((x) => (x && PERSON_RE.test(String(x.person)) && day(x.since)
     ? Object.assign({ since: x.since }, whoOfRow(x)) : x && HANDLE_RE.test(String(x.coadmin)) && day(x.added) && day(x.lapses)
