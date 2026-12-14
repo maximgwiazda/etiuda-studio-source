@@ -12,10 +12,8 @@
   /** The licences this person administers, as the shell hands them ({licence, name, role, held, of}), and the one the tab shows. */
   const adminsOf = () => (S.lic && Array.isArray(S.lic.administers) ? S.lic.administers : []);
   const shownLic = () => adminsOf().find((x) => x.licence === (S.lic && S.lic.adminLicence)) || null;
-  /** Whether the tab is offered: a signed-in owner of an ordinary licence, or anyone who administers one, the directory's administrator who
-      came in by the administrator's card included. */
-  const cardIn = () => !!(S.lic && S.lic.by === "admin" && S.lic.admin); /* plant:adm-tab-card */
-  const adminOn = () => (signedIn() || cardIn()) && (ownerOn() || adminsOf().length > 0); /* plant:adm-tab-coadmin */
+  /** Whether the tab is offered: a signed-in owner of an ordinary licence, or anyone who administers one. */
+  const adminOn = () => signedIn() && (ownerOn() || adminsOf().length > 0); /* plant:adm-tab-coadmin */
   /* A licence with more teams than this is drawn as tiles with a count, as the large organisation is; up to it, each team shows its people. */
   const SMALL_TEAMS = 6;
   /* The rows the bubble offers before anything is typed, and the matches it shows once something is. */
@@ -272,8 +270,6 @@
      people are seat/list's, found by name or address (studio:licence-seat-find), and each act is the shell's, answered with the seats. ---- */
   const FIND_MIN = 3;
   const adminAs = () => !!(S.licAdmin && (S.licAdmin.as === "owner" || S.licAdmin.as === "coadmin"));
-  /* The directory's administrator finds a person and signs them out, and takes no other act here. */
-  const directoryAs = () => !!(S.licAdmin && S.licAdmin.as === "directory") && companyLic(); /* plant:adm-directory-as */
   /* A licence whose seats follow the directory removes nobody here: removal there is the directory's. */
   const companyLic = () => { const on = shownLic(); return !!(on && on.role === "directory"); };
   const coadminsOn = () => (S.licAdmin && Array.isArray(S.licAdmin.coadmins) ? S.licAdmin.coadmins.filter((x) => x && x.person) : []);
@@ -287,7 +283,7 @@
   /** Whether the act open still has what it was opened on: an administrator's seats read, and its person still listed. */
   function actOn() {
     const a = S.admAct;
-    if (!a || !(adminAs() || (directoryAs() && a.kind === "signout"))) return false;
+    if (!a || !adminAs()) return false;
     if (a.kind === "co-remove") return coadminsOn().some((x) => x.person === a.person);
     if (a.kind === "transfer") return isOwner() && coadminsOn().length > 0;
     if (a.kind === "remove") return !!foundOf(a.person);
@@ -345,7 +341,7 @@
       + esc(x.person) + '" data-adm-found="' + esc(x.person) + '">' + rows[i] + "</li>").join("") + "</ul>";
   }
   function findHtml() {
-    if (!adminAs() && !directoryAs()) return "";
+    if (!adminAs()) return "";
     return '<div class="adm-find" data-adm-find-box><label class="field adm-q">' + I("search") + '<input data-adm-find autocomplete="off" spellcheck="false" maxlength="128" placeholder="'
       + esc(T("Find a person")) + '" aria-label="' + esc(T("Find a person")) + '" value="' + esc(S.admFindQ || "") + '"></label><div id="admFound">' + foundListHtml() + "</div></div>";
   }

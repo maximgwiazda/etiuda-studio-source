@@ -5104,15 +5104,8 @@ function administered() {
   return ref ? { licence: ref } : {};
 }
 const REF_RE = /^[0-9a-f]{32}$/;
-/* The licences the person administers as kept here: a sign-in's list, or the one licence the administrator's card names, its directory's. */
-function administeredList(st) {
-  if (st.by === "signin") return Array.isArray(st.signinAdministers) ? st.signinAdministers : [];
-  const c = st.by === "admin" && st.adminCard && typeof st.adminCard === "object" ? st.adminCard : null; /* plant:admin-card-administers */
-  return c && REF_RE.test(String(c.licence)) && c.seats ? [{ licence: c.licence, name: typeof c.org === "string" && c.org ? c.org : null, role: "directory",
-    held: Number(c.seats.held) || 0, of: Number(c.seats.of) || 0 }] : [];
-}
 function adminLicenceOf(st) {
-  const list = administeredList(st);
+  const list = st.by === "signin" && Array.isArray(st.signinAdministers) ? st.signinAdministers : [];
   const chosen = readStore().adminLicence;
   const pick = list.find((x) => x.licence === chosen) || list.find((x) => x.role === "owner") || list[0]; /* plant:admin-chosen */
   if (pick) return pick.licence;
@@ -5120,7 +5113,7 @@ function adminLicenceOf(st) {
 }
 /** The licences the page's chooser lists, each {licence, name, role, held, of}, and the one the tab shows. */
 function administersView(st) {
-  const list = administeredList(st);
+  const list = st.by === "signin" && Array.isArray(st.signinAdministers) ? st.signinAdministers : [];
   return { administers: list.map((x) => Object.assign({}, x)), adminLicence: list.length ? adminLicenceOf(st) : "" };
 }
 /** The lead's key's public half now, or "". */
@@ -6169,7 +6162,7 @@ function pruneTyped(kind, listed) {
 async function leadSeatsNow() {
   const st = readServiceState();
   const admin = administersView(st).administers.length > 0;
-  if (!(st.by === "admin" && admin) && (st.by !== "signin" || (st.signinOwner !== true && !admin))) return { seats: [] }; /* plant:seats-card */
+  if (st.by !== "signin" || (st.signinOwner !== true && !admin)) return { seats: [] };
   if (!admin && !ownerHere(st)) return { seats: [] };
   const open = await leadOpen();
   if (!open) return { seats: [] };
@@ -6233,7 +6226,7 @@ answer("studio:licence-person-signout", async (e, person) => guard(async () => {
 }));
 /** Whether a sealed refresh token is kept for this sign-in; the page is told the yes or no alone, and Sign out everywhere goes by the same
  *  answer, so the line that a browser sign-in comes first is shown exactly where one will. */
-const signinKeptHere = (st) => (st.by === "signin" || st.by === "admin") && typeof st.refreshSealed === "string" && st.refreshSealed !== "";
+const signinKeptHere = (st) => st.by === "signin" && typeof st.refreshSealed === "string" && st.refreshSealed !== "";
 /** Whether the licence the tab shows is one this person administers as its directory's administrator. */
 function directoryShown(st) {
   const L = adminLicenceOf(st);
@@ -6271,7 +6264,7 @@ async function directorySignOut(e, R, st, person) {
    answered none and nothing is sent. A refusal is said. */
 answer("studio:licence-seat-find", async (e, q) => guard(async () => {
   const st = readServiceState();
-  if ((st.by !== "signin" && st.by !== "admin") || !administersView(st).administers.length) return { people: [] }; /* plant:find-card */
+  if (st.by !== "signin" || !administersView(st).administers.length) return { people: [] };
   const open = await leadOpen();
   if (!open) return { people: [] };
   const a = await (await licenceClient()).seatFind(wire.licenceRequest, open, String(q == null ? "" : q).slice(0, 254), Date.now());
@@ -6316,7 +6309,7 @@ answer("studio:licence-seats", async () => guard(async () => leadSeatsNow()));
    owner's list names into the book. */
 async function leadTeamsNow() {
   const st = readServiceState();
-  if (!adminHere(st) && !directoryShown(st)) return { teams: [] }; /* plant:teams-directory */
+  if (!adminHere(st)) return { teams: [] };
   const open = await leadOpen();
   if (!open) return { teams: [] };
   const a = await (await licenceClient()).teamList(wire.licenceRequest, open, Date.now());

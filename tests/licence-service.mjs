@@ -403,7 +403,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2368; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2355; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -2102,8 +2102,8 @@ async function legs(K, ck) {
       "s23b it declares the D1 binding DB with a database_id of D1's shape (the placeholder until a chief writes the staging database's), worker.mjs and nodejs_compat");
     /* The migrations, applied in order to an empty database, make schema.sql's shape (s49 holds the shape table by table). */
     const migs = fs.readdirSync(path.join(SERVICE, "migrations")).sort();
-    ck(migs.join() === "0001_init.sql,0002_signin.sql,0003_desk_keys.sql,0004_hardening.sql,0005_desks_own.sql,0006_signout_list.sql,0007_admitted_by.sql,0008_doors.sql,0009_retention.sql,0010_paddle.sql,0011_pay.sql,0012_pay_org.sql,0013_team_own.sql,0014_seat_source.sql,0015_entra_keys.sql,0016_erase.sql,0017_pooled_desks.sql,0018_freed_desks.sql,0019_stores.sql,0020_erasure2.sql,0021_person_names.sql,0022_one_act.sql,0023_desk_trials.sql,0024_member_keys.sql,0025_seat_stays.sql,0026_naming_press.sql,0027_naming_by_address.sql,0028_buyer_facts.sql,0029_pay_parts.sql,0030_seat_cert_until.sql,0031_colleague_search.sql,0032_member_was.sql,0033_freed_until.sql,0034_pooled_only.sql,0035_team_ties.sql,0036_desk_mark.sql,0037_managed_joining.sql,0038_store_role.sql,0039_key_proof.sql,0040_invites_per_lead.sql,0041_join_requests.sql,0042_admins.sql,0043_freed_notices.sql,0044_signed_out.sql,0045_moves.sql,0046_move_kept.sql,0047_move_kept_fell.sql,0048_move_ended.sql,0049_hand_next.sql,0050_one_seat.sql,0051_rise_count.sql,0052_departures.sql,0053_key_cert_until.sql,0054_departures_no_seat.sql,0055_co_admins.sql,0056_coadmin_revokes.sql,0057_directory_cards.sql" && shapeOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n"))
-      === shapeOf(SCHEMA), "s23c D1 migrations 0001_init.sql to 0057_directory_cards.sql make schema.sql's tables, columns and indexes (moved for the administrator's card kept, a co-administrator's removal kept, co-administrators, a licence's ownership moving and an administrator's own proof, a trial's person left without a seat, each key's own certificate end, a seat's departure at its person's own purchase, a rise's own count, the one kind of seat, a company store following its role, a key's own proof, several leads' invitations to one address, a Studio's request to join, the freed notices, a desk signed out, the move of the members, what an order nobody took kept, the end of a fallen admission's mark, such an order's end and the hand-up's next desk; was: to 0037_managed_joining.sql): " + migs.join());
+    ck(migs.join() === "0001_init.sql,0002_signin.sql,0003_desk_keys.sql,0004_hardening.sql,0005_desks_own.sql,0006_signout_list.sql,0007_admitted_by.sql,0008_doors.sql,0009_retention.sql,0010_paddle.sql,0011_pay.sql,0012_pay_org.sql,0013_team_own.sql,0014_seat_source.sql,0015_entra_keys.sql,0016_erase.sql,0017_pooled_desks.sql,0018_freed_desks.sql,0019_stores.sql,0020_erasure2.sql,0021_person_names.sql,0022_one_act.sql,0023_desk_trials.sql,0024_member_keys.sql,0025_seat_stays.sql,0026_naming_press.sql,0027_naming_by_address.sql,0028_buyer_facts.sql,0029_pay_parts.sql,0030_seat_cert_until.sql,0031_colleague_search.sql,0032_member_was.sql,0033_freed_until.sql,0034_pooled_only.sql,0035_team_ties.sql,0036_desk_mark.sql,0037_managed_joining.sql,0038_store_role.sql,0039_key_proof.sql,0040_invites_per_lead.sql,0041_join_requests.sql,0042_admins.sql,0043_freed_notices.sql,0044_signed_out.sql,0045_moves.sql,0046_move_kept.sql,0047_move_kept_fell.sql,0048_move_ended.sql,0049_hand_next.sql,0050_one_seat.sql,0051_rise_count.sql,0052_departures.sql,0053_key_cert_until.sql,0054_departures_no_seat.sql,0055_co_admins.sql,0056_coadmin_revokes.sql" && shapeOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n"))
+      === shapeOf(SCHEMA), "s23c D1 migrations 0001_init.sql to 0056_coadmin_revokes.sql make schema.sql's tables, columns and indexes (moved for a co-administrator's removal kept, co-administrators, a licence's ownership moving and an administrator's own proof, a trial's person left without a seat, each key's own certificate end, a seat's departure at its person's own purchase, a rise's own count, the one kind of seat, a company store following its role, a key's own proof, several leads' invitations to one address, a Studio's request to join, the freed notices, a desk signed out, the move of the members, what an order nobody took kept, the end of a fallen admission's mark, such an order's end and the hand-up's next desk; was: to 0037_managed_joining.sql): " + migs.join());
     const trigM = triggersOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n")), trigS = triggersOf(K.schema);
     ck(trigM.length > 0 && JSON.stringify(trigM) === JSON.stringify(trigS),
       "s23d the migrations' triggers are schema.sql's, name for name and text for text: " + trigM.map(t => t.split(" ")[0]).join() + " / " + trigS.map(t => t.split(" ")[0]).join());
@@ -2757,10 +2757,7 @@ async function legs(K, ck) {
     /* And a co-administrator's removal kept (0056). */
     const m56p = path.join(SERVICE, "migrations", "0056_coadmin_revokes.sql");
     const m56 = fs.existsSync(m56p) ? fs.readFileSync(m56p, "utf8") : "";
-    /* And the administrator's card kept on its key (0057). */
-    const m57p = path.join(SERVICE, "migrations", "0057_directory_cards.sql");
-    const m57 = fs.existsSync(m57p) ? fs.readFileSync(m57p, "utf8") : "";
-    ck(!!m2 && !!m3 && !!m4 && !!m5 && !!m6 && !!m7 && !!m8 && !!m9 && !!m10 && !!m11 && !!m12 && !!m13 && !!m14 && !!m15 && !!m16 && !!m17 && !!m18 && !!m19 && !!m20 && !!m21 && !!m22 && !!m24 && !!m25 && !!m26 && !!m27 && !!m28 && !!m29 && !!m30 && !!m31 && !!m32 && !!m33 && !!m34 && !!m35 && !!m36 && !!m37 && !!m38 && !!m39 && !!m40 && !!m41 && !!m42 && !!m43 && !!m44 && !!m45 && !!m46 && !!m47 && !!m48 && !!m49 && !!m50 && !!m51 && !!m52 && !!m53 && !!m54 && !!m55 && !!m56 && !!m57 && shapeOf([m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m56, m57].join(NL)) === shapeOf(K.schema), "s49a 0001 to 0056 make exactly schema.sql's tables, columns and indexes (0023 moves rows alone; was: 0001 to 0055)");
+    ck(!!m2 && !!m3 && !!m4 && !!m5 && !!m6 && !!m7 && !!m8 && !!m9 && !!m10 && !!m11 && !!m12 && !!m13 && !!m14 && !!m15 && !!m16 && !!m17 && !!m18 && !!m19 && !!m20 && !!m21 && !!m22 && !!m24 && !!m25 && !!m26 && !!m27 && !!m28 && !!m29 && !!m30 && !!m31 && !!m32 && !!m33 && !!m34 && !!m35 && !!m36 && !!m37 && !!m38 && !!m39 && !!m40 && !!m41 && !!m42 && !!m43 && !!m44 && !!m45 && !!m46 && !!m47 && !!m48 && !!m49 && !!m50 && !!m51 && !!m52 && !!m53 && !!m54 && !!m55 && !!m56 && shapeOf([m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m56].join(NL)) === shapeOf(K.schema), "s49a 0001 to 0056 make exactly schema.sql's tables, columns and indexes (0023 moves rows alone; was: 0001 to 0055)");
     /* a database made before sign-in, holding a purchase and the key it bound, keeps both through 0002 to 0009 */
     const db = standInD1(m1);
     const lead = newKey();
@@ -6710,130 +6707,6 @@ async function legs(K, ck) {
     return Object.assign(E, { lead, desk, addr: who => who + "." + label + "@contoso.example", p: who => P_A(E.w, label + "-" + who) });
   };
   const seatRows = w => JSON.stringify(w.db.raw.prepare("SELECT * FROM seats ORDER BY person").all());
-  /* The directory administrator's three reads by `key` alone (seat/list, its find, team/list), `o.licence` naming the licence where given. */
-  const dirReads = async (w, key, q, o) => [await listSeats(w, key, Object.assign({}, o)), await signedCall(w, key, "seat/list", RQ.seatListFindBytes,
-    { q, t: w.clock.now + 1 + (++seatOpTick) }, o), await listTeams(w, key, Object.assign({}, o))];
-
-  await leg("DA1", async () => {
-    /* THE DIRECTORY'S ADMINISTRATOR READS ON THEIR LAST SIGN-IN (core.mjs directoryOf): on a licence whose seats follow Entra, a seated member
-       whose latest sign-in held Etiuda.Admin lists the seats, finds a person and lists the teams by their Studio key alone, answered as
-       "directory"; a lead holding Etiuda.Lead alone is still answered "managed"; the person found is signed out by a fresh token, never by
-       the key alone. The answers are tests/fixtures/directory-admin-answers.json, which Studio's tab legs are built from; LICENCE_ONLY=DA1
-       with --write-admin-answers writes it afresh. */
-    const M = await joinWorld("da1"), { w, lic, tn } = M;
-    const A = await M.lead("lead", "Ada Lead");
-    await M.desk("agent", ["Etiuda.Agent"]);
-    await inviteAddr(w, A.k, M.addr("agent"), A.door.team);
-    const d1 = await M.desk("agent", ["Etiuda.Agent"], { renew: true }), o = d1.body.invited[0];
-    await askFor(w, "desk", "da1-agent", { licence: o.licence, lead: o.lead.person, team: A.door.team });
-    const ka = newKey();
-    await signin(w, ka, MS, idt(w, "da1-admin", { claims: { name: "Dana Admin", email: "admin.da1@contoso.example", xms_edov: true } }),
-      { access: acc(w, "da1-admin", ["Etiuda.Lead", "Etiuda.Admin"]), t: tn() });
-    const [seatList, seatFind, teamList] = await dirReads(w, ka, "colleague");
-    /* The administrator's card, as a Studio bound to nothing is answered it. */
-    const card = await adminCard(w, newKey(), idt(w, "da1-admin"), { access: acc(w, "da1-admin", ["Etiuda.Admin"]), t: tn() });
-    const R = Object.fromEntries(Object.entries({ seatList, seatFind, teamList, card }).map(([k, r]) => [k, { status: r.status, body: r.body }]));
-    const byLead = (await dirReads(w, A.k, "colleague")).map(why);
-    const agent = personOn(w, lic.id, M.p("agent")), lead = personOn(w, lic.id, A.p);
-    const seats = (seatList.body && seatList.body.seats) || [], found = ((seatFind.body && seatFind.body.seats) || []).find(x => x.person === agent);
-    const team = ((teamList.body && teamList.body.teams) || []).find(t => t.team === A.door.team);
-    const actsN = () => w.db.raw.prepare("SELECT COUNT(*) AS n FROM admin_acts").get().n, n0 = actsN();
-    const byKey = await signOut(w, ka, [agent], { t: tn() });
-    const n1 = actsN();
-    w.clock.now += 1000;
-    const out = await adminSignOut(w, ka, [agent], idt(w, "da1-admin"), { access: acc(w, "da1-admin", ["Etiuda.Admin"]), licence: refFor(w, lic.id) });
-    const shape = v => Array.isArray(v) ? [...new Set(v.map(x => JSON.stringify(shape(x))))].sort() : v && typeof v === "object"
-      ? Object.fromEntries(Object.keys(v).sort().map(k => [k, shape(v[k])])) : v === null ? "null" : typeof v;
-    const FILE = path.join(HERE, "fixtures", "directory-admin-answers.json");
-    if (process.argv.includes("--write-admin-answers")) fs.writeFileSync(FILE, JSON.stringify({ note: "The licence service's answers to a directory"
-      + " administrator's reads in Studio's Administration tab, driven from service/licence/core.mjs in node over test keys and invented people"
-      + " (tests/licence-service.mjs DA1); tests/administration-tab.mjs builds its directory legs from them through Studio's own client.", cases: R }, null, 1) + NL);
-    const held = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, "utf8")).cases : {};
-    const off = Object.keys(R).filter(k => !held[k] || held[k].status !== R[k].status || JSON.stringify(shape(held[k].body)) !== JSON.stringify(shape(R[k].body)));
-    ck(seatList.status === 200 && seatList.body.as === "directory" && seats.some(x => x.person === lead && x.leader === true && x.name === "Ada Lead")
-      && seats.some(x => x.person === agent && x.name === "Colleague agent") && seatList.body.coadmins.length === 0 && seatList.body.lapsed.length === 0
-      && seatFind.status === 200 && !!found && found.name === "Colleague agent" && !!found.team && found.team.team === A.door.team
-      && teamList.status === 200 && !!team && team.members.some(x => x.person === agent)
-      && card.status === 200 && card.body.licence === refFor(w, lic.id) && byLead.every(x => x === "403 managed") && byKey.status === 404 && n1 === n0 && out.status === 200 && actsN() === n0 + 1 && off.length === 0,
-      "DA1 the directory's administrator lists the seats, finds a person and lists the teams on their last sign-in alone, as \"directory\"; a lead is"
-      + " answered \"managed\"; the person found is signed out by a fresh token and not by the key alone; the answers as the fixture records them: "
-      + JSON.stringify({ list: why(seatList), as: seatList.body && seatList.body.as, n: seats.length, find: why(seatFind), found, teams: why(teamList),
-        team: !!team, byLead, byKey: why(byKey), out: why(out), acts: actsN() - n0, off }));
-  });
-
-  await leg("DA2", async () => {
-    /* The role is re-read at every renewal: a directory administrator whose renewal no longer holds Etiuda.Admin is answered "managed" by the
-       seat list, its find and the teams, as any member is; a renewal holding it again reads them again. */
-    const { w, tn } = await entraOf("da2");
-    const ka = newKey();
-    await signin(w, ka, MS, idt(w, "da2-admin"), { access: acc(w, "da2-admin", ["Etiuda.Lead", "Etiuda.Admin"]), t: tn() });
-    const before = (await dirReads(w, ka, "admin")).map(why);
-    w.clock.now += 1000;
-    const lost = await renew(w, ka, MS, idt(w, "da2-admin"), { access: acc(w, "da2-admin", ["Etiuda.Lead"]), t: tn() });
-    const after = (await dirReads(w, ka, "admin")).map(why);
-    w.clock.now += 1000;
-    const back = await renew(w, ka, MS, idt(w, "da2-admin"), { access: acc(w, "da2-admin", ["Etiuda.Lead", "Etiuda.Admin"]), t: tn() });
-    const again = (await dirReads(w, ka, "admin")).map(why);
-    ck(before.every(x => x === "200 ok") && lost.status === 200 && after.every(x => x === "403 managed") && back.status === 200 && again.every(x => x === "200 ok"),
-      "DA2 a renewal without Etiuda.Admin ends the directory administrator's reads, answered \"managed\", and one holding it again reads them again: "
-      + JSON.stringify({ before, lost: why(lost), after, back: why(back), again }));
-  });
-
-  await leg("DA3", async () => {
-    /* THE ADMINISTRATOR'S CARD KEEPS ITS PROOF (licence/admin, directory_cards): the key that signed it, bound to nothing, naming the licence the
-       card answers by reference, reads the seat list, its find and the teams as "directory" while the card's proof holds, ENTRA_PROOF_DAYS,
-       and the card's check proves it again; a card refused "no-role" ends it; a key with no card, or naming another licence, is answered as a
-       key with no seat. */
-    const M = await joinWorld("da3"), { w, lic, tn } = M;
-    await M.lead("lead", "Ada Lead");
-    const kc = newKey(), L = refFor(w, lic.id), adminAcc = () => acc(w, "da3-admin", ["Etiuda.Admin"]);
-    const card = await adminCard(w, kc, idt(w, "da3-admin"), { access: adminAcc(), t: tn() });
-    const first = (await dirReads(w, kc, "lead", { licence: L })).map(why);
-    const as = (await listSeats(w, kc, { licence: L })).body.as;
-    const other = (await dirReads(w, newKey(), "lead", { licence: L })).map(why);
-    const elsewhere = (await dirReads(w, kc, "lead", { licence: refFor(w, "da3-elsewhere") })).map(why);
-    w.clock.now += C.ENTRA_PROOF_DAYS * DAY - 60000;
-    const checked = await adminCard(w, kc, idt(w, "da3-admin"), { access: adminAcc(), renew: true, t: tn() });
-    w.clock.now += 120000;
-    const held = (await dirReads(w, kc, "lead", { licence: L })).map(why);
-    w.clock.now += C.ENTRA_PROOF_DAYS * DAY;
-    const lapsed = (await dirReads(w, kc, "lead", { licence: L })).map(why);
-    const again = await adminCard(w, kc, idt(w, "da3-admin"), { access: adminAcc(), t: tn() });
-    const back = (await dirReads(w, kc, "lead", { licence: L })).map(why);
-    w.clock.now += 1000;
-    const noRole = await adminCard(w, kc, idt(w, "da3-admin"), { access: acc(w, "da3-admin", ["Etiuda.Lead"]), t: tn() });
-    const ended = (await dirReads(w, kc, "lead", { licence: L })).map(why);
-    const ok = xs => xs.every(x => x === "200 ok"), none = xs => xs.every(x => x === "404 no-seat");
-    ck(card.status === 200 && card.body.licence === L && w.bound(kc) === null && ok(first) && as === "directory" && none(other) && none(elsewhere)
-      && checked.status === 200 && ok(held) && none(lapsed) && again.status === 200 && ok(back) && why(noRole) === "403 no-role" && none(ended),
-      "DA3 the administrator's card names its licence and keeps its proof on the key, bound to nothing: that key reads the seats, the find and the"
-      + " teams as \"directory\" while the proof holds, the card's check proving it again; a card refused \"no-role\" ends it; another key, another"
-      + " licence: no seat: " + JSON.stringify({ card: why(card), licence: card.body && card.body.licence === L, first, as, other, elsewhere,
-        checked: why(checked), held, lapsed, again: why(again), back, noRole: why(noRole), ended }));
-    /* A card's row goes at its person's erasure, and past ENTRA_PROOF_DAYS at retention. */
-    const cards = () => w.db.raw.prepare("SELECT COUNT(*) AS n FROM directory_cards").get().n;
-    const kd = newKey();
-    await adminCard(w, kc, idt(w, "da3-admin"), { access: adminAcc(), t: tn() });
-    await adminCard(w, kd, idt(w, "da3-other"), { access: acc(w, "da3-other", ["Etiuda.Admin"]), t: tn() });
-    const two = cards();
-    const erased = await w.call("person/erase", eraseBody(w, kc, idt(w, "da3-admin"), { t: tn() }));
-    const one = cards();
-    w.clock.now += C.ENTRA_PROOF_DAYS * DAY - 60000;
-    await K.core.purgeRetention(w.db, w.clock.now);
-    const kept = cards();
-    w.clock.now += 120000;
-    await K.core.purgeRetention(w.db, w.clock.now);
-    ck(two === 2 && erased.status === 200 && one === 1 && kept === 1 && cards() === 0,
-      "DA3b a card's proof goes at its person's erasure, and at retention once ENTRA_PROOF_DAYS have passed: " + JSON.stringify({ two, erased: why(erased), one, kept, left: cards() }));
-    /* Sign out on the card's own key ends its proof there. */
-    const ke = newKey();
-    await adminCard(w, ke, idt(w, "da3-admin"), { access: adminAcc(), t: tn() });
-    const signedIn = (await dirReads(w, ke, "lead", { licence: L })).map(why);
-    const out = await endKeyAt(w, ke, ke.pub, { t: tn() });
-    const signedOut = (await dirReads(w, ke, "lead", { licence: L })).map(why);
-    ck(ok(signedIn) && out.status === 200 && out.body.ended === true && none(signedOut),
-      "DA3c Sign out on the card's own key ends its proof, its reads then answered as a key with no seat: " + JSON.stringify({ signedIn, out: why(out), ended: out.body && out.body.ended, signedOut }));
-  });
 
   await leg("MJ1", async () => {
     const M = await joinWorld("mj1");
@@ -22364,8 +22237,8 @@ const PLANTS = [
   { name: "seatless-transfer-done", reds: ["TETH5"], subs: [["core.mjs", "    await ownerMoved(c, s.person);\n    await adminProved(c, s.person, b.lead); /* plant:seatless-proof */", "    await adminProved(c, s.person, b.lead); /* plant:seatless-proof */"]] },
   { name: "leader-named", reds: ["TETH6"], subs: [["core.mjs", "if (mine && (c.ref === null || mine.licence === await namedOf(c, lead))) return mine;", "if (mine) return mine;"]] },
   { name: "administers-entra-role", reds: ["EA1"], subs: [["core.mjs", "AND EXISTS (SELECT 1 FROM persons p WHERE p.person = ?1 AND (p.roles & \"", "AND EXISTS (SELECT 1 FROM persons p WHERE p.person = ?1 AND (p.roles | \""]] },
-  { name: "seatless-other", reds: ["VAV2b"], subs: [["core.mjs", `const rows = await c.db.prepare("SELECT licence FROM bindings WHERE lead = ?1 AND licence IS NOT NULL UNION SELECT licence FROM admin_proofs WHERE lead = ?1 "`,
-    `const rows = await c.db.prepare("SELECT id AS licence FROM licences WHERE ?1 IS NOT NULL "`], ["core.mjs", `"WHERE ap.lead = ?1 AND ap.licence = ?4 AND ((b.lead`, `"WHERE ap.lead = ?1 AND ?4 IS NOT NULL AND ((b.lead`]] },
+  { name: "seatless-other", reds: ["VAV2b"], subs: [["core.mjs", `const rows = await c.db.prepare("SELECT licence FROM bindings WHERE lead = ?1 AND licence IS NOT NULL UNION SELECT licence FROM admin_proofs WHERE lead = ?1")`,
+    `const rows = await c.db.prepare("SELECT id AS licence FROM licences WHERE ?1 IS NOT NULL")`], ["core.mjs", `"WHERE ap.lead = ?1 AND ap.licence = ?4 AND ((b.lead`, `"WHERE ap.lead = ?1 AND ?4 IS NOT NULL AND ((b.lead`]] },
   { name: "coadmin-remove-proof", reds: ["CA10d", "VAV2c"], subs: [["core.mjs", `c.db.prepare("DELETE FROM admin_proofs WHERE licence = ?1 AND person = ?2").bind(L, r.person), /* plant:coadmin-remove-proof */`, ""]] },
   /* the review's mends: a promoted leader, a full licence, a revoke, a second attachment */
   { name: "invite-own-team", reds: ["CA16"], subs: [["core.mjs", "const ownTeam = !isManaged && b.team !== undefined && await leadsTeam(c.db, asker.licence, asker.person, b.team); /* plant:invite-own-team */", "const ownTeam = false;"]] },
@@ -22375,15 +22248,6 @@ const PLANTS = [
   { name: "coadmin-revoke-row", reds: ["CA20"], subs: [["core.mjs", `.bind(L, r.person, c.now), /* plant:coadmin-revoke-row */`, `.bind(L, "none", c.now),`]] },
   { name: "coadmin-become-revoked", reds: ["CA20"], subs: [["core.mjs", `+ "AND NOT EXISTS (SELECT 1 FROM coadmin_revokes v WHERE v.licence = co_admins.licence AND v.person = ?2 AND v.at >= co_admins.added_at)") /* plant:coadmin-become-revoked */`, `)`]] },
   { name: "erase-revokes", reds: ["CA20"], subs: [["erase.mjs", `statement(q => "DELETE FROM coadmin_revokes WHERE person = " + P(q)), /* plant:erase-revokes */`, ""]] },
-  /* the directory administrator's reads and the administrator's card (DA1 to DA3) */
-  { name: "dir-seat-list", reds: ["DA1"], subs: [["core.mjs", "const dir = await directoryOf(c, b.lead); /* plant:dir-seat-list */", "const dir = null;"]] },
-  { name: "dir-team-list", reds: ["DA1"], subs: [["core.mjs", "const dir = await directoryOf(c, b.lead); /* plant:dir-team-list */", "const dir = null;"]] },
-  { name: "dir-role", reds: ["DA2"], subs: [["core.mjs", `"SELECT person FROM persons WHERE person = ?1 AND (roles & " + ROLE_BITS.admin + ") <> 0"`, `"SELECT person FROM persons WHERE person = ?1"`]] },
-  { name: "dir-card", reds: ["DA3"], subs: [["core.mjs", `.bind(lead, id, c.now - ENTRA_PROOF_MS).first(); /* plant:dir-card */`, `.bind(lead, id, 0).first();`]] },
-  { name: "card-kept", reds: ["DA3"], subs: [["core.mjs", `: c.db.prepare("DELETE FROM directory_cards WHERE lead = ?1").bind(b.lead)).run(); /* plant:card-kept */`, `: c.db.prepare("SELECT 1").bind()).run();`]] },
-  { name: "keys-end-card", reds: ["DA3c"], subs: [["core.mjs", `const card = await c.db.prepare("DELETE FROM directory_cards WHERE lead = ?1").bind(b.lead).run(); /* plant:keys-end-card */`, `const card = { meta: { changes: 0 } };`]] },
-  { name: "erase-cards", reds: ["DA3b"], subs: [["erase.mjs", `statement(q => "DELETE FROM directory_cards WHERE person = " + P(q)), /* plant:erase-cards */`, ""]] },
-  { name: "retention-cards", reds: ["DA3b"], subs: [["core.mjs", `OR proved_at <= ?2").bind(cutoff, now - ENTRA_PROOF_MS), /* plant:retention-cards */`, `OR ?2 = 0").bind(cutoff, now - ENTRA_PROOF_MS),`]] },
   /* what waits and what lapses (CA12) */
   { name: "cancel-owner-only", reds: ["CA12a"], subs: [["core.mjs", "if (!ownerAllows(admin)) return ownersOnly(); /* plant:cancel-owner-only */", ""]] },
   { name: "cancel-void", reds: ["CA12a"], subs: [["core.mjs", `c.db.prepare("UPDATE ownership_moves SET void_at = ?2 WHERE id = ?1 AND " + MOVE_OPEN).bind(open.id, c.now), /* plant:cancel-void */`, ""]] },
@@ -22417,8 +22281,8 @@ const PLANTS = [
     `: { coadmin: "00".repeat(16), added: dayOf(r.added), lapses: dayOf(r.added + PENDING_MS) });`]] },
   { name: "retention-coadmins", reds: ["CA7c"], subs: [["core.mjs", `db.prepare("DELETE FROM co_admins WHERE licence IN (" + deadId + ")").bind(cutoff), /* plant:retention-coadmins */`, ""]] },
   { name: "erase-coadmins", reds: ["CA7b"], subs: [["erase.mjs", `statement(q => "DELETE FROM co_admins WHERE person = " + P(q) + (o.addressKey ? " OR address = " + q(o.addressKey) : "")), /* plant:erase-coadmins */`, `statement(q => "SELECT 1"),`]] },
-  { name: "seat-find-gate", reds: ["CA9"], subs: [["core.mjs", "const admin = dir || await adminOf(c, lead); /* plant:seat-find-gate */",
-    "const admin = dir || await keySeated(c.db, lead, c.now).then(m => m && Object.assign(m, { via: \"owner\", owner: m.person }));"]] },
+  { name: "seat-find-gate", reds: ["CA9"], subs: [["core.mjs", "const admin = await adminOf(c, lead); /* plant:seat-find-gate */",
+    "const admin = await keySeated(c.db, lead, c.now).then(m => m && Object.assign(m, { via: \"owner\", owner: m.person }));"]] },
   { name: "seat-find-match", reds: ["CA9"], subs: [["core.mjs", `+ "AND (instr(' ' || COALESCE(p.search_name, ''), ' ' || ?2) > 0 OR substr(COALESCE(p.search_address, ''), 1, length(?2)) = ?2) " /* plant:seat-find-match */`,
     `+ "AND (?2 IS NOT NULL) "`]] },
   { name: "seat-find-limit", reds: ["CA9"], subs: [["core.mjs", `+ "ORDER BY p.search_name, s.person LIMIT " + (FIND_MAX + 1)).bind(L, q).all()).results; /* plant:seat-find-limit */`,
@@ -23181,7 +23045,7 @@ const PLANTS = [
   { name: "renew-freed", reds: ["s60b"], subs: [["core.mjs", "if (!(seat.proved_at > 0)) { if (ent && b.accessToken !== undefined) await rolesIn(b, p, j, c.now, c, s); return signinAgain(); } /* plant:renew-freed-read */", ""], ["core.mjs", "if (opt.renew) gate += \"AND EXISTS (SELECT 1 FROM seats WHERE person = \" + P + \" AND proved_at > 0) \"; /* plant:renew-freed */", "/* plant:renew-freed */"]] },
   /* MOVED (board 1017, Studio sends no person's code): the non-owner's answer is a block of its own, and the plant still answers them as the owner. Was: the plant replaced the
      one-line non-owner answer's `if (!mine.owner) return answer(...)`. */
-  { name: "list-owner", reds: ["s64c"], subs: [["core.mjs", "if (!dir && !await adminOf(c, b.lead, mine)) { /* plant:list-owner */", "if (false) {"]] },
+  { name: "list-owner", reds: ["s64c"], subs: [["core.mjs", "if (!await adminOf(c, b.lead, mine)) { /* plant:list-owner */", "if (false) {"]] },
   /* The code routes go (board 1017): each guard of person/admit by pseudonym, of a lead seat freed by it, and of another lead's list naming it. */
   { name: "admit-person-shape", reds: ["CR1d"], subs: [["core.mjs", " || !HEX64.test(String(b.person)) /* plant:admit-person-shape */", ""]] },
   { name: "admit-person-bytes", reds: ["CR1a", "CR1d"], subs: [["core.mjs", ": Q.personAdmitPersonBytes({ person: b.person, lead: b.lead, t: b.t }) /* plant:admit-person-bytes */",
@@ -23724,7 +23588,7 @@ const PLANTS = [
   { name: "move-left", reds: ["MM8b"], subs: [["core.mjs", "\"DELETE FROM admitted_by WHERE licence = ?1 AND lead <> ?6\" + IN_P", "\"DELETE FROM admitted_by WHERE licence = ?1 AND lead <> ?6 AND 0\" + IN_P"]] },
   { name: "move-invites", reds: ["MM1c", "MM2b"], subs: [["core.mjs", "      c.db.prepare(\"UPDATE invites SET lead = ?5, team = ?6 WHERE licence = ?1 AND \" + ON(\"invites\")).bind(L, b.team, door.person, loose, to, dest), /* plant:move-invites */\n", "      c.db.prepare(\"UPDATE invites SET lead = ?5, team = ?6 WHERE licence = ?1 AND 0 AND \" + ON(\"invites\")).bind(L, b.team, door.person, loose, to, dest), /* plant:move-invites */\n"]] },
   { name: "move-team-end", reds: ["MM1a", "MM2b"], subs: [["core.mjs", "SELECT ?1, ?2, ?3, ?4, ?5\" + ORDER_NAMES(6) + \" ON CONFLICT", "SELECT ?1, ?2, ?3, ?4, ?5 WHERE 0 AND ?6 IS ?7 ON CONFLICT"]] },
-  { name: "team-list-owner", reds: ["TL2"], subs: [["core.mjs", "const admin = dir || await adminOf(c, b.lead); /* plant:team-list-owner */", "const admin = dir || await leadOf(c.db, b.lead, c.now); /* plant:team-list-owner */"]] },
+  { name: "team-list-owner", reds: ["TL2"], subs: [["core.mjs", "const admin = await adminOf(c, b.lead); /* plant:team-list-owner */", "const admin = await leadOf(c.db, b.lead, c.now); /* plant:team-list-owner */"]] },
   { name: "team-list-gone", reds: ["TL3"], subs: [["core.mjs", "\"SELECT team FROM teams_ended WHERE licence = ?1 UNION SELECT team FROM move_orders WHERE licence = ?1 AND whole = 1 \"", "\"SELECT team FROM teams_ended WHERE licence = ?1 AND 0 UNION SELECT team FROM move_orders WHERE licence = ?1 AND 0 \""]] },
   { name: "team-list-lead", reds: ["TL2"], subs: [["core.mjs", "\"AND s.proved_at > 0 AND (s.person = l.owner OR EXISTS (SELECT 1 FROM lead_names n WHERE n.licence = ?1 AND n.person = s.person))\").bind(L)", "\"AND (1 OR EXISTS (SELECT 1 FROM lead_names n WHERE n.licence = ?1 AND n.person = s.person))\").bind(L)"]] },
   { name: "team-list-members", reds: ["TL1", "TL3"], subs: [["core.mjs", "\"AND (a.team = json_extract(j.value, '$.t') OR", "\"AND (0 OR"]] },

@@ -50,7 +50,7 @@ import { licensedOpts } from "./licensed.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "variables-page");
-const EXPECTED = 47 + 7 + 10 + 3 + 2 + 4 + 1 + 1 + 1 + 1;
+const EXPECTED = 47 + 7 + 10 + 3 + 2 + 4 + 1 + 1 + 1 + 1 + 2;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0;
@@ -810,6 +810,25 @@ async function main(argv) {
       + " a former spelling the next open renames it again: " + JSON.stringify({ bar, line, plLine, back: backRaw === rawBefore, kept, again: again.renamed }));
   }
 
+  /* ---- 14c. A SCENARIO'S FORMS ARE WRITTEN INTO A REPLY, SO THE OPEN RENAMES THEM TOO ------------------------------------ */
+  {
+    const m = await S.newProject(root, "Old scenario forms", [{ code: "pl" }, { code: "en" }]);
+    const file = path.join(m.dir, DRAFT_FILE), dd = JSON.parse(fs.readFileSync(file, "utf8"));
+    dd.tags = (dd.tags || []).concat([{ id: "t-old-forms", kind: "request", clause: { pl: "{Z} rezerwacją", en: "booking {INTENT:a|b}" },
+      topic: { pl: "Temat {TOPIC}", en: "{Z} Topic" }, action: { en: "noted {INTENT}" } }]);
+    fs.writeFileSync(file, JSON.stringify(dd, null, 1) + "\n");
+    const r = await wire(S.openProject(m.dir));
+    const t = ((r.draft && r.draft.tags) || []).find((x) => x.id === "t-old-forms") || {};
+    const lintOld = ((r.lint && r.lint.rows) || []).filter((x) => /is no longer a/.test(x.why));
+    const size = r.renamed ? pageIn("en").P.__get("chgLine")({ did: r.renamed, cards: [] }).size : null;
+    check(!r.error && r.renamed && r.renamed.scenarios === 1 && !r.renamed.cards && !r.renamed.vars && r.renamed.places === 5
+          && JSON.stringify([t.clause, t.topic, t.action]) === JSON.stringify([{ pl: "z rezerwacją", en: "booking {SCENARIO_INSTRUMENTAL:a|b}" },
+            { pl: "Temat {SCENARIO_NOMINATIVE}", en: "Topic" }, { en: "noted {SCENARIO_INSTRUMENTAL}" }])
+          && lintOld.length === 0 && size === "Scenarios",
+      "14c an open renames the former spellings in a scenario's instrumental, nominative and action as it does in a reply, and Changes counts"
+      + " Scenarios among the places: " + JSON.stringify({ renamed: r.renamed, forms: [t.clause, t.topic, t.action], lintOld: lintOld.map((x) => x.why), size }));
+  }
+
   /* ---- 15. A VARIABLE NAMED BY A FORMER SPELLING IS REACHED FROM ITS FINDING ------------------------------------------- */
   {
     const m = await S.newProject(root, "Old variable name", [{ code: "pl" }, { code: "en" }]);
@@ -847,6 +866,7 @@ async function main(argv) {
       { mark: "open-z-outside-polish", leg: "14a", rel: "src/studio.mjs", line: "        else { put = \"{Z}\"; }" },
       { mark: "open-paired", leg: "14a", rel: "src/studio.mjs", line: "        if ((m[1] === \"Z\" && m[2] != null) || at < read) continue;" },
       { mark: "open-z-space", leg: "14a", rel: "src/studio.mjs", line: '  if (ZCUT_SP.test(prev)) return [at, end, ""];' },
+      { mark: "open-scenario-forms", leg: "14c", rel: "src/studio.mjs", line: "  void 0;" },
       { mark: "var-jump", leg: "15a", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "vr-name-gender", leg: "12c", rel: "ui/app.js", line: "    const firstVoc = L === \"pl\" && v.plVocative ? v.plVocative(first) : first;" },
     ],

@@ -750,6 +750,8 @@ const CARD_IX_AT = /^card (\d+)(?: \("([^]*?)"\))?: ([^]*)$/;
 const CARD_ID_AT = /^card ([a-z0-9][a-z0-9-]{2,63})(?: \(([a-z]{2,3})\))?: ([^]*)$/;
 const INTENT_AT = /^intent (\d+)(?: \("([^]*?)"\))? ([^]*)$/;
 const TAG_AT = /^tag ([a-z0-9][a-z0-9-]{2,63})(?: \(([a-z]{2,3})\))?: ([^]*)$/;
+/* Studio's line about a former spelling in one of a scenario's forms (src/placeholders.mjs tokensMet): it names the field. */
+const TAG_FORM_AT = /^tag ([a-z0-9][a-z0-9-]{2,63}) (clause|topic|action) \(([a-z]{2,3})\): /;
 const CAT_NAMED_AT = /names a category that does not exist: "([^"]*)"|^categoriesPl\["([^"]*)"\]/;
 const FAV_AT = /^"fav" is a reserved category key/;
 /* A line about one of the catalog's variables, the pinned reader's or Studio's own: it jumps to that variable's row. */
@@ -811,6 +813,8 @@ function whereTo(line, draft) {
     const code = /invisible in ([A-Za-z]{2,3}) mode/.exec(m[3]);
     return tag(t, "clause", code ? code[1].toLowerCase() : primary);
   }
+  m = TAG_FORM_AT.exec(s);
+  if (m) return tag(tags.find(x => x.id === m[1]), m[2], m[3]);
   m = TAG_AT.exec(s);
   if (m) {
     const t = tags.find(x => x.id === m[1]);
@@ -3534,8 +3538,9 @@ function paxRename(draft) {
   return Object.assign({ places: n, cards, facts, vars, kept }, said);
 }
 /* THE SCENARIO TOKENS' FORMER SPELLINGS, renamed as the pinned engine's converter renames them (tools/catalog-v2/v1-to-v2.mjs):
- * {INTENT} and {TOPIC} with their inline forms, and {Z} as z in Polish and deleted elsewhere (zCut). Only where a desk fills a token:
- * a card's body and reply blocks, and the variables' words; a title, the quick facts and a doubled brace, {{Z}}, are left as written.
+ * {INTENT} and {TOPIC} with their inline forms, and {Z} as z in Polish and deleted elsewhere (zCut). Only where a desk fills a token
+ * or writes the words into a reply: a card's body and reply blocks, the variables' words and a scenario's forms; a title, the quick
+ * facts and a doubled brace, {{Z}}, are left as written.
  * No desk reads one, so nothing is kept and an Undo is not remembered. Answers the change as a replace naming each rename made, or
  * null where there is none. */
 const SCENARIO_OLD = /\{(Z|INTENT|TOPIC)(:[^{}]*)?\}/g;
@@ -3560,9 +3565,10 @@ function scenarioRename(draft) {
   });
   const list = draft.variables && Array.isArray(draft.variables.list) ? draft.variables.list : [];
   list.forEach((d) => { if (d) places.push({ kind: "var", at: (Array.isArray(d.rules) ? d.rules : []).reduce((out, r) => strings(r && r.write, out), []) }); });
+  (draft.tags || []).forEach((t) => { if (t && t.kind === "request") places.push({ kind: "scenario", at: ["clause", "topic", "action"].reduce((out, f) => strings(t[f], out), []) }); }); /* plant:open-scenario-forms */
   const made = new Map();
   const did = (find, to) => made.set(find + ">" + to, [find, to]);
-  let n = 0, cards = 0, vars = 0;
+  let n = 0, cards = 0, vars = 0, scenarios = 0;
   places.forEach((pl) => {
     let hit = false;
     pl.at.forEach(([o, k, code]) => {
@@ -3583,12 +3589,12 @@ function scenarioRename(draft) {
       }
       o[k] = out + s.slice(read);
     });
-    if (hit) { if (pl.kind === "card") cards++; else vars++; }
+    if (hit) { if (pl.kind === "card") cards++; else if (pl.kind === "scenario") scenarios++; else vars++; }
   });
   if (!n) return null;
   const order = ["{INTENT}>{SCENARIO_INSTRUMENTAL}", "{TOPIC}>{SCENARIO_NOMINATIVE}", "{Z}>z", "{Z}>"];
   const pairs = order.filter((k) => made.has(k)).map((k) => made.get(k));
-  return { kind: "replace", find: pairs[0][0], to: pairs[0][1], pairs, places: n, cards, facts: 0, vars };
+  return { kind: "replace", find: pairs[0][0], to: pairs[0][1], pairs, places: n, cards, facts: 0, vars, scenarios };
 }
 
 /* An Undo of that rename, from the undo bar or from Changes, is kept with the catalog (namesKept): it is not renamed again.

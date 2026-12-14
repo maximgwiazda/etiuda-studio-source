@@ -50,10 +50,6 @@ const NAMED = []
   /* And a renewal bearing a seat role that its freed seat answers "signin" (the desk's, and Studio's, whose access token is then spent). */
   .concat(["signin/desk", "signin/renew"].map(route => ({ route, status: 403, reason: "signin", tables: ["stores"],
     why: "a renewal bearing a seat role keeps its person's company store though its seat was freed" })))
-  /* The administrator's card refused for want of Etiuda.Admin ends the card's proof on the key that asked (core.mjs licence/admin and
-     directoryOf), so a role taken away in the directory ends that key's reads of the seats and teams at that check, not a window later. */
-  .concat([{ route: "licence/admin", status: 403, reason: "no-role", tables: ["directory_cards"],
-    why: "the administrator's card refused for want of the role ends its proof on the key that asked, so its reads end at once" }])
   /* Studio's sign-in answered "no-licence" makes the person's code where they have none, in the batch that spends the token, as a desk's
      answer of no licence does (an erasure never leaves a person
      unable to become a customer again, and a payment binds to the code). */

@@ -1127,8 +1127,8 @@ await leg("si18", async () => {
   check(cp.ok && (freeMutant === "red" || freeMutant === "skipped")
     && pagePart
     && /answer\("studio:licence-seats"/.test(mainText) && /answer\("studio:licence-seat-free"/.test(mainText)
-    /* The owner, or an administrator of a licence (administersView), the administrator's card's included, and nobody else, before any key is opened. */
-    && /if \(!\(st\.by === "admin" && admin\) && \(st\.by !== "signin" \|\| \(st\.signinOwner !== true && !admin\)\)\) return \{ seats: \[\] \};/.test(seatsBody) && seatsBody.indexOf("signinOwner") < seatsBody.indexOf("leadOpen(")
+    /* The owner, or an administrator of a licence (administersView), and nobody else, before any key is opened. */
+    && /if \(st\.by !== "signin" \|\| \(st\.signinOwner !== true && !admin\)\) return \{ seats: \[\] \};/.test(seatsBody) && seatsBody.indexOf("signinOwner") < seatsBody.indexOf("leadOpen(")
     && /licenceSeats: \(\) => ipcRenderer\.invoke\("studio:licence-seats"\)/.test(preload) && /licenceSeatFree: \(person\) => ipcRenderer\.invoke\("studio:licence-seat-free", person\)/.test(preload),
     "si18 the owner's seats are listed from seat/list (signed over seatListBytes, the licence's one count kept) and one freed by seat/free with no kind (one seat; mutant free-client-kind)"
     + " (MOVED, Studio sends no person's code: each by its pseudonym, a row without one dropped and no code kept, and freed by the pseudonym);"
@@ -8096,8 +8096,7 @@ await leg("si165", async () => {
 
 /* ---- si166, a co-administrator's Administration through the shell (the ownership design's rule 1) ------------------------------------- */
 /* What the service lets a co-administrator do the shell asks for them too: the teams read, a team's leader changed and a seat freed, each on
-   the licence chosen; a person who administers nothing is still answered none and nothing is sent, and a directory's administrator reads
-   the teams alone (tests/administration-tab.mjs ad46) and changes nothing. */
+   the licence chosen; a person who administers nothing, and a directory's administrator, are still answered none and nothing is sent. */
 const run166 = async (root) => {
   const REF = "c6".repeat(16), TEAM = "t-" + "c6".repeat(8);
   const routes = {
@@ -8120,9 +8119,9 @@ const run166 = async (root) => {
       && acts().join() === ["team/list@" + REF, "team/leader@" + REF, "team/list@" + REF, "seat/free@" + REF].join();
     for (const role of [null, "directory"]) {
       as(role);
-      const n = sent.length, t = await sh.ask("studio:licence-teams"), read = sent.length - n;
+      const n = sent.length, t = await sh.ask("studio:licence-teams");
       const m = await refusedText(() => sh.ask("studio:licence-team-leader", TEAM, P_TOM)), f = await refusedText(() => sh.ask("studio:licence-seat-free", P_TOM));
-      r[role || "none"] = !!t && (role ? t.teams.length === 1 && read === 1 : t.teams.length === 0 && read === 0) && m.length > 0 && f.length > 0 && sent.length === n + read;
+      r[role || "none"] = !!t && t.teams.length === 0 && m.length > 0 && f.length > 0 && sent.length === n;
     }
     r.seen = JSON.stringify(acts()).slice(0, 300);
     return r;
@@ -8142,8 +8141,7 @@ await leg("si166", async () => {
   out.planted = JSON.stringify(planted);
   check(Object.values(out).filter((v) => typeof v === "boolean").every(Boolean),
     "si166 a co-administrator's Studio reads the teams, changes a team's leader and frees a seat through the shell, each on the licence chosen, as"
-    + " the service allows them; a person who administers nothing is answered none and nothing is sent, and a directory's administrator reads the"
-    + " teams and changes nothing: "
+    + " the service allows them; a person who administers nothing, or only a directory's licence, is answered none and nothing is sent: "
     + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 
