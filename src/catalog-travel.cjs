@@ -160,7 +160,6 @@ function landIn(home, b, o, seen) {
       fs.renameSync(stage, at);
     }
   }
-  if (b.edition) answersLanded(home, b.edition.files[CATALOG_IN_ARCHIVE], o); /* plant:ct-answers-landed */
   const projectAt = path.join(home, PROJECT_FILE), curText = textAt(projectAt), cur = parsePlain(curText);
   if (seen && plain(seen.project) && JSON.stringify(travellingOf(cur)) !== JSON.stringify(seen.project)) throw stale(projectAt);
   const next = Object.assign({}, b.project);
@@ -169,21 +168,6 @@ function landIn(home, b, o, seen) {
   if (typeof o.mark === "string" && o.mark) next[ACCOUNT_FIELD] = o.mark;
   o.write(projectAt, jsonText(next), seen && curText !== null ? Buffer.from(curText, "utf8") : undefined);
   return home;
-}
-/* A CATALOG LANDED WITH NO ANSWERS KEPT HERE (no flags.json, or one holding none) takes them from the travelled last edition's `answered`,
-   so a proposal answered on the other computer does not wait again (flags-stats 12). Each is written at the count a fresh one gets
-   (src/flags.mjs: a Keep's ANSWER_EDITIONS_AFTER + 1, a change's ANSWER_EDITIONS_AFTER), so the count starts again: carried longer, never
-   lost. A store holding answers, or one whose bytes are no store, is left as it is; no bundle field and no merge rule. */
-const FLAGS_FILE = "flags.json", FLAGS_KIND = "etiuda-studio-flags", CATALOG_IN_ARCHIVE = "catalog.ec", ANSWER_LEFT = { kept: 13, changed: 12 };
-function answersLanded(home, catalogText, o) {
-  const at = path.join(home, FLAGS_FILE), curText = textAt(at);
-  if (curText !== null) { const cur = parsePlain(curText); if (!plain(cur) || !Array.isArray(cur.answered) || cur.answered.length) return; }
-  const cat = typeof catalogText === "string" ? parsePlain(catalogText) : null;
-  const list = (plain(cat) && Array.isArray(cat.answered) ? cat.answered : [])
-    .filter((e) => plain(e) && /^[0-9a-f]{64}$/.test(String(e.f)) && has(ANSWER_LEFT, e.o));
-  if (!list.length) return;
-  const answered = list.map((e) => ({ f: e.f, o: e.o, left: ANSWER_LEFT[e.o] })).sort((a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : 0));
-  o.write(at, jsonText({ kind: FLAGS_KIND, schema: 1, answered }), curText !== null ? Buffer.from(curText, "utf8") : undefined);
 }
 /* project.json without this computer's own fields, as it travels. */
 function travellingOf(project) {

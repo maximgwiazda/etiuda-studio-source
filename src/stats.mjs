@@ -133,7 +133,7 @@ function judge(name, text, rows, refused, signed) {
 /* LIVE ANSWERS LIVE IN desks/<branch id>/stats.estat, sealed to the lead's box. The old stats/ folder is not read.
    `o.roster` is the branch ids this team lists. `o.open(doc, deskId)` returns the plaintext, or anything else when
    the file does not open. An off-roster folder is skipped before it is opened. A file that does not open is a quiet
-   desk, not a row and not a total; one that is there but cannot be read is `unknown`.
+   desk, not a row and not a total.
    A DESK SINCE REMOVED (board 900, F2; the ruling): `o.removed` names, by desk id, the
    sha256 of the stats.estat it stored while trusted (src/removed.mjs removedHeld). That file, and no other bytes, is read
    as a row marked `removed` and counted in the totals, never as live state: not in `live`, never quiet. */
@@ -266,7 +266,7 @@ function readLive(folder, o) {
     try { made = !!e && e.code === "ENOENT" && fs.statSync(path.dirname(desks)).isDirectory(); } catch { made = false; }
     listed = made; /* plant:stats-unlisted */
   }
-  const rows = [], refused = [], quiet = [], unknown = [];
+  const rows = [], refused = [], quiet = [];
   const open = typeof opts.open === "function" ? opts.open : () => null;
   /* `o.signed`: the opener hands back text only where the desk's own signature verified (updates 4). */
   const signed = opts.signed === true;
@@ -275,12 +275,7 @@ function readLive(folder, o) {
     if (!roster.has(id)) continue; /* plant:txsl-891sf */
     const file = path.join(desks, id, "stats.estat");
     let raw = null;
-    /* An answer that is there but cannot be read says nothing of what the desk copied: unknown, never quiet. One not written yet is quiet. */
-    try { raw = fs.readFileSync(file, "utf8"); } catch (e) {
-      if (e && e.code !== "ENOENT") unknown.push({ desk: id }); /* plant:stats-unreadable */
-      else quiet.push({ desk: id, since: "-" });
-      continue;
-    }
+    try { raw = fs.readFileSync(file, "utf8"); } catch { raw = null; }
     let doc = null;
     if (raw != null) {
       try { doc = JSON.parse(String(raw).replace(/^\uFEFF/, "").trim()); } catch { doc = null; }
@@ -298,13 +293,12 @@ function readLive(folder, o) {
     if (sync && sync > liveTime) liveTime = sync;
   }
   /* A roster member whose desk has made no folder yet (newly joined) waits among the quiet, as one whose folder holds nothing does. */
-  const there = new Set(ids);
+  const there = new Set(ids), unknown = [];
   for (const id of Array.from(roster).filter((x) => DESK_ID.test(x)).sort()) {
     if (!listed) unknown.push({ desk: id });
-    else if (!there.has(id)) quiet.push({ desk: id, since: "-" }); /* plant:stats-new-member */
+    else if (!there.has(id)) quiet.push({ desk: id, since: "-" });
   }
   quiet.sort((a, b) => (a.desk < b.desk ? -1 : a.desk > b.desk ? 1 : 0));
-  unknown.sort((a, b) => (a.desk < b.desk ? -1 : a.desk > b.desk ? 1 : 0));
   /* The desks since removed, after the roster's and apart from it: only the bytes named, a row marked `removed`, never live
      and never quiet. */
   const removed = opts.removed && typeof opts.removed === "object" ? opts.removed : {};
@@ -471,16 +465,6 @@ function windowOf(rows) {
     if (!to || t > to) to = t;
     if (s && s > f) { late += 1; if (s > since) since = s; }
   });
-  /* A period no live desk answered takes its span from the removed desks' frozen answers, so their copies count in its total
-     as they do in the ranking (flags-stats 7); the counts beside it stay the live answers'. */
-  if (!from) (rows || []).forEach(r => {
-    if (!(r && r.removed)) return;
-    const p = dataOf(r).period || {};
-    const f = ymd(p.from), t = ymd(p.to);
-    if (!f || !t) return;
-    if (!from || f < from) from = f;
-    if (!to || t > to) to = t;
-  });
   return { from: from || null, to: to || null, without, over: list.length - without,
            lifetime, late, since: since || null };
 }
@@ -589,13 +573,9 @@ function viewsOf(rows, o) {
   const cards = Array.isArray(opts.cards) ? opts.cards : null;
   const editions = Array.isArray(opts.editions) ? opts.editions : [];
   const catalogId = opts.catalogId == null ? null : String(opts.catalogId);
-  /* A desk on another catalog's copy keeps that catalog's card ids, so only answers naming this catalog, or none, credit a card
-     (flags-stats 2); every other figure still counts them. */
-  const ours = (r) => { const c = dataOf(r).catalog; const id = c && c.id != null ? String(c.id) : ""; return catalogId == null || !id || id === catalogId; };
-  const credit = list.filter(ours);
-  const use = usesByCard(credit);
+  const use = usesByCard(list);
   const win = windowOf(list);
-  const inPeriod = periodUse(credit, win);
+  const inPeriod = periodUse(list, win);
   const sync = syncsOf(list);
   const first = firstPublished(editions);
   const last = editions.length ? editions[editions.length - 1] : null;
@@ -606,7 +586,7 @@ function viewsOf(rows, o) {
   const title = new Map((cards || []).map(c => [String(c.id), String((c && c.title) || "")]));
 
   const speaks = list.filter(r => ymd(dataOf(r).since));
-  const period = usesByCard(speaks.filter(ours));
+  const period = usesByCard(speaks);
   const ranked = Array.from(period.keys()).map(id => ({
     id, uses: period.get(id).uses, desks: period.get(id).desks, last: period.get(id).last }));
   ranked.sort((a, b) => b.uses - a.uses || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -683,7 +663,7 @@ function viewsOf(rows, o) {
      A code that is not usable, or a count of nothing, is left out. A card nobody counted by
      language is absent, rather than filled with noughts. */
   const cardLangs = {};
-  speaks.filter(ours).forEach(r => {
+  speaks.forEach(r => {
     const list = dataOf(r).cards;
     if (!Array.isArray(list)) return;
     list.forEach(c => {

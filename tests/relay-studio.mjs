@@ -1720,13 +1720,13 @@ function inUseDoc(desk, cat) {
   return doc;
 }
 /* The statistics body the roster's key signs, the shape statsFor counts. */
-function statsBody(desk, n, catalogId) {
+function statsBody(desk, n) {
   const obj = {
     format: 1, kind: "etiuda-desk-stats", desk: "Quay desk", engine: "test",
     period: { from: "2026-10-01", to: "2026-10-07" }, sync: "2026-10-07 09:00",
     cards: [{ id: "c-quay", n: n, at: "2026-10-03" }],
     intents: [], misses: 0, langs: { en: 1 }, since: "2026-10-01", pairs: [],
-    catalog: { id: catalogId || "quay-lamps", rev: 1 }, hash: "h-quay",
+    catalog: { id: "quay-lamps", rev: 1 }, hash: "h-quay",
   };
   const out = Object.assign({}, obj, { sig: { alg: "Ed25519", keyId: desk.keyId } });
   out.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(out), desk.privateKey).toString("hex");
@@ -1844,19 +1844,18 @@ LEGS.rs2t = async () => {
   const s = await studioLead(world, lab, { roster: [D], wraps: true });
   await twice(s);
   const S = await import("../src/studio.mjs");
-  /* The desk answers about this project's own catalog, by its id, as a desk on it does. */
-  const made = await S.newProject(path.join(lab, "projects"), "Quay lamps", [{ code: "en", name: "English" }]), proj = made.dir;
+  const proj = (await S.newProject(path.join(lab, "projects"), "Quay lamps", [{ code: "en", name: "English" }])).dir;
   S.setPublishFolder(proj, s.mirror);
   const rel = "desks/" + D.keyId + "/stats.estat";
   const desk = deskOf(world, lab, s, "desk", D, new Map([[1, s.teamKey]]));
   desk.ch.start(); await settle(desk.ch);
-  put(desk.mirror, rel, statsText(s, D, statsBody(D, 4, made.draft.id)));
+  put(desk.mirror, rel, statsText(s, D, statsBody(D, 4)));
   await settle(desk.ch); await twice(s);
   const opts = { key: s.keyAt, passphrase: labSecret(s.keyAt) };
   const got = await S.statsFor(proj, opts);
   const counted = got.live && got.live.n === 1 && (got.rows || []).length === 1;
   const other = deskKeys();
-  const forged = statsBody(D, 4, made.draft.id);
+  const forged = statsBody(D, 4);
   forged.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(forged), other.privateKey).toString("hex");
   put(s.mirror, rel, statsText(s, D, forged));
   const stranger = await S.statsFor(proj, opts);

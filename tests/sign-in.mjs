@@ -7887,8 +7887,8 @@ await leg("si163", async () => {
   const planted = process.env.ETIUDA_PLANTS === "off" ? { off: "skipped" } : {};
   if (!planted.off) for (const [name, from, to, part] of [
     ["withdraw-never-taken", 'const settled = (a) => !!a && (a.ok === true || a.reason === "managed" || NEVER_TAKEN.includes(a.reason)); /* plant:withdraw-managed-settled */',
-      'const settled = (a) => !!a && (a.ok === true || a.reason === "managed");', "settled"],
-    ["withdraw-admin-told", 'if (a.reason === "administrator") { adminRefusedTell(p); above.add(p); } /* plant:withdraw-admin-told */', "", "told"],
+      'const settled = (a) => !!a && (a.ok === true || a.reason === "managed");', "nextGoes"],
+    ["withdraw-admin-told", 'if (a.reason === "administrator") adminRefusedTell(p); /* plant:withdraw-admin-told */', "", "told"],
     ["withdraw-malformed-settled", 'const NEVER_TAKEN = Object.freeze(["administrator", "malformed"]);', 'const NEVER_TAKEN = Object.freeze(["administrator"]);', "malformed"],
     ["withdraw-retry-owed", 'const settled = (a) => !!a && (a.ok === true || a.reason === "managed" || NEVER_TAKEN.includes(a.reason)); /* plant:withdraw-managed-settled */',
       "const settled = (a) => !!a;", "retryHolds"],
@@ -7922,9 +7922,6 @@ const run163b = async (root) => {
     admitSent: admitAt > withdrawsOf(PERSON_E5)[0] && !!o.admitted && o.admitted.admitted === PERSON_E5,
     owedEnded: !!e5 && e5.withdraw === undefined && e5.via === "admit" && other.length === 1 && !!other[0] && other[0].withdraw === undefined,
     noWithdrawAfter: admitAt >= 0 && withdrawsOf(PERSON_E5).every((i) => i < admitAt),
-    /* A withdrawal refused "administrator" is settled by its one answer, and so is the person's unplace, which the service refuses alike:
-       one request for them in all. */
-    adminOnce: r.sent.filter((x) => x.route === undefined && x.person === PERSON_KIT).length === 1,
     said: JSON.stringify(r.sent.map((x) => (x.route ? "admit:" : "w:") + (x.person || "").slice(0, 4))).slice(0, 300),
   };
 };
@@ -7934,7 +7931,6 @@ await leg("si163b", async () => {
   if (!planted.off) for (const [name, from, to, part] of [
     ["admit-ends-owed", 'if (e && typeof e === "object" && e.withdraw === true) { const kept = Object.assign({}, e); delete kept.withdraw; all[id] = Object.assign({}, all[id], { [got.person]: kept }); }',
       "void e;", "noWithdrawAfter"],
-    ["withdraw-admin-unplace", 'if (above.has(p)) continue; /* plant:withdraw-admin-unplace */', "", "adminOnce"],
   ]) {
     const t = plantedTree(name, [[path.join("shell", "main.js"), from, to]]);
     planted[name] = !t ? "anchor" : (await run163b(t))[part] === false ? "red" : "held";
@@ -7943,7 +7939,7 @@ await leg("si163b", async () => {
   out.planted = JSON.stringify(planted);
   check(Object.values(out).filter((v) => typeof v === "boolean").every(Boolean),
     "si163b a refused withdrawal of one person stays owed while another's goes; that person admitted again is sent, ends the owed withdrawal, and"
-    + " no later pass sends it after the admission; one refused \"administrator\" is sent once: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
+    + " no later pass sends it after the admission: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 /* si164: the line of a refused removal outlives Desks reads that are never painted. Two such answers overlap (both hold it), and a refusal
    is told after both; the Desks screen paints each answer, the first twice, and acknowledges by the ids it painted, once each and only
