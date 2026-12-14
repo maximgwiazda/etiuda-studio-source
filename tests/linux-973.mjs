@@ -23,7 +23,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const require = createRequire(import.meta.url);
-const EXPECTED = 17; /* 12 less lnx973-folder-now and its plant, retired with the chosen folder; plus lnx973-start-file and its six plants */
+const EXPECTED = 19; /* 12 less lnx973-folder-now and its plant, retired with the chosen folder; plus lnx973-start-file and its eight plants */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const BADGES = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "9+"];
@@ -262,6 +262,22 @@ check(!actErr && !!handlerBody && !!loginItemSrc && !!stateSrc && wroteFile && l
     setLinuxAutostart(false, base);
     return gone;
   });
+  legs.other = guard(() => {
+    const theirs = "[Desktop Entry]\nType=Application\nName=Etiuda Studio\nExec=/usr/bin/etiuda-studio --hidden\nX-GNOME-Autostart-enabled=true\n";
+    fs.writeFileSync(file, theirs);
+    setLinuxAutostart(false, base);
+    return fs.readFileSync(file, "utf8") === theirs && linuxAutostartOn(base) === false;
+  });
+  legs.disabled = guard(() => {
+    const ours = (extra) => WANT.replace("X-GNOME-Autostart-enabled=true", extra);
+    const reads = [ours("Hidden=true"), ours("X-GNOME-Autostart-enabled=false"), WANT + "Hidden=true\n"].map((t) => {
+      fs.writeFileSync(file, t);
+      return linuxAutostartOn(base);
+    });
+    fs.writeFileSync(file, WANT + "Hidden=true\n");
+    setLinuxAutostart(true, base);
+    return reads.every((r) => r === false) && fs.readFileSync(file, "utf8") === WANT && linuxAutostartOn(base) === true;
+  });
   legs.appimage = guard(() => {
     const env = { XDG_CONFIG_HOME: x, APPIMAGE: "/home/me/Etiuda-Studio-1.AppImage" };
     setLinuxAutostart(true, Object.assign({}, base, { env }));
@@ -279,7 +295,7 @@ check(!actErr && !!handlerBody && !!loginItemSrc && !!stateSrc && wroteFile && l
   });
   legs.quoted = buildAutostartFile({ name: "N", exe: "/opt/a b/$x\"y%z", args: ["--hidden"] }).includes('Exec="/opt/a b/\\$x\\"y%%z" --hidden\n');
   check(Object.values(legs).every(Boolean),
-    "lnx973-start-file the autostart file is written with Type, Name, Exec and X-GNOME-Autostart-enabled, read back, removed alone, takes the AppImage path, is not made off linux, and falls back to home/.config: "
+    "lnx973-start-file the autostart file is written with Type, Name, Exec and X-GNOME-Autostart-enabled, read back (off when the file names another program or is disabled), removed alone and only when it is this program's, takes the AppImage path, is not made off linux, and falls back to home/.config: "
     + JSON.stringify(legs));
 }
 
@@ -308,6 +324,8 @@ copyPlants({
     { mark: "login-packaged-linux", leg: "lnx973-start-act", rel: "shell/main.js", line: "    if (false) return false;" },
     { mark: "autostart-write", leg: "lnx973-start-file", rel: "src/linux-autostart.cjs", line: "    void 0;" },
     { mark: "autostart-remove", leg: "lnx973-start-file", rel: "src/linux-autostart.cjs", line: "    void 0;" },
+    { mark: "autostart-own", leg: "lnx973-start-file", rel: "src/linux-autostart.cjs", line: "    void 0;" },
+    { mark: "autostart-disabled", leg: "lnx973-start-file", rel: "src/linux-autostart.cjs", line: "  return true;" },
     { mark: "autostart-state", leg: "lnx973-start-file", rel: "src/linux-autostart.cjs", line: "  return false;" },
     { mark: "autostart-appimage", leg: "lnx973-start-file", rel: "src/linux-autostart.cjs", line: "  const exe = o.execPath || process.execPath;" },
     { mark: "autostart-platform", leg: "lnx973-start-file", rel: "src/linux-autostart.cjs", line: "  if (false) return null;" },
