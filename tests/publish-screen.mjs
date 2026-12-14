@@ -307,7 +307,7 @@ async function main(argv) {
                ticks: Array.from(document.querySelectorAll("#dlg .cbx"))
                  .map(b => ((b.parentNode || {}).textContent || "").trim()) };
     });
-    check(/Awaiting its PL text on 12 cards\./.test(wait.checked),
+    check(/Awaiting its PL text on 12 replies\./.test(wait.checked),
       "2h the cover counts what the draft is awaiting, naming the language by its code (532 and"
       + " 549), beside the lint counts: "
       + JSON.stringify(wait.checked));

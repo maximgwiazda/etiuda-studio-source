@@ -144,7 +144,7 @@
   const CUT_SEL = ".tab .nm,.tab-list .nm,.rail a .rl,.sbar .sb-dir,.cn-row .tt,.cn-hit .tt,.pm-node .n,.pm-team .tt,.pm-trail .cr,.sm-bars .tt,.sm-twin .nd,.fg-list .tt,"
     + "table.cyc td>span,.band .quiet,.tri-row .grow,.rv-file .nm,.shelf-n,.tray-chip .nm,"
     + ".pwc-labels>span,.pw-path,.pwc-where .nm,.dm-fold .nm,.dm-fold .sub,.dm-desk .nm,.dm-desk .st,.stk-t,.stk-dt," /* plant:stk-cut */
-    + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,.ce-fold-v,"
+    + "#main .projects .desk .wt-f,#main .projects .wt-in,#main .projects .pn,#main .projects .lib-pane .lib-sub,.sx-val,#main .projects .lib-pane th,#main .projects .lib-pane td,.edw-name,.ce-fold-v,"
     + ".ov .cvh b,.ov .tr .tn,.ov .dk .dn,.ov .cp>span,"
     + ".prow .pn,.cchip>span,.ofoot>.n," /* the Team page: a person's name, a catalog chip's name, an opened row's address */
     + "#main.adm .ax-tt b,#main.adm .ax-tt small,#main.adm .ax-pchip .nm"; /* the Administration tab: a name and its second line, a member chip's name */
@@ -1736,9 +1736,10 @@
   const choosePress = (t) => (chooseWarn(t).length ? T("Add it all the same") : T("Add to this team"));
   /* THE STATE DOT before Draft's and Checks' words (the designer's 3b): green where the catalog is as published or
      all clear, amber where something waits; the words keep the ink. A cell still being filled says nothing and has no dot.
-     The dot and its words stand in one row centred on each other, and the row keeps the words' baseline for the table. */
-  const stateHtml = (words, n) => (words ? '<span class="st-cell"><i class="st-dot' + ((n | 0) > 0 ? " look" : "") + '" aria-hidden="true"></i><span>'
-    + esc(words) + "</span></span>" : "");
+     The dot and its words stand in one row centred on each other, and the row keeps the words' baseline for the table. A narrow
+     Library (libFit, lib-tight) shows the number in place of the words, which stay what is heard. */
+  const stateHtml = (words, n) => (words ? '<span class="st-cell"><i class="st-dot' + ((n | 0) > 0 ? " look" : "") + '" aria-hidden="true"></i><span class="w">'
+    + esc(words) + "</span>" + ((n | 0) > 0 ? '<span class="num" aria-hidden="true">' + (n | 0) + "</span>" : "") + "</span>" : "");
 
   function paintProjects() {
     onScreen("projects");
@@ -2792,9 +2793,7 @@
   /* Filled where an older edition carries it, so a chip, and never offered as a near name. */
   const ML_KEPT = ["PAX"];
   const ML_NAME = /^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
-  /* A name with an inline argument is read whole however long its words, as the publish check reads it (rename review 13); anything else in
-     braces up to 40 characters. */
-  const ML_TOKEN = /\{([A-Za-z][A-Za-z0-9_]*:[^{}\r\n]*|[^{}\r\n]{1,40})\}/g; /* plant:ml-token-long */
+  const ML_TOKEN = /\{([^{}\r\n]{1,40})\}/g;
   let mlPauseMs = 1000;
   function mlKnown(vars) {
     const v = vars === undefined ? (S.open && S.open.draft && S.open.draft.variables) || {} : vars;
@@ -4863,7 +4862,7 @@
     const p = ckPlaceOf(r);
     return ckReply(c, p, go.lang || p.ls[0] || "");
   }
-  const CK_TOKEN = /\{(?:[A-Za-z][A-Za-z0-9_]*:[^{}\r\n]*|[^{}\r\n]{1,40})\}/; /* plant:ck-token-long */
+  const CK_TOKEN = /\{[^{}\r\n]{1,40}\}/;
   const CK_IN_CONTENT = ["title", "body", "margin"];
   /** Where a body finding's words stand in box (l, i): [from, to], or null where the box does not hold them. */
   function ckSpan(c, p, l, i) {
@@ -6941,24 +6940,6 @@
       return T("Only the instrumental is filled, so it also stands where the nominative belongs. Adding the nominative fixes that.");
     return "";
   }
-  /** The note a pane shows. In a new scenario's window it waits until the caret has left both forms with one filled (tagWinNoteLeave),
-   *  then follows the typing, and goes with the empty one filled, to wait again (the designer's ruling). */
-  function tagWinNoteShown(w, v, l) {
-    const note = tagWinFormNote(v, l);
-    if (!w || w.id) return note;
-    if (!note) { if (w.noteOut) delete w.noteOut[l]; return ""; }
-    return w.noteOut && w.noteOut[l] ? note : ""; /* plant:tw-note-waits */
-  }
-  /** The caret leaving a new scenario's form for anything but that language's other form lets the pane's note show. */
-  function tagWinNoteLeave(ev) {
-    const w = S.tagWin, el = ev && ev.target, form = (x) => !!x && !!x.getAttribute && /^(topic|text)$/.test(x.getAttribute("data-tw") || "");
-    if (!w || w.id || w.kind !== "request" || !form(el)) return;
-    const l = el.getAttribute("data-l"), to = ev.relatedTarget;
-    if (form(to) && to.getAttribute("data-l") === l) return;
-    w.noteOut = Object.assign({}, w.noteOut, { [l]: true });
-    tagWinNotePaint();
-  }
-  document.addEventListener("focusout", tagWinNoteLeave);
   /** The note's box, in every scenario pane, hidden while the two forms agree; tagWinNotePaint fills it as the person types. */
   const tagWinNoteHtml = (note, l, sfx) => '<div class="hint" id="twNote-' + esc(l) + sfx + '"' + (note ? "" : " hidden") + ">"
     + I("info") + "<span>" + esc(note) + "</span></div>";
@@ -6973,7 +6954,7 @@
     langs().forEach((l) => {
       const box = $("#twNote-" + l + sfx);
       if (!box) return;
-      const note = tagWinNoteShown(w, seen, l);
+      const note = tagWinFormNote(seen, l);
       box.innerHTML = I("info") + "<span>" + esc(note) + "</span>";
       box.hidden = !note;
     });
@@ -7009,7 +6990,7 @@
     if (req && !w.cmtShown) w.cmtShown = !cards().length || cards().some((c) => /\{(?:ACTION|SCENARIO_NOMINATIVE)\}/.test(allText(c.body)))
       || langs().some((l) => !!v.action(l).trim());
     const panes = langs().map((l) => {
-      const note = req ? tagWinNoteShown(w, v, l) : "";
+      const note = req ? tagWinFormNote(v, l) : "";
       return '<div class="tw-pane" role="group" aria-label="' + esc(winLangWord(l)) + '" data-lp="' + esc(l) + '"'
       + (lt.shown.indexOf(l) < 0 ? " hidden" : "") + ">"
       + (req ? field("topic", l, T("Nominative"), hint("topic", l), l === lt.shown[0]) + field("text", l, T("Instrumental"), hint("text", l))
@@ -8158,7 +8139,7 @@
     if (V()) return Promise.resolve(V());
     return Promise.all([import("../engine/pinned/src/modules/variables.js"),
       import("../engine/pinned/src/modules/polish.js")])
-      .then(([v, p]) => { VARS = Object.assign({}, v, { plVocative: p.plVocative, plGenitive: p.plGenitive, plFirstName: p.plFirstName, zForm: p.zForm }); return VARS; })
+      .then(([v, p]) => { VARS = Object.assign({}, v, { plVocative: p.plVocative, plGenitive: p.plGenitive, plFirstName: p.plFirstName }); return VARS; })
       .catch(() => null);
   }
   /* The pinned variables.js VAR_BUILTIN_NAMES and VAR_BUILTIN_EDITABLE, copied so the rail can count before the module loads;
@@ -8280,16 +8261,8 @@
     if (name === "GENDER" || name === "DAYPART") return null;
     const r = v.varResolve(def, F, L, langs()[0]);
     if ((depth || 0) > 3) return r.text;
-    let out = r.text;
-    /* A z before the instrumental agrees with its words in Polish (ze zmianą), as the pinned desk's fill writes it (intent-text.js
-       SCENARIO_PREPOSITION and scenarioPreposition, copied here); the rest of the rule's tokens are filled after (rename review 9). */
-    if (L === "pl" && v.zForm && out.indexOf("{SCENARIO_INSTRUMENTAL}") >= 0) {
-      const it = vrValue("{SCENARIO_INSTRUMENTAL}", t, L, (depth || 0) + 1);
-      if (it) out = out.replace(VR_Z_BEFORE, (_, prep, sp) => { const form = v.zForm(it); return (form.length === prep.length ? prep : prep[0] + form.slice(1)) + sp; }); /* plant:vr-z-agrees */
-    }
-    return out.replace(/\{[A-Z][A-Z0-9_]*(?::[^{}]*)?\}/g, (x) => { const y = vrValue(x, t, L, (depth || 0) + 1); return y == null ? x : y; });
+    return r.text.replace(/\{[A-Z][A-Z0-9_]*(?::[^{}]*)?\}/g, (x) => { const y = vrValue(x, t, L, (depth || 0) + 1); return y == null ? x : y; });
   }
-  const VR_Z_BEFORE = /(?<![\p{L}\p{M}\p{N}_\p{Pd}])([zZ][eE]?)([^\S\r\n]+)(?=\{SCENARIO_INSTRUMENTAL\})/gu;
 
   /* ---- writing the definitions: one object, saved whole, debounced as the facts are ------------- */
   let varsPending = null, varsTimer = 0;
@@ -8348,14 +8321,7 @@
     const next = vrCopy(vrVars());
     next.list = Array.isArray(next.list) ? next.list : [];
     let d = next.list.find((x) => x && x.name === name);
-    /* A built-in copied to be edited keeps the words of the catalog's own languages alone: Etiuda's writes Polish too, which an English-only
-       catalog does not declare and the reader refuses (rename review 7). */
-    if (!d) {
-      d = vrCopy(vrOwnDef(name)); delete d.builtin;
-      const L = langs();
-      (d.rules || []).forEach((r) => { if (r && r.write) Object.keys(r.write).forEach((k) => { if (L.indexOf(k) < 0) delete r.write[k]; }); }); /* plant:vr-own-langs */
-      next.list.push(d);
-    }
+    if (!d) { d = vrCopy(vrOwnDef(name)); delete d.builtin; next.list.push(d); }
     fn(d);
     vrPut(next);
     return d;
@@ -8679,8 +8645,7 @@
   function vrNameSaid(s, was) {
     if (!String(s || "")) return "";
     if (!V().VAR_NAME_RE.test(s)) return T("Capital letters and digits, starting with a letter.");
-    /* A former token's name is refused and nothing is offered in its place: its successor is a token already (rename review 12). */
-    if (s !== was && ML_RETIRED["{" + s + "}"]) return T("{NAME} was the name of Etiuda's scenario variable, so a team's own variable cannot take it. Choose another name.", { NAME: "{" + s + "}" }); /* plant:vr-name-former */
+    if (s !== was && ML_RETIRED["{" + s + "}"]) return T("{OLD} is no longer a token. Write {NEW} in its place.", { OLD: "{" + s + "}", NEW: ML_RETIRED["{" + s + "}"] });
     if (s !== was && vrNames().indexOf(s) >= 0) return T("{VAR} is already a variable here.", { VAR: "{" + s + "}" });
     return "";
   }
@@ -8771,7 +8736,7 @@
     "vr-open": (el) => {
       const v = el.getAttribute("data-v");
       if (v && S.vr.fresh && vrDraftHasText()) {
-        S.vr.askOpen = v; S.vr.askNew = null;
+        S.vr.askOpen = v;
         S.cover = "vr-discard";
         paintCover();
         return;
@@ -8781,19 +8746,16 @@
       paintMain();
     },
     "vr-discard-go": () => {
-      const v = S.vr.askOpen, fresh = S.vr.askNew === true;
-      S.vr.askOpen = null; S.vr.askNew = null;
+      const v = S.vr.askOpen;
+      S.vr.askOpen = null;
       S.vr.fresh = null;
       S.vr.typedName = null;
       S.cover = null;
       paintCover();
-      if (fresh) { ACTS["vr-new"](); return; }
       if (v) { S.vr.name = v; S.vr.menu = null; S.vr.hours = null; }
       paintMain();
     },
     "vr-new": () => {
-      /* A new variable over a draft with text in it asks first, as choosing another variable does (rename review 5). */
-      if (S.vr.fresh && vrDraftHasText()) { S.vr.askNew = true; S.vr.askOpen = null; S.cover = "vr-discard"; paintCover(); return; } /* plant:vr-new-asks */
       S.vr.fresh = { name: "", about: "", rules: [{ when: [{ fact: "", op: "" }], write: {} }, { when: [], write: {} }] };
       S.vr.name = ""; S.vr.typedName = ""; S.vr.menu = null; paintMain();
     },
@@ -8862,12 +8824,6 @@
     "vr-ins": (el) => vrInsTake(el.getAttribute("data-v")),
   };
 
-  /* Leaving the name field ends that typing: a later refused name puts back the name the variable has now (rename review 12). */
-  function vrNameLeave(e) {
-    const t = e && e.target;
-    if (t && t.getAttribute && t.getAttribute("data-vr") === "name" && S.vr) S.vr.typing = null; /* plant:vr-name-leave */
-  }
-  document.addEventListener("focusout", vrNameLeave);
   /* A field of the open variable typed into: the words and names save without a repaint, so the
      caret stays; a choice that changes what the row offers repaints it. */
   function vrInput(el) {
@@ -8877,31 +8833,20 @@
     if (k === "name") {
       const s = String(el.value || "");
       S.vr.typedName = s;
-      /* What the name was when this typing began: a refused name puts the variable back to it, so the letters typed on the way to a refused
-         name (INTEN on the way to INTENT) leave no definition (rename review 12). */
-      if (!S.vr.typing || S.vr.typing.now !== n) S.vr.typing = { was: S.vr.fresh ? null : n, now: n };
-      const ty = S.vr.typing;
-      const bad = vrNameSaid(s, ty.was);
+      const bad = vrNameSaid(s, S.vr.fresh ? null : n);
       const holder = el.parentNode && el.parentNode.querySelector ? el.parentNode.querySelector(".vr-bad") : null;
       if (holder) holder.textContent = bad;
       else if (bad && el.insertAdjacentHTML) el.insertAdjacentHTML("afterend", '<span class="vr-bad">' + esc(bad) + "</span>");
-      if (bad && ty.now !== (ty.was == null ? "" : ty.was)) { /* plant:vr-name-back */
-        const next = vrCopy(vrVars()), d = (next.list || []).find((x) => x && x.name === ty.now);
-        if (ty.was == null) { next.list = (next.list || []).filter((x) => x !== d); S.vr.fresh = Object.assign(vrCopy(d || {}), { name: "" }); S.vr.name = ""; }
-        else { if (d) d.name = ty.was; S.vr.name = ty.was; }
-        ty.now = S.vr.name; S.vr.typedName = s;
-        vrPut(next); paintRail(); return true;
-      }
       if (bad || !s) return true;
       if (S.vr.fresh) {
         const d = Object.assign(vrCopy(S.vr.fresh), { name: s });
         const next = vrCopy(vrVars()); next.list = (next.list || []).concat([d]);
-        S.vr.fresh = null; S.vr.name = s; S.vr.typedName = null; ty.now = s;
+        S.vr.fresh = null; S.vr.name = s; S.vr.typedName = null;
         vrPut(next); paintRail(); return true;
       }
       const next = vrCopy(vrVars());
       (next.list || []).forEach((d) => { if (d && d.name === n) d.name = s; });
-      S.vr.name = s; ty.now = s; vrPut(next); paintRail(); return true;
+      S.vr.name = s; vrPut(next); paintRail(); return true;
     }
     if (k === "about") {
       if (S.vr.fresh && n === "") { S.vr.fresh.about = el.value; return true; }
@@ -9576,8 +9521,7 @@
       pill: a ? a.pill : g ? T("Suggestion") : r.severity === "error" ? T("Error") : T("Warning"),
       what: a ? a.what : g ? g.what : n ? n.what : (r.said ? saidText(r.said) : r.what),
       whatHtml: g && g.whatHtml ? g.whatHtml : null,
-      /* An awaiting row's sentence says it all; the engine's own line under it ("1 card(s) lacking text") is English the page cannot say. */
-      why: a ? "" : g ? g.why : n ? n.why : r.whySaid ? saidText(r.whySaid) : r.why, /* plant:lint-await-why */
+      why: g ? g.why : n ? n.why : r.whySaid ? saidText(r.whySaid) : r.why,
     };
   }
 
@@ -9631,7 +9575,7 @@
     });
     const tail = (f.errors
       ? '<div class="dashed" style="margin-top:14px">'
-        + esc(notelessSaid(f.rows) || T("Publishing with them needs a note saying why, and the note is kept in the"
+        + esc(T("Publishing with them needs a note saying why, and the note is kept in the"
                 + " archive.")) + "</div>"
       : "")
       /* THE ONE SENTENCE THAT SAYS THE THIRD KIND IS NOT A FAULT, said once under the list and
@@ -10862,9 +10806,9 @@
    * a desk with no use, which period the desks declared, and how many cards were too new to be
    * judged at all. Each of those is a leg in tests/stats-screen.mjs.
    */
-  /* THE HEADS OF THE STATISTICS TABLES ARE WORDS OF THE SCREEN, said in its language: in English
-     they are the command line's own words, capitalised because a lower-case key is also a word a
-     file's own column may carry, and the sheet upper-cases every head alike. */
+  /* THE HEADS OF THE STATISTICS TABLES ARE WORDS OF THE SCREEN, said in its language. Each key is the
+     engine's key, which tools/stats-read.mjs prints as it is; the screen's head differs from it in English
+     too ("desk" reads Team member, "card" Reply), and the sheet upper-cases every head alike. */
   const HEAD_WORD = () => ({
     "desk": T("Team member"), "catalog": T("Catalog"),
     "period (declared, not computed)": T("Period (declared, not computed)"), "since": T("Since"),
@@ -13425,30 +13369,8 @@
     const codes = (S.plan && S.plan.langs) || [];
     return codes.indexOf(S.leadOn) >= 0 ? S.leadOn : codes[0];
   }
-  /** What an error list holding a former spelling says in place of the note's sentence: where to mend it, a scenario's forms, a variable's
-   *  words, else its reply; null where none is such (rename review 15). The Checks list and the publish cover say the same. */
-  function notelessSaid(rows) {
-    const un = (rows || []).filter((r) => r && r.severity === "error" && PR_NOTELESS.test(String(r.why || "")));
-    if (!un.length) return null;
-    const inScenario = un.every((r) => /^tag /.test(String(r.why || "")));
-    const inVariables = un.every((r) => /^variables /.test(String(r.why || ""))); /* plant:noteless-variables */
-    /* A variable's own line, naming the rule and the language, is the direction itself; else the variable is named (rename review 15). */
-    const ruled = inVariables ? un.find((r) => /^variables \S+ rule \d+ /.test(String(r.why || "")) && r.whySaid) : null;
-    const named = inVariables ? (/^variables (\S+?)(?: rule \d+ \([^)]*\))?: /.exec(String(un[0].why || "")) || [])[1] : "";
-    return inScenario ? T("An old variable cannot be published: Etiuda no longer fills it, so the customer would see it"
-        + " as typed. Mend it in the scenario's nominative or instrumental first.")
-      : ruled ? saidText(ruled.whySaid) /* plant:noteless-ruled */
-      : inVariables ? T("An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in the variable {VAR} first.",
-        { VAR: "{" + named + "}" })
-      : T("An old variable cannot be published: Etiuda no longer fills it, so the customer would see it"
-        + " as typed. Mend it in its reply first.");
-  }
-  /** One refused line under the publish cover, as the Checks list says it. */
-  function refuseLine(r) {
-    return r.whySaid ? saidText(r.whySaid) : r.why;
-  }
   /* src/placeholders.mjs NOTELESS, the page's copy. */
-  const PR_NOTELESS = /^(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+(?: rule \d+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\))?): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./;
+  const PR_NOTELESS = /^(?:card \S+ \([a-z]{2,3}\)|tag \S+ (?:clause|topic|action) \([a-z]{2,3}\)|variables [A-Za-z0-9_]+): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./;
   function coverHtml() {
     onScreen("publish");
     const p = S.plan;
@@ -13457,7 +13379,7 @@
     const errs = f.errors > 0;
     /* A former scenario token among them is fixed, never published over, so no note is asked for (src/placeholders.mjs noteless). */
     const unnotedRows = (f.rows || []).filter((r) => r.severity === "error" && PR_NOTELESS.test(String(r.why || "")));
-    const unnoted = unnotedRows.length > 0, mendSaid = notelessSaid(f.rows);
+    const unnoted = unnotedRows.length > 0;
     /* Every one in a scenario's forms (src/placeholders.mjs tokensMet names them "tag ..."): the line sends it there; any in a reply keeps the reply's. */
     const inScenario = unnoted && unnotedRows.every((r) => /^tag /.test(String(r.why || "")));
     /* The canvas printed "0 errors, 7 warnings, 3 notes" and never printed a one. Both nouns
@@ -13491,10 +13413,13 @@
       + (errs
         /* WHAT THE NOTE IS BEING WRITTEN OVER, on the screen where it is written: the note goes into the archive and the
            release notes beside these exact sentences (src/publish.mjs), the engine's own words, unedited. */
-        ? '<span class="n">' + esc(mendSaid || T("Publishing with them needs a note saying why, and the note is kept in the"
+        ? '<span class="n">' + esc(inScenario ? T("An old variable cannot be published: Etiuda no longer fills it, so the customer would see it"
+            + " as typed. Mend it in the scenario's nominative or instrumental first.")
+          : unnoted ? T("An old variable cannot be published: Etiuda no longer fills it, so the customer would see it"
+            + " as typed. Mend it in its reply first.") : T("Publishing with them needs a note saying why, and the note is kept in the"
             + " archive.")) + "</span>"
           + (f.rows || []).filter((r) => r.severity === "error")
-            .map((r) => '<div class="pw-refuse">' + I("lint-error") + "<span>" + esc(refuseLine(r)) + "</span></div>").join("")
+            .map((r) => '<div class="pw-refuse">' + I("lint-error") + "<span>" + esc(r.whySaid ? saidText(r.whySaid) : r.why) + "</span></div>").join("")
           + (unnoted ? "" : '<textarea class="ta" id="override" placeholder="' + esc(T("Why these can go out as they are")) + '"></textarea>')
         : "")); /* plant:pw-no-tick */
     /* A MODEL'S DRAFTS WAITING ARE SAID AS INFORMATION, NEVER AS A STOP (board 992, stage 4): they are not in the catalog,
@@ -14195,7 +14120,7 @@
   function upgradeCoverHtml() {
     onScreen("upgrade");
     const p = S.up;
-    const bad = p.problems.map((l, i) => (p.problemsSaid && p.problemsSaid[i] && p.problemsSaid[i].frame ? saidText(p.problemsSaid[i]) : l)).concat(p.differs);
+    const bad = p.problems.concat(p.differs);
     const changed = p.declared.length
       ? '<div class="kv"><span class="k">' + esc(T("What changes")) + "</span>"
         + p.declared.map((d) => '<span class="n">' + esc(d.n + NB + d.what) + "</span>").join("")
@@ -14282,7 +14207,7 @@
      over a scrim that dims nothing and takes no press. A kind named here is such a question; every other cover stays a cover. */
   const cssq = (v) => JSON.stringify(String(v == null ? "" : v));
   const COVER_FROM = {
-    "vr-discard": () => (S.vr && S.vr.askNew ? '[data-act="vr-new"]' : '[data-act="vr-open"][data-v=' + cssq(S.vr && S.vr.askOpen) + "]"),
+    "vr-discard": () => '[data-act="vr-open"][data-v=' + cssq(S.vr && S.vr.askOpen) + "]",
     "restore-edition": () => '[data-act="arch-restore"][data-e=' + cssq(S.restoreEd) + "]",
     "undo-restore": () => '[data-act="chg-undo"][data-n=' + cssq(S.rollHold) + "]",
     "team-leave": () => '[data-act="team-catalog-leave"][data-team=' + cssq(S.teamLeave && S.teamLeave.teamId)
@@ -15267,10 +15192,7 @@
       return '<p class="stk-flag-note">' + esc(who ? [who, n.note].join(": ") : n.note) + "</p>";
     }).join("");
     const others = Math.max(0, (f.count | 0) - 1);
-    /* The card edited in a flagged language since the desk saw it is said before the answer (flags-stats 5). */
-    const edited = f.changed === true ? '<p class="stk-was">' + esc(T("This reply has changed since the desk flagged it.")) + "</p>" : ""; /* plant:stk-flag-changed */
     return (text ? "<p>" + esc(text) + "</p>" : "")
-      + edited
       + notes
       + (others > 0 ? '<p class="stk-was">' + esc(T("Other desks that flagged it too: {N}.", { N: others })) + "</p>" : "");
   }
@@ -15846,7 +15768,7 @@
       const r = await call(() => API.flagKeep(dir, { card: x.cardId, f: x.f || [] })); /* plant:stk-flag-shown */
       /* A refusal naming the Apply press says the label as it read when pressed. */
       const press = r && r.said && r.said.vars && r.said.vars.KEEP;
-      if (press && press.frame === "Apply decided: {N}") press.vars = { N: recs.length }; /* plant:stk-keep-count */
+      if (press && press.frame === "Apply decided: {N}") press.vars = { N: recs.length };
       if (!r || r.error || !r.ok) { refuse(x, r); continue; }
       if ((r.unseen | 0) > 0) {
         st.changed[x.key] = { who: r.by || "", at: new Date().toISOString(), dropped: true, own: false };
@@ -16984,8 +16906,7 @@
        repainted: a rebuilt field loses the caret somebody is still typing into. */
     const t = tags().find((x) => x.id === job.id);
     if (t && r.tag) {
-      /* A scenario's instrumental erased goes from the page too, so a preview borrows the nominative as the desk does (rename review 3). */
-      if (r.tag.label) t.label = r.tag.label; if (r.tag.clause) t.clause = r.tag.clause; else if (t.kind === "request") delete t.clause; /* plant:tag-clause-follows */
+      if (r.tag.label) t.label = r.tag.label; if (r.tag.clause) t.clause = r.tag.clause;
       ["topic", "action"].forEach((k) => { if (r.tag[k]) t[k] = r.tag[k]; else delete t[k]; });
     }
     S.open.lint = r.lint;
@@ -18134,11 +18055,8 @@
       if (eds) { if (eds.st.show) EDS.endShow(eds.st); EDS.toDesk(eds.st); } /* plant:ij-jump-min */
       S.section = sec; S.q = ""; S.err = null; S.tagUse = null;
       S.sel = sec === "cards" ? id : S.sel;
-      /* A finding about a variable opens the variables page on that variable's row; over a new variable with text in it, the page opens on
-         the draft and asks first, hung from that variable's row, as choosing it there does (rename review 5). */
-      const keepDraft = sec === "variables" && id && S.vr && S.vr.fresh && S.vr.name === "" && vrDraftHasText(); /* plant:vr-jump-asks */
-      if (keepDraft) Object.assign(S.vr, { askOpen: id, askNew: null, menu: null });
-      else if (sec === "variables" && id) S.vr = Object.assign(S.vr || {}, { name: id, fresh: null, menu: null, typedName: null, hours: null });
+      /* A finding about a variable opens the variables page on that variable's row. */
+      if (sec === "variables" && id) S.vr = Object.assign(S.vr || {}, { name: id, fresh: null, menu: null, typedName: null, hours: null });
       /* the card's window comes forward, minimised or not, so the field the finding names is on the screen (board 1018, H) */
       if (sec === "cards" && cardById(id) && EDS) ceInto(id); /* plant:ckw-jump-up */
       /* A finding about the Polish of something, with the language control on English, would land on a
@@ -18146,7 +18064,6 @@
       if (lang && S.lang !== lang && langs().indexOf(lang) >= 0)
         S.lang = lang;
       paint();
-      if (keepDraft) { S.cover = "vr-discard"; paintCover(); return; }
       focusFinding(sec, id, field, lang, rp == null || rp === "" ? null : +rp);
     },
     intent: (el) => {

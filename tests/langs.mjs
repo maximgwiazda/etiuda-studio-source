@@ -277,7 +277,7 @@ async function main(argv) {
   const askBytes = bytes(askAt);
   const askedAt = await S.moveLang(ask.dir, "en", 1);
   check(askedAt.refused === "not confirmed" && askedAt.lang === "pl" && askedAt.lacking === 1
-        && /some have no pl text: 1 card\./.test(askedAt.message)
+        && /some have no pl text: 1 reply\./.test(askedAt.message)
         && Buffer.compare(askBytes, bytes(askAt)) === 0,
     "2d moving English down under an incomplete Polish asks first, names the one card, and"
     + " writes nothing: " + JSON.stringify(askedAt.message));
@@ -452,6 +452,7 @@ async function main(argv) {
       await pressWhen(page, sel, { who: "tests/langs.mjs" });
       await sleep(ms || 350);
     };
+    await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who: "tests/langs.mjs" }); await sleep(500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await pressWhen(page, '[data-act="open"]', { who: "tests/langs.mjs", attr: ["data-dir", wide.dir] });
     await sleep(900);
     await press('[data-act="section"][data-v="settings"]', 500);
@@ -575,6 +576,7 @@ async function main(argv) {
        English in section 3, so the row has no segment at all to measure. */
     await pressWhen(page, '[data-act="to-projects"]', { who: "tests/langs.mjs" });
     await sleep(500);
+    await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who: "tests/langs.mjs" }); await sleep(500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await pressWhen(page, '[data-act="open"]', { who: "tests/langs.mjs", attr: ["data-dir", dir] });
     await sleep(900);
     await page.evaluate(`document.querySelector("#screen").style.width = "900px"`);
@@ -595,6 +597,7 @@ async function main(argv) {
     await page.evaluate(`document.querySelector("#screen").style.width = ""`);
     await pressWhen(page, '[data-act="to-projects"]', { who: "tests/langs.mjs" });
     await sleep(500);
+    await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who: "tests/langs.mjs" }); await sleep(500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await pressWhen(page, '[data-act="open"]', { who: "tests/langs.mjs", attr: ["data-dir", wide.dir] });
     await sleep(900);
     await press('[data-act="section"][data-v="settings"]', 500);
@@ -616,6 +619,7 @@ async function main(argv) {
     /* ---- 6. the second ask on the screen, on the row that would become the primary ----------- */
     await page.setViewport({ width: 1300, height: 900, deviceScaleFactor: 1 });
     await press('[data-act="to-projects"]', 500);
+    await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who: "tests/langs.mjs" }); await sleep(500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await pressWhen(page, '[data-act="open"]', { who: "tests/langs.mjs", attr: ["data-dir", ask.dir] });
     await sleep(900);
     await press('[data-act="section"][data-v="settings"]', 500);
@@ -628,7 +632,7 @@ async function main(argv) {
       return { on: row ? row.textContent : "", text: b ? b.textContent : "",
                codes: Array.from(document.querySelectorAll("#main .ls .lsk")).map(e => e.textContent) };
     })()`);
-    check(block.on === "PL" && /Without text in this one: 1 card\./.test(block.text)
+    check(block.on === "PL" && /Without text in this one: 1 reply\./.test(block.text)
           && block.codes.join(",") === "EN,PL" && Buffer.compare(shotBefore, bytes(askAt)) === 0,
       "6a one press opens the block on the row that would become the primary, naming the card,"
       + " and the file is untouched: " + JSON.stringify(block));
@@ -645,6 +649,7 @@ async function main(argv) {
        than by its id. */
     await S.addLang(ask.dir, "uk");
     await press('[data-act="to-projects"]', 500);
+    await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who: "tests/langs.mjs" }); await sleep(500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await pressWhen(page, '[data-act="open"]', { who: "tests/langs.mjs", attr: ["data-dir", ask.dir] });
     await sleep(900);
     await press('[data-act="section"][data-v="cards"]', 500);

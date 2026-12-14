@@ -205,7 +205,7 @@ async function main(argv) {
     const deskPriv = crypto.createPrivateKey({ key: Buffer.concat([PKCS8_ED25519, Buffer.alloc(32, 0x5e)]), format: "der", type: "pkcs8" });
     const deskKey = crypto.createPublicKey(deskPriv).export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
     const deskId = "k-" + crypto.createHash("sha256").update(Buffer.from(deskKey, "hex")).digest("hex").slice(0, 16);
-    let rosterTeam = newTeam({ catalogs: [made.draft.id], lead: { keyId: keyFile.keyId, public: keyFile.public } });
+    let rosterTeam = newTeam({ catalogs: ["paths-map"], lead: { keyId: keyFile.keyId, public: keyFile.public } });
     rosterTeam = withDesk(rosterTeam, {
       id: deskId, key: deskKey, box: crypto.randomBytes(32).toString("hex"),
     }, "Lamp desk");
@@ -215,7 +215,7 @@ async function main(argv) {
       format: 1, kind: "etiuda-statistics", desk: "dtest-one", engine: "2.0.0-dev",
       period: { from: "2026-09-01", to: "2026-09-30" }, sync: "2026-09-30 13:00",
       cards: [{ id: id.a, n: 3 }], intents: [], misses: 0, langs: { en: 3 },
-      pairs: pairs.map(([from, to, n]) => ({ from, to, n })), catalog: { id: made.draft.id, rev: 1 }, hash: "djb2:0" };
+      pairs: pairs.map(([from, to, n]) => ({ from, to, n })), catalog: { id: "paths-map", rev: 1 }, hash: "djb2:0" };
     inner.sig = { alg: "Ed25519", keyId: deskId };
     inner.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(inner), deskPriv).toString("hex");
     const env = Engine.statsRules().sealStatsLead(wrote.team.lead.box, wrote.team.id, wrote.team.lead.keyId, deskId, JSON.stringify(inner));

@@ -5,7 +5,7 @@
  *
  * Writes three files the importer already reads: macros.csv (one row per card, `id` first),
  * categories.csv (key, label, then label_<code> for each other language), intents.csv (clause_<primary>,
- * then clause_<code> for each other language, then topic_<code> for each language where a scenario has a nominative). The headers are the generator's and the mapping table's,
+ * then clause_<code> for each other language). The headers are the generator's and the mapping table's,
  * so an import of this folder is a round trip rather than a second guess; a catalog in one language
  * writes the two small files exactly as before.
  *
@@ -67,15 +67,10 @@ async function exportCsv(opts) {
 
   const shelfKey = {};
   shelves.forEach(t => { shelfKey[t.id] = keyOf(F, t.id); });
-  /* A SCENARIO IS NAMED BY ITS PRIMARY INSTRUMENTAL, or by its nominative where it has no instrumental, so a nominative-only
-     scenario keeps its link; the nominatives go in topic_<code> columns, written only where a scenario has one, which src/import.mjs
-     reads back as the nominative and never as an instrumental. */
   const clauseOf = {};
-  const formOf = (t, field, code) => String(((t[field] || {})[code]) || "").trim();
   requests.forEach(t => {
-    clauseOf[t.id] = formOf(t, "clause", primary) || formOf(t, "topic", primary); /* plant:csv-nominative-key */
+    clauseOf[t.id] = String(((t.clause || {})[primary]) || "").trim();
   });
-  const topics = requests.some(t => codes.some(code => formOf(t, "topic", code))); /* plant:csv-nominative-columns */
 
   const head = ["id", "category"];
   codes.forEach(code => head.push("title_" + code));
@@ -124,9 +119,8 @@ async function exportCsv(opts) {
     const label = ((t.label || {})[primary]) || k;
     return [k, String(label || "")].concat(others.map(code => String(((t.label || {})[code]) || "")));
   }))));
-  const topicCols = topics ? codes : [];
-  fs.writeFileSync(intentsAt, csv([["clause_" + primary].concat(others.map(code => "clause_" + code), topicCols.map(code => "topic_" + code))].concat(
-    requests.map(t => [formOf(t, "clause", primary)].concat(others.map(code => formOf(t, "clause", code)), topicCols.map(code => formOf(t, "topic", code)))))));
+  fs.writeFileSync(intentsAt, csv([["clause_" + primary].concat(others.map(code => "clause_" + code))].concat(
+    requests.map(t => [clauseOf[t.id] || ""].concat(others.map(code => String(((t.clause || {})[code]) || "").trim()))))));
   return {
     macros: macrosAt, categories: catsAt, intents: intentsAt,
     cards: cards.length, cats: shelves.length, intents: requests.length, primary,

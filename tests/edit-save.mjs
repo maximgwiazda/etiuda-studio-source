@@ -115,6 +115,7 @@ async function main(argv) {
       await sleep(120);
     };
 
+    await press('#rail [data-act="home"][data-v="library"]', 500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await press('[data-act="open"]');
     await press('#main tr[data-act="pick"]');
     /* MOVED (board 1018, H): the editor is the card's window over the table; its title is the window's head. Was: #main .cols .pane h3. */

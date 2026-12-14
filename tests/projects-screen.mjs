@@ -115,13 +115,45 @@ async function several(root, lang, theme) {
       + " scrolls the pane, or squeezes the names (" + ctl.out + " out, " + ctl.sideways
       + "px over, narrowest name " + ctl.narrowest + "px)");
 
-    check(all.every(t => t.narrowest >= 180 && t.cut.length === 1 && t.cut[0] === LONG_NAME),
-      "2a " + lang + ": every name column is at least 180px at every size and every name but the"
-      + " control is whole in it: narrowest " + JSON.stringify(Object.keys(seen).map(w => seen[w].narrowest))
+    /* A name is cut only where it overflows: the long one may stand whole where the column holds it (at 1920 it
+       does), so 2a asks that nothing BUT the long name is ever cut, and 2b that the cut measure bites where it must. */
+    check(all.every(t => t.narrowest >= 160 && t.cut.every(n => n === LONG_NAME)),
+      "2a " + lang + ": every name column is at least 160px (the shed trigger) at every size and no name but the long"
+      + " control is ever cut: narrowest " + JSON.stringify(Object.keys(seen).map(w => seen[w].narrowest))
       + ", cut " + JSON.stringify(all[1].cut.map(n => n.slice(0, 20))));
     check(all[1].cut.indexOf(LONG_NAME) >= 0,
       "2b CONTROL " + lang + ": the " + LONG_NAME.length + "-character name reads as cut, so the"
       + " cut measure bites");
+
+    /* At the narrowest window the name keeps the 160 px floor, every row's Open is drawn inside its row and the pane, the long
+       name fades at its end with its whole self as the tooltip, and where Published and Reaches have become the line under the
+       name each line reads by itself. Teams cannot be planted here; tests/library-screen.mjs l17 holds a twelve-team row. */
+    await size(page, 900, 560);
+    const nar = await state(`(() => {
+      const pane = document.querySelector("#main .lib-pane"), pr = pane.getBoundingClientRect();
+      const rows = Array.from(pane.querySelectorAll("tr[data-dir]"));
+      const long = Array.from(pane.querySelectorAll(".pn")).find(n => n.textContent === ${JSON.stringify(LONG_NAME)});
+      const subs = Array.from(pane.querySelectorAll(".lib-sub:not(.lib-err)")).filter(s => s.getClientRects().length > 0).map(s => s.textContent.replace(/\\u00a0/g, " "));
+      return { name: Math.round(pane.querySelector("th").getBoundingClientRect().width), sideways: pane.scrollWidth - pane.clientWidth,
+        sheds: Array.from(pane.classList).filter(c => /^lib-(no|bare|tight|two)/.test(c)),
+        opens: rows.map(tr => { const b = tr.querySelector('button[data-act="open"]'); if (!b) return false;
+          const r = b.getBoundingClientRect(), t = tr.getBoundingClientRect();
+          return b.getClientRects().length > 0 && r.right <= pr.right + 0.5 && r.top >= t.top - 0.5 && r.bottom <= t.bottom + 0.5; }),
+        faded: !!long && long.classList.contains("is-cut") && long.classList.contains("cut-r") && long.getAttribute("title") === ${JSON.stringify(LONG_NAME)},
+        readable: rows.filter(tr => !tr.classList.contains("unread")).length, subs,
+        damaged: Array.from(pane.querySelectorAll("tr.unread td:first-child .lib-sub.lib-err")).filter(s => s.getClientRects().length > 0).length };
+    })()`);
+    const subRe = lang === "pl" ? /^(wersja \d+|nieopublikowany) · (trafia do: .+|nie trafia jeszcze do nikogo)$/
+      : /^(rev \d+|not published) · (reaches: .+|reaches nobody yet)$/;
+    const twoOn = nar.sheds.indexOf("lib-two") >= 0, tightOn = nar.sheds.indexOf("lib-tight") >= 0;
+    check(nar.name >= 160 && nar.sideways <= 0 && nar.opens.length >= 5 && nar.opens.every(Boolean) && nar.faded
+      && (twoOn ? nar.subs.length === nar.readable && nar.subs.every(s => subRe.test(s)) : nar.subs.length === 0)
+      && nar.damaged === (tightOn ? nar.opens.length - nar.readable : 0),
+      "7a " + lang + ": at 900x560 the name column is " + nar.name + "px (floor 160), every row's Open is inside its row and the pane,"
+      + " the long name fades at its end with its whole self as tooltip, the line under the name, where shown, reads by itself, and from the"
+      + " compact cells on the damaged row's message is the line under its name: "
+      + JSON.stringify({ sheds: nar.sheds, opens: nar.opens, faded: nar.faded, subs: nar.subs, damaged: nar.damaged }));
+    await size(page, 1280, 880);
 
     const rows = await state(`Array.from(document.querySelectorAll("#main tr")).slice(1).map(tr => ({
       name: (tr.querySelector(".pn") || {}).textContent || "",
@@ -159,8 +191,9 @@ async function several(root, lang, theme) {
       "4b CONTROL " + lang + ": a readable project's row carries neither the edge nor the lock");
 
     const revs = rows.filter(r => !r.unread).map(r => (r.cells[6] || "").replace(/\u00a0/g, " ").replace(/\s+/g, " "));
-    check(lang === "pl" ? revs.indexOf("14") >= 0 && revs.every(v => !/rev/.test(v))
-      : revs.indexOf("rev 14") >= 0,
+    /* The cell is the rev, then the dated edition after it in its own span. */
+    check(lang === "pl" ? revs.indexOf("wersja 14 2026-09-19") >= 0 && revs.every(v => !/\brev\b/.test(v))
+      : revs.indexOf("rev 14 2026-09-19") >= 0,
       "5a " + lang + ": the revision cells read " + JSON.stringify(revs)
       + (lang === "pl" ? ", with no English under WERSJA" : ", unchanged in English"));
 

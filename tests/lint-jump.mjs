@@ -52,13 +52,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
  * finding must have no Jump button at all.
  */
 const WANT = [
-  { key: "dangling-category-ref", says: /^card c-farlil: shelf t-nowhere names no tag$/,
+  { key: "dangling-category-ref", says: /^(?:card|reply) c-farlil: shelf t-nowhere names no tag$/,
     section: "cards", id: "c-farlil", focus: { f: "shelf" } },
-  { key: "dangling-intent-ref", says: /^card c-tosan: requests names t-nowhere, which is no tag$/,
+  { key: "dangling-intent-ref", says: /^(?:card|reply) c-tosan: requests names t-nowhere, which is no tag$/,
     section: "cards", id: "c-tosan", focus: { id: "intentFind" } },
-  { key: "duplicate-card-id", says: /^card c-tosan: the id is claimed twice$/,
+  { key: "duplicate-card-id", says: /^(?:card|reply) c-tosan: the id is claimed twice$/,
     section: "cards", id: "c-tosan", focus: {} },
-  { key: "duplicate-card-title", says: /^card 3 \("Tosan widil"\): same title as card 1 in this category, /,
+  { key: "duplicate-card-title", says: /^(?:card|reply) 3 \("Tosan widil"\): same title as (?:card|reply) 1 in this category, /,
     section: "cards", id: "c-thelork", focus: { f: "title", l: "en" } },
   /* A FINDING ABOUT THE POLISH OF ONE CARD, which is what leg 2a needs and what the pin move to
      4c377cb took away: before engine 505 a card lacking Polish was an error per card and this
@@ -66,7 +66,7 @@ const WANT = [
      Polish body of one card, mapped to { body, pl } by src/studio.mjs's fieldOf - and it is a
      rule the engine still has, so the jump it asks for is the jump that row asked for. */
   { key: "polish-bare-preposition",
-    says: /^card 1: Polish body puts a bare "o" in front of \{SCENARIO_INSTRUMENTAL\}/,
+    says: /^(?:card|reply) 1: Polish (?:body puts a bare|text puts) "o" in front of \{SCENARIO_INSTRUMENTAL\}/,
     section: "cards", id: "c-tosan", focus: { f: "body", l: "pl" } },
   { key: "duplicate-role-entry", says: /^who: duplicate entry "vornil"$/,
     section: null, id: null, focus: null },
@@ -79,7 +79,7 @@ const WANT = [
      with it: "has no Polish clause" before, "has no PL clause" since, both ending "- invisible
      in PL mode". The leg is about where Jump lands, not about the engine's prose, so it accepts
      either and src/studio.mjs reads the code off the half that did not move. */
-  { key: "intent-without-polish", says: /^intent 1 \("a widesk"\) has no (?:Polish|PL) clause/,
+  { key: "intent-without-polish", says: /^(?:intent|scenario) 1 \("a widesk"\) has (?:no (?:Polish|PL) clause|neither form in (?:Polish|PL|pl))/,
     section: "intents", id: "t-widesk", focus: { id: "tw-text-pl", l: "pl" } },
   { key: "reserved-category-key", says: /^"fav" is a reserved category key/,
     section: "categories", id: "fav", focus: { id: "tw-name-en", l: "en" } },
@@ -91,7 +91,7 @@ const WANT = [
   /* STUDIO'S OWN RULE, stricter than the pin's warning (src/placeholders.mjs unknownTokens): the
      tour's old spelling, in the English of one card, opens that body. */
   { key: "misspelt-placeholder",
-    says: /^card c-tosan \(en\): \{agent\} is not a variable the desk fills; the desk fills \{AGENT\}$/,
+    says: /^(?:card|reply) c-tosan \(en\): \{agent\} is not a variable the desk fills; the desk fills \{AGENT\}$/,
     section: "cards", id: "c-tosan", focus: { f: "body", l: "en" } },
 ];
 
@@ -104,7 +104,7 @@ const WANT = [
    absence AND to the state being somewhere rather than lost. */
 const CLASSES_AWAITING = Array.isArray(Engine.lint().lintCatalog(null).awaiting);
 const MISSING_PL = {
-  key: "missing-second-language", says: /^card 2 \("Farlil zubork"\): Polish \(pl\) is required$/,
+  key: "missing-second-language", says: /^(?:card|reply) 2 \("Farlil zubork"\): Polish \(pl\) is required$/,
   section: "cards", id: "c-farlil", focus: { f: "body", l: "pl" },
 };
 if (!CLASSES_AWAITING) WANT.splice(4, 0, MISSING_PL);

@@ -100,7 +100,7 @@ const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "licence-studio-legs");
 const nodeRequire = createRequire(import.meta.url);
 const NL = "\n";
-const EXPECTED = 123; /* ls22a, ls23a and ls24a, and their plants switch-owned, admin-shown-holds and said-coadmin */
+const EXPECTED = 117; /* ls10c and its plant on client-due */
 const EXPECTED_WAS = 117; /* ls18, ls19a and ls19b over a relay team (was 113 while they stood retired); + the plant f8-absorb-after-land on ls19b */
 const ONLY = process.env.LICENCE_STUDIO_ONLY || "";
 
@@ -1156,61 +1156,6 @@ LEGS.ls21 = async () => {
   } finally { h2.done(); }
 };
 
-/* TWO LICENCES (ownership 7 and 8): a person who owns A and administers B, B chosen on the Administration tab. The service answers every
-   call yes, so each leg reads only what the shell sent and for which licence. */
-const LIC_A = "a".repeat(32), LIC_B = "b".repeat(32);
-async function twoLicences(name, said) {
-  const ud = path.join(SCRATCH, name);
-  fs.mkdirSync(ud, { recursive: true });
-  await seatWorld(ud);
-  const [status, body] = said || [200, { ok: true, orgDesks: true, coadmin: "c".repeat(32), seats: [] }];
-  const yes = { fetch: async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }) };
-  const sh = await loadShell(ud, yes);
-  await sh.mod.makeKey();
-  sh.setState(Object.assign({}, sh.state(), { by: "signin", provider: "microsoft", lead: sh.lead(), signinOwner: true, orgDesks: false, licenceRef: LIC_A,
-    signinAdministers: [{ licence: LIC_A, name: "A", role: "owner", held: 1, of: 2 }, { licence: LIC_B, name: "B", role: "coadmin", held: 1, of: 2 }] }));
-  await sh.ask("studio:licence-choose", LIC_B);
-  return sh;
-}
-const sentTo = (sh, route) => sh.calls.filter((c) => c.url === "https://etiuda.dev/licence/v1/" + route).map((c) => { try { return JSON.parse(c.body).licence; } catch { return null; } });
-
-LEGS.ls22 = async () => {
-  const sh = await twoLicences("ls22");
-  try {
-    sh.calls.length = 0;
-    await sh.ask("studio:licence-switch", true);
-    const named = sentTo(sh, "licence/set");
-    check(named.length === 1 && named[0] === LIC_A,
-      "ls22a Account's organisation switch names the licence the person owns, never the one chosen on the Administration tab: " + JSON.stringify(named));
-  } finally { sh.done(); }
-};
-
-LEGS.ls23 = async () => {
-  const sh = await twoLicences("ls23");
-  try {
-    /* Authority over B lost on another computer: the next check keeps A alone, so the Studio now acts on A. */
-    sh.setState(Object.assign({}, sh.state(), { signinAdministers: [{ licence: LIC_A, name: "A", role: "owner", held: 1, of: 2 }] }));
-    sh.calls.length = 0;
-    const stale = await sh.ask("studio:licence-coadmin-add", { address: "eve@example.org" }, LIC_B);
-    const staleSent = sentTo(sh, "coadmin/add");
-    const fresh = await sh.ask("studio:licence-coadmin-add", { address: "eve@example.org" }, LIC_A);
-    const freshSent = sentTo(sh, "coadmin/add");
-    check(!!stale && stale.error === "The licence shown changed while this was open, so nothing was sent. Start again." && staleSent.length === 0 && !!fresh && !fresh.error && freshSent.length === 1 && freshSent[0] === LIC_A,
-      "ls23a an act asked from a sheet of a licence the Studio no longer acts on is refused with nothing sent; CONTROL: asked for the licence it"
-      + " acts on, it is sent naming that licence: " + JSON.stringify({ stale: stale && stale.error, staleSent, fresh: fresh && fresh.error, freshSent }));
-  } finally { sh.done(); }
-};
-
-/* OWNERSHIP 9: a Remove from the licence refused because the person became a co-administrator meanwhile says so, not the generic refusal. */
-LEGS.ls24 = async () => {
-  const sh = await twoLicences("ls24", [409, { ok: false, reason: "coadmin" }]);
-  try {
-    const r = await sh.ask("studio:licence-person-remove", "d".repeat(64), LIC_B);
-    check(!!r && r.error === "This person has become a co-administrator, so they were not removed. Take away their co-administrator role first; the owner or any co-administrator can.",
-      "ls24a a Remove from the licence refused \"coadmin\" says the person is a co-administrator and who removes that role first: " + JSON.stringify(r && r.error));
-  } finally { sh.done(); }
-};
-
 LEGS.ls8 = async () => {
   const { svc, sh, ud } = await world("ls8", { seat: true });
   try {
@@ -1616,9 +1561,6 @@ const PLANTS = [
   { leg: "lsx1", file: "shell/main.js", mark: "seat-held", line: "  const cert = held ? null" },
   { leg: "lsx1", file: "shell/main.js", mark: "seat-check", line: "  if (false) return false;" },
   { leg: "ls15", file: "src/licence-client.mjs", mark: "studio-over", line: "  if (false) {" },
-  { leg: "ls22", file: "shell/main.js", mark: "switch-owned", line: "    const open = await leadReady(R);" },
-  { leg: "ls23", file: "shell/main.js", mark: "admin-shown-holds", line: "" },
-  { leg: "ls24", file: "shell/main.js", mark: "said-coadmin", line: "" },
 ];
 function plantsTree() {
   const copy = path.join(ROOT, "scratch", "licence-studio-plants");

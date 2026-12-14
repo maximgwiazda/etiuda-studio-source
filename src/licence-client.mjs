@@ -1300,12 +1300,10 @@ function adminsOf(a, day) {
   return Object.assign({ as: a.as, coadmins: co, lapsed }, tr);
 }
 
-/** The owner's cancel of the open transfer (owner/transfer/cancel), signed by the lead's key, naming whom the transfer shown is to (seat/list's
- *  transfer.to), so one replaced since on another computer is not cancelled. */
-async function cancelTransfer(ask, open, to, now) {
-  const p = String(to || ""), lead = open.public, t = Math.floor(now);
-  if (!PERSON_RE.test(p)) return { ok: false, reason: "malformed" };
-  return call(ask, "owner/transfer/cancel", Object.assign({ to: p, lead, t, sig: signHex(open, Q.ownerTransferCancelBytes(Object.assign({ to: p, lead, t }, namedLicence(open)))) }, namedLicence(open)));
+/** The owner's cancel of the open transfer (owner/transfer/cancel), signed by the lead's key. */
+async function cancelTransfer(ask, open, now) {
+  const lead = open.public, t = Math.floor(now);
+  return call(ask, "owner/transfer/cancel", Object.assign({ lead, t, sig: signHex(open, Q.ownerTransferCancelBytes(Object.assign({ lead, t }, namedLicence(open)))) }, namedLicence(open)));
 }
 /** A lapse dismissed on every computer (lapse/dismiss), by the handle seat/list gave it. */
 async function dismissLapse(ask, open, lapse, now) {

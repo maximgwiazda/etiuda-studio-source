@@ -2,7 +2,7 @@
  *
  *     node tests/export-csv.mjs [--keep]
  *
- * Seven claims. In the first three the oracle is the importer, never the exporter:
+ * Six claims. In the first three the oracle is the importer, never the exporter:
  *   1  import of the export reproduces the draft byte for byte, through tools/import.mjs
  *   2  a seeded pile imported, exported, then imported gives the same draft
  *   3  and a catalog carrying keyword bags still does, which the seeded piles cannot ask: the
@@ -15,7 +15,6 @@
  *   5  a pile with no marker in it imports as it did before the importer read a shape: every card
  *      plain, the macro count the rows with a primary body, one label per shelf and one clause per intent
  *   6  a catalog in one language exports the three files it wrote before, byte for byte
- *   7  a scenario's nominative and instrumental each come back as they were, and a nominative-only scenario keeps its link
  *
  * The importer already exists and already has its own oracle; legs 1 to 3 only ask whether
  * the bytes it writes from the exporter's CSV are the bytes it wrote from the pile.
@@ -29,7 +28,6 @@ import { importCsv, writeImport } from "../src/import.mjs";
 import { exportCsv } from "../src/export-csv.mjs";
 import * as Engine from "../src/engine.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
-import { copyPlants } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -184,59 +182,11 @@ const ONE_LANGUAGE_FILES = {
   "intents.csv": ["clause_en", "how is the salt weighed"],
 };
 
-/* ---- 7. BOTH SCENARIO FORMS, OUT AND BACK ---------------------------------------------- */
-
-async function formsLeg(F) {
-  /* A scenario with only its nominative, one with both forms and one with only its instrumental, each linked from a card:
-     imported back, every card still names a scenario carrying the same forms in every language, none filled from the other. */
-  const forms = {
-    format: F.FORMAT, kind: F.KIND, id: "forms-house", rev: 1,
-    langs: [{ code: "en", label: "EN" }, { code: "pl", label: "PL" }], commentLang: "en",
-    tags: [
-      { id: "t-desk", kind: "shelf", label: { en: "Desk", pl: "Biurko" } },
-      { id: "t-late-parcel", kind: "request", topic: { en: "a late parcel", pl: "spóźniona paczka" } },
-      { id: "t-return", kind: "request", clause: { en: "about a return", pl: "zwrotem" }, topic: { en: "a return", pl: "zwrot" } },
-      { id: "t-refund", kind: "request", clause: { en: "about a refund", pl: "zwrotem pieniędzy" } },
-    ],
-    cards: ["late-parcel", "return", "refund"].map((k) => ({ id: "c-" + k, shelf: "t-desk", bodyShape: "plain",
-      title: { en: "Card " + k, pl: "Karta " + k }, body: { en: "Reply " + k + ".", pl: "Odpowiedź " + k + "." }, requests: ["t-" + k] })),
-  };
-  forms.hash = F.contentHash(forms);
-  const formsOut = path.join(SCRATCH, "csv-forms");
-  await exportCsv({ catalog: forms, out: formsOut });
-  const formsBack = await importCsv({ file: path.join(formsOut, "macros.csv"), id: "forms-house" });
-  const formsOf = (cat, cardId) => { const c = cat.cards.find((x) => x.id === cardId) || {};
-    return (c.requests || []).map((id) => { const t = cat.tags.find((x) => x.id === id) || {}; return JSON.stringify([t.clause || {}, t.topic || {}]); }).join(";"); };
-  const formsLost = forms.cards.filter((c) => formsOf(forms, c.id) !== formsOf(formsBack.catalog, c.id))
-    .map((c) => c.id + " " + formsOf(formsBack.catalog, c.id) + " for " + formsOf(forms, c.id));
-  check(!formsLost.length,
-    "7a a nominative-only scenario, one with both forms and one with its instrumental alone come back linked from their cards,"
-    + " each form in each language as it was" + (formsLost.length ? " [lost: " + formsLost.join("; ") + "]" : ""));
-}
-
-/* The scenario forms' plants, each in a scratch copy running leg 7a alone (EXPORT_CSV_ONLY). */
-function plants() {
-  copyPlants({
-    root: ROOT, self: fileURLToPath(import.meta.url), label: "export-csv", onlyVar: "EXPORT_CSV_ONLY", check,
-    skip: (line) => { asserted++; process.stdout.write("  skip " + line + "\n"); },
-    plants: [
-      { mark: "csv-nominative-key", leg: "7a", rel: "src/export-csv.mjs", line: '    clauseOf[t.id] = formOf(t, "clause", primary);' },
-      { mark: "csv-nominative-columns", leg: "7a", rel: "src/export-csv.mjs", line: "  const topics = false;" },
-      { mark: "csv-read-nominative", leg: "7a", rel: "src/import.mjs", line: "  return null;" },
-    ],
-  });
-}
-
 async function main(argv) {
   const digest = p => crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
 
   clearScratch(SCRATCH);
   fs.mkdirSync(SCRATCH, { recursive: true });
-  if (process.env.EXPORT_CSV_ONLY === "7a") {
-    await formsLeg(await Engine.format());
-    process.stdout.write("export-csv-legs: " + asserted + " assertion(s), " + failed + " failure(s)\n");
-    process.exit(failed ? 1 : 0);
-  }
 
   /* ---- 1. IMPORT OF THE EXPORT IS THE DRAFT ------------------------------------------------ */
 
@@ -391,9 +341,6 @@ async function main(argv) {
   check(!differ.length,
     "6a a catalog in one language exports the three files it did before board 897, byte for byte"
     + (differ.length ? " [differ: " + differ.join(" ") + "]" : ""));
-
-  await formsLeg(F);
-  plants();
 
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "export-csv");
   process.stdout.write("export-csv-legs: " + asserted + " assertion(s), " + failed + " failure(s)\n");

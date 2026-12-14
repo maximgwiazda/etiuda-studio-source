@@ -17,6 +17,12 @@
  *       catalog's tab and the row offers Open again, and Remove takes the row out of the list with the Undo the menu's Move to the Recycle Bin gives
  *   l15 the pane narrowed with no window resize sheds columns until the table fits, and widened gives them back
  *   l16 from 1700 down to 1000 the table drops Last edited, then Languages, then the buttons' words, each only when it does not fit, and fits its box at every width
+ *   l17 at 900 px in English and Polish, with a twelve-team row and a damaged one: the name keeps 160 px and nothing runs past the box, each Open stays in
+ *       its row, Draft and Checks show the dot and the number, Published and Reaches are one line under the name in each of its three
+ *       states, a damaged row's message is that line in its name cell, whole and wrapped, never faded, with the cells between empty,
+ *       and the longest name fades at its end
+ *   l18 at 2000 px Reaches names up to three teams, and from four the first two and a count, the whole list in the tooltip; a damaged
+ *       row's message runs on one line across the cells between name and buttons where it fits, whole and never faded
  *   l5 a row's click and its Open each open that catalog; Shift+F10 on the row opens the menu the row's right-click opens, with the same items, and no put-away item
  *   l6 each cell says what its catalog holds
  *   l8 at 1280 and 2000 each filter is one line with no glyph, no cell wraps, and Open ends at the pane's right edge (previously: "Open and the dots end at the pane's right edge")
@@ -534,7 +540,8 @@ async function main() {
     const shedPage = await boot(browser, 1700);
     await shedPage.evaluate(() => { const a = document.querySelector('#rail [data-act="home"][data-v="library"]'); if (a) a.click(); });
     await shedPage.waitForFunction(() => /Catalogs/.test((document.querySelector("#main h1") || {}).textContent || ""));
-    const ORDER = ["lib-no-edited", "lib-no-lang", "lib-bare"];
+    /* the whole order of ui/repertoire-home.js LIB_SHEDS, so a later step left on is not read as the last one undone */
+    const ORDER = ["lib-no-edited", "lib-no-lang", "lib-bare", "lib-no-date", "lib-tight", "lib-two"];
     const l16 = [];
     for (const w of [1700, 1400, 1280, 1100, 1000]) {
       await shedPage.setViewport({ width: w, height: 900 });
@@ -557,8 +564,156 @@ async function main() {
     }
     await shedPage.close();
     const growing = l16.every((x, i) => i === 0 || x.sheds >= l16[i - 1].sheds);
-    check(l16.every((x) => x.prefix && x.fitsNow && x.needed) && growing && l16[0].sheds === 0 && l16[l16.length - 1].sheds === 3,
+    check(l16.every((x) => x.prefix && x.fitsNow && x.needed) && growing && l16[0].sheds === 0 && l16[l16.length - 1].sheds >= 3,
       "l16 from 1700 down to 1000 the table drops Last edited, then Languages, then the buttons' words, each only when it does not fit, and fits its box at every width", l16);
+
+    /* l17 and l18 share one set of rows: a long name, the three states of the second line (published and on teams, published on
+       none, never published), a catalog on three teams, one on four and one on twelve, and a damaged catalog whose message is long. */
+    const TEAM12 = ["Orders", "Returns", "Warranty", "Shipping", "Invoices", "Wholesale", "Marketplace", "Loyalty", "Evenings", "Weekends", "Chat", "Phone"];
+    const LONGEST = "Harbour lamps for the northern breakwater, the outer piers and the winter moorings";
+    const RICH = [
+      ["harbour", LONGEST, 12, "2026-12-09", 17, 3],
+      ["quay", "Quay ropes", 4, "2026-11-30", 0, 0],
+      ["pier", "Pier signs, working draft for the new season", 0, "", 5, 0],
+      ["bollards", "Bollards", 2, "2026-10-21", 0, 1],
+      ["lanterns", "Lanterns", 3, "2026-10-02", 0, 0],
+      ["fenders", "Fenders and mooring lines", 7, "2026-12-11", 2, 0],
+    ].map(([id, name, rev, edition, changes, checks]) => ({ id, name, dir: "C:/studio/" + id, rev, edition, counts: { cards: 214 },
+      langs: ["en", "pl"], changes, checks, opened: "2026-11-11T10:00:00.000Z", edited: EDITED }))
+      .concat([{ id: "wreck", name: "Wreck of the harbour lamps, copied half way from the old shared folder", dir: "C:/studio/wreck", unreadable: "C:/studio/wreck/project.json", counts: {}, langs: [] }]);
+    const ON = { harbour: 2, bollards: 3, lanterns: 4, fenders: 12 };
+    const RICH_TEAMS = TEAM12.map((name, i) => {
+      const ids = Object.keys(ON).filter((id) => i < ON[id]);
+      return { id: name, projects: ids.map((id) => ({ id, dir: "C:/studio/" + id, name: "" })), catalogs: ids, teammates: [] };
+    });
+    const libRead = (lp) => lp.evaluate(() => {
+      const pane = document.querySelector("#main .lib-pane"), right = pane.getBoundingClientRect().right;
+      const shown = (e) => !!e && getComputedStyle(e).display !== "none" && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 1;
+      const heads = Array.from(pane.querySelectorAll("th"));
+      /* a message read whole: no fade on it or its cell, nothing past its box, and every word's box inside it, the pane and the window */
+      const wholeOf = (el) => {
+        if (!shown(el)) return { ok: false, why: "not shown" };
+        const td = el.closest("td"), cs = getComputedStyle(el), tcs = getComputedStyle(td);
+        const masked = [cs, tcs].some((c) => (c.maskImage || c.webkitMaskImage || "none") !== "none");
+        const faded = el.classList.contains("is-cut") || masked;
+        const over = el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
+        const er = el.getBoundingClientRect(), pr = pane.getBoundingClientRect(), rg = document.createRange();
+        let off = 0;
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) {
+          rg.selectNodeContents(walk.currentNode);
+          Array.from(rg.getClientRects()).filter((x) => x.width > 0).forEach((x) => {
+            if (x.left < er.left - 0.5 || x.right > er.right + 0.5 || x.left < pr.left - 0.5 || x.right > pr.right + 0.5 || x.right > innerWidth || x.bottom > innerHeight) off++;
+          });
+        }
+        return { ok: !faded && !over && off === 0, faded, masked, over, off, lines: Math.round(er.height / (parseFloat(cs.fontSize) * 1.3)) };
+      };
+      const rows = Array.from(pane.querySelectorAll("tr[data-dir]")).map((tr) => {
+        const pn = tr.querySelector(".pn"), sub = tr.querySelector(".lib-sub"), b = Array.from(tr.querySelectorAll("button"));
+        const cell = (i) => tr.children[i];
+        const flat = (t) => (t == null ? t : String(t).replace(/\u00a0/g, " "));
+        /* seen: what is drawn wider than a pixel beside the dot; heard: the words, the number being aria-hidden */
+        const st = (i) => { const c = cell(i).querySelector(".st-cell"); if (!c) return null;
+          const seen = Array.from(c.children).filter((e) => !e.classList.contains("st-dot") && e.getBoundingClientRect().width > 1).map((e) => e.textContent).join("");
+          const heard = Array.from(c.children).filter((e) => e.getAttribute("aria-hidden") !== "true").map((e) => e.textContent).join("");
+          return { seen, title: flat(c.getAttribute("title") || ""), heard: flat(heard) }; };
+        const trr = tr.getBoundingClientRect();
+        const open = b.length === 2 && shown(b[0]) && b[0].getBoundingClientRect().right <= right + 1 && b[1].getBoundingClientRect().right <= right + 1
+          && b[0].getBoundingClientRect().top >= trr.top - 1 && b[0].getBoundingClientRect().bottom <= trr.bottom + 1;
+        const id = tr.getAttribute("data-dir").split("/").pop();
+        if (tr.classList.contains("unread")) {
+          /* the damaged row: where its message is drawn (a line in the name cell, or the cells between name and buttons), how big, on how many lines */
+          const nameTd = tr.children[0], nr = nameTd.getBoundingClientRect();
+          const line = Array.from(nameTd.querySelectorAll(".lib-sub")).find(shown) || null, lr = line && line.getBoundingClientRect();
+          const middle = Array.from(tr.children).slice(1, -1).map((td) => (shown(td) ? td.innerText.trim() : "")).join("");
+          /* the lines the message's text is laid on: the text nodes' boxes alone, not the boxes holding them */
+          const tops = new Set(), walk = document.createTreeWalker(tr.children[1], NodeFilter.SHOW_TEXT), rg = document.createRange();
+          while (walk.nextNode()) { rg.selectNodeContents(walk.currentNode); Array.from(rg.getClientRects()).filter((x) => x.width > 0).forEach((x) => tops.add(Math.round(x.top))); }
+          const midLines = tops.size;
+          return { id, unread: true, open, sub: null, err: line ? flat(line.textContent) : null, errTitle: line ? flat(line.getAttribute("title") || "") : null,
+            inName: !!lr && lr.left >= nr.left - 0.5 && lr.right <= nr.right + 0.5 && lr.top >= nr.top - 0.5 && lr.bottom <= nr.bottom + 0.5,
+            errFont: line ? getComputedStyle(line).fontSize : "", errHeight: lr ? lr.height : 0, middle: flat(middle), midLines, whole: wholeOf(line || tr.querySelector(".lib-msg")) };
+        }
+        return { id, open, name: pn.textContent, nameTitle: pn.getAttribute("title"),
+          faded: pn.classList.contains("is-cut") && pn.classList.contains("cut-r"),
+          sub: shown(sub) ? flat(sub.textContent) : null, subTitle: sub ? sub.getAttribute("title") : null, quiet: !!sub && sub.classList.contains("quiet"),
+          subFont: shown(sub) ? getComputedStyle(sub).fontSize : "",
+          draft: st(3), checks: st(4),
+          reach: shown(cell(5)) ? cell(5).textContent : null, reachTitle: cell(5).getAttribute("title"),
+          pub: shown(cell(7)) ? cell(7).innerText.trim() : null };
+      });
+      return { client: pane.clientWidth, scroll: pane.scrollWidth, name: Math.round(heads[0].getBoundingClientRect().width),
+        sheds: Array.from(pane.classList).filter((c) => /^lib-(no|bare|tight|two)/.test(c)), rows };
+    });
+    const libAt = async (width, lang) => {
+      const lp = await boot(browser, width, lang, RICH, RICH_TEAMS);
+      await lp.evaluate(() => { const a = document.querySelector('#rail [data-act="home"][data-v="library"]'); if (a) a.click(); });
+      await lp.waitForSelector("#main .lib-pane tr[data-dir]", { timeout: 5000 });
+      await new Promise((r) => setTimeout(r, 300));
+      return lp;
+    };
+
+    /* l17: Studio's narrowest window, 900 px, in both languages. The name keeps 160 px and nothing runs past the box; each row's
+       Open stays in its row; Draft and Checks show the dot and the number, the words their tooltip and what is heard; Published
+       and Reaches are one line under the name in each of its three states, a twelve-team catalog naming two teams and a count with
+       every team in its tooltip; and the longest name fades at its end (Studio's cut, never dots) with the whole name its tooltip. */
+    const SUB = {
+      en: { harbour: "rev 12 · reaches: Orders, Returns", quay: "rev 4 · reaches nobody yet", pier: "not published · reaches nobody yet",
+        bollards: "rev 2 · reaches: Orders, Returns, Warranty", lanterns: "rev 3 · reaches: Orders, Returns +2", fenders: "rev 7 · reaches: Orders, Returns +10" },
+      pl: { harbour: "wersja 12 · trafia do: Orders, Returns", quay: "wersja 4 · nie trafia jeszcze do nikogo", pier: "nieopublikowany · nie trafia jeszcze do nikogo",
+        bollards: "wersja 2 · trafia do: Orders, Returns, Warranty", lanterns: "wersja 3 · trafia do: Orders, Returns +2", fenders: "wersja 7 · trafia do: Orders, Returns +10" },
+    };
+    const WORDS = { en: { d17: "edits not published: 17", d0: "as published" }, pl: { d17: "nieopublikowane edycje: 17", d0: "bez zmian" } };
+    const l17 = [];
+    for (const lang of ["en", "pl"]) {
+      const lp = await libAt(900, lang);
+      const r = await libRead(lp);
+      await lp.close();
+      const by = Object.fromEntries(r.rows.map((x) => [x.id, x]));
+      const h = by.harbour || {}, q = by.quay || {}, f = by.fenders || {};
+      const fails17 = [];
+      if (!(r.rows.length === 7 && r.scroll <= r.client && r.name >= 160)) fails17.push("box");
+      if (!r.rows.every((x) => x.open)) fails17.push("open");
+      if (!r.rows.every((x) => x.unread || x.sub === SUB[lang][x.id])) fails17.push("sub");
+      if (!(by.quay && by.quay.quiet && by.pier && by.pier.quiet && h.quiet === false)) fails17.push("quiet");
+      if (!(f.subTitle && TEAM12.every((t) => f.subTitle.indexOf(t) >= 0))) fails17.push("sub tooltip");
+      if (!(r.rows.every((x) => x.unread || (x.reach === null && x.pub === null)))) fails17.push("columns");
+      if (!(h.draft && h.draft.seen === "17" && h.draft.title === WORDS[lang].d17 && h.draft.heard === WORDS[lang].d17
+        && q.draft && q.draft.seen === "" && q.draft.title === WORDS[lang].d0 && q.draft.heard === WORDS[lang].d0)) fails17.push("compact");
+      if (!(h.faded && h.nameTitle === LONGEST)) fails17.push("fade");
+      const wr = by.wreck || {}, DAMAGED = lang === "pl" ? /^Plik project\.json jest uszkodzony/ : /^project\.json is damaged/;
+      if (!(DAMAGED.test(wr.err || "") && wr.inName && wr.middle === "" && wr.errFont === h.subFont && wr.errTitle === wr.err)) fails17.push("damaged");
+      if (!(wr.whole && wr.whole.ok)) fails17.push("damaged whole");
+      l17.push({ lang, fails17, name: r.name, client: r.client, scroll: r.scroll, sheds: r.sheds, rows: r.rows.map((x) => ({ id: x.id, sub: x.sub, open: x.open, draft: x.draft, faded: x.faded })), damaged: by.wreck, subFont: h.subFont });
+    }
+    check(l17.every((x) => !x.fails17.length),
+      "l17 at 900 px in English and Polish, with a twelve-team row and a damaged one: the name keeps 160 px and nothing runs past the box, each Open stays in its row, Draft and Checks show the dot and the number with the words as tooltip, Published and Reaches are one line under the name in each of its three states, the damaged row's message is that line in its name cell, whole and wrapped, never faded, with the cells between empty, and the longest name fades at its end", l17);
+
+    /* l18: at a wide window every column shows, and Reaches names up to three teams; from four it names the first two and a count,
+       every team in the cell's tooltip. */
+    const wideLib = await libAt(2000, "en");
+    const w18 = await libRead(wideLib);
+    await wideLib.close();
+    const wb = Object.fromEntries(w18.rows.map((x) => [x.id, x]));
+    /* the damaged row's message in Polish, where it is longest: at 2000, and at 1280, where the columns between are narrower */
+    const wide18 = [];
+    for (const width of [2000, 1280]) {
+      const wp = await libAt(width, "pl");
+      const r = await libRead(wp);
+      await wp.close();
+      const d = r.rows.find((x) => x.id === "wreck") || {};
+      wide18.push({ width, sheds: r.sheds, whole: d.whole, ok: !!d.whole && d.whole.ok && /^Plik project\.json jest uszkodzony/.test(d.err || d.middle || "") });
+    }
+    const allIn = (s, n) => !!s && TEAM12.slice(0, n).every((t) => s.indexOf(t) >= 0);
+    check(w18.sheds.length === 0 && w18.rows.every((x) => x.sub === null)
+      && wb.bollards && wb.bollards.reach === "Orders, Returns, Warranty"
+      && wb.lanterns && wb.lanterns.reach === "Orders, Returns +2" && allIn(wb.lanterns.reachTitle, 4)
+      && wb.fenders && wb.fenders.reach === "Orders, Returns +10" && allIn(wb.fenders.reachTitle, 12)
+      && wb.quay && wb.quay.reach === "nobody yet"
+      && wb.wreck && wb.wreck.err === null && /^project\.json is damaged/.test(wb.wreck.middle) && wb.wreck.midLines === 1 && wb.wreck.whole.ok
+      && wide18.every((x) => x.ok),
+      "l18 at 2000 px every column shows and Reaches names three teams in full, and from four the first two and a count, the whole list in the tooltip; the damaged row's message runs on one line across the cells between name and buttons where it fits, and is whole, never faded, in English and Polish at 2000 and in Polish at 1280",
+      { sheds: w18.sheds, rows: w18.rows.map((x) => ({ id: x.id, reach: x.reach, title: x.reachTitle, sub: x.sub })), damaged: wb.wreck, wide18 });
 
     /* l10 to l12, in Polish, where the words are longest. */
     const pl = await boot(browser, 1280, "pl");
@@ -634,8 +789,8 @@ async function main() {
   } finally {
     await browser.close();
   }
-  process.stdout.write("#counts checks=" + checks + " failures=" + fails + " expected=18\n");
-  process.exit(fails || checks !== 18 ? 1 : 0);
+  process.stdout.write("#counts checks=" + checks + " failures=" + fails + " expected=20\n");
+  process.exit(fails || checks !== 20 ? 1 : 0);
 }
 
 main().catch((err) => {

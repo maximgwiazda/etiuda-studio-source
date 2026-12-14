@@ -172,7 +172,7 @@ async function main(argv) {
       "2a the cover opens on the picked file and no folder written yet"
       + (rows2.missing.length ? ", missing " + rows2.missing.join(", ") : "")
       + ": " + JSON.stringify(cover.heads));
-    check(cover.came === "3 cards|2 categories|2 intents|en, pl",
+    check(cover.came === "3 replies|2 categories|2 scenarios|en, pl",
       "2b what came in is the converter's own counts: " + JSON.stringify(cover.came));
     check(declaredCli.length > 0 && cover.changed.join("|") === declaredCli.join("|"),
       "2c and what changed is the command line's own declared lines, in its order: "
@@ -190,7 +190,7 @@ async function main(argv) {
     check(!landed.cover && landed.screen === "cards" && landed.rows === 3,
       "3a landing opens the upgraded catalog on its cards (" + landed.rows + " row(s), screen "
       + landed.screen + ")");
-    check(landed.rail.slice(0, 3).join("|") === "Cards3|Intents2|Categories2",
+    check(landed.rail.slice(0, 3).join("|") === "Replies3|Scenarios2|Categories2",
       "3b with the rail counting what the file held: " + JSON.stringify(landed.rail.slice(0, 3)));
     check(landed.tabs.join("|").indexOf("ondrave-plasule") >= 0,
       "3c and a tab under its folder's name, which is the catalog's id: " + JSON.stringify(landed.tabs));

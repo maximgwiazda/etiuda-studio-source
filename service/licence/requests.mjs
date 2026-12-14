@@ -391,10 +391,8 @@ const coadminRemoveHandleBytes = ({ coadmin, lead, t, licence }) => lines(DOMAIN
 /** The owner transferring ownership to a co-administrator (owner/transfer): the co-administrator's pseudonym on the licence, the lead
  *  and t. Signed by the owner's key. */
 const ownerTransferBytes = ({ to, lead, t, licence }) => lines(DOMAINS.ownerTransfer, ([to, lead, t]).concat(licenceLine(licence)));
-/* The owner cancelling the open transfer (owner/transfer/cancel), naming whom the transfer shown is to, so a transfer replaced since is not
-   the one cancelled; and dismissing a lapse by its handle (lapse/dismiss).
-   With no `to`, the bytes a Studio signed before it named the transfer, which the service still takes. */
-const ownerTransferCancelBytes = ({ to, lead, t, licence }) => lines(DOMAINS.ownerTransferCancel, (to === undefined ? [lead, t] : [to, lead, t]).concat(licenceLine(licence)));
+/* The owner cancelling the open transfer (owner/transfer/cancel), and dismissing a lapse by its handle (lapse/dismiss). */
+const ownerTransferCancelBytes = ({ lead, t, licence }) => lines(DOMAINS.ownerTransferCancel, ([lead, t]).concat(licenceLine(licence)));
 const lapseDismissBytes = ({ lapse, lead, t, licence }) => lines(DOMAINS.lapseDismiss, ([lapse, lead, t]).concat(licenceLine(licence)));
 /* The owner's or an administrator's seat/list narrowed to the people whose name or address begins with q. */
 const seatListFindBytes = ({ q, lead, t, licence }) => lines(DOMAINS.seatListFind, ([q, lead, t]).concat(licenceLine(licence)));

@@ -137,8 +137,9 @@ function missingMembers(seen, required, ordered) {
 }
 
 const CARD_IDS = ["c-one", "c-two", "c-three"];
-/* The card window's foot, in order (moved with board 1018, H. Was: Duplicate, Retire, Delete card, the pane's row). */
-const CARD_ACTS = ["Delete reply", "Duplicate", "Retire"];
+/* The foot of the window of a card made in this draft, which is unpublished: Delete and Duplicate, in that order. A published card
+   shows Duplicate and Retire or Restore instead, and this leg has none, so Retire is not asserted here. */
+const CARD_ACTS = ["Delete reply", "Duplicate"];
 const FILTER_WORDS = ["Active", "Retired", "All"];
 function filterHeld(view) {
   const labels = ((view || {}).labels || []).map(s => String(s));
@@ -264,8 +265,8 @@ async function main(argv) {
     const newDisc = (s) => s.corner.find(d => d.act === "card-new") || {};
     /* THE THREE THINGS PUT ON THIS SCREEN, read as painted. The filter sits in the Card column's heading
        (Active, Retired, All, each with its count, the first one on) and is not there while
-       no card is retired; the acts are the card window's foot, which holds the picked card's three: Delete card,
-       Duplicate, Retire, in that order (moved with board 1018, H. Was: the row under the table, Duplicate, Retire, Delete card). */
+       no card is retired; the acts are the card window's foot, which holds the picked, unpublished card's two: Delete reply,
+       Duplicate, in that order. */
     const VIEW = `{
       labels: Array.from(document.querySelectorAll('#main .viewbar [data-act="card-view"]')).map(e => e.textContent),
       on: Array.from(document.querySelectorAll('#main .viewbar [data-act="card-view"].on')).map(e => e.textContent),
@@ -358,7 +359,7 @@ async function main(argv) {
       + " (rail " + made.rail + ", shelf " + made.shelf + ")");
     const acts1 = cardActsHeld(made.acts);
     check(acts1.ok && viewIs(made.view, 4, 0, 4),
-      "1d and the acts about a card, Delete card, Duplicate and Retire in that order (was: Duplicate, Retire, Delete card), appear now"
+      "1d and the acts about a card made in this draft, Delete reply and Duplicate in that order, appear now"
       + " that one is picked, still no filter with none retired"
       + (acts1.missing.length ? ", missing " + acts1.missing.join(", ") : "")
       + (filterHeld(made.view).missing.length ? ", " + filterHeld(made.view).missing.join(", ") : "")
@@ -430,8 +431,8 @@ async function main(argv) {
                vw: innerWidth };
     })()`;
     const under = await state(UNDER);
-    /* THREE ACTS ARE WIDER THAN TWO, so the reading at the launch window, where they fit, is not
-       the one that matters: the same question is asked again at Studio's own minimum, 900 by 560,
+    /* The reading at the launch window, where the acts fit, is not the one that matters: the same
+       question is asked again at Studio's own minimum, 900 by 560,
        through the same override setViewport uses and taken off again, since an override left on
        would move every click that follows. */
     const cdp = await page.createCDPSession();

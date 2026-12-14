@@ -818,9 +818,9 @@
     "Etiuda's checks: {LINE}":
       "kontrola Etiudy: {LINE}",
     "reply {ID}: no title in {LANG}, the primary language":
-      "odpowiedź {ID}: brak tytułu w języku głównym ({LANG})",
+      "odpowiedź {ID}: brak tytułu w języku głównym, {LANG}",
     "reply {ID}: no text in {LANG}, the primary language":
-      "odpowiedź {ID}: brak treści w języku głównym ({LANG})",
+      "odpowiedź {ID}: brak treści w języku głównym, {LANG}",
     "reply {ID}: shelf absent":
       "odpowiedź {ID}: brak kategorii",
     "reply {ID}: shelf {SHELF} names no tag":
@@ -856,7 +856,7 @@
     "tag {ID}: the id is claimed twice":
       "{ID}: ten identyfikator występuje dwa razy",
     "scenario {ID}: neither a nominative nor an instrumental in {LANG}, the primary language":
-      "{ID}: brak mianownika i narzędnika w języku głównym ({LANG})",
+      "{ID}: brak mianownika i narzędnika w języku głównym, {LANG}",
     "scenario {N} (\"{CLAUSE}\") has neither form in {CODE}, so {MODE} mode does not show it":
       "sytuacja {N} (\"{CLAUSE}\") nie ma w języku {CODE} żadnej formy, więc w trybie {MODE} jej nie widać",
     "scenario {N} points at unknown category \"{KEY}\"":
@@ -916,18 +916,10 @@
     /* A former spelling of a scenario token: in a reply, as a variable's name, and in the live note. */
     "{OLD} is no longer a token. Write {NEW} in its place.":
       "{OLD} nie jest już tokenem. W jego miejsce należy wpisać {NEW}.",
-    "{NAME} was the name of Etiuda's scenario variable, so a team's own variable cannot take it. Choose another name.":
-      "{NAME} to dawna nazwa zmiennej sytuacji w Etiudzie, więc własna zmienna zespołu nie może jej nosić. Należy wybrać inną nazwę.",
     "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.":
       "{OLD} nie jest już zmienną. Poza polskim nic jej nie zastępuje, więc należy ją usunąć.",
     "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in its reply first.":
       "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w odpowiedzi.",
-    "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in the variable {VAR} first.":
-      "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w zmiennej {VAR}.",
-    "{OLD} is no longer a variable. It stands in {VAR}, rule {N}, in {LANG}: write {NEW} there.":
-      "{OLD} nie jest już zmienną. Występuje w zmiennej {VAR}, w regule {N} ({LANG}): należy wpisać tam {NEW}.",
-    "{OLD} is no longer a variable. It stands in {VAR}, rule {N}, in {LANG}: delete it there.":
-      "{OLD} nie jest już zmienną. Występuje w zmiennej {VAR}, w regule {N} ({LANG}): należy ją tam usunąć.",
     "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in the scenario's nominative or instrumental first.":
       "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w mianowniku lub narzędniku sytuacji.",
     "Polish text puts \"{WORDS}\" in front of {TOKEN}, but the instrumental follows z. Write z there, or rephrase the sentence":
@@ -1899,17 +1891,6 @@
       "{FILE} to tabela, a nie plik katalogu: tabele czyta Importuj do katalogu, dostępne w każdym otwartym katalogu, i może też zrobić z tabeli nowy katalog",
     "{FILE} could not be read as a catalog file, perhaps because it is damaged or is not a catalog file at all":
       "nie udało się odczytać {FILE} jako pliku katalogu, być może dlatego, że plik jest uszkodzony albo w ogóle nie jest plikiem katalogu",
-    /* A reader's refusal of a file that is no catalog, with its reason (src/lint-said.mjs UNREADABLE_WHY): the designer's words. */
-    "{FILE} is not a catalog file Etiuda can read. It holds no list of replies.":
-      "{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie zawiera listy odpowiedzi.",
-    "{FILE} is not a catalog file Etiuda can read. It holds no replies.":
-      "{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie zawiera żadnej odpowiedzi.",
-    "{FILE} is not a catalog file Etiuda can read. Reply {N} cannot be read.":
-      "{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać. Nie da się odczytać odpowiedzi {N}.",
-    "{FILE} is not a catalog file Etiuda can read. Reply {N} has no title.":
-      "{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać. Odpowiedź {N} nie ma tytułu.",
-    "{FILE} is not a catalog file Etiuda can read. Reply {N} (“{TITLE}”) has no text in {LANG}, the primary language.":
-      "{FILE} nie jest plikiem katalogu, który Etiuda potrafi odczytać. Odpowiedź {N} („{TITLE}”) nie ma treści w języku głównym ({LANG}).",
     "no folder at {P}": "pod ścieżką {P} nie ma folderu",
     "no file at {P}": "pod ścieżką {P} nie ma pliku",
     /* A draft, the copywriter's to replace. */
@@ -3131,8 +3112,6 @@
     "from {DESK}": "od stanowiska {DESK}",
     "from a desk": "od jednego ze stanowisk",
     "Other desks that flagged it too: {N}.": "Inne stanowiska, które też to zgłosiły: {N}.",
-    /* A flagged reply edited since the desk saw it. */
-    "This reply has changed since the desk flagged it.": "Odpowiedź zmieniono po tym, jak stanowisko ją zgłosiło.",
     "Accept ##door": "Akceptuj",
     "Accepted": "Zaakceptowano",
     "Rejected": "Odrzucono",
@@ -3450,12 +3429,6 @@
     /* Sign-in in place of the purchase key, the address's code and the trial by code: the copywriter's words. */
     "The licence service did not accept this, so nothing was changed. Try again; if it happens again, write to us through etiuda.dev.":
       "Usługa licencji tego nie przyjęła, więc nic się nie zmieniło. Można spróbować ponownie; jeśli to się powtórzy, prosimy o wiadomość przez etiuda.dev.",
-    /* A Remove from the licence of a person who became a co-administrator meanwhile. */
-    "This person has become a co-administrator, so they were not removed. Take away their co-administrator role first; the owner or any co-administrator can.":
-      "Ta osoba została w międzyczasie współadministratorem, więc nie usunięto jej. Najpierw trzeba odebrać jej tę rolę; może to zrobić właściciel albo każdy współadministrator.",
-    /* An act asked from a sheet of a licence this Studio no longer acts on. */
-    "The licence shown changed while this was open, so nothing was sent. Start again.":
-      "Wyświetlana licencja zmieniła się w międzyczasie, więc nic nie wysłano. Należy zacząć jeszcze raz.",
     "Licences are now held by signing in. This Studio's licence file stays where it is but no longer counts: publishing needs this Studio signed in, and signing in brings the licence this account holds.":
       "Licencje są teraz utrzymywane przez logowanie. Plik licencji tego Studia zostaje na swoim miejscu, ale już się nie liczy: do publikowania potrzeba zalogowania tego Studia, a logowanie przynosi licencję, którą ma to konto.",
     "the key that signed it was withdrawn by Etiuda": "Etiuda wycofała klucz, którym ją podpisano",
@@ -4148,6 +4121,9 @@
     "to look at: {N}": "do sprawdzenia: {N}",
     "Reaches": "Trafia do",
     "nobody yet": "jeszcze do nikogo",
+    "not published": "nieopublikowany",
+    "reaches: {TEAMS}": "trafia do: {TEAMS}",
+    "reaches nobody yet": "nie trafia jeszcze do nikogo",
     "Last edited": "Ostatnia zmiana",
     "Teams": "Zespoły",
     "This Studio leads no team yet.": "To Studio nie prowadzi jeszcze żadnego zespołu.",

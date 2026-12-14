@@ -35,10 +35,31 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const n = p.checks | 0;
     return n > 0 ? T("to look at: {N}", { N: n }) : T("all clear");
   }
+  const reachNames = (p) => (S.teams || []).filter((t) => teamCarries(t, p)).map(teamName).filter((n) => n);
+  /* Up to three teams are named; from four, the first two and a count, the whole list being the tooltip of whatever shows it. */
+  const reachShort = (names) => (names.length > 3 ? names.slice(0, 2).join(", ") + " +" + (names.length - 2) : names.join(", "));
   function reachesWords(p) {
-    const names = (S.teams || []).filter((t) => teamCarries(t, p)).map(teamName).filter((n) => n);
+    const names = reachNames(p);
     if (!names.length) return '<span class="miss">' + esc(T("nobody yet")) + "</span>";
-    return esc(names.join(", "));
+    return esc(reachShort(names));
+  }
+  /* The Reaches cell, its tooltip the whole list where the count stands in for some of it. */
+  function reachesCell(p) {
+    const names = reachNames(p);
+    return '<td class="col-reach"' + (names.length > 3 ? ' title="' + esc(names.join(", ")) + '"' : "") + ">" + reachesWords(p) + "</td>";
+  }
+  /* A damaged catalog's message: across the cells between name and buttons while the table has room, and from the compact
+     cells on (libFit, lib-tight) the line under its name, as every other row's line is. */
+  const damagedWords = (p) => T("{FILE} is damaged and cannot be read, so this catalog cannot open. Studio has left the file as it is.",
+    { FILE: String(p.unreadable).split(/[\\/]/).pop() });
+  /* The line under the name once Published and Reaches step aside (libFit): it reads by itself in every state, quiet where the
+     catalog is not published or reaches no team, and its tooltip names every team. */
+  function libSubHtml(p) {
+    const names = reachNames(p);
+    const pub = p.rev ? T("rev {N}", { N: p.rev }) : T("not published");
+    const line = (list) => pub + " · " + (names.length ? T("reaches: {TEAMS}", { TEAMS: list }) : T("reaches nobody yet"));
+    return '<span class="lib-sub' + (p.rev && names.length ? "" : " quiet") + '" title="' + esc(line(names.join(", "))) + '">'
+      + esc(line(reachShort(names))) + "</span>";
   }
   function langsWords(p) {
     const list = Array.isArray(p.langs) ? p.langs : [];
@@ -99,17 +120,33 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
 
   /* THE TABLE TAKES WHAT ITS BOX HOLDS: every column while the catalog's name keeps LIB_NAME_FLOOR px and nothing runs past the
      box; short of that, Last edited goes first, then Languages, then the words of the row's buttons, whose glyphs stay and whose
-     names stay their labels. Measured after every paint, every fill of a row's facts and every change of the pane's own width
+     names stay their labels, then the Published cell's date, its rev staying, then the words of Draft and Checks, the dot and the
+     number staying and the words their tooltip and what is heard, then the Published and Reaches columns, which become one line
+     under the name (libSubHtml). Measured after every paint, every fill of a row's facts and every change of the pane's own width
      (a window, the rail, a scrollbar, a late font), watched while the Library shows and let go when anything else paints. */
   const LIB_NAME_FLOOR = 160;
-  const LIB_SHEDS = ["lib-no-edited", "lib-no-lang", "lib-bare"];
+  const LIB_SHEDS = ["lib-no-edited", "lib-no-lang", "lib-bare", "lib-no-date", "lib-tight", "lib-two"];
   function libFit() {
     const pane = $("#main .lib-pane");
     if (!pane || !pane.classList) return;
     LIB_SHEDS.forEach((c) => pane.classList.remove(c));
     const name = pane.querySelector("th");
-    const holds = () => pane.scrollWidth <= pane.clientWidth && !!name && name.getBoundingClientRect().width >= LIB_NAME_FLOOR;
-    for (const c of LIB_SHEDS) { if (holds()) return; pane.classList.add(c); }
+    /* A damaged row's message spans the columns still shown, so its buttons stand under the other rows' buttons. */
+    const heads = Array.from(pane.querySelectorAll("th")).slice(1, -1);
+    const spans = Array.from(pane.querySelectorAll("tr.unread td[colspan]"));
+    const span = () => {
+      if (!spans.length) return;
+      const n = Math.max(1, heads.filter((th) => getComputedStyle(th).display !== "none").length);
+      spans.forEach((td) => { td.colSpan = n; });
+    };
+    const holds = () => { span(); return pane.scrollWidth <= pane.clientWidth && !!name && name.getBoundingClientRect().width >= LIB_NAME_FLOOR; };
+    for (const c of LIB_SHEDS) { if (holds()) break; pane.classList.add(c); }
+    span();
+    const tight = pane.classList.contains("lib-tight");
+    pane.querySelectorAll(".st-cell").forEach((c) => {
+      const w = c.querySelector(".w");
+      if (tight && w) c.setAttribute("title", w.textContent); else c.removeAttribute("title");
+    });
   }
   let libSeen = null;
   function libLeave() { if (libSeen) libSeen.disconnect(); libSeen = null; }
@@ -699,7 +736,8 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       const shown = namesKept.has(p.dir) ? namesKept.get(p.dir) : p.name;
       return '<td class="t-title">' + (naming("row", p.dir) && !p.unreadable /* plant:txpr-pr3 */
         ? nameField(' data-proj="' + esc(p.dir) + '"', shown, T("Catalog name"))
-        : '<span class="pn" data-proj="' + esc(p.dir) + '" title="' + esc(shown) + '">' + esc(shown) + "</span>") + "</td>";
+        : '<span class="pn" data-proj="' + esc(p.dir) + '" title="' + esc(shown) + '">' + esc(shown) + "</span>")
+        + (p.unreadable ? '<span class="lib-sub lib-err" title="' + esc(damagedWords(p)) + '">' + esc(damagedWords(p)) + "</span>" : libSubHtml(p)) + "</td>";
     };
     /* Open, or Close while the catalog is open in a tab; then Remove, the menu's Move to the Recycle Bin. */
     /* The word in its own span, which a narrow table drops (libFit), the glyph staying and the word its label and tooltip. */
@@ -711,22 +749,20 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const rowOpen = (p, cls) => '<tr class="' + cls + '" data-ctx="project" data-where="row" data-act="open"' /* plant:txpr-pr1 */
       + ' data-dir="' + esc(p.dir) + '" tabindex="0">'; /* plant:txom-om12 */
     const rows = list.map((p) => p.unreadable
-      ? rowOpen(p, "pick unread") + nameCell(p) + '<td colspan="7">'
-        + esc(T("{FILE} is damaged and cannot be read, so this catalog cannot open. Studio has left the file as it is.",
-          { FILE: String(p.unreadable).split(/[\\/]/).pop() })) + "</td>" + actsCell(p) + "</tr>"
+      ? rowOpen(p, "pick unread") + nameCell(p) + '<td colspan="7"><span class="lib-msg">' + esc(damagedWords(p)) + "</span></td>" + actsCell(p) + "</tr>"
       : rowOpen(p, "pick") + nameCell(p)
       + '<td class="col-lang">' + langsWords(p) + "</td>"
       + '<td class="mono">' + ((p.counts && p.counts.cards) | 0) + "</td>"
       + '<td data-col="draft">' + stateHtml(draftWords(p), p.changes) + "</td>"
       + '<td data-col="checks">' + stateHtml(checksWords(p), p.checks) + "</td>"
-      + "<td>" + reachesWords(p) + "</td>"
+      + reachesCell(p)
       + '<td class="col-edited">' + esc(ago(p.edited)) + "</td>"
-      + "<td>" + esc(publishedWords(p)) + publishedDated(p) + "</td>" /* plant:wf-dated */
+      + '<td class="col-pub">' + esc(publishedWords(p)) + publishedDated(p) + "</td>" /* plant:wf-dated */
       + actsCell(p) + "</tr>").join("");
     const head = "<tr><th>" + esc(T("Catalog")) + '</th><th class="col-lang">' + esc(T("Languages"))
       + "</th><th>" + esc(T("Replies")) + "</th><th>" + esc(T("Draft")) /* plant:txrw-rw1-3 */
-      + "</th><th>" + esc(T("Checks")) + "</th><th>" + esc(T("Reaches"))
-      + '</th><th class="col-edited">' + esc(T("Last edited")) + "</th><th>"
+      + "</th><th>" + esc(T("Checks")) + '</th><th class="col-reach">' + esc(T("Reaches"))
+      + '</th><th class="col-edited">' + esc(T("Last edited")) + '</th><th class="col-pub">'
       + esc(T("Published")) + '</th><th class="lib-acts"></th></tr>';
     $("#main").innerHTML = '<div class="pad projects"><h1>' + esc(T("Catalogs")) + "</h1>"
       + '<p class="lede">' + esc(T("Every catalog this Studio holds.")) + " "

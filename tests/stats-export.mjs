@@ -561,7 +561,7 @@ async function legPage() {
   const pub = crypto.createPublicKey(priv).export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
   const deskId = "k-" + crypto.createHash("sha256").update(Buffer.from(pub, "hex")).digest("hex").slice(0, 16);
   const lead = JSON.parse(fs.readFileSync(keyAt, "utf8"));
-  let team = newTeam({ catalogs: [made.draft.id], lead: { keyId: lead.keyId, public: lead.public } });
+  let team = newTeam({ catalogs: ["harbour"], lead: { keyId: lead.keyId, public: lead.public } });
   team = withDesk(team, { id: deskId, key: pub, box: crypto.randomBytes(32).toString("hex") }, "Lampa");
   const wrote = await writeTeam(share, team, { key: keyAt, passphrase: pass });
   const body = {
@@ -569,7 +569,7 @@ async function legPage() {
     period: { from: "2026-10-01", to: "2026-10-07" }, sync: "2026-10-07 09:00",
     cards: [{ id: first, n: 4, at: "2026-10-03" }, { id: second, n: 2, at: "2026-10-04" }],
     intents: [{ id: intent, n: 5 }], misses: 3, langs: { pl: 9 }, since: "2026-10-01", pairs: [],
-    catalog: { id: made.draft.id, rev: 1 }, hash: "h-harbour",
+    catalog: { id: "harbour", rev: 1 }, hash: "h-harbour",
   };
   const signed = Object.assign({}, body, { sig: { alg: "Ed25519", keyId: deskId } });
   signed.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(signed), priv).toString("hex");
@@ -862,7 +862,7 @@ async function legPeriodTotalsAndRetired() {
   const deskId2 = "k-" + crypto.createHash("sha256").update(Buffer.from(pub2, "hex")).digest("hex").slice(0, 16);
 
   const lead = JSON.parse(fs.readFileSync(keyAt, "utf8"));
-  let team = newTeam({ catalogs: [made.draft.id], lead: { keyId: lead.keyId, public: lead.public } });
+  let team = newTeam({ catalogs: ["inventory"], lead: { keyId: lead.keyId, public: lead.public } });
   team = withDesk(team, { id: deskId1, key: pub1, box: crypto.randomBytes(32).toString("hex") }, "Crane");
   team = withDesk(team, { id: deskId2, key: pub2, box: crypto.randomBytes(32).toString("hex") }, "Forklift");
   const wrote = await writeTeam(share, team, { key: keyAt, passphrase: pass });
@@ -873,7 +873,7 @@ async function legPeriodTotalsAndRetired() {
     period: { from: "2026-08-01", to: "2026-08-31" }, sync: "2026-08-31 18:00",
     cards: [{ id: first, n: 10, at: "2026-08-15" }],
     intents: [], misses: 0, langs: { en: 10 }, pairs: [],
-    catalog: { id: made.draft.id, rev: 1 }, hash: "h-inventory",
+    catalog: { id: "inventory", rev: 1 }, hash: "h-inventory",
   };
   const signed1 = Object.assign({}, body1, { sig: { alg: "Ed25519", keyId: deskId1 } });
   signed1.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(signed1), priv1).toString("hex");
@@ -887,7 +887,7 @@ async function legPeriodTotalsAndRetired() {
     period: { from: "2026-10-01", to: "2026-10-07" }, since: "2026-10-01", sync: "2026-10-07 12:00",
     cards: [{ id: first, n: 3, at: "2026-10-04" }, { id: withdrawn, n: 1, at: "2026-10-05" }],
     intents: [], misses: 0, langs: { en: 4 }, pairs: [],
-    catalog: { id: made.draft.id, rev: 1 }, hash: "h-inventory",
+    catalog: { id: "inventory", rev: 1 }, hash: "h-inventory",
   };
   const signed2 = Object.assign({}, body2, { sig: { alg: "Ed25519", keyId: deskId2 } });
   signed2.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(signed2), priv2).toString("hex");
@@ -979,7 +979,7 @@ async function legPeriodTotalMatchesScreen() {
     fs.writeFileSync(keyAt, JSON.stringify(await makeKeyFile({ passphrase: pass }), null, 1) + "\n");
     const lead = JSON.parse(fs.readFileSync(keyAt, "utf8"));
     const whole = deskOf(0x31), daily = deskOf(0x32);
-    let team = newTeam({ catalogs: [made.draft.id], lead: { keyId: lead.keyId, public: lead.public } });
+    let team = newTeam({ catalogs: ["inventory"], lead: { keyId: lead.keyId, public: lead.public } });
     team = withDesk(team, { id: whole.id, key: whole.pub, box: crypto.randomBytes(32).toString("hex") }, "Crane");
     team = withDesk(team, { id: daily.id, key: daily.pub, box: crypto.randomBytes(32).toString("hex") }, "Forklift");
     const wrote = await writeTeam(share, team, { key: keyAt, passphrase: pass });
@@ -996,7 +996,7 @@ async function legPeriodTotalMatchesScreen() {
       period, sync: "2026-10-07 18:00",
       cards: [{ id: first, n: 10, at: "2026-10-03" }],
       intents: [], misses: 0, langs: { en: 10 }, pairs: [],
-      catalog: { id: made.draft.id, rev: 1 }, hash: "h-inventory",
+      catalog: { id: "inventory", rev: 1 }, hash: "h-inventory",
     });
     /* counted by day over the same days: four copies, its languages named or not */
     const dailyBody = {
@@ -1004,7 +1004,7 @@ async function legPeriodTotalMatchesScreen() {
       period, since: period.from, sync: "2026-10-07 12:00",
       cards: [{ id: first, n: 4, at: "2026-10-04" }],
       intents: [], misses: 0, pairs: [],
-      catalog: { id: made.draft.id, rev: 1 }, hash: "h-inventory",
+      catalog: { id: "inventory", rev: 1 }, hash: "h-inventory",
     };
     if (withLangs) dailyBody.langs = { en: 4 };
     sealAs(daily, dailyBody);
