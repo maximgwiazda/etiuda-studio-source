@@ -279,23 +279,18 @@ function lapseOfHeader(v) {
 }
 
 /** Whether `grant` is owed to the relay for the kept relay team `t` (relayTeams' row): it ends later than the grant the relay last
- *  took by the step (movesOn), or as late and paid where that one was not, or as late from the same key, issued later and moving what the relay acts on,
- *  or later by the step than the end the relay last told; and for a team whose last grant was never kept, as one made before this was kept, it
+ *  took, or as late and paid where that one was not, or as late from the same key, issued later and moving what the relay acts on,
+ *  or later than the end the relay last told; and for a team whose last grant was never kept, as one made before this was kept, it
  *  is owed once. A grant that ends no later, signed by another key, is not owed here, since the relay refuses a grant that does not
  *  move its team on from a key other than the one in force (its renew). A signer the relay has answered revoked is posted by that
  *  path, not by this. */
-/* A grant moves the relay on only by GRANT_STEP_MS or more, so the hourly quiet check posts about twice a day; where what the relay holds
-   ends within the step (grant.issued being the service's now), any later end is posted. */
-const GRANT_STEP_MS = 12 * 60 * 60 * 1000;
-const movesOn = (from, grant) => grant.until > from && (grant.until - from >= GRANT_STEP_MS || !Number.isSafeInteger(grant.issued)
-  || from - grant.issued <= GRANT_STEP_MS); /* plant:g2s-grant-step */
 function owesGrant(t, grant) {
   if (!grant || typeof grant !== "object" || !Number.isSafeInteger(grant.until)) return false;
   /* A grant the relay refused as another lead's (a key made again) waits until the held grant names another key. */
   if (t && t.refusedLead && grant.lead === t.refusedLead) return false; /* plant:g2s-lead-hold */
   const g = t && t.granted, l = t && t.lapse;
   if (!g) return true; /* plant:g2s-unknown */
-  if (movesOn(g.until, grant)) return true; /* plant:g2s-later */
+  if (grant.until > g.until) return true; /* plant:g2s-later */
   if (grant.until === g.until && grant.paid === true && g.paid !== true) return true;
   /* The same end from the key the relay last took, issued later, where its freed list, seats or licence moved (a desk freed on a
      trial); a record kept before the issue was kept is owed once, and that post records it. A row saved before its grantKey was
@@ -304,7 +299,7 @@ function owesGrant(t, grant) {
   const lastKey = t.grantKey ? String(t.grantKey) : grantKeyOf(grant);
   if (grant.until === g.until && grantKeyOf(grant) === lastKey && Number.isSafeInteger(grant.issued)
     && (g.issued == null || (grant.issued > g.issued && Store.grantNews(grant) !== g.news))) return true; /* plant:g2s-reissued */
-  return !!l && Number.isSafeInteger(l.until) && movesOn(l.until, grant); /* plant:g2s-told */
+  return !!l && Number.isSafeInteger(l.until) && l.until < grant.until; /* plant:g2s-told */
 }
 
 /* The relay renews a team only for the key it was made with. A key made again holds a licence, and a grant, for itself alone; the

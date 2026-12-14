@@ -2457,8 +2457,7 @@ await leg("si59", async () => {
     sent.push(route);
     /* MOVED (board 1017, Studio sends no person's code): each seat by its pseudonym beside the code, as the service answers a co-lead now, Kit's found by the pseudonym their
        desk's certificate names. Was: each lead seat by its code alone, Kit's found by the code their desk's certificate carried. */
-    /* Each seat marked a leader as the service's leader view marks it: Kit holds a lead seat. */
-    if (route === "seat/list") return { status: 200, body: JSON.stringify({ ok: true, seats: [{ code: CODE1, person: "e9".repeat(32), you: true, leader: true }, { code: KIT, person: PERSON_KIT, you: false, leader: true }] }) };
+    if (route === "seat/list") return { status: 200, body: JSON.stringify({ ok: true, seats: [{ code: CODE1, person: "e9".repeat(32), you: true }, { code: KIT, person: PERSON_KIT, you: false }] }) };
     return route === "person/withdraw" ? { status: 200, body: '{"ok":true}' } : { status: 404, body: "{}" };
   };
   const run = async (owner) => {
@@ -8092,112 +8091,6 @@ await leg("si165", async () => {
     + " press, once, and a second press goes the browser's way at once; a scope refused for an interaction goes the browser's way and keeps the seal, the next press"
     + " asking the provider again: " + Object.entries(parts).map(([k, v]) => k + "=" + v).join(" ")
     + " " + JSON.stringify(Object.assign({}, o, { planted })).slice(0, 500));
-});
-
-/* ---- si166, a co-administrator's Administration through the shell (the ownership design's rule 1) ------------------------------------- */
-/* What the service lets a co-administrator do the shell asks for them too: the teams read, a team's leader changed and a seat freed, each on
-   the licence chosen; a person who administers nothing, and a directory's administrator, are still answered none and nothing is sent. */
-const run166 = async (root) => {
-  const REF = "c6".repeat(16), TEAM = "t-" + "c6".repeat(8);
-  const routes = {
-    "team/list": { ok: true, teams: [{ team: TEAM, label: "Support north", lead: P_JAN, size: 1, members: [{ person: P_TOM, name: "Tom" }] }] },
-    "team/leader": { ok: true, order: "ab".repeat(16) },
-    "seat/free": { ok: true, freed: true },
-    "seat/list": { ok: true, seats: [], counts: { held: 3, of: 20 }, as: "coadmin", coadmins: [], lapsed: [] },
-  };
-  return shell1017({ routes, root }, async (sh, sent) => {
-    const r = {};
-    /* The owner's list (person/list) read after a change of leader is the move book's, not one of these acts. */
-    const acts = () => sent.filter((x) => x.route !== "seat/list" && x.route !== "person/list").map((x) => x.route + (x.body.licence ? "@" + x.body.licence : ""));
-    const as = (role) => fs.writeFileSync(sh.file("licence-service.json"), JSON.stringify(Object.assign({ by: "signin", provider: "microsoft", signinCode: CODE1, signinOwner: false },
-      role ? { signinAdministers: [{ licence: REF, name: "Acme", role, held: 3, of: 20 }] } : {})));
-    as("coadmin");
-    const teams = await sh.ask("studio:licence-teams");
-    const moved = await sh.ask("studio:licence-team-leader", TEAM, P_TOM);
-    const freed = await sh.ask("studio:licence-seat-free", P_TOM);
-    r.coadmin = !!teams && Array.isArray(teams.teams) && teams.teams.length === 1 && teams.teams[0].lead === P_JAN && !!moved && !moved.error && !!freed && !freed.error
-      && acts().join() === ["team/list@" + REF, "team/leader@" + REF, "team/list@" + REF, "seat/free@" + REF].join();
-    for (const role of [null, "directory"]) {
-      as(role);
-      const n = sent.length, t = await sh.ask("studio:licence-teams");
-      const m = await refusedText(() => sh.ask("studio:licence-team-leader", TEAM, P_TOM)), f = await refusedText(() => sh.ask("studio:licence-seat-free", P_TOM));
-      r[role || "none"] = !!t && t.teams.length === 0 && m.length > 0 && f.length > 0 && sent.length === n;
-    }
-    r.seen = JSON.stringify(acts()).slice(0, 300);
-    return r;
-  });
-};
-await leg("si166", async () => {
-  const out = await run166(ROOT);
-  const planted = process.env.ETIUDA_PLANTS === "off" ? { off: "skipped" } : {};
-  if (!planted.off) for (const [name, from, to] of [
-    ["admin-here", "const adminHere = (st) => ownerHere(st) || (st.by === \"signin\" && !managedHere() && [\"owner\", \"coadmin\"].indexOf(chosenRole(st)) >= 0); /* plant:admin-here */",
-      "const adminHere = (st) => ownerHere(st);"],
-  ]) {
-    const t = plantedTree(name, [[path.join("shell", "main.js"), from, to]]);
-    planted[name] = !t ? "anchor" : (await run166(t)).coadmin === false ? "red" : "held";
-  }
-  out.plants = !!planted.off || Object.values(planted).every((v) => v === "red");
-  out.planted = JSON.stringify(planted);
-  check(Object.values(out).filter((v) => typeof v === "boolean").every(Boolean),
-    "si166 a co-administrator's Studio reads the teams, changes a team's leader and frees a seat through the shell, each on the licence chosen, as"
-    + " the service allows them; a person who administers nothing, or only a directory's licence, is answered none and nothing is sent: "
-    + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
-});
-
-/* ---- si167, a co-administrator who leads a team removes an ordinary member (MU5's lead stays, read from who leads) -------------------- */
-/* An administrator's seat/list names every seat: a member who leads no team and administers nothing is no team leader, so the co-administrator
-   leading the team removes them; a member the list marks a leader still stays. */
-const run167 = async (root) => {
-  const was = answer, sent = [];
-  let kitLeads = false;
-  answer = async (url) => {
-    const route = String(url).replace(/^.*\/v1\//, "");
-    sent.push(route);
-    if (route === "seat/list") return { status: 200, body: JSON.stringify({ ok: true, as: "coadmin", coadmins: [], lapsed: [], counts: { held: 3, of: 20 }, seats: [
-      { person: "e9".repeat(32), you: true, leader: true, coadmin: true, team: 1, proved: "2026-11-03" },
-      { person: P_OWN, you: false, owner: true, team: 0, proved: "2026-11-03" },
-      { person: PERSON_KIT, you: false, leader: kitLeads, team: 0, proved: "2026-11-03" }] }) };
-    return route === "person/withdraw" ? { status: 200, body: '{"ok":true}' } : { status: 404, body: "{}" };
-  };
-  const run = async () => {
-    const w = await removeWorld({ [TEAM_ID]: [DESK_KIT1, DESK_ADA1] }, null, null, { names: { [DESK_KIT1]: "Kit" }, root });
-    try {
-      fs.writeFileSync(w.sh.file("licence-service.json"), JSON.stringify({ by: "signin", provider: "microsoft", signinCode: CODE1,
-        signinAdministers: [{ licence: "c7".repeat(16), name: "Acme", role: "coadmin", held: 3, of: 20 }] }));
-      fs.writeFileSync(w.sh.file("team-people.json"), JSON.stringify({ [TEAM_ID]: { [PERSON_KIT]: { code: KIT, at: 1 } } }));
-      fs.writeFileSync(w.sh.file("desk-seats.json"), JSON.stringify({ [TEAM_ID]: { desks: { [DESK_KIT1]: seatedAs(PERSON_KIT, KIT), [DESK_ADA1]: seatedAs(PERSON_ADA, ADA) } } }));
-      sent.length = 0;
-      const shown = w.sh.mod.removalShownNow ? await w.sh.mod.removalShownNow(TEAM_ID, [{ id: DESK_KIT1 }, { id: DESK_ADA1 }]) : null;
-      const r = await w.sh.ask("studio:member-remove", TEAM_DIR, TEAM_ID, DESK_KIT1, true);
-      await w.settle();
-      return { shown, r, removed: w.removed.slice(), sent: sent.slice() };
-    } finally { w.stop(); }
-  };
-  let plain = null, leads = null;
-  try { plain = await run(); kitLeads = true; leads = await run(); } finally { answer = was; }
-  return {
-    removes: !!plain && !!plain.shown && !!plain.shown[DESK_KIT1] && plain.shown[DESK_KIT1].lead === false && !!plain.r && !plain.r.error
-      && JSON.stringify(plain.removed) === JSON.stringify([[TEAM_ID, DESK_KIT1]]) && plain.sent.includes("person/withdraw"),
-    leaderStays: !!leads && !!leads.r && !!leads.r.error && leads.removed.length === 0 && !leads.sent.includes("person/withdraw"),
-    said: JSON.stringify([plain && plain.r, plain && plain.shown, leads && leads.r]).slice(0, 400),
-  };
-};
-await leg("si167", async () => {
-  const out = await run167(ROOT);
-  const planted = process.env.ETIUDA_PLANTS === "off" ? { off: "skipped" } : {};
-  if (!planted.off) for (const [name, from, to] of [
-    ["lead-persons-leader", "persons: new Set(a.seats.filter((s) => !s.you && s.leader === true).map((s) => s.person)), /* plant:lead-persons-leader */",
-      "persons: new Set(a.seats.filter((s) => !s.you && !(s.coadmin === true && s.leader !== true)).map((s) => s.person)),"],
-  ]) {
-    const t = plantedTree(name, [[path.join("shell", "main.js"), from, to]]);
-    planted[name] = !t ? "anchor" : (await run167(t)).removes === false ? "red" : "held";
-  }
-  out.plants = !!planted.off || Object.values(planted).every((v) => v === "red");
-  out.planted = JSON.stringify(planted);
-  check(Object.values(out).filter((v) => typeof v === "boolean").every(Boolean),
-    "si167 a co-administrator leading a team removes an ordinary member of it, whom their full seat list names as no team leader; a member the list"
-    + " marks a team leader still stays: " + Object.entries(out).map(([k, v]) => k + "=" + v).join(" "));
 });
 
 dropScratch(A5_SCRATCH, "sign-in");

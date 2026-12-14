@@ -65,7 +65,6 @@ function eraseStatements(o) {
        them go; a co-administrator they added stays, its adder written 'erased'. */
     statement(q => "DELETE FROM co_admins WHERE person = " + P(q) + (o.addressKey ? " OR address = " + q(o.addressKey) : "")), /* plant:erase-coadmins */
     statement(q => "UPDATE co_admins SET added_by = 'erased' WHERE added_by = " + P(q)),
-    statement(q => "DELETE FROM coadmin_revokes WHERE person = " + P(q)), /* plant:erase-revokes */
     statement(q => "DELETE FROM admin_proofs WHERE person = " + P(q)), /* plant:erase-admin-proofs */
     statement(q => "DELETE FROM admin_lapses WHERE person = " + P(q) + (o.addressKey ? " OR address = " + q(o.addressKey) : "")), /* plant:erase-lapses */
     statement(q => "DELETE FROM licence_exclusions WHERE person = " + P(q)), /* plant:erase-exclusions */

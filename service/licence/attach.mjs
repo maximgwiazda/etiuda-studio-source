@@ -105,9 +105,6 @@ function attachStatements(o) {
   const TRIALS = q => "(SELECT id FROM licences WHERE owner = " + OWNER(q) + " AND trial_ends IS NOT NULL AND id <> " + L(q) + ")";
   const SEATED = (q, s) => s + ".licence IN " + TRIALS(q) + " AND " + s + ".person IS NOT " + OWNER(q) + " AND " + s + ".proved_at > 0"; /* plant:carry-seated */
   const ROOM = q => "((SELECT seats FROM licences WHERE id = " + L(q) + ") - (SELECT COUNT(*) FROM seats o WHERE o.licence = " + L(q) + " AND o.proved_at > 0))";
-  /* The trial's removals and co-administrators are carried by the licence's first order alone: a later one adding seats leaves the paid
-     licence's own revokes and lifted removals as they stand. */
-  const FIRST = q => "NOT EXISTS (SELECT 1 FROM orders WHERE licence = " + L(q) + " AND tag <> " + q(o.tag) + ")"; /* plant:carry-first-order */
   out.push(
     statement(q => "INSERT INTO admits (licence, provider, org) SELECT " + L(q) + ", s.provider, " + q(o.personPrefix) + " || s.person FROM seats s WHERE "
       + SEATED(q, "s") + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-admits */
@@ -121,9 +118,9 @@ function attachStatements(o) {
       + "AND d.person = seats.person AND d.why = 'no-seat' AND d.to_licence = " + L(q) + " AND d.at = " + q(o.now) + ") AND " + G(q)), /* plant:carry-seats */
     statement(q => "UPDATE bindings SET licence = " + L(q) + " WHERE licence IN " + TRIALS(q) + " AND person IN (SELECT person FROM seats WHERE licence = " + L(q) + ") AND " + G(q)),
     statement(q => "INSERT INTO licence_exclusions (licence, person, address, by, at) SELECT " + L(q) + ", person, address, by, at FROM licence_exclusions WHERE licence IN "
-      + TRIALS(q) + " AND " + FIRST(q) + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-exclusions */
+      + TRIALS(q) + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-exclusions */
     statement(q => "INSERT INTO co_admins (licence, person, address, added_by, added_at, became_at) SELECT " + L(q) + ", person, address, added_by, added_at, became_at "
-      + "FROM co_admins WHERE licence IN " + TRIALS(q) + " AND person IS NOT " + OWNER(q) + " AND " + FIRST(q) + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-coadmins */
+      + "FROM co_admins WHERE licence IN " + TRIALS(q) + " AND person IS NOT " + OWNER(q) + " AND " + G(q) + " ON CONFLICT DO NOTHING"), /* plant:carry-coadmins */
   );
   return { statements: out.concat(released(), revenue(), orderLicence()), expr };
 }

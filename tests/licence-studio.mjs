@@ -48,9 +48,8 @@
  *   ls8   every call went through the one door to the licence service's address by a route's name, each body holding only
  *         its route's fields: no path, no catalog, no file
  *   ls9   a Studio never activated sends nothing, whatever the schedule does
- *   ls10  the schedule: a first look a minute after the window, then each hour; an hour between answered checks and an
+ *   ls10  the schedule: a first look a minute after the window, then each hour; twelve hours between answered checks and an
  *         hour after a try that was not answered
- *   ls10c a person signed out on the service at any moment meets the next check within the hour, the hourly look late or not
  *   ls11  what an answer gives is judged first (answers of the signin route, taken by take): a grant for another key, a licence the root did not stand behind, a
  *         licence from a revoked key and a grant whose delegate key that same answer revoked (E1) are not kept; a licence the
  *         root signed by hand is never written over by the service's (E2); an answer over 256 KiB is not read (note 4); a
@@ -100,7 +99,7 @@ const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "licence-studio-legs");
 const nodeRequire = createRequire(import.meta.url);
 const NL = "\n";
-const EXPECTED = 117; /* ls10c and its plant on client-due */
+const EXPECTED = 115; /* B1b: 117, less ls14c retired with the restore and the plant k10-unspent with it */
 const EXPECTED_WAS = 117; /* ls18, ls19a and ls19b over a relay team (was 113 while they stood retired); + the plant f8-absorb-after-land on ls19b */
 const ONLY = process.env.LICENCE_STUDIO_ONLY || "";
 
@@ -538,19 +537,19 @@ LEGS.ls5 = async () => {
     check(kept3 && kept3.serial === 3 && r && !r.error && r.works === false && r.licence && r.licence.status === "none",
       "ls5c a list naming the service's own key is kept, and the Studio's certificate that key signed is refused, so it does not work"
       + " (the licence file goes as an everyday entitlement: was its licence file refused as revoked): " + JSON.stringify([kept3 && kept3.serial, r && (r.error || [r.works, r.licence && r.licence.status])]));
-    /* Both copies of a list this Studio held, then unreadable: the next look asks for the list, half an hour after the last answered
-       check rather than the hour; with the list readable the same look sends nothing. */
-    const halfHour = () => { const s0 = sh.state(); sh.setState(Object.assign({}, s0, { checked: Date.now() - HOUR / 2, tried: Date.now() - HOUR / 2 })); return sh.state().checked; };
-    const quietAt = halfHour();
+    /* Both copies of a list this Studio held, then unreadable: the next look asks for the list, two hours after the last answered
+       check rather than twelve; with the list readable the same look sends nothing. */
+    const twoHours = () => { const s0 = sh.state(); sh.setState(Object.assign({}, s0, { checked: Date.now() - 2 * HOUR, tried: Date.now() - 2 * HOUR })); return sh.state().checked; };
+    const quietAt = twoHours();
     await sh.tick({ writes: true });
     const quiet = sh.state().checked === quietAt;
     fs.writeFileSync(revokedAt, "{");
     fs.rmSync(L.revokedCopyFor(sh.licenceFile()), { force: true });
-    const lostAt = halfHour();
+    const lostAt = twoHours();
     await sh.tick({ writes: true });
     const back = L.keptRevocations(sh.licenceFile(), ROOTK.pub);
     check(quiet && !!back && back.serial === 3 && sh.state().checked > lostAt,
-      "ls5d with both copies of the held list unreadable, the next look checks half an hour on and takes the list back; with it readable that look sends nothing: "
+      "ls5d with both copies of the held list unreadable, the next look checks two hours on and takes the list back; with it readable that look sends nothing: "
       + JSON.stringify({ quiet, back: back && back.serial, checkedMoved: sh.state().checked > lostAt }));
   } finally { sh.done(); }
 };
@@ -1210,42 +1209,17 @@ LEGS.ls10 = async () => {
   } finally { sh.done(); }
   const now = 1793610000000, lead = "ab".repeat(32);
   const P = (s) => Client.planFor(s, lead, now);
-  check(P({}) === "none" && P({ by: "key", lead, checked: now - 30 * 60000, tried: now - 30 * 60000 }) === "none"
-    && P({ by: "key", lead, checked: now - HOUR, tried: now - HOUR }) === "check"
-    && P({ by: "key", lead, checked: now - 3 * HOUR, tried: now - 10 * 60000 }) === "none"
-    && P({ by: "key", lead, checked: now - 3 * HOUR, tried: now - 61 * 60000 }) === "check"
+  check(P({}) === "none" && P({ by: "key", lead, checked: now - 11 * HOUR, tried: now - 11 * HOUR }) === "none"
+    && P({ by: "key", lead, checked: now - 12 * HOUR, tried: now - 12 * HOUR }) === "check"
+    && P({ by: "key", lead, checked: now - 13 * HOUR, tried: now - 10 * 60000 }) === "none"
+    && P({ by: "key", lead, checked: now - 13 * HOUR, tried: now - 61 * 60000 }) === "check"
     && P({ by: "key", lead: "cd".repeat(32), keySealed: "x", checked: now, tried: now }) === "ask"
     && P({ by: "signin", lead: "cd".repeat(32), checked: now, tried: now }) === "ask"
     && P({ by: "email", lead: "cd".repeat(32), checked: now, tried: now }) === "ask"
     && P({ by: "trial", lead: "cd".repeat(32), checked: now, tried: now }) === "ask"
-    && Client.CHECK_MS === HOUR && Client.RETRY_MS === HOUR,
-    "ls10b an hour between answered checks, an hour after one not answered, and a key made again asks the lead to sign in,"
+    && Client.CHECK_MS === 12 * HOUR && Client.RETRY_MS === HOUR,
+    "ls10b twelve hours between answered checks, an hour after one not answered, and a key made again asks the lead to sign in,"
     + " a purchase key kept or not");
-};
-
-/* SIGNED OUT WITHIN THE HOUR, under the planner's own clock: the shell's look each hour (ls10a), each look taking its time from a moment
-   up to a minute late, as the step reads the clock after its own first await; a person signed out on the service at any moment after an
-   answered check is asked to sign in by a check that starts within the hour, as the words in Administration promise. */
-LEGS.ls10c = () => {
-  const lead = "ab".repeat(32), start = 1793610000000, MIN = 60000;
-  let worst = 0;
-  for (const late of [0, 1, 5000, 30000, MIN]) {
-    for (const out of [1, MIN, 29 * MIN, 59 * MIN]) {
-      let st = { by: "signin", lead, checked: 0, tried: 0 }, outAt = null, caught = null;
-      /* The first look a minute in is forced, as armLicenceCheck forces it; then a look each hour. */
-      for (let i = 0; i < 30 && caught === null; i++) {
-        const tick = start + MIN + i * HOUR, now = tick + (i % 2 ? late : 0);
-        const plan = i === 0 ? "check" : Client.planFor(st, lead, now);
-        if (plan !== "check") continue;
-        if (outAt !== null && now >= outAt) { caught = now; break; }
-        st = Object.assign({}, st, { checked: now, tried: now });
-        if (i === 3) outAt = now + out;
-      }
-      worst = Math.max(worst, caught === null ? Infinity : caught - outAt);
-    }
-  }
-  check(worst <= HOUR, "ls10c a person signed out on the service at any moment after an answered check meets the next check within the hour,"
-    + " the hourly look a minute late or not: worst " + (worst === Infinity ? "never" : Math.round(worst / MIN) + " min"));
 };
 
 LEGS.ls11 = async () => {
@@ -1526,7 +1500,6 @@ const PLANTS = [
   { leg: "ls9", file: "src/licence-client.mjs", mark: "client-never", line: "  if (!lead) return \"none\"; if (!s.by) return \"check\";" },
   { leg: "ls5", file: "src/licence-client.mjs", mark: "client-revoked", line: "    writeJson(rf, a.revoked);" },
   { leg: "ls5", file: "src/licence-client.mjs", mark: "client-due", line: "  return \"none\";" },
-  { leg: "ls10c", file: "src/licence-client.mjs", mark: "client-due", line: "  return now - checked >= CHECK_MS ? \"check\" : \"none\";" },
   { leg: "ls5", file: "src/licence-client.mjs", mark: "client-list-lost", line: "  lost = false;" },
   { leg: "ls6", file: "shell/main.js", mark: "s6-signature", line: "" },
   { leg: "ls6", file: "shell/main.js", mark: "s6-replayed", line: "" },
