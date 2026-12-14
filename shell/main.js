@@ -6222,7 +6222,7 @@ answer("studio:licence-choose", async (e, ref) => guard(async () => {
   writeStore(Object.assign({}, readStore(), { adminLicence: r })); /* plant:admin-choose */
   return administersView(readServiceState());
 }));
-answer("studio:licence-transfer-cancel", async (e, to, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.cancelTransfer(wire.licenceRequest, open, PERSON_ARG(to), Date.now()), String(shown == null ? "" : shown))));
+answer("studio:licence-transfer-cancel", async (e, to, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.cancelTransfer(wire.licenceRequest, open, PERSON_ARG(typeof to === "string" ? to : ""), Date.now()), String(shown == null ? "" : shown))));
 answer("studio:licence-lapse-dismiss", async (e, lapse, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.dismissLapse(wire.licenceRequest, open, String(lapse == null ? "" : lapse), Date.now()), String(shown == null ? "" : shown))));
 answer("studio:licence-coadmin-withdraw", async (e, coadmin, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.withdrawCoadmin(wire.licenceRequest, open, String(coadmin == null ? "" : coadmin), Date.now()), String(shown == null ? "" : shown))));
 /* THE ACTS ON ONE PERSON, each on the licence the tab shows and each answered with the seats read again: a co-administrator added by the
