@@ -39,8 +39,8 @@ const NAMED = []
      role is answered "no-role" too, and as such a token it clears that mark (core.mjs roleKept). The roles that token carried are kept on persons (core.mjs keepRoles), so a team's lead sees a member
      no longer given the Agent role (person/list's `agent`) and can remove them. A lead's removal so also ends every key of the person
      (bindings proved_at 0, core.mjs endedLeadKeys) until a fresh sign-in, as a customer owner's removal does. */
-  .concat(["signin", "signin/renew", "signin/desk"].map(route => ({ route, status: 403, reason: "no-role", tables: ["seats", "desk_keys", "removals", "stores", "freed_desks", "persons", "bindings", "team_ties", "directory_cards"],
-    why: "a token without the role frees the seat it proves on a licence whose seats follow Entra and marks its company store lost, one bearing the agent role clears that mark, a lead's removal ends their keys, and the roles it carried are kept, and a tie whose admission has already ended is stamped ended at this read as at any (core.mjs tiesEnded); a token without Etiuda.Admin ends the person's administrator's cards (core.mjs noRole)" })))
+  .concat(["signin", "signin/renew", "signin/desk"].map(route => ({ route, status: 403, reason: "no-role", tables: ["seats", "desk_keys", "removals", "stores", "freed_desks", "persons", "bindings", "team_ties"],
+    why: "a token without the role frees the seat it proves on a licence whose seats follow Entra and marks its company store lost, one bearing the agent role clears that mark, a lead's removal ends their keys, and the roles it carried are kept, and a tie whose admission has already ended is stamped ended at this read as at any (core.mjs tiesEnded)" })))
   /* A COMPANY STORE FOLLOWS ITS PERSON'S ROLE (core.mjs roleKept): a token bearing a seat role, proved and spent, keeps the person's company store
      on the licence whose seats follow Entra (its mark of a loss seen, stores.role_gone_at, cleared) though no seat is free for it: Studio answered "full", a desk answered "replaced". */
   .concat(["signin", "signin/renew"].map(route => ({ route, status: 409, reason: "full", tables: ["stores"],
@@ -50,10 +50,6 @@ const NAMED = []
   /* And a renewal bearing a seat role that its freed seat answers "signin" (the desk's, and Studio's, whose access token is then spent). */
   .concat(["signin/desk", "signin/renew"].map(route => ({ route, status: 403, reason: "signin", tables: ["stores"],
     why: "a renewal bearing a seat role keeps its person's company store though its seat was freed" })))
-  /* The administrator's card refused for want of Etiuda.Admin ends every card of its person, on any key (core.mjs licence/admin and
-     directoryOf), so a role taken away in the directory ends that person's reads of the seats and teams at that check, not a window later. */
-  .concat([{ route: "licence/admin", status: 403, reason: "no-role", tables: ["directory_cards"],
-    why: "the administrator's card refused for want of the role ends every card of its person, so their reads end at once" }])
   /* Studio's sign-in answered "no-licence" makes the person's code where they have none, in the batch that spends the token, as a desk's
      answer of no licence does (an erasure never leaves a person
      unable to become a customer again, and a payment binds to the code). */

@@ -1034,7 +1034,7 @@ async function main(argv) {
     const at47 = s47.indexOf("{INTENT}");
     s47 = rep47(s47, { at: at47, end: at47 + 8 }, ret47("{INTENT}", "en"));
     cuts47 = ["Hello,{Z} {INTENT}", "Re {Z}.", "Keep {Z}", "Keep {Z}\nnext", "next {Z}{INTENT}", "a{Z}b", "Ask {Z}  now", "{Z} Start", "x{Z}."].map(del47);
-    ok47 = ret47("{Z}", "pl") === "z" && ret47("{INTENT:a|b}", "en") === "{SCENARIO_INSTRUMENTAL:a|b}"
+    ok47 = ret47("{Z}", "pl") === "z" && ret47("{Z}", "en") === "" && ret47("{INTENT:a|b}", "en") === "{SCENARIO_INSTRUMENTAL:a|b}"
       && ret47("{TOPIC:x}", "pl") === "{SCENARIO_NOMINATIVE:x}" && ret47("{intent}", "en") === null
       && J(cuts47) === J(["Hello, {INTENT}", "Re.", "Keep", "Keep\nnext", "next {INTENT}", "a b", "Ask  now", "Start", "x."]);
   } catch (e) { s47 = String(e && e.message); }

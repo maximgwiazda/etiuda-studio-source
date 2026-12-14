@@ -347,6 +347,8 @@
     "{N} more is named and not admitted yet.": "{N} kolejne jest nazwane, ale jeszcze nieprzyjęte.",
     "{N} more are named and not admitted yet.": "{N} kolejnych jest nazwanych, ale jeszcze nieprzyjętych.",
     "Enter publishes; Esc goes back to the replies.": "Enter publikuje, Esc wraca do odpowiedzi.",
+    /* The foot of a cover an old variable stops, which offers no Confirm for Enter to press. */
+    "Esc goes back to the replies.": "Esc wraca do odpowiedzi.",
     "Publishing rev {n}": "Publikowanie wersji {n}",
     "Any desk": "Każde stanowisko",
     "not admitted": "nieprzyjęte",
@@ -1240,8 +1242,8 @@
        `src/modules/ui-lang.js`, where each is the word the engine paints on a desk, bar the one
        marked below.
        Checked against the pin with
-           grep -o '"New intent":"[^"]*"' engine/pinned/src/modules/ui-lang.js
-       and the same for the other three. They arrived when the Intents and Categories sections
+           grep -o '"New scenario":"[^"]*"' engine/pinned/src/modules/ui-lang.js
+       and the same for the other three. They arrived when the Scenarios and Categories sections
        became editable and needed a word for an act the canvas drew no screen for. */
     "New scenario": "Nowa sytuacja",
     "New category": "Nowa kategoria",
@@ -1259,8 +1261,10 @@
     "Delete": "Usuń",
     "Name": "Nazwa",
     "Nominative": "Mianownik",
-    /* The intent's clause, the head of its fields in Intents (board 1018, piece C): the desk's own pair, checked with
-           grep -o '"Clause":"[^"]*"' engine/pinned/src/modules/ui-lang.js */
+    /* A scenario's two forms, the heads of its fields in Scenarios (board 1018, piece C): the desk's own pairs, checked with
+           grep -o '"Nominative":"[^"]*"' engine/pinned/src/modules/ui-lang.js
+           grep -o '"Instrumental":"[^"]*"' engine/pinned/src/modules/ui-lang.js
+       The two lines on one form alone are Studio's. */
     "Instrumental": "Narzędnik",
     "Only the instrumental is filled, so it also stands where the nominative belongs. Adding the nominative fixes that.":
       "Wypełniony jest tylko narzędnik, więc trafi też tam, gdzie powinien stać mianownik. Wystarczy dopisać mianownik.",
@@ -1272,8 +1276,8 @@
     "Icon": "Ikona",
     "Colour": "Kolor",
     "Supporting category": "Kategoria wspierająca",
-    /* The intent and category windows. The two heads are the desk's own pairs, checked with
-         grep -o '"Edit intent":"[^"]*"' engine/pinned/src/modules/ui-lang.js; Saving is the desk's too. Create, the fold's head and the
+    /* The scenario and category windows. The two heads are the desk's own pairs, checked with
+         grep -o '"Edit scenario":"[^"]*"' engine/pinned/src/modules/ui-lang.js; Saving is the desk's too. Create, the fold's head and the
          foot's two sayings are the copywriter's: the draft is „szkic” wherever Studio names it, and the retry line says
          who tries again, so nobody presses anything. */
     "Edit scenario": "Edytuj sytuację",
@@ -1303,8 +1307,8 @@
     "Previous scenario": "Poprzednia sytuacja",
     "Next scenario": "Następna sytuacja",
     "Not created yet": "Jeszcze nie utworzono",
-    /* The card as a window (board 1018, piece H). Edit card, the card arrows and Reply are the desk's own pairs, checked with
-         grep -o '"Edit card":"[^"]*"' engine/pinned/src/modules/ui-lang.js and the same for each; the shape fold's head is a
+    /* The reply as a window (board 1018, piece H). Edit reply and the reply arrows are the desk's own pairs, checked with
+         grep -o '"Edit reply":"[^"]*"' engine/pinned/src/modules/ui-lang.js and the same for each; the shape fold's head is a
          placeholder for the copywriter. */
     "Edit reply": "Edytuj odpowiedź",
     "Previous reply": "Poprzednia odpowiedź",
@@ -1479,6 +1483,8 @@
     "Close the tab in front": "Zamyka zakładkę na wierzchu",
     "Next finding": "Następna uwaga",
     "Go to the next finding in the catalog": "Przechodzi do następnej uwagi w katalogu",
+    "Explain a variable": "Objaśnij zmienną",
+    "Show what the variable at the caret fills, with an example": "Pokazuje, co wypełnia zmienna przy kursorze, wraz z przykładem",
     "Move next reply up": "Przesuń następną odpowiedź wyżej",
     "Move the focused one of Next replies up the list": "Przesuwa zaznaczoną odpowiedź wyżej na liście następnych odpowiedzi",
     "Move next reply down": "Przesuń następną odpowiedź niżej",
@@ -3187,8 +3193,18 @@
     "what was done, for internal comments": "co zostało zrobione, do komentarzy wewnętrznych",
     "the chosen scenario in the nominative": "wybrana sytuacja w mianowniku",
     "words chosen by the time of day": "słowa dobrane do pory dnia",
+    "words chosen by the customer's gender": "słowa dobrane do płci klienta",
     "a variable this catalog fills": "zmienna wypełniana przez katalog",
     "Perhaps {SUGGESTED}, {WHAT}?": "Może {SUGGESTED}, czyli {WHAT}?",
+    /* THE TOKEN BUBBLE (the designer's sheet): the example's two lead-ins and the scenario pair's lines under the rule. */
+    "In this catalog, for example:": "W tym katalogu na przykład:",
+    "Now:": "Teraz:",
+    "For a customer named Anna Nowak:": "Gdy klientka nazywa się Anna Nowak:",
+    "For example:": "Na przykład:",
+    "Its options:": "Do wyboru:",
+    "Write a plain z before it in Polish; Etiuda turns it into ze where needed.": "Wystarczy przed nią samo z: Etiuda sama zmieni je na ze, gdy trzeba.",
+    "A scenario with no instrumental puts its nominative here.": "Sytuacja bez narzędnika wstawi tu swój mianownik.",
+    "A scenario with no nominative puts its instrumental here.": "Sytuacja bez mianownika wstawi tu swój narzędnik.",
     "{TOKEN} is not a variable this catalog fills, so the customer would see it as typed, braces and all.": "Zmiennej {TOKEN} katalog nie wypełnia, więc klient zobaczyłby ją dosłownie, razem z nawiasami.",
     "{TOKEN} reaches the customer exactly as typed": "{TOKEN} trafi do klienta dosłownie",
     "This catalog fills no variable by that name.": "Katalog nie wypełnia zmiennej o tej nazwie.",
@@ -4509,5 +4525,33 @@
     force(l) { lang = (l === "pl" ? "pl" : "en"); forced = true; return lang; },
 
     lang() { return lang; },
+
+    /* bind(html, l): in Polish a one-letter word (a, i, o, u, w, z, either case) never ends a line, so the space after it becomes a
+       no-break space. Applied where a bubble, a note or a field hint is drawn, never in the table. `l` is the text's language, else
+       the one spoken on this screen; any other language, and text already bound, comes back unchanged. Tags are never touched. */
+    bind(html, l) {
+      return (l === undefined ? pl() : l === "pl") ? bindShort(html) : html;
+    },
   };
+
+  /* The text between the tags read as one run, a tag that breaks a line read as a line break: a letter after a space, a bracket or
+     an opening quote, followed by one space and a word, gives that space up, whichever piece of text it stands in. */
+  /* What a field, a script or a style holds is never text to bind: a field's words are the person's own. */
+  const SHORT = /^[aiouwzAIOUWZ]$/, SHORT_AFTER = /^[\s(„“"'«[]$/, LINE_TAG = /^<\/?(br|p|div|li|h[1-6])\b/i, RAW_TAG = /^<(\/?)(textarea|script|style)\b/i;
+  function bindShort(html) {
+    const parts = String(html == null ? "" : html).split(/(<[^>]*>)/), at = [];
+    let raw = false;
+    parts.forEach((p, i) => {
+      if (i % 2) { const r = RAW_TAG.exec(p); if (r) raw = !r[1]; if (LINE_TAG.test(p) || r) at.push(null); return; }
+      if (raw) { at.push(null); return; }
+      for (let k = 0; k < p.length; k++) at.push([i, k]);
+    });
+    const ch = (n) => (n < 0 || n >= at.length ? "" : at[n] ? parts[at[n][0]].charAt(at[n][1]) : "\n");
+    const swap = [];
+    for (let n = 0; n < at.length; n++) {
+      if (SHORT.test(ch(n)) && (n === 0 || SHORT_AFTER.test(ch(n - 1))) && ch(n + 1) === " " && /\S/.test(ch(n + 2))) swap.push(at[n + 1]); /* plant:pl-bind */
+    }
+    swap.forEach(([i, k]) => { parts[i] = parts[i].slice(0, k) + " " + parts[i].slice(k + 1); });
+    return parts.join("");
+  }
 })();

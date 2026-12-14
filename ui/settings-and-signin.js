@@ -1737,7 +1737,7 @@ let doorButtonsWere = false;
     if (signedIn() && API && API.licenceKeys) { const ks = await API.licenceKeys(); S.licKeys = ks && !ks.error && Array.isArray(ks.keys) ? ks.keys : null; }
     S.licAdmin = null;
     const admins = S.lic && Array.isArray(S.lic.administers) && S.lic.administers.length > 0;
-    if (!(signedIn() || adminIn()) || !(ownerOn() || admins) || !API || !API.licenceSeats) return; /* plant:seats-card-admin */
+    if (!signedIn() || !(ownerOn() || admins) || !API || !API.licenceSeats) return;
     const r = await API.licenceSeats();
     S.licSeats = r && !r.error && Array.isArray(r.seats) ? r.seats : null;
     /* seat/list refused (the shell hands its reason with no seats) or the shell's own fault: the seats were not read, which is not none. */
@@ -1745,7 +1745,7 @@ let doorButtonsWere = false;
     S.licSeatsOver = seatsOver(r);
     S.licSeatsCounts = r && r.counts && typeof r.counts === "object" ? r.counts : null;
     /* What an administrator's seat/list adds (shell/main.js adminSeatsOf): how they were admitted, the co-administrators, the transfer, what lapsed. */
-    S.licAdmin = r && !r.error && (r.as === "owner" || r.as === "coadmin" || r.as === "directory") ? { as: r.as, coadmins: Array.isArray(r.coadmins) ? r.coadmins : [],
+    S.licAdmin = r && !r.error && (r.as === "owner" || r.as === "coadmin") ? { as: r.as, coadmins: Array.isArray(r.coadmins) ? r.coadmins : [],
       transfer: r.transfer || null, lapsed: Array.isArray(r.lapsed) ? r.lapsed : [] } : null;
   }
   /** The owner's seats as the shell answered them after an act (studio:licence-switch). */

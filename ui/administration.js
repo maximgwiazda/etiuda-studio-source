@@ -12,10 +12,8 @@
   /** The licences this person administers, as the shell hands them ({licence, name, role, held, of}), and the one the tab shows. */
   const adminsOf = () => (S.lic && Array.isArray(S.lic.administers) ? S.lic.administers : []);
   const shownLic = () => adminsOf().find((x) => x.licence === (S.lic && S.lic.adminLicence)) || null;
-  /** Whether the tab is offered: a signed-in owner of an ordinary licence, or anyone who administers one, the directory's administrator who
-      came in by the administrator's card included. */
-  const cardIn = () => !!(S.lic && S.lic.by === "admin" && S.lic.admin); /* plant:adm-tab-card */
-  const adminOn = () => (signedIn() || cardIn()) && (ownerOn() || adminsOf().length > 0); /* plant:adm-tab-coadmin */
+  /** Whether the tab is offered: a signed-in owner of an ordinary licence, or anyone who administers one. */
+  const adminOn = () => signedIn() && (ownerOn() || adminsOf().length > 0); /* plant:adm-tab-coadmin */
   /* A licence with more teams than this is drawn as tiles with a count, as the large organisation is; up to it, each team shows its people. */
   const SMALL_TEAMS = 6;
   /* The rows the bubble offers before anything is typed, and the matches it shows once something is. */
@@ -33,9 +31,8 @@
      service holds to the same rule; seat/list only adds the name, so a seat list refused, stale or still loading never drops a leader. */
   function model() {
     const seats = Array.isArray(S.licSeats) ? S.licSeats : [];
-    /* seat/list marks the owner and each team leader; the person signed in here is neither for being so. */
-    const leaders = seats.filter((x) => x && x.person && (x.owner === true || x.leader === true) && x.proved) /* plant:adm-leaders-marked */
-      .map((x) => ({ person: x.person, name: x.name || x.address || "", first: firstNameOf(x.name), address: x.address || "", owner: x.owner === true }));
+    const leaders = seats.filter((x) => x && x.person && (x.owner === true || x.you === true || x.named === true) && x.proved)
+      .map((x) => ({ person: x.person, name: x.name || x.address || "", first: firstNameOf(x.name), address: x.address || "", owner: x.owner === true || x.you === true }));
     const byPerson = new Map(leaders.map((l) => [l.person, l]));
     const listed = S.admTeams && Array.isArray(S.admTeams.teams) ? S.admTeams.teams : [];
     listed.forEach((t) => { if (t.lead && !byPerson.has(t.lead)) { const l = { person: t.lead, name: "", first: "", address: "", owner: false }; leaders.push(l); byPerson.set(t.lead, l); } }); /* plant:adm-team-lead */
@@ -213,7 +210,7 @@
     if (S.admOpen && !m.teams.some((t) => t.team === S.admOpen)) { S.admOpen = null; S.admPick = null; }
     const unread = S.admTeams && S.admTeams.error ? '<p class="n" data-adm-unread>' + esc(T("The licence's teams could not be read.")) + "</p>" : "";
     if (S.admAct && !actOn()) S.admAct = null;
-    return headHtml(m) + unread + orgHtml(m) + (S.admOpen ? bubbleHtml(m) : "") + (S.admAct ? bindShortWords(actBubbleHtml(m)) : "") + '<svg class="actwire" id="admWire" aria-hidden="true"></svg>';
+    return headHtml(m) + unread + orgHtml(m) + (S.admOpen ? bindShortWords(bubbleHtml(m)) : "") + (S.admAct ? bindShortWords(actBubbleHtml(m)) : "") + '<svg class="actwire" id="admWire" aria-hidden="true"></svg>';
   }
 
   /* ---- THE BUBBLE: the choice of the new team leader, one line of what Confirm does, Cancel and Confirm. No second bubble follows. ---- */
@@ -272,8 +269,6 @@
      people are seat/list's, found by name or address (studio:licence-seat-find), and each act is the shell's, answered with the seats. ---- */
   const FIND_MIN = 3;
   const adminAs = () => !!(S.licAdmin && (S.licAdmin.as === "owner" || S.licAdmin.as === "coadmin"));
-  /* The directory's administrator finds a person and signs them out, and takes no other act here. */
-  const directoryAs = () => !!(S.licAdmin && S.licAdmin.as === "directory") && companyLic(); /* plant:adm-directory-as */
   /* A licence whose seats follow the directory removes nobody here: removal there is the directory's. */
   const companyLic = () => { const on = shownLic(); return !!(on && on.role === "directory"); };
   const coadminsOn = () => (S.licAdmin && Array.isArray(S.licAdmin.coadmins) ? S.licAdmin.coadmins.filter((x) => x && x.person) : []);
@@ -287,7 +282,7 @@
   /** Whether the act open still has what it was opened on: an administrator's seats read, and its person still listed. */
   function actOn() {
     const a = S.admAct;
-    if (!a || !(adminAs() || (directoryAs() && a.kind === "signout"))) return false;
+    if (!a || !adminAs()) return false;
     if (a.kind === "co-remove") return coadminsOn().some((x) => x.person === a.person);
     if (a.kind === "transfer") return isOwner() && coadminsOn().length > 0;
     if (a.kind === "remove") return !!foundOf(a.person);
@@ -345,7 +340,7 @@
       + esc(x.person) + '" data-adm-found="' + esc(x.person) + '">' + rows[i] + "</li>").join("") + "</ul>";
   }
   function findHtml() {
-    if (!adminAs() && !directoryAs()) return "";
+    if (!adminAs()) return "";
     return '<div class="adm-find" data-adm-find-box><label class="field adm-q">' + I("search") + '<input data-adm-find autocomplete="off" spellcheck="false" maxlength="128" placeholder="'
       + esc(T("Find a person")) + '" aria-label="' + esc(T("Find a person")) + '" value="' + esc(S.admFindQ || "") + '"></label><div id="admFound">' + foundListHtml() + "</div></div>";
   }
@@ -396,9 +391,9 @@
     return actSaidHtml() + '<div class="tour-actions"><button type="button" class="btn sm tour-skip" data-act="adm-act-close">' + esc(T("Cancel")) + "</button>"
       + '<button type="button" class="btn sm primary" data-act="adm-act-go"' + (ready && !S.admActBusy ? "" : " disabled") + ">" + esc(words || T("Confirm")) + "</button></div></div>";
   }
-  /* In Polish a one-letter word never ends a line: the act bubble's text, not the string table, binds it to the next word with U+00A0. */
+  /* In Polish a one-letter word never ends a line: the act bubble's text, not the string table, binds it to the next word (STUDIO_T.bind). */
   const bindShortWords = (html) => (window.STUDIO_T.lang() !== "pl" ? html
-    : html.replace(/>([^<>]+)</g, (x, t) => ">" + t.replace(/(?<=^|[\s\u00a0(])([wziaouWZIAOU]) (?=\S)/g, "$1\u00a0") + "<")); /* plant:adm-short-bound */
+    : window.STUDIO_T.bind(html, "pl")); /* plant:adm-short-bound */
   function actBubbleHtml(m) {
     const a = S.admAct;
     const head = (title, sub) => '<div class="bub adm-bub" id="admActBub" role="dialog" aria-modal="false" aria-labelledby="admActH" data-side="none" data-adm-act="' + esc(a.kind) + '">'
