@@ -257,7 +257,7 @@ async function omitLeg() {
     && en.indexOf("These team members answered for a different period, so their figures are left out of this one:") >= 0
     && en.indexOf("older Etiuda") < 0
     && en.indexOf(named) >= 0 && en.indexOf("Lamp match") < 0
-    && po.indexOf("Dane tych członków zespołu dotyczą innego okresu, więc ich liczby nie są uwzględniane w tym okresie:") >= 0
+    && po.indexOf("Odpowiedzi tych członków zespołu dotyczą innego okresu, więc ich liczby nie są uwzględniane w tym okresie:") >= 0
     && po.indexOf("starsza Etiuda") < 0 && po.indexOf(named) >= 0,
     "559o a mismatched answer is left out and both teammates are named, in English and in Polish: uses "
     + uses + " names " + JSON.stringify(names) + " en " + (en.indexOf("different period") >= 0));
@@ -286,7 +286,7 @@ async function omitLeg() {
   check(oneUses === 4 && oneNames.length === 1 && oneNames[0] === "Lamp gone"
     && oneEn.indexOf("Lamp gone answered for a different period, so its figures are left out of this one.") >= 0
     && oneEn.indexOf("older Etiuda") < 0
-    && onePo.indexOf("Dane członka zespołu Lamp gone dotyczą innego okresu, więc jego liczby nie są uwzględniane w tym okresie.") >= 0
+    && onePo.indexOf("Odpowiedź członka zespołu Lamp gone dotyczy innego okresu, więc jego liczby nie są uwzględniane w tym okresie.") >= 0
     && onePo.indexOf("starsza Etiuda") < 0
     && (oneGot.rows || []).length === 2,
     "559m a matched answer counts, the other period is named once, and its row stays in the table: uses "
@@ -366,12 +366,12 @@ async function staleLeg() {
     && (got.rows || []).length === 3;
   const note = en.indexOf("Lamp week answered for a different period, so its figures are left out of this one.") >= 0
     && en.indexOf("older Etiuda") < 0 && en.indexOf("Lamp yesterday") < 0 && en.indexOf("Lamp fresh") < 0
-    && po.indexOf("Dane członka zespołu Lamp week dotyczą innego okresu, więc jego liczby nie są uwzględniane w tym okresie.") >= 0
+    && po.indexOf("Odpowiedź członka zespołu Lamp week dotyczy innego okresu, więc jego liczby nie są uwzględniane w tym okresie.") >= 0
     && po.indexOf("starsza Etiuda") < 0;
   check(counted && note,
     "559p a rolling-30 that ends yesterday counts, and a rolling-7 is left out with the period named: uses "
     + uses + " names " + JSON.stringify(names) + " en " + (en.indexOf("different period") >= 0)
-    + " pl " + (po.indexOf("innego okresu") >= 0));
+    + " pl " + (po.indexOf("inny okres") >= 0));
 }
 
 function fire(doc, type, ev) {

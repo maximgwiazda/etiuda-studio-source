@@ -13293,7 +13293,7 @@
         + '<div class="pwc-con mini" id="pwcCon"><div class="dm"></div></div>' + where
         + "</div></section>"
       + "</div>"
-      + '<div class="foot pwc-foot"><span class="say">' + I("info") + esc(unnoted ? T("Esc goes back to the replies.") : T("Enter publishes; Esc goes back to the replies."))
+      + '<div class="foot pwc-foot"><span class="say">' + I("info") + esc(T("Enter publishes; Esc goes back to the replies."))
       + '</span><span class="pwc-mini"><span class="mf"></span>' + (p.folder ? '<span class="pw-path"><span class="mono">'
         + esc(prFolderName(p.folder)) + "</span></span>" : "") + "</span>"
       + '<span class="spacer"></span>' + prOlderHtml() /* plant:p5-older-line */

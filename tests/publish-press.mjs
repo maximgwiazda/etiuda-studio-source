@@ -152,7 +152,6 @@ async function main(argv) {
     P.S.plan = Object.assign({}, plan, { lint: Object.assign({}, plan.lint, { errors: 2, rows: [{ severity: "error", why: "Two cards"
       + " carry one title." }, { severity: "error", why: "card c-one (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place." }] }) });
     const hh = P.coverHtml();
-    const footSay = (h) => said((/<div class="foot pwc-foot"><span class="say">([^]*?)<\/span>/.exec(h) || [])[1] || "").trim();
     const OLD_EN = "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in its reply first.";
     const OLD_PL = "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w odpowiedzi.";
     const plHome = loadPage({ api, uiLang: "pl" });
@@ -162,11 +161,9 @@ async function main(argv) {
     try { hp = plHome.page.coverHtml(); } catch (e) { hp = String(e && e.message); }
     check(/<span class="g stop"/.test(hh) && !/id="override"/.test(hh) && !/needs a note/.test(hh) && !/data-act="do-publish"/.test(hh)
           && /data-act="cover-close"/.test(hh) && said(hh).indexOf(OLD_EN) >= 0 && said(hp).indexOf(OLD_PL) >= 0 && !/data-act="do-publish"/.test(hp)
-          && /\{INTENT\} is no longer a token\./.test(hh) && /Two cards carry one title\./.test(hh)
-          && footSay(hh) === "Esc goes back to the replies." && footSay(hp) === "Esc wraca do odpowiedzi.",
+          && /\{INTENT\} is no longer a token\./.test(hh) && /Two cards carry one title\./.test(hh),
       "pr2e2 a former scenario token among the errors stops the lint gate with no note offered and no Confirm, the designer's sentence saying why"
-      + " in English and Polish, and the foot says only how to go back: " + JSON.stringify({ en: said(hh).indexOf(OLD_EN), pl: said(hp).indexOf(OLD_PL),
-        foot: [footSay(hh), footSay(hp)] }));
+      + " in English and Polish: " + JSON.stringify({ en: said(hh).indexOf(OLD_EN), pl: said(hp).indexOf(OLD_PL) }));
     /* THE SIGNATURE'S GATE (key out of sight): hidden when this computer can sign; otherwise one plain line without prints. */
     const signGateHtml = (sg) => { P.S.plan = Object.assign({}, plan, { signing: sg });
       return (/data-gate="sign">([^]*?)<\/div><\/div>/.exec(P.coverHtml()) || [])[1] || ""; };

@@ -29,6 +29,7 @@
  *   m17  0054 keeps every departure whole and its index, and takes a second why, 'no-seat', and no other
  *   m18  0055 keeps every administrative act whole across admin_acts' rebuild, its row count the same, takes a co-administrator's, still refuses any other
  *        via, makes its two indexes again, and its undo drops the five new tables and keeps every act
+ *   m19  0056 keeps every co-administrator's row whole and makes the removals' table with its key and index; its undo drops both
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -51,7 +52,7 @@ const SCRATCH = path.join(ROOT, "scratch", "licence-migrations-legs");
 const NL = "\n";
 const DAY = 24 * 3600000;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 12 + 19 + 6 + 6 + 2 + 2 + 2;
+const EXPECTED = 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2;
 /* The last migration applied on the test service (0010 to 0020 were, 2026-11-17): what m12 calls yesterday's database. */
 const APPLIED = "0020";
 /* The one-seat fold, which changes rows by design: m15 holds what it changes, and the legs before it run up to it. */
@@ -268,6 +269,7 @@ async function runLegs(migDir, checkFn, mods) {
   await oneSeatLegs(migDir, checkFn, migs, now);
   await keyCertLegs(migDir, checkFn, migs, now);
   await noSeatLegs(migDir, checkFn, migs, now);
+  await revokesLegs(migDir, checkFn, migs, now);
 
   /* ---- Main 0009 -> 0020 database ---- */
   const db = standInD1("");
@@ -721,6 +723,28 @@ async function noSeatLegs(migDir, checkFn, migs, now) {
     "m17 0054 keeps every departure whole and its index, and takes 'no-seat' beside 'own-licence' and no other why: " + JSON.stringify({ kept, noSeat, other, idx }));
 }
 
+/* m19: A CO-ADMINISTRATOR'S REMOVAL KEPT (0056_coadmin_revokes.sql) over a database just before it: every co-administrator's row kept whole,
+   the table made with its key and its index; its undo drops both and keeps every co-administrator's row. */
+async function revokesLegs(migDir, checkFn, migs, now) {
+  const db = standInD1("");
+  for (const f of migs.filter(x => x < "0056")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  db.raw.prepare("INSERT INTO co_admins (licence, person, address, added_by, added_at, became_at) VALUES (1, 'pA', NULL, 'pO', ?, ?)").run(now - DAY, now - DAY);
+  db.raw.prepare("INSERT INTO co_admins (licence, person, address, added_by, added_at, became_at) VALUES (1, NULL, 'kB', 'pO', ?, NULL)").run(now);
+  const rows = () => JSON.stringify(db.raw.prepare("SELECT licence, person, address, added_by, added_at, became_at FROM co_admins ORDER BY rowid").all());
+  const before = rows();
+  for (const f of migs.filter(x => x >= "0056")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const kept = rows() === before;
+  let one = false, twice = true;
+  try { db.raw.prepare("INSERT INTO coadmin_revokes (licence, person, at) VALUES (1, 'pA', ?)").run(now); one = true; } catch { one = false; }
+  try { db.raw.prepare("INSERT INTO coadmin_revokes (licence, person, at) VALUES (1, 'pA', ?)").run(now + 1); } catch { twice = false; }
+  const idx = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'coadmin_revokes' AND name NOT LIKE 'sqlite_%'").all().map(r => r.name).join();
+  db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", "0056_coadmin_revokes.sql"), "utf8"));
+  const gone = db.raw.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'coadmin_revokes%'").get().n === 0;
+  checkFn(migs.includes("0056_coadmin_revokes.sql") && kept && one && !twice && idx === "coadmin_revokes_by_person" && gone && rows() === before,
+    "m19 0056 keeps every co-administrator's row whole and makes the removals' table, one row per licence and person, with its index; its undo"
+    + " drops both and keeps every row: " + JSON.stringify({ kept, one, twice, idx, gone }));
+}
+
 const PLANTS = [
   { name: "invoiced-backfill", reds: ["m2"], file: "0010_paddle.sql",
     from: "UPDATE licences SET invoiced_until = paid_until, invoiced_updates_until = updates_until WHERE trial_ends IS NULL;", to: "" },
@@ -787,6 +811,9 @@ const PLANTS = [
   /* A trial's person left without a seat (0054): the table made again under the old rule refuses the second why. */
   { name: "no-seat-why", reds: ["m17"], file: "0054_departures_no_seat.sql",
     from: "  why TEXT NOT NULL CHECK (why IN ('own-licence', 'no-seat')),", to: "  why TEXT NOT NULL CHECK (why IN ('own-licence'))," },
+  /* A co-administrator's removal kept (0056): with no index on the person, an erasure reads the whole table. */
+  { name: "revokes-index", reds: ["m19"], file: "0056_coadmin_revokes.sql",
+    from: "CREATE INDEX IF NOT EXISTS coadmin_revokes_by_person ON coadmin_revokes (person);", to: "" },
   { name: "key-proof-seed", reds: ["m14"], file: "0039_key_proof.sql",
     from: "UPDATE bindings SET proved_at = COALESCE((SELECT s.proved_at FROM seats s WHERE s.kind = 'lead' AND s.person = bindings.person), 0) WHERE person IS NOT NULL;", to: "" },
 ];

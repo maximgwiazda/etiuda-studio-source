@@ -403,7 +403,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2343; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2355; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -2102,8 +2102,8 @@ async function legs(K, ck) {
       "s23b it declares the D1 binding DB with a database_id of D1's shape (the placeholder until a chief writes the staging database's), worker.mjs and nodejs_compat");
     /* The migrations, applied in order to an empty database, make schema.sql's shape (s49 holds the shape table by table). */
     const migs = fs.readdirSync(path.join(SERVICE, "migrations")).sort();
-    ck(migs.join() === "0001_init.sql,0002_signin.sql,0003_desk_keys.sql,0004_hardening.sql,0005_desks_own.sql,0006_signout_list.sql,0007_admitted_by.sql,0008_doors.sql,0009_retention.sql,0010_paddle.sql,0011_pay.sql,0012_pay_org.sql,0013_team_own.sql,0014_seat_source.sql,0015_entra_keys.sql,0016_erase.sql,0017_pooled_desks.sql,0018_freed_desks.sql,0019_stores.sql,0020_erasure2.sql,0021_person_names.sql,0022_one_act.sql,0023_desk_trials.sql,0024_member_keys.sql,0025_seat_stays.sql,0026_naming_press.sql,0027_naming_by_address.sql,0028_buyer_facts.sql,0029_pay_parts.sql,0030_seat_cert_until.sql,0031_colleague_search.sql,0032_member_was.sql,0033_freed_until.sql,0034_pooled_only.sql,0035_team_ties.sql,0036_desk_mark.sql,0037_managed_joining.sql,0038_store_role.sql,0039_key_proof.sql,0040_invites_per_lead.sql,0041_join_requests.sql,0042_admins.sql,0043_freed_notices.sql,0044_signed_out.sql,0045_moves.sql,0046_move_kept.sql,0047_move_kept_fell.sql,0048_move_ended.sql,0049_hand_next.sql,0050_one_seat.sql,0051_rise_count.sql,0052_departures.sql,0053_key_cert_until.sql,0054_departures_no_seat.sql,0055_co_admins.sql" && shapeOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n"))
-      === shapeOf(SCHEMA), "s23c D1 migrations 0001_init.sql to 0055_co_admins.sql make schema.sql's tables, columns and indexes (moved for co-administrators, a licence's ownership moving and an administrator's own proof, a trial's person left without a seat, each key's own certificate end, a seat's departure at its person's own purchase, a rise's own count, the one kind of seat, a company store following its role, a key's own proof, several leads' invitations to one address, a Studio's request to join, the freed notices, a desk signed out, the move of the members, what an order nobody took kept, the end of a fallen admission's mark, such an order's end and the hand-up's next desk; was: to 0037_managed_joining.sql): " + migs.join());
+    ck(migs.join() === "0001_init.sql,0002_signin.sql,0003_desk_keys.sql,0004_hardening.sql,0005_desks_own.sql,0006_signout_list.sql,0007_admitted_by.sql,0008_doors.sql,0009_retention.sql,0010_paddle.sql,0011_pay.sql,0012_pay_org.sql,0013_team_own.sql,0014_seat_source.sql,0015_entra_keys.sql,0016_erase.sql,0017_pooled_desks.sql,0018_freed_desks.sql,0019_stores.sql,0020_erasure2.sql,0021_person_names.sql,0022_one_act.sql,0023_desk_trials.sql,0024_member_keys.sql,0025_seat_stays.sql,0026_naming_press.sql,0027_naming_by_address.sql,0028_buyer_facts.sql,0029_pay_parts.sql,0030_seat_cert_until.sql,0031_colleague_search.sql,0032_member_was.sql,0033_freed_until.sql,0034_pooled_only.sql,0035_team_ties.sql,0036_desk_mark.sql,0037_managed_joining.sql,0038_store_role.sql,0039_key_proof.sql,0040_invites_per_lead.sql,0041_join_requests.sql,0042_admins.sql,0043_freed_notices.sql,0044_signed_out.sql,0045_moves.sql,0046_move_kept.sql,0047_move_kept_fell.sql,0048_move_ended.sql,0049_hand_next.sql,0050_one_seat.sql,0051_rise_count.sql,0052_departures.sql,0053_key_cert_until.sql,0054_departures_no_seat.sql,0055_co_admins.sql,0056_coadmin_revokes.sql" && shapeOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n"))
+      === shapeOf(SCHEMA), "s23c D1 migrations 0001_init.sql to 0056_coadmin_revokes.sql make schema.sql's tables, columns and indexes (moved for a co-administrator's removal kept, co-administrators, a licence's ownership moving and an administrator's own proof, a trial's person left without a seat, each key's own certificate end, a seat's departure at its person's own purchase, a rise's own count, the one kind of seat, a company store following its role, a key's own proof, several leads' invitations to one address, a Studio's request to join, the freed notices, a desk signed out, the move of the members, what an order nobody took kept, the end of a fallen admission's mark, such an order's end and the hand-up's next desk; was: to 0037_managed_joining.sql): " + migs.join());
     const trigM = triggersOf(migs.map(m => fs.readFileSync(path.join(SERVICE, "migrations", m), "utf8")).join("\n")), trigS = triggersOf(K.schema);
     ck(trigM.length > 0 && JSON.stringify(trigM) === JSON.stringify(trigS),
       "s23d the migrations' triggers are schema.sql's, name for name and text for text: " + trigM.map(t => t.split(" ")[0]).join() + " / " + trigS.map(t => t.split(" ")[0]).join());
@@ -2754,7 +2754,10 @@ async function legs(K, ck) {
     /* And co-administrators, ownership moving and an administrator's own proof (0055). */
     const m55p = path.join(SERVICE, "migrations", "0055_co_admins.sql");
     const m55 = fs.existsSync(m55p) ? fs.readFileSync(m55p, "utf8") : "";
-    ck(!!m2 && !!m3 && !!m4 && !!m5 && !!m6 && !!m7 && !!m8 && !!m9 && !!m10 && !!m11 && !!m12 && !!m13 && !!m14 && !!m15 && !!m16 && !!m17 && !!m18 && !!m19 && !!m20 && !!m21 && !!m22 && !!m24 && !!m25 && !!m26 && !!m27 && !!m28 && !!m29 && !!m30 && !!m31 && !!m32 && !!m33 && !!m34 && !!m35 && !!m36 && !!m37 && !!m38 && !!m39 && !!m40 && !!m41 && !!m42 && !!m43 && !!m44 && !!m45 && !!m46 && !!m47 && !!m48 && !!m49 && !!m50 && !!m51 && !!m52 && !!m53 && !!m54 && !!m55 && shapeOf([m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55].join(NL)) === shapeOf(K.schema), "s49a 0001 to 0055 make exactly schema.sql's tables, columns and indexes (0023 moves rows alone; was: 0001 to 0054)");
+    /* And a co-administrator's removal kept (0056). */
+    const m56p = path.join(SERVICE, "migrations", "0056_coadmin_revokes.sql");
+    const m56 = fs.existsSync(m56p) ? fs.readFileSync(m56p, "utf8") : "";
+    ck(!!m2 && !!m3 && !!m4 && !!m5 && !!m6 && !!m7 && !!m8 && !!m9 && !!m10 && !!m11 && !!m12 && !!m13 && !!m14 && !!m15 && !!m16 && !!m17 && !!m18 && !!m19 && !!m20 && !!m21 && !!m22 && !!m24 && !!m25 && !!m26 && !!m27 && !!m28 && !!m29 && !!m30 && !!m31 && !!m32 && !!m33 && !!m34 && !!m35 && !!m36 && !!m37 && !!m38 && !!m39 && !!m40 && !!m41 && !!m42 && !!m43 && !!m44 && !!m45 && !!m46 && !!m47 && !!m48 && !!m49 && !!m50 && !!m51 && !!m52 && !!m53 && !!m54 && !!m55 && !!m56 && shapeOf([m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m56].join(NL)) === shapeOf(K.schema), "s49a 0001 to 0056 make exactly schema.sql's tables, columns and indexes (0023 moves rows alone; was: 0001 to 0055)");
     /* a database made before sign-in, holding a purchase and the key it bound, keeps both through 0002 to 0009 */
     const db = standInD1(m1);
     const lead = newKey();
@@ -21797,6 +21800,126 @@ async function legs(K, ck) {
       + JSON.stringify({ status: reason(r), co, plain: !!plain, self: self && { leader: self.leader, coadmin: self.coadmin } }));
   });
 
+  await leg("CA16", async () => {
+    /* A team leader made a co-administrator invites onto their own team as before: the act on their own team is theirs, not the owner's. */
+    const T = await coOf("ca16"), { w, ko, lic, door } = T;
+    const before = await inviteAddr(w, T.kl, "ana.ca16@contoso.example", door.team);
+    const made = await addCo(w, ko, T.janOut);
+    const after = await inviteAddr(w, T.kl, "ben.ca16@contoso.example", door.team);
+    const again = await inviteAddr(w, T.kl, "ana.ca16@contoso.example", door.team);
+    const rows = w.db.raw.prepare("SELECT lead, team FROM invites WHERE licence = ? ORDER BY rowid").all(lic.id);
+    ck(reason(before) === "200 ok" && reason(made) === "200 ok" && reason(after) === "200 ok" && reason(again) === "200 ok"
+      && rows.length === 2 && rows.every(r => r.lead === T.pl && r.team === door.team),
+      "CA16 a team leader made a co-administrator still invites onto their own team, and renews an invitation made before, each kept as theirs on that team: "
+      + JSON.stringify({ before: reason(before), made: reason(made), after: reason(after), again: reason(again), rows: rows.map(r => [r.lead === T.pl, r.team === door.team]) }));
+  });
+
+  await leg("CA17", async () => {
+    /* A FULL LICENCE AND ITS ADMINISTRATORS: administration takes no seat, so a person the licence admits who is or becomes a co-administrator
+       signs in as one where no seat is free, the invited by their vouched address and the existing alike. */
+    const T = await coOf("ca17", { seats: 3 }), { w, ko, lic, tn, ola } = T;
+    const L = refFor(w, lic.id), heldOf = r => ((r.body && r.body.administers) || []).find(a => a.licence === L);
+    const addr = "eva.ca17@contoso.example", evaTok = () => msToken(w, { sub: "ca17-eva", claims: { name: "Eva", email: addr, xms_edov: true } });
+    const ke = newKey(), pe = personHash(w, msIss(TENANT_A), "ca17-eva");
+    await signin(w, ke, MS, evaTok(), { t: tn() });
+    admitPerson(w, ko, w.db.raw.prepare("SELECT code FROM persons WHERE person = ?").get(pe).code);
+    /* Each with no running trial of their own to give way to. */
+    const trialsEnd = () => w.db.raw.prepare("UPDATE licences SET trial_ends = ? WHERE owner IN (?, ?) AND trial_ends IS NOT NULL").run(w.clock.now - 1, pe, ola.p);
+    trialsEnd();
+    const pend = await addCoAt(w, ko, addr);
+    const eva = await signin(w, ke, MS, evaTok(), { t: tn() });
+    const evaCo = coRows(w).some(r => r.person === pe && r.became > 0);
+    /* Ola, a co-administrator whose seat the owner freed, the seat then taken up by the licence's count. */
+    await addCo(w, ko, ola.out);
+    await freeSeat(w, ko, "desk", ola.out, { t: tn() });
+    w.db.raw.prepare("UPDATE licences SET seats = seats - 1 WHERE id = ?").run(lic.id);
+    trialsEnd();
+    const olaBack = await signin(w, newKey(), MS, ola.tok(), { t: tn() });
+    const held = w.db.raw.prepare("SELECT COUNT(*) AS n FROM seats WHERE licence = ? AND person IN (?, ?) AND proved_at > 0").get(lic.id, pe, ola.p).n;
+    ck(reason(pend) === "200 ok" && reason(eva) === "200 ok" && evaCo && !!heldOf(eva) && heldOf(eva).role === "coadmin" && eva.body.licence === null
+      && reason(olaBack) === "200 ok" && !!heldOf(olaBack) && heldOf(olaBack).role === "coadmin" && olaBack.body.licence === null && held === 0,
+      "CA17 on a full licence a person it admits who becomes a co-administrator by their vouched address, and a co-administrator whose seat was"
+      + " freed, each sign in as an administrator holding no seat, never refused as full: "
+      + JSON.stringify({ pend: reason(pend), eva: reason(eva), evaCo, evaHeld: heldOf(eva) || null, ola: reason(olaBack), olaHeld: heldOf(olaBack) || null, held }));
+  });
+
+  await leg("CA18", async () => {
+    /* A REVOKE ENDS BOTH ROUTES: added by address and then directly by name, the person's removal as a co-administrator takes the pending
+       address too, so their next sign-in with it vouched makes them nothing. */
+    const T = await coOf("ca18"), { w, ko, lic, tn } = T;
+    const addr = "eva.ca18@contoso.example", sub = "ca18-eva", k = newKey();
+    const tok = () => msToken(w, { sub, claims: { name: "Eva", email: addr, preferred_username: addr, xms_edov: true } });
+    await signin(w, k, MS, tok(), { t: tn() });
+    const p = personHash(w, msIss(TENANT_A), sub);
+    admitPerson(w, ko, w.db.raw.prepare("SELECT code FROM persons WHERE person = ?").get(p).code);
+    await signin(w, k, MS, tok(), { t: tn() });
+    const out = personOn(w, lic.id, p);
+    const pend = await addCoAt(w, ko, addr), direct = await addCo(w, ko, out);
+    const both = coRows(w).length, rem = await removeCo(w, ko, out), left = coRows(w);
+    w.clock.now += 1000;
+    const back = await signin(w, k, MS, tok(), { t: tn() });
+    const after = coRows(w), act = await setSwitch(w, k, true, { t: tn(), licence: refFor(w, lic.id) });
+    ck(reason(pend) === "200 ok" && reason(direct) === "200 ok" && both === 2 && reason(rem) === "200 ok" && left.length === 0
+      && reason(back) === "200 ok" && after.length === 0 && reason(act) === "404 no-seat",
+      "CA18 a person added by address and then by name, removed as a co-administrator, loses the pending address with the role, and their"
+      + " next sign-in with it vouched makes them none: " + JSON.stringify({ pend: reason(pend), direct: reason(direct), both, rem: reason(rem),
+        left: left.length, back: reason(back), after: after.map(r => [r.person === p, r.became > 0]), act: reason(act) }));
+  });
+
+  await leg("CA19", async () => {
+    /* THE TRIAL'S DECISIONS ARE CARRIED ONCE: a co-administrator carried from the trial and then removed, and a removal carried and then
+       lifted, stay as the paid licence left them when a later order adds seats. */
+    let trialId = null, pp0 = null, pp1 = null;
+    const C = await carryOf("CA19", 2, 3, async (w, ko, people) => {
+      trialId = w.bound(ko); pp0 = people[0].pp; pp1 = people[1].pp;
+      await addCo(w, ko, personOn(w, trialId, pp0));
+      w.db.raw.prepare("INSERT INTO licence_exclusions (licence, person, address, by, at) VALUES (?, ?, NULL, ?, ?)").run(trialId, pp1, w.db.raw.prepare("SELECT owner FROM licences WHERE id = ?").get(trialId).owner, w.clock.now);
+    });
+    const { w, ko, lic } = C;
+    const co = () => !!w.db.raw.prepare("SELECT 1 AS x FROM co_admins WHERE licence = ? AND person = ? AND became_at IS NOT NULL").get(lic.id, pp0);
+    const ex = () => !!w.db.raw.prepare("SELECT 1 AS x FROM licence_exclusions WHERE licence = ? AND person = ?").get(lic.id, pp1);
+    const carried = [co(), ex()];
+    const rem = await removeCo(w, ko, personOn(w, lic.id, pp0));
+    w.db.raw.prepare("DELETE FROM licence_exclusions WHERE licence = ? AND person = ?").run(lic.id, pp1);
+    const settled = [co(), ex()];
+    const trialKept = !!w.db.raw.prepare("SELECT 1 AS x FROM licences WHERE id = ?").get(trialId);
+    w.clock.now += 60000;
+    const more = await attach(w, { team: true, tenant: C.tc, leadSeats: 0, seats: 2, order: "INV-CA19-more", owner: lic.owner });
+    const after = [co(), ex()];
+    ck(carried.join() === "true,true" && reason(rem) === "200 ok" && settled.join() === "false,false" && trialKept && more.id === lic.id && after.join() === "false,false",
+      "CA19 a co-administrator and a removal carried from the trial, then revoked and lifted on the paid licence, stay so when a later order adds seats: "
+      + JSON.stringify({ carried, rem: reason(rem), settled, trialKept, same: more.id === lic.id, after }));
+  });
+
+  await leg("CA20", async () => {
+    /* A REVOKE ENDS EVERY PENDING ROUTE, whatever the address: added by an address they never signed in with, and then by name, the
+       person removed as a co-administrator is made none by a later sign-in that vouches that address; added again after, they are one. */
+    const T = await coOf("ca20"), { w, ko, lic, tn } = T;
+    const a1 = "eva.ca20@contoso.example", a2 = "eva.smith.ca20@contoso.example", sub = "ca20-eva", k = newKey();
+    const tok = (addr) => msToken(w, { sub, claims: { name: "Eva", email: addr, preferred_username: addr, xms_edov: true } });
+    await signin(w, k, MS, tok(a1), { t: tn() });
+    const p = personHash(w, msIss(TENANT_A), sub);
+    admitPerson(w, ko, w.db.raw.prepare("SELECT code FROM persons WHERE person = ?").get(p).code);
+    await signin(w, k, MS, tok(a1), { t: tn() });
+    const out = personOn(w, lic.id, p);
+    const pend = await addCoAt(w, ko, a2), direct = await addCo(w, ko, out), rem = await removeCo(w, ko, out);
+    w.clock.now += 1000;
+    const back = await signin(w, k, MS, tok(a2), { t: tn() });
+    const none = !coRows(w).some(r => r.person === p), act = await setSwitch(w, k, true, { t: tn(), licence: refFor(w, lic.id) });
+    w.clock.now += 1000;
+    const again = await addCoAt(w, ko, a2), back2 = await signin(w, k, MS, tok(a2), { t: tn() });
+    const readded = coRows(w).some(r => r.person === p && r.became > 0);
+    /* The removal's row is the person's: kept beside the role given back, and gone at their erasure. */
+    const revokes = () => w.db.raw.prepare("SELECT COUNT(*) AS n FROM coadmin_revokes WHERE person = ?").get(p).n;
+    const keptRow = revokes(), er = await eraseMe(w, newKey(), tok(a2)), erasedRow = revokes();
+    ck(keptRow === 1 && reason(er) === "200 ok" && erasedRow === 0 && reason(pend) === "200 ok" && reason(direct) === "200 ok" && reason(rem) === "200 ok" && reason(back) === "200 ok" && none && reason(act) === "404 no-seat"
+      && reason(again) === "200 ok" && reason(back2) === "200 ok" && readded,
+      "CA20 a person added by an address they never signed in with and then by name, removed as a co-administrator, is made none by a later"
+      + " sign-in vouching that address, and is one again once added by it after the removal; the removal's row goes at their erasure: "
+      + JSON.stringify({ pend: reason(pend), direct: reason(direct), rem: reason(rem), back: reason(back), none, act: reason(act), again: reason(again), readded,
+        keptRow, erase: reason(er), erasedRow }));
+  });
+
   /* THE SHARED VECTORS (tests/fixtures/seat-cert-vectors.json, written by tools/seat-cert-vectors.mjs): seatCertBytes gives each
      certificate the text the file names, today's forms the text they always had, and the one past the size no bytes, without walking it. */
   await leg("CK2", async () => {
@@ -22117,6 +22240,14 @@ const PLANTS = [
   { name: "seatless-other", reds: ["VAV2b"], subs: [["core.mjs", `const rows = await c.db.prepare("SELECT licence FROM bindings WHERE lead = ?1 AND licence IS NOT NULL UNION SELECT licence FROM admin_proofs WHERE lead = ?1")`,
     `const rows = await c.db.prepare("SELECT id AS licence FROM licences WHERE ?1 IS NOT NULL")`], ["core.mjs", `"WHERE ap.lead = ?1 AND ap.licence = ?4 AND ((b.lead`, `"WHERE ap.lead = ?1 AND ?4 IS NOT NULL AND ((b.lead`]] },
   { name: "coadmin-remove-proof", reds: ["CA10d", "VAV2c"], subs: [["core.mjs", `c.db.prepare("DELETE FROM admin_proofs WHERE licence = ?1 AND person = ?2").bind(L, r.person), /* plant:coadmin-remove-proof */`, ""]] },
+  /* the review's mends: a promoted leader, a full licence, a revoke, a second attachment */
+  { name: "invite-own-team", reds: ["CA16"], subs: [["core.mjs", "const ownTeam = !isManaged && b.team !== undefined && await leadsTeam(c.db, asker.licence, asker.person, b.team); /* plant:invite-own-team */", "const ownTeam = false;"]] },
+  { name: "full-admin-seatless", reds: ["CA17"], subs: [["core.mjs", "if (!got.ok && !got.spent) { /* plant:full-admin-seatless */", "if (false) {"]] },
+  { name: "coadmin-remove-address", reds: ["CA18"], subs: [["core.mjs", `c.db.prepare("DELETE FROM co_admins WHERE licence = ?1 AND address = ?2 AND became_at IS NULL").bind(L, keyed), /* plant:coadmin-remove-address */`, ""]] },
+  { name: "carry-first-order", reds: ["CA19"], subs: [["attach.mjs", `const FIRST = q => "NOT EXISTS (SELECT 1 FROM orders WHERE licence = " + L(q) + " AND tag <> " + q(o.tag) + ")"; /* plant:carry-first-order */`, `const FIRST = q => "1";`]] },
+  { name: "coadmin-revoke-row", reds: ["CA20"], subs: [["core.mjs", `.bind(L, r.person, c.now), /* plant:coadmin-revoke-row */`, `.bind(L, "none", c.now),`]] },
+  { name: "coadmin-become-revoked", reds: ["CA20"], subs: [["core.mjs", `+ "AND NOT EXISTS (SELECT 1 FROM coadmin_revokes v WHERE v.licence = co_admins.licence AND v.person = ?2 AND v.at >= co_admins.added_at)") /* plant:coadmin-become-revoked */`, `)`]] },
+  { name: "erase-revokes", reds: ["CA20"], subs: [["erase.mjs", `statement(q => "DELETE FROM coadmin_revokes WHERE person = " + P(q)), /* plant:erase-revokes */`, ""]] },
   /* what waits and what lapses (CA12) */
   { name: "cancel-owner-only", reds: ["CA12a"], subs: [["core.mjs", "if (!ownerAllows(admin)) return ownersOnly(); /* plant:cancel-owner-only */", ""]] },
   { name: "cancel-void", reds: ["CA12a"], subs: [["core.mjs", `c.db.prepare("UPDATE ownership_moves SET void_at = ?2 WHERE id = ?1 AND " + MOVE_OPEN).bind(open.id, c.now), /* plant:cancel-void */`, ""]] },
@@ -22172,12 +22303,12 @@ const PLANTS = [
   { name: "still-admitted-excluded", reds: ["CA11m"], subs: [["core.mjs", `" OR NOT EXISTS (SELECT 1 FROM licence_exclusions x WHERE x.licence = a.id AND x.person = " + P + ") AND EXISTS (SELECT 1 FROM admits m`,
     `" OR EXISTS (SELECT 1 FROM admits m`]] },
   { name: "remove-invites", reds: ["CA11j"], subs: [["core.mjs", `c.db.prepare("DELETE FROM invites WHERE licence = ?1 AND (person = ?2 OR address = ?3)").bind(L, P, key), /* plant:remove-invites */`, ""]] },
-  { name: "become-not-removed", reds: ["CA11k"], subs: [["core.mjs", `+ "AND NOT EXISTS (SELECT 1 FROM licence_exclusions x WHERE x.licence = co_admins.licence AND x.person = ?2)").bind(key, s.person, c.now)`, `+ "").bind(key, s.person, c.now)`]] },
+  { name: "become-not-removed", reds: ["CA11k"], subs: [["core.mjs", `+ "AND NOT EXISTS (SELECT 1 FROM licence_exclusions x WHERE x.licence = co_admins.licence AND x.person = ?2) "`, `+ " "`]] },
   { name: "withdraw-coadmin", reds: ["MU5"], subs: [["core.mjs", "if (await leaderOnAdmin(c.db, mine.licence, mine.person, person)) return aboveLeader(); /* plant:withdraw-coadmin */", ""]] },
   { name: "seat-list-leader-coadmin", reds: ["MU6"], subs: [["core.mjs", "co.has(r.person) ? { coadmin: true } : {})); /* plant:seat-list-leader-coadmin */", "{}));"]] },
   { name: "free-coadmin", reds: ["MU5"], subs: [["core.mjs", "if (!admin && await leaderOnAdmin(c.db, mine.licence, mine.person, P)) return aboveLeader(); /* plant:free-coadmin */", ""]] },
-  { name: "carry-exclusions", reds: ["MU1"], subs: [["attach.mjs", "+ TRIALS(q) + \" AND \" + G(q) + \" ON CONFLICT DO NOTHING\"), /* plant:carry-exclusions */", "+ TRIALS(q) + \" AND 0\"),"]] },
-  { name: "carry-coadmins", reds: ["MU2"], subs: [["attach.mjs", "+ \"FROM co_admins WHERE licence IN \" + TRIALS(q) + \" AND person IS NOT \" + OWNER(q) + \" AND \" + G(q) + \" ON CONFLICT DO NOTHING\"), /* plant:carry-coadmins */", "+ \"FROM co_admins WHERE 0\"),"]] },
+  { name: "carry-exclusions", reds: ["MU1"], subs: [["attach.mjs", "+ TRIALS(q) + \" AND \" + FIRST(q) + \" AND \" + G(q) + \" ON CONFLICT DO NOTHING\"), /* plant:carry-exclusions */", "+ TRIALS(q) + \" AND 0\"),"]] },
+  { name: "carry-coadmins", reds: ["MU2"], subs: [["attach.mjs", "+ \"FROM co_admins WHERE licence IN \" + TRIALS(q) + \" AND person IS NOT \" + OWNER(q) + \" AND \" + FIRST(q) + \" AND \" + G(q) + \" ON CONFLICT DO NOTHING\"), /* plant:carry-coadmins */", "+ \"FROM co_admins WHERE 0\"),"]] },
   { name: "remove-no-seat-wait", reds: ["MU3"], subs: [["core.mjs", `c.db.prepare("DELETE FROM departures WHERE person = ?2 AND to_licence = ?1 AND why = 'no-seat'").bind(L, P), /* plant:remove-no-seat-wait */`, ""]] },
   { name: "everywhere-admin-proofs", reds: ["MU4"], subs: [["core.mjs", `c.db.prepare("UPDATE admin_proofs SET proved_at = 0 WHERE person = ?1 AND licence = ?2").bind(P, L), /* plant:everywhere-admin-proofs */`, `c.db.prepare("DELETE FROM admin_proofs WHERE person = ?1 AND licence = ?2").bind(P, L),`]] },
   { name: "admin-proof-ended-stays", reds: ["MU4"], subs: [["core.mjs", `+ (renewing ? " WHERE admin_proofs.proved_at > 0" : "")) /* plant:admin-proof-ended-stays */`, `)`]] },

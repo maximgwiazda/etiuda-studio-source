@@ -26,7 +26,8 @@
  *
  * THE SCHEDULE (planFor): a Studio that was never activated is never checked, so nothing is sent without the lead's own
  * act. Once activated, the quiet check runs when CHECK_MS has passed since the last that was answered, and a failed try
- * waits RETRY_MS. A grant runs 45 days at most, so twice a day keeps it far from its end. A key made again (the key the
+ * waits RETRY_MS, each less CHECK_EARLY_MS, so the shell's hourly look, late by a moment, still checks at every look: a person signed
+ * out or removed on the service is asked to sign in within the hour. A key made again (the key the
  * activation bound is not this Studio's any more) asks the lead to sign in, since only the person can bring the seat to it.
  */
 import fs from "node:fs";
@@ -43,8 +44,9 @@ import leadStoreLib from "./lead-store.cjs";
 import buyPath from "./buy-path.cjs";
 
 const HOUR = 3600000;
-const CHECK_MS = 12 * HOUR;
+const CHECK_MS = HOUR;
 const RETRY_MS = HOUR;
+const CHECK_EARLY_MS = 5 * 60000;
 const ENDED = ".ended";
 /* The service's `ended` for a paid licence past its paid end, beside a refund's "refunded": service/licence/core.mjs PAID_ENDED. */
 const PAID_ENDED = "expired";
@@ -179,15 +181,15 @@ function planFor(state, lead, now, held) {
   if (!s.by || !lead) return "none"; /* plant:client-never */
   /* A try that was not answered (tried after the last answered check) waits an hour before the next. */
   const tried = Number(s.tried) || 0, checked = Number(s.checked) || 0;
-  if (tried > checked && now - tried < RETRY_MS) return "none";
+  if (tried > checked && now - tried < RETRY_MS - CHECK_EARLY_MS) return "none";
   /* A sign-in (board 980) is bound to the key that signed it (its nonce), so a key made again asks the lead to sign in. */
   if (s.lead !== lead) return "ask"; /* plant:client-rekey */
   /* A revoked keys' list this Studio took (its serial kept in the state) and can no longer read, both copies gone or broken,
-     is asked for again at the next look, not at the ordinary twelve hours: `held` is the serial of the list it reads now. */
+     is asked for again at the next look, not at the ordinary hour: `held` is the serial of the list it reads now. */
   let lost = false;
   lost = Number(s.revokedSerial) > (Number(held) || 0); /* plant:client-list-lost */
   if (lost) return "check";
-  return now - checked >= CHECK_MS ? "check" : "none"; /* plant:client-due */
+  return now - checked >= CHECK_MS - CHECK_EARLY_MS ? "check" : "none"; /* plant:client-due */
 }
 
 /* ---- SIGN-IN (board 980, stage 2) ---------------------------------------------------------------------------------------

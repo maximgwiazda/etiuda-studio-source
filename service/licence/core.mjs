@@ -2907,9 +2907,12 @@ function makeService(o) {
         + "AND a.added_at > ?3 - " + PENDING_MS + " AND a.added_at > licence_exclusions.at)").bind(key, s.person, c.now), /* plant:coadmin-readd-lifts */
       c.db.prepare("UPDATE OR IGNORE co_admins SET person = ?2, address = NULL, became_at = ?3 WHERE address = ?1 AND became_at IS NULL AND added_at > ?3 - " + PENDING_MS + " " /* plant:pending-lapses */
         + "AND NOT EXISTS (SELECT 1 FROM licences l WHERE l.id = co_admins.licence AND (l.owner IS ?2 OR l.seat_source <> 'admit')) "
-        + "AND NOT EXISTS (SELECT 1 FROM licence_exclusions x WHERE x.licence = co_admins.licence AND x.person = ?2)").bind(key, s.person, c.now), /* plant:coadmin-become */
+        + "AND NOT EXISTS (SELECT 1 FROM licence_exclusions x WHERE x.licence = co_admins.licence AND x.person = ?2) "
+        + "AND NOT EXISTS (SELECT 1 FROM coadmin_revokes v WHERE v.licence = co_admins.licence AND v.person = ?2 AND v.at >= co_admins.added_at)") /* plant:coadmin-become-revoked */
+        .bind(key, s.person, c.now), /* plant:coadmin-become */
       c.db.prepare("DELETE FROM co_admins WHERE address = ?1 AND became_at IS NULL AND (EXISTS (SELECT 1 FROM co_admins o WHERE o.licence = co_admins.licence "
-        + "AND o.person = ?2) OR EXISTS (SELECT 1 FROM licences l WHERE l.id = co_admins.licence AND l.owner IS ?2))").bind(key, s.person),
+        + "AND o.person = ?2) OR EXISTS (SELECT 1 FROM licences l WHERE l.id = co_admins.licence AND l.owner IS ?2) "
+        + "OR EXISTS (SELECT 1 FROM coadmin_revokes v WHERE v.licence = co_admins.licence AND v.person = ?2 AND v.at >= co_admins.added_at))").bind(key, s.person),
     ]);
   }
 
@@ -3904,6 +3907,11 @@ function makeService(o) {
       /* The seat, proved now, and the token's first use, in one batch (decision 15 item 5): a refusal leaves it unspent. */
       const spend = await tokenSpend(c.cfg, tokenHash, j.exp);
       const got = await takeSeat(c.db, s, row.id, c.now, Object.assign({ proved: true }, spend));
+      /* No seat free, and the person is or becomes an administrator: administration takes no seat, so they sign in as one without. */
+      if (!got.ok && !got.spent) { /* plant:full-admin-seatless */
+        await coadminsBecome(c, s);
+        if (await administersAny(c.db, s.person, c.now)) return seatlessAdmin(c, b, s, j, tokenHash);
+      }
       /* No seat free is a true refusal at Studio (decision 32; an owner's seat always finds room, takeSeat): the token spent, nothing else. */
       if (!got.ok) return got.spent ? badToken() : await spendOnly(c.db, spend, c.now) ? (await trialFull(c.db, s.person, row.id, c.now) ? trialFullNo() : noSeat()) : badToken(); /* plant:lead-full-spent */
       await bindPerson(c.db, b.lead, s.person, row.id, c.now, true, b.platform); /* plant:key-proved-signin */
@@ -4886,9 +4894,16 @@ function makeService(o) {
       const rows = await c.db.prepare("SELECT person FROM co_admins WHERE licence = ?1 AND became_at IS NOT NULL UNION SELECT owner FROM licences WHERE id = ?1").bind(L).all();
       for (const r of rows.results) if (await personOutOf(c.cfg, L, r.person) === b.person) {
         if (!notOwner(admin, r.person)) return ownersOnly(); /* plant:coadmin-remove-owner */
+        /* A revoke ends both routes: a pending addition by the address the person last signed in with goes with the role. */
+        const kept = await c.db.prepare("SELECT address FROM persons WHERE person = ?1").bind(r.person).first();
+        const keyed = kept ? await addressKeyed(c.cfg, kept.address) : null;
         await c.db.batch([
           c.db.prepare("DELETE FROM co_admins WHERE licence = ?1 AND person = ?2").bind(L, r.person), /* plant:coadmin-remove-row */
           adminAct(c, admin, "coadmin/remove", { whom: r.person, when: "changes() > 0" }),
+          c.db.prepare("DELETE FROM co_admins WHERE licence = ?1 AND address = ?2 AND became_at IS NULL").bind(L, keyed), /* plant:coadmin-remove-address */
+          /* ...and one by any other address waits on this row: added at or before it, it makes them nothing (coadminsBecome). */
+          c.db.prepare("INSERT INTO coadmin_revokes (licence, person, at) VALUES (?1, ?2, ?3) ON CONFLICT (licence, person) DO UPDATE SET at = excluded.at")
+            .bind(L, r.person, c.now), /* plant:coadmin-revoke-row */
           c.db.prepare("DELETE FROM admin_proofs WHERE licence = ?1 AND person = ?2").bind(L, r.person), /* plant:coadmin-remove-proof */
           c.db.prepare("UPDATE ownership_moves SET void_at = ?3 WHERE licence = ?1 AND to_person = ?2 AND " + MOVE_OPEN).bind(L, r.person, c.now), /* plant:coadmin-remove-void */
         ]);
@@ -5626,7 +5641,10 @@ function makeService(o) {
       const isManaged = await managedKey(c.db, b.lead);
       const asker = isManaged ? await managedLead(c.db, b.lead, c.now) : await leaderOrAdmin(c, b.lead);
       if (!asker) return isManaged ? managed() : noSeatHere();
-      const admin = isManaged ? null : await adminOf(c, b.lead, asker), mine = actsAs(asker, admin);
+      /* A team leader's invitation onto their own team is theirs, a co-administrator's role or not; anything else is in the owner's name. */
+      const admin = isManaged ? null : await adminOf(c, b.lead, asker);
+      const ownTeam = !isManaged && b.team !== undefined && await leadsTeam(c.db, asker.licence, asker.person, b.team); /* plant:invite-own-team */
+      const mine = ownTeam ? asker : actsAs(asker, admin);
       if (b.team !== undefined && !await leadsTeam(c.db, mine.licence, mine.person, b.team)) return noSeatHere(); /* plant:invite-team */
       /* An address a person was removed with: the owner's or a co-administrator's invitation lifts the removal, a team leader's is "removed". */
       const removedAt = isManaged ? null : await c.db.prepare("SELECT person FROM licence_exclusions WHERE licence = ?1 AND address = ?2")
@@ -6265,6 +6283,7 @@ function pendingLapse(db, now, L) {
       + "WHERE became_at IS NULL AND added_at <= ?1" + on).bind(due, L === undefined ? null : L), /* plant:lapse-address-kept */
     db.prepare("DELETE FROM co_admins WHERE became_at IS NULL AND added_at <= ?1" + on).bind(due, L === undefined ? null : L), /* plant:lapse-address-gone */
     db.prepare("DELETE FROM admin_lapses WHERE at <= ?1" + on).bind(due, L === undefined ? null : L), /* plant:lapse-shown-days */
+    db.prepare("DELETE FROM coadmin_revokes WHERE at <= ?1" + on).bind(due, L === undefined ? null : L),
   ];
 }
 
@@ -6360,6 +6379,7 @@ async function purgeRetention(db, now) {
     db.prepare("DELETE FROM ownership_moves WHERE licence IN (" + deadId + ")").bind(cutoff),
     db.prepare("DELETE FROM admin_proofs WHERE licence IN (" + deadId + ")").bind(cutoff),
     db.prepare("DELETE FROM admin_lapses WHERE licence IN (" + deadId + ")").bind(cutoff),
+    db.prepare("DELETE FROM coadmin_revokes WHERE licence IN (" + deadId + ")").bind(cutoff),
     db.prepare("DELETE FROM admits WHERE licence IN (" + deadId + ")").bind(cutoff),
     db.prepare("DELETE FROM releases WHERE licence IN (" + deadId + ")").bind(cutoff),
     db.prepare("DELETE FROM releases WHERE at < ?1").bind(now - RELEASE_KEEP_MS), /* plant:release-keep */
