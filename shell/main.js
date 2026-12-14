@@ -123,7 +123,7 @@ if (testOnly("STUDIO_NO_PROXY_SERVER") !== "off") {
  * refuses, so nothing sealed can be orphaned there. On those alone, and only where a keyring answers unlocked
  * (src/keyring-bus.cjs), libsecret is asked for; a recognised desktop's store, or one the command line names, is never
  * changed, since a key sealed under it would be orphaned. The engine's shell does the same; tests/shell-guards.mjs 14. */
-const { keyringAnswers, trayHostAnswers } = require(path.join(ROOT, "src", "keyring-bus.cjs"));
+const { keyringAnswers } = require(path.join(ROOT, "src", "keyring-bus.cjs"));
 function chromiumDesktop(env) {
   const session = env.DESKTOP_SESSION || "", has = n => Object.prototype.hasOwnProperty.call(env, n);
   if (env.XDG_CURRENT_DESKTOP !== undefined) for (const v of String(env.XDG_CURRENT_DESKTOP).split(":").map(s => s.trim()).filter(Boolean)) {
@@ -1265,7 +1265,7 @@ function todayStamp() {
 async function keepHere(pair, fits) {
   const R = await refusal(), S = await signLib();
   if (!vault.available()) throw R.refuse(noKeyring()
-    ? "This computer cannot keep a signing key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio."
+    ? "A signing key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available."
     : "This computer cannot keep a signing key for this Windows account.");
   const at = await keyFileNow();
   if (fits) fits(at, R, S);
@@ -1779,7 +1779,7 @@ answer("studio:login-item-state", async () => {
 });
 answer("studio:close-policy-set", async (e, quit) => {
   storeQuitOnClose(!!quit);
-  return { ok: true, quitOnClose: readQuitOnClose() };
+  return { ok: true, quitOnClose: !!quit };
 });
 answer("studio:close-policy-state", async () => {
   return { quitOnClose: readQuitOnClose() };
@@ -2956,7 +2956,7 @@ answer("studio:member-remove", async (e, dir, team, member, confirm) => guard(as
     if (!vault.available()) {
       const R = await refusal();
       throw R.refuse(noKeyring()
-        ? "This computer cannot keep a team key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio."
+        ? "A team key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available."
         : "This computer cannot keep a team key for this Windows account.");
     }
     /* REMOVE TAKES THE PERSON OFF THE TEAM, ON ALL THEIR COMPUTERS (decision 27 (a) and (b): "removing a signed-in desk removes its
@@ -4407,7 +4407,7 @@ async function startTeamOnRelay(name) {
     const R = await refusal(), K = await teamStore(), Rl = await relayLib(), S = await signLib(), at = await teamsAt(), key = await keyFileNow(); /* plant:nc-shell-teams */
     if (!vault.available()) {
       throw R.refuse(noKeyring()
-        ? "This computer cannot keep a team key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio."
+        ? "A team key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available."
         : "This computer cannot keep a team key for this Windows account.");
     }
     /* THE CATALOG-KEYED PRESS IS GONE: "This catalog has a team already, so no other was started." refused a catalog whose folder had a team kept for it
@@ -6110,13 +6110,13 @@ async function leadStoreRebind() {
     if (got.grant === "kept") relaySync();
   } catch (err) { process.stderr.write("studio  the sign-in was not renewed under the key the account carries: " + String(err && err.message || err) + "\n"); }
 }
-/* What Account shows of the store: `line` "org" where the organisation has not allowed the folder, "blocked" where another step was,
+/* What Account shows of the store: `line` "org" where the organisation has not allowed the folder, "keyring" where no keyring is open, "blocked" where another step was,
    "" otherwise; `notice` the latest other Studio that opened this key from the store within LEAD_STORE_NOTICE_MS ({host, at}), or
    null; `held` whether the store holds everything this Studio carries (heldAll). Null before any look in this run. */
 async function leadStoreShown() {
   if (!leadStoreMade || readServiceState().by !== "signin") return null;
   const look = leadStoreMade.now(), why = look && look.state === "unavailable" ? look.why : "";
-  const line = !why || why === "offline" || why === "signin" ? "" : why === "org" || why === "consent" ? "org" : "blocked";
+  const line = !why || why === "offline" || why === "signin" ? "" : why === "org" || why === "consent" ? "org" : why === "keyring" ? "keyring" : "blocked";
   const n = leadStoreMade.notices().find((x) => Date.now() - x.at < LEAD_STORE_NOTICE_MS) || null;
   let held = false;
   try { held = await leadStoreMade.heldAll(); } catch { held = false; }
@@ -8720,29 +8720,12 @@ function trayWords() {
 }
 
 function launchHidden() {
-  return Array.isArray(process.argv) && process.argv.includes("--hidden")
-    && trayHostShown(); /* plant:hidden-tray */
+  return Array.isArray(process.argv) && process.argv.includes("--hidden");
 }
 
 let quitOnClose = false;
 let quitOnCloseKnown = false;
-/* A WINDOW CLOSED INTO THE TRAY MUST BE FOUND THERE AGAIN. On Linux an icon shows only where a StatusNotifier host runs,
-   and Electron makes a tray whether or not one does, so there the host's answer decides and no answer is no host: the
-   close quits as Quit on close would, a start with --hidden opens its window, and Settings shows Quit. Asked at start and
-   again when the tray is made, through src/keyring-bus.cjs trayHostAnswers. */
-function trayShown(platform, hostAnswers) {
-  if (platform !== "linux") return true; /* plant:tray-shown-platform */
-  let shown = false;
-  try { shown = hostAnswers() === true; } catch { shown = false; } /* plant:tray-shown-host */
-  return shown;
-}
-let trayHostSeen = null;
-function trayHostShown(fresh) {
-  if (fresh || trayHostSeen === null) trayHostSeen = trayShown(process.platform, trayHostAnswers);
-  return trayHostSeen;
-}
 function readQuitOnClose() {
-  if (!trayHostShown()) return true; /* plant:tray-host-quit */
   if (!quitOnCloseKnown) {
     const s = readStore();
     quitOnClose = !!(s && s.quitOnClose);
@@ -8947,7 +8930,6 @@ function ensureTray() {
       onQuit: () => { trayQuit(); },
       items: trayMenuItems(),
     });
-    trayHostShown(true);
     if (typeof rebuildTrayMenu === "function") rebuildTrayMenu();
   } catch (e) {
     console.error("studio: the tray could not be created - " + e.message);
@@ -9508,7 +9490,6 @@ if (studioRuns) app.whenReady().then(async () => {
   session.defaultSession.setPermissionCheckHandler(() => false);
   session.defaultSession.setDevicePermissionHandler(() => false);
   if (SPELLING) spellingFromPackage(session.defaultSession);
-  trayHostShown(true);
   const win = createWindow();
   const asideAt = app.isPackaged ? setTimeout(dropSetAside, 10000) : null; /* only a packaged build has a copy aside to drop */
   if (asideAt && asideAt.unref) asideAt.unref();

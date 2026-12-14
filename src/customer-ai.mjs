@@ -71,7 +71,7 @@ export const SAID = Object.freeze({
   empty: "The AI service's answer held no text Studio could read.",
   cut: "The AI service stopped its answer early, at the length it allows: {CHARS}",
   managed: "The AI service is set by the organisation's Group Policy, so this setting cannot be changed here.",
-  unsealed: "This computer cannot keep the AI service's key for this account: no keyring is open to seal it, so the key was not kept.",
+  unsealed: "The AI service's key needs a keyring to be kept, and none is open on this computer, so it was not saved. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.",
   policy: "Group Policy names an AI service setting Studio cannot use, so it is ignored: {NAME}",
   keyAway: "The organisation's Group Policy sets the AI service's key, and that key goes only to the address the policy sets or to the service's own, never to an address typed here, so nothing was sent.",
   keyNoService: "Not sent: the organisation set a key without naming its service.",

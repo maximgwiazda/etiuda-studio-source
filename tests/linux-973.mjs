@@ -89,7 +89,6 @@ function loadTray(platform) {
       "function trayMenuItems() { return []; }",
       "function showStudio() {}",
       "function rebuildTrayMenu() {}",
-      "function trayHostShown() { return true; }",
       trayPng,
       trayIcon,
       ensureTray,

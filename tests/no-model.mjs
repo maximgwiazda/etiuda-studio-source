@@ -66,10 +66,9 @@
  *      allowlist ships, every getter of src/engine.mjs runs. Not a model claim; it is here because
  *      this is the file that reads the allowlist, and claim 7 is its other half
  *  10  the SECOND exception to claim 3 (by ruling): Studio's own src/keyring-bus.cjs may start
- *      dbus-send at its fixed system path, on Linux alone, asking the session bus four fixed questions that read and change
- *      nothing: three about the keyring, and whether a tray host's watcher (org.kde.StatusNotifierWatcher) has an owner.
- *      Held as claim 8 holds its file: the one require, the path, the platform test as the asking function's first
- *      statement, the one call and its options, each of the four questions and the one export, exactly
+ *      dbus-send at its fixed system path, on Linux alone, asking the session bus three fixed questions about the keyring
+ *      that read and change nothing. Held as claim 8 holds its file: the one require, the path, the platform test as the
+ *      function's first statement, the one call and its options, each of the three questions and the one export, exactly
  *      once; anything else there that starts a program, asks the bus, exports or reaches a network is claim 10, and the
  *      same text in any other file is claim 3
  *  11  the THIRD exception to claim 3 (board 900, by ruling): Studio's
@@ -269,13 +268,12 @@ const BUS_FILE = "src/keyring-bus.cjs";
 const BUS_STATEMENTS = [
   'const { execFileSync } = require("node:child_process");',
   'const BUS_TOOL = "/usr/bin/dbus-send";',
-  'function ask(dest, at, method, ...args) { if (process.platform !== "linux") return "";',
+  'function keyringAnswers() { if (process.platform !== "linux") return false;',
   'execFileSync(BUS_TOOL, ["--session", "--print-reply=literal", "--reply-timeout=1500", "--dest=" + dest, at, method].concat(args), { encoding: "utf8", timeout: 3000, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] })',
   'ask("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.NameHasOwner", "string:org.freedesktop.secrets")',
   'ask("org.freedesktop.secrets", "/org/freedesktop/secrets", "org.freedesktop.Secret.Service.ReadAlias", "string:default")',
   'ask("org.freedesktop.secrets", at, "org.freedesktop.DBus.Properties.Get", "string:org.freedesktop.Secret.Collection", "string:Locked")',
-  'ask("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.NameHasOwner", "string:org.kde.StatusNotifierWatcher")',
-  'module.exports = { keyringAnswers, trayHostAnswers };',
+  'module.exports = { keyringAnswers };',
 ];
 const BUS_ELSEWHERE = [/child_process/, /\bexecFileSync\b/, /\bBUS_TOOL\b/, /\bask\s*\(/, /\borg\.freedesktop\./, /\bprocess\s*\.\s*platform\b/,
   /(?<![.\w])(?:spawn|spawnSync|exec|execSync|execFile|fork)\s*\(/, /\bimport\s*\(/, /\bcreateRequire\b/, /\beval\s*\(/, /\bnew\s+Function\b/,
@@ -972,7 +970,7 @@ async function main() {
   const busSaid = exceptionProblems(busReal, BUS_STATEMENTS, BUS_ELSEWHERE);
   check(!!busFile && scan([{ rel: BUS_FILE, text: busReal }]).length === 0 && byClaim(10).length === 0,
     "10a the shipped " + BUS_FILE + " is in the package and holds the exception's exact shape: the one require of child_process"
-    + " naming one function, the tool's fixed path, Linux alone, the one call and its options, and the four questions"
+    + " naming one function, the tool's fixed path, Linux alone, the one call and its options, and the three questions"
     + (busFile ? "" : " (NOT FOUND)") + (busSaid.length ? " (problems: " + busSaid.join("; ") + ")" : ""));
   const widened = (id, why, edit) => {
     const text = edit(busReal), got = scan([{ rel: BUS_FILE, text }]).join();
@@ -980,23 +978,21 @@ async function main() {
   };
   widened("10b", "another program at the fixed path", t => t.replace('"/usr/bin/dbus-send"', '"/usr/bin/gdbus"'));
   widened("10c", "the tool named without its fixed path", t => t.replace('"/usr/bin/dbus-send"', '"dbus-send"'));
-  widened("10d", "the Linux test taken out", t => t.replace('if (process.platform !== "linux") return "";', ""));
-  widened("10e", "another platform let in beside Linux", t => t.replace('if (process.platform !== "linux") return "";',
-    'if (process.platform !== "linux" && process.platform !== "win32") return "";'));
+  widened("10d", "the Linux test taken out", t => t.replace('if (process.platform !== "linux") return false;', ""));
+  widened("10e", "another platform let in beside Linux", t => t.replace('if (process.platform !== "linux") return false;',
+    'if (process.platform !== "linux" && process.platform !== "win32") return false;'));
   widened("10f", "the system bus in place of the session's", t => t.replace('"--session"', '"--system"'));
   widened("10g", "an argument added to every call", t => t.replace(".concat(args)", '.concat(args, ["--type=method_call"])'));
   widened("10h", "a question that changes something in place of a read", t => t.replace("org.freedesktop.Secret.Service.ReadAlias", "org.freedesktop.Secret.Service.Unlock"));
-  widened("10i", "a fifth question", t => t.replace("module.exports", 'ask("org.freedesktop.secrets", "/org/freedesktop/secrets", "org.freedesktop.Secret.Service.CreateCollection");\nmodule.exports'));
-  widened("10q", "the fourth question asking after another name than the tray host's watcher", t => t.replace('"string:org.kde.StatusNotifierWatcher"', '"string:org.freedesktop.Notifications"'));
-  widened("10r", "the fourth question starting the watcher in place of asking for its owner", t => t.replace('"org.freedesktop.DBus.NameHasOwner", "string:org.kde.StatusNotifierWatcher"', '"org.freedesktop.DBus.StartServiceByName", "string:org.kde.StatusNotifierWatcher", "uint32:0"'));
+  widened("10i", "a fourth question", t => t.replace("module.exports", 'ask("org.freedesktop.secrets", "/org/freedesktop/secrets", "org.freedesktop.Secret.Service.CreateCollection");\nmodule.exports'));
   widened("10j", "a second call of the tool", t => t + '\nexecFileSync(BUS_TOOL, ["--session", "--dest=org.freedesktop.secrets"]);\n');
   widened("10k", "a shell for the call", t => t.replace("windowsHide: true", "windowsHide: true, shell: true"));
   widened("10l", "a second handle on the module, held whole", t => t + '\nconst cp = require("node:child_process");\ncp.spawn("x");\n');
   widened("10m", "a network call beside it", t => t + "\nconst r = await fetch(u);\n");
-  widened("10o", "the Linux test moved below the call, so the program starts off Linux", t => t
-    .replace('if (process.platform !== "linux") return "";', "")
-    .replace('} catch { return ""; }', '} catch { return ""; } if (process.platform !== "linux") return "";'));
-  widened("10p", "the asking function handed out beside the answers", t => t.replace("module.exports = { keyringAnswers, trayHostAnswers };", "module.exports = { keyringAnswers, trayHostAnswers, ask };"));
+  widened("10o", "the Linux test moved below the first question, so the program starts off Linux", t => t
+    .replace('if (process.platform !== "linux") return false;', "")
+    .replace('"string:org.freedesktop.secrets"))) return false;', '"string:org.freedesktop.secrets"))) return false; if (process.platform !== "linux") return false;'));
+  widened("10p", "the asking function handed out beside the answer", t => t.replace("module.exports = { keyringAnswers };", "module.exports = { keyringAnswers, ask };"));
   check(!!busFile && scan([{ rel: "src/other.cjs", text: busReal }]).join() === "3 src/other.cjs"
     && scan([{ rel: "shell/main.js", text: busReal }]).join() === "3 shell/main.js",
     "10n the exception's own text in any other file, Studio's shell included, is claim 3: the exception is the one path, not the text");

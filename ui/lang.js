@@ -2221,9 +2221,8 @@
       "Usługa AI urwała odpowiedź przed końcem, na długości, na jaką pozwala: {CHARS}",
     "The AI service is set by the organisation's Group Policy, so this setting cannot be changed here.":
       "Usługę AI ustawiono w zasadach grupy organizacji, więc tego ustawienia nie można tu zmienić.",
-    "This computer cannot keep the AI service's key for this account: no keyring is open to seal it, so the key was not kept.":
-      "Na tym komputerze nie da się przechować klucza usługi AI dla tego konta: żaden magazyn kluczy nie jest otwarty, by go"
-      + " zapieczętować, więc klucz nie został zachowany.",
+    "The AI service's key needs a keyring to be kept, and none is open on this computer, so it was not saved. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.":
+      "Przechowanie klucza usługi AI wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty, więc klucz nie został zapisany. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.",
     "Group Policy names an AI service setting Studio cannot use, so it is ignored: {NAME}":
       "Zasady grupy ustawiają dla usługi AI wartość, której Studio nie może użyć, więc zostaje pominięta: {NAME}",
     "The organisation's Group Policy sets the AI service's key, and that key goes only to the address the policy sets or to the service's own, never to an address typed here, so nothing was sent.":
@@ -2680,7 +2679,7 @@
     "The team file in this folder does not read whole, so it is left as it is.": "Pliku zespołu w tym folderze nie da się odczytać w całości, więc zostaje bez zmian.",
     "The team file in this folder is older than one this Studio has already seen, so it is left as it is.": "Plik zespołu w tym folderze jest starszy od tego, który to Studio już widziało, więc zostaje bez zmian.",
     "This computer cannot keep a team key for this Windows account.": "Na tym komputerze nie da się przechować klucza zespołu dla tego konta Windows.",
-    "This computer cannot keep a team key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio.": "Na tym komputerze nie da się przechować klucza zespołu dla tego konta: żaden magazyn kluczy nie jest otwarty, by go zapieczętować. Aby go mieć, zainstaluj GNOME Keyring (pakiet gnome-keyring) albo Portfel KDE, zaloguj się ponownie i otwórz Studio jeszcze raz.",
+    "A team key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.": "Przechowanie klucza zespołu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.",
     /* Letting go of a team this Studio holds no keys for: the copywriter's words, section 8 of words-studio-door-and-neighbours, in
        the form with no team's name, which this Studio does not have for a team it holds no file or row for (the refusal included). */
     "This project belongs to a team whose keys are not in this Studio, so nothing can be published to it from here. Letting go of the team leaves the draft as it is and lets the project make or choose a team again.": "Ten projekt należy do zespołu, którego kluczy nie ma w tym Studiu, więc nic nie da się stąd dla niego opublikować. Odłączenie zespołu zostawia wersję roboczą bez zmian i pozwala projektowi znów utworzyć albo wybrać zespół.",
@@ -2799,7 +2798,7 @@
       "Plik licencji na przekaźnik Etiudy jest uszkodzony albo nie został wystawiony przez Etiudę.",
     "The signing key did not open on this computer, so nothing was written.": "Klucz podpisu nie otworzył się na tym komputerze, więc nic nie zapisano.",
     /* W10, the copywriter's words (71692af3). */
-    "This computer cannot keep a signing key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio.": "Na tym komputerze nie da się przechować klucza podpisu dla tego konta: żaden magazyn kluczy nie jest otwarty, by go zapieczętować. Aby go mieć, zainstaluj GNOME Keyring (pakiet gnome-keyring) albo Portfel KDE, zaloguj się ponownie i otwórz Studio jeszcze raz.",
+    "A signing key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.": "Przechowanie klucza podpisu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.",
     "This computer cannot keep a signing key for this Windows account.": "Na tym komputerze nie da się przechować klucza podpisu dla tego konta Windows.",
     "This Studio has a signing key already, so no other was made.": "To Studio ma już klucz podpisu, więc nie utworzono drugiego.",
     /* The commitment mark and the cards that follow, in the card editor (board 814, step 11, S3b). The first eight are
@@ -3649,6 +3648,8 @@
     // The person's store, the copywriter's words of the sync piece (Account's line and the notice; the act is drawn later).
     "This computer only. The organisation does not allow Etiuda's storage in this account, so teams and catalogs do not sync.": "Tylko na tym komputerze. Organizacja nie zezwala na przechowywanie danych Etiudy na tym koncie, więc zespoły i katalogi nie są synchronizowane.",
     "This computer only. A sign-in step was blocked, so teams and catalogs do not sync.": "Tylko na tym komputerze. Jeden z kroków logowania został zablokowany, więc zespoły i katalogi nie są synchronizowane.",
+    "Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.":
+      "Przenoszenie własnych katalogów, zmian i ustawień na inne komputery wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.",
     /* The notice's heading once the key screens are gone: the copywriter's, in the words of the move and the shared computer
        (copywriter-move-and-shared, section (d)). */
     "Your account was signed in on a new computer": "Konto zalogowano na nowym komputerze",
@@ -3678,7 +3679,8 @@
     "{COMPUTER} opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.": "Otworzył go komputer {COMPUTER} dnia {DATE} o {TIME}. Jeśli to nie było zamierzone, wystarczy napisać na kontakt@etiuda.dev.",
     "A new computer opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.": "Nowy komputer otworzył go dnia {DATE} o {TIME}. Jeśli to nie było zamierzone, wystarczy napisać na kontakt@etiuda.dev.",
     // The copywriter's words.
-    "No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.": "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane: każde odnowienie wymaga ponownego logowania.",
+    "No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, keeps it.":
+      "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane i każde odnowienie wymaga ponownego logowania. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu logowanie będzie zachowywane.",
     "Sign in": "Zaloguj się",
     "Account": "Konto",
     /* The account button's dot where a renewal asks for the sign-in: the designer's words. */
