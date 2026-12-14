@@ -29,11 +29,8 @@ Etiuda nie aktualizuje się sama.
 
 Prywatność. Katalogi organizacji i wszystko, co piszą jej pracownicy i
 klienci, może przeczytać tylko sama organizacja: ani Etiuda, ani Etiuda
-Studio nie wysyłają tych treści w postaci, którą dałoby się odczytać, do nas
-ani do nikogo innego, z wyjątkiem usługi AI, którą organizacja sama ustawi w
-ustawieniach programów albo w zasadach grupy. Co Etiuda wysyła do tej
-usługi, wskazują jej Ustawienia, a gdy to użycie jest wyłączone, Etiuda nic
-do niej nie wysyła. Zespół, który wymienia pliki przez nasz przekaźnik
+Studio nie wysyłają tych treści do nas ani do nikogo innego w postaci, którą
+dałoby się odczytać. Zespół, który wymienia pliki przez nasz przekaźnik
 zamiast przez wspólny folder, wysyła je zapieczętowane jeszcze na własnych
 komputerach, a przekaźnik nie potrafi ich otworzyć. Widzi tylko losowe
 identyfikatory, klucze publiczne urządzeń zespołu, to, który plik zastępuje

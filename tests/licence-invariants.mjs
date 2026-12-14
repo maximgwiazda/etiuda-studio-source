@@ -106,8 +106,10 @@ const INV = globalThis.__licenceInvariantsStore;
   once(`      const res = await service.fetch(new Request((co.base || "https://licence.test") + (co.prefix || "/licence/v1/") + route + (co.query || ""), init), env);
       const text = await res.text();`,
     `      let pre = INV.snap(db), preSeats = INV.seats(db), preLeft = INV.leftState(db), preInv = INV.invState(db, env.HASH_KEY);
+      const early = new Set();
       const act = { overlapped: INV.active > 0, leg: INV.leg };
       act.rebase = () => { pre = INV.snap(db); preSeats = INV.seats(db); preLeft = INV.leftState(db); preInv = INV.invState(db, env.HASH_KEY); };
+      act.cut = () => { const at = INV.snap(db); for (const k of Object.keys(at)) if (at[k] !== pre[k]) early.add(k); };
       INV.active++; if (INV.cur) INV.cur.overlapped = true; const was = INV.cur; INV.cur = act;
       let res;
       try { res = await service.fetch(new Request((co.base || "https://licence.test") + (co.prefix || "/licence/v1/") + route + (co.query || ""), init), env); }
@@ -116,7 +118,7 @@ const INV = globalThis.__licenceInvariantsStore;
       let said = null; try { said = JSON.parse(text); } catch {}
       const named = res.status < 400 && !!said && said.ok === true && typeof said.reason === "string" && said.reason !== "";
       if (res.status >= 400 || named) { const post = INV.snap(db);
-        INV.rows.push({ route, status: res.status, reason: (said && said.reason) || "", wait: named, tables: Object.keys(post).filter(k => post[k] !== pre[k]),
+        INV.rows.push({ route, status: res.status, reason: (said && said.reason) || "", wait: named, tables: Object.keys(post).filter(k => post[k] !== pre[k] || early.has(k)),
           took: named ? INV.took(preSeats, INV.seats(db)) : [], left: named ? INV.left(preLeft, INV.leftState(db), init.body) : [], overlapped: act.overlapped,
           taken: named ? INV.taken(preInv, INV.invState(db, env.HASH_KEY)) : false, leg: act.leg }); }`);
   /* THE LEG THE CALL CAME FROM, named in a finding's line, so a red points at its scene. */
@@ -129,6 +131,12 @@ const INV = globalThis.__licenceInvariantsStore;
   /* Every leg that injects an act this way (OA12 and AN12, at the Join since board 1017): each such line, at least one. */
   const every = (x, y) => { if (src.split(x).length < 2) { blind.push(x.slice(0, 70)); return; } src = src.split(x).join(y); };
   every("if (!done && r) { done = true; await act(); } return r; };", "if (!done && r) { done = true; await act(); if (INV.cur && INV.cur.rebase) INV.cur.rebase(); } return r; };");
+  /* A RACE STAGED BY beforeBatch (LR11, VX1 and their kin): a payment by raw SQL lands inside the renewal's call, before its seat batch.
+     The call keeps every table it changed before that act; the act's own writes are set aside by a fresh baseline, so what the call
+     writes from its batch on is still judged. */
+  once("      if (!fired && stmts.some(x => re.test(String(x.sql)))) { fired = true; db.batch = real; await between(); }",
+    "      if (!fired && stmts.some(x => re.test(String(x.sql)))) { fired = true; db.batch = real; const cur = INV.cur; if (cur && cur.cut) cur.cut();"
+    + " await between(); if (cur && cur.rebase) cur.rebase(); }");
   once("  try { await legs(real, check); } finally { globalThis.fetch = realFetch; }",
     `  try { await legs(real, check);
     await globalThis.__licenceInvariants(real, { world, attach, signin, setDoors, doorFor, deskSignin, onTeams, msToken, handed, doorLines, newKey, TENANT_A, MS, DAY });
@@ -186,14 +194,19 @@ async function scenarios(K, h) {
 }
 
 /* THIS LEG'S PLANTS (i1w's teeth), each named alone: LICENCE_INVARIANTS_PLANT=<name> node tests/licence-invariants.mjs, expected red on i1w.
-   inv-admit-without-invite: a wait that takes an invitation writes its admission but leaves the invitation row, so admits and admitted_by
-   change with no invites row gone; the widening must not cover it. inv-wait-touches-licences: every wait's batch writes licences where one
-   is refunded, which OA12b's call meets after its injected refund; the rebased baseline must still catch it. */
+   inv-wait-touches-invites: the take at sign-in is gone (Join is the only way), so no wait may touch invites; a wait's batch writing an
+   invitation row must be named, with no allowance for a wait that took one. inv-wait-touches-licences: every wait's batch also writes licences,
+   a table no wait may write. inv-race-call-touches-licences: the seat
+   batch of a renewal that carries the licence end its reads saw (opt.runs) also writes its licence, in the batch a race staged by
+   beforeBatch (LR11, VX1) lands before; the baseline taken after that act must still catch it, so the step sets aside the act's
+   writes and not the call's own. */
 const INV_PLANTS = [
-  { name: "inv-admit-without-invite", from: 'q => "DELETE FROM invites WHERE licence = " + q(inv.licence) + " AND address = " + q(inv.address) + " AND " + held(q)',
-    to: 'q => "DELETE FROM invites WHERE 0 AND licence = " + q(inv.licence) + " AND address = " + q(inv.address) + " AND " + held(q)' },
-  { name: "inv-wait-touches-licences", from: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now), personRow(c.db, s, c.now, spend.digest)]',
-    to: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now), c.db.prepare("UPDATE licences SET grace_days = grace_days + 1 WHERE refunded = 1"), personRow(c.db, s, c.now, spend.digest)]' },
+  { name: "inv-wait-touches-invites", from: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now)].concat(stillHeld, [personRow(c.db, s, c.now, spend.digest)])',
+    to: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now), c.db.prepare("INSERT OR REPLACE INTO invites (licence, address, lead, team, at) SELECT id, \'x\', \'x\', NULL, 1 FROM licences LIMIT 1")].concat(stillHeld, [personRow(c.db, s, c.now, spend.digest)])' },
+  { name: "inv-wait-touches-licences", from: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now)].concat(stillHeld, [personRow(c.db, s, c.now, spend.digest)])',
+    to: 'const base = [c.db.prepare("DELETE FROM seen WHERE until < ?1").bind(c.now), c.db.prepare("UPDATE licences SET grace_days = grace_days + 1")].concat(stillHeld, [personRow(c.db, s, c.now, spend.digest)])' },
+  { name: "inv-race-call-touches-licences", from: '      + " AND " + taken(q, true))); /* plant:removal-cleared */',
+    to: '      + " AND " + taken(q, true)));\n    if (opt.runs) stmts.push(statement(q => "UPDATE licences SET grace_days = grace_days + 1 WHERE id = " + q(licence)));' },
 ];
 
 function installHook() {
