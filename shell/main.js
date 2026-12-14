@@ -4824,7 +4824,7 @@ function dropSetAside() {
  * root signed it and it is later than the one kept, beside the licence file.
  *
  * THE QUIET CHECK runs on a schedule while Studio runs: a minute after it starts, then each hour asks planFor whether it is due,
- * which it is twelve hours after the last answered check (an hour after a failed try). A Studio never activated is never
+ * which it is an hour after the last answered check or failed try, so a sign-out on the service lands within the hour. A Studio never activated is never
  * checked. A key made again asks the lead to sign in. The record of the activation (`by`, the key it bound, when it was last
  * checked) is in licence-service.json beside the store, never in the store itself. Check now, in the cover, runs it at once.
  */
@@ -5104,8 +5104,15 @@ function administered() {
   return ref ? { licence: ref } : {};
 }
 const REF_RE = /^[0-9a-f]{32}$/;
+/* The licences the person administers as kept here: a sign-in's list, or the one licence the administrator's card names, its directory's. */
+function administeredList(st) {
+  if (st.by === "signin") return Array.isArray(st.signinAdministers) ? st.signinAdministers : [];
+  const c = st.by === "admin" && st.adminCard && typeof st.adminCard === "object" ? st.adminCard : null; /* plant:admin-card-administers */
+  return c && REF_RE.test(String(c.licence)) && c.seats ? [{ licence: c.licence, name: typeof c.org === "string" && c.org ? c.org : null, role: "directory",
+    held: Number(c.seats.held) || 0, of: Number(c.seats.of) || 0 }] : [];
+}
 function adminLicenceOf(st) {
-  const list = st.by === "signin" && Array.isArray(st.signinAdministers) ? st.signinAdministers : [];
+  const list = administeredList(st);
   const chosen = readStore().adminLicence;
   const pick = list.find((x) => x.licence === chosen) || list.find((x) => x.role === "owner") || list[0]; /* plant:admin-chosen */
   if (pick) return pick.licence;
@@ -5113,7 +5120,7 @@ function adminLicenceOf(st) {
 }
 /** The licences the page's chooser lists, each {licence, name, role, held, of}, and the one the tab shows. */
 function administersView(st) {
-  const list = st.by === "signin" && Array.isArray(st.signinAdministers) ? st.signinAdministers : [];
+  const list = administeredList(st);
   return { administers: list.map((x) => Object.assign({}, x)), adminLicence: list.length ? adminLicenceOf(st) : "" };
 }
 /** The lead's key's public half now, or "". */
@@ -6162,7 +6169,7 @@ function pruneTyped(kind, listed) {
 async function leadSeatsNow() {
   const st = readServiceState();
   const admin = administersView(st).administers.length > 0;
-  if (st.by !== "signin" || (st.signinOwner !== true && !admin)) return { seats: [] };
+  if (!(st.by === "admin" && admin) && (st.by !== "signin" || (st.signinOwner !== true && !admin))) return { seats: [] }; /* plant:seats-card */
   if (!admin && !ownerHere(st)) return { seats: [] };
   const open = await leadOpen();
   if (!open) return { seats: [] };
@@ -6226,7 +6233,7 @@ answer("studio:licence-person-signout", async (e, person) => guard(async () => {
 }));
 /** Whether a sealed refresh token is kept for this sign-in; the page is told the yes or no alone, and Sign out everywhere goes by the same
  *  answer, so the line that a browser sign-in comes first is shown exactly where one will. */
-const signinKeptHere = (st) => st.by === "signin" && typeof st.refreshSealed === "string" && st.refreshSealed !== "";
+const signinKeptHere = (st) => (st.by === "signin" || st.by === "admin") && typeof st.refreshSealed === "string" && st.refreshSealed !== "";
 /** Whether the licence the tab shows is one this person administers as its directory's administrator. */
 function directoryShown(st) {
   const L = adminLicenceOf(st);
@@ -6264,7 +6271,7 @@ async function directorySignOut(e, R, st, person) {
    answered none and nothing is sent. A refusal is said. */
 answer("studio:licence-seat-find", async (e, q) => guard(async () => {
   const st = readServiceState();
-  if (st.by !== "signin" || !administersView(st).administers.length) return { people: [] };
+  if ((st.by !== "signin" && st.by !== "admin") || !administersView(st).administers.length) return { people: [] }; /* plant:find-card */
   const open = await leadOpen();
   if (!open) return { people: [] };
   const a = await (await licenceClient()).seatFind(wire.licenceRequest, open, String(q == null ? "" : q).slice(0, 254), Date.now());
@@ -6309,7 +6316,7 @@ answer("studio:licence-seats", async () => guard(async () => leadSeatsNow()));
    owner's list names into the book. */
 async function leadTeamsNow() {
   const st = readServiceState();
-  if (st.by !== "signin" || st.signinOwner !== true || !ownerHere(st)) return { teams: [] };
+  if (!adminHere(st) && !directoryShown(st)) return { teams: [] }; /* plant:teams-directory */
   const open = await leadOpen();
   if (!open) return { teams: [] };
   const a = await (await licenceClient()).teamList(wire.licenceRequest, open, Date.now());
@@ -6326,7 +6333,7 @@ answer("studio:licence-teams", async () => guard(async () => leadTeamsNow()));
 answer("studio:licence-team-leader", async (e, team, to) => guard(async () => {
   const R = await refusal(), C = await licenceClient(), st = readServiceState();
   const id = String(team == null ? "" : team), p = String(to == null ? "" : to);
-  if (!ownerHere(st) || !/^t-[0-9a-f]{16}$/.test(id) || !/^([0-9a-f]{64}|-)$/.test(p)) throw R.refuse(licenceSaid("refused"));
+  if (!adminHere(st) || !/^t-[0-9a-f]{16}$/.test(id) || !/^([0-9a-f]{64}|-)$/.test(p)) throw R.refuse(licenceSaid("refused"));
   const open = await leadReady(R);
   const a = await C.teamLeader(wire.licenceRequest, open, id, p, Date.now()); /* plant:adm-shell-press */
   /* The order's own refusals (no such team or leader, the same leader, an order named meanwhile) changed nothing the service could
@@ -6368,7 +6375,7 @@ answer("studio:licence-seat-free", async (e, person) => guard(async () => {
   /* The page names the seat by the pseudonym the list gave, and the service frees a lead seat by it (board 1017: Studio sends no person's code). */
   const c = String(person == null ? "" : person);
   await notManaged(R);
-  if (!ownerHere(st) || !/^[0-9a-f]{64}$/.test(c)) throw R.refuse(licenceSaid("lead-seat-none")); /* plant:cr-shell-free */
+  if (!adminHere(st) || !/^[0-9a-f]{64}$/.test(c)) throw R.refuse(licenceSaid("lead-seat-none")); /* plant:cr-shell-free */
   const open = await leadReady(R);
   const a = await C.freeSeat(wire.licenceRequest, open, c, Date.now()); /* plant:free-shell-person */
   if (!a || a.ok !== true) throw R.refuse(licenceSaid(a && a.reason === "no-seat" ? "lead-seat-none" : a && a.reason));
@@ -6545,8 +6552,9 @@ async function leadPersonsNow(fresh) {
   let a = null;
   try { a = await (await licenceClient()).seatList(wire.licenceRequest, open, Date.now()); } catch { a = null; }
   if (!a || a.ok !== true) return leadPersonsKept.persons;
-  /* A co-administrator who leads no team is listed to a team leader marked (seat/list), and is no lead; the co-administrators kept apart. */
-  leadPersonsKept = { at: Date.now(), persons: new Set(a.seats.filter((s) => !s.you && !(s.coadmin === true && s.leader !== true)).map((s) => s.person)),
+  /* A lead is a seat seat/list marks a leader: an administrator's list names every seat, and a co-administrator leading no team is no lead;
+     the co-administrators kept apart. */
+  leadPersonsKept = { at: Date.now(), persons: new Set(a.seats.filter((s) => !s.you && s.leader === true).map((s) => s.person)), /* plant:lead-persons-leader */
     admins: new Set(a.seats.filter((s) => !s.you && s.coadmin === true).map((s) => s.person)) }; /* plant:admin-persons-kept */
   return leadPersonsKept.persons;
 }
@@ -7207,6 +7215,11 @@ const sharedHere = () => managedHere() && managedNow().shared === true;
 /** Whether the person signed in here owns the licence, as an act may treat them: never on a managed computer, where every act of
  *  the licence's owner is the organisation's (decision 49). */
 const ownerHere = (st) => st.by === "signin" && st.signinOwner === true && !managedHere(); /* plant:mp-owner */
+/** The role the person signed in here holds on the licence chosen for Administration ("owner", "coadmin", "directory"), or "". */
+const chosenRole = (st) => { const v = administersView(st), on = v.administers.find((x) => x.licence === v.adminLicence); return on && typeof on.role === "string" ? on.role : ""; };
+/** Whether this Studio may take the licence's administrative acts the service lets an owner or a co-administrator take: the teams, a
+ *  team's leader, a seat freed. The service judges each; a directory's licence is the directory's. */
+const adminHere = (st) => ownerHere(st) || (st.by === "signin" && !managedHere() && ["owner", "coadmin"].indexOf(chosenRole(st)) >= 0); /* plant:admin-here */
 /* What the page is told of the policy: nothing where none is set, so the answer is today's byte for byte. */
 function managedShown() {
   const p = managedNow();

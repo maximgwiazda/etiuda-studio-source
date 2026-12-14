@@ -107,6 +107,13 @@
  *   ad31 the client keeps what a person administers, and what an administrator's seat/list adds, only whole; Cancel transfer, Dismiss and
  *       Withdraw are signed over requests.mjs's bytes with the licence the key was opened on; the shell names the licence last chosen on
  *       this computer, else the one owned, else the first
+ *   ad45 a seated co-administrator's own view: the owner is the one seat/list marks the owner, and the team leaders offered are those it marks
+ *       a leader, a named one who leads no team included, never the co-administrator for being the one signed in
+ *   ad46 the shell's own reads for the directory's administrator, signed in with a seat or by the administrator's card: the seats, the find and
+ *        the teams asked by Studio's key on the licence the card or the sign-in names, and the chooser told that licence as "directory"
+ *   ad47 the directory's administrator who came in by the administrator's card is offered the Administration tab, and finds a person there
+ *       (ad33's directory case, ad42, ad42b and ad47 are drawn from tests/fixtures/directory-admin-answers.json, the service's own answers to
+ *       a directory administrator, read through Studio's own client)
  *
  * WHAT IT CANNOT SEE: the real window, the real pointer over the curve or leaving the window, how the blur and the bubble look to the eye,
  * and the real service's answers to the press (tests/licence-service.mjs TL4 holds team/list's waiting team and its put-back). ad43 stands in
@@ -139,20 +146,20 @@ function check(ok, line, detail) {
 }
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 /* The legs that run in node alone, with no browser. */
-const NODE_LEGS = new Set(["ad10", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41", "ad43", "ad44"]);
+const NODE_LEGS = new Set(["ad10", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41", "ad43", "ad44", "ad46"]);
 
 /* THE LICENCE: Olga owns it and leads a team herself; Ada and Ben lead teams; Cleo and Dan lead none; Eve's seat is not proved and Finn was
-   not named by the owner, so neither may be given a team. */
+   not named by the owner, so neither may be given a team. Each seat in the shape src/licence-client.mjs seatList hands the page. */
 const P = (c) => c.repeat(32);
 const OWNER = P("a0"), ADA = P("b1"), BEN = P("b2"), CLEO = P("b3"), DAN = P("b4"), EVE = P("b5"), FINN = P("b6");
 const SEATS = [
-  { person: OWNER, name: "Olga Nowak", address: "olga@example.test", proved: "2026-11-01", you: true, owner: true, named: null },
-  { person: ADA, name: "Ada Lark", address: "ada@example.test", proved: "2026-11-02", you: false, named: true },
-  { person: BEN, name: "Ben Moss", address: "ben@example.test", proved: "2026-11-02", you: false, named: true },
-  { person: CLEO, name: "Cleo Ng", address: "cleo@example.test", proved: "2026-11-03", you: false, named: true },
-  { person: DAN, name: "Dan Roe", address: "dan@example.test", proved: "2026-11-03", you: false, named: true },
-  { person: EVE, name: "Eve Pike", address: "eve@example.test", proved: null, you: false, named: true },
-  { person: FINN, name: "Finn Hart", address: "finn@example.test", proved: "2026-11-04", you: false, named: false },
+  { person: OWNER, name: "Olga Nowak", address: "olga@example.test", proved: "2026-11-01", you: true, owner: true, leader: true },
+  { person: ADA, name: "Ada Lark", address: "ada@example.test", proved: "2026-11-02", you: false, leader: true },
+  { person: BEN, name: "Ben Moss", address: "ben@example.test", proved: "2026-11-02", you: false, leader: true },
+  { person: CLEO, name: "Cleo Ng", address: "cleo@example.test", proved: "2026-11-03", you: false, leader: true },
+  { person: DAN, name: "Dan Roe", address: "dan@example.test", proved: "2026-11-03", you: false, leader: true },
+  { person: EVE, name: "Eve Pike", address: "eve@example.test", proved: null, you: false, leader: true },
+  { person: FINN, name: "Finn Hart", address: "finn@example.test", proved: "2026-11-04", you: false, leader: false },
 ];
 const team = (i) => "t-" + (0xab00 + i).toString(16).padStart(16, "0");
 const mem = (i, name) => ({ person: (i.toString(16).padStart(2, "0")).repeat(32), name });
@@ -175,6 +182,8 @@ async function boot(browser, o) {
   const lic = { error: null, licence: { status: "active", org: "Harbour Ltd" }, by: "signin", provider: "microsoft", signIn: ["microsoft", "google"],
     signinOwner: o.owner !== false, signinKept: o.kept !== false, checkedAt: Date.now() };
   if (o.administers) Object.assign(lic, { administers: o.administers, adminLicence: o.adminLicence || o.administers[0].licence });
+  /* `o.lic` stands for the rest of the shell's answer, the administrator's card ({by: "admin", admin}) among it. */
+  if (o.lic) Object.assign(lic, o.lic);
   /* seat/list and team/list share one rate budget, so the seats may be refused while the teams are read. */
   /* A refusal as the shell hands it on (shell/main.js leadSeatsNow): no seats and the reason. */
   const seats = o.seatsRefused ? { seats: [], reason: "slow-down" } : Object.assign({ ok: true, seats: SEATS, counts: { held: 7, of: 10 } }, o.admin || {}); /* one seat: the licence's one count */
@@ -716,7 +725,7 @@ const LEGS = {
       teamsRefused: /const a = await \(await licenceClient\(\)\)\.teamList\(wire\.licenceRequest, open, Date\.now\(\)\);\n  if \(a\.ok !== true\) return \{ teams: \[\], reason: a\.reason \|\| "unreached" \};/.test(teamsNow),
       teamsChannel: /answer\("studio:licence-teams", async \(\) => guard\(async \(\) => leadTeamsNow\(\)\)\);/.test(shell),
       ended: /const e = t\.waiting \? null : M\.endedOf\(book, t\.team, now\); return e \? Object\.assign\(\{\}, t, \{ ended: e \}\) : t;/.test(teamsNow) && /book = await readMoveBook\(\)/.test(teamsNow),
-      press: /await C\.teamLeader\(wire\.licenceRequest, open, id, p, Date\.now\(\)\)/.test(press) && /ownerHere\(st\)/.test(press)
+      press: /await C\.teamLeader\(wire\.licenceRequest, open, id, p, Date\.now\(\)\)/.test(press) && /adminHere\(st\)/.test(press)
         && /moveReadAt = 0;\n  try \{ await moveRead\(\); \}/.test(press) && press.includes("!/^([0-9a-f]{64}|-)$/.test(p)") && /await leadTeamsNow\(\)/.test(press) && !/team\/move|teamMove/.test(press),
       open: open.indexOf('"studio:licence-team-leader"') >= 0 && (shell.match(/"studio:licence-team-leader"/g) || []).length === 2,
       preload: preload.includes('licenceTeamLeader: (team, to) => ipcRenderer.invoke("studio:licence-team-leader", team, to)'),
@@ -1084,6 +1093,23 @@ const PEOPLE = await (async () => {
 })();
 const OWNED = [{ licence: REF("1a"), name: "Harbour Ltd", role: "owner", held: 5, of: 15 }];
 const bootPeople = (browser, o) => boot(browser, Object.assign({ administers: OWNED, seats: PEOPLE.seats, teams: PEOPLE.teams, found: PEOPLE.found }, o));
+/* A LICENCE OF THE DIRECTORY'S SEATS as its administrator's Studio reads it: the service's own answers (tests/licence-service.mjs DA1), read
+   through Studio's own client and handed on as the shell hands them (shell/main.js leadSeatsNow and adminSeatsOf). */
+const DIRP = await (async () => {
+  const C = await import(pathToFileURL(path.join(ROOT, "src", "licence-client.mjs")).href);
+  const R = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "directory-admin-answers.json"), "utf8")).cases;
+  const keys = crypto.generateKeyPairSync("ed25519");
+  const open = { privateKey: keys.privateKey, public: keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex"), licence: REF("1a") };
+  const via = (r) => async () => ({ status: r.status, bytes: Buffer.from(JSON.stringify(r.body)) });
+  const list = await C.seatList(via(R.seatList), open, 1_800_000_000_000), teams = await C.teamList(via(R.teamList), open, 1_800_000_000_000);
+  const find = await C.seatFind(via(R.seatFind), open, "colleague", 1_800_000_000_000);
+  const seats = Object.assign({ seats: list.seats, counts: list.counts, orgDesks: list.orgDesks },
+    list.as ? { as: list.as, coadmins: list.coadmins, lapsed: list.lapsed, transfer: list.transfer || null } : {});
+  const card = await C.licenceAdmin(via(R.card), open, "microsoft", "id-token", 1_800_000_000_000);
+  return { seats, teams: teams.teams, found: { colleague: { people: find.people, more: find.more } }, agent: find.people[0], card: card.card };
+})();
+const DIR_OWNED = [Object.assign({}, OWNED[0], { role: "directory" })];
+const bootDir = (browser, o) => boot(browser, Object.assign({ administers: DIR_OWNED, seats: DIRP.seats, teams: DIRP.teams, found: DIRP.found }, o));
 /* Types into a search field as a person does: the value set and one input event, then the answer waited for. */
 async function typeIn(page, sel, q) {
   await page.evaluate((sel, q) => { const el = document.querySelector(sel); el.focus(); el.value = q; el.dispatchEvent(new Event("input", { bubbles: true })); }, sel, q);
@@ -1144,13 +1170,13 @@ Object.assign(LEGS, {
       f[L + "Clean"] = errors.length === 0;
       if (!f[L + "Rows"]) f[L + "Seen"] = rows;
     }
-    const co = await bootPeople(browser, { administers: [Object.assign({}, OWNED[0], { role: "directory" })] });
+    const co = await bootDir(browser, {});
     await typeIn(co.page, "#main [data-adm-find]", "colleague");
-    await press(co.page, '#admFound [data-act="adm-find-pick"][data-v="' + PEOPLE.ida.person + '"]');
+    await press(co.page, '#admFound [data-act="adm-find-pick"][data-v="' + DIRP.agent.person + '"]');
     await W(150);
     /* Sign out everywhere alone: removal on such a licence is the directory's (ad42). */
-    f.companyNoRemove = await co.page.evaluate(() => document.querySelectorAll("#admFound li").length === 3
-      && Array.from(document.querySelectorAll("#admFound .adm-acts button")).map((b) => b.getAttribute("data-v")).join() === "signout");
+    f.companyNoRemove = await co.page.evaluate((n) => document.querySelectorAll("#admFound li").length === n
+      && Array.from(document.querySelectorAll("#admFound .adm-acts button")).map((b) => b.getAttribute("data-v")).join() === "signout", DIRP.found.colleague.people.length);
     await co.page.close();
     const { enSeen, plSeen, ...held } = f;
     check(Object.values(held).every(Boolean), "ad33 Find a person stands in the heading before Needs a decision; typing asks the shell once the typing rests and lists the"
@@ -1432,7 +1458,7 @@ Object.assign(LEGS, {
   async ad42(browser) {
     const f = {};
     const sh = await directoryAnswers();
-    const ida = PEOPLE.ida.person, owner = PEOPLE.seats.seats.find((x) => x.owner);
+    const ida = DIRP.agent.person, owner = DIRP.seats.seats.find((x) => x.owner);
     const BODY = { en: "Etiuda asks them to sign in again within the hour, or the next time they go online. Signing in brings them back while your company directory still gives them access to Etiuda, so to keep them out, remove that access there. Nothing of theirs is deleted, and their seat stays.",
       pl: "Etiuda poprosi tę osobę o ponowne zalogowanie w ciągu godziny albo przy najbliższym połączeniu z internetem. Zalogowanie przywraca dostęp, dopóki daje go system kont firmy, więc to tam należy go odebrać. Miejsce i praca tej osoby pozostają." };
     const PRE = { en: "Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.",
@@ -1446,15 +1472,14 @@ Object.assign(LEGS, {
     /* The shell's own answers, pressed in turn: each refusal of the kept way, then a dead seal whose browser sign-in was cancelled, after which
        no sign-in is kept; then the next press, answered. */
     const refusals = KEPT_NO.map(([reason, k]) => ({ k, r: sh.no[reason] })).concat([{ k: "signin-cancelled", r: sh.deadCancelled }]);
-    const DIR = [Object.assign({}, OWNED[0], { role: "directory" })];
     const chipSel = '#main .ax-pchip[data-act="adm-act-open"][data-v="signout"]';
-    const teamsWithOwner = PEOPLE.teams.map((t, i) => (i ? t : Object.assign({}, t, { members: t.members.concat([{ person: owner.person, name: owner.name, address: null }]) })));
+    const teamsWithOwner = DIRP.teams.map((t, i) => (i ? t : Object.assign({}, t, { members: t.members.concat([{ person: owner.person, name: owner.name, address: null }]) })));
     const hand = (page, r) => page.evaluate((a, kept) => { window.__signout = [a]; window.__licKept = kept; }, r.answer, r.kept === true);
     const confirm = async (page) => { await press(page, '#admActBub [data-act="adm-act-go"]'); await W(300); };
     for (const pl of [false, true]) {
       const L = pl ? "pl" : "en";
       /* A sign-in kept, as the shell tells the page: the company licence's words and nothing more; Confirm asks the shell once. */
-      const { page, errors } = await bootPeople(browser, { pl, administers: DIR, teams: teamsWithOwner, kept: sh.keptAtStart === true });
+      const { page, errors } = await bootDir(browser, { pl, teams: teamsWithOwner, kept: sh.keptAtStart === true });
       const chips = await page.evaluate((sel) => Array.from(document.querySelectorAll(sel)).map((x) => x.getAttribute("data-p")), chipSel);
       await typeIn(page, "#main [data-adm-find]", "colleague");
       await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + ida + '"]');
@@ -1480,7 +1505,7 @@ Object.assign(LEGS, {
         said: !!document.querySelector("[data-adm-act-said]"), seats: window.__asked.indexOf("licenceSeats") >= 0 }));
       await page.close();
       /* None kept, as the shell tells the page: the line that the browser's sign-in comes first, after the words; a refusal said, then answered. */
-      const none = await bootPeople(browser, { pl, administers: DIR, kept: sh.noneAtStart === true });
+      const none = await bootDir(browser, { pl, kept: sh.noneAtStart === true });
       await press(none.page, chipSel + '[data-p="' + ida + '"]');
       await hung(none.page);
       const nb = await actBub(none.page);
@@ -1516,7 +1541,7 @@ Object.assign(LEGS, {
   async ad42b(browser) {
     const f = {};
     const sh = await directoryAnswers();
-    const ida = PEOPLE.ida.person, DIR = [Object.assign({}, OWNED[0], { role: "directory" })];
+    const ida = DIRP.agent.person;
     const PRE = { en: "Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.",
       pl: "Potwierdź otworzy najpierw logowanie kontem służbowym, ponieważ system kont firmy musi potwierdzić uprawnienia administratora Etiudy." };
     const chipSel = '#main .ax-pchip[data-act="adm-act-open"][data-v="signout"]';
@@ -1524,7 +1549,7 @@ Object.assign(LEGS, {
       const L = pl ? "pl" : "en";
       /* A kept seal found dead at the press: the shell drops it and the browser's sign-in answers. The next press goes the browser's way, so
          its bubble says so first. */
-      const { page, errors } = await bootPeople(browser, { pl, administers: DIR, kept: sh.keptAtStart === true });
+      const { page, errors } = await bootDir(browser, { pl, kept: sh.keptAtStart === true });
       await press(page, chipSel + '[data-p="' + ida + '"]');
       await hung(page);
       const before = await actBub(page) || { out: [] };
@@ -1613,6 +1638,61 @@ Object.assign(LEGS, {
     check(Object.values(f).every(Boolean), "ad39 the Seats heading stands only over the seats: none drawn where the answer carries no count, and drawn with its bar"
       + " where the count is 0 of 0; English and Polish", f);
   },
+  async ad45(browser) {
+    /* A co-administrator's own view: Gus, seated and leading no team, is "you" on the list; the owner stays Olga and the shelf holds only the
+       team leaders who lead no team. */
+    const GUS = P("c7");
+    const seats = { ok: true, counts: { held: 8, of: 10 }, as: "coadmin", coadmins: [], lapsed: [],
+      seats: [{ person: GUS, name: "Gus Varga", address: "gus@example.test", proved: "2026-11-05", you: true, leader: false, owner: false, coadmin: true }]
+        .concat(SEATS.map((x) => Object.assign({}, x, { you: false }))) };
+    const { page, errors } = await boot(browser, { owner: false, administers: [Object.assign({}, OWNED[0], { role: "coadmin" })], seats });
+    const out = await page.evaluate(() => {
+      const t = (el) => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
+      return { owner: t(document.querySelector("#admRoot [data-adm-owner]")), bench: Array.from(document.querySelectorAll("#main [data-adm-bench] [data-bench]")).map((x) => x.getAttribute("data-bench")) };
+    });
+    await openTeam(page, "t-000000000000ab01");
+    const rows = await page.evaluate(() => Array.from(document.querySelectorAll('#admBub [data-act="adm-pick"]')).map((r) => r.getAttribute("data-v")));
+    await page.close();
+    const f = { owner: /Olga Nowak/.test(out.owner) && !/Gus Varga/.test(out.owner), bench: out.bench.join() === [BEN, CLEO, DAN].join(),
+      rows: rows.length === 4 && [BEN, CLEO, DAN, OWNER].every((p) => rows.indexOf(p) >= 0) && rows.indexOf(GUS) < 0, clean: errors.length === 0 };
+    check(Object.values(f).every(Boolean), "ad45 a seated co-administrator's own view names the owner as the owner and offers as team leaders only those the service names one,"
+      + " never the co-administrator for being the one signed in", { f, out, rows, errors });
+  },
+  async ad46() {
+    const o = await directoryAnswers();
+    const each = (L) => ["seats:" + L, "find:colleague:" + L, "teams:" + L].join();
+    const read = (r, L, rows) => !!r && r.asked.join() === each(L) && r.as === "directory" && r.seats === DIRP.seats.seats.length && r.found === DIRP.found.colleague.people.length
+      && r.teams === DIRP.teams.length && r.adminLicence === L && JSON.stringify(r.administers) === JSON.stringify(rows);
+    const card = DIRP.card, f = {
+      signin: read(o.dirSignin, DIRECTORY[0].licence, DIRECTORY),
+      card: !!card && /^[0-9a-f]{32}$/.test(String(card.licence)) && read(o.dirCard, card.licence,
+        [{ licence: card.licence, name: card.org, role: "directory", held: card.seats.held, of: card.seats.of }]),
+    };
+    check(Object.values(f).every(Boolean), "ad46 the shell's own reads for the directory's administrator, signed in with a seat and by the administrator's card: the seats,"
+      + " the find and the teams asked by Studio's key on the licence named, the card's licence the chooser's one, as \"directory\"", { f, signin: o.dirSignin, card: o.dirCard });
+  },
+  async ad47(browser) {
+    /* The directory's administrator who came in by the administrator's card: no seat and no sign-in of their own, the tab offered all the same. */
+    const f = {};
+    const admin = { provider: "microsoft", org: DIRP.card.org, seats: DIRP.card.seats, waiting: 0, paidUntil: DIRP.card.paidUntil, updatesUntil: DIRP.card.updatesUntil };
+    for (const pl of [false, true]) {
+      const L = pl ? "pl" : "en";
+      const { page, errors } = await bootDir(browser, { pl, owner: false, lic: { by: "admin", admin } });
+      const tab = await page.evaluate(() => !!document.querySelector('[data-act="to-admin"]') && !!document.querySelector("#admRoot"));
+      await typeIn(page, "#main [data-adm-find]", "colleague");
+      await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + DIRP.agent.person + '"]');
+      await W(150);
+      const seen = await page.evaluate(() => ({ acts: Array.from(document.querySelectorAll("#admFound .adm-acts button")).map((b) => b.getAttribute("data-v")).join(),
+        finds: window.__finds.join(), seats: window.__asked.indexOf("licenceSeats") >= 0 }));
+      await page.close();
+      f[L + "Tab"] = tab && seen.acts === "signout" && seen.finds === "colleague" && seen.seats;
+      f[L + "Clean"] = errors.length === 0;
+      if (!f[L + "Tab"]) f[L + "Seen"] = { tab, seen };
+    }
+    const { enSeen, plSeen, ...held } = f;
+    check(Object.values(held).every(Boolean), "ad47 the directory's administrator who came in by the administrator's card is offered the Administration tab, its seats read,"
+      + " and finds a person there with Sign out everywhere alone; English and Polish", f);
+  },
 });
 
 /* SIGN OUT EVERYWHERE THROUGH THE SHELL ITSELF (ad42, ad43): shell/main.js under a stand-in Electron, as tests/sign-in.mjs loads it, from a
@@ -1653,7 +1733,8 @@ function stubbedTree() {
   fs.writeFileSync(path.join(src, "licence-client.mjs"), ['export * from "./licence-client-real.mjs";', "const D = () => globalThis.__adDirectory;",
     "export const providerOf = (id) => D().providerOf(id);", "export const signOutDirectory = (...a) => D().signOutDirectory(...a);",
     "export const signOutDirectoryFlow = (...a) => D().signOutDirectoryFlow(...a);", "export const signOutPerson = (...a) => D().signOutPerson(...a);",
-    "export const seatList = (...a) => D().seatList(...a);", ""].join("\n"));
+    "export const seatList = (...a) => D().seatList(...a);", "export const seatFind = (...a) => D().seatFind(...a);",
+    "export const teamList = (...a) => D().teamList(...a);", ""].join("\n"));
   return tree;
 }
 /** Every outcome the shell answers the page for Sign out everywhere, each {answer, calls, kept, seal, licText}: the shell's answer as the page
@@ -1693,7 +1774,8 @@ async function directoryShell() {
     signOutDirectory: async (io, provider, open, sealed, person) => { D.calls.push(["kept", sealed, person, provider && provider.id, !!(open && open.licence)]); return D.kept(); },
     signOutDirectoryFlow: async (io, provider, open, person) => { D.calls.push(["browser", person, provider && provider.id]); return D.browser(); },
     signOutPerson: async (ask, open, person) => { D.calls.push(["key", person]); return { ok: true }; },
-    seatList: async () => JSON.parse(JSON.stringify(Object.assign({ ok: true }, PEOPLE.seats))) };
+    seatList: async () => JSON.parse(JSON.stringify(Object.assign({ ok: true }, PEOPLE.seats))),
+    seatFind: async () => ({ ok: true, people: [], more: false }), teamList: async () => ({ ok: true, teams: [], more: false }) };
   const main = path.join(tree, "shell", "main.js"), load = Module._load;
   Module._load = function (req) {
     if (req === "electron") return stub;
@@ -1759,6 +1841,23 @@ async function directoryShell() {
     /* A licence of its owner's own seats: Studio's key alone, never the directory's ways. */
     put({ refreshSealed: SECRET.seal, signinAdministers: [Object.assign({}, DIRECTORY[0], { role: "owner" })] });
     out.ordinary = await press();
+    /* The directory's administrator's reads (ad46), each by the licence its request names: signed in with a seat, then by the administrator's
+       card with no seat; the service's own answers to a directory administrator handed back. */
+    const reads = async () => {
+      const asked = [];
+      D.seatList = async (a, open) => { asked.push("seats:" + open.licence); return JSON.parse(JSON.stringify(Object.assign({ ok: true }, DIRP.seats))); };
+      D.seatFind = async (a, open, q) => { asked.push("find:" + q + ":" + open.licence); return { ok: true, people: DIRP.found.colleague.people, more: false }; };
+      D.teamList = async (a, open) => { asked.push("teams:" + open.licence); return { ok: true, teams: DIRP.teams, more: false }; };
+      const seats = await ask("studio:licence-seats"), found = await ask("studio:licence-seat-find", "colleague"), teams = await ask("studio:licence-teams");
+      const lic = await ask("studio:licence");
+      return { asked, as: seats && seats.as, seats: (seats && seats.seats || []).length, found: (found && found.people || []).length, teams: (teams && teams.teams || []).length,
+        administers: lic && lic.administers, adminLicence: lic && lic.adminLicence };
+    };
+    put({ refreshSealed: SECRET.seal });
+    out.dirSignin = await reads();
+    fs.rmSync(tokenAt, { force: true });
+    fs.writeFileSync(stateAt, JSON.stringify({ by: "admin", provider: "microsoft", refreshSealed: SECRET.seal, adminCard: DIRP.card }));
+    out.dirCard = await reads();
   } finally {
     Module._load = load;
     for (const k of Object.keys(was)) { if (was[k] === undefined) delete process.env[k]; else process.env[k] = was[k]; }
@@ -1829,6 +1928,8 @@ const PLANTS = [
   { mark: "adm-seats-unread", leg: "ad17", rel: "ui/app.js", line: "    const unread = \"\";" },
   { mark: "adm-seats-one", leg: "ad2", rel: "ui/app.js", line: "    const bar = seatLine(T(\"Desk seats\"), c.desk);" },
   { mark: "adm-leave", leg: "ad18", rel: "ui/app.js", line: "  document.addEventListener(\"mouseleave\", () => { if (hovered) { hovered = null; near(null); } });" },
+  { mark: "adm-leaders-marked", leg: "ad2", rel: "ui/app.js", line: "    const leaders = seats.filter((x) => x && x.person && (x.owner === true || x.you === true || x.named === true) && x.proved)" },
+  { mark: "adm-leaders-marked", leg: "ad45", rel: "ui/app.js", line: "    const leaders = seats.filter((x) => x && x.person && (x.owner === true || x.you === true || x.leader === true) && x.proved)" },
   { mark: "adm-shell-teams-refused", leg: "ad19", rel: "shell/main.js", line: "  if (a.ok !== true) return { teams: [] };" },
   { mark: "adm-shell-ended", leg: "ad19", rel: "shell/main.js", line: "  const teams = a.teams;" },
   { mark: "team-list-client-waiting", leg: "ad20", rel: "src/licence-client.mjs", line: "    ? { waiting: w } : {});" },
@@ -1840,6 +1941,16 @@ const PLANTS = [
   { mark: "adm-team-default", leg: "ad25", rel: "ui/app.js", line: "      const label = t.label || T(\"Team\");" },
   { mark: "adm-withdraw-none", leg: "ad15b", rel: "ui/app.js", line: "      const to = t.lead && t.lead.person;" },
   { mark: "team-leader-client-none", leg: "ad20", rel: "src/licence-client.mjs", line: "  if (!TEAM_RE.test(String(team)) || !PERSON_RE.test(String(to))) return { ok: false, reason: \"no-team\" };" },
+  /* The directory's administrator's reads, and the administrator's card's tab (ad42, ad46, ad47). */
+  { mark: "seat-list-client-directory", leg: "ad42", rel: "src/licence-client.mjs", line: "  void 0;" },
+  { mark: "adm-directory-as", leg: "ad42", rel: "ui/app.js", line: "  const directoryAs = () => false;" },
+  { mark: "seats-card-admin", leg: "ad47", rel: "ui/app.js", line: "    if (!signedIn() || !(ownerOn() || admins) || !API || !API.licenceSeats) return;" },
+  { mark: "adm-tab-card", leg: "ad47", rel: "ui/app.js", line: "  const cardIn = () => false;" },
+  { mark: "admin-card-licence", leg: "ad46", rel: "src/licence-client.mjs", line: "  const licence = null;" },
+  { mark: "admin-card-administers", leg: "ad46", rel: "shell/main.js", line: "  const c = null;" },
+  { mark: "seats-card", leg: "ad46", rel: "shell/main.js", line: "  if (st.by !== \"signin\" || (st.signinOwner !== true && !admin)) return { seats: [] };" },
+  { mark: "find-card", leg: "ad46", rel: "shell/main.js", line: "  if (st.by !== \"signin\" || !administersView(st).administers.length) return { people: [] };" },
+  { mark: "teams-directory", leg: "ad46", rel: "shell/main.js", line: "  if (!adminHere(st)) return { teams: [] };" },
   { mark: "team-leader-client", leg: "ad20", rel: "src/licence-client.mjs", line: "  return call(ask, \"team/leader\", { team: String(team), to: String(to), lead, t, sig: \"00\".repeat(64) });" },
 ];
 

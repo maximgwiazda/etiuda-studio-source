@@ -26,8 +26,6 @@
      beside a noun: Polish inflects such a noun three ways and English two, so a screen
      that built "N things" by hand would stay untranslatable however full the table got. */
   const C = window.STUDIO_T.C;
-  /* plBind(html, l): Polish one-letter words bound to the next word (ui/lang.js bind), where a bubble, a note or a field hint is drawn. */
-  const plBind = (html, l) => window.STUDIO_T.bind(html, l);
   /* The no-break space for a number set beside its word here rather than through T() or C(),
      which bind their own (ui/lang.js, fill). */
   const NB = String.fromCharCode(160);
@@ -2392,13 +2390,13 @@
     const sug = quiet || ckHeld(c) ? null : mgSug(c, l, i);
     if (sug) {
       const walk = mgWalk(), at = walk.findIndex((x) => x.r && x.card === c.id); /* plant:ml-count */
-      return plBind('<div class="bub mg-bub" data-side="below" id="mgBub"><span class="bub-tip"></span><p>'
+      return '<div class="bub mg-bub" data-side="below" id="mgBub"><span class="bub-tip"></span><p>'
         + esc(T("Reads like {KIND}.", { KIND: ruleSaid(sug.kind) || sug.rule || "" })) + " "
         + esc(T("If the reply commits the firm, mark it, and desks show it with a stamp.")) + '</p><div class="mg-acts">'
         + '<button class="btn sm" data-act="mg-mark">' + I("commitment") + esc(T("Mark as a commitment")) + "</button>"
         + '<button class="btn sm" data-act="mg-not">' + esc(T("Not a commitment")) + "</button>"
         + '<span class="mg-next">' + keyed(T("{AT} of {ALL} · F8: next", { AT: at < 0 ? walk.length + 1 : at + 1, ALL: walk.length + (at < 0 ? 1 : 0) }))
-        + "</span></div></div>");
+        + "</span></div></div>";
     }
     const d = mgDoneOf(c.id);
     return d && boxKey(d.lang, d.at) === boxKey(l, i)
@@ -2507,7 +2505,6 @@
   }
   /** The field a window's bubble speaks of, the word or tab it points at, and the side it would rather take. */
   function mgFloatAim(bub, win) {
-    if (bub.hasAttribute("data-tk")) return tkAim(bub); /* the token bubble hangs from its token */
     /* the bubble a pill was pressed for hangs from that pill, its tip at it, whichever box holds it */
     if (bub.hasAttribute("data-ck-asked")) {
       const pill = win.querySelector('[data-ck-pill][aria-expanded="true"]'), pr = pill && pill.getBoundingClientRect();
@@ -2541,7 +2538,7 @@
     const view = { top, left, bottom: Math.min(innerHeight, br.top + body.clientTop + body.clientHeight), right: Math.min(innerWidth, br.left + body.clientLeft + body.clientWidth) };
     const s = aim.seen;
     if (s.bottom <= view.top || s.top >= view.bottom || s.right <= view.left || s.left >= view.right) return off(); /* plant:mg-off-away */
-    const width = Math.max(120, Math.min(bub.hasAttribute("data-tk") ? 320 : 440, view.right - view.left - 2 * MG_EDGE)); /* the sheet's 320 for a token's */
+    const width = Math.max(120, Math.min(440, view.right - view.left - 2 * MG_EDGE));
     const order = aim.prefer === "above" ? ["above", "below", "right", "left"] : ["below", "above", "right", "left"];
     for (const side of order) {
       bub.style.left = "0px"; bub.style.top = "0px"; /* measured where its slot starts, not where the last side left it */
@@ -2626,7 +2623,7 @@
     if (mgFloatWired || !host || typeof MutationObserver !== "function") return;
     mgFloatWired = true;
     const seen = { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "class", "hidden", "open"] };
-    new MutationObserver((rs) => { if (rs.some((m) => !(m.target.closest && m.target.closest(".mg-bub, .pv-bub, .tk-ring")))) mgFloatSoon(); }).observe(host, seen); /* plant:mg-wire */
+    new MutationObserver((rs) => { if (rs.some((m) => !(m.target.closest && m.target.closest(".mg-bub, .pv-bub")))) mgFloatSoon(); }).observe(host, seen); /* plant:mg-wire */
     ["scroll", "input"].forEach((n) => document.addEventListener(n, (ev) => { if (ev.target && ev.target.closest && ev.target.closest("#eds")) mgFloatSoon(); }, { capture: true, passive: true }));
     addEventListener("resize", mgFloatSoon, { passive: true });
   }
@@ -2995,7 +2992,6 @@
       case "ACTION": return T("what was done, for internal comments");
       case "SCENARIO_NOMINATIVE": return T("the chosen scenario in the nominative");
       case "DAYPART": return T("words chosen by the time of day");
-      case "GENDER": return T("words chosen by the customer's gender");
     }
     return "";
   }
@@ -3043,8 +3039,8 @@
     }
     /* A former spelling is not offered to be left: no note publishes over it (src/placeholders.mjs noteless). */
     if (!f.retired) acts += '<button class="btn sm" data-act="ml-leave">' + esc(T("Leave as it is")) + "</button>"; /* plant:ml-retired-leave */
-    return plBind('<div class="bub mg-bub" data-side="below"' + (f.kind === "lang" ? ' data-for="tab"' : "") + ' id="mgBub"><span class="bub-tip"></span><p><b>' + head + "</b> " + line + '</p><div class="mg-acts">' + acts
-      + '<span class="mg-next">' + keyed(T("{AT} of {ALL} · F8: next", { AT: cur.at + 1, ALL: all })) + "</span></div></div>"); /* plant:pl-bind-margin */
+    return '<div class="bub mg-bub" data-side="below"' + (f.kind === "lang" ? ' data-for="tab"' : "") + ' id="mgBub"><span class="bub-tip"></span><p><b>' + head + "</b> " + line + '</p><div class="mg-acts">' + acts
+      + '<span class="mg-next">' + keyed(T("{AT} of {ALL} · F8: next", { AT: cur.at + 1, ALL: all })) + "</span></div></div>";
   }
   /** The box's description for a screen reader: the first finding in it, said as the desk says it. */
   function mlDesc(c, l, i) {
@@ -4598,182 +4594,6 @@
     const list = pv && (!same || was.l !== pv.l) ? mlQ(c.id, "#pvBub .pv-list") : null, row = list && pv.i != null && list.children ? list.children[pv.i] : null;
     if (row && row.getBoundingClientRect) w.pv.top = list.scrollTop = row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop; /* plant:pv-to-reply */
   }
-  /* ---- A TOKEN EXPLAINS ITSELF: THE TOKEN BUBBLE (the designer's sheet) ---------------------------------------------------------
-   *
-   * A token in a reply's box opens a blue bubble under it once the pointer has rested on it TK_REST ms, or on F1 with the caret in or
-   * beside it: the token's name, what it fills (the live note's own wording, mlWhat), an example in the box's language, and under a
-   * rule the scenario pair's borrowing (and, on a Polish box, the plain z). Nothing in it is pressed and it never takes the focus:
-   * any key, a scroll, Escape or the pointer leaving the token puts it away, and typing or a caret move never opens it. One at a time,
-   * standing in the box's own field after the textarea, placed as the margin's are (mgFloatOne, its aim tkAim). */
-  const TK_REST = 400;
-  /* The designer's frames, in the box's language, so the instrumental's example reads as the form it is. */
-  const TK_FRAME = { en: "help with ", pl: "pomoc z " };
-  /* What the examples stand for: the hour now; and a woman named Anna Nowak served by Ola, where the catalog has no words of its own. */
-  let tkNow = () => new Date();
-  const TK_LIVE = ["GREET", "DAYPART"], TK_NAMES = ["NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "PAX"], TK_AGENT = ["AGENT", "INIT"];
-  /* The designer's scenario, in the box's language, where the catalog has none with the form there; other languages have none. */
-  const TK_SCENARIO = { en: { topic: ["", "seat booking"], clause: ["help with ", "booking a seat"] }, pl: { topic: ["", "rezerwacja miejsca"], clause: ["pomoc z ", "rezerwacją miejsca"] } };
-  let tk = { ta: null, tok: null, open: false, timer: 0 };
-  /** The tokens of a box's text this catalog fills, as the live note reads them: each with its name and its place [at, end). */
-  function tkTokens(text) {
-    return mlTokens(text, mlKnown()).filter((x) => x.known)
-      .map((x) => ({ raw: x.raw, inner: x.inner, name: ML_NAME.exec(x.inner)[1], at: x.at, end: x.end }));
-  }
-  /** The token the caret at `pos` is in or beside, or null. */
-  const tkAt = (text, pos) => tkTokens(text).find((x) => pos >= x.at && pos <= x.end) || null; /* plant:tk-beside */
-  const tkSame = (a, b) => !!a && !!b && a.at === b.at && a.end === b.end && a.raw === b.raw;
-  /** The first scenario whose form `f` (clause, the instrumental; topic, the nominative; action) has words in `L`, else the first with
-   *  either form, which the token then borrows as a desk does; null in a catalog with none. */
-  function tkScenario(L, f) {
-    const has = (t, g) => !!String(((t && t[g]) || {})[L] || "").trim();
-    return intents().find((t) => has(t, f)) || null;
-  }
-  /** What the token fills, as a sentence: the live note's words, capitalised, with a full stop. */
-  function tkWhat(name) {
-    const s = mlWhat(name, mlKnown());
-    return s ? s.charAt(0).toUpperCase() + s.slice(1) + "." : "";
-  }
-  /** The example, as markup: its lead-in in the interface's language, then the words in the box's, the token's own in bold. The
-   *  pinned engine's fill() writes them for the hour now, the catalog's first scenario with the form, and the invented customer. */
-  function tkExample(c, L, tok) {
-    let lead = TK_LIVE.indexOf(tok.name) >= 0 ? T("Now:") : TK_NAMES.indexOf(tok.name) >= 0 ? T("For a customer named Anna Nowak:")
-      : TK_AGENT.indexOf(tok.name) >= 0 ? T("For example:") : T("In this catalog, for example:");
-    const framed = (html) => (html ? plBind(esc(lead)) + "<br>" + plBind(html, L) : "");
-    if (tok.name === "GENDER") {
-      const parts = tok.inner.slice(tok.inner.indexOf(":") + 1).split("|").map((x) => x.trim()).filter(Boolean);
-      lead = T("Its options:");
-      return framed(parts.map((x) => "<b>" + esc(x) + "</b>").join(" · "));
-    }
-    const set = c ? deskSet(c) : null;
-    if (!set) return "";
-    const pair = tok.name === "SCENARIO_NOMINATIVE" || tok.name === "SCENARIO_INSTRUMENTAL";
-    const f = tok.name === "SCENARIO_NOMINATIVE" ? "topic" : tok.name === "ACTION" ? "action" : "clause", scen = tkScenario(L, f);
-    if (tok.name === "ACTION" && !scen) return "";
-    if (pair && !scen && !(set.ctx.vars && (set.ctx.vars.list || []).some((d) => d && d.name === tok.name))) { /* plant:tk-fixed-scenario */
-      const own = (TK_SCENARIO[L] || {})[f];
-      lead = T("For example:");
-      return own ? framed(esc(own[0]) + "<b>" + esc(own[1]) + "</b>") : "";
-    }
-    const d = tkNow(), mo = d.getMonth() + 1, da = d.getDate();
-    const ctx = Object.assign({}, set.ctx, {
-      clock: { minutes: d.getHours() * 60 + d.getMinutes(), weekday: String(d.getDay() || 7), date: (mo < 10 ? "0" : "") + mo + "-" + (da < 10 ? "0" : "") + da }, /* plant:tk-live */
-      pax: "Anna Nowak", gender: "f", agent: "Ola", intents: scen ? [deskIntent(scen, set.ctx.langs, S.open.draft)] : [] }); /* plant:tk-first */
-    const frame = tok.name === "SCENARIO_INSTRUMENTAL" ? TK_FRAME[L] || "" : "";
-    let said;
-    try { said = String(set.X.fill(frame + tok.raw, set.m, true, L, ctx) || ""); } catch (e) { return ""; }
-    /* the fill's own fences: \u0001 and \u0002 round a value written, \u0003 a token that wrote nothing */
-    if (said.indexOf("\u0001") < 0 || said.indexOf("\u0003") >= 0) return "";
-    return framed(esc(said.trim()).split("\u0001").join("<b>").split("\u0002").join("</b>"));
-  }
-  /** The lines under the rule: the scenario pair's borrowing, and on a Polish box the plain z before the instrumental. */
-  function tkRules(name, L) {
-    if (name === "SCENARIO_INSTRUMENTAL") return (L === "pl" ? [T("Write a plain z before it in Polish; Etiuda turns it into ze where needed.")] : []) /* plant:tk-z-pl */
-      .concat(T("A scenario with no instrumental puts its nominative here."));
-    if (name === "SCENARIO_NOMINATIVE") return [T("A scenario with no nominative puts its instrumental here.")];
-    return [];
-  }
-  /** The bubble for token `tok` in card `c`'s box in language `l`: nothing in it takes the focus. */
-  function tkHtml(c, l, tok) {
-    const what = tkWhat(tok.name), ex = tkExample(c, l, tok), rules = tkRules(tok.name, l);
-    return '<div class="bub mg-bub tk-bub" data-side="below" id="tkBub" role="tooltip" data-tk="' + tok.at + "," + tok.end + '"><span class="bub-tip"></span>'
-      + '<h4 class="tk-name">' + esc(tok.name) + "</h4>"
-      + (what ? "<p>" + plBind(esc(what)) + "</p>" : "")
-      + (ex ? '<p class="tk-ex">' + ex + "</p>" : "")
-      + (rules.length ? '<div class="tk-r">' + rules.map((x) => "<p>" + plBind(esc(x)) + "</p>").join("") + "</div>" : "")
-      + "</div>";
-  }
-  /** The card whose window holds box `ta`. */
-  function tkCardOf(ta) {
-    const win = ta && ta.closest ? ta.closest(".edw[data-wk]") : null, k = win && win.getAttribute("data-wk");
-    const w = k && S.open ? edsHere().win[k] : null;
-    return w && w.id ? cardById(w.id) : null;
-  }
-  const tkBox = (t) => (t && t.matches && t.matches("#eds .edw .mg-field>textarea") ? t : null);
-  /** Where the token [at, end) of box `ta` is drawn: the rectangles of its words in the box's mirror, which lays them out alike. */
-  function tkRects(ta, at, end) {
-    const mirror = ta && ta.previousElementSibling;
-    if (!mirror || !mirror.classList || !mirror.classList.contains("mg-mirror") || typeof document.createRange !== "function") return [];
-    const walk = document.createTreeWalker(mirror, NodeFilter.SHOW_TEXT);
-    let n, k = 0, from = null, to = null;
-    while ((n = walk.nextNode())) {
-      const len = n.nodeValue.length;
-      if (!from && at <= k + len) from = [n, at - k];
-      if (from && end <= k + len) { to = [n, end - k]; break; }
-      k += len;
-    }
-    if (!from || !to) return [];
-    const r = document.createRange();
-    r.setStart(from[0], from[1]); r.setEnd(to[0], to[1]);
-    return Array.from(r.getClientRects()).filter((x) => x.width > 0);
-  }
-  /** The token of box `ta` under the point (x, y), or null. */
-  function tkHitAt(ta, x, y) {
-    return tkTokens(ta.value).find((t) => tkRects(ta, t.at, t.end).some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)) || null;
-  }
-  /** The bubble's aim for mgFloatOne: the token's first line, and the ring drawn round it under the transparent box. */
-  function tkAim(bub) {
-    const ta = bub.previousElementSibling, ring = bub.nextElementSibling, span = String(bub.getAttribute("data-tk") || "").split(",").map(Number);
-    const r = ta ? tkRects(ta, span[0], span[1])[0] : null;
-    if (!r) return null;
-    if (ring && ring.classList && ring.classList.contains("tk-ring") && ta.parentNode) {
-      const f = ta.parentNode.getBoundingClientRect();
-      Object.assign(ring.style, { left: r.left - f.left + "px", top: r.top - f.top + "px", width: r.width + "px", height: r.height + "px" });
-    }
-    return { box: ta.getBoundingClientRect(), seen: r, prefer: "below", target: { left: r.left, width: r.width, top: r.top, height: r.height } };
-  }
-  function tkClose() {
-    if (tk.timer) { clearTimeout(tk.timer); tk.timer = 0; }
-    const was = tk;
-    tk = { ta: null, tok: null, open: false, timer: 0 };
-    if (!was.open) return;
-    const field = was.ta && was.ta.parentNode;
-    [".tk-bub", ".tk-ring"].forEach((sel) => { const e = field && field.querySelector ? field.querySelector(":scope > " + sel) : null; if (e && e.remove) e.remove(); });
-    if (was.ta && was.ta.removeAttribute) was.ta.removeAttribute("aria-describedby");
-    if (field && field.classList) field.classList.remove("tk-on");
-  }
-  /** The bubble for `tok` opened under it in box `ta`; the focus stays where it is. */
-  function tkOpen(ta, tok) {
-    tkClose();
-    const c = tkCardOf(ta), l = ta && ta.getAttribute ? ta.getAttribute("data-l") : null;
-    if (!c || !l || !tok) return false;
-    const was = onScreen("cards"), html = tkHtml(c, l, tok);
-    onScreen(was);
-    ta.insertAdjacentHTML("afterend", html + '<span class="tk-ring" aria-hidden="true"></span>');
-    ta.setAttribute("aria-describedby", "tkBub");
-    if (ta.parentNode && ta.parentNode.classList) ta.parentNode.classList.add("tk-on"); /* plant:tk-first-wins */
-    tk = { ta, tok, open: true, timer: 0 };
-    const b = ta.nextElementSibling;
-    if (b && b.classList && b.classList.contains("tk-bub")) { mgFloatOne(b); if (!still()) glideAnim(b, [{ opacity: 0 }, { opacity: 1 }], 120); }
-    return true;
-  }
-  /** The pointer at (x, y) over `t`: off the open token, the bubble goes; at rest TK_REST ms on a token, its bubble comes. */
-  function tkPointer(t, x, y, held) {
-    const ta = tkBox(t);
-    if (tk.open && !(ta && ta === tk.ta && tkSame(tkHitAt(ta, x, y), tk.tok))) tkClose(); /* plant:tk-leave */
-    if (tk.timer) { clearTimeout(tk.timer); tk.timer = 0; }
-    if (!ta || tk.open || held) return;
-    tk.timer = setTimeout(() => { tk.timer = 0; const hit = tkHitAt(ta, x, y); if (hit) tkOpen(ta, hit); }, TK_REST); /* plant:tk-rest */
-  }
-  /** A key: F1 (the registry's explainToken) in a box opens the bubble of the token at the caret; any other key puts the bubble away, Escape taken for it alone. */
-  function tkKey(ev) {
-    const ta = tkBox(ev.target);
-    const bare = ev.key === "F1" && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey;
-    const f1 = typeof StudioKeys !== "undefined" && StudioKeys.matchKey ? StudioKeys.matchKey(ev, "explainToken") : bare; /* plant:tk-f1-registry */
-    if (f1 && ta && typeof ta.selectionStart === "number") {
-      const tok = tkAt(ta.value, ta.selectionStart);
-      if (tok) { if (ev.preventDefault) ev.preventDefault(); tkOpen(ta, tok); return; } /* plant:tk-f1 */
-    }
-    if (tk.timer) { clearTimeout(tk.timer); tk.timer = 0; } /* plant:tk-typing */
-    if (!tk.open) return;
-    if (ev.key === "Escape") { if (ev.preventDefault) ev.preventDefault(); if (ev.stopImmediatePropagation) ev.stopImmediatePropagation(); }
-    tkClose(); /* plant:tk-key */
-  }
-  /* Taken before the preview's Escape and the stack's, so an Escape with the bubble up puts away the bubble alone. */
-  document.addEventListener("keydown", tkKey, true);
-  document.addEventListener("mousemove", (ev) => tkPointer(ev.target, ev.clientX, ev.clientY, !!ev.buttons), { capture: true, passive: true });
-  document.addEventListener("mouseout", (ev) => { if (!ev.relatedTarget) tkPointer(null); }, true);
-  document.addEventListener("scroll", () => { if (tk.open || tk.timer) tkClose(); }, { capture: true, passive: true }); /* plant:tk-scroll */
-
   /** Every open preview put away (F8, a window's own paint of another kind). */
   function pvCloseAll() {
     const e = S.open ? edsHere() : null;
@@ -6584,6 +6404,7 @@
     if (k.cards) where.push(C(k.cards, "{N} reply", "{N} replies"));
     if (k.facts) where.push(T("Quick facts"));
     if (k.vars) where.push(T("Variables"));
+    if (k.scenarios) where.push(T("Scenarios"));
     return where.join(", ");
   }
 
@@ -6925,7 +6746,7 @@
   }
   /** The note's box, in every scenario pane, hidden while the two forms agree; tagWinNotePaint fills it as the person types. */
   const tagWinNoteHtml = (note, l, sfx) => '<div class="hint" id="twNote-' + esc(l) + sfx + '"' + (note ? "" : " hidden") + ">"
-    + I("info") + "<span>" + plBind(esc(note)) + "</span></div>"; /* plant:pl-bind-note */
+    + I("info") + "<span>" + esc(note) + "</span></div>";
   function tagWinNotePaint() {
     const w = S.tagWin;
     if (!w || w.kind !== "request") return;
@@ -6938,7 +6759,7 @@
       const box = $("#twNote-" + l + sfx);
       if (!box) return;
       const note = tagWinFormNote(seen, l);
-      box.innerHTML = I("info") + "<span>" + plBind(esc(note)) + "</span>";
+      box.innerHTML = I("info") + "<span>" + esc(note) + "</span>";
       box.hidden = !note;
     });
   }
@@ -7075,7 +6896,7 @@
    *  switch of language says it in the other. */
   const tagWinSaid = (w) => (w && w.miss && w.missErr != null ? tagWinCap(saidText(w.missErr)) : "");
   /** The bubble under the required field: no button, no tab stop; the field names it in aria-describedby. */
-  const tagWinMissHtml = (said, id) => '<div class="bub mg-bub" data-side="below" id="' + id + '"><span class="bub-tip"></span><p>' + plBind(esc(said)) + "</p></div>";
+  const tagWinMissHtml = (said, id) => '<div class="bub mg-bub" data-side="below" id="' + id + '"><span class="bub-tip"></span><p>' + esc(said) + "</p></div>";
   /** The new card's title typed into ends its refusal, in place, as an intent's and a category's end (tagWinUnmark). */
   function ncUnmark(w, el) {
     w.miss = false;
@@ -13353,7 +13174,7 @@
     return codes.indexOf(S.leadOn) >= 0 ? S.leadOn : codes[0];
   }
   /* src/placeholders.mjs NOTELESS, the page's copy. */
-  const PR_NOTELESS = /^(?:card \S+ \([a-z]{2,3}\)|variables [A-Za-z0-9_]+): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./;
+  const PR_NOTELESS = /^(?:card \S+ \([a-z]{2,3}\)|tag \S+ (?:clause|topic|action) \([a-z]{2,3}\)|variables [A-Za-z0-9_]+): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./;
   function coverHtml() {
     onScreen("publish");
     const p = S.plan;
@@ -13361,7 +13182,10 @@
     const f = p.lint;
     const errs = f.errors > 0;
     /* A former scenario token among them is fixed, never published over, so no note is asked for (src/placeholders.mjs noteless). */
-    const unnoted = (f.rows || []).some((r) => r.severity === "error" && PR_NOTELESS.test(String(r.why || "")));
+    const unnotedRows = (f.rows || []).filter((r) => r.severity === "error" && PR_NOTELESS.test(String(r.why || "")));
+    const unnoted = unnotedRows.length > 0;
+    /* Every one in a scenario's forms (src/placeholders.mjs tokensMet names them "tag ..."): the line sends it there; any in a reply keeps the reply's. */
+    const inScenario = unnoted && unnotedRows.every((r) => /^tag /.test(String(r.why || "")));
     /* The canvas printed "0 errors, 7 warnings, 3 notes" and never printed a one. Both nouns
        are hers; only the singular is this build's, and it is the same word. The two counts are
        nouns and the comma between them is a frame of its own, so a language that would join or
@@ -13393,7 +13217,9 @@
       + (errs
         /* WHAT THE NOTE IS BEING WRITTEN OVER, on the screen where it is written: the note goes into the archive and the
            release notes beside these exact sentences (src/publish.mjs), the engine's own words, unedited. */
-        ? '<span class="n">' + esc(unnoted ? T("An old variable cannot be published: Etiuda no longer fills it, so the customer would see it"
+        ? '<span class="n">' + esc(inScenario ? T("An old variable cannot be published: Etiuda no longer fills it, so the customer would see it"
+            + " as typed. Mend it in the scenario's nominative or instrumental first.")
+          : unnoted ? T("An old variable cannot be published: Etiuda no longer fills it, so the customer would see it"
             + " as typed. Mend it in its reply first.") : T("Publishing with them needs a note saying why, and the note is kept in the"
             + " archive.")) + "</span>"
           + (f.rows || []).filter((r) => r.severity === "error")
@@ -14297,7 +14123,7 @@
     scrim.classList.toggle("press", press);
     $("#dlg").classList.toggle("press", press);
     if (!S.cover) { bubbleAt = null; coverBubble(false); scrim.hidden = true; $("#dlg").innerHTML = ""; return; }
-    const dlgHtml = newerOut(S.cover === "lang" ? langCoverHtml()
+    $("#dlg").innerHTML = newerOut(S.cover === "lang" ? langCoverHtml()
       : S.cover === "upgrade" ? upgradeCoverHtml()
       : S.cover === "team" ? teamCoverHtml()
       : S.cover === "pr-noteam" ? prNoTeamCoverHtml()
@@ -14314,8 +14140,6 @@
       : S.cover === "restore-edition" ? restoreCoverHtml()
       : S.cover === "undo-restore" ? undoRestoreCoverHtml()
       : S.cover === "signout" ? signOutCoverHtml() : coverHtml());
-    /* a question hung as the blue bubble binds its Polish one-letter words; a cover of another kind is a dialog, not a bubble */
-    $("#dlg").innerHTML = coverHangs() ? plBind(dlgHtml) : dlgHtml; /* plant:pl-bind-cover */
     scrim.hidden = false;
     coverBubble(coverHangs());
     /* The context is the one the bubble opened in; a repaint of the same bubble keeps it. */

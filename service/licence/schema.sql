@@ -772,3 +772,22 @@ CREATE TABLE IF NOT EXISTS licence_exclusions (
 );
 CREATE INDEX IF NOT EXISTS licence_exclusions_by_person ON licence_exclusions (person);
 CREATE INDEX IF NOT EXISTS licence_exclusions_by_address ON licence_exclusions (licence, address);
+-- A co-administrator's removal (migrations/0056_coadmin_revokes.sql, whose header says what each row holds; core.mjs coadmin/remove and
+-- coadminsBecome): no pending address added at or before it makes that person a co-administrator again.
+CREATE TABLE IF NOT EXISTS coadmin_revokes (
+  licence INTEGER NOT NULL,
+  person TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (licence, person)
+);
+CREATE INDEX IF NOT EXISTS coadmin_revokes_by_person ON coadmin_revokes (person);
+-- The administrator's card kept on the key that signed it (migrations/0057_directory_cards.sql, whose header says what each row holds;
+-- core.mjs licence/admin and directoryOf): that key, bound to nothing, reads the licence's seats and teams while the card is proved.
+CREATE TABLE IF NOT EXISTS directory_cards (
+  lead TEXT PRIMARY KEY,
+  licence INTEGER NOT NULL,
+  person TEXT NOT NULL,
+  proved_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS directory_cards_by_person ON directory_cards (person);
+CREATE INDEX IF NOT EXISTS directory_cards_by_licence ON directory_cards (licence);
