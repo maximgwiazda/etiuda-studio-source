@@ -1617,6 +1617,8 @@
     "Starting and closing": "Uruchamianie i zamykanie",
     "Start with Windows": "Uruchamiaj razem z systemem Windows",
     "Etiuda Studio starts in the tray when this Windows account signs in.": "Etiuda Studio uruchamia się w zasobniku po zalogowaniu do tego konta Windows.",
+    "Start on signing in": "Uruchamiaj po zalogowaniu",
+    "Etiuda Studio opens each time this account signs in to the desktop.": "Etiuda Studio otwiera się przy każdym logowaniu na to konto.",
     "When the window closes": "Po zamknięciu okna",
     "Stay in the tray": "Zostaje w zasobniku",
     "Show a notice at the first close": "Informuj przy pierwszym zamknięciu",
