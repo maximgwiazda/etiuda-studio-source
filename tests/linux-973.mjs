@@ -1,11 +1,11 @@
-/* LINUX STUDIO, BOARD 973: the tray's pictures, Start with Windows and Start on signing in (the autostart file), the pinned
- * shell the package names.
+/* LINUX STUDIO, BOARD 973: the tray's pictures, Start with Windows, the pinned shell the package
+ * names.
  *
  *     node tests/linux-973.mjs
  *
  * No window and no package build. process.platform is stubbed around the tray and the login act.
- * Plants, removed in a scratch copy (tests/plant-copy.mjs): the Linux tray's choice of PNG (tray-platform) reddens
- * lnx973-tray-linux; each deciding line of the autostart file and of the packaged guard reddens its start leg. ETIUDA_PLANTS=off skips it and counts it.
+ * One plant, removed in a scratch copy (tests/plant-copy.mjs): the Linux tray's choice of
+ * PNG (tray-platform) reddens lnx973-tray-linux. ETIUDA_PLANTS=off skips it and counts it.
  *
  * Node only. Exit 0 when every check holds, 1 when any fails.
  */
@@ -23,7 +23,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const require = createRequire(import.meta.url);
-const EXPECTED = 19; /* 12 less lnx973-folder-now and its plant, retired with the chosen folder; plus lnx973-start-file and its eight plants */
+const EXPECTED = 10; /* 12 less lnx973-folder-now and its plant, retired with the chosen folder */
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const BADGES = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "9+"];
@@ -162,8 +162,8 @@ check(pngBad.length === 0 && baseSame && base32 && namesCode,
   "lnx973-png every PNG the Linux tray names is a real PNG in the package list, and base.png is the icon's 32px frame: "
   + (pngBad.length ? pngBad.join(", ") : "the eleven") + " base=" + baseSame + " code=" + namesCode);
 
-function settingsHtml(platform, lang) {
-  const { page, node } = loadPage({ api: {}, uiLang: lang || "en" });
+function settingsHtml(platform) {
+  const { page, node } = loadPage({ api: {}, uiLang: "en" });
   page.S.host = { platform, loginItem: { openAtLogin: false } };
   page.S.screen = "settings";
   page.S.sx.sec = "general";
@@ -172,23 +172,17 @@ function settingsHtml(platform, lang) {
   if (node) { /* the stand-in is loaded so the page's own painters run */ }
   return html;
 }
-let rowLinux = "", rowLinuxPl = "", rowWin = "", rowErr = "";
+let rowLinux = "", rowWin = "", rowErr = "";
 try {
   rowLinux = settingsHtml("linux");
-  rowLinuxPl = settingsHtml("linux", "pl");
   rowWin = settingsHtml("win32");
 } catch (e) { rowErr = String(e && e.message || e); }
-const linuxRow = rowLinux.indexOf('data-row="startwin"') >= 0 && rowLinux.indexOf("Start on signing in") >= 0
-  && rowLinux.indexOf("Etiuda Studio opens each time this account signs in to the desktop.") >= 0
-  && rowLinux.indexOf("Start with Windows") < 0 && rowLinux.indexOf("Windows account") < 0;
-const linuxRowPl = rowLinuxPl.indexOf('data-row="startwin"') >= 0 && rowLinuxPl.indexOf("Uruchamiaj po zalogowaniu") >= 0
-  && rowLinuxPl.indexOf("Etiuda Studio otwiera się przy każdym logowaniu na to konto.") >= 0 && rowLinuxPl.indexOf("Windows") < 0;
-const winRowThere = rowWin.indexOf("Start with Windows") >= 0 && rowWin.indexOf('data-row="startwin"') >= 0
-  && rowWin.indexOf("Start on signing in") < 0;
+const linuxRowGone = rowLinux.indexOf("Start with Windows") < 0 && rowLinux.indexOf('data-row="startwin"') < 0;
+const winRowThere = rowWin.indexOf("Start with Windows") >= 0 && rowWin.indexOf('data-row="startwin"') >= 0;
 const hostGives = /\n {2}platform: process\.platform,?\n/.test(mainText);
-check(!rowErr && linuxRow && linuxRowPl && winRowThere && hostGives,
-  "lnx973-start-row Start on signing in is drawn on linux in both languages and Start with Windows on win32 alone, from the host's platform: "
-  + (rowErr || "linux=" + linuxRow + " pl=" + linuxRowPl + " win=" + winRowThere + " host=" + hostGives));
+check(!rowErr && linuxRowGone && winRowThere && hostGives,
+  "lnx973-start-row Start with Windows is absent on linux and present on win32, from the host's platform: "
+  + (rowErr || "linux=" + !linuxRowGone + " win=" + winRowThere + " host=" + hostGives));
 
 function extractHandler(src) {
   const key = 'answer("studio:login-item-set", async (e, on) => {';
@@ -204,100 +198,30 @@ function extractHandler(src) {
 }
 const handlerBody = extractHandler(mainText);
 const loginItemSrc = extractFunction(mainText, "loginItemTo");
-const stateSrc = extractFunction(mainText, "loginItemStateNow");
-let act = null, actErr = "";
+let actLinux = null, actWin = null, wrote = [], actErr = "";
 try {
   const run = async (platform) => {
     const calls = [];
     const fn = new Function("process", "loginItemTo", "return async function(e, on) {" + handlerBody + "\n};")(
       { platform }, (on) => { calls.push(on); return true; });
-    return { answer: await fn(null, true), calls };
+    const answer = await fn(null, true);
+    return { answer, calls };
   };
-  const door = (platform, packaged) => {
-    const wrote = [], logins = [];
-    const f = new Function("process", "app", "setLoginItemSettings", "setLinuxAutostart", "APP_IDS", loginItemSrc + "\nreturn loginItemTo;")(
-      { platform }, { isPackaged: packaged, getLoginItemSettings() { return { openAtLogin: false, launchItems: [] }; } },
-      (app, on) => { logins.push(on); }, (on) => { wrote.push(on); }, { studio: "app.etiuda.studio" });
-    const a = f(true), b = f(false);
-    return { wrote, logins, a, b };
-  };
-  const stateOf = (platform, fileOn) => new Function("process", "app", "linuxAutostartOn", "APP_IDS", "loginItemOn",
-    stateSrc + "\nreturn loginItemStateNow;")({ platform }, { getLoginItemSettings() { return { launchItems: [] }; } },
-    () => fileOn, { studio: "app.etiuda.studio" }, () => false)();
-  act = {
-    linux: await run("linux"), win: await run("win32"), mac: await run("darwin"),
-    onLinux: door("linux", true), loose: door("linux", false), onWin: door("win32", true),
-    stateOn: stateOf("linux", true), stateOff: stateOf("linux", false),
-  };
+  actLinux = await run("linux");
+  actWin = await run("win32");
+  if (loginItemSrc) {
+    const door = new Function("process", "app", "setLoginItemSettings", loginItemSrc + "\nreturn loginItemTo;")(
+      { platform: "linux" },
+      { isPackaged: true, getLoginItemSettings() { return { openAtLogin: false }; } },
+      (app, on) => { wrote.push(on); });
+    door(true);
+  }
 } catch (e) { actErr = String(e && e.message || e); }
-const wroteFile = !!act && act.onLinux.wrote.join() === "true,false" && act.onLinux.logins.length === 0 && act.onLinux.a === true;
-const looseNothing = !!act && act.loose.wrote.length === 0 && act.loose.logins.length === 0;
-const answers = !!act && act.linux.answer.ok === true && act.linux.calls.join() === "true"
-  && act.win.answer.ok === true && act.win.calls.join() === "true" && act.mac.answer.ok === false && act.mac.calls.length === 0;
-const winLogin = !!act && act.onWin.wrote.length === 0 && act.onWin.logins.length > 0;
-const stateReads = !!act && act.stateOn.openAtLogin === true && act.stateOff.openAtLogin === false;
-check(!actErr && !!handlerBody && !!loginItemSrc && !!stateSrc && wroteFile && looseNothing && answers && winLogin && stateReads,
-  "lnx973-start-act on linux the act writes and removes the autostart file for a packaged Studio only, and the state reads it; win32 still writes the login item and no file; any other platform is refused: "
-  + (actErr || JSON.stringify({ wroteFile, looseNothing, answers, winLogin, stateReads })));
-
-/* The file itself, from the module and a scratch XDG folder under this tree: the real home is never named. */
-{
-  const { setLinuxAutostart, linuxAutostartOn, buildAutostartFile } = require("../src/linux-autostart.cjs");
-  fs.mkdirSync(path.join(ROOT, "scratch"), { recursive: true });
-  const mk = (l) => fs.mkdtempSync(path.join(ROOT, "scratch", "autostart-" + l + "-"));
-  const x = mk("xdg"), home = mk("home");
-  const dir = path.join(x, "autostart"), file = path.join(dir, "etiuda-studio.desktop");
-  const base = { platform: "linux", env: { XDG_CONFIG_HOME: x }, home, execPath: "/opt/Etiuda Studio/etiuda-studio" };
-  const WANT = "[Desktop Entry]\nType=Application\nName=Etiuda Studio\nExec=\"/opt/Etiuda Studio/etiuda-studio\" --hidden\nX-GNOME-Autostart-enabled=true\n";
-  const guard = (f) => { try { return f() === true; } catch { return false; } };
-  const legs = {};
-  legs.on = guard(() => { setLinuxAutostart(true, base); return fs.readFileSync(file, "utf8") === WANT; });
-  legs.state = guard(() => linuxAutostartOn(base) === true
-    && linuxAutostartOn(Object.assign({}, base, { execPath: "/opt/Elsewhere/etiuda-studio" })) === false);
-  legs.off = guard(() => {
-    const desk = path.join(dir, "etiuda.desktop");
-    fs.writeFileSync(desk, "[Desktop Entry]\nName=Etiuda\n");
-    setLinuxAutostart(false, base);
-    const gone = !fs.existsSync(file) && fs.existsSync(desk) && linuxAutostartOn(base) === false;
-    setLinuxAutostart(false, base);
-    return gone;
-  });
-  legs.other = guard(() => {
-    const theirs = "[Desktop Entry]\nType=Application\nName=Etiuda Studio\nExec=/usr/bin/etiuda-studio --hidden\nX-GNOME-Autostart-enabled=true\n";
-    fs.writeFileSync(file, theirs);
-    setLinuxAutostart(false, base);
-    return fs.readFileSync(file, "utf8") === theirs && linuxAutostartOn(base) === false;
-  });
-  legs.disabled = guard(() => {
-    const ours = (extra) => WANT.replace("X-GNOME-Autostart-enabled=true", extra);
-    const reads = [ours("Hidden=true"), ours("X-GNOME-Autostart-enabled=false"), WANT + "Hidden=true\n"].map((t) => {
-      fs.writeFileSync(file, t);
-      return linuxAutostartOn(base);
-    });
-    fs.writeFileSync(file, WANT + "Hidden=true\n");
-    setLinuxAutostart(true, base);
-    return reads.every((r) => r === false) && fs.readFileSync(file, "utf8") === WANT && linuxAutostartOn(base) === true;
-  });
-  legs.appimage = guard(() => {
-    const env = { XDG_CONFIG_HOME: x, APPIMAGE: "/home/me/Etiuda-Studio-1.AppImage" };
-    setLinuxAutostart(true, Object.assign({}, base, { env }));
-    return fs.readFileSync(file, "utf8").split("\n").includes("Exec=/home/me/Etiuda-Studio-1.AppImage --hidden")
-      && linuxAutostartOn(Object.assign({}, base, { env })) === true;
-  });
-  legs.platform = guard(() => {
-    const y = mk("xdgwin");
-    return setLinuxAutostart(true, { platform: "win32", env: { XDG_CONFIG_HOME: y }, home, execPath: "C:\\Etiuda Studio.exe" }) === null
-      && !fs.existsSync(path.join(y, "autostart")) && linuxAutostartOn({ platform: "win32", env: { XDG_CONFIG_HOME: x }, home, execPath: base.execPath }) === false;
-  });
-  legs.fallback = guard(() => {
-    setLinuxAutostart(true, { platform: "linux", env: {}, home, execPath: "/opt/Etiuda Studio/etiuda-studio" });
-    return fs.readFileSync(path.join(home, ".config", "autostart", "etiuda-studio.desktop"), "utf8") === WANT;
-  });
-  legs.quoted = buildAutostartFile({ name: "N", exe: "/opt/a b/$x\"y%z", args: ["--hidden"] }).includes('Exec="/opt/a b/\\$x\\"y%%z" --hidden\n');
-  check(Object.values(legs).every(Boolean),
-    "lnx973-start-file the autostart file is written with Type, Name, Exec and X-GNOME-Autostart-enabled, read back (off when the file names another program or is disabled), removed alone and only when it is this program's, takes the AppImage path, is not made off linux, and falls back to home/.config: "
-    + JSON.stringify(legs));
-}
+const refused = !!(actLinux && actLinux.answer && actLinux.answer.ok === false && actLinux.calls.length === 0 && wrote.length === 0);
+const allowed = !!(actWin && actWin.answer && actWin.answer.ok === true && actWin.calls.length === 1 && actWin.calls[0] === true);
+check(!actErr && !!handlerBody && refused && allowed,
+  "lnx973-start-act the login act is refused off Windows and written on win32: "
+  + (actErr || JSON.stringify({ linux: actLinux, win: actWin && actWin.answer, wrote })));
 
 const realFiles = builderFiles();
 const named = shellNamedBy(realFiles, ROOT);
@@ -321,14 +245,6 @@ copyPlants({
   plants: [
     { mark: "tray-platform", leg: "lnx973-tray-linux", rel: "shell/main.js",
       line: '    if (false) return trayPng(badge); /* plant:tray-platform */' },
-    { mark: "login-packaged-linux", leg: "lnx973-start-act", rel: "shell/main.js", line: "    if (false) return false;" },
-    { mark: "autostart-write", leg: "lnx973-start-file", rel: "src/linux-autostart.cjs", line: "    void 0;" },
-    { mark: "autostart-remove", leg: "lnx973-start-file", rel: "src/linux-autostart.cjs", line: "    void 0;" },
-    { mark: "autostart-own", leg: "lnx973-start-file", rel: "src/linux-autostart.cjs", line: "    void 0;" },
-    { mark: "autostart-disabled", leg: "lnx973-start-file", rel: "src/linux-autostart.cjs", line: "  return true;" },
-    { mark: "autostart-state", leg: "lnx973-start-file", rel: "src/linux-autostart.cjs", line: "  return false;" },
-    { mark: "autostart-appimage", leg: "lnx973-start-file", rel: "src/linux-autostart.cjs", line: "  const exe = o.execPath || process.execPath;" },
-    { mark: "autostart-platform", leg: "lnx973-start-file", rel: "src/linux-autostart.cjs", line: "  if (false) return null;" },
   ],
 });
 

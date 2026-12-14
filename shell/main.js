@@ -81,7 +81,6 @@ const thread = require(path.join(ROOT, "src", "studio-thread.cjs"));
 const { roomFor } = require(path.join(ROOT, "src", "window-size.cjs"));
 const { windowFile, readWindowPlace, saveWindowPlace, maximizedArea } = require(path.join(ROOT, "src", "window-place.cjs"));
 const { ownFrame } = require(path.join(ROOT, "src", "own-frame.cjs"));
-const { setLinuxAutostart, linuxAutostartOn } = require(path.join(ROOT, "src", "linux-autostart.cjs"));
 const { watchPage } = require("../engine/pinned/shell/page-watch.cjs");
 const { wordsFor, LOOK: RECOVERY_LOOK } = require(path.join(ROOT, "src", "recovery.cjs"));
 const { editWordsFor, editMenuFor } = require(path.join(ROOT, "src", "edit-menu.cjs"));
@@ -1745,8 +1744,7 @@ answer("studio:host", async () => ({
 /* THE ONE DOOR TO THE WINDOWS LOGIN ITEMS (a write to the HKCU Run key): only a packaged Studio writes, and only when the
    state differs, so a reset, a clear or a lab run of an unpackaged Studio never touches the installed app's entry (the
    test architect). The Start with Windows switch, Reset defaults and Clear local memory all come through here.
-   Off Windows and Linux there is no login item to write, and the act is refused. On Linux the item is Studio's own XDG
-   autostart file, written and removed here and nowhere else.
+   Off Windows there is no login item to write, and the act is refused.
    STUDIO'S OWN NAME, app.etiuda.studio, the one its uninstaller deletes: the pinned tray.cjs names the desk's value when
    given no name, so until 2026-11-12 Studio's switch replaced a desk's own start entry with Studio, and its read through
    openAtLogin, which compares the arguments and so never matches the --hidden written, said off: an Off, a Reset or a Clear
@@ -1760,11 +1758,6 @@ function loginItemsNow() {
   return { own: loginItemOn(got, APP_IDS.studio), strays, any: items.some((i) => i && i.enabled !== false) };
 }
 function loginItemTo(on) {
-  if (process.platform === "linux") {
-    if (!app.isPackaged) return false; /* plant:login-packaged-linux */
-    setLinuxAutostart(!!on);
-    return true;
-  }
   if (process.platform !== "win32") return false;
   if (!app.isPackaged) return false; /* plant:login-packaged */
   let now = null;
@@ -1777,7 +1770,7 @@ function loginItemTo(on) {
 }
 
 answer("studio:login-item-set", async (e, on) => {
-  if (process.platform !== "win32" && process.platform !== "linux") return { ok: false };
+  if (process.platform !== "win32") return { ok: false };
   try { loginItemTo(!!on); return { ok: true }; }
   catch (err) { return { error: String(err && err.message || err) }; }
 });
@@ -8770,10 +8763,6 @@ function setTrayNotes(on) {
    does (loginItemTo above). */
 function loginItemStateNow() {
   let openAtLogin = false;
-  if (process.platform === "linux") {
-    try { openAtLogin = linuxAutostartOn(); } catch { /* the file could not be read */ }
-    return { openAtLogin };
-  }
   try {
     const now = loginItemsNow();
     openAtLogin = !!(now && now.any);

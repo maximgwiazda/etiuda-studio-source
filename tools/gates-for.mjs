@@ -181,6 +181,7 @@ export const SCANS = {
   "tests/tick-label.mjs": ["ui/index.html", "ui/app.js"],
   "tests/licence.mjs": ["packaging/license_en.txt", "packaging/license_pl.txt", "ui/lang.js", "packaging/*"],
   "tests/linux-build.mjs": ["packaging/etiuda-studio.ico", "shell/main.js"],
+  "tests/release-linux.mjs": ["tools/release.mjs", "tools/release-linux.mjs", "tools/linux-test.cjs", "electron-builder.js"],
   "tests/format-said.mjs": ["ui/lang.js"],
   "tests/editor-sticky.mjs": ["ui/index.html"],
   "tests/thread-electron.mjs": ["src/**/*.{mjs,js,cjs}"],

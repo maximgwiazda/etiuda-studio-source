@@ -126,14 +126,11 @@ let doorButtonsWere = false;
       + sxBtn("pick-root", T("Change folder…"), "change"));
   }
   function sxStartWinRow() {
-    const plat = S.host && S.host.platform;
-    if (plat !== "win32" && plat !== "linux") return "";
+    if (!S.host || S.host.platform !== "win32") return "";
     const on = !!(S.host && S.host.loginItem && S.host.loginItem.openAtLogin);
-    const label = plat === "linux" ? T("Start on signing in") : T("Start with Windows");
-    return sxRow("startwin", "forward", label,
-      plat === "linux" ? T("Etiuda Studio opens each time this account signs in to the desktop.")
-        : T("Etiuda Studio starts in the tray when this Windows account signs in."),
-      seg("set-start-win", [["no", T("Off")], ["yes", T("On")]], on ? "yes" : "no", "", label));
+    return sxRow("startwin", "forward", T("Start with Windows"),
+      T("Etiuda Studio starts in the tray when this Windows account signs in."),
+      seg("set-start-win", [["no", T("Off")], ["yes", T("On")]], on ? "yes" : "no", "", T("Start with Windows")));
   }
   function sxCloseHowRow() {
     const now = S.quitOnClose ? "quit" : "stay";
