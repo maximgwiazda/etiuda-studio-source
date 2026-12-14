@@ -396,15 +396,12 @@ const AI = /\bAI service\b/;
 /* The engine's wording that carries the exception, as it stands, and whether Studio's paragraph holds it. */
 const exception = (/except to an AI service[\s\S]*?turned off\./.exec(engine) || [""])[0];
 
-/* CONTROLS: both paragraphs were found and are the same clause (each holds the pass sentence), and the engine's names the exception. */
-check(studio.startsWith("Privacy.") && engine.startsWith("Privacy.") && studio.includes("learns only the team leader's public key") && engine.includes("learns only the team leader's public key"),
+/* CONTROLS: both paragraphs were found and are the same clause (each holds the sentence on where the files are stored), and the engine's names the exception. */
+check(studio.startsWith("Privacy.") && engine.startsWith("Privacy.") && studio.includes("The files are stored in the European Union") && engine.includes("The files are stored in the European Union"),
   "P5c1 both paragraphs were found and are the same clause: " + studio.length + " and " + engine.length + " characters");
 check(AI.test(engine) && exception.length > 0, "P5c2 the engine's paragraph names the AI service exception");
-/* THE CANDIDATE: Studio's names it as the engine's does. Held back, counted not run and never passed, until the clause is signed. */
-const P5_HELD = "waiting on the owner's signature of the Studio licence clause";
-if (P5_HELD) { notRun++; process.stdout.write("  NOT RUN P5 Studio's privacy paragraph names the AI service exception as the engine's does ("
-  + P5_HELD + "); Studio's paragraph names it now: " + AI.test(studio) + NL); }
-else check(AI.test(studio),
+/* Studio's paragraph names the exception as the engine's does. */
+check(AI.test(studio),
   "P5 Studio's privacy paragraph names the AI service exception as the engine's does; the engine's words Studio's paragraph lacks ("
   + exception.split(/\s+/).length + " words): " + JSON.stringify(exception));
 
