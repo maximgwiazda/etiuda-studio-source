@@ -123,7 +123,7 @@ if (testOnly("STUDIO_NO_PROXY_SERVER") !== "off") {
  * refuses, so nothing sealed can be orphaned there. On those alone, and only where a keyring answers unlocked
  * (src/keyring-bus.cjs), libsecret is asked for; a recognised desktop's store, or one the command line names, is never
  * changed, since a key sealed under it would be orphaned. The engine's shell does the same; tests/shell-guards.mjs 14. */
-const { keyringAnswers } = require(path.join(ROOT, "src", "keyring-bus.cjs"));
+const { keyringAnswers, trayHostAnswers } = require(path.join(ROOT, "src", "keyring-bus.cjs"));
 function chromiumDesktop(env) {
   const session = env.DESKTOP_SESSION || "", has = n => Object.prototype.hasOwnProperty.call(env, n);
   if (env.XDG_CURRENT_DESKTOP !== undefined) for (const v of String(env.XDG_CURRENT_DESKTOP).split(":").map(s => s.trim()).filter(Boolean)) {
@@ -1779,7 +1779,7 @@ answer("studio:login-item-state", async () => {
 });
 answer("studio:close-policy-set", async (e, quit) => {
   storeQuitOnClose(!!quit);
-  return { ok: true, quitOnClose: !!quit };
+  return { ok: true, quitOnClose: readQuitOnClose() };
 });
 answer("studio:close-policy-state", async () => {
   return { quitOnClose: readQuitOnClose() };
@@ -8720,12 +8720,29 @@ function trayWords() {
 }
 
 function launchHidden() {
-  return Array.isArray(process.argv) && process.argv.includes("--hidden");
+  return Array.isArray(process.argv) && process.argv.includes("--hidden")
+    && trayHostShown(); /* plant:hidden-tray */
 }
 
 let quitOnClose = false;
 let quitOnCloseKnown = false;
+/* A WINDOW CLOSED INTO THE TRAY MUST BE FOUND THERE AGAIN. On Linux an icon shows only where a StatusNotifier host runs,
+   and Electron makes a tray whether or not one does, so there the host's answer decides and no answer is no host: the
+   close quits as Quit on close would, a start with --hidden opens its window, and Settings shows Quit. Asked at start and
+   again when the tray is made, through src/keyring-bus.cjs trayHostAnswers. */
+function trayShown(platform, hostAnswers) {
+  if (platform !== "linux") return true; /* plant:tray-shown-platform */
+  let shown = false;
+  try { shown = hostAnswers() === true; } catch { shown = false; } /* plant:tray-shown-host */
+  return shown;
+}
+let trayHostSeen = null;
+function trayHostShown(fresh) {
+  if (fresh || trayHostSeen === null) trayHostSeen = trayShown(process.platform, trayHostAnswers);
+  return trayHostSeen;
+}
 function readQuitOnClose() {
+  if (!trayHostShown()) return true; /* plant:tray-host-quit */
   if (!quitOnCloseKnown) {
     const s = readStore();
     quitOnClose = !!(s && s.quitOnClose);
@@ -8930,6 +8947,7 @@ function ensureTray() {
       onQuit: () => { trayQuit(); },
       items: trayMenuItems(),
     });
+    trayHostShown(true);
     if (typeof rebuildTrayMenu === "function") rebuildTrayMenu();
   } catch (e) {
     console.error("studio: the tray could not be created - " + e.message);
@@ -9490,6 +9508,7 @@ if (studioRuns) app.whenReady().then(async () => {
   session.defaultSession.setPermissionCheckHandler(() => false);
   session.defaultSession.setDevicePermissionHandler(() => false);
   if (SPELLING) spellingFromPackage(session.defaultSession);
+  trayHostShown(true);
   const win = createWindow();
   const asideAt = app.isPackaged ? setTimeout(dropSetAside, 10000) : null; /* only a packaged build has a copy aside to drop */
   if (asideAt && asideAt.unref) asideAt.unref();

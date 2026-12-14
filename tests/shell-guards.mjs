@@ -145,7 +145,7 @@ const require = createRequire(import.meta.url);
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 /* RETIRED (B1b, the key screens go): five checks with plants and without, 2r, 904c, 904d, 904e and 19e, so 229 - 5 = 224 and 271 - 5 = 266. */
 /* RETIRED with the hand-carried link: 18h (the screen's read letting in a request that proved an invitation), so 224 - 1. */
-const EXPECTED = PLANTS_OFF ? 211 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 : 240 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1; /* and 2l3 */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
+const EXPECTED = PLANTS_OFF ? 211 - 6 + 5 + 9 + 5 + 1 + 4 - 5 - 1 + 1 + 1 : 240 - 6 + 8 + 9 + 5 + 5 + 4 + 2 + 4 - 5 - 1 + 1 + 1; /* and 2l3 */ /* and 14g, the tray host's question */ /* and four of the review count's (2l2, 12j, 12k, 12l) */ /* two of main's (5b, and with plants 5c: N14, showOverwriteConfirmation) and two of this branch's (17d, and with plants 17q); 212 and 241, less 2o and 2p (the code door, P2), 2c (the chosen folder), 2m, 2n, 19a1, 19c, 19i and 19j (studio:team-sealed and the key the first publish made, 2026-11-26), and 12i and 12j added; and 25a to 25i, with plants 25j's five (Point to this catalog's folder) */
 let LR_PROBE = null; /* 21b probe of the refused licence file name, kept for 22h10 */
 const REG_TOOL = "C:\\Windows\\System32\\reg.exe";
 const REG_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
@@ -2715,6 +2715,10 @@ async function main() {
       const s = await loadShell(name, Object.assign({ platform, env: Object.assign({}, CLEAR, env), bus: RING }, o || {})); s.done(); return s; };
     const store = (s) => s.switched.filter((w) => /password-store/.test(w));
     const told = (s) => s.said.filter((l) => /keyring/.test(l));
+    /* The fourth question, whether a tray host's watcher has an owner, is asked at start on Linux whatever the desktop (14g);
+       the keyring's legs count the other three. */
+    const WATCHER = "string:org.kde.StatusNotifierWatcher";
+    const ringCalls = (s) => s.busCalls.filter((a) => a.indexOf(WATCHER) < 0);
     const SAID = "studio  this desktop names no keyring Chromium knows, so Studio asks for one by name: --password-store=gnome-libsecret";
     const basic = [];
     for (const [i, env] of [{}, { XDG_CURRENT_DESKTOP: "LXQt" }, { XDG_CURRENT_DESKTOP: "sway" }, { DESKTOP_SESSION: "kde" }].entries())
@@ -2727,18 +2731,18 @@ async function main() {
       { XDG_CURRENT_DESKTOP: "KDE" }, { XDG_CURRENT_DESKTOP: "X-Cinnamon" }, { XDG_CURRENT_DESKTOP: "XFCE" },
       { XDG_CURRENT_DESKTOP: "MATE", DESKTOP_SESSION: "mate" }, { XDG_CURRENT_DESKTOP: "COSMIC" }].entries())
       kept.push(await as("ring-kept-" + i, "linux", env));
-    check(kept.every((s) => store(s).length === 0 && told(s).length === 0 && s.busCalls.length === 0),
+    check(kept.every((s) => store(s).length === 0 && told(s).length === 0 && ringCalls(s).length === 0),
       "14b where Chromium names a keyring for the desktop (GNOME, KDE 4 and 6, Cinnamon, XFCE, MATE, COSMIC) Studio changes"
-      + " nothing and asks the bus nothing, so a key sealed there stays open: " + JSON.stringify(kept.map((s) => [store(s).length, s.busCalls.length])));
+      + " nothing and asks the bus nothing about a keyring, so a key sealed there stays open: " + JSON.stringify(kept.map((s) => [store(s).length, ringCalls(s).length])));
     const NONE = "studio  this desktop names no keyring Chromium knows, and none answers unlocked on the session bus, so none is asked for";
     const deaf = [];
     for (const [i, b] of [bus(false, "/", true), bus(true, "/", false), bus(true, "/org/freedesktop/secrets/collection/login", true), null].entries())
       deaf.push(await as("ring-deaf-" + i, "linux", { XDG_CURRENT_DESKTOP: "LXQt" }, { bus: b }));
     check(deaf.every((s) => store(s).length === 0 && JSON.stringify(told(s)) === JSON.stringify([NONE]))
-      && deaf[0].busCalls.length === 1 && deaf[0].busCalls[0].indexOf("org.freedesktop.DBus.NameHasOwner") > -1,
+      && ringCalls(deaf[0]).length === 1 && ringCalls(deaf[0])[0].indexOf("org.freedesktop.DBus.NameHasOwner") > -1,
       "14f on LXQt where no keyring answers unlocked (none running, where only its name is asked, so none is started; one with"
       + " no default collection; one locked; no bus at all) nothing is asked for and Studio says so: "
-      + JSON.stringify(deaf.map((s) => [store(s).length, s.busCalls.length])));
+      + JSON.stringify(deaf.map((s) => [store(s).length, ringCalls(s).length])));
     const named = [await as("ring-named", "linux", { XDG_CURRENT_DESKTOP: "LXQt" }, { switches: ["password-store"] }),
       await as("ring-selection", "linux", { XDG_CURRENT_DESKTOP: "LXQt" }, { switches: ["enable-encryption-selection"] })];
     check(named.every((s) => store(s).length === 0),
@@ -2746,6 +2750,14 @@ async function main() {
     const win = await as("ring-windows", "win32", {});
     check(JSON.stringify(win.switched) === '["no-proxy-server"]' && told(win).length === 0 && win.busCalls.length === 0,
       "14D CONTROL: on Windows, with no desktop named, Studio's switches are the proxy's alone, as before: " + JSON.stringify(win.switched));
+    /* The fourth ruled question, held whole: on Linux the session bus is asked whether the tray host's watcher has an owner,
+       read-only, with the keyring's options, and nothing else beside the keyring's three; on Windows nothing is asked. */
+    const Q = ["--session", "--print-reply=literal", "--reply-timeout=1500"];
+    const FOURTH = JSON.stringify(Q.concat(["--dest=org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.NameHasOwner", WATCHER]));
+    const asked = [...basic, ...kept, ...deaf].map((s) => s.busCalls.filter((a) => a.indexOf(WATCHER) > -1).map((a) => JSON.stringify(a)));
+    check(asked.every((a) => a.length >= 1 && a.every((x) => x === FOURTH)) && win.busCalls.length === 0,
+      "14g on Linux the session bus is asked the fourth ruled question, whether the tray host's watcher has an owner, read-only and"
+      + " nothing more, at every start; on Windows nothing: " + JSON.stringify(asked.map((a) => a.length)));
     const APPEND = "app.commandLine.appendSwitch(...KEYRING_SWITCH);", TEXT = fs.readFileSync(MAIN, "utf8");
     const at = path.join(SCRATCH, "ring-cut");
     for (const d of ["shell", "src", "ui", "engine/pinned/shell"]) fs.cpSync(path.join(ROOT, d), path.join(at, d), { recursive: true });

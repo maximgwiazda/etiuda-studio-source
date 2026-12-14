@@ -64,8 +64,6 @@ const SIGNIN_SECRET = signinSecret.signinSecretResources(process.env, output);
 const testService = require("./tools/test-service.cjs");
 // THE SELLER'S ADDRESS (tools/seller-address.cjs): only where ETIUDA_PACK_SELLER_ADDRESS names its private file for the packaging command.
 const sellerAddress = require("./tools/seller-address.cjs");
-// THE LINUX TEST BUILD (tools/linux-test.cjs): only where ETIUDA_PACK_LINUX_TEST is set for the packaging command, which tools/release.mjs does on Linux.
-const linuxTest = require("./tools/linux-test.cjs");
 
 // THE SIGNING HOOK, the engine's unchanged: one route or none, chosen by which variables are set.
 // With none the block is absent and electron-builder packages unsigned. No route holds a secret
@@ -114,7 +112,7 @@ function installList(context, pinned) {
   return n;
 }
 
-module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testService.testServiceConfig({
+module.exports = sellerAddress.sellerConfig(testService.testServiceConfig({
   // A DIFFERENT appId FROM THE ENGINE'S app.etiuda.desktop, on purpose. The two products install
   // side by side on one machine, and NSIS derives the uninstall registry key and the per-user
   // install folder from this; sharing it would make installing one uninstall the other.
@@ -328,4 +326,4 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
   // NO fileAssociations. The engine claims .ec because a catalog is the desk's document; Studio
   // edits projects and publishes .ec files, and two apps claiming one extension is a fight the
   // customer sees. If Studio is ever to own .ec, the engine has to give it up in the same change.
-}, process.env, __dirname), process.env, __dirname, output), process.env);
+}, process.env, __dirname), process.env, __dirname, output);
