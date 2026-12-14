@@ -215,6 +215,7 @@
  *        desk's mirror is still there, and both team keys are kept
  *   g2s18 the page says after the deletion, in the copywriter's words, in English and in Polish, that a renewal brings the team back, and the
  *        earlier steps say where a licence is renewed as she corrected it (Menu, then Settings, then Licence)
+ *   g2s48 hourly checks post a grant only once its end has moved twelve hours past the relay's, or where the relay's ends within twelve
  *   g2s19 the test architect's H1: a create that makes the space again, its answer lost after the relay made it, is finished at the next
  *        sync: the roster enrolled, the kept desk back
  *   g2s20 another key's create on a swept id is refused swept-other-lead; the lead's own team is not marked taken, and comes back at its next sync
@@ -6944,6 +6945,34 @@ LEGS.g2s46 = async () => {
    refuses the freed desk's earlier certificate; a later grant that says nothing new is not posted; a record kept before the
    record held the issue is owed once and then quiet. The second pass is a team whose seats follow Entra, where only seats.live
    moves. */
+/* HOURLY CHECKS DO NOT POST HOURLY: the quiet check runs each hour and each brings a grant whose end has moved an hour on; one is posted
+   only once its end has moved twelve hours past what the relay was last told, or where what the relay holds ends within those twelve. */
+LEGS.g2s48 = async () => {
+  const HOUR = 60 * 60 * 1000, L = await g2Lead("g2s48");
+  await L.sync();
+  const first = L.grantPosts().length, byHour = [];
+  for (let h = 1; h <= 13; h++) {
+    L.at(L.T0 + h * HOUR);
+    granted(L.s.keyAt, L.s.lead.public, L.T0 + h * HOUR);
+    await L.sync();
+    byHour.push(L.grantPosts().length - first);
+  }
+  await L.s.runner.stop();
+  /* A held grant that ends within the twelve hours: the next one is posted whatever it adds. */
+  const E = await g2Lead("g2s48e", { fields: { until: Date.now() + 6 * HOUR } });
+  await E.sync();
+  const e0 = E.grantPosts().length;
+  E.at(E.T0 + HOUR);
+  granted(E.s.keyAt, E.s.lead.public, E.T0 + HOUR, { fields: { until: E.T0 + 7 * HOUR } });
+  await E.sync();
+  const endingPosted = E.grantPosts().length === e0 + 1;
+  await E.s.runner.stop();
+  /* The first grant was made a moment after T0, so the hour-twelve grant may fall a moment short of the step: one post by hour thirteen. */
+  const ok = { quietEleven: byHour.slice(0, 11).every((n) => n === 0), oneByThirteen: byHour[12] === 1, endingPosted };
+  check(Object.values(ok).every((v) => v === true), "g2s48 hourly checks post a grant to the relay only once its end has moved twelve hours, or where the relay's"
+    + " ends within them: " + g2Line(ok) + "; posts by hour " + JSON.stringify(byHour));
+};
+
 LEGS.g2s47 = async () => {
   const Client = await import("../src/licence-client.mjs");
   const HOUR = 60 * 60 * 1000, ok = {}, bad = [];
@@ -9514,6 +9543,7 @@ const PLANTS = [
   { leg: "g2s2", file: "src/relay.mjs", mark: "g2s-route", line: "  const r = await post(o.request, base(o.url) + \"/t/\" + o.rt + \"/renew\", { grant: o.grant });" },
   { leg: "g2s3", file: "src/relay.mjs", mark: "g2s-taken", line: "        ;" },
   { leg: "g2s3", file: "src/relay.mjs", mark: "g2s-told", line: "  return false;" },
+  { leg: "g2s48", file: "src/relay.mjs", mark: "g2s-grant-step", line: "  || true);" },
   { leg: "g2s3", file: "src/relay.mjs", mark: "g2s-unknown", line: "  if (!g) return !!l && Number.isSafeInteger(l.until) && l.until < grant.until;" },
   { leg: "g2s4", file: "src/relay.mjs", mark: "g2s-refused", line: "        ;" },
   { leg: "g2s4", file: "src/relay.mjs", mark: "g2s-ok", line: "      if (true) {" },

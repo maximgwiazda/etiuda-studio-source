@@ -6404,7 +6404,6 @@
     if (k.cards) where.push(C(k.cards, "{N} reply", "{N} replies"));
     if (k.facts) where.push(T("Quick facts"));
     if (k.vars) where.push(T("Variables"));
-    if (k.scenarios) where.push(T("Scenarios"));
     return where.join(", ");
   }
 
@@ -13174,7 +13173,7 @@
     return codes.indexOf(S.leadOn) >= 0 ? S.leadOn : codes[0];
   }
   /* src/placeholders.mjs NOTELESS, the page's copy. */
-  const PR_NOTELESS = /^(?:card \S+ \([a-z]{2,3}\)|tag \S+ (?:clause|topic|action) \([a-z]{2,3}\)|variables [A-Za-z0-9_]+): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./;
+  const PR_NOTELESS = /^(?:card \S+ \([a-z]{2,3}\)|variables [A-Za-z0-9_]+): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./;
   function coverHtml() {
     onScreen("publish");
     const p = S.plan;
@@ -13182,10 +13181,7 @@
     const f = p.lint;
     const errs = f.errors > 0;
     /* A former scenario token among them is fixed, never published over, so no note is asked for (src/placeholders.mjs noteless). */
-    const unnotedRows = (f.rows || []).filter((r) => r.severity === "error" && PR_NOTELESS.test(String(r.why || "")));
-    const unnoted = unnotedRows.length > 0;
-    /* Every one in a scenario's forms (src/placeholders.mjs tokensMet names them "tag ..."): the line sends it there; any in a reply keeps the reply's. */
-    const inScenario = unnoted && unnotedRows.every((r) => /^tag /.test(String(r.why || "")));
+    const unnoted = (f.rows || []).some((r) => r.severity === "error" && PR_NOTELESS.test(String(r.why || "")));
     /* The canvas printed "0 errors, 7 warnings, 3 notes" and never printed a one. Both nouns
        are hers; only the singular is this build's, and it is the same word. The two counts are
        nouns and the comma between them is a frame of its own, so a language that would join or
@@ -13217,9 +13213,7 @@
       + (errs
         /* WHAT THE NOTE IS BEING WRITTEN OVER, on the screen where it is written: the note goes into the archive and the
            release notes beside these exact sentences (src/publish.mjs), the engine's own words, unedited. */
-        ? '<span class="n">' + esc(inScenario ? T("An old variable cannot be published: Etiuda no longer fills it, so the customer would see it"
-            + " as typed. Mend it in the scenario's nominative or instrumental first.")
-          : unnoted ? T("An old variable cannot be published: Etiuda no longer fills it, so the customer would see it"
+        ? '<span class="n">' + esc(unnoted ? T("An old variable cannot be published: Etiuda no longer fills it, so the customer would see it"
             + " as typed. Mend it in its reply first.") : T("Publishing with them needs a note saying why, and the note is kept in the"
             + " archive.")) + "</span>"
           + (f.rows || []).filter((r) => r.severity === "error")
@@ -13299,7 +13293,7 @@
         + '<div class="pwc-con mini" id="pwcCon"><div class="dm"></div></div>' + where
         + "</div></section>"
       + "</div>"
-      + '<div class="foot pwc-foot"><span class="say">' + I("info") + esc(unnoted ? T("Esc goes back to the replies.") : T("Enter publishes; Esc goes back to the replies."))
+      + '<div class="foot pwc-foot"><span class="say">' + I("info") + esc(T("Enter publishes; Esc goes back to the replies."))
       + '</span><span class="pwc-mini"><span class="mf"></span>' + (p.folder ? '<span class="pw-path"><span class="mono">'
         + esc(prFolderName(p.folder)) + "</span></span>" : "") + "</span>"
       + '<span class="spacer"></span>' + prOlderHtml() /* plant:p5-older-line */
