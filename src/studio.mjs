@@ -752,6 +752,8 @@ const INTENT_AT = /^intent (\d+)(?: \("([^]*?)"\))? ([^]*)$/;
 const TAG_AT = /^tag ([a-z0-9][a-z0-9-]{2,63})(?: \(([a-z]{2,3})\))?: ([^]*)$/;
 const CAT_NAMED_AT = /names a category that does not exist: "([^"]*)"|^categoriesPl\["([^"]*)"\]/;
 const FAV_AT = /^"fav" is a reserved category key/;
+/* A line about one of the catalog's variables, the pinned reader's or Studio's own: it jumps to that variable's row. */
+const VAR_AT = /^variables ([A-Za-z][A-Za-z0-9_]*): /;
 const COVERS_AT = new RegExp("^(?:categoriesPl|categories:([a-z]{2,3})) covers [0-9]+ of [0-9]+"
   + " categories; the rest fall back to [A-Z]{2,3}: (.+)$");
 
@@ -818,6 +820,9 @@ function whereTo(line, draft) {
   m = CAT_NAMED_AT.exec(s);
   if (m) return tag(tags.find(x => x.id === (m[1] || m[2])), "label", primary);
   if (FAV_AT.test(s)) return tag(tags.find(x => x.id === "fav"), "label", primary);
+  m = VAR_AT.exec(s);
+  if (m && ((draft.variables && Array.isArray(draft.variables.list)) ? draft.variables.list : []).some(v => v && v.name === m[1]))
+    return { section: "variables", id: m[1], field: "", lang: "" }; /* plant:var-jump */
   m = COVERS_AT.exec(s);
   if (m) return tag(tags.find(x => x.id === m[2].split(", ")[0]), "label", m[1] || "pl");
   return null;
@@ -3529,42 +3534,61 @@ function paxRename(draft) {
   return Object.assign({ places: n, cards, facts, vars, kept }, said);
 }
 /* THE SCENARIO TOKENS' FORMER SPELLINGS, renamed as the pinned engine's converter renames them (tools/catalog-v2/v1-to-v2.mjs):
- * {INTENT} and {TOPIC} with their inline forms, and {Z} as z in Polish and deleted with the spaces after it elsewhere. No desk reads
- * one, so nothing is kept and an Undo is not remembered. Places: paxRename's, each string by its language, the quick facts by the
- * primary. Answers the change as a replace naming each rename made, or null where there is none. */
+ * {INTENT} and {TOPIC} with their inline forms, and {Z} as z in Polish and deleted elsewhere (zCut). Only where a desk fills a token:
+ * a card's body and reply blocks, and the variables' words; a title, the quick facts and a doubled brace, {{Z}}, are left as written.
+ * No desk reads one, so nothing is kept and an Undo is not remembered. Answers the change as a replace naming each rename made, or
+ * null where there is none. */
+const SCENARIO_OLD = /\{(Z|INTENT|TOPIC)(:[^{}]*)?\}/g;
+/** Where a {Z} at [at, end) of `s` is deleted outside Polish: [from, to, written in its place]. It goes with one space beside it, the
+ *  one after where both sides are space; what had space between keeps one, and a mark that closes a sentence takes none before it.
+ *  ui/app.js mlZCut is the page's copy. */
+const ZCUT_SP = /[ \t]/, ZCUT_HUG = /[.,;:!?)\]}»”"'…\r\n]/;
+function zCut(s, at, end) {
+  const prev = s.charAt(at - 1), next = s.charAt(end), edge = !prev || prev === "\n" || prev === "\r";
+  if (ZCUT_SP.test(next)) return edge || ZCUT_SP.test(prev) ? [at, end + 1, ""] : [at, end, ""];
+  if (ZCUT_SP.test(prev)) return !next || ZCUT_HUG.test(next) ? [at - 1, end, ""] : [at, end, ""]; /* plant:open-z-space */
+  return edge || !next || ZCUT_HUG.test(next) ? [at, end, ""] : [at, end, " "];
+}
 function scenarioRename(draft) {
-  const primary = primaryOf(draft), places = [];
+  const places = [];
   const strings = (o, out) => { if (o && typeof o === "object") Object.keys(o).forEach((k) => { if (typeof o[k] === "string") out.push([o, k, k]); }); return out; };
   (draft.cards || []).forEach((c) => {
     if (!c || typeof c !== "object") return;
-    const at = strings(c.title, strings(c.body, []));
+    const at = strings(c.body, []);
     (c.replies && Array.isArray(c.replies.blocks) ? c.replies.blocks : []).forEach((b) => { if (b) strings(b.text, at); });
     places.push({ kind: "card", at });
   });
-  if (typeof draft.facts === "string") places.push({ kind: "facts", at: [[draft, "facts", primary]] });
   const list = draft.variables && Array.isArray(draft.variables.list) ? draft.variables.list : [];
   list.forEach((d) => { if (d) places.push({ kind: "var", at: (Array.isArray(d.rules) ? d.rules : []).reduce((out, r) => strings(r && r.write, out), []) }); });
   const made = new Map();
   const did = (find, to) => made.set(find + ">" + to, [find, to]);
-  let n = 0, cards = 0, vars = 0, facts = 0;
+  let n = 0, cards = 0, vars = 0;
   places.forEach((pl) => {
     let hit = false;
     pl.at.forEach(([o, k, code]) => {
-      const now = o[k].replace(/\{Z\}[^\S\r\n]*/g, (z) => { n++; hit = true;
-        if (code === "pl") { did("{Z}", "z"); return "z" + z.slice(3); }
-        did("{Z}", ""); return ""; /* plant:open-z-outside-polish */
-      }).replace(/\{(INTENT|TOPIC)(?=[:}])/g, (m, name) => { n++; hit = true;
-        const to = name === "INTENT" ? "{SCENARIO_INSTRUMENTAL}" : "{SCENARIO_NOMINATIVE}";
-        did("{" + name + "}", to); return to.slice(0, -1);
-      });
-      o[k] = now;
+      const s = o[k];
+      let out = "", read = 0, m;
+      SCENARIO_OLD.lastIndex = 0;
+      while ((m = SCENARIO_OLD.exec(s)) !== null) {
+        const at = m.index, end = at + m[0].length;
+        if ((s.charAt(at - 1) === "{" && s.charAt(end) === "}") || (m[1] === "Z" && m[2] != null) || at < read) continue; /* plant:open-paired */
+        let from = at, to = end, put;
+        if (m[1] !== "Z") {
+          put = (m[1] === "INTENT" ? "{SCENARIO_INSTRUMENTAL" : "{SCENARIO_NOMINATIVE") + (m[2] || "") + "}";
+          did("{" + m[1] + "}", m[1] === "INTENT" ? "{SCENARIO_INSTRUMENTAL}" : "{SCENARIO_NOMINATIVE}");
+        } else if (code === "pl") { put = "z"; did("{Z}", "z"); }
+        else { [from, to, put] = zCut(s, at, end); did("{Z}", ""); } /* plant:open-z-outside-polish */
+        out += s.slice(read, Math.max(read, from)) + put;
+        read = to; n++; hit = true;
+      }
+      o[k] = out + s.slice(read);
     });
-    if (hit) { if (pl.kind === "card") cards++; else if (pl.kind === "facts") facts = 1; else vars++; }
+    if (hit) { if (pl.kind === "card") cards++; else vars++; }
   });
   if (!n) return null;
   const order = ["{INTENT}>{SCENARIO_INSTRUMENTAL}", "{TOPIC}>{SCENARIO_NOMINATIVE}", "{Z}>z", "{Z}>"];
   const pairs = order.filter((k) => made.has(k)).map((k) => made.get(k));
-  return { kind: "replace", find: pairs[0][0], to: pairs[0][1], pairs, places: n, cards, facts, vars };
+  return { kind: "replace", find: pairs[0][0], to: pairs[0][1], pairs, places: n, cards, facts: 0, vars };
 }
 
 /* An Undo of that rename, from the undo bar or from Changes, is kept with the catalog (namesKept): it is not renamed again.

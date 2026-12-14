@@ -567,6 +567,20 @@ async function main(argv) {
     "1d and no edition was archived, so a refused publish does not spend one");
 
   const NOTE = "Two cards go out with a gap in the English while the desk waits on the vendor.";
+  /* A catalog's own variable is filled by the desk (intent-text.js catalogVariable), so a reply may name it; a name it does not
+     define is still refused. */
+  const ownVar = (name) => project("own-" + name.toLowerCase(), plainCsv, "own-" + name.toLowerCase() + "-pile", null, (c) => {
+    c.variables = { list: [{ name: "LINE", rules: [{ when: [], write: { en: "the help line", pl: "infolinia" } }] }] };
+    c.cards[3].body.en += " Call {" + name + "}.";
+  });
+  const own = await ownVar("LINE"), ownx = await ownVar("LINEX");
+  let ownGot = null, ownxGot = null;
+  try { ownGot = await publishFull({ project: own.dir, folder: path.join(SCRATCH, "own-out"), now: CLOCK }); } catch (e) { ownGot = { error: e.message }; }
+  try { ownxGot = await publishFull({ project: ownx.dir, folder: path.join(SCRATCH, "ownx-out"), now: CLOCK }); } catch (e) { ownxGot = { error: e.message, refusal: e.refusal }; }
+  check(ownGot && !ownGot.error && fs.existsSync(ownGot.ec) && ownGot.lint.errors.length === 0 && ownGot.report && ownGot.report.override == null
+        && ownxGot && ownxGot.refusal === "lint" && /\{LINEX\} is not a variable the desk fills/.test(ownxGot.error),
+    "1d3 a reply naming the catalog's own variable publishes with no error and no note; CONTROL: a name the catalog does not define is refused: "
+    + JSON.stringify({ own: ownGot && (ownGot.error || ownGot.lint.errors), ownx: ownxGot && ownxGot.error }));
   /* A former scenario token is no text a desk can read, so no note publishes over it. */
   const oldTok = await project("old-token", plainCsv, "old-token-pile", null, (c) => {
     c.cards[2].title.en = "";

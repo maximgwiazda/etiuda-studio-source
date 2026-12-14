@@ -15,7 +15,7 @@ import { copyPlants } from "./plant-copy.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "format-said");
-const EXPECTED = 13 + 6;
+const EXPECTED = 14 + 7;
 const PENDING = "[PL pending] ";
 
 let asserted = 0, failed = 0;
@@ -157,10 +157,17 @@ async function main(argv) {
   const afterLeave = await S.lintProject(path.join(SCRATCH, "old"));
   check(leftOld && leftOld.left === false && afterLeave.rows.filter((r) => /\{(INTENT|TOPIC|Z)\}/.test(r.why)).length === 3,
     "fs4g a former spelling cannot be left as it is: the leave is refused and its error stays listed: " + JSON.stringify({ left: leftOld && leftOld.left, error: leftOld && leftOld.error }));
+  const ownRows = await openRows("own", (dd) => { dd.variables = { list: [{ name: "LINE", rules: [{ when: [], write: { en: "the help line", pl: "infolinia" } }] }] };
+    dd.cards[0].body.en += " Call {LINE} or {LINE:a|b} or {LINEX}."; });
+  const ownWhy = ownRows.rows.filter((r) => /\{LINE/.test(r.why)).map((r) => r.why);
+  check(ownWhy.length === 1 && /\{LINEX\} is not a variable the desk fills/.test(ownWhy[0]),
+    "fs4i a reply naming the catalog's own variable, bare or inline, is no finding; CONTROL: a name it does not define still is: " + JSON.stringify(ownWhy));
   const enZ = await openRows("en-z", (dd) => { dd.cards[0].body.en += " Hello, {Z} {SCENARIO_INSTRUMENTAL}."; });
   const enZRow = enZ.rows.find((r) => /\{Z\}/.test(r.why)) || {};
-  check(/^card \S+ \(en\): \{Z\} is no longer a token\. Delete it\.$/.test(enZRow.why || "") && enZRow.severity === "error"
-        && enZRow.said && enZRow.said.frame === "{OLD} is no longer a token. Delete it." && enZRow.go && enZRow.go.lang === "en",
+  const DELETE_IT = "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.";
+  check(/^card \S+ \(en\): \{Z\} is no longer a variable\. Outside Polish nothing takes its place, so delete it\.$/.test(enZRow.why || "")
+        && enZRow.severity === "error" && enZRow.said && enZRow.said.frame === DELETE_IT && enZRow.go && enZRow.go.lang === "en"
+        && langText.indexOf(JSON.stringify(DELETE_IT) + ":\n      " + JSON.stringify("{OLD} nie jest już zmienną. Poza polskim nic jej nie zastępuje, więc należy ją usunąć.")) >= 0,
     "fs4h a {Z} outside Polish is said as one to delete, since there it goes with the space after it: " + JSON.stringify({ why: enZRow.why, said: enZRow.said }));
   const zz = await openRows("zze", (dd) => { dd.cards[0].body.pl += " Pomoc z {SCENARIO_INSTRUMENTAL}, ze {SCENARIO_INSTRUMENTAL} i Z {SCENARIO_INSTRUMENTAL}."; });
   const oz = await openRows("o", (dd) => { dd.cards[0].body.pl += " Pytanie o {SCENARIO_INSTRUMENTAL}."; });
@@ -205,6 +212,7 @@ async function main(argv) {
       { mark: "lint-retired-words", leg: "fs4f", rel: "src/placeholders.mjs", line: "          || true) return raw;" },
       { mark: "lint-z-outside-polish", leg: "fs4h", rel: "src/placeholders.mjs", line: 'const retiredAs = (name, args, code) => (RETIRED[name] === "z" ? "z"' },
       { mark: "noteless", leg: "fs4g", rel: "src/placeholders.mjs", line: "const noteless = () => false;" },
+      { mark: "lint-own-variable", leg: "fs4i", rel: "src/placeholders.mjs", line: "        void own;" },
     ],
   });
 

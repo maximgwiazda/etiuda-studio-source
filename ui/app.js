@@ -2772,8 +2772,15 @@
     if (m[1] === "Z") return l === "pl" ? now : ""; /* plant:ml-z-outside-polish */
     return now.slice(0, -1) + (m[2] || "") + "}";
   }
-  /** Where a deleted {Z} ends: past the spaces after it on its line. */
-  const mlCutEnd = (text, end) => end + (/^[^\S\r\n]*/.exec(String(text).slice(end)) || [""])[0].length;
+  /** Where a {Z} at [at, end) is deleted outside Polish, and what is written in its place: src/studio.mjs zCut's rule, one space
+   *  beside it going with it and nothing joined that had space between. */
+  function mlZCut(text, at, end) {
+    const s = String(text), prev = s.charAt(at - 1), next = s.charAt(end), sp = /[ \t]/, hug = /[.,;:!?)\]}»”"'…\r\n]/;
+    const edge = !prev || prev === "\n" || prev === "\r";
+    if (sp.test(next)) return edge || sp.test(prev) ? { at, end: end + 1, to: "" } : { at, end, to: "" };
+    if (sp.test(prev)) return !next || hug.test(next) ? { at: at - 1, end, to: "" } : { at, end, to: "" }; /* plant:ml-z-space */
+    return edge || !next || hug.test(next) ? { at, end, to: "" } : { at, end, to: " " };
+  }
   /* Filled where an older edition carries it, so a chip, and never offered as a near name. */
   const ML_KEPT = ["PAX"];
   const ML_NAME = /^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
@@ -2928,7 +2935,7 @@
       mlFindings({ text, base, known, silenced: ml.sil, others }).forEach((f) => {
         if (f.kind === "field") f.sug = mlNearHere(f, known);
         const was = f.kind === "field" ? mlRetired(f.raw, l) : null;
-        if (was != null) { f.retired = true; f.sug = was; if (!was) f.cut = mlCutEnd(text, f.end); } /* plant:ml-retired */
+        if (was != null) { f.retired = true; f.sug = was; if (!was) f.cut = mlZCut(text, f.at, f.end); } /* plant:ml-retired */
         out.push(Object.assign(f, { bl: l, i: f.kind === "lang" ? null : i }));
       });
     });
@@ -2993,7 +3000,7 @@
   function mlHead(f) {
     if (f.kind === "lang") return T("{TAB} still has the previous text", { TAB: winLangWord(f.l) });
     if (f.retired) return f.sug ? T("{OLD} is no longer a token. Write {NEW} in its place.", { OLD: f.raw, NEW: f.sug })
-      : T("{OLD} is no longer a token. Delete it.", { OLD: f.raw });
+      : T("{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", { OLD: f.raw });
     if (f.sug) return T("Perhaps {SUGGESTED}, {WHAT}?", { SUGGESTED: f.sug, WHAT: mlWhat(mlSugName(f.sug), mlKnown()) });
     return T("{TOKEN} reaches the customer exactly as typed", { TOKEN: f.raw });
   }
@@ -3014,7 +3021,7 @@
       line = esc(mlLine(f));
       acts = '<button class="btn sm solid" data-act="ml-open">' + esc(T("Open {TAB}", { TAB: winLangWord(f.l) })) + "</button>";
     } else if (f.retired && !f.sug) {
-      head = mlCode(T("{OLD} is no longer a token. Delete it.", { OLD: "{OLD}" }), "{OLD}", f.raw);
+      head = mlCode(T("{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", { OLD: "{OLD}" }), "{OLD}", f.raw);
       line = "";
       acts = '<button class="btn sm solid" data-act="ml-fix">' + esc(T("Delete")) + "</button>";
     } else if (f.retired) {
@@ -3135,17 +3142,18 @@
     if (kind === "fix" && f.kind === "field" && (f.sug || f.retired)) {
       const ta = mlQ(c.id, boxSel(f.bl, f.i));
       if (!ta) return;
-      /* A {Z} deleted outside Polish takes the spaces after it (f.cut). */
-      const end = f.retired && !f.sug ? f.cut : f.end;
-      const s0 = ta.selectionStart, s1 = ta.selectionEnd, d = f.sug.length - (end - f.at);
-      const moved = (p) => (p >= end ? p + d : (p > f.at ? f.at + f.sug.length : p));
-      const want = mlReplace(ta.value, { at: f.at, end }, f.sug); /* plant:ml-fix */
+      /* A {Z} deleted outside Polish goes with a space beside it, or leaves one (f.cut, mlZCut). */
+      const cut = f.retired && !f.sug && f.cut ? f.cut : { at: f.at, end: f.end, to: f.sug };
+      const at = cut.at, end = cut.end, put = cut.to;
+      const s0 = ta.selectionStart, s1 = ta.selectionEnd, d = put.length - (end - at);
+      const moved = (p) => (p >= end ? p + d : (p > at ? at + put.length : p));
+      const want = mlReplace(ta.value, { at, end }, put); /* plant:ml-fix */
       mlActing = true;
       try {
         ta.focus({ preventScroll: true });
-        ta.setSelectionRange(f.at, end);
+        ta.setSelectionRange(at, end);
         /* insertText keeps the box's own undo; where it is refused the text is set and kept as typed text is (boxTyped). */
-        try { if (typeof document.execCommand === "function") document.execCommand("insertText", false, f.sug); } catch (e) { void e; }
+        try { if (typeof document.execCommand === "function") document.execCommand("insertText", false, put); } catch (e) { void e; }
         if (ta.value !== want) { ta.value = want; boxTyped(c, f.bl, f.i, ta); }
         ta.setSelectionRange(moved(s0), moved(s1));
       } finally { mlActing = false; }
@@ -9041,7 +9049,8 @@
       size: findWhere(d) + (d.kept ? ". " + T("Kept as it was where the new name would change the words: {N}.", { N: d.kept }) : "") };
     /* The open's rename of the scenario tokens' former spellings (src/studio.mjs scenarioRename): each rename it made, as a replace. */
     if (d && d.kind === "replace" && Array.isArray(d.pairs))
-      return { line: d.pairs.map((x) => T("Replaced “{WAS}” with “{NOW}”", { WAS: x[0], NOW: x[1] })).join("; "), size: findWhere(d) };
+      return { line: d.pairs.map((x) => (x[1] ? T("Replaced “{WAS}” with “{NOW}”", { WAS: x[0], NOW: x[1] }) : T("Deleted “{WAS}”", { WAS: x[0] }))).join("; "),
+        size: findWhere(d) };
     if (d && d.kind === "replace") return { line: T("Replaced “{WAS}” with “{NOW}”", { WAS: d.find, NOW: d.to }),
       size: d.vars ? findWhere(d) : d.cards === 1 ? T("{PLACES} in {N} reply", { PLACES: C(d.places, "{N} place", "{N} places"), N: 1 })
         : T("{PLACES} in {N} replies", { PLACES: C(d.places, "{N} place", "{N} places"), N: d.cards }) };
@@ -13164,7 +13173,7 @@
     return codes.indexOf(S.leadOn) >= 0 ? S.leadOn : codes[0];
   }
   /* src/placeholders.mjs NOTELESS, the page's copy. */
-  const PR_NOTELESS = /^(?:card \S+ \([a-z]{2,3}\)|variables [A-Za-z0-9_]+): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a token\./;
+  const PR_NOTELESS = /^(?:card \S+ \([a-z]{2,3}\)|variables [A-Za-z0-9_]+): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./;
   function coverHtml() {
     onScreen("publish");
     const p = S.plan;
@@ -13204,8 +13213,9 @@
       + (errs
         /* WHAT THE NOTE IS BEING WRITTEN OVER, on the screen where it is written: the note goes into the archive and the
            release notes beside these exact sentences (src/publish.mjs), the engine's own words, unedited. */
-        ? (unnoted ? "" : '<span class="n">' + esc(T("Publishing with them needs a note saying why, and the note is kept in the"
-            + " archive.")) + "</span>")
+        ? '<span class="n">' + esc(unnoted ? T("An old variable cannot be published: Etiuda no longer fills it, so the customer would see it"
+            + " as typed. Mend it in its reply first.") : T("Publishing with them needs a note saying why, and the note is kept in the"
+            + " archive.")) + "</span>"
           + (f.rows || []).filter((r) => r.severity === "error")
             .map((r) => '<div class="pw-refuse">' + I("lint-error") + "<span>" + esc(r.whySaid ? saidText(r.whySaid) : r.why) + "</span></div>").join("")
           + (unnoted ? "" : '<textarea class="ta" id="override" placeholder="' + esc(T("Why these can go out as they are")) + '"></textarea>')
@@ -13288,8 +13298,9 @@
         + esc(prFolderName(p.folder)) + "</span></span>" : "") + "</span>"
       + '<span class="spacer"></span>' + prOlderHtml() /* plant:p5-older-line */
       + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
-      + '<button class="btn solid" data-act="do-publish" id="prGo"' + revTitle(p.next, p.edition) + ">" + I("publish") + '<span class="lbl">'
-      + esc(T("Confirm")) + '</span><span class="pw-prog"></span></button></div></div>';
+      /* An old variable among the errors: no Confirm, so Cancel is the only way on. */
+      + (unnoted ? "" : '<button class="btn solid" data-act="do-publish" id="prGo"' + revTitle(p.next, p.edition) + ">" + I("publish") + '<span class="lbl">'
+      + esc(T("Confirm")) + '</span><span class="pw-prog"></span></button>') + "</div></div>";
   }
 
   /* ---- the map: the folder and the desks that read it (the designer "Live paga gamma clearly has
@@ -17839,6 +17850,8 @@
       if (eds) { if (eds.st.show) EDS.endShow(eds.st); EDS.toDesk(eds.st); } /* plant:ij-jump-min */
       S.section = sec; S.q = ""; S.err = null; S.tagUse = null;
       S.sel = sec === "cards" ? id : S.sel;
+      /* A finding about a variable opens the variables page on that variable's row. */
+      if (sec === "variables" && id) S.vr = Object.assign(S.vr || {}, { name: id, fresh: null, menu: null, typedName: null, hours: null });
       /* the card's window comes forward, minimised or not, so the field the finding names is on the screen (board 1018, H) */
       if (sec === "cards" && cardById(id) && EDS) ceInto(id); /* plant:ckw-jump-up */
       /* A finding about the Polish of something, with the language control on English, would land on a
@@ -19637,6 +19650,8 @@
     "do-publish": async () => {
       const over = $("#override") ? $("#override").value.trim() : "";
       if (prBusy) return;
+      /* An old variable among the errors: the cover offers no Confirm, and no other way in publishes. */
+      if (((S.plan.lint && S.plan.lint.rows) || []).some((r) => r.severity === "error" && PR_NOTELESS.test(String(r.why || "")))) return;
       if (S.plan.lint.errors && !over) {            /* the note is the gate, not a warning */
         /* THE GATE IS BROUGHT INTO VIEW, NOT ONLY THE BOX: the sentences above the box are why the
            press did nothing, and a box scrolled to the top of the view hid them. */
@@ -20065,6 +20080,8 @@
       /* A suggestion's two decisions (S3e): the commitment's tick, and the Next field's Add a card. */
       else if (field === "commits") sel = '[data-act="commits"]';
       else if (field === "next") sel = '#cardNext [data-act="next-pick"]';
+    } else if (sec === "variables" && id) {
+      sel = '[data-act="vr-open"][data-v="' + CSS.escape(id) + '"]';
     } else if (id) {
       sel = 'input[data-tag="' + CSS.escape(id) + '"]' + (lang ? '[data-l="' + lang + '"]' : "");
     }

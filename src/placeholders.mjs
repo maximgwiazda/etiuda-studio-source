@@ -191,6 +191,8 @@ function tokensMet(catalog, engineTokens, engineLines) {
           met(raw, null, false, retiredAs(name, (/^\{[A-Za-z0-9_]+(:[^{}]*)?\}$/.exec(raw) || [])[1], code));
           return raw;
         }
+        /* The catalog's own variable, bare or inline, is filled by the desk (the pin's intent-text.js, catalogVariable). */
+        if (own.indexOf(name) >= 0) return raw; /* plant:lint-own-variable */
         if (said.indexOf(raw) >= 0) return raw;
         seen.add(raw);
         const near = nearestToken(name, tokens.indexOf(name.toUpperCase()) >= 0 ? tokens : nearOf);
@@ -229,7 +231,7 @@ function tokensMet(catalog, engineTokens, engineLines) {
 
 function unknownTokens(catalog, engineTokens, engineLines) {
   return tokensMet(catalog, engineTokens, engineLines).map(t => (t.variable ? "variables " + t.variable + ": "
-    : "card " + t.id + " (" + t.code + "): ") + (t.retired === "" ? t.raw + " is no longer a token. Delete it."
+    : "card " + t.id + " (" + t.code + "): ") + (t.retired === "" ? t.raw + " is no longer a variable. Outside Polish nothing takes its place, so delete it."
     : t.retired != null ? t.raw + " is no longer a token. Write " + t.retired + " in its place."
     : t.raw + " is not a variable the desk fills"
       + (t.near ? "; the desk fills " + t.near : ", so the customer would read it as written")));
@@ -237,7 +239,7 @@ function unknownTokens(catalog, engineTokens, engineLines) {
 
 /* A LINE NO NOTE PUBLISHES OVER AND NO LEAVE HIDES: a former scenario token, Studio's line or the pinned reader's about a
    variable of that name. No desk reads one, so the customer would get it as written. */
-const NOTELESS = /^(?:card \S+ \([a-z]{2,3}\)|variables [A-Za-z0-9_]+): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a token\./;
+const NOTELESS = /^(?:card \S+ \([a-z]{2,3}\)|variables [A-Za-z0-9_]+): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./;
 const noteless = (line) => NOTELESS.test(String(line)); /* plant:noteless */
 
 /* The engine's line about a token: the card by its place from 1, the language in capitals. */

@@ -89,8 +89,8 @@ const FRAMES = [
   ["card {ID} ({LANG}): {OLD} is no longer a token. Write {NEW} in its place.", ["ID", "LANG", "OLD", "NEW"]],
   ["variables {NAME}: {OLD} is no longer a token. Write {NEW} in its place.", ["NAME", "OLD", "NEW"]],
   /* {Z} outside Polish, which goes with the space after it. */
-  ["card {ID} ({LANG}): {OLD} is no longer a token. Delete it.", ["ID", "LANG", "OLD"]],
-  ["variables {NAME}: {OLD} is no longer a token. Delete it.", ["NAME", "OLD"]],
+  ["card {ID} ({LANG}): {OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", ["ID", "LANG", "OLD"]],
+  ["variables {NAME}: {OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", ["NAME", "OLD"]],
   /* Waiting for the pin move past the desk's Words half (by ruling). */
   ["{TOKEN} in the {CODE} body is not a token the desk fills, so it is copied as written",
     ["TOKEN", "CODE"]],
@@ -176,8 +176,8 @@ const DISPLAY_FRAME = new Map([
     "{OLD} is no longer a token. Write {NEW} in its place."],
   ["variables {NAME}: {OLD} is no longer a token. Write {NEW} in its place.",
     "{OLD} is no longer a token. Write {NEW} in its place."],
-  ["card {ID} ({LANG}): {OLD} is no longer a token. Delete it.", "{OLD} is no longer a token. Delete it."],
-  ["variables {NAME}: {OLD} is no longer a token. Delete it.", "{OLD} is no longer a token. Delete it."],
+  ["card {ID} ({LANG}): {OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it."],
+  ["variables {NAME}: {OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it."],
   ["reply {N} is empty in {CODE}, so the desks skip it and every later reply moves up a place",
     "box {N} is empty in {CODE}, so the desks skip it and every later one moves up a place"],
   ["This card gives {VAR} fewer words than it has rules; the rest write the first.",

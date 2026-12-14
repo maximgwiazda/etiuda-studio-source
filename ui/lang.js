@@ -914,8 +914,10 @@
     /* A former spelling of a scenario token: in a reply, as a variable's name, and in the live note. */
     "{OLD} is no longer a token. Write {NEW} in its place.":
       "{OLD} nie jest już tokenem. W jego miejsce należy wpisać {NEW}.",
-    /* Placeholder words for {Z} outside Polish, the English and [PL pending] until the designer's arrive. */
-    "{OLD} is no longer a token. Delete it.": "[PL pending] {OLD} is no longer a token. Delete it.",
+    "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.":
+      "{OLD} nie jest już zmienną. Poza polskim nic jej nie zastępuje, więc należy ją usunąć.",
+    "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in its reply first.":
+      "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w odpowiedzi.",
     "Polish text puts \"{WORDS}\" in front of {TOKEN}, but the instrumental follows z. Write z there, or rephrase the sentence":
       "treść polska ma \"{WORDS}\" przed {TOKEN}, a narzędnik stoi tu po z. Należy wpisać tam z albo przeredagować zdanie",
     /* Waiting for the pin move past the desk's Words half (row 817); the ruling. */
@@ -3196,7 +3198,7 @@
     "Open {TAB}": "Otwórz {TAB}",
     "Changed to {SUGGESTED}. Still to answer: {N}. F8: next": "Zamieniono na {SUGGESTED}. Do rozstrzygnięcia: {N}. F8: następna",
     "Left as it is. Still to answer: {N}. F8: next": "Zostawiono bez zmian. Do rozstrzygnięcia: {N}. F8: następna",
-    "Deleted. Still to answer: {N}. F8: next": "[PL pending] Deleted. Still to answer: {N}. F8: next",
+    "Deleted. Still to answer: {N}. F8: next": "Usunięto. Do rozstrzygnięcia: {N}. F8: następna",
     "Finding: {HEADING}": "Uwaga: {HEADING}",
     "Finding {AT} of {ALL}: {HEADING}": "Uwaga {AT} z {ALL}: {HEADING}",
     /* By kind, from K1 to K17; K1, K6 and K15 are already here. The counted forms of a finding (uwaga) and of a kind in
@@ -3238,6 +3240,7 @@
     "Each change can be undone on its own; together they make rev {NEXT}.": "Każdą zmianę można cofnąć osobno; razem złożą się na wersję {NEXT}.",
     "Edited the {LANG} of “{TITLE}”": "Zmieniono treść {CODE} odpowiedzi „{TITLE}”",
     "Replaced “{WAS}” with “{NOW}”": "Zamieniono „{WAS}” na „{NOW}”",
+    "Deleted “{WAS}”": "Usunięto „{WAS}”",
     "Renamed the old customer-name variable to {NAME}": "Zmieniono nazwę starej zmiennej imienia klienta na {NAME}",
     "Kept as it was where the new name would change the words: {N}.": "Bez zmiany tam, gdzie nowa nazwa zmieniłaby słowa: {N}.",
     "Kept the old customer-name variable where the new name would change the words: {N}.": "Zostawiono starą zmienną imienia klienta tam, gdzie nowa nazwa zmieniłaby słowa: {N}.",

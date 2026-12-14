@@ -50,7 +50,7 @@ import { licensedOpts } from "./licensed.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "variables-page");
-const EXPECTED = 47 + 7 + 10 + 3 + 2 + 4;
+const EXPECTED = 47 + 7 + 10 + 3 + 2 + 4 + 1 + 1 + 1 + 1;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0;
@@ -765,9 +765,11 @@ async function main(argv) {
       await S.saveCard(d4, id, Object.assign({ body: { pl, en } }, more || {}));
       return id;
     };
-    const one = await add("Stara", "Pomoc z {INTENT}. Temat: {TOPIC:sprawa}. {Z} {INTENT}.", "Hello, {Z} {INTENT}. About {TOPIC}.");
+    const one = await add("Stara", "Pomoc z {INTENT}. Temat: {TOPIC:sprawa}. {Z} {INTENT}. Kod {{Z}} i {{INTENT}}.",
+      "Hello,{Z} {INTENT}. Re {Z}. About {TOPIC}. Keep {Z}\nnext {Z}{INTENT}. a{Z}b. Ask {Z} {Z} now. End {Z}",
+      { title: { pl: "Plan {Z}", en: "Plan {INTENT}" } });
     const two = await add("Bloki", "x", "x", { replies: { shape: "alts", blocks: [{ label: { en: "Short", pl: "Krótko" },
-      text: { en: "Re {Z}  {TOPIC}.", pl: "Dot. {Z}{INTENT}." } }] } });
+      text: { en: "Re {Z} {TOPIC}.", pl: "Dot. {Z}{INTENT}." } }] } });
     const still = await add("Nowa", "Pomoc z {SCENARIO_INSTRUMENTAL}.", "About {SCENARIO_NOMINATIVE}.");
     await S.saveVariables(d4, { list: [{ name: "SIGN", rules: [{ when: [], write: { pl: "piszemy z {INTENT}", en: "about {TOPIC}" } }] }] });
     await S.saveFacts(d4, "Ask about {TOPIC}.");
@@ -778,29 +780,52 @@ async function main(argv) {
     const after = draftAt(), card = (id) => after.cards.find((c) => c.id === id);
     const lintOld = ((r.lint && r.lint.rows) || []).filter((x) => /is no longer a token/.test(x.why));
     check(!r.error && quiet.renamed === null && r.renamed && r.renamed.kind === "replace" && !r.renamed.names && r.renamed.cards === 2
-          && r.renamed.vars === 1 && r.renamed.facts === 1 && r.changes === quiet.changes + 1
-          && card(one).body.pl === "Pomoc z {SCENARIO_INSTRUMENTAL}. Temat: {SCENARIO_NOMINATIVE:sprawa}. z {SCENARIO_INSTRUMENTAL}."
-          && card(one).body.en === "Hello, {SCENARIO_INSTRUMENTAL}. About {SCENARIO_NOMINATIVE}."
+          && r.renamed.vars === 1 && !r.renamed.facts && r.changes === quiet.changes + 1
+          && card(one).body.pl === "Pomoc z {SCENARIO_INSTRUMENTAL}. Temat: {SCENARIO_NOMINATIVE:sprawa}. z {SCENARIO_INSTRUMENTAL}. Kod {{Z}} i {{INTENT}}."
+          && JSON.stringify(card(one).title) === JSON.stringify({ pl: "Plan {Z}", en: "Plan {INTENT}" })
+          && card(one).body.en === "Hello, {SCENARIO_INSTRUMENTAL}. Re. About {SCENARIO_NOMINATIVE}. Keep\nnext {SCENARIO_INSTRUMENTAL}. a b. Ask now. End"
           && card(two).body.en === "[alt:Short]\nRe {SCENARIO_NOMINATIVE}." && card(two).body.pl === "[alt:Krótko]\nDot. z{SCENARIO_INSTRUMENTAL}."
           && after.variables.list[0].rules[0].write.pl === "piszemy z {SCENARIO_INSTRUMENTAL}" && after.variables.list[0].rules[0].write.en === "about {SCENARIO_NOMINATIVE}"
-          && after.facts === "Ask about {SCENARIO_NOMINATIVE}." && JSON.stringify(card(still)) === JSON.stringify(before.cards.find((c) => c.id === still))
-          && !/\{(INTENT|TOPIC|Z)[:}]/.test(JSON.stringify(after)) && lintOld.length === 0 && JSON.stringify(r.draft) === JSON.stringify(after),
-      "14a an open renames {INTENT}, {TOPIC} and their inline forms, and writes {Z} as z in Polish and deletes it with its spaces elsewhere, in"
-      + " replies, reply blocks, variables' words and the quick facts, as one change; an open that writes nothing renames nothing: "
-      + JSON.stringify({ quiet: quiet.renamed, renamed: r.renamed, one: card(one) && card(one).body, two: card(two) && card(two).body, lintOld: lintOld.map((x) => x.why) }));
+          && after.facts === "Ask about {TOPIC}." && JSON.stringify(card(still)) === JSON.stringify(before.cards.find((c) => c.id === still))
+          && lintOld.length === 0 && JSON.stringify(r.draft) === JSON.stringify(after),
+      "14a an open renames {INTENT}, {TOPIC} and their inline forms, and writes {Z} as z in Polish and deletes it elsewhere with one space"
+      + " beside it, never joining what had space between, where a desk fills"
+      + " them: replies, reply blocks and variables' words, as one change; a title, the quick facts and a doubled brace are left as written;"
+      + " an open that writes nothing renames nothing: "
+      + JSON.stringify({ quiet: quiet.renamed, renamed: r.renamed, one: card(one) && [card(one).body, card(one).title], facts: after.facts, two: card(two) && card(two).body, lintOld: lintOld.map((x) => x.why) }));
     const { home, P } = pageIn("en");
     P.landOn(r);
     P.paintUndo();
     const bar = text(home.node("#undo").innerHTML);
     const line = P.__get("chgLine")({ did: r.renamed, cards: [] });
+    const plLine = pageIn("pl").P.__get("chgLine")({ did: r.renamed, cards: [] });
     await P.ACTS["card-undo"]();
     const backRaw = fs.readFileSync(path.join(d4, DRAFT_FILE), "utf8");
     const kept = JSON.parse(fs.readFileSync(path.join(d4, "project.json"), "utf8")).namesKept === true;
     const again = await wire(S.openProject(d4));
-    check(/^Replaced:.\d+.places \(2.replies, Quick facts, Variables\)\./.test(bar) && backRaw === rawBefore && !kept && again.renamed && again.renamed.cards === 2
-          && line.line === "Replaced “{INTENT}” with “{SCENARIO_INSTRUMENTAL}”; Replaced “{TOPIC}” with “{SCENARIO_NOMINATIVE}”; Replaced “{Z}” with “z”; Replaced “{Z}” with “”",
+    check(/^Replaced:.\d+.places \(2.replies, Variables\)\./.test(bar) && backRaw === rawBefore && !kept && again.renamed && again.renamed.cards === 2
+          && line.line === "Replaced “{INTENT}” with “{SCENARIO_INSTRUMENTAL}”; Replaced “{TOPIC}” with “{SCENARIO_NOMINATIVE}”; Replaced “{Z}” with “z”; Deleted “{Z}”"
+          && / Usunięto „\{Z\}”$/.test(plLine.line),
       "14b the undo bar and Changes say the rename in the words of a replace, its Undo puts the file back byte for byte, and since no desk reads"
-      + " a former spelling the next open renames it again: " + JSON.stringify({ bar, line, back: backRaw === rawBefore, kept, again: again.renamed }));
+      + " a former spelling the next open renames it again: " + JSON.stringify({ bar, line, plLine, back: backRaw === rawBefore, kept, again: again.renamed }));
+  }
+
+  /* ---- 15. A VARIABLE NAMED BY A FORMER SPELLING IS REACHED FROM ITS FINDING ------------------------------------------- */
+  {
+    const m = await S.newProject(root, "Old variable name", [{ code: "pl" }, { code: "en" }]);
+    const file = path.join(m.dir, DRAFT_FILE), dd = JSON.parse(fs.readFileSync(file, "utf8"));
+    dd.variables = { list: [{ name: "INTENT", rules: [{ when: [], write: { pl: "czymś", en: "something" } }] }] };
+    fs.writeFileSync(file, JSON.stringify(dd, null, 1) + "\n");
+    const open = await wire(S.openProject(m.dir));
+    const row = ((open.lint && open.lint.rows) || []).find((x) => /^variables INTENT: /.test(x.why)) || {};
+    const { P } = pageIn("en");
+    Object.assign(P.S, { open, screen: "project", section: "cards", lang: "both" });
+    const attrs = { "data-sec": row.go && row.go.section, "data-id": row.go && row.go.id, "data-fld": "", "data-l": "" };
+    try { P.ACTS.jump({ getAttribute: (k) => (k in attrs ? attrs[k] : null) }); } catch (e) { void e; }
+    check(row.severity === "error" && row.go && row.go.section === "variables" && row.go.id === "INTENT"
+          && P.S.section === "variables" && P.S.vr && P.S.vr.name === "INTENT",
+      "15a a variable named INTENT is an error whose Jump opens the variables page on that variable: "
+      + JSON.stringify({ why: row.why, go: row.go, section: P.S.section, vr: P.S.vr && P.S.vr.name }));
   }
 
   copyPlants({
@@ -819,7 +844,10 @@ async function main(argv) {
       { mark: "scenario-form-instrumental", leg: "12d", rel: "ui/app.js", line: '    if (f === "clause") return w("clause", L);' },
       { mark: "scenario-form-nominative", leg: "12d", rel: "ui/app.js", line: '    return w("topic", L) || w("topic", commentLangOf(S.open && S.open.draft, langs()));' },
       { mark: "open-scenario-rename", leg: "14a", rel: "src/studio.mjs", line: "  if (false) {" },
-      { mark: "open-z-outside-polish", leg: "14a", rel: "src/studio.mjs", line: "        did(\"{Z}\", \"\"); return z;" },
+      { mark: "open-z-outside-polish", leg: "14a", rel: "src/studio.mjs", line: "        else { put = \"{Z}\"; }" },
+      { mark: "open-paired", leg: "14a", rel: "src/studio.mjs", line: "        if ((m[1] === \"Z\" && m[2] != null) || at < read) continue;" },
+      { mark: "open-z-space", leg: "14a", rel: "src/studio.mjs", line: '  if (ZCUT_SP.test(prev)) return [at, end, ""];' },
+      { mark: "var-jump", leg: "15a", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "vr-name-gender", leg: "12c", rel: "ui/app.js", line: "    const firstVoc = L === \"pl\" && v.plVocative ? v.plVocative(first) : first;" },
     ],
   });
