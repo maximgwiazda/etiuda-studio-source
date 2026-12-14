@@ -20,7 +20,7 @@ import { importCsv, writeImport, awaitingCards, NO_PRIMARY } from "./import.mjs"
 import { pasteCsv, PASTE_NAME, pasteAccount, isPasteFile, pasteFileIn } from "./paste.mjs";
 import { attempt, looksLikeZip } from "./source.mjs";
 import { FIELDS, mapHeaders } from "./mapping.mjs";
-import { translate, unknownTokens, tokensMet, untold } from "./placeholders.mjs";
+import { translate, unknownTokens, tokensMet, untold, noteless } from "./placeholders.mjs";
 import { lintSaid, displayLintSaid } from "./lint-said.mjs";
 import { likelyCommitment } from "./commitment.mjs";
 import { cardNumbers, syncChangedWatches, changedNumberRows, dismissWatches } from "./numbers.mjs";
@@ -566,6 +566,13 @@ async function openProject(dir, o) {
      that writes nothing (noStamp) leaves it, and so does a catalog whose rename was undone (namesKeep). A {PAX} left in place is
      said on Changes once, in the rename's own line or, where nothing was renamed, in a line of its own (namesSaid). */
   let renamed = null;
+  /* THE SCENARIO TOKENS' FORMER SPELLINGS GO FIRST, one change of their own; an open that writes nothing leaves them. */
+  if (!(o && o.noStamp) && scenarioRename(JSON.parse(JSON.stringify(draft)))) { /* plant:open-scenario-rename */
+    try {
+      const r = await changeMany(home, (d) => { const did = scenarioRename(d); return did ? { did } : { refused: "no changes" }; });
+      if (!r.refused) { renamed = r.did; draft = r.draft; }
+    } catch { /* a folder that refuses the write opens as it stands */ }
+  }
   const plan = !(o && o.noStamp) && !(found.project || {}).namesKept ? paxRename(JSON.parse(JSON.stringify(draft))) : null;
   if (plan && plan.places) {
     try {
@@ -971,7 +978,8 @@ async function leaveFinding(dir, id, why, reason) {
   const awaits = await awaitingFor(draft);
   const p = found.project, key = findingKey(lintSaid(String(why)), String(why));
   const now = findings(draft, awaits.classed, awaits.rows, p.notPromises, p.endsMeant, p.findingsLeft, p.changedNumbers);
-  const there = now.rows.some(r => (r.severity === "error" || r.severity === "warning") && r.card === id
+  /* A former scenario token is never left: no note publishes over it either (src/placeholders.mjs noteless). */
+  const there = !noteless(why) && now.rows.some(r => (r.severity === "error" || r.severity === "warning") && r.card === id
     && findingKey(lintSaid(String(r.why)), r.why) === key);
   if (!there) return { id, left: false, lint: now };
   const kept = withLeft(findingsLeftOf(p), String(id), key, cardHash(FORMAT, undated(card)), reason);
@@ -3520,6 +3528,45 @@ function paxRename(draft) {
   if (!n) return kept ? Object.assign({ places: 0, cards: 0, facts: 0, vars: 0, kept }, said) : null;
   return Object.assign({ places: n, cards, facts, vars, kept }, said);
 }
+/* THE SCENARIO TOKENS' FORMER SPELLINGS, renamed as the pinned engine's converter renames them (tools/catalog-v2/v1-to-v2.mjs):
+ * {INTENT} and {TOPIC} with their inline forms, and {Z} as z in Polish and deleted with the spaces after it elsewhere. No desk reads
+ * one, so nothing is kept and an Undo is not remembered. Places: paxRename's, each string by its language, the quick facts by the
+ * primary. Answers the change as a replace naming each rename made, or null where there is none. */
+function scenarioRename(draft) {
+  const primary = primaryOf(draft), places = [];
+  const strings = (o, out) => { if (o && typeof o === "object") Object.keys(o).forEach((k) => { if (typeof o[k] === "string") out.push([o, k, k]); }); return out; };
+  (draft.cards || []).forEach((c) => {
+    if (!c || typeof c !== "object") return;
+    const at = strings(c.title, strings(c.body, []));
+    (c.replies && Array.isArray(c.replies.blocks) ? c.replies.blocks : []).forEach((b) => { if (b) strings(b.text, at); });
+    places.push({ kind: "card", at });
+  });
+  if (typeof draft.facts === "string") places.push({ kind: "facts", at: [[draft, "facts", primary]] });
+  const list = draft.variables && Array.isArray(draft.variables.list) ? draft.variables.list : [];
+  list.forEach((d) => { if (d) places.push({ kind: "var", at: (Array.isArray(d.rules) ? d.rules : []).reduce((out, r) => strings(r && r.write, out), []) }); });
+  const made = new Map();
+  const did = (find, to) => made.set(find + ">" + to, [find, to]);
+  let n = 0, cards = 0, vars = 0, facts = 0;
+  places.forEach((pl) => {
+    let hit = false;
+    pl.at.forEach(([o, k, code]) => {
+      const now = o[k].replace(/\{Z\}[^\S\r\n]*/g, (z) => { n++; hit = true;
+        if (code === "pl") { did("{Z}", "z"); return "z" + z.slice(3); }
+        did("{Z}", ""); return ""; /* plant:open-z-outside-polish */
+      }).replace(/\{(INTENT|TOPIC)(?=[:}])/g, (m, name) => { n++; hit = true;
+        const to = name === "INTENT" ? "{SCENARIO_INSTRUMENTAL}" : "{SCENARIO_NOMINATIVE}";
+        did("{" + name + "}", to); return to.slice(0, -1);
+      });
+      o[k] = now;
+    });
+    if (hit) { if (pl.kind === "card") cards++; else if (pl.kind === "facts") facts = 1; else vars++; }
+  });
+  if (!n) return null;
+  const order = ["{INTENT}>{SCENARIO_INSTRUMENTAL}", "{TOPIC}>{SCENARIO_NOMINATIVE}", "{Z}>z", "{Z}>"];
+  const pairs = order.filter((k) => made.has(k)).map((k) => made.get(k));
+  return { kind: "replace", find: pairs[0][0], to: pairs[0][1], pairs, places: n, cards, facts, vars };
+}
+
 /* An Undo of that rename, from the undo bar or from Changes, is kept with the catalog (namesKept): it is not renamed again.
    namesSaid: a {PAX} left in place has been said on Changes. */
 function namesKeep(home, key) {

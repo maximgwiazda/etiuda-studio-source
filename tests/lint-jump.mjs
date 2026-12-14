@@ -62,11 +62,11 @@ const WANT = [
     section: "cards", id: "c-thelork", focus: { f: "title", l: "en" } },
   /* A FINDING ABOUT THE POLISH OF ONE CARD, which is what leg 2a needs and what the pin move to
      4c377cb took away: before engine 505 a card lacking Polish was an error per card and this
-     was that row. A former spelling of a scenario token in the Polish body is the same shape - about
-     the Polish body of one card, mapped to { body, pl } by src/studio.mjs's fieldOf - and since a
-     z before the instrumental is no finding, it is the row that asks for that jump. */
+     was that row. The bare-preposition warning is the same shape - named by index, about the
+     Polish body of one card, mapped to { body, pl } by src/studio.mjs's fieldOf - and it is a
+     rule the engine still has, so the jump it asks for is the jump that row asked for. */
   { key: "polish-bare-preposition",
-    says: /^card c-tosan \(pl\): \{Z\} is no longer a token\. Write z in its place\.$/,
+    says: /^card 1: Polish body puts a bare "o" in front of \{SCENARIO_INSTRUMENTAL\}/,
     section: "cards", id: "c-tosan", focus: { f: "body", l: "pl" } },
   { key: "duplicate-role-entry", says: /^who: duplicate entry "vornil"$/,
     section: null, id: null, focus: null },
@@ -120,10 +120,10 @@ function ownFixtures() {
   const first = fav.tags.find(t => t.kind === "shelf");
   fav.cards.forEach(c => { if (c.shelf === first.id) c.shelf = "fav"; });
   first.id = "fav";
-  /* The former {Z}, in the first card's Polish body and nowhere else, so the one finding about this
-     catalog is the one this leg presses. */
+  /* The bare preposition, in the first card's Polish body and nowhere else, so the one warning
+     the linter makes about this catalog is the one this leg presses. */
   const bare = JSON.parse(JSON.stringify(base));
-  bare.cards[0].body.pl = bare.cards[0].body.pl + " {Z} {SCENARIO_INSTRUMENTAL}.";
+  bare.cards[0].body.pl = bare.cards[0].body.pl + " Pytanie o {SCENARIO_INSTRUMENTAL}.";
   const agent = JSON.parse(JSON.stringify(base));
   agent.cards[0].body.en = agent.cards[0].body.en + " {agent}";
   const catNoPl = JSON.parse(JSON.stringify(base));
@@ -452,8 +452,9 @@ async function main(argv) {
   }
 
   /* RETARGETED AT THE PIN MOVE TO 4c377cb: this read the missing-second-language
-     row, which the engine no longer writes. The row about a former {Z} in the Polish body is the
-     same shape, so the claim is the claim it always was. */
+     row, which the engine no longer writes. The bare-preposition warning is the same shape and
+     the engine still has it, so the claim is the claim it always was, on a row that is there at
+     either pin. */
   check((landed["polish-bare-preposition"] || {}).lang === "Both",
     "2a a finding about the Polish of a card turns the EN/PL control to Both, so that the field"
     + " it names is on the screen at all (control reads "

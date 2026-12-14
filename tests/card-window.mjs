@@ -124,7 +124,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-window");
-const EXPECTED = 80 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 6;
+const EXPECTED = 80 + 3 + 2 + 17 + 2 + 18 + 12 + 17 + 5 + 7 + 5 + 4 + 11 + 12 + 5 + 5 + 5 + 7 + 4;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const source = process.env.CARD_WINDOW_APP ? fs.readFileSync(path.resolve(process.env.CARD_WINDOW_APP), "utf8") : undefined;
 
@@ -1007,10 +1007,22 @@ async function main(argv) {
   oc.body = Object.assign({}, oc.body, { en: "Berths {NAME} {GONE} {INTENT} {TOPIC} {Z}." });
   const f47r = (((p, n) => { try { return p.__get(n)(oc, true); } catch (e) { return undefined; } })(OP, "mlFinds") || []).filter((f) => f.kind === "field");
   const head47r = f47r.map((f) => OP.__get("mlHead")(f));
-  check(J(lkeys(f47r)) === J(["field:{INTENT}>{SCENARIO_INSTRUMENTAL}", "field:{TOPIC}>{SCENARIO_NOMINATIVE}", "field:{Z}>z"])
+  check(J(lkeys(f47r)) === J(["field:{INTENT}>{SCENARIO_INSTRUMENTAL}", "field:{TOPIC}>{SCENARIO_NOMINATIVE}", "field:{Z}>"])
         && J(head47r) === J(["{INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place.",
-          "{TOPIC} is no longer a token. Write {SCENARIO_NOMINATIVE} in its place.", "{Z} is no longer a token. Write z in its place."]),
-    "ckw47r {INTENT}, {TOPIC} and {Z} typed in the Reply are each said in the designer's sentence, the new spelling offered as the fix: " + J({ f: lkeys(f47r), head47r }));
+          "{TOPIC} is no longer a token. Write {SCENARIO_NOMINATIVE} in its place.", "{Z} is no longer a token. Delete it."]),
+    "ckw47r {INTENT}, {TOPIC} and {Z} typed in an English Reply are each said as former spellings, the new spelling offered as the fix and"
+    + " {Z} to be deleted: " + J({ f: lkeys(f47r), head47r }));
+  /* ckw47z: outside Polish the fix of "{Z} {INTENT}" leaves what the engine's converter leaves; an inline form keeps its words */
+  let s47 = "Hello, {Z} {INTENT}.", ok47 = false;
+  try {
+    const rep47 = OP.__get("mlReplace"), ret47 = OP.__get("mlRetired"), cut47 = OP.__get("mlCutEnd");
+    [["{Z}", "en"], ["{INTENT}", "en"]].forEach(([raw, l]) => { const at = s47.indexOf(raw), r = ret47(raw, l);
+      s47 = rep47(s47, { at, end: r === "" ? cut47(s47, at + raw.length) : at + raw.length }, r); });
+    ok47 = ret47("{Z}", "pl") === "z" && ret47("{INTENT:a|b}", "en") === "{SCENARIO_INSTRUMENTAL:a|b}"
+      && ret47("{TOPIC:x}", "pl") === "{SCENARIO_NOMINATIVE:x}" && ret47("{intent}", "en") === null;
+  } catch (e) { s47 = String(e && e.message); }
+  check(s47 === "Hello, {SCENARIO_INSTRUMENTAL}." && ok47,
+    "ckw47z outside Polish {Z} goes with the space after it, in Polish it is z, and an inline form keeps its words: " + J({ s47 }));
   lset("mlPauseMs", defaultPause);
 
   /* ckw48: the words reach a Polish page, the desk's own */
@@ -1028,8 +1040,8 @@ async function main(argv) {
     "ckw48 on a Polish page the bubbles say the desk's own Polish, the main button first: " + J(pl48));
   const ret48 = sp(bub48({ f: { kind: "field", raw: "{Z}", sug: "z", retired: true, bl: "pl", i: null, nth: 1, at: 0, end: 3 }, at: 0, all: 1 }));
   check(ret48.indexOf("<b><code>{Z}</code> nie jest już tokenem. W jego miejsce należy wpisać <code>z</code>.</b> </p>") > 0
-        && ret48.indexOf('data-act="ml-fix">Zamień na z</button>') > 0,
-    "ckw48r on a Polish page a former spelling is said in the designer's Polish, the fix its new spelling: " + ret48);
+        && ret48.indexOf('data-act="ml-fix">Zamień na z</button>') > 0 && ret48.indexOf("ml-leave") < 0,
+    "ckw48r on a Polish page a former spelling is said in the designer's Polish, the fix its new spelling, and it is not offered to be left: " + ret48);
 
   /* ckw49: a shaped card's reply is a box of its own: its names are read, the card's own are not, and no language finding is made of it */
   await S.saveCard(LV.dir, LV.c2, { replies: { shape: "steps", blocks: [{ label: {}, text: { en: "First {NAME}." } }, { label: {}, text: { en: "Then {OLD}." } }] } });
@@ -1700,6 +1712,10 @@ async function main(argv) {
       { mark: "ml-walk", leg: "ckw41", rel: "ui/app.js", line: "    const step = 0, to = walk[0];" },
       { mark: "ml-f8-tell", leg: "ckw41", rel: "ui/app.js", line: "      void 0;" },
       { mark: "ml-fix", leg: "ckw42a", rel: "ui/app.js", line: "      const want = ta.value;" },
+      { mark: "ml-retired-map", leg: "ckw47r", rel: "ui/app.js", line: '  const ML_RETIRED = { "{INTENT}": "{SCENARIO_INSTRUMENTAL}", "{TOPIC}": "{SCENARIO_INSTRUMENTAL}", "{Z}": "z" };' },
+      { mark: "ml-retired", leg: "ckw47r", rel: "ui/app.js", line: "        void was;" },
+      { mark: "ml-z-outside-polish", leg: "ckw47z", rel: "ui/app.js", line: "    if (m[1] === \"Z\") return now;" },
+      { mark: "ml-retired-leave", leg: "ckw48r", rel: "ui/app.js", line: "    acts += '<button class=\"btn sm\" data-act=\"ml-leave\">' + esc(T(\"Leave as it is\")) + \"</button>\";" },
       { mark: "ml-fold", leg: "ckw42b", rel: "ui/app.js", line: "    S.mgDone = null;" },
       { mark: "ml-open", leg: "ckw43a", rel: "ui/app.js", line: "      void 0;" },
       { mark: "ml-leave", leg: "ckw43c", rel: "ui/app.js", line: "      void 0;" },

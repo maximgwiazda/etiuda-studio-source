@@ -567,6 +567,19 @@ async function main(argv) {
     "1d and no edition was archived, so a refused publish does not spend one");
 
   const NOTE = "Two cards go out with a gap in the English while the desk waits on the vendor.";
+  /* A former scenario token is no text a desk can read, so no note publishes over it. */
+  const oldTok = await project("old-token", plainCsv, "old-token-pile", null, (c) => {
+    c.cards[2].title.en = "";
+    c.cards[3].body.en += " {INTENT}";
+  });
+  const oldOut = path.join(SCRATCH, "old-token-out");
+  let oldRefusal = null;
+  try { await publishFull({ project: oldTok.dir, folder: oldOut, override: NOTE, now: CLOCK }); }
+  catch (e) { oldRefusal = e; }
+  check(oldRefusal && oldRefusal.refusal === "lint" && /\{INTENT\} is no longer a token\. Write \{SCENARIO_INSTRUMENTAL\} in its place\./.test(oldRefusal.message)
+        && !/override note/.test(oldRefusal.message) && (!fs.existsSync(oldOut) || !fs.readdirSync(oldOut).length) && !editionsIn(oldTok.dir).length,
+    "1d2 a former scenario token is refused with an override note too, the refusal naming it and offering no note, and nothing is written: "
+    + JSON.stringify(oldRefusal ? oldRefusal.message : null));
   const forced = await publishFull({ project: broken.dir, folder, notes: "pilot", override: NOTE,
                                      now: CLOCK });
   check(fs.existsSync(forced.ec) && forced.rev === 1,

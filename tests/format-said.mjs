@@ -10,11 +10,12 @@ import { say } from "../src/refusal.mjs";
 import * as S from "../src/studio.mjs";
 import { DRAFT_FILE, PROJECT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
+import { copyPlants } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "format-said");
-const EXPECTED = 9;
+const EXPECTED = 13 + 6;
 const PENDING = "[PL pending] ";
 
 let asserted = 0, failed = 0;
@@ -140,7 +141,8 @@ async function main(argv) {
     const dd = JSON.parse(JSON.stringify(base)); dd.tags.push(JSON.parse(JSON.stringify(req))); edit(dd); rehash(dd);
     fs.writeFileSync(path.join(at, DRAFT_FILE), JSON.stringify(dd, null, 1) + "\n");
     fs.writeFileSync(path.join(at, PROJECT_FILE), JSON.stringify({ id: dd.id, rev: 0, edition: "", draft: DRAFT_FILE }, null, 1) + "\n");
-    return { d: dd, rows: (await S.openProject(at)).lint.rows };
+    /* Opened without writing, so the open's rename (src/studio.mjs scenarioRename) leaves the former spellings to be said. */
+    return { d: dd, rows: (await S.openProject(at, { noStamp: true })).lint.rows };
   };
   const old = await openRows("old", (dd) => { dd.cards[0].body.pl += " Pomoc z {INTENT}. Temat: {TOPIC}. {Z} {SCENARIO_INSTRUMENTAL}."; });
   const oldRows = old.rows.filter((r) => /\{(INTENT|TOPIC|Z)\}/.test(r.why));
@@ -151,6 +153,15 @@ async function main(argv) {
         && langText.indexOf(JSON.stringify(SENTENCE) + ":\n      " + JSON.stringify("{OLD} nie jest już tokenem. W jego miejsce należy wpisać {NEW}.")) >= 0,
     "fs4a {INTENT}, {TOPIC} and {Z} in a reply are each one error in the designer's sentence naming what to write in its place, jumping to that"
     + " reply's Polish text, and none is said as a variable the desk does not fill: " + JSON.stringify(old.rows.map((r) => r.what)));
+  const leftOld = await S.leaveFinding(path.join(SCRATCH, "old"), old.d.cards[0].id, oldRows[0].why, "as it is").catch((e) => ({ error: e.message }));
+  const afterLeave = await S.lintProject(path.join(SCRATCH, "old"));
+  check(leftOld && leftOld.left === false && afterLeave.rows.filter((r) => /\{(INTENT|TOPIC|Z)\}/.test(r.why)).length === 3,
+    "fs4g a former spelling cannot be left as it is: the leave is refused and its error stays listed: " + JSON.stringify({ left: leftOld && leftOld.left, error: leftOld && leftOld.error }));
+  const enZ = await openRows("en-z", (dd) => { dd.cards[0].body.en += " Hello, {Z} {SCENARIO_INSTRUMENTAL}."; });
+  const enZRow = enZ.rows.find((r) => /\{Z\}/.test(r.why)) || {};
+  check(/^card \S+ \(en\): \{Z\} is no longer a token\. Delete it\.$/.test(enZRow.why || "") && enZRow.severity === "error"
+        && enZRow.said && enZRow.said.frame === "{OLD} is no longer a token. Delete it." && enZRow.go && enZRow.go.lang === "en",
+    "fs4h a {Z} outside Polish is said as one to delete, since there it goes with the space after it: " + JSON.stringify({ why: enZRow.why, said: enZRow.said }));
   const zz = await openRows("zze", (dd) => { dd.cards[0].body.pl += " Pomoc z {SCENARIO_INSTRUMENTAL}, ze {SCENARIO_INSTRUMENTAL} i Z {SCENARIO_INSTRUMENTAL}."; });
   const oz = await openRows("o", (dd) => { dd.cards[0].body.pl += " Pytanie o {SCENARIO_INSTRUMENTAL}."; });
   check(zz.rows.filter((r) => r.card === zz.d.cards[0].id).length === 0
@@ -158,18 +169,44 @@ async function main(argv) {
         && !/Write a plain z there/.test(langText),
     "fs4b z, ze and Z written before {SCENARIO_INSTRUMENTAL} are no finding, and no Studio words ask for a plain z; CONTROL: an o there is"
     + " still the pinned lint's: " + JSON.stringify({ zz: zz.rows.map((r) => r.what), o: oz.rows.map((r) => [r.why, r.card]), lang: /Write a plain z there/.test(langText) }));
+  const oLine = oz.rows.find((r) => r.card === oz.d.cards[0].id) || {};
+  const oFrame = "Polish text puts \"{WORDS}\" in front of {TOKEN}, but the instrumental follows z. Write z there, or rephrase the sentence";
+  check(oLine.said && oLine.said.frame === oFrame && oLine.said.vars.WORDS === "o" && oLine.said.vars.TOKEN === "{SCENARIO_INSTRUMENTAL}"
+        && oLine.what === say(oFrame, oLine.said.vars)
+        && langText.indexOf(JSON.stringify(oFrame) + ":\n      " + JSON.stringify("treść polska ma \"{WORDS}\" przed {TOKEN}, a narzędnik stoi tu po z. Należy wpisać tam z albo przeredagować zdanie")) >= 0,
+    "fs4e the pinned lint's line about another preposition before {SCENARIO_INSTRUMENTAL} is said in the designer's words, English and Polish: "
+    + JSON.stringify({ said: oLine.said, what: oLine.what }));
   const named = lintCatalog(rehash(Object.assign(JSON.parse(JSON.stringify(base)),
     { variables: { list: [{ name: "TOPIC", rules: [{ when: [], write: { en: "x", pl: "y" } }] }] } }))).errors;
   const namedSaid = named.map((l) => displayLintSaid(lintSaid(l)));
   check(named.length === 1 && namedSaid[0] && namedSaid[0].frame === SENTENCE && namedSaid[0].vars.OLD === "{TOPIC}"
         && namedSaid[0].vars.NEW === "{SCENARIO_NOMINATIVE}" && say(lintSaid(named[0]).frame, lintSaid(named[0]).vars) === named[0],
     "fs4c a variable named TOPIC is the pinned reader's line, said in the same sentence: " + JSON.stringify({ named, namedSaid }));
+  const inWords = await openRows("words", (dd) => { dd.variables = { list: [{ name: "GREET", rules: [{ when: [],
+    write: { pl: "piszemy z {INTENT}", en: "about {TOPIC:the matter}" } }] }] }; });
+  const wordRows = inWords.rows.filter((r) => /^variables GREET: /.test(r.why));
+  check(wordRows.length === 2 && wordRows.every((r) => r.severity === "error" && r.what === say(SENTENCE, r.said.vars))
+        && wordRows.map(newOf).sort().join(" ") === "{INTENT}>{SCENARIO_INSTRUMENTAL} {TOPIC:the matter}>{SCENARIO_NOMINATIVE:the matter}",
+    "fs4f a former spelling in a variable's words is one error each, in the same sentence: " + JSON.stringify(inWords.rows.map((r) => r.why)));
   const tagLine = lintCatalog(rehash(Object.assign(JSON.parse(JSON.stringify(base)), { tags: [shelf, { id: req.id, kind: "request" }] }))).errors;
   const tagSaid = tagLine.map((l) => displayLintSaid(lintSaid(l)));
   check(tagLine.length === 1 && tagSaid[0] && tagSaid[0].frame === "scenario {ID}: neither a nominative nor an instrumental in {LANG}, the primary language"
         && tagSaid[0].vars.ID === req.id && tagSaid[0].vars.LANG === "en",
     "fs4d a scenario with neither form in the primary language is the pinned reader's line, said in Studio's words for it: "
     + JSON.stringify({ tagLine, tagSaid }));
+
+  /* The former spellings' plants, each in a scratch copy; FORMAT_SAID_ONLY is set there and the copy runs every leg. */
+  copyPlants({
+    root: ROOT, self: fileURLToPath(import.meta.url), label: "format-said", onlyVar: "FORMAT_SAID_ONLY", check, timeout: 300000,
+    skip: (line) => { asserted++; process.stdout.write("  skip " + line + "\n"); },
+    plants: [
+      { mark: "lint-retired-map", leg: "fs4a", rel: "src/placeholders.mjs", line: 'const RETIRED = { INTENT: "{SCENARIO_INSTRUMENTAL}", TOPIC: "{SCENARIO_INSTRUMENTAL}", Z: "z" };' },
+      { mark: "lint-retired", leg: "fs4a", rel: "src/placeholders.mjs", line: "        if (false) {" },
+      { mark: "lint-retired-words", leg: "fs4f", rel: "src/placeholders.mjs", line: "          || true) return raw;" },
+      { mark: "lint-z-outside-polish", leg: "fs4h", rel: "src/placeholders.mjs", line: 'const retiredAs = (name, args, code) => (RETIRED[name] === "z" ? "z"' },
+      { mark: "noteless", leg: "fs4g", rel: "src/placeholders.mjs", line: "const noteless = () => false;" },
+    ],
+  });
 
   process.stdout.write("\nformat-said  " + asserted + " assertion(s), " + failed + " failure(s)\n");
   if (asserted !== EXPECTED) {

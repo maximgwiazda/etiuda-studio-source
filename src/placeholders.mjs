@@ -164,8 +164,11 @@ function nearestToken(name, tokens) {
 const POLISH_ONLY = ["NAME_GENITIVE"];
 /* THE SCENARIO TOKENS' FORMER SPELLINGS, each with what is written in its place: no desk fills one, and the line says so in
    the words the pinned reader uses for a variable of that name (catalog-v2.js v2VarProblems). */
-const RETIRED = { INTENT: "{SCENARIO_INSTRUMENTAL}", TOPIC: "{SCENARIO_NOMINATIVE}", Z: "z" };
-const retiredAs = (name, args) => (RETIRED[name] === "z" ? "z" : RETIRED[name].slice(0, -1) + (args || "") + "}");
+const RETIRED = { INTENT: "{SCENARIO_INSTRUMENTAL}", TOPIC: "{SCENARIO_NOMINATIVE}", Z: "z" }; /* plant:lint-retired-map */
+/* Outside Polish {Z} is deleted with the space after it, as the pinned engine's converter does (tools/catalog-v2/v1-to-v2.mjs):
+   a z there is no preposition the desk agrees. "" says so. */
+const retiredAs = (name, args, code) => (RETIRED[name] === "z" ? (code === "pl" ? "z" : "") /* plant:lint-z-outside-polish */
+  : RETIRED[name].slice(0, -1) + (args || "") + "}");
 function tokensMet(catalog, engineTokens, engineLines) {
   const tokens = engineTokens || [];
   const polish = ((catalog && catalog.langs) || []).some((l) => (l && typeof l === "object" ? l.code : l) === "pl");
@@ -178,15 +181,18 @@ function tokensMet(catalog, engineTokens, engineLines) {
     for (const code of Object.keys(body)) {
       const seen = new Set();
       const met = (raw, near, platform, retired) => out.push(Object.assign({ ix, id: c.id, code, raw, near, platform },
-        retired ? { retired } : {}));
+        retired != null ? { retired } : {}));
       const text = String(body[code] == null ? "" : body[code]);
       text.replace(SINGLE, (raw, name, at) => {
-        if (paired(text, at, raw) || tokens.indexOf(name) >= 0 || seen.has(raw) || said.indexOf(raw) >= 0) return raw;
-        seen.add(raw);
-        if (Object.prototype.hasOwnProperty.call(RETIRED, name) && tokens.indexOf(name) < 0) {
-          met(raw, null, false, retiredAs(name, (/^\{[A-Za-z0-9_]+(:[^{}]*)?\}$/.exec(raw) || [])[1]));
+        if (paired(text, at, raw) || tokens.indexOf(name) >= 0 || seen.has(raw)) return raw;
+        /* A former spelling is said here whatever the engine says: its only line naming one is about a variable of that name. */
+        if (Object.prototype.hasOwnProperty.call(RETIRED, name)) { /* plant:lint-retired */
+          seen.add(raw);
+          met(raw, null, false, retiredAs(name, (/^\{[A-Za-z0-9_]+(:[^{}]*)?\}$/.exec(raw) || [])[1], code));
           return raw;
         }
+        if (said.indexOf(raw) >= 0) return raw;
+        seen.add(raw);
         const near = nearestToken(name, tokens.indexOf(name.toUpperCase()) >= 0 ? tokens : nearOf);
         met(raw, near ? "{" + near + "}" : null, false);
         return raw;
@@ -200,15 +206,39 @@ function tokensMet(catalog, engineTokens, engineLines) {
       });
     }
   });
+  /* A variable's words are filled as a reply's are, so a former spelling there reaches the customer as written too; only
+     that spelling is said here, a variable's words being no reply text the other checks read. */
+  (((catalog && catalog.variables) || {}).list || []).forEach((d) => {
+    if (!d || typeof d.name !== "string" || !Array.isArray(d.rules)) return;
+    const seen = new Set();
+    d.rules.forEach((r) => Object.keys((r && r.write) || {}).forEach((code) => {
+      const text = String(r.write[code] == null ? "" : r.write[code]);
+      text.replace(SINGLE, (raw, name, at) => {
+        if (paired(text, at, raw) || tokens.indexOf(name) >= 0
+          || !Object.prototype.hasOwnProperty.call(RETIRED, name)) return raw; /* plant:lint-retired-words */
+        const retired = retiredAs(name, (/^\{[A-Za-z0-9_]+(:[^{}]*)?\}$/.exec(raw) || [])[1], code);
+        if (seen.has(raw + ">" + retired)) return raw;
+        seen.add(raw + ">" + retired);
+        out.push({ variable: d.name, code, raw, near: null, platform: false, retired });
+        return raw;
+      });
+    }));
+  });
   return out;
 }
 
 function unknownTokens(catalog, engineTokens, engineLines) {
-  return tokensMet(catalog, engineTokens, engineLines).map(t => "card " + t.id + " (" + t.code + "): " + (t.retired
-    ? t.raw + " is no longer a token. Write " + t.retired + " in its place."
+  return tokensMet(catalog, engineTokens, engineLines).map(t => (t.variable ? "variables " + t.variable + ": "
+    : "card " + t.id + " (" + t.code + "): ") + (t.retired === "" ? t.raw + " is no longer a token. Delete it."
+    : t.retired != null ? t.raw + " is no longer a token. Write " + t.retired + " in its place."
     : t.raw + " is not a variable the desk fills"
       + (t.near ? "; the desk fills " + t.near : ", so the customer would read it as written")));
 }
+
+/* A LINE NO NOTE PUBLISHES OVER AND NO LEAVE HIDES: a former scenario token, Studio's line or the pinned reader's about a
+   variable of that name. No desk reads one, so the customer would get it as written. */
+const NOTELESS = /^(?:card \S+ \([a-z]{2,3}\)|variables [A-Za-z0-9_]+): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a token\./;
+const noteless = (line) => NOTELESS.test(String(line)); /* plant:noteless */
 
 /* The engine's line about a token: the card by its place from 1, the language in capitals. */
 const ENGINE_TOKEN = /^card (\d+): (\{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\}) in the (\S+) body is not a token the desk fills/;
@@ -224,4 +254,4 @@ function untold(warnings, met) {
   });
 }
 
-export { MAP, ANY, translate, translateSpans, verify, normalise, unknownTokens, tokensMet, untold };
+export { MAP, ANY, translate, translateSpans, verify, normalise, unknownTokens, tokensMet, untold, noteless };

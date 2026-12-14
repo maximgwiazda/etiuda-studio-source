@@ -37,7 +37,7 @@ const tableSaid = (start, vars) => {
   return { en: fill(k[0]), pl: fill(TABLE.get(k[0])) };
 };
 const SCRATCH = path.join(ROOT, "scratch", "publish-press");
-const EXPECTED = 40; /* 32 before, and pr3t, pr3u, pw1, pn1, pn2 and pf1 with the simpler publish window, and pr3v and pr3w */
+const EXPECTED = 41; /* 32 before, and pr3t, pr3u, pw1, pn1, pn2 and pf1 with the simpler publish window, and pr3v, pr3w and pr2e2 */
 
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs pr3i, pr3l and pr3n and counts them toward EXPECTED;
    the release profile runs with plants on, so they still run there. */
@@ -149,6 +149,12 @@ async function main(argv) {
     const he = P.coverHtml();
     check(/<span class="g stop"/.test(he) && /id="override"/.test(he) && /4 of 5/.test(said(he)) && /Two cards carry one title\./.test(he),
       "pr2e CONTROL: an error stops the lint gate, shows the engine's sentence and asks for the note; four of five pass");
+    P.S.plan = Object.assign({}, plan, { lint: Object.assign({}, plan.lint, { errors: 2, rows: [{ severity: "error", why: "Two cards"
+      + " carry one title." }, { severity: "error", why: "card c-one (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place." }] }) });
+    const hh = P.coverHtml();
+    check(/<span class="g stop"/.test(hh) && !/id="override"/.test(hh) && !/needs a note/.test(hh)
+          && /\{INTENT\} is no longer a token\./.test(hh) && /Two cards carry one title\./.test(hh),
+      "pr2e2 a former scenario token among the errors stops the lint gate with no note offered, since no note publishes over it");
     /* THE SIGNATURE'S GATE (key out of sight): hidden when this computer can sign; otherwise one plain line without prints. */
     const signGateHtml = (sg) => { P.S.plan = Object.assign({}, plan, { signing: sg });
       return (/data-gate="sign">([^]*?)<\/div><\/div>/.exec(P.coverHtml()) || [])[1] || ""; };

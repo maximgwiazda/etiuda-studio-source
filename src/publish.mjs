@@ -44,7 +44,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as Engine from "./engine.mjs";
 import { importCsv, awaitingOver } from "./import.mjs";
-import { unknownTokens, tokensMet, untold } from "./placeholders.mjs";
+import { unknownTokens, tokensMet, untold, noteless as isNoteless } from "./placeholders.mjs";
 import { readKeyFile, unlockKey, signCatalog, verifySignature } from "./sign.mjs";
 /* The ring: which key a desk should trust for this catalog. Written beside the .ec at publish
    and nowhere else, because the binding is to a catalog id and this is where the id is settled. */
@@ -470,10 +470,11 @@ function verdictOf(lint, classed, catalog) {
    The record keeps the engine's own lines (errorLines, warningLines). */
 const lintShown = (line) => { const s = displayLintSaid(lintSaid(String(line))); return s ? say(s.frame, s.vars) : String(line); };
 
-function refusalLine(lint) {
+/* `fixOnly`: the errors are ones no note publishes over (src/placeholders.mjs noteless), so no note is offered. */
+function refusalLine(lint, fixOnly) {
   return "the lint found " + lint.errors.length + " error(s) and nothing was published."
-    + " Fix them, or publish over them with an override note that will be recorded in the"
-    + " archive and printed in the release notes."
+    + (fixOnly ? "" : " Fix them, or publish over them with an override note that will be recorded in the"
+    + " archive and printed in the release notes.")
     + "\n  " + lint.errors.slice(0, 8).map(lintShown).join("\n  ")
     + (lint.errors.length > 8 ? "\n  " + "and " + (lint.errors.length - 8) + " more" : "");
 }
@@ -963,8 +964,10 @@ async function publishFull(o) {
   const awaiting = found.rows;
   const lint = verdictOf(engineLint, found.classed, catalog);
   const override = String(opts.override || "").trim();
-  if (lint.errors.length && !override) {
-    const e = new Error(refusalLine(lint));
+  /* A former scenario token refuses whatever the note says (src/placeholders.mjs noteless). */
+  const unnoted = lint.errors.filter(isNoteless);
+  if ((lint.errors.length && !override) || unnoted.length) {
+    const e = new Error(unnoted.length ? refusalLine({ errors: unnoted }, true) : refusalLine(lint));
     e.lint = lint;
     e.awaiting = awaiting;
     e.refusal = "lint";

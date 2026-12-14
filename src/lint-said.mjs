@@ -82,10 +82,15 @@ const FRAMES = [
   /* The tails of the lines that name a card by its place, after "card N (title): ". */
   ["same title as card {N} in this category, so at the desk the two are hard to tell apart; one"
     + " needs a title of its own, or the two can become one card", ["N"]],
+  /* Another preposition than z before the instrumental; {TOKEN} is the token as written. */
+  ["Polish body puts a bare \"{WORDS}\" in front of {TOKEN}, which takes z or ze", ["WORDS", "TOKEN"]],
   /* A former spelling of a scenario token, in a reply (src/placeholders.mjs) and as a variable's name (the pinned reader's). The
      display keeps the sentence alone: the row names the reply, and the variable's name is the token. */
   ["card {ID} ({LANG}): {OLD} is no longer a token. Write {NEW} in its place.", ["ID", "LANG", "OLD", "NEW"]],
   ["variables {NAME}: {OLD} is no longer a token. Write {NEW} in its place.", ["NAME", "OLD", "NEW"]],
+  /* {Z} outside Polish, which goes with the space after it. */
+  ["card {ID} ({LANG}): {OLD} is no longer a token. Delete it.", ["ID", "LANG", "OLD"]],
+  ["variables {NAME}: {OLD} is no longer a token. Delete it.", ["NAME", "OLD"]],
   /* Waiting for the pin move past the desk's Words half (by ruling). */
   ["{TOKEN} in the {CODE} body is not a token the desk fills, so it is copied as written",
     ["TOKEN", "CODE"]],
@@ -165,10 +170,14 @@ const DISPLAY_FRAME = new Map([
     "reply {ID}: next[{I}] names {TO} a second time"],
   ["same title as card {N} in this category, so at the desk the two are hard to tell apart; one needs a title of its own, or the two can become one card",
     "same title as reply {N} in this category, so at the desk the two are hard to tell apart; one needs a title of its own, or the two can become one reply"],
+  ["Polish body puts a bare \"{WORDS}\" in front of {TOKEN}, which takes z or ze",
+    "Polish text puts \"{WORDS}\" in front of {TOKEN}, but the instrumental follows z. Write z there, or rephrase the sentence"],
   ["card {ID} ({LANG}): {OLD} is no longer a token. Write {NEW} in its place.",
     "{OLD} is no longer a token. Write {NEW} in its place."],
   ["variables {NAME}: {OLD} is no longer a token. Write {NEW} in its place.",
     "{OLD} is no longer a token. Write {NEW} in its place."],
+  ["card {ID} ({LANG}): {OLD} is no longer a token. Delete it.", "{OLD} is no longer a token. Delete it."],
+  ["variables {NAME}: {OLD} is no longer a token. Delete it.", "{OLD} is no longer a token. Delete it."],
   ["reply {N} is empty in {CODE}, so the desks skip it and every later reply moves up a place",
     "box {N} is empty in {CODE}, so the desks skip it and every later one moves up a place"],
   ["This card gives {VAR} fewer words than it has rules; the rest write the first.",

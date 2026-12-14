@@ -914,6 +914,10 @@
     /* A former spelling of a scenario token: in a reply, as a variable's name, and in the live note. */
     "{OLD} is no longer a token. Write {NEW} in its place.":
       "{OLD} nie jest już tokenem. W jego miejsce należy wpisać {NEW}.",
+    /* Placeholder words for {Z} outside Polish, the English and [PL pending] until the designer's arrive. */
+    "{OLD} is no longer a token. Delete it.": "[PL pending] {OLD} is no longer a token. Delete it.",
+    "Polish text puts \"{WORDS}\" in front of {TOKEN}, but the instrumental follows z. Write z there, or rephrase the sentence":
+      "treść polska ma \"{WORDS}\" przed {TOKEN}, a narzędnik stoi tu po z. Należy wpisać tam z albo przeredagować zdanie",
     /* Waiting for the pin move past the desk's Words half (row 817); the ruling. */
     "{TOKEN} in the {CODE} body is not a token the desk fills, so it is copied as written":
       "{TOKEN} w treści {CODE} nie jest tokenem, który stanowisko wypełnia, więc zostaje skopiowany dosłownie",
@@ -2922,8 +2926,8 @@
     "The customer's first name, as written": "Imię klienta bez odmiany",
     "Words by the customer's gender": "Słowa dobrane do płci klienta",
     "Words by the time of day": "Słowa dobrane do pory dnia",
-    "The scenario picked": "Wybrana sytuacja",
-    "The chat's topic": "Temat rozmowy",
+    "The chosen scenario in the instrumental": "Wybrana sytuacja w narzędniku",
+    "The chosen scenario in the nominative": "Wybrana sytuacja w mianowniku",
     "The agent's name as customers see it": "Imię agenta widoczne dla klientów",
     "The agent's initials": "Inicjały agenta",
     "Who is on the chat, for a note": "Kto jest po drugiej stronie czatu, do notatki",
@@ -3192,6 +3196,7 @@
     "Open {TAB}": "Otwórz {TAB}",
     "Changed to {SUGGESTED}. Still to answer: {N}. F8: next": "Zamieniono na {SUGGESTED}. Do rozstrzygnięcia: {N}. F8: następna",
     "Left as it is. Still to answer: {N}. F8: next": "Zostawiono bez zmian. Do rozstrzygnięcia: {N}. F8: następna",
+    "Deleted. Still to answer: {N}. F8: next": "[PL pending] Deleted. Still to answer: {N}. F8: next",
     "Finding: {HEADING}": "Uwaga: {HEADING}",
     "Finding {AT} of {ALL}: {HEADING}": "Uwaga {AT} z {ALL}: {HEADING}",
     /* By kind, from K1 to K17; K1, K6 and K15 are already here. The counted forms of a finding (uwaga) and of a kind in

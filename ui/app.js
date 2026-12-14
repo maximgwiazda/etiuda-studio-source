@@ -2762,7 +2762,18 @@
   const ML_ARGS = ["GENDER", "GREET", "NAME_VOCATIVE", "NAME_GENITIVE", "NAME_NOMINATIVE", "NAME", "SCENARIO_INSTRUMENTAL", "SCENARIO_NOMINATIVE", "AGENT", "ROLE", "DAYPART"];
   /* The scenario tokens' former spellings, each with what is written in its place: Studio's own words for a finding about one,
      where the desk's copy above says only that it goes out as typed. */
-  const ML_RETIRED = { "{INTENT}": "{SCENARIO_INSTRUMENTAL}", "{TOPIC}": "{SCENARIO_NOMINATIVE}", "{Z}": "z" };
+  const ML_RETIRED = { "{INTENT}": "{SCENARIO_INSTRUMENTAL}", "{TOPIC}": "{SCENARIO_NOMINATIVE}", "{Z}": "z" }; /* plant:ml-retired-map */
+  /** What is written in place of `raw` in a box of language `l`, null where it is no former spelling. An inline form keeps its words;
+   *  outside Polish {Z} is deleted ("") with the spaces after it, as the pinned engine's converter does (tools/catalog-v2/v1-to-v2.mjs). */
+  function mlRetired(raw, l) {
+    const m = /^\{(INTENT|TOPIC|Z)(:[^{}]*)?\}$/.exec(String(raw));
+    if (!m || (m[1] === "Z" && m[2])) return null;
+    const now = ML_RETIRED["{" + m[1] + "}"];
+    if (m[1] === "Z") return l === "pl" ? now : ""; /* plant:ml-z-outside-polish */
+    return now.slice(0, -1) + (m[2] || "") + "}";
+  }
+  /** Where a deleted {Z} ends: past the spaces after it on its line. */
+  const mlCutEnd = (text, end) => end + (/^[^\S\r\n]*/.exec(String(text).slice(end)) || [""])[0].length;
   /* Filled where an older edition carries it, so a chip, and never offered as a near name. */
   const ML_KEPT = ["PAX"];
   const ML_NAME = /^([A-Z][A-Z0-9_]*)(?::([^{}]*))?$/;
@@ -2916,7 +2927,8 @@
         base: w.mlBase && boxKey(x, null) in w.mlBase ? w.mlBase[boxKey(x, null)] : null })) : [];
       mlFindings({ text, base, known, silenced: ml.sil, others }).forEach((f) => {
         if (f.kind === "field") f.sug = mlNearHere(f, known);
-        if (f.kind === "field" && ML_RETIRED[f.raw]) { f.retired = true; f.sug = ML_RETIRED[f.raw]; }
+        const was = f.kind === "field" ? mlRetired(f.raw, l) : null;
+        if (was != null) { f.retired = true; f.sug = was; if (!was) f.cut = mlCutEnd(text, f.end); } /* plant:ml-retired */
         out.push(Object.assign(f, { bl: l, i: f.kind === "lang" ? null : i }));
       });
     });
@@ -2980,7 +2992,8 @@
   /** The heading of a finding, plain: said aloud, and the box's description. */
   function mlHead(f) {
     if (f.kind === "lang") return T("{TAB} still has the previous text", { TAB: winLangWord(f.l) });
-    if (f.retired) return T("{OLD} is no longer a token. Write {NEW} in its place.", { OLD: f.raw, NEW: f.sug });
+    if (f.retired) return f.sug ? T("{OLD} is no longer a token. Write {NEW} in its place.", { OLD: f.raw, NEW: f.sug })
+      : T("{OLD} is no longer a token. Delete it.", { OLD: f.raw });
     if (f.sug) return T("Perhaps {SUGGESTED}, {WHAT}?", { SUGGESTED: f.sug, WHAT: mlWhat(mlSugName(f.sug), mlKnown()) });
     return T("{TOKEN} reaches the customer exactly as typed", { TOKEN: f.raw });
   }
@@ -3000,6 +3013,10 @@
       head = esc(T("{TAB} still has the previous text", { TAB: winLangWord(f.l) }));
       line = esc(mlLine(f));
       acts = '<button class="btn sm solid" data-act="ml-open">' + esc(T("Open {TAB}", { TAB: winLangWord(f.l) })) + "</button>";
+    } else if (f.retired && !f.sug) {
+      head = mlCode(T("{OLD} is no longer a token. Delete it.", { OLD: "{OLD}" }), "{OLD}", f.raw);
+      line = "";
+      acts = '<button class="btn sm solid" data-act="ml-fix">' + esc(T("Delete")) + "</button>";
     } else if (f.retired) {
       head = mlCode(T("{OLD} is no longer a token. Write {NEW} in its place.", { OLD: "{OLD}", NEW: "{NEW}" }), "{OLD}", f.raw)
         .split("{NEW}").join("<code>" + esc(f.sug) + "</code>");
@@ -3013,7 +3030,8 @@
       head = mlCode(T("{TOKEN} reaches the customer exactly as typed", { TOKEN: "{TOKEN}" }), "{TOKEN}", f.raw);
       line = esc(mlLine(f));
     }
-    acts += '<button class="btn sm" data-act="ml-leave">' + esc(T("Leave as it is")) + "</button>";
+    /* A former spelling is not offered to be left: no note publishes over it (src/placeholders.mjs noteless). */
+    if (!f.retired) acts += '<button class="btn sm" data-act="ml-leave">' + esc(T("Leave as it is")) + "</button>"; /* plant:ml-retired-leave */
     return '<div class="bub mg-bub" data-side="below"' + (f.kind === "lang" ? ' data-for="tab"' : "") + ' id="mgBub"><span class="bub-tip"></span><p><b>' + head + "</b> " + line + '</p><div class="mg-acts">' + acts
       + '<span class="mg-next">' + keyed(T("{AT} of {ALL} · F8: next", { AT: cur.at + 1, ALL: all })) + "</span></div></div>";
   }
@@ -3114,24 +3132,27 @@
     const c = S.sel ? cardById(S.sel) : null, cur = c ? mlCurOf(c) : null, w = c ? ceWinOf(c.id) : null;
     if (!cur || !w) return;
     const f = cur.f, ml = mlOf(w), was = mlFinds(c, true).findIndex((x) => mlSame(x, f));
-    if (kind === "fix" && f.kind === "field" && f.sug) {
+    if (kind === "fix" && f.kind === "field" && (f.sug || f.retired)) {
       const ta = mlQ(c.id, boxSel(f.bl, f.i));
       if (!ta) return;
-      const s0 = ta.selectionStart, s1 = ta.selectionEnd, d = f.sug.length - (f.end - f.at);
-      const moved = (p) => (p >= f.end ? p + d : (p > f.at ? f.at + f.sug.length : p));
-      const want = mlReplace(ta.value, f, f.sug); /* plant:ml-fix */
+      /* A {Z} deleted outside Polish takes the spaces after it (f.cut). */
+      const end = f.retired && !f.sug ? f.cut : f.end;
+      const s0 = ta.selectionStart, s1 = ta.selectionEnd, d = f.sug.length - (end - f.at);
+      const moved = (p) => (p >= end ? p + d : (p > f.at ? f.at + f.sug.length : p));
+      const want = mlReplace(ta.value, { at: f.at, end }, f.sug); /* plant:ml-fix */
       mlActing = true;
       try {
         ta.focus({ preventScroll: true });
-        ta.setSelectionRange(f.at, f.end);
+        ta.setSelectionRange(f.at, end);
         /* insertText keeps the box's own undo; where it is refused the text is set and kept as typed text is (boxTyped). */
         try { if (typeof document.execCommand === "function") document.execCommand("insertText", false, f.sug); } catch (e) { void e; }
         if (ta.value !== want) { ta.value = want; boxTyped(c, f.bl, f.i, ta); }
         ta.setSelectionRange(moved(s0), moved(s1));
       } finally { mlActing = false; }
       const left = mlLeft();
-      mlFold(c, f, left ? T("Changed to {SUGGESTED}. Still to answer: {N}. F8: next", { SUGGESTED: f.sug, N: left }) : T("Every finding is answered."), was);
-    } else if (kind === "leave") {
+      mlFold(c, f, !left ? T("Every finding is answered.") : f.sug ? T("Changed to {SUGGESTED}. Still to answer: {N}. F8: next", { SUGGESTED: f.sug, N: left })
+        : T("Deleted. Still to answer: {N}. F8: next", { N: left }), was);
+    } else if (kind === "leave" && !f.retired) {
       if (f.kind === "field") ml.sil.fields[f.raw] = mlCount(boxText(c, f.bl, f.i), f.raw); /* plant:ml-leave */
       if (f.kind === "lang") ml.sil.langs[f.l] = mlNorm(boxText(c, f.l, null)); /* plant:ml-leave-lang */
       const left = mlLeft();
@@ -7937,8 +7958,8 @@
       case "NAME": return T("The customer's full name, for a mention");
       case "GENDER": return T("Words by the customer's gender");
       case "DAYPART": return T("Words by the time of day");
-      case "SCENARIO_INSTRUMENTAL": return T("The scenario picked");
-      case "SCENARIO_NOMINATIVE": return T("The chat's topic");
+      case "SCENARIO_INSTRUMENTAL": return T("The chosen scenario in the instrumental");
+      case "SCENARIO_NOMINATIVE": return T("The chosen scenario in the nominative");
       case "AGENT": return T("The agent's name as customers see it");
       case "INIT": return T("The agent's initials");
       case "ROLE": return T("Who is on the chat, for a note");
@@ -8003,8 +8024,8 @@
      nominative last the comment language's nominative, and the instrumental never another language's. */
   function scenarioForm(req, f, L) {
     const w = (g, l) => { const v = text(req && req[g], l); return v.trim() ? v : ""; };
-    if (f === "clause") return w("clause", L) || w("topic", L);
-    return w("topic", L) || w("clause", L) || w("topic", commentLangOf(S.open && S.open.draft, langs()));
+    if (f === "clause") return w("clause", L) || w("topic", L); /* plant:scenario-form-instrumental */
+    return w("topic", L) || w("clause", L) || w("topic", commentLangOf(S.open && S.open.draft, langs())); /* plant:scenario-form-nominative */
   }
   function vrFacts(t, L) {
     const v = V(), w = t.name.split(" "), typed = w[0], surname = w.length > 1 ? w[w.length - 1] : "";
@@ -9018,6 +9039,9 @@
       return { line: T("Kept the old customer-name variable where the new name would change the words: {N}.", { N: d.kept }), size: "" };
     if (d && d.kind === "replace" && d.names) return { line: T("Renamed the old customer-name variable to {NAME}", { NAME: d.to }),
       size: findWhere(d) + (d.kept ? ". " + T("Kept as it was where the new name would change the words: {N}.", { N: d.kept }) : "") };
+    /* The open's rename of the scenario tokens' former spellings (src/studio.mjs scenarioRename): each rename it made, as a replace. */
+    if (d && d.kind === "replace" && Array.isArray(d.pairs))
+      return { line: d.pairs.map((x) => T("Replaced “{WAS}” with “{NOW}”", { WAS: x[0], NOW: x[1] })).join("; "), size: findWhere(d) };
     if (d && d.kind === "replace") return { line: T("Replaced “{WAS}” with “{NOW}”", { WAS: d.find, NOW: d.to }),
       size: d.vars ? findWhere(d) : d.cards === 1 ? T("{PLACES} in {N} reply", { PLACES: C(d.places, "{N} place", "{N} places"), N: 1 })
         : T("{PLACES} in {N} replies", { PLACES: C(d.places, "{N} place", "{N} places"), N: d.cards }) };
@@ -13139,12 +13163,16 @@
     const codes = (S.plan && S.plan.langs) || [];
     return codes.indexOf(S.leadOn) >= 0 ? S.leadOn : codes[0];
   }
+  /* src/placeholders.mjs NOTELESS, the page's copy. */
+  const PR_NOTELESS = /^(?:card \S+ \([a-z]{2,3}\)|variables [A-Za-z0-9_]+): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a token\./;
   function coverHtml() {
     onScreen("publish");
     const p = S.plan;
     if (!p) return "";
     const f = p.lint;
     const errs = f.errors > 0;
+    /* A former scenario token among them is fixed, never published over, so no note is asked for (src/placeholders.mjs noteless). */
+    const unnoted = (f.rows || []).some((r) => r.severity === "error" && PR_NOTELESS.test(String(r.why || "")));
     /* The canvas printed "0 errors, 7 warnings, 3 notes" and never printed a one. Both nouns
        are hers; only the singular is this build's, and it is the same word. The two counts are
        nouns and the comma between them is a frame of its own, so a language that would join or
@@ -13176,11 +13204,11 @@
       + (errs
         /* WHAT THE NOTE IS BEING WRITTEN OVER, on the screen where it is written: the note goes into the archive and the
            release notes beside these exact sentences (src/publish.mjs), the engine's own words, unedited. */
-        ? '<span class="n">' + esc(T("Publishing with them needs a note saying why, and the note is kept in the"
-            + " archive.")) + "</span>"
+        ? (unnoted ? "" : '<span class="n">' + esc(T("Publishing with them needs a note saying why, and the note is kept in the"
+            + " archive.")) + "</span>")
           + (f.rows || []).filter((r) => r.severity === "error")
             .map((r) => '<div class="pw-refuse">' + I("lint-error") + "<span>" + esc(r.whySaid ? saidText(r.whySaid) : r.why) + "</span></div>").join("")
-          + '<textarea class="ta" id="override" placeholder="' + esc(T("Why these can go out as they are")) + '"></textarea>'
+          + (unnoted ? "" : '<textarea class="ta" id="override" placeholder="' + esc(T("Why these can go out as they are")) + '"></textarea>')
         : "")); /* plant:pw-no-tick */
     /* A MODEL'S DRAFTS WAITING ARE SAID AS INFORMATION, NEVER AS A STOP (board 992, stage 4): they are not in the catalog,
        so this edition goes out without them, and the gate stays as it is. */
