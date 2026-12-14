@@ -391,8 +391,9 @@ async function loadShell(ud, svc, relayT, env0, policyText, opts) {
 
 /* ---- the computers ---------------------------------------------------------------------------------------------------------- */
 const RING = { format: 1, kind: "etiuda-ring", keys: [] };
-/* The hash standing for the account `sub`, as the shell's sign-in keeps it (src/licence-client.mjs accountOf): one per account. */
-const labPerson = (sub) => crypto.createHash("sha256").update("lab-issuer" + NL + String(sub)).digest("hex").slice(0, 32);
+/* The hash standing for the account `sub`, as the shell's sign-in keeps it (src/licence-client.mjs accountOf): one per account, made by
+   whoOf from the lab token itself, so a mark a renewal writes and one written from here agree however slow the runner is. */
+const labPerson = (sub) => Client.whoOf(idToken(sub)).slice(0, 32);
 /* Signed in as the shell's own sign-in leaves a Studio, with the refresh token the provider stand-in answers for `sub`. */
 async function signedIn(svc, ud, keyAt, sub) {
   const open = unlockKey(readKeyFile(keyAt), labSecret(keyAt)), seed = crypto.randomBytes(32).toString("hex");
