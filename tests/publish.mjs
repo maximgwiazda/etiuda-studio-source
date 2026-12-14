@@ -1,3 +1,4 @@
+/* run: wall 60 min */
 /* ONE LEG PER PROMISE PUBLISH MAKES. Course node 7.
  *
  *     node tests/publish.mjs [--keep]
