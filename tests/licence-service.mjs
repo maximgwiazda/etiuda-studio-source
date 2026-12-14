@@ -403,7 +403,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2399; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2401; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -4113,7 +4113,7 @@ async function legs(K, ck) {
         const t = tt(), f = { to: to86, lead: k.pub, t };
         return signedCall(w, k, "owner/transfer", RQ.ownerTransferBytes, f); },
       /* That transfer cancelled, and a lapse dismissed by a handle, answered ok whatever it found. */
-      "owner/transfer/cancel": () => signedCall(w, k, "owner/transfer/cancel", RQ.ownerTransferCancelBytes, { t: tt() }),
+      "owner/transfer/cancel": () => signedCall(w, k, "owner/transfer/cancel", RQ.ownerTransferCancelBytes, { to: to86, t: tt() }),
       "lapse/dismiss": () => signedCall(w, k, "lapse/dismiss", RQ.lapseDismissBytes, { lapse: "7c".repeat(16), t: tt() }),
       "person/signout": () => signOut(w, k, [personOn(w, lic86.id, personHash(w, msIss(TENANT_A), "s86-p1"))], { t: tt() }),
     });
@@ -21123,7 +21123,7 @@ async function legs(K, ck) {
     const T = await coOf("ca12"), { w, ko, lic, tn, ola, nik } = T;
     await addCo(w, ko, ola.out); await addCo(w, ko, nik.out);
     const ownTok = () => msToken(w, { sub: "ca12-owner" });
-    const cancel = k => coSigned(w, k, "owner/transfer/cancel", RQ.ownerTransferCancelBytes, {});
+    const cancel = k => coSigned(w, k, "owner/transfer/cancel", RQ.ownerTransferCancelBytes, { to: ola.out });
     const dismiss = (k, lapse) => coSigned(w, k, "lapse/dismiss", RQ.lapseDismissBytes, { lapse });
     const list = async k => (await listSeats(w, k, { t: tn() })).body;
     const sent = await transferTo(w, ko, ola.out);
@@ -21187,6 +21187,24 @@ async function legs(K, ck) {
       && later.length === 0,
       "CA12c a co-administrator dismisses a lapsed address and not a lapsed transfer, \"owner\", the erasure of the person an address lapse names takes it, and one left is shown no longer"
       + " than PENDING_DAYS after it lapsed: " + JSON.stringify({ coDismiss: reason(coDismiss), gone: reason(gone), erased: reason(erased), left, later: later.length }));
+  });
+
+  await leg("CA12x", async () => {
+    /* A CANCELLATION NAMES THE TRANSFER IT WAS SHOWN (ownership 19): one shown the transfer to ola, since replaced by one to nik on another
+       computer, is refused "no-transfer" and nik's stays open; one naming nik cancels it. */
+    const T = await coOf("ca12x"), { w, ko, tn, ola, nik } = T;
+    await addCo(w, ko, ola.out); await addCo(w, ko, nik.out);
+    await transferTo(w, ko, ola.out);
+    const shown = (await listSeats(w, ko, { t: tn() })).body.transfer;
+    await transferTo(w, ko, nik.out);
+    const stale = await coSigned(w, ko, "owner/transfer/cancel", RQ.ownerTransferCancelBytes, { to: shown.to });
+    const still = (await listSeats(w, ko, { t: tn() })).body.transfer;
+    const fresh = await coSigned(w, ko, "owner/transfer/cancel", RQ.ownerTransferCancelBytes, { to: nik.out });
+    const after = (await listSeats(w, ko, { t: tn() })).body.transfer;
+    ck(!!shown && shown.to === ola.out && reason(stale) === "409 no-transfer" && !!still && still.to === nik.out && fresh.status === 200 && !after,
+      "CA12x a cancellation shown one transfer cancels no other: the one shown replaced, it is refused no-transfer and the open one stays;"
+      + " naming the open one cancels it: " + JSON.stringify({ shown: shown && shown.to === ola.out, stale: reason(stale), still: still && still.to === nik.out,
+        fresh: reason(fresh), after: !!after }));
   });
 
   await leg("CA13", async () => {
@@ -21509,7 +21527,7 @@ async function legs(K, ck) {
       "coadmin/remove": () => coSigned(w, ola.k, "coadmin/remove", RQ.coadminRemoveHandleBytes, { coadmin: "5e".repeat(16) }, o),
       "person/remove": () => coSigned(w, ola.k, "person/remove", RQ.personRemoveBytes, { person: ida.out }, o),
       "owner/transfer": () => coSigned(w, ko, "owner/transfer", RQ.ownerTransferBytes, { to: ola.out }, o),
-      "owner/transfer/cancel": () => coSigned(w, ko, "owner/transfer/cancel", RQ.ownerTransferCancelBytes, {}, o),
+      "owner/transfer/cancel": () => coSigned(w, ko, "owner/transfer/cancel", RQ.ownerTransferCancelBytes, { to: ola.out }, o),
       "lapse/dismiss": () => coSigned(w, ko, "lapse/dismiss", RQ.lapseDismissBytes, { lapse: "7c".repeat(16) }, o),
       "seat/free": () => freeSeat(w, ola.k, "desk", nik.out, Object.assign({ t: tn() }, o)), "seat/stay": () => staySeat(w, ola.k, "desk", [], Object.assign({ t: tn() }, o)),
       "lead/make": () => coSigned(w, ola.k, "lead/make", RQ.leadMakeBytes, { person: nik.out }, o), "lead/stop": () => stopLead(w, ola.k, T.janOut, o),
@@ -22374,7 +22392,7 @@ async function vectorEntries(V, Q) {
     { route: "coadmin/remove", domain: Q.DOMAINS.coadminRemove, signer: "lead", text: text(Q.coadminRemoveBytes({ person: "55".repeat(32), lead, t })) },
     { route: "coadmin/remove", domain: Q.DOMAINS.coadminRemoveHandle, signer: "lead", text: text(Q.coadminRemoveHandleBytes({ coadmin: "7b".repeat(16), lead, t })) },
     { route: "owner/transfer", domain: Q.DOMAINS.ownerTransfer, signer: "lead", text: text(Q.ownerTransferBytes({ to: "55".repeat(32), lead, t })) },
-    { route: "owner/transfer/cancel", domain: Q.DOMAINS.ownerTransferCancel, signer: "lead", text: text(Q.ownerTransferCancelBytes({ lead, t })) },
+    { route: "owner/transfer/cancel", domain: Q.DOMAINS.ownerTransferCancel, signer: "lead", text: text(Q.ownerTransferCancelBytes({ to: "55".repeat(32), lead, t })) },
     { route: "lapse/dismiss", domain: Q.DOMAINS.lapseDismiss, signer: "lead", text: text(Q.lapseDismissBytes({ lapse: "7c".repeat(16), lead, t })) },
     /* An act naming its licence: the public reference as the last line. */
     { route: "seat/list", domain: Q.DOMAINS.seatList, signer: "lead", text: text(Q.seatListBytes({ lead, t, licence: "6a".repeat(16) })) },
@@ -22657,6 +22675,7 @@ const PLANTS = [
   { name: "coadmin-add-standing", reds: ["MU5x"], subs: [["core.mjs", '        + " AND EXISTS (SELECT 1 FROM seats WHERE licence = ?1 AND person = ?2 AND proved_at > 0)"\n', ""], ["core.mjs", '        + " AND NOT EXISTS (SELECT 1 FROM licence_exclusions WHERE licence = ?1 AND person = ?2) ON CONFLICT DO NOTHING") /* plant:coadmin-add-standing */', '        + " ON CONFLICT DO NOTHING")']] },
   { name: "coadmin-add-still", reds: ["MU5y"], subs: [["core.mjs", 'SELECT ?1, ?2, ?3, ?4 WHERE " + ADMIN_STILL\n', 'SELECT ?1, ?2, ?3, ?4 WHERE 1"\n']] },
   { name: "admin-proof-key-held", reds: ["MU5z"], subs: [["core.mjs", '(renewing ? " AND (EXISTS (SELECT 1 FROM bindings WHERE lead = ?1) OR EXISTS (SELECT 1 FROM admin_proofs p WHERE p.lead = ?1))" : "")', '""']] },
+  { name: "cancel-names-transfer", reds: ["CA12x"], subs: [["core.mjs", "if (await personOutOf(c.cfg, L, open.to_person) !== b.to) return answer(409, { ok: false, reason: \"no-transfer\" }); /* plant:cancel-names-transfer */", "void 0;"]] },
   { name: "transfer-seatless-check", reds: ["CA17t"], subs: [["core.mjs", "if (ap) await ownerMoved(c, ap.person); /* plant:transfer-seatless-check */", "void ap;"]] },
   { name: "seat-list-leader-named", reds: ["MU6"], subs: [["core.mjs", "          you: r.person === mine.person, leader: r.leader === 1 }, r.person === row.owner", "          you: r.person === mine.person, leader: r.leader === 1, name: r.name, address: r.address }, r.person === row.owner"]] },
   { name: "seat-list-leader-coadmin", reds: ["MU6"], subs: [["core.mjs", "co.has(r.person) ? { coadmin: true } : {})); /* plant:seat-list-leader-coadmin */", "{}));"]] },

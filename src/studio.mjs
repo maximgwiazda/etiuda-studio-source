@@ -755,7 +755,7 @@ const TAG_FORM_AT = /^tag ([a-z0-9][a-z0-9-]{2,63}) (clause|topic|action) \(([a-
 const CAT_NAMED_AT = /names a category that does not exist: "([^"]*)"|^categoriesPl\["([^"]*)"\]/;
 const FAV_AT = /^"fav" is a reserved category key/;
 /* A line about one of the catalog's variables, the pinned reader's or Studio's own: it jumps to that variable's row. */
-const VAR_AT = /^variables ([A-Za-z][A-Za-z0-9_]*): /;
+const VAR_AT = /^variables ([A-Za-z][A-Za-z0-9_]*)(?: rule \d+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\))?: /;
 const COVERS_AT = new RegExp("^(?:categoriesPl|categories:([a-z]{2,3})) covers [0-9]+ of [0-9]+"
   + " categories; the rest fall back to [A-Z]{2,3}: (.+)$");
 

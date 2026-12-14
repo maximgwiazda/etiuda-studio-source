@@ -216,15 +216,17 @@ function tokensMet(catalog, engineTokens, engineLines) {
   (((catalog && catalog.variables) || {}).list || []).forEach((d) => {
     if (!d || typeof d.name !== "string" || !Array.isArray(d.rules)) return;
     const seen = new Set();
-    d.rules.forEach((r) => Object.keys((r && r.write) || {}).forEach((code) => {
+    d.rules.forEach((r, ri) => Object.keys((r && r.write) || {}).forEach((code) => {
       const text = String(r.write[code] == null ? "" : r.write[code]);
       text.replace(SINGLE, (raw, name, at) => {
         if (paired(text, at, raw) || tokens.indexOf(name) >= 0
           || !retiredSpelling(name, raw)) return raw; /* plant:lint-retired-words */
         const retired = retiredAs(name, (/^\{[A-Za-z0-9_]+(:[^{}]*)?\}$/.exec(raw) || [])[1], code);
-        if (seen.has(raw + ">" + retired)) return raw;
-        seen.add(raw + ">" + retired);
-        out.push({ variable: d.name, code, raw, near: null, platform: false, retired });
+        /* Each rule and language it stands in is its own line, so the line can name where to mend it (rename review 15). */
+        const key = (ri + 1) + ">" + code + ">" + raw + ">" + retired;
+        if (seen.has(key)) return raw;
+        seen.add(key);
+        out.push({ variable: d.name, rule: ri + 1, code, raw, near: null, platform: false, retired }); /* plant:lint-variable-rule */
         return raw;
       });
     }));
@@ -249,7 +251,7 @@ function tokensMet(catalog, engineTokens, engineLines) {
 const FORM_FIELDS = ["clause", "topic", "action"];
 
 function unknownTokens(catalog, engineTokens, engineLines) {
-  return tokensMet(catalog, engineTokens, engineLines).map(t => (t.variable ? "variables " + t.variable + ": "
+  return tokensMet(catalog, engineTokens, engineLines).map(t => (t.variable ? "variables " + t.variable + (t.rule ? " rule " + t.rule + " (" + t.code + ")" : "") + ": "
     : t.tag ? "tag " + t.tag + " " + t.field + " (" + t.code + "): "
     : "card " + t.id + " (" + t.code + "): ") + (t.retired === "" ? t.raw + " is no longer a variable. Outside Polish nothing takes its place, so delete it."
     : t.retired != null ? t.raw + " is no longer a token. Write " + t.retired + " in its place."
@@ -259,7 +261,7 @@ function unknownTokens(catalog, engineTokens, engineLines) {
 
 /* A LINE NO NOTE PUBLISHES OVER AND NO LEAVE HIDES: a former scenario token, Studio's line or the pinned reader's about a
    variable of that name. No desk reads one, so the customer would get it as written. */
-const NOTELESS = /^(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./; /* plant:noteless-code */
+const NOTELESS = /^(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+(?: rule \d+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\))?): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./; /* plant:noteless-code */
 const noteless = (line) => NOTELESS.test(String(line)); /* plant:noteless */
 
 /* The engine's line about a token: the card by its place from 1, the language in capitals. */

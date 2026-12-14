@@ -50,7 +50,7 @@ import { licensedOpts } from "./licensed.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "variables-page");
-const EXPECTED = 47 + 7 + 10 + 3 + 2 + 4 + 1 + 1 + 1 + 1 + 2 + 3 + 3 + 2 + 3 + 5 + 2;
+const EXPECTED = 47 + 7 + 10 + 3 + 2 + 4 + 1 + 1 + 1 + 1 + 2 + 3 + 3 + 2 + 3 + 6 + 2;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0;
@@ -596,9 +596,11 @@ async function main(argv) {
     const about = ["SCENARIO_INSTRUMENTAL", "SCENARIO_NOMINATIVE"].map((n) => { try { return P.__get("vrAbout")(n); } catch (e) { return null; } });
     check(JSON.stringify(about) === JSON.stringify(["The chosen scenario in the instrumental", "The chosen scenario in the nominative"]),
       "12f the list names the scenario's two tokens by the designer's labels, each its hint capitalised: " + JSON.stringify(about));
-    check(JSON.stringify(named) === JSON.stringify(["{INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place.",
-      "{TOPIC} is no longer a token. Write {SCENARIO_NOMINATIVE} in its place.", "{Z} is no longer a token. Write z in its place.", ""]),
-      "12e a new variable named INTENT, TOPIC or Z is answered in the designer's sentence naming what to write in its place; CONTROL: ZONE is free: "
+    const NM = (n) => n + " was the name of Etiuda's scenario variable, so a team's own variable cannot take it. Choose another name.";
+    const namedPl = loadPage({ api, uiLang: "pl", vars: VARS }).page.__get("T")("{NAME} was the name of Etiuda's scenario variable, so a team's own variable cannot take it. Choose another name.", { NAME: "{INTENT}" });
+    check(JSON.stringify(named) === JSON.stringify([NM("{INTENT}"), NM("{TOPIC}"), NM("{Z}"), ""])
+          && namedPl === "{INTENT} to dawna nazwa zmiennej sytuacji w Etiudzie, więc własna zmienna zespołu nie może jej nosić. Należy wybrać inną nazwę.",
+      "12e a new variable named INTENT, TOPIC or Z is refused in the designer's sentence, which offers nothing in its place, in English and Polish; CONTROL: ZONE is free: "
       + JSON.stringify(named));
   }
 
@@ -992,6 +994,7 @@ async function main(argv) {
       { mark: "vr-own-langs", leg: "16a", rel: "ui/app.js", line: "" },
       { mark: "lang-off-variables", leg: "16a", rel: "src/studio.mjs", line: "" },
       { mark: "open-label-kept", leg: "14d", rel: "src/studio.mjs", line: "" },
+      { mark: "vr-name-former", leg: "12e", rel: "ui/app.js", line: "    if (s !== was && ML_RETIRED[\"{\" + s + \"}\"]) return T(\"{OLD} is no longer a token. Write {NEW} in its place.\", { OLD: \"{\" + s + \"}\", NEW: ML_RETIRED[\"{\" + s + \"}\"] });" },
       { mark: "vr-name-back", leg: "5r", rel: "ui/app.js", line: "      if (false) {" },
       { mark: "vr-name-leave", leg: "5t", rel: "ui/app.js", line: "    if (false) return;" },
       { mark: "vr-z-agrees", leg: "12g", rel: "ui/app.js", line: "    if (false) out = out;" },

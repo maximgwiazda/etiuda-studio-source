@@ -8679,7 +8679,8 @@
   function vrNameSaid(s, was) {
     if (!String(s || "")) return "";
     if (!V().VAR_NAME_RE.test(s)) return T("Capital letters and digits, starting with a letter.");
-    if (s !== was && ML_RETIRED["{" + s + "}"]) return T("{OLD} is no longer a token. Write {NEW} in its place.", { OLD: "{" + s + "}", NEW: ML_RETIRED["{" + s + "}"] });
+    /* A former token's name is refused and nothing is offered in its place: its successor is a token already (rename review 12). */
+    if (s !== was && ML_RETIRED["{" + s + "}"]) return T("{NAME} was the name of Etiuda's scenario variable, so a team's own variable cannot take it. Choose another name.", { NAME: "{" + s + "}" }); /* plant:vr-name-former */
     if (s !== was && vrNames().indexOf(s) >= 0) return T("{VAR} is already a variable here.", { VAR: "{" + s + "}" });
     return "";
   }
@@ -13431,21 +13432,23 @@
     if (!un.length) return null;
     const inScenario = un.every((r) => /^tag /.test(String(r.why || "")));
     const inVariables = un.every((r) => /^variables /.test(String(r.why || ""))); /* plant:noteless-variables */
+    /* A variable's own line, naming the rule and the language, is the direction itself; else the variable is named (rename review 15). */
+    const ruled = inVariables ? un.find((r) => /^variables \S+ rule \d+ /.test(String(r.why || "")) && r.whySaid) : null;
+    const named = inVariables ? (/^variables (\S+?)(?: rule \d+ \([^)]*\))?: /.exec(String(un[0].why || "")) || [])[1] : "";
     return inScenario ? T("An old variable cannot be published: Etiuda no longer fills it, so the customer would see it"
         + " as typed. Mend it in the scenario's nominative or instrumental first.")
-      : inVariables ? T("An old variable cannot be published: Etiuda no longer fills it, so the customer would see it"
-        + " as typed. Mend it in the variable's words first.")
+      : ruled ? saidText(ruled.whySaid) /* plant:noteless-ruled */
+      : inVariables ? T("An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in the variable {VAR} first.",
+        { VAR: "{" + named + "}" })
       : T("An old variable cannot be published: Etiuda no longer fills it, so the customer would see it"
         + " as typed. Mend it in its reply first.");
   }
-  /** One refused line under the publish cover: a variable's is named by the variable, which its sentence does not say. */
+  /** One refused line under the publish cover, as the Checks list says it. */
   function refuseLine(r) {
-    const said = r.whySaid ? saidText(r.whySaid) : r.why;
-    const v = /^variables ([A-Za-z0-9_]+): /.exec(String(r.why || ""));
-    return v && r.whySaid ? T("{NAME}: {WORDS}", { NAME: "{" + v[1] + "}", WORDS: said }) : said;
+    return r.whySaid ? saidText(r.whySaid) : r.why;
   }
   /* src/placeholders.mjs NOTELESS, the page's copy. */
-  const PR_NOTELESS = /^(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./;
+  const PR_NOTELESS = /^(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+(?: rule \d+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\))?): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./;
   function coverHtml() {
     onScreen("publish");
     const p = S.plan;

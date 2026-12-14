@@ -821,7 +821,9 @@
       paint();
       await admLoad();
     },
-    "adm-transfer-cancel": () => (isOwner() && API && API.licenceTransferCancel ? adminPress(() => API.licenceTransferCancel(shownRef())) : null),
+    /* Names the transfer shown, by whom it is to, so one replaced since on another computer is not the one cancelled (ownership 19). */
+    "adm-transfer-cancel": () => (isOwner() && API && API.licenceTransferCancel && S.licAdmin && S.licAdmin.transfer
+      ? adminPress(() => API.licenceTransferCancel(S.licAdmin.transfer.to, shownRef())) : null), /* plant:adm-cancel-names */
     "adm-lapse-dismiss": (el) => (API && API.licenceLapseDismiss ? adminPress(() => API.licenceLapseDismiss(el.getAttribute("data-v"), shownRef())) : null),
     "adm-co-withdraw": (el) => (API && API.licenceCoadminWithdraw ? adminPress(() => API.licenceCoadminWithdraw(el.getAttribute("data-v"), shownRef())) : null),
     "to-admin": async () => {

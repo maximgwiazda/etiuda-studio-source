@@ -1195,7 +1195,7 @@ LEGS.ls23 = async () => {
     const staleSent = sentTo(sh, "coadmin/add");
     const fresh = await sh.ask("studio:licence-coadmin-add", { address: "eve@example.org" }, LIC_A);
     const freshSent = sentTo(sh, "coadmin/add");
-    check(!!stale && !!stale.error && staleSent.length === 0 && !!fresh && !fresh.error && freshSent.length === 1 && freshSent[0] === LIC_A,
+    check(!!stale && stale.error === "The licence shown changed while this was open, so nothing was sent. Start again." && staleSent.length === 0 && !!fresh && !fresh.error && freshSent.length === 1 && freshSent[0] === LIC_A,
       "ls23a an act asked from a sheet of a licence the Studio no longer acts on is refused with nothing sent; CONTROL: asked for the licence it"
       + " acts on, it is sent naming that licence: " + JSON.stringify({ stale: stale && stale.error, staleSent, fresh: fresh && fresh.error, freshSent }));
   } finally { sh.done(); }
@@ -1206,7 +1206,7 @@ LEGS.ls24 = async () => {
   const sh = await twoLicences("ls24", [409, { ok: false, reason: "coadmin" }]);
   try {
     const r = await sh.ask("studio:licence-person-remove", "d".repeat(64), LIC_B);
-    check(!!r && r.error === "This person is now a co-administrator, so nothing was changed. Their co-administrator role is removed first, by the owner or another administrator.",
+    check(!!r && r.error === "This person is already a co-administrator, so nothing was changed.",
       "ls24a a Remove from the licence refused \"coadmin\" says the person is a co-administrator and who removes that role first: " + JSON.stringify(r && r.error));
   } finally { sh.done(); }
 };

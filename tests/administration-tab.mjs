@@ -946,6 +946,7 @@ Object.assign(LEGS, {
       await press(page, '#admRoot [data-act="adm-co-withdraw"][data-v="' + REF("5e") + '"]');
       await W(300);
       const asked = await page.evaluate(() => window.__adm.map((x) => x.join(":")));
+      const shownCancel = await page.evaluate(() => (window.__shown.find((x) => x[0] === "cancel") || [])[1]);
       await page.close();
       f[L + "Wait"] = wait[0] === (pl ? "Przejmie własność po otwarciu Studia przed 9 stycznia" : "Becomes the owner on opening Studio before 9 January");
       f[L + "Cancel"] = as === "owner" ? cancel : !cancel;
@@ -954,8 +955,9 @@ Object.assign(LEGS, {
       f[L + "Elsewhere"] = elsewhere[0] === (pl ? "@ Adres dodany na innym komputerze Dołączy do administratorów po zalogowaniu przed 10 stycznia Wycofaj"
         : "@ Address added on another computer Becomes a co-administrator on signing in before 10 January Withdraw");
       f[L + "NoSeat"] = noSeat[0] === (pl ? "Nie zajmuje miejsca" : "Uses no seat") && seated;
-      /* Cancel names the licence the tab showed (shownRef), as every administrative act does. */
-      f[L + "Asked"] = asked.join() === (as === "owner" ? "cancel:" + REF("1a") + ",withdraw:" + REF("5e") : "withdraw:" + REF("5e"));
+      /* Cancel names the transfer shown, by whom it is to (ownership 19), and the licence the tab showed, as every administrative act does. */
+      f[L + "Asked"] = asked.join() === (as === "owner" ? "cancel:" + ADA + ",withdraw:" + REF("5e") : "withdraw:" + REF("5e"))
+        && (as !== "owner" || shownCancel === REF("1a"));
       f[L + "Clean"] = errors.length === 0;
     }
     check(Object.values(f).every(Boolean), "ad28 waiting: the transfer's new owner carries its line, Cancel transfer for the owner alone, asked once; an address pending is a row"
@@ -1002,7 +1004,7 @@ Object.assign(LEGS, {
     const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) });
       return { status: 200, bytes: Buffer.from(JSON.stringify(route === "seat/list" ? seatBody : { ok: true })) }; };
     const list = await C.seatList(ask, open, 1_800_000_000_000);
-    await C.cancelTransfer(ask, open, 1_800_000_000_001); await C.dismissLapse(ask, open, REF("7a"), 1_800_000_000_002); await C.withdrawCoadmin(ask, open, REF("5e"), 1_800_000_000_003);
+    await C.cancelTransfer(ask, open, ADA, 1_800_000_000_001); await C.dismissLapse(ask, open, REF("7a"), 1_800_000_000_002); await C.withdrawCoadmin(ask, open, REF("5e"), 1_800_000_000_003);
     const n = sent.length, bad = [await C.dismissLapse(ask, open, "x", 1), await C.withdrawCoadmin(ask, open, "x", 1)];
     const v = (i, bytes) => !!sent[i] && sent[i].body.licence === REF1 && crypto.verify(null, Buffer.from(bytes(sent[i].body)), keys.publicKey, Buffer.from(String(sent[i].body.sig), "hex"));
     const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
@@ -1010,7 +1012,8 @@ Object.assign(LEGS, {
       co: list.coadmins.length === 2 && list.coadmins[0].person === ADA && list.coadmins[1].coadmin === REF("5e") && list.as === "owner",
       transfer: !!list.transfer && list.transfer.to === ADA && list.transfer.lapses === "2027-01-09" && list.transfer.name === "Ada",
       lapsed: list.lapsed.length === 2 && list.lapsed[0].to === BEN && list.lapsed[1].coadmin === REF("5f"),
-      cancel: sent[1].route === "owner/transfer/cancel" && v(1, (b) => Q.ownerTransferCancelBytes(b)),
+      /* The cancellation names the transfer it was shown, by whom it is to (ownership 19). */
+      cancel: sent[1].route === "owner/transfer/cancel" && sent[1].body.to === ADA && v(1, (b) => Q.ownerTransferCancelBytes(b)),
       dismiss: sent[2].route === "lapse/dismiss" && v(2, (b) => Q.lapseDismissBytes(b)),
       withdraw: sent[3].route === "coadmin/remove" && v(3, (b) => Q.coadminRemoveHandleBytes(b)),
       nothing: sent.length === n && bad.every((x) => x.ok === false),
@@ -1913,6 +1916,7 @@ const PLANTS = [
   { mark: "adm-seats-head", leg: "ad39", rel: "ui/app.js", line: "    const seats = unread + bar || \" \";" },
   { mark: "adm-day-bound", leg: "ad38", rel: "ui/administration.js", line: "    return say(dayOf(d));" },
   { mark: "adm-wait-wraps", leg: "ad38", rel: "ui/index.html", line: "#main.adm .ax-tt small.adm-wait{white-space:nowrap;overflow:hidden}" },
+  { mark: "adm-cancel-names", leg: "ad28", rel: "ui/administration.js", line: "      ? adminPress(() => API.licenceTransferCancel(shownRef())) : null)," },
   { mark: "adm-owner-seatless", leg: "ad37", rel: "ui/administration.js", line: "      || null;" },
   { mark: "adm-owner-press", leg: "ad37", rel: "ui/app.js", line: "      + (owner ? '<li data-adm-owner' + (coadminsOn().length ? pressable(\"transfer\", \"owner\", \"\") : \"\") + '><span class=\"si-av s\">' + esc(initials(owner.name))" },
   { mark: "keep-administers", leg: "ad31", rel: "src/licence-client.mjs", line: "  next.signinAdministers = a.administers;" },

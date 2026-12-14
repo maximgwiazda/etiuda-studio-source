@@ -916,13 +916,18 @@
     /* A former spelling of a scenario token: in a reply, as a variable's name, and in the live note. */
     "{OLD} is no longer a token. Write {NEW} in its place.":
       "{OLD} nie jest już tokenem. W jego miejsce należy wpisać {NEW}.",
+    "{NAME} was the name of Etiuda's scenario variable, so a team's own variable cannot take it. Choose another name.":
+      "{NAME} to dawna nazwa zmiennej sytuacji w Etiudzie, więc własna zmienna zespołu nie może jej nosić. Należy wybrać inną nazwę.",
     "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.":
       "{OLD} nie jest już zmienną. Poza polskim nic jej nie zastępuje, więc należy ją usunąć.",
     "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in its reply first.":
       "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w odpowiedzi.",
-    /* A former spelling in a variable's words alone: placeholder words, the Polish pending. */
-    "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in the variable's words first.":
-      "[PL pending] An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in the variable's words first.",
+    "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in the variable {VAR} first.":
+      "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w zmiennej {VAR}.",
+    "{OLD} is no longer a variable. It stands in {VAR}, rule {N}, in {LANG}: write {NEW} there.":
+      "{OLD} nie jest już zmienną. Występuje w zmiennej {VAR}, w regule {N} ({LANG}): należy wpisać tam {NEW}.",
+    "{OLD} is no longer a variable. It stands in {VAR}, rule {N}, in {LANG}: delete it there.":
+      "{OLD} nie jest już zmienną. Występuje w zmiennej {VAR}, w regule {N} ({LANG}): należy ją tam usunąć.",
     "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in the scenario's nominative or instrumental first.":
       "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w mianowniku lub narzędniku sytuacji.",
     "Polish text puts \"{WORDS}\" in front of {TOKEN}, but the instrumental follows z. Write z there, or rephrase the sentence":
@@ -3127,7 +3132,7 @@
     "from a desk": "od jednego ze stanowisk",
     "Other desks that flagged it too: {N}.": "Inne stanowiska, które też to zgłosiły: {N}.",
     /* A flagged reply edited since the desk saw it: placeholder words, the Polish pending. */
-    "This reply has changed since the desk flagged it.": "[PL pending] This reply has changed since the desk flagged it.",
+    "This reply has changed since the desk flagged it.": "Odpowiedź zmieniono po tym, jak stanowisko ją zgłosiło.",
     "Accept ##door": "Akceptuj",
     "Accepted": "Zaakceptowano",
     "Rejected": "Odrzucono",
@@ -3446,11 +3451,11 @@
     "The licence service did not accept this, so nothing was changed. Try again; if it happens again, write to us through etiuda.dev.":
       "Usługa licencji tego nie przyjęła, więc nic się nie zmieniło. Można spróbować ponownie; jeśli to się powtórzy, prosimy o wiadomość przez etiuda.dev.",
     /* A Remove from the licence of a person who became a co-administrator meanwhile: placeholder words, the Polish pending. */
-    "This person is now a co-administrator, so nothing was changed. Their co-administrator role is removed first, by the owner or another administrator.":
-      "[PL pending] This person is now a co-administrator, so nothing was changed. Their co-administrator role is removed first, by the owner or another administrator.",
+    "This person is already a co-administrator, so nothing was changed.":
+      "Ta osoba jest już współadministratorem, więc nic nie zmieniono.",
     /* An act asked from a sheet of a licence this Studio no longer acts on: placeholder words, the Polish pending. */
-    "The licence this sheet was opened on is no longer the one shown, so nothing was sent. Open the sheet again.":
-      "[PL pending] The licence this sheet was opened on is no longer the one shown, so nothing was sent. Open the sheet again.",
+    "The licence shown changed while this was open, so nothing was sent. Start again.":
+      "Wyświetlana licencja zmieniła się w międzyczasie, więc nic nie wysłano. Należy zacząć jeszcze raz.",
     "Licences are now held by signing in. This Studio's licence file stays where it is but no longer counts: publishing needs this Studio signed in, and signing in brings the licence this account holds.":
       "Licencje są teraz utrzymywane przez logowanie. Plik licencji tego Studia zostaje na swoim miejscu, ale już się nie liczy: do publikowania potrzeba zalogowania tego Studia, a logowanie przynosi licencję, którą ma to konto.",
     "the key that signed it was withdrawn by Etiuda": "Etiuda wycofała klucz, którym ją podpisano",

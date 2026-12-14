@@ -86,6 +86,9 @@ const FRAMES = [
   ["Polish body puts a bare \"{WORDS}\" in front of {TOKEN}, which takes z or ze", ["WORDS", "TOKEN"]],
   /* A former spelling of a scenario token, in a reply or a scenario's form (src/placeholders.mjs) and as a variable's name (the pinned
      reader's). The display keeps the sentence alone: the row names the reply, and the variable's name is the token. */
+  /* Before the frames naming no rule, whose {NAME} would take the rule too. Studio's line for a former spelling in a variable's words, naming the rule and the language it stands in (rename review 15). */
+  ["variables {NAME} rule {N} ({LANG}): {OLD} is no longer a token. Write {NEW} in its place.", ["NAME", "N", "LANG", "OLD", "NEW"]],
+  ["variables {NAME} rule {N} ({LANG}): {OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", ["NAME", "N", "LANG", "OLD"]],
   ["card {ID} ({LANG}): {OLD} is no longer a token. Write {NEW} in its place.", ["ID", "LANG", "OLD", "NEW"]],
   ["variables {NAME}: {OLD} is no longer a token. Write {NEW} in its place.", ["NAME", "OLD", "NEW"]],
   ["tag {ID} {FIELD} ({LANG}): {OLD} is no longer a token. Write {NEW} in its place.", ["ID", "FIELD", "LANG", "OLD", "NEW"]],
@@ -182,6 +185,10 @@ const DISPLAY_FRAME = new Map([
     "{OLD} is no longer a token. Write {NEW} in its place."],
   ["card {ID} ({LANG}): {OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it."],
   ["variables {NAME}: {OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it."],
+  ["variables {NAME} rule {N} ({LANG}): {OLD} is no longer a token. Write {NEW} in its place.",
+    "{OLD} is no longer a variable. It stands in {VAR}, rule {N}, in {LANG}: write {NEW} there."],
+  ["variables {NAME} rule {N} ({LANG}): {OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.",
+    "{OLD} is no longer a variable. It stands in {VAR}, rule {N}, in {LANG}: delete it there."],
   ["tag {ID} {FIELD} ({LANG}): {OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it.", "{OLD} is no longer a variable. Outside Polish nothing takes its place, so delete it."],
   ["reply {N} is empty in {CODE}, so the desks skip it and every later reply moves up a place",
     "box {N} is empty in {CODE}, so the desks skip it and every later one moves up a place"],
@@ -334,10 +341,14 @@ function importLintSaid(line, file) {
   return toImportFrame(said);
 }
 
+/* A variable's line names the variable as it is written in a reply, and the language by its name (rename review 15). */
+const VARIABLE_RULE = /^variables \{NAME\} rule \{N\} \(\{LANG\}\): /;
 function displayLintSaid(said) {
   if (!said) return said;
   const frame = DISPLAY_FRAME.get(said.frame) || said.frame;
-  const vars = said.vars && said.vars.WHAT ? { ...said.vars, WHAT: displayLintSaid(said.vars.WHAT) } : said.vars;
+  let vars = said.vars && said.vars.WHAT ? { ...said.vars, WHAT: displayLintSaid(said.vars.WHAT) } : said.vars;
+  if (VARIABLE_RULE.test(said.frame) && vars) /* plant:lint-variable-said */
+    vars = { ...vars, VAR: "{" + vars.NAME + "}", LANG: langNamed(String(vars.LANG), { en: "English", pl: "Polish" }[String(vars.LANG)]) };
   return { frame, vars };
 }
 

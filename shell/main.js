@@ -4982,9 +4982,9 @@ const LICENCE_SAID = {
   /* The copywriter's. */
   refused: "The licence service did not accept this, so nothing was changed. Try again; if it happens again, write to us through etiuda.dev.",
   /* A Remove from the licence of a person who became a co-administrator meanwhile (the service's "coadmin", ownership 9): placeholder words. */
-  coadmin: "This person is now a co-administrator, so nothing was changed. Their co-administrator role is removed first, by the owner or another administrator.", /* plant:said-coadmin */
+  coadmin: "This person is already a co-administrator, so nothing was changed.", /* plant:said-coadmin */
   /* An act asked from a sheet of a licence this Studio no longer acts on (ownership 7): placeholder words until the copywriter's. */
-  "shown-moved": "The licence this sheet was opened on is no longer the one shown, so nothing was sent. Open the sheet again.",
+  "shown-moved": "The licence shown changed while this was open, so nothing was sent. Start again.",
   /* "Nothing changed." added by the copywriter for the sign-in bug hunt, finding 5, so the desk's sentence and Studio's read alike. */
   stale: "This computer's clock is more than five minutes out, so the licence service did not take the request. Nothing changed. Once the clock is right, try again.",
   "slow-down": "There have been too many tries in the last hour. Try again later.",
@@ -6222,7 +6222,7 @@ answer("studio:licence-choose", async (e, ref) => guard(async () => {
   writeStore(Object.assign({}, readStore(), { adminLicence: r })); /* plant:admin-choose */
   return administersView(readServiceState());
 }));
-answer("studio:licence-transfer-cancel", async (e, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.cancelTransfer(wire.licenceRequest, open, Date.now()), String(shown == null ? "" : shown))));
+answer("studio:licence-transfer-cancel", async (e, to, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.cancelTransfer(wire.licenceRequest, open, PERSON_ARG(to), Date.now()), String(shown == null ? "" : shown))));
 answer("studio:licence-lapse-dismiss", async (e, lapse, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.dismissLapse(wire.licenceRequest, open, String(lapse == null ? "" : lapse), Date.now()), String(shown == null ? "" : shown))));
 answer("studio:licence-coadmin-withdraw", async (e, coadmin, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.withdrawCoadmin(wire.licenceRequest, open, String(coadmin == null ? "" : coadmin), Date.now()), String(shown == null ? "" : shown))));
 /* THE ACTS ON ONE PERSON, each on the licence the tab shows and each answered with the seats read again: a co-administrator added by the

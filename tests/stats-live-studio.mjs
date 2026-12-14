@@ -68,13 +68,15 @@ function signed(obj, deskId, by) {
   out.sig.value = crypto.sign(null, Engine.statsRules().statsAnswerSignedBytes(out), pairOf(by || deskId).priv).toString("hex");
   return out;
 }
+/* The project led() made last: a desk's answer names its catalog by that id, as a desk on it does. */
+let CATALOG_ID = "";
 function answer(desk, cards) {
   return {
     format: 1, kind: "etiuda-desk-stats", desk, engine: "test",
     period: { from: "2026-09-16", to: "2026-10-15" }, sync: "2026-10-07 09:00",
     cards: cards || [{ id: "c-harbour", n: 4, at: "2026-10-03" }],
     intents: [], misses: 0, langs: { en: 1 }, since: "2026-10-01", pairs: [],
-    catalog: { id: "c-harbour-lamp", rev: 2 }, hash: "h-harbour",
+    catalog: { id: CATALOG_ID, rev: 2 }, hash: "h-harbour",
   };
 }
 function sealTo(share, team, deskId, obj, o) {
@@ -97,7 +99,8 @@ async function led(name) {
   const keyAt = path.join(base, "lead-key.json");
   const lead = await makeKeyFile({ passphrase: PASS });
   fs.writeFileSync(keyAt, JSON.stringify(lead, null, 1) + "\n");
-  const team = newTeam({ catalogs: ["harbour-lamps"], lead: { keyId: lead.keyId, public: lead.public } });
+  CATALOG_ID = made.draft.id;
+  const team = newTeam({ catalogs: [made.draft.id], lead: { keyId: lead.keyId, public: lead.public } });
   return { base, dir: made.dir, share, keyAt, lead, team };
 }
 const opts = (g) => ({ key: g.keyAt, passphrase: PASS, now: new Date(2026, 9, 15, 12, 0, 0) });

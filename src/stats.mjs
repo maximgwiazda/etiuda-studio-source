@@ -589,9 +589,13 @@ function viewsOf(rows, o) {
   const cards = Array.isArray(opts.cards) ? opts.cards : null;
   const editions = Array.isArray(opts.editions) ? opts.editions : [];
   const catalogId = opts.catalogId == null ? null : String(opts.catalogId);
-  const use = usesByCard(list);
+  /* A desk on another catalog's copy keeps that catalog's card ids, so only answers naming this catalog, or none, credit a card
+     (flags-stats 2); every other figure still counts them. */
+  const ours = (r) => { const c = dataOf(r).catalog; const id = c && c.id != null ? String(c.id) : ""; return catalogId == null || !id || id === catalogId; };
+  const credit = list.filter(ours);
+  const use = usesByCard(credit);
   const win = windowOf(list);
-  const inPeriod = periodUse(list, win);
+  const inPeriod = periodUse(credit, win);
   const sync = syncsOf(list);
   const first = firstPublished(editions);
   const last = editions.length ? editions[editions.length - 1] : null;
@@ -602,7 +606,7 @@ function viewsOf(rows, o) {
   const title = new Map((cards || []).map(c => [String(c.id), String((c && c.title) || "")]));
 
   const speaks = list.filter(r => ymd(dataOf(r).since));
-  const period = usesByCard(speaks);
+  const period = usesByCard(speaks.filter(ours));
   const ranked = Array.from(period.keys()).map(id => ({
     id, uses: period.get(id).uses, desks: period.get(id).desks, last: period.get(id).last }));
   ranked.sort((a, b) => b.uses - a.uses || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -679,7 +683,7 @@ function viewsOf(rows, o) {
      A code that is not usable, or a count of nothing, is left out. A card nobody counted by
      language is absent, rather than filled with noughts. */
   const cardLangs = {};
-  speaks.forEach(r => {
+  speaks.filter(ours).forEach(r => {
     const list = dataOf(r).cards;
     if (!Array.isArray(list)) return;
     list.forEach(c => {

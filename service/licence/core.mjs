@@ -74,7 +74,7 @@
  *                                                          seat freed, admissions ended, their organisation's admission excluded
  *   owner/transfer    {to, lead, t, sig}                   the owner transfers the licence to a co-administrator, done at the new
  *                                                          owner's next signed-in open, lapsing after PENDING_DAYS
- *   owner/transfer/cancel {lead, t, sig}                   the owner cancels the open transfer
+ *   owner/transfer/cancel {to, lead, t, sig}               the owner cancels the open transfer, the one to `to` alone
  *   lapse/dismiss     {lapse, lead, t, sig}                an administrator dismisses a lapsed address, the owner a lapsed transfer, seat/list shows
  *   admin/org         {provider, org, t, sig}              the vendor's root asks for an organisation as admits keeps it
  *   person/erase      {provider, idToken, key, seed, t, sig}  a person, proved by a fresh token bound to the asking key, has
@@ -5055,12 +5055,14 @@ function makeService(o) {
       return answer(200, { ok: true, transfer: { to: b.to, at: c.now, lapses: c.now + PENDING_MS } });
     },
 
-    /* THE OPEN TRANSFER CANCELLED: the owner alone (ownerAllows) makes it void, writing its row; with none open, "no-transfer" and nothing
-       written; a co-administrator is "owner"; anyone else is answered as a key with no seat. */
+    /* THE OPEN TRANSFER CANCELLED: the owner alone (ownerAllows) makes it void, writing its row; with none open, or the open one not to `to`
+       (the transfer the owner was shown, replaced since), "no-transfer" and nothing written; a co-administrator is "owner"; anyone else is
+       answered as a key with no seat. */
     async "owner/transfer/cancel"(c) {
       const b = c.body;
-      if (!exactly(b, ["lead", "t", "sig"]) || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))) return malformed();
-      const no = await signedOk(c.db, c.cfg, namedBytes(c, Q.ownerTransferCancelBytes({ lead: b.lead, t: b.t })), b.lead, b.sig, b.t, c.now);
+      if (!exactly(b, ["to", "lead", "t", "sig"]) || !HEX64.test(String(b.to)) || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig)))
+        return malformed();
+      const no = await signedOk(c.db, c.cfg, namedBytes(c, Q.ownerTransferCancelBytes({ to: b.to, lead: b.lead, t: b.t })), b.lead, b.sig, b.t, c.now);
       if (no) return unsigned(c, no);
       if (await keyOver(c, b.lead)) return slowDown();
       if (await managedKey(c.db, b.lead)) return managed();
@@ -5071,6 +5073,7 @@ function makeService(o) {
       await c.db.batch(pendingLapse(c.db, c.now, L));
       const open = await c.db.prepare("SELECT id, to_person FROM ownership_moves WHERE licence = ?1 AND kind = 'transfer' AND " + MOVE_OPEN).bind(L).first();
       if (!open) return answer(409, { ok: false, reason: "no-transfer" });
+      if (await personOutOf(c.cfg, L, open.to_person) !== b.to) return answer(409, { ok: false, reason: "no-transfer" }); /* plant:cancel-names-transfer */
       await c.db.batch([
         c.db.prepare("UPDATE ownership_moves SET void_at = ?2 WHERE id = ?1 AND " + MOVE_OPEN).bind(open.id, c.now), /* plant:cancel-void */
         adminAct(c, admin, "owner/transfer:cancel", { whom: open.to_person, when: "changes() > 0" }),

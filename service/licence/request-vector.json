@@ -431,8 +431,8 @@
    "route": "owner/transfer/cancel",
    "domain": "etiuda-licence-owner-transfer-cancel",
    "signer": "lead",
-   "text": "etiuda-licence-owner-transfer-cancel\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
-   "sig": "0326b743320f79f8677d8eab10f0bc70d09c527c9ff0afcd9c1dc7a252772ee034a1eb0eb1c86af20985d0caa883451aa46056dd7583d7c4b7e787cf07e45202"
+   "text": "etiuda-licence-owner-transfer-cancel\n5555555555555555555555555555555555555555555555555555555555555555\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
+   "sig": "c6eff7593df69875078495b02d93b9f69d7b6084cd39909a5178e96c7553992db73ab96986abaf09fcbe61044ae5f78cf017dc278aa5932b09fd60bfe0907f09"
   },
   {
    "route": "lapse/dismiss",

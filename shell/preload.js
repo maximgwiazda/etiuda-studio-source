@@ -137,7 +137,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   /* The owner's teams, each with its team leader and members, for the Administration tab. */
   licenceTeams: () => ipcRenderer.invoke("studio:licence-teams"),
   licenceChoose: (ref) => ipcRenderer.invoke("studio:licence-choose", ref),
-  licenceTransferCancel: (shown) => ipcRenderer.invoke("studio:licence-transfer-cancel", shown),
+  licenceTransferCancel: (to, shown) => ipcRenderer.invoke("studio:licence-transfer-cancel", to, shown),
   licenceLapseDismiss: (lapse, shown) => ipcRenderer.invoke("studio:licence-lapse-dismiss", lapse, shown),
   licenceCoadminWithdraw: (coadmin, shown) => ipcRenderer.invoke("studio:licence-coadmin-withdraw", coadmin, shown),
   /* The acts on one person: found by name or address; a co-administrator added ({person} or {address}) or removed; ownership transferred; removed.

@@ -33,7 +33,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "stats-read-legs");
 const TOOL = path.join(ROOT, "tools", "stats-read.mjs");
-const EXPECTED = 31;
+const EXPECTED = 32;
 const PASS = "Brindle quarvy lantern for the reading door";
 const WRONG = "Not the lantern words";
 /* Every stream a run of the tool wrote, and the passphrase files this leg wrote itself, for 5a. */
@@ -397,6 +397,18 @@ async function bothAnswers() {
   check(vGone.team.uses === 4 && vGone.window.from === "2026-08-01" && vGone.adoption.answers === 0,
     "3l a period only a removed desk answered counts its copies in the total as the ranking does, and none as live: uses "
     + vGone.team.uses + ", ranked " + ranked + ", window " + vGone.window.from + ", live answers " + vGone.adoption.answers);
+
+  /* A desk on a copy of another catalog keeps its card ids: its use credits this catalog's cards with nothing (flags-stats 2). */
+  const ans = (desk, cat, n) => ({ name: desk, data: { format: 1, kind: "etiuda-statistics", desk, since: "2026-08-01",
+    period: { from: "2026-08-01", to: "2026-08-31" }, sync: "2026-08-31 12:00", cards: [{ id: "c-two", n, at: "2026-08-15" }], catalog: { id: cat, rev: 1 } } });
+  const vCopy = viewsOf([ans("d-mine", "lamp-shop", 0), ans("d-copy", "other-shop", 6)], {
+    cards: CARDS.map((id) => ({ id, title: id })),
+    editions: [{ edition: "2026-07-01a", rev: 1, ids: CARDS }],
+    catalogId: "lamp-shop" });
+  const copyRanked = vCopy.top.every.some((r) => r[0] === "c-two");
+  check(!copyRanked && vCopy.coverage.used === 0 && vCopy.adoption.other === 1,
+    "3m a desk on another catalog's copy credits none of this catalog's cards, in the ranking or the coverage: "
+    + JSON.stringify({ ranked: copyRanked, used: vCopy.coverage.used, other: vCopy.adoption.other }));
 
   pinSpan(g, "range-2026-09-01-2026-09-30");
   const printed = runRead(g);

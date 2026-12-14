@@ -17,7 +17,7 @@ import { loadPage } from "./page-stand-in.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "format-said");
-const EXPECTED = 16 + 19;
+const EXPECTED = 16 + 22;
 const PENDING = "[PL pending] ";
 
 let asserted = 0, failed = 0;
@@ -214,17 +214,34 @@ async function main(argv) {
   check(zRows.length === 1 && zRows[0].severity === "error" && !/no longer a/.test(zRows[0].why) && zKept && zLive === null,
     "fs4n {Z:x} is no former spelling on opening, in the live note or at publishing: kept as written and said as a token the desk does not fill: "
     + JSON.stringify({ rows: zRows.map((r) => r.why), zKept, zLive }));
-  /* Rename review 15: a former spelling in a variable's words alone is sent to that variable on Checks and at Publish, by its name, and Checks
-     promises no note for it. */
-  const vOld = await openRows("var-old", (dd) => { dd.variables = { list: [{ name: "SIGNOFF", rules: [{ when: [], write: { en: "About {TOPIC}", pl: "W sprawie" } }] }] }; });
-  const vRows = vOld.rows.filter((r) => r.severity === "error" && /^variables SIGNOFF: /.test(r.why));
-  const VP = loadPage({ uiLang: "en", api: {} }).page;
-  const vSaid = VP.__get("notelessSaid")(vRows), rSaid = VP.__get("notelessSaid")([{ severity: "error", why: "card c-x (en): {TOPIC} is no longer a token. Write {SCENARIO_NOMINATIVE} in its place." }]);
-  const vLine = vRows.length ? VP.__get("refuseLine")(vRows[0]) : "";
-  check(vRows.length === 1 && /variable's words/.test(vSaid) && /its reply/.test(rSaid) && VP.__get("notelessSaid")([]) === null
-        && vLine.indexOf("{SIGNOFF}") === 0 && vLine.indexOf("{TOPIC}") > 0,
-    "fs4o a former spelling only in a variable's words is sent to that variable, by its name, and the reply's and none keep theirs: "
-    + JSON.stringify({ rows: vRows.map((r) => r.why), vSaid, rSaid, vLine }));
+  /* Rename review 15, in the designer's words: a former spelling in a variable's words names the variable, the rule and the language, on
+     Checks and at Publish, where that line is the direction; a variable's line that names no rule (the pinned reader's, about a variable's
+     name) is sent to the variable by name. Checks promises no note for either. */
+  const vOld = await openRows("var-old", (dd) => { dd.variables = { list: [{ name: "SIGNOFF", rules: [{ when: [], write: { en: "About {TOPIC}. {Z} more", pl: "W sprawie" } }] }] }; });
+  const vRows = vOld.rows.filter((r) => r.severity === "error" && /^variables SIGNOFF /.test(r.why));
+  const pages = ["en", "pl"].map((l) => loadPage({ uiLang: l, api: {} }).page);
+  const said = (P, r) => P.__get("saidText")(r.whySaid);
+  const vLines = pages.map((P) => vRows.map((r) => said(P, r)));
+  const vSaid = pages.map((P) => P.__get("notelessSaid")(vRows));
+  const bare = [{ severity: "error", why: "variables INTENT: {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place." }];
+  const bareSaid = pages.map((P) => P.__get("notelessSaid")(bare));
+  const rSaid = pages[0].__get("notelessSaid")([{ severity: "error", why: "card c-x (en): {TOPIC} is no longer a token. Write {SCENARIO_NOMINATIVE} in its place." }]);
+  const nb = (s) => String(s).replace(/\u00a0/g, " ");
+  const EN_T = "{TOPIC} is no longer a variable. It stands in {SIGNOFF}, rule 1, in English: write {SCENARIO_NOMINATIVE} there.";
+  const EN_Z = "{Z} is no longer a variable. It stands in {SIGNOFF}, rule 1, in English: delete it there.";
+  const PL_T = /^\{TOPIC\} nie jest już zmienną\. Występuje w zmiennej \{SIGNOFF\}, w regule 1 \([a-ząćęłńóśźż]+\): należy wpisać tam \{SCENARIO_NOMINATIVE\}\.$/;
+  const PL_Z = /^\{Z\} nie jest już zmienną\. Występuje w zmiennej \{SIGNOFF\}, w regule 1 \([a-ząćęłńóśźż]+\): należy ją tam usunąć\.$/;
+  check(vRows.length === 2 && vLines[0].map(nb).sort().join("|") === [EN_T, EN_Z].sort().join("|")
+        && vLines[1].map(nb).filter((s) => PL_T.test(s) || PL_Z.test(s)).length === 2
+        && [EN_T, EN_Z].indexOf(nb(vSaid[0])) >= 0 && (PL_T.test(nb(vSaid[1])) || PL_Z.test(nb(vSaid[1])))
+        && nb(bareSaid[0]) === "An old variable cannot be published: Etiuda no longer fills it, so the customer would see it as typed. Mend it in the variable {INTENT} first."
+        && nb(bareSaid[1]) === "Starej zmiennej nie można opublikować: Etiuda już jej nie wypełnia, więc klient zobaczyłby ją dosłownie. Należy ją najpierw poprawić w zmiennej {INTENT}."
+        && /its reply/.test(rSaid) && pages[0].__get("notelessSaid")([]) === null
+        && nb(pages[0].__get("refuseLine")(vRows[0])) === nb(vLines[0][0])
+        && vRows.every((r) => !!r.go && r.go.section === "variables" && r.go.id === "SIGNOFF"),
+    "fs4o a former spelling in a variable's words is said naming the variable, the rule and the language, and that line is the publish"
+    + " direction; one naming no rule sends the author to the variable by name; English and Polish, in the designer's words: "
+    + JSON.stringify({ rows: vRows.map((r) => r.why), go: vRows.map((r) => r.go), vLines, vSaid, bareSaid }));
   const ownRows = await openRows("own", (dd) => { dd.variables = { list: [{ name: "LINE", rules: [{ when: [], write: { en: "the help line", pl: "infolinia" } }] }] };
     dd.cards[0].body.en += " Call {LINE} or {LINE:a|b} or {LINEX}."; });
   const ownWhy = ownRows.rows.filter((r) => /\{LINE/.test(r.why)).map((r) => r.why);
@@ -259,10 +276,13 @@ async function main(argv) {
     "fs4c a variable named TOPIC is the pinned reader's line, said in the same sentence: " + JSON.stringify({ named, namedSaid }));
   const inWords = await openRows("words", (dd) => { dd.variables = { list: [{ name: "GREET", rules: [{ when: [],
     write: { pl: "piszemy z {INTENT}", en: "about {TOPIC:the matter}" } }] }] }; });
-  const wordRows = inWords.rows.filter((r) => /^variables GREET: /.test(r.why));
-  check(wordRows.length === 2 && wordRows.every((r) => r.severity === "error" && r.what === say(SENTENCE, r.said.vars))
-        && wordRows.map(newOf).sort().join(" ") === "{INTENT}>{SCENARIO_INSTRUMENTAL} {TOPIC:the matter}>{SCENARIO_NOMINATIVE:the matter}",
-    "fs4f a former spelling in a variable's words is one error each, in the same sentence: " + JSON.stringify(inWords.rows.map((r) => r.why)));
+  const wordRows = inWords.rows.filter((r) => /^variables GREET rule 1 \((?:pl|en)\): /.test(r.why));
+  /* A variable's words name the rule and the language, in the designer's sentence (rename review 15). */
+  const IN_RULE = "{OLD} is no longer a variable. It stands in {VAR}, rule {N}, in {LANG}: write {NEW} there.";
+  const ruleOf = (r) => r.said && r.said.frame === IN_RULE && r.said.vars.VAR === "{GREET}" && r.said.vars.N === "1" ? r.said.vars.OLD + ">" + r.said.vars.NEW : "";
+  check(wordRows.length === 2 && wordRows.every((r) => r.severity === "error" && r.what === say(IN_RULE, r.said.vars))
+        && wordRows.map(ruleOf).sort().join(" ") === "{INTENT}>{SCENARIO_INSTRUMENTAL} {TOPIC:the matter}>{SCENARIO_NOMINATIVE:the matter}",
+    "fs4f a former spelling in a variable's words is one error each, naming the variable, the rule and the language: " + JSON.stringify(inWords.rows.map((r) => r.why)));
   /* A scenario's forms are written into a reply ({SCENARIO_NOMINATIVE}, {SCENARIO_INSTRUMENTAL}, {ACTION}), so a former spelling in one
      reaches the customer as written: one error each, no note publishes over it, and its Jump opens the scenario in that language. */
   const forms = await openRows("forms", (dd) => { const t = dd.tags[1];
@@ -299,6 +319,9 @@ async function main(argv) {
       { mark: "lint-retired-forms", leg: "fs4j", rel: "src/placeholders.mjs", line: "    return;" },
       { mark: "unreadable-said", leg: "fs4l", rel: "src/lint-said.mjs", line: "    if (false) void m;" },
       { mark: "lint-z-args", leg: "fs4n", rel: "src/placeholders.mjs", line: "const retiredSpelling = (name) => Object.prototype.hasOwnProperty.call(RETIRED, name);" },
+      { mark: "lint-variable-rule", leg: "fs4f", rel: "src/placeholders.mjs", line: "        out.push({ variable: d.name, code, raw, near: null, platform: false, retired });" },
+      { mark: "lint-variable-said", leg: "fs4o", rel: "src/lint-said.mjs", line: "  if (false)" },
+      { mark: "noteless-ruled", leg: "fs4o", rel: "ui/app.js", line: "      : false ? \"\"" },
       { mark: "noteless-variables", leg: "fs4o", rel: "ui/app.js", line: "    const inVariables = false;" },
       { mark: "lint-await-why", leg: "fs4m", rel: "ui/app.js", line: "      why: g ? g.why : n ? n.why : r.whySaid ? saidText(r.whySaid) : r.why," },
       { mark: "lint-clause-empty", leg: "fs4m", rel: "src/lint-said.mjs", line: '    if (m && names.indexOf(m[1]) >= 0) { order.push(m[1]); return "([^]+?)"; }' },

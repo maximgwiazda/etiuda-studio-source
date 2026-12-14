@@ -20,6 +20,7 @@ import { countWaiting } from "../src/waiting.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { copyPlants } from "./plant-copy.mjs";
+import { createRequire } from "node:module";
 
 import { publishAt } from "./plain-publish.mjs";
 const SELF = fileURLToPath(import.meta.url);
@@ -35,6 +36,7 @@ const PREFIX = "etiuda-desk-branch" + NL;
 const PASS = "passphrase for flags test key";
 
 const PLANTS = [
+  { mark: "ct-answers-landed", leg: "fl9t", rel: "src/catalog-travel.cjs", line: "  void 0;" },
   { mark: "flag-header-known", leg: "fl2", rel: "src/format-fields.mjs",
     line: "const DESK_FILE_HEADER = [\"grew\", \"desk\"]; /* plant:flag-header-known */" },
   { mark: "flag-validate-note-cap", leg: "fl3", rel: "src/flags.mjs",
@@ -98,7 +100,7 @@ const PLANTS = [
   { mark: "flag-publish-none", leg: "vx3", rel: "src/flags.mjs",
     line: "  if (false) return { home, answered: [], newlyChanged: [] }; /* plant:flag-publish-none */" },
 ];
-const EXPECTED = 23 + PLANTS.length + 1;
+const EXPECTED = 24 + PLANTS.length + 1;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -588,6 +590,41 @@ async function main(argv) {
     return carried.slice(0, 13).every(Boolean) && carried[13] === false && afterAll.length === 0;
   });
 
+  /* ---- 9t. ANSWERS TRAVEL WITH THE LAST EDITION (flags-stats 12) ------------------------------ */
+  await leg("fl9t a catalog landed on a second computer takes its answers from the travelled last edition: an answered proposal is not waiting"
+    + " there, its next edition carries the answer, and the count starts again at a fresh Keep's (the over-carry, as intended)", async () => {
+    if (!Flags) return false;
+    const CT = createRequire(import.meta.url)("../src/catalog-travel.cjs");
+    const p = await makeCatalog("fl9t");
+    const card1 = readJson(path.join(p.dir, DRAFT_FILE)).cards.find((c) => c.id === p.c1);
+    const seen1 = Flags.flagSeenOfCard(card1, "en");
+    const ala = newDesk("Ala");
+    const r1 = "77776666555544443333222211110000";
+    const f1 = Flags.flagDigest(r1);
+    writeDeskFile(p.share, ala, deskFile(F, V, E, ala, p.ed1, { flags: [{ card: p.c1, lang: "en", seen: seen1, r: r1 }] }));
+    Flags.flagKeep(p.dir, p.c1);
+    await publishFull({ project: p.dir, folder: p.share, notes: "Ed 2", now: "2026-11-16T02:00:00.000Z", key: keyAt, passphrase: PASS });
+    const here = Flags.readFlagStore(p.dir).answered.find((e) => e.f === f1);
+    /* The second computer: the bundle as the store carries it, landed into an empty catalogs folder, pointed at the same share. */
+    const made = CT.bundleOf(p.dir, { older: Engine.editionRules().catalogEditionOlder });
+    const b = CT.bundleRead(made.text, made.id);
+    const root2 = path.join(path.dirname(p.dir), "second-computer");
+    const landed = CT.landBundle(root2, "", b, { write: (at, text) => fs.writeFileSync(at, text, "utf8"), stem: (n) => n });
+    await S.setPublishFolder(landed, p.share);
+    const there = Flags.readFlagStore(landed).answered.find((e) => e.f === f1);
+    const waiting = Flags.flagsWaiting(landed).length;
+    const pub = await publishFull({ project: landed, folder: p.share, notes: "Ed 3", now: "2026-11-16T03:00:00.000Z", key: keyAt, passphrase: PASS });
+    const ed3 = readJson(pub.ec);
+    /* A store already holding answers is left as it is. */
+    const kept = { kind: "etiuda-studio-flags", schema: 1, answered: [{ f: "ab".repeat(32), o: "changed", left: 3 }] };
+    fs.writeFileSync(path.join(landed, Flags.FLAGS_FILE), JSON.stringify(kept));
+    CT.landBundle(root2, landed, b, { write: (at, text) => fs.writeFileSync(at, text, "utf8"), stem: (n) => n });
+    const left = Flags.readFlagStore(landed).answered;
+    return !!here && here.left === 12 && !!there && there.o === "kept" && there.left === 13 && waiting === 0
+      && Array.isArray(ed3.answered) && ed3.answered.some((x) => x.f === f1 && x.o === "kept")
+      && left.length === 1 && left[0].f === "ab".repeat(32);
+  });
+
   /* ---- 10. NO NOTE OR TIME IN ANSWERED, LOG, OR STORE ---------------------------------------- */
   await leg("fl10 no desk note and no time ever appear in answered, log line, review log, or project flag store", async () => {
     if (!Flags) return false;
@@ -958,7 +995,9 @@ async function main(argv) {
     const items = page.__get("stkGather")();
     const SAID = "This reply has changed since the desk flagged it.";
     const one = items.find((x) => x.kind === "flag" && x.cardId === p.c1), two = items.find((x) => x.kind === "flag" && x.cardId === p.c2);
-    const ok = !!one && !!two && one.body.indexOf(SAID) >= 0 && two.body.indexOf(SAID) < 0;
+    /* The designer's Polish for it. */
+    const plSaid = loadPage({ api: {}, uiLang: "pl" }).page.__get("T")(SAID);
+    const ok = !!one && !!two && one.body.indexOf(SAID) >= 0 && two.body.indexOf(SAID) < 0 && plSaid === "Odpowiedź zmieniono po tym, jak stanowisko ją zgłosiło.";
     if (!ok) process.stderr.write("       fl5c failed: " + JSON.stringify({ flags: listed.flags, one: one && one.body, two: two && two.body }) + "\n");
     return ok;
   });
