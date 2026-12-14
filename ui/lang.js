@@ -347,6 +347,8 @@
     "{N} more is named and not admitted yet.": "{N} kolejne jest nazwane, ale jeszcze nieprzyjęte.",
     "{N} more are named and not admitted yet.": "{N} kolejnych jest nazwanych, ale jeszcze nieprzyjętych.",
     "Enter publishes; Esc goes back to the replies.": "Enter publikuje, Esc wraca do odpowiedzi.",
+    /* The foot of a cover an old variable stops, which offers no Confirm for Enter to press. */
+    "Esc goes back to the replies.": "Esc wraca do odpowiedzi.",
     "Publishing rev {n}": "Publikowanie wersji {n}",
     "Any desk": "Każde stanowisko",
     "not admitted": "nieprzyjęte",
