@@ -973,8 +973,16 @@ async function main(argv) {
   await leg("td1c where the vault cannot seal, no key is kept and the file is unchanged (red where a key is written some"
     + " other way)", async () => {
     const before = fs.readFileSync(at, "utf8"), k3 = crypto.randomBytes(32);
-    const said = await throwsOn(() => K.keepTeamKey(at, Object.assign({}, vault, { available: () => false }), TEAM, 3, k3));
-    return /cannot keep a key sealed/.test(said) && fs.readFileSync(at, "utf8") === before && filesHolding(ud, k3).length === 0;
+    const sealless = Object.assign({}, vault, { available: () => false }), platformWas = Object.getOwnPropertyDescriptor(process, "platform");
+    const onPlatform = async (platform) => {
+      Object.defineProperty(process, "platform", { value: platform, configurable: true });
+      try { return await throwsOn(() => K.keepTeamKey(at, sealless, TEAM, 3, k3)); } finally { Object.defineProperty(process, "platform", platformWas); }
+    };
+    const FIX = "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.";
+    const saidLinux = await onPlatform("linux"), saidWindows = await onPlatform("win32");
+    return saidLinux === "A team key needs a keyring to be kept, and none is open on this computer. " + FIX
+      && saidWindows === "this computer cannot keep a key sealed for this Windows account, so no team key was kept. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this."
+      && fs.readFileSync(at, "utf8") === before && filesHolding(ud, k3).length === 0;
   });
   await leg("td1d an epoch's key never changes: another key for epoch 2 is refused and the file is unchanged; the same key"
     + " again is taken", async () => {

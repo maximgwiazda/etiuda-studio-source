@@ -364,9 +364,13 @@ async function loadShell(ud, svc, relayT, env0, policyText, opts) {
     return load.apply(this, arguments);
   };
   process.stderr.write = (s) => { const line = String(s); if (/^studio {2}/.test(line)) { got.said.push(line.trim()); return true; } return write.call(process.stderr, s); };
+  /* `opts.platform` stands in for process.platform while the shell loads, which is when it decides whether to ask the keyring. */
+  const platformWas = Object.getOwnPropertyDescriptor(process, "platform");
+  if (opts && opts.platform) Object.defineProperty(process, "platform", { value: opts.platform, configurable: true });
   const restore = () => {
     if (restore.did) return;
     restore.did = true;
+    Object.defineProperty(process, "platform", platformWas);
     Module._load = load; process.stderr.write = write;
     dropSince(before);
     for (const k of Object.keys(was)) { if (was[k] === undefined) delete process.env[k]; else process.env[k] = was[k]; }
@@ -1303,13 +1307,20 @@ async function computers() {
 
     /* le17: no keyring available on Sign out keeps key and teams silently without marking .clear-pending. */
     const NO_KEYRING = { isEncryptionAvailable: () => false, encryptString: () => { throw new Error("no keyring"); }, decryptString: () => { throw new Error("no keyring"); } };
-    const Kr = await computerOf(world, svc, lab, "kr", "quill-lead", { leads: true, safeStorage: NO_KEYRING });
+    const Kr = await computerOf(world, svc, lab, "kr", "quill-lead", { leads: true, safeStorage: NO_KEYRING, platform: "win32" });
     shells.push(Kr.shell);
+    await lookUntil(Kr, async () => false, 2);
+    const krShown = await Kr.shell.mod.leadStoreShown();
+    /* The same with the platform Linux: the line is the keyring's. On Windows, which this computer is, it is Windows' own. */
+    const Kl = await computerOf(world, svc, lab, "kl", "quill-lead", { safeStorage: NO_KEYRING, platform: "linux" });
+    shells.push(Kl.shell);
+    await lookUntil(Kl, async () => false, 2);
+    const klShown = await Kl.shell.mod.leadStoreShown();
     const krOut = await Kr.shell.ask("studio:licence-signout");
-    check(!!krOut && !krOut.error && !krOut.signOut && svcState(Kr).by !== "signin"
+    check(!!krShown && krShown.line === "windows-seal" && !!klShown && klShown.line === "keyring" && !!krOut && !krOut.error && !krOut.signOut && svcState(Kr).by !== "signin"
       && !fs.existsSync(path.join(Kr.ud, ".clear-pending")) && keyPub(Kr) === Kr.lead.public && K.relayTeams(Kr.teamsFile).length > 0,
-      "le17 no keyring on Sign out keeps the key and teams silently without marking for clearing: "
-      + short({ by: svcState(Kr).by, clearMark: fs.existsSync(path.join(Kr.ud, ".clear-pending")), key: keyPub(Kr) === Kr.lead.public }));
+      "le17 no keyring: Account's store line says so (the keyring's on Linux, Windows' own on Windows), not a blocked step, and Sign out keeps the key and teams silently without marking for clearing: "
+      + short({ line: [krShown && krShown.line, klShown && klShown.line], by: svcState(Kr).by, clearMark: fs.existsSync(path.join(Kr.ud, ".clear-pending")), key: keyPub(Kr) === Kr.lead.public }));
     if (ONLY === "le17") return;
 
     /* le18: admin session (no store) on Sign out keeps key and teams silently without marking .clear-pending. */

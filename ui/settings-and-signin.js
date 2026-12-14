@@ -1217,14 +1217,22 @@ let doorButtonsWere = false;
     if (on && f) return top(ident(signInFact(f)[0], signInFact(f)[1], true) + acts);
     if (on && n.signinAsk) return acctReaskHtml(top, ident, acts, tag);
     /* Where the system seals nothing for real (shell/main.js signinKeeps), no refresh token is kept, and the next renewal asks. */
+    /* One fix sentence to a block: where the store's line follows with its own, this one says the cause alone. */
+    const storeFixes = !!n.store && typeof n.store === "object" && (n.store.line === "keyring" || n.store.line === "windows-seal");
+    const winUnkept = n.signinUnkept === "windows-seal";
     const unkept = n.signinKeeps === false ? '<p class="si-cap si-unkept" data-signin-unkept>'
-      + esc(T("No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.")) + "</p>" : "";
+      + esc(winUnkept
+        ? (storeFixes ? T("The sign-in is not kept: Windows could not seal it for this account, so each renewal asks for it again.") : T("The sign-in is not kept: Windows could not seal it for this account, so each renewal asks for it again. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this."))
+        : storeFixes ? T("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.")
+        : T("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, keeps it.")) + "</p>" : "";
     /* The person's store (shell/main.js leadStoreShown): the line where the folder was refused or a step blocked, and the notice that
        another computer opened this signing key. placeholder: the copywriter's words of the sync piece, until "Forget my other computers". */
     const storeHtml = (s) => {
       if (!s || typeof s !== "object") return "";
       const line = s.line === "org" ? T("This computer only. The organisation does not allow Etiuda's storage in this account, so teams and catalogs do not sync.")
-        : s.line === "blocked" ? T("This computer only. A sign-in step was blocked, so teams and catalogs do not sync.") : "";
+        : s.line === "blocked" ? T("This computer only. A sign-in step was blocked, so teams and catalogs do not sync.")
+        : s.line === "keyring" ? T("Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.")
+        : s.line === "windows-seal" ? T("Your catalogs, edits and settings are not being taken to your other computers: Windows could not seal them for this account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.") : "";
       const n = s.notice && Number.isFinite(Number(s.notice.at)) ? s.notice : null, d = n ? new Date(Number(n.at)) : null;
       const when = d ? { DATE: localDay(d.getTime()), TIME: String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") } : null;
       const said = !n ? "" : n.host ? T("{COMPUTER} opened it on {DATE} at {TIME}. If that was not you, write to contact@etiuda.dev.", Object.assign({ COMPUTER: String(n.host) }, when))
