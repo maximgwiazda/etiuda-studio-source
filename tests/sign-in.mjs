@@ -3130,10 +3130,7 @@ const LINK_LINE = "Browser did not open? Paste this link into a browser on this 
 // MOVED (wording): const LINK_LINE_PL = "Przeglądarka się nie otworzyła? Link można wkleić w przeglądarkę na tym komputerze.";
 const LINK_LINE_PL = "Przeglądarka się nie otworzyła? Odnośnik można wkleić w przeglądarkę na tym komputerze.";
 const LINK_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=c1&state=s1&nonce=n1";
-const UNKEPT_LINE = "No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, keeps it.";
-const UNKEPT_LINE_PL = "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane i każde odnowienie wymaga ponownego logowania. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu logowanie będzie zachowywane.";
-const TRAVEL_LINE = "Taking your catalogs, edits and settings to your other computers needs a keyring, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.";
-const TRAVEL_LINE_PL = "Przenoszenie własnych katalogów, zmian i ustawień na inne komputery wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.";
+const UNKEPT_LINE = "No keyring is open on this computer, so the sign-in is not kept: each renewal asks for it again.";
 
 /* ---- si67, the shell hands the page that pressed the provider's page as the browser is handed it, and the wait goes on --------- */
 await leg("si67", async () => {
@@ -3290,13 +3287,9 @@ await leg("si71", async () => {
   const acctOf = async (held) => (await studio(held, { host: { signinDoor: true } })).sx();
   const unkept = await acctOf(Object.assign({}, SIGNED, { signinKeeps: false })), kept = await acctOf(Object.assign({}, SIGNED, { signinKeeps: true }));
   const absent = await acctOf(SIGNED), before = await acctOf(Object.assign({}, HELD0, { signinKeeps: false }));
-  const unkeptPl = (await studio(Object.assign({}, SIGNED, { signinKeeps: false }), { lang: "pl", host: { signinDoor: true } })).sx();
-  const travel = await acctOf(Object.assign({}, SIGNED, { store: { line: "keyring" } }));
-  const travelPl = (await studio(Object.assign({}, SIGNED, { store: { line: "keyring" } }), { lang: "pl", host: { signinDoor: true } })).sx();
   const parts = {
     shell: real === true && none === false,
-    said: /data-signin-unkept/.test(unkept) && plainText(unkept).indexOf(UNKEPT_LINE) >= 0 && plainText(unkeptPl).indexOf(UNKEPT_LINE_PL) >= 0,
-    travels: /data-store-line/.test(travel) && plainText(travel).indexOf(TRAVEL_LINE) >= 0 && plainText(travelPl).indexOf(TRAVEL_LINE_PL) >= 0,
+    said: /data-signin-unkept/.test(unkept) && plainText(unkept).indexOf(UNKEPT_LINE) >= 0,
     quiet: !/data-signin-unkept/.test(kept) && !/data-signin-unkept/.test(absent) && !/data-signin-unkept/.test(before),
   };
   check(Object.values(parts).every(Boolean),

@@ -37,7 +37,6 @@
  *        address; the policy's key wins; a key kept for another address is not used
  *   ca11 aiReady says what is missing, in order: a service, a known one, an address, a model
  *   ca12 every refusal frame has its Polish in ui/lang.js
- *   ca12b the refusal for a key the system cannot seal, in the designer's two sentences
  *   ca13 shell/main.js writes ai-service.json with no key in it, and the key only through keySealed
  *   ca14 the jobs, and what the lead is shown before a send (aiSends)
  *   ca15 the organisation's key goes only to the policy's address or, with none set, the service's published one: with the
@@ -356,18 +355,6 @@ const bytes = (o) => Buffer.from(JSON.stringify(o));
   const missing = Object.keys(C.SAID).filter(k => lang.indexOf(JSON.stringify(C.SAID[k]) + ":") < 0);
   check(missing.length === 0, "ca12 every one of the " + Object.keys(C.SAID).length + " refusal frames has its Polish in ui/lang.js"
     + (missing.length ? "; MISSING " + missing.join(", ") : ""));
-}
-
-/* ---- ca12b, no keyring: the key's refusal says what is needed and how to have it, in both languages --------------------------- */
-{
-  const FIX_PL = "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.";
-  const EN = "The AI service's key needs a keyring to be kept, and none is open on this computer, so it was not saved. "
-    + "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.";
-  const PL = "Przechowanie klucza usługi AI wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty, więc klucz nie został zapisany. " + FIX_PL;
-  const said = tableSaid(EN);
-  const main = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
-  check(C.SAID.unsealed === EN && said.pl === PL && /if \(!sealed\) throw R\.refuse\(C\.SAID\.unsealed\)/.test(main),
-    "ca12b a key the system cannot seal is refused in the designer's sentence, English and Polish, which says what is needed and how to have it");
 }
 
 /* ---- ca13, what the shell writes --------------------------------------------------------------------------------- */

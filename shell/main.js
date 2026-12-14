@@ -1265,7 +1265,7 @@ function todayStamp() {
 async function keepHere(pair, fits) {
   const R = await refusal(), S = await signLib();
   if (!vault.available()) throw R.refuse(noKeyring()
-    ? "A signing key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available."
+    ? "This computer cannot keep a signing key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio."
     : "This computer cannot keep a signing key for this Windows account.");
   const at = await keyFileNow();
   if (fits) fits(at, R, S);
@@ -2956,7 +2956,7 @@ answer("studio:member-remove", async (e, dir, team, member, confirm) => guard(as
     if (!vault.available()) {
       const R = await refusal();
       throw R.refuse(noKeyring()
-        ? "A team key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available."
+        ? "This computer cannot keep a team key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio."
         : "This computer cannot keep a team key for this Windows account.");
     }
     /* REMOVE TAKES THE PERSON OFF THE TEAM, ON ALL THEIR COMPUTERS (decision 27 (a) and (b): "removing a signed-in desk removes its
@@ -4407,7 +4407,7 @@ async function startTeamOnRelay(name) {
     const R = await refusal(), K = await teamStore(), Rl = await relayLib(), S = await signLib(), at = await teamsAt(), key = await keyFileNow(); /* plant:nc-shell-teams */
     if (!vault.available()) {
       throw R.refuse(noKeyring()
-        ? "A team key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available."
+        ? "This computer cannot keep a team key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio."
         : "This computer cannot keep a team key for this Windows account.");
     }
     /* THE CATALOG-KEYED PRESS IS GONE: "This catalog has a team already, so no other was started." refused a catalog whose folder had a team kept for it
@@ -6110,13 +6110,13 @@ async function leadStoreRebind() {
     if (got.grant === "kept") relaySync();
   } catch (err) { process.stderr.write("studio  the sign-in was not renewed under the key the account carries: " + String(err && err.message || err) + "\n"); }
 }
-/* What Account shows of the store: `line` "org" where the organisation has not allowed the folder, "keyring" where no keyring is open, "blocked" where another step was,
+/* What Account shows of the store: `line` "org" where the organisation has not allowed the folder, "blocked" where another step was,
    "" otherwise; `notice` the latest other Studio that opened this key from the store within LEAD_STORE_NOTICE_MS ({host, at}), or
    null; `held` whether the store holds everything this Studio carries (heldAll). Null before any look in this run. */
 async function leadStoreShown() {
   if (!leadStoreMade || readServiceState().by !== "signin") return null;
   const look = leadStoreMade.now(), why = look && look.state === "unavailable" ? look.why : "";
-  const line = !why || why === "offline" || why === "signin" ? "" : why === "org" || why === "consent" ? "org" : why === "keyring" ? "keyring" : "blocked";
+  const line = !why || why === "offline" || why === "signin" ? "" : why === "org" || why === "consent" ? "org" : "blocked";
   const n = leadStoreMade.notices().find((x) => Date.now() - x.at < LEAD_STORE_NOTICE_MS) || null;
   let held = false;
   try { held = await leadStoreMade.heldAll(); } catch { held = false; }

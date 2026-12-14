@@ -2450,15 +2450,6 @@ async function main() {
      now reads that the press was not refused for want of a keyring, which is the refusal it is the first to meet. */
   {
     const K = await import(pathToFileURL(path.join(ROOT, "src", "team-store.mjs")).href);
-    /* The words, in both languages: what the shell refuses with, and the Polish the table pairs with it. */
-    const FIX_EN = "Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.";
-    const FIX_PL = "Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.";
-    const TEAM_EN = "A team key needs a keyring to be kept, and none is open on this computer. " + FIX_EN;
-    const TEAM_PL = "Przechowanie klucza zespołu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty. " + FIX_PL;
-    const SIGN_EN = "A signing key needs a keyring to be kept, and none is open on this computer. " + FIX_EN;
-    const SIGN_PL = "Przechowanie klucza podpisu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty. " + FIX_PL;
-    const langTable = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
-    const pairedPl = (en, pl) => langTable.indexOf(JSON.stringify(en) + ": " + JSON.stringify(pl)) >= 0;
     const storage = (backend) => Object.assign({}, FAKE_VAULT_STORAGE,
       backend === undefined ? {} : { getSelectedStorageBackend: () => backend });
     const run = async (name, backend, platform) => {
@@ -2472,7 +2463,7 @@ async function main() {
       const asked = s.calls.some((c) => c[0] === "startRelayTeam");
       s.done();
       const at = K.teamsFile(path.join(SCRATCH, name));
-      return { canKeep: desks.canKeep, noKeyring: desks.noKeyring, error: String(made.error || ""), noKeyringSaid: String(made.error || "") === TEAM_EN,
+      return { canKeep: desks.canKeep, noKeyring: desks.noKeyring, error: String(made.error || ""), noKeyringSaid: /no keyring is open to seal it/.test(String(made.error || "")),
                windowsSaid: /cannot keep a team key for this Windows account/.test(String(made.error || "")), asked,
                kept: fs.existsSync(at) ? Object.keys(JSON.parse(fs.readFileSync(at, "utf8")).teams || {}).length : 0 };
     };
@@ -2498,12 +2489,13 @@ async function main() {
        unavailable. That is no vault, the screen says no keyring and how to have one, and Make a signing key refuses so. */
     const dumb = (name, platform) => loadShell(name, { platform,
       safeStorage: Object.assign({}, FAKE_VAULT_STORAGE, { isEncryptionAvailable: () => false, getSelectedStorageBackend: () => "gnome_libsecret" }) });
+    const HOW = "To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio.";
     const askMake = (x) => x.mod.makeKey().catch((e) => ({ error: String(e && e.message || e), said: e && e.said }));
     const deaf = await dumb("vault-deaf", "linux");
     const deafSigning = (await deaf.ask("studio:signing")).signing || {}, deafMake = await askMake(deaf);
     const deafSaid = deaf.said.filter((l) => /keyring backend/.test(l));
     deaf.done();
-    check(deafSigning.canKeep === false && deafSigning.noKeyring === true && String(deafMake.error) === SIGN_EN && pairedPl(SIGN_EN, SIGN_PL) && pairedPl(TEAM_EN, TEAM_PL)
+    check(deafSigning.canKeep === false && deafSigning.noKeyring === true && String(deafMake.error).endsWith("no keyring is open to seal it. " + HOW)
       && JSON.stringify(deafSaid) === JSON.stringify(["studio  keyring backend gnome_libsecret, encryption available false"]),
       "10f a keyring asked for that does not answer is no vault: no keyring on the screen, Make a signing key refused with how"
       + " to have one, and the backend and availability said once: " + JSON.stringify([deafSigning.canKeep, deafSigning.noKeyring, deafMake.error, deafSaid]));

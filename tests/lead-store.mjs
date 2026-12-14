@@ -1305,13 +1305,11 @@ async function computers() {
     const NO_KEYRING = { isEncryptionAvailable: () => false, encryptString: () => { throw new Error("no keyring"); }, decryptString: () => { throw new Error("no keyring"); } };
     const Kr = await computerOf(world, svc, lab, "kr", "quill-lead", { leads: true, safeStorage: NO_KEYRING });
     shells.push(Kr.shell);
-    await lookUntil(Kr, async () => false, 2);
-    const krShown = await Kr.shell.mod.leadStoreShown();
     const krOut = await Kr.shell.ask("studio:licence-signout");
-    check(!!krShown && krShown.line === "keyring" && !!krOut && !krOut.error && !krOut.signOut && svcState(Kr).by !== "signin"
+    check(!!krOut && !krOut.error && !krOut.signOut && svcState(Kr).by !== "signin"
       && !fs.existsSync(path.join(Kr.ud, ".clear-pending")) && keyPub(Kr) === Kr.lead.public && K.relayTeams(Kr.teamsFile).length > 0,
-      "le17 no keyring: Account's store line says so, not a blocked step, and Sign out keeps the key and teams silently without marking for clearing: "
-      + short({ line: krShown && krShown.line, by: svcState(Kr).by, clearMark: fs.existsSync(path.join(Kr.ud, ".clear-pending")), key: keyPub(Kr) === Kr.lead.public }));
+      "le17 no keyring on Sign out keeps the key and teams silently without marking for clearing: "
+      + short({ by: svcState(Kr).by, clearMark: fs.existsSync(path.join(Kr.ud, ".clear-pending")), key: keyPub(Kr) === Kr.lead.public }));
     if (ONLY === "le17") return;
 
     /* le18: admin session (no store) on Sign out keeps key and teams silently without marking .clear-pending. */
