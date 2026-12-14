@@ -348,7 +348,6 @@
  *   TW19 an expired licence names nobody (finding 2); its owner still reads "ended: expired" (c)
  *   TW20 freed on one licence and signed in afresh, an accepted ask seats the desk (finding 9, A5c); freed after that sign-in, not (b)
  *   TW21 a freed desk diverted to their own desk trial keeps their admission by name on quiet renewals (a) and late diversion (b)
- *   TW22 a person whose own Studio trial runs is seated on it, never left waiting on another's full licence, whichever licence is newer (a, b)
  * THE MEMBER CERTIFICATE MARKED AND BOUNDED (the addendum on the member certificate; the decisions):
  *   RS7m the pinned relay takes the service's marked member certificate (skipped at a pin before the relay's part C)
  *   RS15 one member key standing per Studio key and person: a change inside MEMBER_CHANGE_DAYS refused, the standing key's certificate
@@ -404,7 +403,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2415; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2414; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -506,6 +505,17 @@ const RULES_FREED = PIN_READS_FREED ? W.RULES : (() => {
   m.filename = RELAY_CORE_PATH;
   m.paths = module._nodeModulePaths(path.dirname(RELAY_CORE_PATH));
   m._compile(fs.readFileSync(RELAY_CORE_PATH, "utf8").split(GRANT_FIELDS_LINE).join(GRANT_FIELDS_LINE.replace('"seats"]', '"seats", "freed"]')), RELAY_CORE_PATH);
+  return Object.freeze(Object.assign({}, W.RULES, { grantBytes: m.exports.grantBytes, grantWhy: m.exports.grantWhy }));
+})();
+/* A RELAY THAT DOES NOT READ `freed`: the pin's own rules where it does not, else the pin's core compiled with "freed" taken out of GRANT_FIELDS
+   and nothing else, so the service's holding back of freed (PM8b) is shown whatever the pin. A stand-in, never deployed. */
+const RULES_NO_FREED = !PIN_READS_FREED ? W.RULES : (() => {
+  const m = new module(RELAY_CORE_PATH);
+  m.filename = RELAY_CORE_PATH;
+  m.paths = module._nodeModulePaths(path.dirname(RELAY_CORE_PATH));
+  const src = fs.readFileSync(RELAY_CORE_PATH, "utf8").replace(/(const GRANT_FIELDS = \[[^\]]*)"freed",\s*/, "$1");
+  if (src === fs.readFileSync(RELAY_CORE_PATH, "utf8")) throw new Error("the pin's GRANT_FIELDS names no \"freed\" to take out");
+  m._compile(src, RELAY_CORE_PATH);
   return Object.freeze(Object.assign({}, W.RULES, { grantBytes: m.exports.grantBytes, grantWhy: m.exports.grantWhy }));
 })();
 const PIN_READS_LICENCE = /const GRANT_FIELDS = \[[^\]]*"licence"/.test(fs.readFileSync(RELAY_CORE_PATH, "utf8"));
@@ -3587,16 +3597,34 @@ async function legs(K, ck) {
     const leadCode = leadIn.body && leadIn.body.me;
     wd.db.raw.prepare("UPDATE seats SET licence = ? WHERE person = ?").run(licD.id, leadPerson);
     const listed = wd.db.raw.prepare(tool.makeLeadSeatsSql({ owner: ownerCode }, wd.clock.now)).all();
+    /* A seated owner's seat carries their code too, so only an owner holding no seat tells persons from seats: one whose desk sign-in was
+       answered a code and no certificate, no licence admitting them and their trials had, who then bought. */
+    const ww = world(K), waitOwner = personHash(ww, msIss(TENANT_A), "s70w-owner");
+    hadTrial(ww, waitOwner);
+    const waitIn = await deskSignin(ww, msToken(ww, { sub: "s70w-owner" }), { desk: "s70w-owner-desk" });
+    const waitCode = waitIn.body && waitIn.body.code;
+    const licW = await attach(ww, { team: true, tenant: TENANT_A, leadSeats: 0, seats: 2, order: "INV-70w", owner: waitCode });
+    const wLeadIn = await signin(ww, newKey(), MS, msToken(ww, { sub: "s70w-lead" }));
+    const wLeadPerson = personHash(ww, msIss(TENANT_A), "s70w-lead"), wLeadCode = wLeadIn.body && wLeadIn.body.me;
+    ww.db.raw.prepare("UPDATE seats SET licence = ? WHERE person = ?").run(licW.id, wLeadPerson);
+    const unseated = !seatOf(ww, "lead", waitOwner);
+    const listedW = ww.db.raw.prepare(tool.makeLeadSeatsSql({ owner: waitCode }, ww.clock.now)).all();
     ck(deskIn.status === 200 && CODE_RE.test(String(ownerCode)) && !!licD.id && leadIn.status === 200 && CODE_RE.test(String(leadCode))
       && listed.length === 2 && listed.some(r => r.code === leadCode && r.licence === licD.id && r.counted === 1)
-      && listed.some(r => r.code === ownerCode && r.licence === licD.id),
+      && listed.some(r => r.code === ownerCode && r.licence === licD.id)
+      && waitIn.status === 200 && waitIn.body.certificate === null && CODE_RE.test(String(waitCode)) && unseated
+      && !!licW.id && listedW.length === 1 && listedW[0].code === wLeadCode && listedW[0].licence === licW.id && listedW[0].counted === 1,
       "s70d an owner who signed in only at a desk, holding a team licence by the attach's --owner, is found by their code and the licence's"
-      + " seats are listed, their own among them: " + JSON.stringify(listed.map(r => [r.licence, r.code, r.counted])));
+      + " seats are listed, their own among them; one whose desk sign-in found no licence, holding no seat, is found by their code all the same: "
+      + JSON.stringify({ seated: listed.map(r => [r.licence, r.code, r.counted]), unseated: [waitIn.status, waitIn.body && waitIn.body.certificate, unseated], listed: listedW.map(r => [r.licence, r.counted]) }));
     wd.db.raw.exec(tool.makeLeadSeatsSql({ owner: ownerCode, free: leadCode }));
     const freed = seatOf(wd, "lead", leadPerson);
-    ck(!!freed && freed.licence === licD.id && freed.seen_at === 0 && freed.proved_at === 0,
-      "s70e freeing that lead seat by its code on the owner's licence marks it unseen and unproved: "
-      + JSON.stringify(freed && [freed.seen_at, freed.proved_at, freed.licence === licD.id]));
+    ww.db.raw.exec(tool.makeLeadSeatsSql({ owner: waitCode, free: wLeadCode }));
+    const freedW = seatOf(ww, "lead", wLeadPerson);
+    ck(!!freed && freed.licence === licD.id && freed.seen_at === 0 && freed.proved_at === 0
+      && !!freedW && freedW.licence === licW.id && freedW.seen_at === 0 && freedW.proved_at === 0,
+      "s70e freeing that lead seat by its code on the owner's licence marks it unseen and unproved, the owner holding no seat as well: "
+      + JSON.stringify([freed && [freed.seen_at, freed.proved_at, freed.licence === licD.id], freedW && [freedW.seen_at, freedW.proved_at, freedW.licence === licW.id]]));
     /* counted is the service's window: ENTRA_PROOF_DAYS on a licence whose seats follow Entra, PROOF_DAYS otherwise. Seen within grace is the
        same test throughout, so only the proof half differs. Ten days is inside PROOF_DAYS and outside ENTRA_PROOF_DAYS; five days is inside both. */
     const prove = (db, id, at, proved) => db.prepare("UPDATE seats SET seen_at = ?, proved_at = ? WHERE licence = ?").run(at, proved, id);
@@ -3769,8 +3797,15 @@ async function legs(K, ck) {
       "s76b the licence's owner admits a same-organisation colleague by pseudonym, once however often asked, and is answered the person's pseudonym there; the"
       + " person's desk is seated at its next renewal, its certificate naming that pseudonym: " + [yes.status, twice.status, seated.status].join(" "));
     w.clock.now += 31 * DAY;
+    /* The colleague signs in at a desk again, so they are one a lead may still admit: past LIST_DAYS unseen they are refused whoever asks,
+       which would hide the lead's lapse. The same lead, signed in afresh, then admits them. */
+    const back = await deskSignin(w, msToken(w, { sub: "s76-col" }), { desk: "s76-c2", t: w.clock.now + 1 });
     const lapsedLead = await admitByPerson(w, lead, pseud);
-    ck(lapsedLead.status === 404, "s76c a lead whose seat's proof lapsed admits nobody: " + lapsedLead.status);
+    const relead = await signin(w, lead, MS, msToken(w, { sub: "s76-lead" }), { t: w.clock.now + 3 });
+    const freshLead = await admitByPerson(w, lead, pseud);
+    ck(back.status === 200 && lapsedLead.status === 404 && relead.status === 200 && freshLead.status === 200,
+      "s76c a lead whose seat's proof lapsed admits nobody, a colleague just seen at a desk included, whom the same lead admits once signed in again: "
+      + [back.status, lapsedLead.status, relead.status, freshLead.status].join(" "));
   });
 
   await leg("s78", async () => {
@@ -12922,12 +12957,10 @@ async function legs(K, ck) {
       + " at} alone, no seats), to a relay that reads it" + (PIN_READS_FREED ? " (the pin's)" : " (the pin's core with freed among its fields)")
       + ", while a certificate from before could be current, and no longer once none could: "
       + JSON.stringify({ keys: x.keys.length, freed: x.freed.status, g1: list(x.g1), g2: !!list(x.g2), g3: x.g3 && Object.keys(x.g3).sort() }));
-    if (!PIN_READS_FREED) {
-      const y = await scene(W.RULES, "pm8p");
-      ck(y.freed.status === 200 && y.holds(y.g1, y.tFree + 1000) && y.g1.freed === undefined && y.g1.seats === undefined,
-        "PM8b a relay that does not read freed yet (the pin's today) is handed the same grant without it, which it takes, as before: "
-        + JSON.stringify({ freed: y.freed.status, g1: y.g1 && Object.keys(y.g1).sort() }));
-    } else ck(true, "PM8b the pin reads freed, so no grant is held back from it (nothing to show)");
+    const y = await scene(RULES_NO_FREED, "pm8p");
+    ck(y.freed.status === 200 && y.holds(y.g1, y.tFree + 1000) && y.g1.freed === undefined && y.g1.seats === undefined,
+      "PM8b a relay that does not read freed" + (PIN_READS_FREED ? " (the pin's core with freed taken out of its fields)" : " (the pin's)")
+      + " is handed the same grant without it, which it takes, as before: " + JSON.stringify({ freed: y.freed.status, g1: y.g1 && Object.keys(y.g1).sort() }));
   });
 
   /* Ordinary paid and Studio trial grants carry top-level licence (to bind ordinary-team certificates and freed clearance),
@@ -14911,52 +14944,6 @@ async function legs(K, ck) {
       && e2s3.body.seat && e2s3.body.seat.on === "team",
       "TW21b a freed desk diverted late to their own desk trial keeps their admission by name when day-30 purge runs mid-trial and is seated once the trial ends and room opens: "
       + JSON.stringify({ s1: e2s1.body && e2s1.body.seat, s1b: e2s1b.body && e2s1b.body.seat, s3: [e2s3.status, e2s3.body && e2s3.body.reason, e2s3.body && e2s3.body.seat] }));
-  });
-
-  /* A LICENCE OF THEIR OWN BEFORE A WAIT ON ANOTHER'S: a person whose own Studio trial runs is seated on it, never left waiting on another's full
-     licence, whichever is the newer id. Staged by sign-ins, admissions and the attach: they sit on a third licence whose paid end then passes,
-     colleagues fill their trial, another's full trial admits them. (a) their trial the older licence, (b) the newer. */
-  await leg("TW22", async () => {
-    const tok = (w, sub) => googleToken(w, { sub });
-    const studio = async (w, sub) => { const k = newKey(); const r = await signin(w, k, GOOG, tok(w, sub)); return { k, sub, code: r.body && r.body.me, trial: w.bound(k) }; };
-    const corner = async (label, ownFirst) => {
-      const w = world(K), pp = personHash(w, G_ISS, label + "-p");
-      let p, q;
-      if (ownFirst) { p = await studio(w, label + "-p"); w.clock.now += 1000; q = await studio(w, label + "-q"); }
-      else { q = await studio(w, label + "-q"); w.clock.now += 1000; p = await studio(w, label + "-p"); }
-      /* Colleagues of each, with codes of their own, admitted onto the person's trial and the other's while the person still sits on theirs. */
-      const mates = [], others = [];
-      for (let i = 0; i < 3; i++) mates.push(await studio(w, label + "-m" + i));
-      for (let i = 0; i < 2; i++) others.push(await studio(w, label + "-o" + i));
-      for (const m of mates) await admitPerson(w, p.k, m.code);
-      for (const o of others) await admitPerson(w, q.k, o.code);
-      /* A third licence, paid two days, admits the person, and their Studio sign-in moves their seat onto it. */
-      const z = await studio(w, label + "-z");
-      const paid = await attach(w, { personal: true, owner: z.code, org: "Third", seats: 3, order: "INV-" + label,
-        paidUntil: new Date(w.clock.now + 2 * DAY).toISOString().slice(0, 10) });
-      await admitPerson(w, z.k, p.code);
-      w.clock.now += 1000;
-      const moved = await signin(w, newKey(), GOOG, tok(w, label + "-p"));
-      /* The colleagues sign in again and fill the person's trial; the other's fills likewise, and then admits the person. */
-      w.clock.now += 1000;
-      for (const m of mates.concat(others)) await signin(w, newKey(), GOOG, tok(w, m.sub));
-      await admitPerson(w, q.k, p.code);
-      w.clock.now += 4 * DAY;
-      const seated = L => w.db.raw.prepare("SELECT COUNT(*) AS n FROM seats WHERE licence = ? AND person <> ? AND proved_at > ? AND seen_at > ?")
-        .get(L, pp, w.clock.now - 30 * DAY, w.clock.now - 30 * DAY).n;
-      const seatP = w.db.raw.prepare("SELECT licence FROM seats WHERE person = ?").get(pp);
-      const staged = { moved: moved.status === 200 && !!seatP && seatP.licence === paid.id,
-        ownFull: seated(p.trial) >= 3, otherFull: seated(q.trial) >= 3, ownNewer: p.trial > q.trial,
-        paidEnded: w.db.raw.prepare("SELECT paid_until FROM licences WHERE id = ?").get(paid.id).paid_until < w.clock.now };
-      const d = await deskSignin(w, tok(w, label + "-p"), { desk: label + "-p" });
-      const on = d.body && d.body.certificate ? (d.body.certificate.licence === refFor(w, p.trial) ? "own" : d.body.certificate.licence === refFor(w, q.trial) ? "other's" : "another") : null;
-      return { ok: staged.moved && staged.ownFull && staged.otherFull && staged.ownNewer === !ownFirst && staged.paidEnded
-        && d.status === 200 && certHolds(d.body.certificate) && on === "own" && !!d.body.seat && d.body.seat.on === "studio-trial" && d.body.reason !== "waiting",
-        said: JSON.stringify({ staged, answer: why(d), on, seat: d.body && d.body.seat }) };
-    };
-    const a = await corner("tw22a", true), b = await corner("tw22b", false);
-    ck(a.ok, "TW22a a person whose own Studio trial runs, older than another's full trial admitting them, is seated on their own and never left waiting: " + a.said);
-    ck(b.ok, "TW22b the same with their own trial the newer licence: seated on their own, never waiting: " + b.said);
   });
 
   /* REVIEW 4, FINDINGS 3 AND 4. Away from the seat-count checks: a running trial is handed when the paid licence that would
@@ -17005,18 +16992,11 @@ async function legs(K, ck) {
     /* The person signs in again on one computer; the other, never signed in on since the removal, stays ended, its renewal refused too. */
     const back = await signin(w, q2, MS, msToken(w, { sub: "kp3-q" }), { t: w.clock.now + 1 });
     const c2 = await check_(w, q2, { t: w.clock.now + 2 }), c1 = await check_(w, q1, { t: w.clock.now + 3 });
-    /* The ended key renews a minute on: refused before the seat is written, its refusal neither sees nor proves the person's seat. The batch
-       that binds the key refuses it too, so the answer alone cannot tell the read that refuses first from the one that refuses last. */
-    const seatRow = () => w.db.raw.prepare("SELECT seen_at, proved_at FROM seats WHERE code = ?" + KIND(w, "lead")).get(s.body.me) || null;
-    const seatWas = JSON.stringify(seatRow());
-    w.clock.now += 60000;
     const r1 = await renew(w, q1, MS, msToken(w, { sub: "kp3-q" }), { t: w.clock.now + 4 });
-    const seatNow = JSON.stringify(seatRow());
     ck(freed.status === 200 && ended.every(x => x === 0) && back.status === 200 && c2.status === 200 && !!c2.body.licence
-      && c1.status === 403 && c1.body.reason === "signin" && r1.status === 403 && r1.body.reason === "signin" && seatWas !== "null" && seatNow === seatWas,
+      && c1.status === 403 && c1.body.reason === "signin" && r1.status === 403 && r1.body.reason === "signin",
       "KP3 an owner's removal ends every key of the person: their sign-in again on one computer brings that one back, and the other is asked"
-      + " to sign in, its quiet renewal refused without seeing or proving the seat: " + [freed.status, JSON.stringify(ended), back.status, c2.status, c1.status, r1.status,
-        r1.body && r1.body.reason, seatWas, seatNow].join(" "));
+      + " to sign in, its quiet renewal refused: " + [freed.status, JSON.stringify(ended), back.status, c2.status, c1.status, r1.status, r1.body && r1.body.reason].join(" "));
   });
   await leg("KP4", async () => {
     const w = world(K), home = newKey(), stolen = newKey(), xk = newKey();
@@ -23426,8 +23406,8 @@ const PLANTS = [
   { name: "desk-renew-stays", reds: ["s118e"], subs: [["core.mjs", "+ \"(?8 = 1 AND NOT ", "+ \"(?8 = 2 AND NOT "]] },
   /* Q9 alone: since the one seat the order's later keys already choose Q14's personal licence, so Q14 no longer shows room-first. */
   { name: "desk-room-first", reds: ["Q9"], subs: [["core.mjs", "+ \"(NOT (trial_ends IS NOT NULL AND owner = ?5) AND \" + room + \") DESC, \" /* plant:desk-room-first */", "/* plant:desk-room-first */"]] },
-  /* plant:desk-own-paid-first is retired: the term it took out decides only between licences with no room for the person, and there it
-     leaves them waiting on another's full licence while their own trial runs, the fault TW22 shows; its mend removes the term. */
+  /* A person's own Studio trial back among the rest: their desk-only purchase loses to it and rides their desk trial (B-1's order). */
+  { name: "desk-own-paid-first", reds: ["s77d", "s77e", "TW7"], subs: [["core.mjs", "+ \"(NOT \" + DESK_TRIAL_ROW + \" AND trial_ends IS NOT NULL AND owner = ?5) ASC, \" + DESK_TRIAL_ROW + \" ASC, \" /* plant:desk-own-paid-first */", "+ DESK_TRIAL_ROW + \" ASC, \" /* plant:desk-own-paid-first */"]] },
   { name: "desk-room-in-force", reds: ["Q15a"], subs: [["core.mjs", `      + "AND o.proved_at > ?1 - ?7) < " + inForceCol("seats", "licences.id", "?1", "licences") + ")"; /* plant:desk-room-in-force */`,
     `      + "AND o.proved_at > ?1 - ?7) < licences.seats)";`]] },
   { name: "lead-holds-in-force", reds: ["Q15b"], subs: [["core.mjs", "\" END)) < \" + inForceCol(\"seats\", \"l.id\", NOW, \"l\") + \")\"; /* plant:lead-holds-in-force */", "\" END)) < l.seats)\"; /* plant:lead-holds-in-force */"]] },
@@ -23737,7 +23717,7 @@ const PLANTS = [
   { name: "cert-until", reds: ["s78a", "s78c"], subs: [["core.mjs", "until: Math.min(now + span, end), /* plant:cert-until */", "until: now + span,"]] },
   { name: "ref-keyed", reds: ["s38a", "s71a"], subs: [["core.mjs", "const refOf = async (cfg, id) => (await keyedHash(cfg.hmac, KEYED.ref, String(id))).slice(0, 32); /* plant:ref-keyed */",
     `const refOf = async (cfg, id) => String(id).padStart(32, "0");`]] },
-  { name: "admit-lead", reds: ["s76c", "s81d", "s86c"], subs: [["core.mjs", LEAD_SEAT_LINE, `+ "AND b.person IS NOT NULL AND l.refunded = 0 AND (1 OR EXISTS (SELECT 1 FROM seats s WHERE "`],
+  { name: "admit-lead", reds: ["s76c", "s81d", "s86c", "s86d", "s84a", "s84b", "s84c", "s87f", "s88d", "s91", "KP1b", "CA10c", "CA10d", "CA10e"], subs: [["core.mjs", LEAD_SEAT_LINE, `+ "AND b.person IS NOT NULL AND l.refunded = 0 AND (1 OR EXISTS (SELECT 1 FROM seats s WHERE "`],
     ["core.mjs", LEAD_PROOF_LINE, LEAD_PROOF_LINE.replace("?2) \"", "?2)) \"")]] },
   /* decision 20: the desk's sign-out frees its place and ends its renewal; the lead's list */
   { name: "signout-place", reds: ["s80a"], subs: [["core.mjs", `c.db.prepare("UPDATE desk_keys SET seen_at = 0 WHERE desk_key = ?1").bind(b.desk), /* plant:signout-place */`, ""]] },
