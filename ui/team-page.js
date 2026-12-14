@@ -265,9 +265,9 @@
       + (locked ? '<p class="n" data-copies-locked>' + esc(T("This desk keeps copies of unlisted catalogs, but they cannot be opened on this computer, so nothing of them is shown.")) + "</p>" : "")
       + (lines.length ? '<div><p class="lab">' + esc(p.desks.length > 1 ? T("Catalogs on their computers") : T("Catalogs on this desk")) + '</p><div class="clines">'
         + lines.map(tpLineHtml).join("") + "</div></div>" : "")
-      + (p.state === "cannot" && p.why.length ? '<div class="hint" data-tp-why>' + I("info") + "<span>" + window.STUDIO_T.bind(esc(p.why.map(TP_WHY).join(" "))) + "</span></div>" : "")
+      + (p.state === "cannot" && p.why.length ? '<div class="hint" data-tp-why>' + I("info") + "<span>" + esc(p.why.map(TP_WHY).join(" ")) + "</span></div>" : "")
       + tpFacts(p)
-      + (p.state === "waitrm" ? '<div class="hint" data-member-waiting="' + esc(p.desks[0].id) + '">' + I("clock") + "<span>" + window.STUDIO_T.bind(esc(T("Takes effect once this computer is online and up to date with the team."))) + "</span></div>" : "") /* plant:rmo-row-page */
+      + (p.state === "waitrm" ? '<div class="hint" data-member-waiting="' + esc(p.desks[0].id) + '">' + I("clock") + "<span>" + esc(T("Takes effect once this computer is online and up to date with the team.")) + "</span></div>" : "") /* plant:rmo-row-page */
       + '<div class="ofoot"><span class="n">' + esc(p.address) + "</span>"
       + (p.state === "waitrm" || asBare ? "" : tpBtn("remove", T("Remove from team"), "member-remove", ' data-id="' + esc(p.desks[0].id) + '"')) + "</div></div>";
   }

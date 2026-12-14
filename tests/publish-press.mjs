@@ -37,7 +37,7 @@ const tableSaid = (start, vars) => {
   return { en: fill(k[0]), pl: fill(TABLE.get(k[0])) };
 };
 const SCRATCH = path.join(ROOT, "scratch", "publish-press");
-const EXPECTED = 41; /* 32 before, and pr3t, pr3u, pw1, pn1, pn2 and pf1 with the simpler publish window, and pr3v, pr3w and pr2e2 */
+const EXPECTED = 42; /* 32 before, and pr3t, pr3u, pw1, pn1, pn2 and pf1 with the simpler publish window, and pr3v, pr3w, pr2e2 and pr2e3 */
 
 /* ETIUDA_PLANTS=off (a merge's area run) skips the plant legs pr3i, pr3l and pr3n and counts them toward EXPECTED;
    the release profile runs with plants on, so they still run there. */
@@ -167,6 +167,11 @@ async function main(argv) {
       "pr2e2 a former scenario token among the errors stops the lint gate with no note offered and no Confirm, the designer's sentence saying why"
       + " in English and Polish, and the foot says only how to go back: " + JSON.stringify({ en: said(hh).indexOf(OLD_EN), pl: said(hp).indexOf(OLD_PL),
         foot: [footSay(hh), footSay(hp)] }));
+    P.S.plan = Object.assign({}, plan, { lint: Object.assign({}, plan.lint, { errors: 1, rows: [{ severity: "error",
+      why: "tag t-late topic (en): {INTENT} is no longer a token. Write {SCENARIO_INSTRUMENTAL} in its place." }] }) });
+    const ht = P.coverHtml();
+    check(/<span class="g stop"/.test(ht) && !/id="override"/.test(ht) && !/data-act="do-publish"/.test(ht) && said(ht).indexOf(OLD_EN) >= 0,
+      "pr2e3 a former scenario token in a scenario's name stops the lint gate the same way, with no note offered and no Confirm");
     /* THE SIGNATURE'S GATE (key out of sight): hidden when this computer can sign; otherwise one plain line without prints. */
     const signGateHtml = (sg) => { P.S.plan = Object.assign({}, plan, { signing: sg });
       return (/data-gate="sign">([^]*?)<\/div><\/div>/.exec(P.coverHtml()) || [])[1] || ""; };
