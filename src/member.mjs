@@ -50,6 +50,7 @@ const X_SPKI = Buffer.from("302a300506032b656e032100", "hex");
 const SAID = {
   noVault: "Asking to join a team needs a keyring, and none is open on this computer, so no request was sent. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.",
   noVaultWindows: "No request to join was sent: Windows could not seal a key for this account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.",
+  unopened: "This Studio's member key could not be opened, so no request to join was sent.",
   apart: "This Studio's member key is the same as its signing key, so no request to join was sent.",
   none: "This Studio is not a team member on any team.",
   notOwn: "A team member writes only its request to join and the catalog it has in use, so nothing else was written.",
@@ -111,7 +112,7 @@ function ensureMember(file, vault, o) {
   const was = readMemberDoc(file);
   if (was) {
     const open = openMember(file, vault, o);
-    if (!open) throw refused(apartFrom(was.key, o && o.signingPublic) ? noVaultLine() : SAID.apart);
+    if (!open) throw refused(apartFrom(was.key, o && o.signingPublic) ? SAID.unopened : SAID.apart);
     return { id: open.id, key: open.key, box: open.box };
   }
   const s = crypto.generateKeyPairSync("ed25519"), b = crypto.generateKeyPairSync("x25519");

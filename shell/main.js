@@ -5344,6 +5344,7 @@ async function licenceNow() {
       && st.orgDesksAsked !== st.licenceRef, /* plant:t-ask-once */
     /* Whether this system's store seals for real (vault.available); where it does not, no sign-in is kept and Account says so. */
     signinKeeps: vault.available(),
+    ...(vault.available() ? {} : { signinUnkept: noKeyring() ? "keyring" : "windows-seal" }),
     hasKey: !!lead,
     signing: await signingNow(),
     relayTeams: (await relayLapses()).teams, /* plant:g2s-cover */

@@ -1216,8 +1216,11 @@ let doorButtonsWere = false;
     /* Where the system seals nothing for real (shell/main.js signinKeeps), no refresh token is kept, and the next renewal asks. */
     /* One fix sentence to a block: where the store's line follows with its own, this one says the cause alone. */
     const storeFixes = !!n.store && typeof n.store === "object" && (n.store.line === "keyring" || n.store.line === "windows-seal");
+    const winUnkept = n.signinUnkept === "windows-seal";
     const unkept = n.signinKeeps === false ? '<p class="si-cap si-unkept" data-signin-unkept>'
-      + esc(storeFixes ? T("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.")
+      + esc(winUnkept
+        ? (storeFixes ? T("The sign-in is not kept: Windows could not seal it for this account, so each renewal asks for it again.") : T("The sign-in is not kept: Windows could not seal it for this account, so each renewal asks for it again. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this."))
+        : storeFixes ? T("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.")
         : T("No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, keeps it.")) + "</p>" : "";
     /* The person's store (shell/main.js leadStoreShown): the line where the folder was refused or a step blocked, and the notice that
        another computer opened this signing key. placeholder: the copywriter's words of the sync piece, until "Forget my other computers". */

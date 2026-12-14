@@ -3685,6 +3685,12 @@
     // The copywriter's words.
     "No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, keeps it.":
       "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane i każde odnowienie wymaga ponownego logowania. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu logowanie będzie zachowywane.",
+    "The sign-in is not kept: Windows could not seal it for this account, so each renewal asks for it again.":
+      "Logowanie nie jest zachowywane: system Windows nie mógł go zapieczętować dla tego konta, więc każde odnowienie wymaga ponownego logowania.",
+    "The sign-in is not kept: Windows could not seal it for this account, so each renewal asks for it again. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.":
+      "Logowanie nie jest zachowywane: system Windows nie mógł go zapieczętować dla tego konta, więc każde odnowienie wymaga ponownego logowania. Pomóc może wylogowanie z systemu Windows, ponowne zalogowanie i ponowne otwarcie programu.",
+    "This Studio's member key could not be opened, so no request to join was sent.":
+      "Nie udało się otworzyć klucza członka zespołu w tym Studiu, więc nie wysłano prośby o dołączenie.",
     "No keyring is open on this computer, so the sign-in is not kept and each renewal asks for it again.":
       "Na tym komputerze nie jest otwarty żaden magazyn kluczy, więc logowanie nie jest zachowywane i każde odnowienie wymaga ponownego logowania.",
     "Sign in": "Zaloguj się",

@@ -369,8 +369,18 @@ LEGS["962s7e"] = async () => {
   const noVaultSaid = noVaultOn("linux") === LINUX_NO_VAULT && noVaultOn("win32") === WINDOWS_NO_VAULT
     && pairedPl(LINUX_NO_VAULT, "Prośba o dołączenie do zespołu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty, więc jej nie wysłano. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.")
     && pairedPl(WINDOWS_NO_VAULT, "Nie wysłano prośby o dołączenie: system Windows nie mógł zapieczętować klucza dla tego konta. Pomóc może wylogowanie z systemu Windows, ponowne zalogowanie i ponowne otwarcie programu.");
-  check(apart && refusedSame === M.MEMBER_SAID.apart && nothing && noVaultSaid,
-    "962s7e a vault that cannot seal refuses a request to join in the platform's words, English and Polish; the member key is never the signing key: a k- id " + /^k-/.test(pub.id) + " beside the signing key's studio- id, other halves "
+  /* A member key that will not open, with the vault able to seal, says so and not that no keyring is open, on every platform. */
+  const deaf = Object.assign({}, o.vault, { open: () => { throw new Error("will not open"); } });
+  const UNOPENED = "This Studio's member key could not be opened, so no request to join was sent.";
+  const unopenedOn = (platform) => {
+    Object.defineProperty(process, "platform", { value: platform, configurable: true });
+    try { M.ensureMember(o.memberFile, deaf, { signingPublic: o.open.public + "00" }); return ""; }
+    catch (e) { return String(e && e.message || e); } finally { Object.defineProperty(process, "platform", platformWas); }
+  };
+  const unopenedSaid = unopenedOn("linux") === UNOPENED && unopenedOn("win32") === UNOPENED && M.MEMBER_SAID.unopened === UNOPENED
+    && langText.indexOf(JSON.stringify(UNOPENED) + ":\n      " + JSON.stringify("Nie udało się otworzyć klucza członka zespołu w tym Studiu, więc nie wysłano prośby o dołączenie.")) >= 0;
+  check(apart && refusedSame === M.MEMBER_SAID.apart && nothing && noVaultSaid && unopenedSaid,
+    "962s7e a vault that cannot seal refuses a request to join in the platform's words, English and Polish, and a member key that will not open says so on every platform; the member key is never the signing key: a k- id " + /^k-/.test(pub.id) + " beside the signing key's studio- id, other halves "
     + (pub.key !== o.open.public) + "; a member key equal to the signing key is refused when opened (" + (refusedSame ? "refused" : "opened") + ") and nothing is written " + nothing);
   await c.runner.stop();
 };
