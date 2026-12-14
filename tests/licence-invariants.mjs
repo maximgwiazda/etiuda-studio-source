@@ -126,8 +126,8 @@ const INV = globalThis.__licenceInvariantsStore;
           took: named ? INV.took(preSeats, INV.seats(db)) : [], left: named ? INV.left(preLeft, INV.leftState(db), init.body) : [], overlapped: act.overlapped,
           taken: named ? INV.taken(preInv, INV.invState(db, env.HASH_KEY)) : false, leg: act.leg }); }`);
   /* THE LEG THE CALL CAME FROM, named in a finding's line, so a red points at its scene. */
-  once("  const leg = async (id, fn) => {\n    if (LEGS_ONLY && !LEGS_ONLY.some(x => id.startsWith(x))) return;\n    try { await fn(); }",
-    "  const leg = async (id, fn) => {\n    if (LEGS_ONLY && !LEGS_ONLY.some(x => id.startsWith(x))) return;\n    try { INV.leg = id; await fn(); }");
+  once("    LEG_NOW = id;\n    try { await fn(); }",
+    "    LEG_NOW = id;\n    try { INV.leg = id; await fn(); }");
   /* OA12'S INJECTED ACT (on i1w): the leg makes its race by a write of its own inside the sign-in's call,
      after the invitation's read (a refund by raw SQL, or a withdrawal through another call, which marks the call overlapped and sets it aside);
      the watch's baseline for that call is taken again after the act, so only what the sign-in itself writes from there is judged. A write
@@ -141,7 +141,7 @@ const INV = globalThis.__licenceInvariantsStore;
   once("      if (!fired && stmts.some(x => re.test(String(x.sql)))) { fired = true; db.batch = real; await between(); }",
     "      if (!fired && stmts.some(x => re.test(String(x.sql)))) { fired = true; db.batch = real; const cur = INV.cur; if (cur && cur.cut) cur.cut();"
     + " await between(); if (cur && cur.rebase) cur.rebase(); }");
-  once("  try { await legs(real, check); } finally { globalThis.fetch = realFetch; }",
+  once("  try { await legs(real, (cond, line) => { const id = String(line).split(\" \")[0]; if (LEG_NOW) { if (!LEG_OF.has(id)) LEG_OF.set(id, new Set()); LEG_OF.get(id).add(LEG_NOW); } return check(cond, line); }); }\n  finally { globalThis.fetch = realFetch; }",
     `  try { await legs(real, check);
     await globalThis.__licenceInvariants(real, { world, attach, signin, setDoors, doorFor, deskSignin, onTeams, msToken, handed, doorLines, newKey, TENANT_A, MS, DAY });
   } finally { globalThis.fetch = realFetch; }`);

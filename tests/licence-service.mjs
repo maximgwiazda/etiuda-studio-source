@@ -1548,12 +1548,12 @@ const LEG_OF = new Map();
 async function legs(K, ck) {
   const leg = async (id, fn) => {
     if (LEGS_ONLY && !LEGS_ONLY.some(x => id.startsWith(x))) return;
-    /* A plant's run takes only the legs its reds lie in (K.only, the plant's reds): a leg whose id begins one of them, or
-       that one begins. The checks made outside a leg always run. */
+    /* A plant's run takes only the legs its slice names (K.only, a test on the leg's id). The checks made outside a leg always run. */
     if (K.only && !K.only(id)) return;
+    const legWas = LEG_NOW;
     LEG_NOW = id;
     try { await fn(); } catch (e) { ck(false, id + " threw: " + (e && e.message ? e.message : String(e))); }
-    finally { LEG_NOW = null; }
+    finally { LEG_NOW = legWas; }
   };
   /* ONE ID, ONE CHECK (2026-11-17: "the leg fails where two checks carry the same id (collect ids as ck records them; a
      duplicate is a failure naming both sentences) [...] A plant must never be able to name two checks."): each id as ck records it, the first
@@ -24300,11 +24300,8 @@ async function main(argv) {
       /* With LICENCE_SERVICE_PLANT set, the planted run's own FAIL lines are printed, to be read. */
       await legs(K, (cond, line) => { if (!cond) { seen.push(String(line).split(" ")[0]); if (only) process.stdout.write("  FAIL (planted " + p.name + ") " + line + NL); } });
     } catch (e) { seen.push("broken: " + e.message); }
-    /* A slice red unplanted cannot judge its plant (a leg leans on an earlier leg's setup): that plant ran every leg instead. */
-    const ctlRed = [];
-    check(!ctlRed.length && p.reds.every(id => seen.includes(id)) && !seen.some(s => s.startsWith("broken")),
-      "s27 plant " + p.name + " turns " + p.reds.join(" and ") + " red: " + JSON.stringify(seen)
-      + (ctlRed.length ? "; but its slice is red unplanted too: " + JSON.stringify(ctlRed) : ""));
+    check(p.reds.every(id => seen.includes(id)) && !seen.some(s => s.startsWith("broken")),
+      "s27 plant " + p.name + " turns " + p.reds.join(" and ") + " red: " + JSON.stringify(seen));
   }
   const after = Object.fromEntries(FILES.map(f => [f, sha(fs.readFileSync(path.join(SERVICE, f)))]));
   if (PLANTS_OFF) skip("s27z the service's files are byte for byte as before the plants (ETIUDA_PLANTS=off)");
