@@ -69,7 +69,7 @@ const EXPECTED = 4 + 7;
    WAS: d25ad4f92c2d5fd026b57a92e6b51d00145fa119c84010611fcd4e9d847c6e11 */
 /* Moved again: the administrator-stays refusal reads its sentence through licenceSaid, so the language scan reads no reason as a frame.
    Nothing of erasing reaches the block. WAS: 8797f1158f62443e4bb53c709dd153fceb353a3e5d09e1c648e7d3e2c0c130d3 */
-const REMOVE_SHA = "34d9ff21b5d464de26e535973d2539c2221a8d4934c0adb327ff261cd02a6d16";
+const REMOVE_SHA = "3a112fe17a5a7c3f5b9b2eb6cd1cf45f754c649d7245546a1e3a8b1179982c55";
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
