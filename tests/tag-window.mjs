@@ -809,7 +809,7 @@ async function main(argv) {
     "twb28b a saved window's refusal, read with its field's description as the caret lands, is not said again by the page's live line: " + J({ err: wrq.P.S.err, said: wrq.h.node("#said").textContent }));
 
   /* ---- twb30: the note under a scenario's two forms while one of them is empty --------------------------------- */
-  const NOM_ONLY = "Only the nominative is filled, so it also stands where the instrumental belongs, and after z it reads in the wrong case."
+  const NOM_ONLY = "Only the nominative is filled, so it also stands where the instrumental belongs, and after \"z\" it reads in the wrong case."
     + " Adding the instrumental fixes that.";
   const INS_ONLY = "Only the instrumental is filled, so it also stands where the nominative belongs. Adding the nominative fixes that.";
   const paneNote = (html, l) => {

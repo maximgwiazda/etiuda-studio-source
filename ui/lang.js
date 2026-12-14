@@ -1270,7 +1270,7 @@
     "Instrumental": "Narzędnik",
     "Only the instrumental is filled, so it also stands where the nominative belongs. Adding the nominative fixes that.":
       "Wypełniony jest tylko narzędnik, więc trafi też tam, gdzie powinien stać mianownik. Wystarczy dopisać mianownik.",
-    "Only the nominative is filled, so it also stands where the instrumental belongs, and after z it reads in the wrong case. Adding the instrumental fixes that.":
+    "Only the nominative is filled, so it also stands where the instrumental belongs, and after \"z\" it reads in the wrong case. Adding the instrumental fixes that.":
       "Wypełniony jest tylko mianownik, więc trafi też tam, gdzie powinien stać narzędnik, i po „z” znajdzie się w złym przypadku. Wystarczy dopisać narzędnik.",
     /* An intent's comment action and a category's look, the heads of their fields (board 1018, piece A): the desk's own
        pairs, checked the same way. The colours keep the engine's own names, which its table leaves untranslated. */

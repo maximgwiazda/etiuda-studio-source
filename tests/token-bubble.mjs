@@ -437,7 +437,7 @@ async function main(argv) {
   /* tb12: Studio's one-form note, a scenario with its Polish nominative alone */
   const note = (Q) => { const f = Q.get("tagWinFormNote"), h = Q.get("tagWinNoteHtml"); return f && h ? plain(h(f({ topic: () => "zmiana", text: () => "" }, "pl"), "pl", "")) : ""; };
   const n12pl = note(PLp), n12en = note(E);
-  check(n12pl.indexOf("i" + NB + "po „z”") >= 0 && n12pl.indexOf("w" + NB + "złym") >= 0 && n12en.indexOf(NB) < 0 && /and after z it reads/.test(n12en),
+  check(n12pl.indexOf("i" + NB + "po „z”") >= 0 && n12pl.indexOf("w" + NB + "złym") >= 0 && n12en.indexOf(NB) < 0 && /and after (?:"|&quot;)z(?:"|&quot;) it reads/.test(n12en),
     "tb12 the one-form note binds its Polish one-letter words, the English note as written: " + J({ pl: n12pl, en: n12en }));
 
   /* tb13: a question hung as the blue bubble (the cover painter's one point) binds its frame; a cover that is a dialog does not. tb16:

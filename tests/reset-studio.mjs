@@ -332,7 +332,7 @@ async function main() {
         plCoverLab.page.paint();
         await sleep(50);
         if (typeof plCoverLab.page.ACTS["reset-studio-ask"] === "function") await plCoverLab.page.ACTS["reset-studio-ask"]();
-        const plDlgHtml = plCoverLab.node("#dlg").innerHTML.replace(/&#39;/g, "'");
+        const plDlgHtml = plCoverLab.node("#dlg").innerHTML.replace(/&#39;/g, "'").replace(/\u00a0|&nbsp;/g, " ");
         check(said("pl").every((t) => plDlgHtml.indexOf(t) >= 0)
               && plDlgHtml.indexOf("Zostają zespoły") < 0,
           "rs2c Polish cover displays the table's Polish for the question, what goes, the no-Undo line and the typed word's label");
@@ -621,7 +621,7 @@ async function main() {
         if (typeof pl.page.resetUnfinishedAsk === "function" && names.indexOf("stuck.bin") >= 0) {
           pl.page.resetUnfinishedAsk({ resetUnfinished: { blocked: names } });
           pl.page.paint();
-          const plHtml = pl.node("#dlg").innerHTML.replace(/&#39;/g, "'");
+          const plHtml = pl.node("#dlg").innerHTML.replace(/&#39;/g, "'").replace(/\u00a0|&nbsp;/g, " ");
           plCarries = plHtml.indexOf("Reset Etiudy Studio nie został dokończony. Nie udało się usunąć elementów, których być może używa inny program albo otwarty folder: stuck.bin.") >= 0
             && plHtml.indexOf("Ponowna próba dokończy reset po ich zamknięciu; przerwanie zostawi Studio w obecnym stanie.") >= 0
             && plHtml.indexOf("Spróbuj ponownie") >= 0

@@ -6934,7 +6934,7 @@
   function tagWinFormNoteOf(v, lang) {
     const nominative = !!v.topic(lang).trim(), instrumental = !!v.text(lang).trim();
     if (lang === "pl" && nominative && !instrumental)
-      return T("Only the nominative is filled, so it also stands where the instrumental belongs, and after z it reads in the wrong case. Adding the instrumental fixes that.");
+      return T("Only the nominative is filled, so it also stands where the instrumental belongs, and after \"z\" it reads in the wrong case. Adding the instrumental fixes that.");
     if (instrumental && !nominative)
       return T("Only the instrumental is filled, so it also stands where the nominative belongs. Adding the nominative fixes that.");
     return "";
