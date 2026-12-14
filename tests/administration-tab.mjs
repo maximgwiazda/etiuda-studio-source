@@ -107,8 +107,6 @@
  *   ad31 the client keeps what a person administers, and what an administrator's seat/list adds, only whole; Cancel transfer, Dismiss and
  *       Withdraw are signed over requests.mjs's bytes with the licence the key was opened on; the shell names the licence last chosen on
  *       this computer, else the one owned, else the first
- *   ad45 a seated co-administrator's own view: the owner is the one seat/list marks the owner, and the team leaders offered are those it marks
- *       a leader, a named one who leads no team included, never the co-administrator for being the one signed in
  *
  * WHAT IT CANNOT SEE: the real window, the real pointer over the curve or leaving the window, how the blur and the bubble look to the eye,
  * and the real service's answers to the press (tests/licence-service.mjs TL4 holds team/list's waiting team and its put-back). ad43 stands in
@@ -144,17 +142,17 @@ const W = (ms) => new Promise((r) => setTimeout(r, ms));
 const NODE_LEGS = new Set(["ad10", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41", "ad43", "ad44"]);
 
 /* THE LICENCE: Olga owns it and leads a team herself; Ada and Ben lead teams; Cleo and Dan lead none; Eve's seat is not proved and Finn was
-   not named by the owner, so neither may be given a team. Each seat in the shape src/licence-client.mjs seatList hands the page. */
+   not named by the owner, so neither may be given a team. */
 const P = (c) => c.repeat(32);
 const OWNER = P("a0"), ADA = P("b1"), BEN = P("b2"), CLEO = P("b3"), DAN = P("b4"), EVE = P("b5"), FINN = P("b6");
 const SEATS = [
-  { person: OWNER, name: "Olga Nowak", address: "olga@example.test", proved: "2026-11-01", you: true, owner: true, leader: true },
-  { person: ADA, name: "Ada Lark", address: "ada@example.test", proved: "2026-11-02", you: false, leader: true },
-  { person: BEN, name: "Ben Moss", address: "ben@example.test", proved: "2026-11-02", you: false, leader: true },
-  { person: CLEO, name: "Cleo Ng", address: "cleo@example.test", proved: "2026-11-03", you: false, leader: true },
-  { person: DAN, name: "Dan Roe", address: "dan@example.test", proved: "2026-11-03", you: false, leader: true },
-  { person: EVE, name: "Eve Pike", address: "eve@example.test", proved: null, you: false, leader: true },
-  { person: FINN, name: "Finn Hart", address: "finn@example.test", proved: "2026-11-04", you: false, leader: false },
+  { person: OWNER, name: "Olga Nowak", address: "olga@example.test", proved: "2026-11-01", you: true, owner: true, named: null },
+  { person: ADA, name: "Ada Lark", address: "ada@example.test", proved: "2026-11-02", you: false, named: true },
+  { person: BEN, name: "Ben Moss", address: "ben@example.test", proved: "2026-11-02", you: false, named: true },
+  { person: CLEO, name: "Cleo Ng", address: "cleo@example.test", proved: "2026-11-03", you: false, named: true },
+  { person: DAN, name: "Dan Roe", address: "dan@example.test", proved: "2026-11-03", you: false, named: true },
+  { person: EVE, name: "Eve Pike", address: "eve@example.test", proved: null, you: false, named: true },
+  { person: FINN, name: "Finn Hart", address: "finn@example.test", proved: "2026-11-04", you: false, named: false },
 ];
 const team = (i) => "t-" + (0xab00 + i).toString(16).padStart(16, "0");
 const mem = (i, name) => ({ person: (i.toString(16).padStart(2, "0")).repeat(32), name });
@@ -718,7 +716,7 @@ const LEGS = {
       teamsRefused: /const a = await \(await licenceClient\(\)\)\.teamList\(wire\.licenceRequest, open, Date\.now\(\)\);\n  if \(a\.ok !== true\) return \{ teams: \[\], reason: a\.reason \|\| "unreached" \};/.test(teamsNow),
       teamsChannel: /answer\("studio:licence-teams", async \(\) => guard\(async \(\) => leadTeamsNow\(\)\)\);/.test(shell),
       ended: /const e = t\.waiting \? null : M\.endedOf\(book, t\.team, now\); return e \? Object\.assign\(\{\}, t, \{ ended: e \}\) : t;/.test(teamsNow) && /book = await readMoveBook\(\)/.test(teamsNow),
-      press: /await C\.teamLeader\(wire\.licenceRequest, open, id, p, Date\.now\(\)\)/.test(press) && /adminHere\(st\)/.test(press)
+      press: /await C\.teamLeader\(wire\.licenceRequest, open, id, p, Date\.now\(\)\)/.test(press) && /ownerHere\(st\)/.test(press)
         && /moveReadAt = 0;\n  try \{ await moveRead\(\); \}/.test(press) && press.includes("!/^([0-9a-f]{64}|-)$/.test(p)") && /await leadTeamsNow\(\)/.test(press) && !/team\/move|teamMove/.test(press),
       open: open.indexOf('"studio:licence-team-leader"') >= 0 && (shell.match(/"studio:licence-team-leader"/g) || []).length === 2,
       preload: preload.includes('licenceTeamLeader: (team, to) => ipcRenderer.invoke("studio:licence-team-leader", team, to)'),
@@ -1615,26 +1613,6 @@ Object.assign(LEGS, {
     check(Object.values(f).every(Boolean), "ad39 the Seats heading stands only over the seats: none drawn where the answer carries no count, and drawn with its bar"
       + " where the count is 0 of 0; English and Polish", f);
   },
-  async ad45(browser) {
-    /* A co-administrator's own view: Gus, seated and leading no team, is "you" on the list; the owner stays Olga and the shelf holds only the
-       team leaders who lead no team. */
-    const GUS = P("c7");
-    const seats = { ok: true, counts: { held: 8, of: 10 }, as: "coadmin", coadmins: [], lapsed: [],
-      seats: [{ person: GUS, name: "Gus Varga", address: "gus@example.test", proved: "2026-11-05", you: true, leader: false, owner: false, coadmin: true }]
-        .concat(SEATS.map((x) => Object.assign({}, x, { you: false }))) };
-    const { page, errors } = await boot(browser, { owner: false, administers: [Object.assign({}, OWNED[0], { role: "coadmin" })], seats });
-    const out = await page.evaluate(() => {
-      const t = (el) => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
-      return { owner: t(document.querySelector("#admRoot [data-adm-owner]")), bench: Array.from(document.querySelectorAll("#main [data-adm-bench] [data-bench]")).map((x) => x.getAttribute("data-bench")) };
-    });
-    await openTeam(page, "t-000000000000ab01");
-    const rows = await page.evaluate(() => Array.from(document.querySelectorAll('#admBub [data-act="adm-pick"]')).map((r) => r.getAttribute("data-v")));
-    await page.close();
-    const f = { owner: /Olga Nowak/.test(out.owner) && !/Gus Varga/.test(out.owner), bench: out.bench.join() === [BEN, CLEO, DAN].join(),
-      rows: rows.length === 4 && [BEN, CLEO, DAN, OWNER].every((p) => rows.indexOf(p) >= 0) && rows.indexOf(GUS) < 0, clean: errors.length === 0 };
-    check(Object.values(f).every(Boolean), "ad45 a seated co-administrator's own view names the owner as the owner and offers as team leaders only those the service names one,"
-      + " never the co-administrator for being the one signed in", { f, out, rows, errors });
-  },
 });
 
 /* SIGN OUT EVERYWHERE THROUGH THE SHELL ITSELF (ad42, ad43): shell/main.js under a stand-in Electron, as tests/sign-in.mjs loads it, from a
@@ -1851,8 +1829,6 @@ const PLANTS = [
   { mark: "adm-seats-unread", leg: "ad17", rel: "ui/app.js", line: "    const unread = \"\";" },
   { mark: "adm-seats-one", leg: "ad2", rel: "ui/app.js", line: "    const bar = seatLine(T(\"Desk seats\"), c.desk);" },
   { mark: "adm-leave", leg: "ad18", rel: "ui/app.js", line: "  document.addEventListener(\"mouseleave\", () => { if (hovered) { hovered = null; near(null); } });" },
-  { mark: "adm-leaders-marked", leg: "ad2", rel: "ui/app.js", line: "    const leaders = seats.filter((x) => x && x.person && (x.owner === true || x.you === true || x.named === true) && x.proved)" },
-  { mark: "adm-leaders-marked", leg: "ad45", rel: "ui/app.js", line: "    const leaders = seats.filter((x) => x && x.person && (x.owner === true || x.you === true || x.leader === true) && x.proved)" },
   { mark: "adm-shell-teams-refused", leg: "ad19", rel: "shell/main.js", line: "  if (a.ok !== true) return { teams: [] };" },
   { mark: "adm-shell-ended", leg: "ad19", rel: "shell/main.js", line: "  const teams = a.teams;" },
   { mark: "team-list-client-waiting", leg: "ad20", rel: "src/licence-client.mjs", line: "    ? { waiting: w } : {});" },

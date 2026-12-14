@@ -31,9 +31,8 @@
      service holds to the same rule; seat/list only adds the name, so a seat list refused, stale or still loading never drops a leader. */
   function model() {
     const seats = Array.isArray(S.licSeats) ? S.licSeats : [];
-    /* seat/list marks the owner and each team leader; the person signed in here is neither for being so. */
-    const leaders = seats.filter((x) => x && x.person && (x.owner === true || x.leader === true) && x.proved) /* plant:adm-leaders-marked */
-      .map((x) => ({ person: x.person, name: x.name || x.address || "", first: firstNameOf(x.name), address: x.address || "", owner: x.owner === true }));
+    const leaders = seats.filter((x) => x && x.person && (x.owner === true || x.you === true || x.named === true) && x.proved)
+      .map((x) => ({ person: x.person, name: x.name || x.address || "", first: firstNameOf(x.name), address: x.address || "", owner: x.owner === true || x.you === true }));
     const byPerson = new Map(leaders.map((l) => [l.person, l]));
     const listed = S.admTeams && Array.isArray(S.admTeams.teams) ? S.admTeams.teams : [];
     listed.forEach((t) => { if (t.lead && !byPerson.has(t.lead)) { const l = { person: t.lead, name: "", first: "", address: "", owner: false }; leaders.push(l); byPerson.set(t.lead, l); } }); /* plant:adm-team-lead */

@@ -3904,11 +3904,6 @@ function makeService(o) {
       /* The seat, proved now, and the token's first use, in one batch (decision 15 item 5): a refusal leaves it unspent. */
       const spend = await tokenSpend(c.cfg, tokenHash, j.exp);
       const got = await takeSeat(c.db, s, row.id, c.now, Object.assign({ proved: true }, spend));
-      /* No seat free, and the person is or becomes an administrator: administration takes no seat, so they sign in as one without. */
-      if (!got.ok && !got.spent) { /* plant:full-admin-seatless */
-        await coadminsBecome(c, s);
-        if (await administersAny(c.db, s.person, c.now)) return seatlessAdmin(c, b, s, j, tokenHash);
-      }
       /* No seat free is a true refusal at Studio (decision 32; an owner's seat always finds room, takeSeat): the token spent, nothing else. */
       if (!got.ok) return got.spent ? badToken() : await spendOnly(c.db, spend, c.now) ? (await trialFull(c.db, s.person, row.id, c.now) ? trialFullNo() : noSeat()) : badToken(); /* plant:lead-full-spent */
       await bindPerson(c.db, b.lead, s.person, row.id, c.now, true, b.platform); /* plant:key-proved-signin */
@@ -4891,13 +4886,9 @@ function makeService(o) {
       const rows = await c.db.prepare("SELECT person FROM co_admins WHERE licence = ?1 AND became_at IS NOT NULL UNION SELECT owner FROM licences WHERE id = ?1").bind(L).all();
       for (const r of rows.results) if (await personOutOf(c.cfg, L, r.person) === b.person) {
         if (!notOwner(admin, r.person)) return ownersOnly(); /* plant:coadmin-remove-owner */
-        /* A revoke ends both routes: a pending addition by the address the person last signed in with goes with the role. */
-        const kept = await c.db.prepare("SELECT address FROM persons WHERE person = ?1").bind(r.person).first();
-        const keyed = kept ? await addressKeyed(c.cfg, kept.address) : null;
         await c.db.batch([
           c.db.prepare("DELETE FROM co_admins WHERE licence = ?1 AND person = ?2").bind(L, r.person), /* plant:coadmin-remove-row */
           adminAct(c, admin, "coadmin/remove", { whom: r.person, when: "changes() > 0" }),
-          c.db.prepare("DELETE FROM co_admins WHERE licence = ?1 AND address = ?2 AND became_at IS NULL").bind(L, keyed), /* plant:coadmin-remove-address */
           c.db.prepare("DELETE FROM admin_proofs WHERE licence = ?1 AND person = ?2").bind(L, r.person), /* plant:coadmin-remove-proof */
           c.db.prepare("UPDATE ownership_moves SET void_at = ?3 WHERE licence = ?1 AND to_person = ?2 AND " + MOVE_OPEN).bind(L, r.person, c.now), /* plant:coadmin-remove-void */
         ]);
@@ -5635,10 +5626,7 @@ function makeService(o) {
       const isManaged = await managedKey(c.db, b.lead);
       const asker = isManaged ? await managedLead(c.db, b.lead, c.now) : await leaderOrAdmin(c, b.lead);
       if (!asker) return isManaged ? managed() : noSeatHere();
-      /* A team leader's invitation onto their own team is theirs, a co-administrator's role or not; anything else is in the owner's name. */
-      const admin = isManaged ? null : await adminOf(c, b.lead, asker);
-      const ownTeam = !isManaged && b.team !== undefined && await leadsTeam(c.db, asker.licence, asker.person, b.team); /* plant:invite-own-team */
-      const mine = ownTeam ? asker : actsAs(asker, admin);
+      const admin = isManaged ? null : await adminOf(c, b.lead, asker), mine = actsAs(asker, admin);
       if (b.team !== undefined && !await leadsTeam(c.db, mine.licence, mine.person, b.team)) return noSeatHere(); /* plant:invite-team */
       /* An address a person was removed with: the owner's or a co-administrator's invitation lifts the removal, a team leader's is "removed". */
       const removedAt = isManaged ? null : await c.db.prepare("SELECT person FROM licence_exclusions WHERE licence = ?1 AND address = ?2")
