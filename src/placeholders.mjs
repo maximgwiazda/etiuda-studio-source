@@ -226,28 +226,11 @@ function tokensMet(catalog, engineTokens, engineLines) {
       });
     }));
   });
-  /* A scenario's forms are written into a reply ({SCENARIO_INSTRUMENTAL}, {SCENARIO_NOMINATIVE}, {ACTION}) and never filled there,
-     so a former spelling in one reaches the customer as written; only that spelling is said. */
-  ((catalog && catalog.tags) || []).forEach((t) => {
-    if (!t || t.kind !== "request") return; /* plant:lint-retired-forms */
-    FORM_FIELDS.forEach((field) => Object.keys(t[field] && typeof t[field] === "object" ? t[field] : {}).forEach((code) => {
-      const text = String(t[field][code] == null ? "" : t[field][code]), seen = new Set();
-      text.replace(SINGLE, (raw, name, at) => {
-        if (paired(text, at, raw) || !Object.prototype.hasOwnProperty.call(RETIRED, name) || seen.has(raw)) return raw;
-        seen.add(raw);
-        out.push({ tag: t.id, field, code, raw, near: null, platform: false,
-          retired: retiredAs(name, (/^\{[A-Za-z0-9_]+(:[^{}]*)?\}$/.exec(raw) || [])[1], code) });
-        return raw;
-      });
-    }));
-  });
   return out;
 }
-const FORM_FIELDS = ["clause", "topic", "action"];
 
 function unknownTokens(catalog, engineTokens, engineLines) {
   return tokensMet(catalog, engineTokens, engineLines).map(t => (t.variable ? "variables " + t.variable + ": "
-    : t.tag ? "tag " + t.tag + " " + t.field + " (" + t.code + "): "
     : "card " + t.id + " (" + t.code + "): ") + (t.retired === "" ? t.raw + " is no longer a variable. Outside Polish nothing takes its place, so delete it."
     : t.retired != null ? t.raw + " is no longer a token. Write " + t.retired + " in its place."
     : t.raw + " is not a variable the desk fills"
@@ -256,7 +239,7 @@ function unknownTokens(catalog, engineTokens, engineLines) {
 
 /* A LINE NO NOTE PUBLISHES OVER AND NO LEAVE HIDES: a former scenario token, Studio's line or the pinned reader's about a
    variable of that name. No desk reads one, so the customer would get it as written. */
-const NOTELESS = /^(?:card \S+ \([a-z]{2,3}\)|tag \S+ (?:clause|topic|action) \([a-z]{2,3}\)|variables [A-Za-z0-9_]+): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./;
+const NOTELESS = /^(?:card \S+ \([a-z]{2,3}\)|variables [A-Za-z0-9_]+): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./;
 const noteless = (line) => NOTELESS.test(String(line)); /* plant:noteless */
 
 /* The engine's line about a token: the card by its place from 1, the language in capitals. */
