@@ -4,12 +4,6 @@
  *                                   launched (tests/shell-launch.mjs 5a-5d); stop at the first red
  *   node tools/release.mjs --dry    the gates, and nothing is built
  *   --customer                      ask a customer build's questions of any version
- *   --plan                          print the steps this platform runs, and what it stands down, then stop
- *
- * ON LINUX the gates are clean, sellable where it applies and test; the package gate runs npm run package, which builds the
- * .deb and the AppImage there, as TEST builds: ETIUDA_PACK_LINUX_TEST puts "Test-Linux" in their names (tools/linux-test.cjs),
- * and the gate reads them back by that name. The installer gate, the packaged-launch gate, the bill of materials and the
- * signature are Windows's and are stood down by name (tools/release-linux.mjs); a green there is not a green for them.
  *
  * A CUSTOMER BUILD IS TOLD APART FROM A PREVIEW BY ITS VERSION (tools/sellable.mjs): a bare x.y.z
  * with a major of 1 or more is a customer's. A customer build is judged BEFORE the four gates, as
@@ -53,24 +47,11 @@ import { fileURLToPath } from "node:url";
 import { writeSbom } from "./sbom.mjs";
 import { beforeBuild, releaseProfileProblems, signatureVerdict, testServiceProblems, demoSigningProblems, ourPublisher } from "./sellable.mjs";
 import { createRequire } from "node:module";
-import { releasePlan, planLines, onLinux, linuxArtifacts, linuxArtifactProblems } from "./release-linux.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 const flag = f => args.includes(f);
 const DRY = flag("--dry");
-/* ETIUDA_RELEASE_PLATFORM names the platform the plan is made for, as the tests do; it moves only what is planned, never how a command is started. */
-const PLATFORM = process.env.ETIUDA_RELEASE_PLATFORM || process.platform;
-const LINUX = onLinux(PLATFORM);
-/* A real run does not take the Linux plan on Windows: it would stand the Windows gates down and still report a pass. --plan only reads it. */
-if (PLATFORM === "linux" && process.platform === "win32" && !flag("--plan")) {
-  console.error("release: ETIUDA_RELEASE_PLATFORM=linux is refused on Windows, where it would skip the Windows gates; only --plan reads that plan here.");
-  process.exit(78);
-}
-/* What this platform runs (tools/release-linux.mjs); every step bound to a platform is asked of it by its id. */
-const PLAN = releasePlan(PLATFORM, { pkg: !DRY });
-const on = id => PLAN.includes(id);
-if (flag("--plan")) { console.log(planLines(PLATFORM, { pkg: !DRY }).join("\n")); process.exit(0); }
 /* The etiuda-runs folder found from this tree, as tools/machine-lock.mjs finds it (an ancestor of a worktree, or a sibling of the main
    checkout); the studio-dist folder is its sibling. */
 function runsFolder(root) {
@@ -122,51 +103,44 @@ function seedCache(from, to) {
   }
   return n;
 }
-/* Linux has no installer gate to keep off the real profile, and its caches (electron-builder's, Electron's) sit under the real home, so none is made. */
-let HOME = null;
-if (on("scratch-home")) {
-  const REAL_HOME = process.env.USERPROFILE || homedir();
-  const REAL_LOCAL = process.env.LOCALAPPDATA || join(REAL_HOME, "AppData", "Local");
-  HOME = mkdtempSync(join(resolve(process.env.ETIUDA_RELEASE_HOME_ROOT || tmpdir()), "etiuda-release-home-"));
-  const PLACES = { ApplicationData: join(HOME, "AppData", "Roaming"),
-                   LocalApplicationData: join(HOME, "AppData", "Local"),
-                   Desktop: join(HOME, "Desktop"),
-                   Programs: join(HOME, "AppData", "Roaming", "Microsoft", "Windows", "Start Menu", "Programs") };
-  for (const d of Object.values(PLACES).concat([join(HOME, "Documents")])) mkdirSync(d, { recursive: true });
-  const seeded = seedCache(join(REAL_LOCAL, "electron", "Cache"), join(PLACES.LocalApplicationData, "electron", "Cache"));
-  /* NPM'S UPDATE NOTICE STAYS OUT OF EVERY GATE'S OUTPUT. npm keeps the day it last asked the registry
-     for a newer npm in its cache, which follows LOCALAPPDATA into this fresh home, so every gate's npm asks again, and when
-     the answer comes before the script ends it prints five `npm notice` lines into the output a result line counts. The
-     count then followed the network and the script's length, not the gate: tests/release.mjs 3f saw one arm five lines
-     longer than its twin. Off for every npm this run starts; nothing a gate does reads the notice. */
-  const HOME_ENV = { USERPROFILE: HOME, APPDATA: PLACES.ApplicationData, LOCALAPPDATA: PLACES.LocalApplicationData,
-                     ELECTRON_BUILDER_CACHE: process.env.ELECTRON_BUILDER_CACHE || join(REAL_LOCAL, "electron-builder", "Cache"),
-                     npm_config_update_notifier: "false" };
-  const gitGlobal = join(REAL_HOME, ".gitconfig");
-  if (!process.env.GIT_CONFIG_GLOBAL && existsSync(gitGlobal)) HOME_ENV.GIT_CONFIG_GLOBAL = gitGlobal;
-  /* Artifact Signing signs in through Azure's own credentials, and the Azure CLI keeps its sign-in in
-     .azure under the home, which the scratch home would hide from it. */
-  const azureDir = join(REAL_HOME, ".azure");
-  if (!process.env.AZURE_CONFIG_DIR && existsSync(azureDir)) HOME_ENV.AZURE_CONFIG_DIR = azureDir;
-  if (process.platform === "win32") {
-    const out = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
-      "foreach ($n in '" + Object.keys(PLACES).join("','") + "') { $n + [char]9 + [Environment]::GetFolderPath($n) }"],
-      { encoding: "utf8", windowsHide: true, timeout: 60000, env: { ...process.env, ...HOME_ENV } });
-    const shell = {};
-    for (const l of out.split(/\r?\n/)) { const at = l.indexOf("\t"); if (at > 0) shell[l.slice(0, at)] = l.slice(at + 1).trim(); }
-    const said = Object.keys(PLACES).filter(n => !shell[n] || resolve(shell[n]).toLowerCase() !== resolve(PLACES[n]).toLowerCase())
-      .map(n => n + ": this run would use " + PLACES[n] + " but Windows, and so the installer, answers " + (shell[n] || "nothing"));
-    if (said.length) refuse("NOT RUN: the scratch home is not where Windows would put Studio: " + said.join("; "),
-      "nothing ran; the home is " + HOME);
-  }
-  Object.assign(process.env, HOME_ENV);
-  console.log("The scratch home, which every gate inherits: " + HOME + "\n  USERPROFILE, APPDATA and LOCALAPPDATA"
-    + " point into it and Windows agrees for " + Object.keys(PLACES).join(", ") + "; HKCU stays real;"
-    + " Electron's download cache seeded with " + seeded + " file(s) from " + join(REAL_LOCAL, "electron", "Cache"));
-} else {
-  console.log("No scratch home on Linux: no gate here installs or uninstalls Studio, and the build caches stay where they are.");
-  console.log(planLines(PLATFORM, { pkg: !DRY }).filter(l => !l.startsWith("plan: ")).join("\n"));
+const REAL_HOME = process.env.USERPROFILE || homedir();
+const REAL_LOCAL = process.env.LOCALAPPDATA || join(REAL_HOME, "AppData", "Local");
+const HOME = mkdtempSync(join(resolve(process.env.ETIUDA_RELEASE_HOME_ROOT || tmpdir()), "etiuda-release-home-"));
+const PLACES = { ApplicationData: join(HOME, "AppData", "Roaming"),
+                 LocalApplicationData: join(HOME, "AppData", "Local"),
+                 Desktop: join(HOME, "Desktop"),
+                 Programs: join(HOME, "AppData", "Roaming", "Microsoft", "Windows", "Start Menu", "Programs") };
+for (const d of Object.values(PLACES).concat([join(HOME, "Documents")])) mkdirSync(d, { recursive: true });
+const seeded = seedCache(join(REAL_LOCAL, "electron", "Cache"), join(PLACES.LocalApplicationData, "electron", "Cache"));
+/* NPM'S UPDATE NOTICE STAYS OUT OF EVERY GATE'S OUTPUT. npm keeps the day it last asked the registry
+   for a newer npm in its cache, which follows LOCALAPPDATA into this fresh home, so every gate's npm asks again, and when
+   the answer comes before the script ends it prints five `npm notice` lines into the output a result line counts. The
+   count then followed the network and the script's length, not the gate: tests/release.mjs 3f saw one arm five lines
+   longer than its twin. Off for every npm this run starts; nothing a gate does reads the notice. */
+const HOME_ENV = { USERPROFILE: HOME, APPDATA: PLACES.ApplicationData, LOCALAPPDATA: PLACES.LocalApplicationData,
+                   ELECTRON_BUILDER_CACHE: process.env.ELECTRON_BUILDER_CACHE || join(REAL_LOCAL, "electron-builder", "Cache"),
+                   npm_config_update_notifier: "false" };
+const gitGlobal = join(REAL_HOME, ".gitconfig");
+if (!process.env.GIT_CONFIG_GLOBAL && existsSync(gitGlobal)) HOME_ENV.GIT_CONFIG_GLOBAL = gitGlobal;
+/* Artifact Signing signs in through Azure's own credentials, and the Azure CLI keeps its sign-in in
+   .azure under the home, which the scratch home would hide from it. */
+const azureDir = join(REAL_HOME, ".azure");
+if (!process.env.AZURE_CONFIG_DIR && existsSync(azureDir)) HOME_ENV.AZURE_CONFIG_DIR = azureDir;
+if (process.platform === "win32") {
+  const out = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+    "foreach ($n in '" + Object.keys(PLACES).join("','") + "') { $n + [char]9 + [Environment]::GetFolderPath($n) }"],
+    { encoding: "utf8", windowsHide: true, timeout: 60000, env: { ...process.env, ...HOME_ENV } });
+  const shell = {};
+  for (const l of out.split(/\r?\n/)) { const at = l.indexOf("\t"); if (at > 0) shell[l.slice(0, at)] = l.slice(at + 1).trim(); }
+  const said = Object.keys(PLACES).filter(n => !shell[n] || resolve(shell[n]).toLowerCase() !== resolve(PLACES[n]).toLowerCase())
+    .map(n => n + ": this run would use " + PLACES[n] + " but Windows, and so the installer, answers " + (shell[n] || "nothing"));
+  if (said.length) refuse("NOT RUN: the scratch home is not where Windows would put Studio: " + said.join("; "),
+    "nothing ran; the home is " + HOME);
 }
+Object.assign(process.env, HOME_ENV);
+console.log("The scratch home, which every gate inherits: " + HOME + "\n  USERPROFILE, APPDATA and LOCALAPPDATA"
+  + " point into it and Windows agrees for " + Object.keys(PLACES).join(", ") + "; HKCU stays real;"
+  + " Electron's download cache seeded with " + seeded + " file(s) from " + join(REAL_LOCAL, "electron", "Cache"));
 
 /* Not path.startsWith: C:/x/etiuda-runs starts with C:/x/etiuda and is not inside it. */
 function inside(parent, child) {
@@ -332,8 +306,6 @@ const licenceDir = resolve(ROOT, builder ? builder.directories.buildResources : 
 const SELL = await beforeBuild({ version, customer: flag("--customer"), licenceDir,
   licenceModule: join(ROOT, "src", "licence.mjs"), win: builderWin });
 if (builderError) SELL.problems.push(builderError);
-/* No Linux release exists: its .deb and AppImage are test builds, so a customer version stops here, before anything is tested or built. */
-if (LINUX && SELL.customer) SELL.problems.push("a CUSTOMER version is not built on Linux: the .deb and the AppImage here are test builds");
 const profileProblems = releaseProfileProblems({ runs: RUNS, tree: git(["rev-parse", "HEAD^{tree}"]) });
 if (SELL.customer) SELL.problems.push(...profileProblems); /* plant:customer-profile */
 /* A test service build is refused as `sellable`, a preview's included, on that reason alone for a preview. */
@@ -385,26 +357,23 @@ function judgeClean() {
 const gates = [{ name: "test", script: "test", cmd: "npm test", step: 1 }];
 if (SELL.customer || TEST_SERVICE_SAID.length) gates.unshift({ name: "sellable", script: "sellable", cmd: "tools/sellable.mjs", step: UNSELLABLE });
 gates.unshift({ name: "clean", script: "clean", cmd: "git status --porcelain --untracked-files=all", step: UNCLEAN });
-if (on("windows-package")) {
+if (!DRY) {
   gates.push({ name: "package", script: "package", cmd: "npm run package", step: 2 });
   gates.push({ name: "installer", script: "installer", cmd: "npm run installer", step: 3 });
   gates.push({ name: "packaged", script: "packaged", cmd: "npm run packaged", step: 4 });
 }
-if (on("linux-package")) gates.push({ name: "package", script: "package", cmd: "npm run package", step: 2 });
 
 const rows = [];
 let worst = 0;
 let installerSha256 = "";
 let sbom = null;
 let packageStartedAt = null;
-let linuxPacked = [];
 for (const g of gates) {
   const now = new Date();
   if (g.script === "package") packageStartedAt = now;
   process.stdout.write("\n[" + g.step + "] " + g.cmd + "\n");
   const extra = {};
   if (g.script === "package" || g.script === "installer" || g.script === "packaged") extra.ETIUDA_STUDIO_DIST = DIST;
-  if (LINUX && g.script === "package") extra.ETIUDA_PACK_LINUX_TEST = "1";
   if (g.script === "packaged") extra.ETIUDA_STUDIO_APP_EXE = PACKAGED_EXE;
   if (g.script === "installer") {
     /* The last look before the installer script is handed a path, through the same judgement the
@@ -434,30 +403,7 @@ for (const g of gates) {
   const res = g.script === "clean" ? judgeClean() : g.script === "sellable" ? judgeSellable() : await runNpm(g.script, extra);
   if (g.script === "clean" && res.exit === 0) continue;
   let { counts, from, clashed } = countsOf(res.out);
-  if (g.script === "package" && res.exit === 0 && LINUX) {
-    /* THE LINUX FLOOR: the one .deb and the one AppImage this gate wrote, each named as a test build (ETIUDA_PACK_LINUX_TEST), and no
-       test service in what they carry. tools/package.mjs has already refused a missing package, the fuses, the dictionaries and the tray. */
-    const names = linuxArtifacts(DIST, now.getTime()).sort();
-    const bad = linuxArtifactProblems(names).concat(testServiceProblems({ resources: join(DIST, "linux-unpacked", "resources") }));
-    if (bad.length) {
-      res.exit = 1;
-      process.stderr.write("  STOP: " + bad.join("; ") + "\n");
-      ({ counts, from } = countsOf(bad.join("\n") + "\n"));
-    } else {
-      counts = {};
-      from = "test packages";
-      clashed = [];
-      linuxPacked = [];
-      for (const n of names) {
-        const bytes = readFileSync(join(DIST, n));
-        const sha = createHash("sha256").update(bytes).digest("hex");
-        counts[/\.deb$/.test(n) ? "debBytes" : "appImageBytes"] = bytes.length;
-        linuxPacked.push({ name: n, bytes: bytes.length, sha256: sha });
-        console.log("  " + n + "  " + bytes.length + " bytes, sha256 " + sha);
-      }
-    }
-  }
-  if (g.script === "package" && res.exit === 0 && !LINUX) {
+  if (g.script === "package" && res.exit === 0) {
     /* THE FLOOR, board item 485: a package gate that exits 0 having written no installer, or an
        installer left over from an earlier run, is a green that means nothing. Judged by the same
        function the installer gate calls, so the two cannot drift and neither is dead code.
@@ -530,7 +476,6 @@ for (const g of gates) {
     time: now.toISOString(),
   };
   if (g.script === "package" && installerSha256) line.sha256 = installerSha256;
-  if (g.script === "package" && linuxPacked.length) line.packages = linuxPacked;
   if (g.script === "package" && sbom) { line.sbom = sbom.file.replace(/\\/g, "/").split("/").pop(); line.sbomSha256 = sbom.sha256; }
   const file = join(RUNS, line.gate + "-" + stamp(now) + ".json");
   writeFileSync(file, JSON.stringify(line) + "\n", "utf8");
@@ -547,8 +492,7 @@ if (worst) {
   process.exit(worst);
 }
 /* The home goes on a green run only; a red one leaves it standing, named at the top, as evidence. */
-if (HOME) try { rmSync(HOME, { recursive: true, force: true }); } catch (e) { console.log("  the scratch home stays: " + HOME + " (" + e.message + ")"); }
-console.log("\nGates green" + (DRY ? ". Dry: nothing was built" : LINUX ? ", and the Linux test packages are in " + DIST + ": "
-    + linuxPacked.map(p => p.name + " sha256 " + p.sha256).join(", ") + " (the Windows installer's and program's gates were not run)" : ", and the installer is in " + DIST
+try { rmSync(HOME, { recursive: true, force: true }); } catch (e) { console.log("  the scratch home stays: " + HOME + " (" + e.message + ")"); }
+console.log("\nGates green" + (DRY ? ". Dry: nothing was built" : ", and the installer is in " + DIST
   + ", sha256 " + installerSha256 + ", its bill of materials beside it, sha256 " + (sbom ? sbom.sha256 : "none"))
   + ". Nothing was tagged and nothing was pushed: both are a person's to make, and this script has no flag for either.");

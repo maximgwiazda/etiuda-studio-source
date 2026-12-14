@@ -355,8 +355,22 @@ LEGS["962s7e"] = async () => {
   try { M.ensureMember(o2.memberFile, o2.vault, { signingPublic: o2.open.public }); }
   catch (e) { refusedSame = String(e && e.message || e); }
   const nothing = !fs.existsSync(path.join(path.dirname(o2.tf), "following"));
-  check(apart && refusedSame === M.MEMBER_SAID.apart && nothing,
-    "962s7e the member key is never the signing key: a k- id " + /^k-/.test(pub.id) + " beside the signing key's studio- id, other halves "
+  /* A vault that cannot seal: the refusal says the platform's own cause and fix, in both languages (the table pairs them). */
+  const sealless = Object.assign({}, o.vault, { available: () => false }), platformWas = Object.getOwnPropertyDescriptor(process, "platform");
+  const noVaultOn = (platform) => {
+    Object.defineProperty(process, "platform", { value: platform, configurable: true });
+    try { M.ensureMember(o.memberFile + ".none", sealless, { signingPublic: o.open.public }); return ""; }
+    catch (e) { return String(e && e.message || e); } finally { Object.defineProperty(process, "platform", platformWas); }
+  };
+  const LINUX_NO_VAULT = "Asking to join a team needs a keyring, and none is open on this computer, so no request was sent. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available.";
+  const WINDOWS_NO_VAULT = "No request to join was sent: Windows could not seal a key for this account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.";
+  const langText = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
+  const pairedPl = (en, pl) => langText.indexOf(JSON.stringify(en) + ":\n      " + JSON.stringify(pl)) >= 0;
+  const noVaultSaid = noVaultOn("linux") === LINUX_NO_VAULT && noVaultOn("win32") === WINDOWS_NO_VAULT
+    && pairedPl(LINUX_NO_VAULT, "Prośba o dołączenie do zespołu wymaga magazynu kluczy, a na tym komputerze żaden nie jest otwarty, więc jej nie wysłano. Po zainstalowaniu lub odblokowaniu GNOME Keyring albo Portfela KDE i ponownym otwarciu programu będzie to możliwe.")
+    && pairedPl(WINDOWS_NO_VAULT, "Nie wysłano prośby o dołączenie: system Windows nie mógł zapieczętować klucza dla tego konta. Pomóc może wylogowanie z systemu Windows, ponowne zalogowanie i ponowne otwarcie programu.");
+  check(apart && refusedSame === M.MEMBER_SAID.apart && nothing && noVaultSaid,
+    "962s7e a vault that cannot seal refuses a request to join in the platform's words, English and Polish; the member key is never the signing key: a k- id " + /^k-/.test(pub.id) + " beside the signing key's studio- id, other halves "
     + (pub.key !== o.open.public) + "; a member key equal to the signing key is refused when opened (" + (refusedSame ? "refused" : "opened") + ") and nothing is written " + nothing);
   await c.runner.stop();
 };

@@ -1265,8 +1265,8 @@ function todayStamp() {
 async function keepHere(pair, fits) {
   const R = await refusal(), S = await signLib();
   if (!vault.available()) throw R.refuse(noKeyring()
-    ? "This computer cannot keep a signing key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio."
-    : "This computer cannot keep a signing key for this Windows account.");
+    ? "A signing key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available."
+    : "This computer cannot keep a signing key for this Windows account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.");
   const at = await keyFileNow();
   if (fits) fits(at, R, S);
   fs.mkdirSync(path.dirname(at), { recursive: true });
@@ -2956,8 +2956,8 @@ answer("studio:member-remove", async (e, dir, team, member, confirm) => guard(as
     if (!vault.available()) {
       const R = await refusal();
       throw R.refuse(noKeyring()
-        ? "This computer cannot keep a team key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio."
-        : "This computer cannot keep a team key for this Windows account.");
+        ? "A team key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available."
+        : "This computer cannot keep a team key for this Windows account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.");
     }
     /* REMOVE TAKES THE PERSON OFF THE TEAM, ON ALL THEIR COMPUTERS (decision 27 (a) and (b): "removing a signed-in desk removes its
        person, on all their computers"; the chief of staff's test, "Remove does what a lead would expect of the word, and nothing happens
@@ -4407,8 +4407,8 @@ async function startTeamOnRelay(name) {
     const R = await refusal(), K = await teamStore(), Rl = await relayLib(), S = await signLib(), at = await teamsAt(), key = await keyFileNow(); /* plant:nc-shell-teams */
     if (!vault.available()) {
       throw R.refuse(noKeyring()
-        ? "This computer cannot keep a team key for this account: no keyring is open to seal it. To have one, install GNOME Keyring (the gnome-keyring package) or KDE Wallet, sign in again and reopen Studio."
-        : "This computer cannot keep a team key for this Windows account.");
+        ? "A team key needs a keyring to be kept, and none is open on this computer. Installing or unlocking GNOME Keyring or KDE Wallet, then reopening Etiuda Studio, makes it available."
+        : "This computer cannot keep a team key for this Windows account. Signing out of Windows and back in, then reopening Etiuda Studio, may clear this.");
     }
     /* THE CATALOG-KEYED PRESS IS GONE: "This catalog has a team already, so no other was started." refused a catalog whose folder had a team kept for it
        (plant:rs926-kept), one that remembered sealing (plant:rs926-mark), or whose folder held a team file (plant:rs926-file), at plant:rs926-first. A team is made with no
@@ -6110,13 +6110,13 @@ async function leadStoreRebind() {
     if (got.grant === "kept") relaySync();
   } catch (err) { process.stderr.write("studio  the sign-in was not renewed under the key the account carries: " + String(err && err.message || err) + "\n"); }
 }
-/* What Account shows of the store: `line` "org" where the organisation has not allowed the folder, "blocked" where another step was,
+/* What Account shows of the store: `line` "org" where the organisation has not allowed the folder, "keyring" where no keyring is open (Linux), "windows-seal" where Windows could not seal, "blocked" where another step was,
    "" otherwise; `notice` the latest other Studio that opened this key from the store within LEAD_STORE_NOTICE_MS ({host, at}), or
    null; `held` whether the store holds everything this Studio carries (heldAll). Null before any look in this run. */
 async function leadStoreShown() {
   if (!leadStoreMade || readServiceState().by !== "signin") return null;
   const look = leadStoreMade.now(), why = look && look.state === "unavailable" ? look.why : "";
-  const line = !why || why === "offline" || why === "signin" ? "" : why === "org" || why === "consent" ? "org" : "blocked";
+  const line = !why || why === "offline" || why === "signin" ? "" : why === "org" || why === "consent" ? "org" : why === "keyring" ? (noKeyring() ? "keyring" : "windows-seal") : "blocked";
   const n = leadStoreMade.notices().find((x) => Date.now() - x.at < LEAD_STORE_NOTICE_MS) || null;
   let held = false;
   try { held = await leadStoreMade.heldAll(); } catch { held = false; }
@@ -7321,7 +7321,7 @@ answer("studio:ai-save", async (e, provider, endpoint, model, key, forget) => gu
   /* Whether a kept key is forgotten below because the address moved: the answer says so (keyDropped), and the card with it. */
   const dropped = !drop && !newKey && next.endpoint !== cfg.endpoint && !!aiKeyRead();
   let sealed = null;
-  if (newKey) { sealed = C.keySealed(vault, next.endpoint, newKey); if (!sealed) throw R.refuse(C.SAID.unsealed); }
+  if (newKey) { sealed = C.keySealed(vault, next.endpoint, newKey); if (!sealed) throw R.refuse(noKeyring() ? C.SAID.unsealed : C.SAID.unsealedWindows); }
   fs.mkdirSync(path.dirname(aiServiceAt()), { recursive: true });
   writeWhole(aiServiceAt(), JSON.stringify({ format: 1, kind: "etiuda-studio-ai", provider: want.provider, endpoint: want.endpoint, model: want.model }, null, 1) + "\n");
   if (drop) aiKeyWrite(null);
