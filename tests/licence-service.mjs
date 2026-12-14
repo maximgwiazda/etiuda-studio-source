@@ -22917,7 +22917,6 @@ const PLANTS = [
   { name: "release-before", reds: ["K1", "Q5d", "Q5e"], subs: [["core.mjs","const release = seatRoleOf(roles) ? ent : null; /* plant:release-before */","const release = null;"],["core.mjs","const release = ent && seatRoleOf(roles) ? ent : null; /* plant:release-before-desk */","const release = null;"]] },
   { name: "release-taken", reds: ["K1"], subs: [["core.mjs","    if (opt.release) for (const build of releaseBefore(s.person, opt.release, q => taken(q, true), now)) stmts.push(statement(build)); /* plant:release-taken */",""]] },
   { name: "release-taken-only", reds: ["Q5b"], subs: [["core.mjs","for (const build of releaseBefore(s.person, opt.release, q => taken(q, true), now))","for (const build of releaseBefore(s.person, opt.release, q => \"1\", now))"]] },
-  { name: "release-no-role", reds: ["Q5d"], subs: [["core.mjs","      .concat(release ? releaseBefore(person, release, unspent(spend), now).map(build => statementOf(db, build)) : []) /* plant:release-no-role */",""]] },
   { name: "release-wait", reds: ["Q5e"], subs: [["core.mjs","          .concat(release ? releaseBefore(s.person, release, unspent(spend), c.now).map(build => statementOf(c.db, build)) : []) /* plant:release-wait */",""]] },
   { name: "bound-taken-over", reds: ["Q5c"], subs: [["core.mjs", "    const row = mine ? own : ent;\n",
     "    const row = mine ? own : ent;\n    const prior = await c.db.prepare(\"SELECT licence, person FROM bindings WHERE lead = ?1\").bind(b.lead).first();\n"
@@ -23840,7 +23839,6 @@ const PLANTS = [
   { name: "trial-check-row", reds: ["PM8c"], subs: [["core.mjs", `grant: h.ends > c.now ? await grantFor(c.cfg, b.lead, false, h.ends, c.now, h.row, c.db) : null }, who, rev)); /* plant:trial-check-row */`, `grant: h.ends > c.now ? await grantFor(c.cfg, b.lead, false, h.ends, c.now, undefined, c.db) : null }, who, rev));`]] },
   { name: "trial-grant-row", reds: ["PM8c"], subs: [["core.mjs", `else if (h.kind === "trial" && h.ends > c.now) grant = await grantFor(c.cfg, b.lead, false, h.ends, c.now, h.row, c.db); /* plant:trial-grant-row */`, `else if (h.kind === "trial" && h.ends > c.now) grant = await grantFor(c.cfg, b.lead, false, h.ends, c.now, undefined, c.db);`]] },
   { name: "freed-loose-span", reds: ["PM8"], subs: [["core.mjs", `WHERE licence = ?1 AND at > ?4 ORDER BY CASE WHEN until > 0`, `WHERE licence = ?1 AND ?4 = ?4 ORDER BY CASE WHEN until > 0`]] },
-  { name: "name-person-on", reds: ["AN9"], subs: [["core.mjs", `+ "UNION SELECT s.person FROM seats s JOIN admits a ON a.licence = ?1 AND a.provider = s.provider AND a.org = s.org WHERE substr(a.org, 1, ?3) <> ?4 "`, `+ " "`]] },
   { name: "press-unconfirmed", reds: ["AN7b", "OB11"], subs: [["core.mjs", `q(unconfirmed ? "unconfirmed" : "org")`, `q("org")`]] },
   { name: "ask-invited", reds: ["AN7b"], subs: [["core.mjs", `+ " AND NOT " + ownerBars(q, who.person, "l.id", now) + ")" /* plant:ask-invited */`, `+ " AND " + inviteTakes(q, who, "l.id", now, "i") + ")"`]] },
   { name: "invited-bars", reds: ["OA11d"], subs: [["core.mjs", `+ " AND (l.seat_source = 'entra' OR NOT " + ownerBars(q, who.person, "i.licence", now) + ")" /* plant:invited-bars */`, `+ ""`]] },
@@ -23982,7 +23980,6 @@ const PLANTS = [
     `"(CASE l.seat_source WHEN 'entra' THEN " + ENTRA_PROOF_DAYS + " ELSE " + PROOF_DAYS + " END)"; /* plant:lead-counted-entra */`,
     `String(PROOF_DAYS); /* plant:lead-counted-entra */`]] },
   /* The move of the members: the orders, the move door, the new leader's naming of its team, the team-end notice, and their ends. */
-  { name: "team-end-why", reds: ["MM1a"], subs: [["core.mjs", "  const teamEndHolds = why => why === null || why === \"what\"; /* plant:team-end-why */\n", "  const teamEndHolds = why => why === null; /* plant:team-end-why */\n"]] },
   { name: "team-end-sent", reds: ["MM1a"], subs: [["core.mjs", "        await db.prepare(\"DELETE FROM team_ends WHERE rt = ?1\").bind(row.rt).run(); /* plant:team-end-sent */\n", ""]] },
   { name: "team-end-retry", reds: ["MM8a"], subs: [["core.mjs", "\"UPDATE team_ends SET tries = tries + 1, next_at = ?2 + MIN(?3, 60000 * (1 << MIN(tries, 10))) WHERE rt = ?1\"", "\"UPDATE team_ends SET tries = tries + 1 WHERE rt = ?1 AND ?2 + ?3\""]] },
   { name: "team-end-call", reds: ["MM1a"], subs: [["core.mjs", "    try { await teamEnds(c.db, cfg, now, TEAM_END_POSTS); } catch { /* told later */ } /* plant:team-end-call */\n", ""]] },

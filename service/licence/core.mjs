@@ -2249,14 +2249,11 @@ function makeService(o) {
      Worker's schedule as the freed notices are, backing off to an hour on a relay that does not take it. A relay that holds no such team
      takes it as said. */
   const TEAM_END_POSTS = 8, TEAM_END_SWEEP_POSTS = 200;
-  /* The pinned relay judges the notice whole once it knows the kind; until the pin carries "team-end" (the engine's commit of the notice's
-     fields, which waits for the pin), its refusal of an unknown kind ("what") is the one refusal let through, every other one holding. */
-  const teamEndHolds = why => why === null || why === "what"; /* plant:team-end-why */
   async function postTeamEnd(cfg, row, now) {
     const n = { kind: "etiuda-service-notice", format: 1, what: "team-end", rt: row.rt, issued: now, via: cfg.delegation,
       sig: { alg: GRANT_SIG_ALG, keyId: cfg.delegation.key.id, value: "" } };
     n.sig.value = await signHex(cfg, rules.noticeBytes(n));
-    if (!teamEndHolds(rules.noticeWhy(n, row.rt, now, roots))) return false;
+    if (rules.noticeWhy(n, row.rt, now, roots) !== null) return false;
     try {
       const res = await fetchOut(String(row.url).replace(/\/$/, "") + "/t/" + row.rt + "/notice", { method: "POST", redirect: "manual",
         headers: { "content-type": "application/json" }, body: JSON.stringify({ notice: n }) });
@@ -2349,8 +2346,7 @@ function makeService(o) {
 
   /* NO ROLE FOR THIS SEAT on a licence whose seats follow Entra (decision 49, sections 11.8 and 11.9): the person's seat of `kind` there,
      and for a desk their places, freed in the batch that spends the token, and nothing else written: no trial, no person, no held desk.
-     False where another request spent the token first. `release`, the licence that follows Entra where the token carries a seat's role
-     (an agent's at Studio), releases the person's seats before the turn in the same batch (releaseBefore). */
+     False where another request spent the token first. */
   const unspent = spend => q => "NOT EXISTS (SELECT 1 FROM seen WHERE digest = " + q(spend.digest) + ")";
   /* A pooled desk's certificate's span and the relay's pooled grace after it. A row's end merged on conflict is FREED_UNTIL_MERGED
      (erase.mjs). */
@@ -2406,7 +2402,7 @@ function makeService(o) {
   const endedLeadKeys = (db, person, licence, now, cond, values) => db.prepare("UPDATE bindings SET proved_at = 0 WHERE person = ?1 AND licence = ?2 "
     + "AND proved_at < " + KEY_FREED_AT("?3") + " AND " + cond).bind(person, licence, now, ...values); /* plant:removal-ends-keys */
   /* `roles`, where given, the token's roles as persons.roles keeps them, written in the same batch (keepRoles). */
-  async function noRole(db, spend, person, licence, now, release, roles, tenant) {
+  async function noRole(db, spend, person, licence, now, roles, tenant) {
     const UNSPENT = " AND NOT EXISTS (SELECT 1 FROM seen WHERE digest = ?3)";
     /* AN ENTRA REMOVAL IS A REMOVAL (decision 50, the erasure's section 13): the seat this frees is stamped removed in the same batch, by
        removalStamp, which never stamps the owner; only where a seat was held here. */
@@ -2422,7 +2418,6 @@ function makeService(o) {
       .concat(storeForms() ? [db.prepare("UPDATE stores SET role_gone_at = ?4 WHERE ended_at = 0 AND person = ?1" + TENANT_STORES("?5", "?6") + GONE_ONCE + UNSPENT)
         .bind(person, licence, spend.digest, now, tenant.provider, tenant.org)] : []) /* plant:store-no-role */
       .concat(held ? [removalStamp(db, licence, person, now)] : []) /* plant:removal-entra */
-      .concat(release ? releaseBefore(person, release, unspent(spend), now).map(build => statementOf(db, build)) : []) /* plant:release-no-role */
       .concat(roles === undefined ? [] : [db.prepare("UPDATE persons SET roles = ?2 WHERE person = ?1" + UNSPENT).bind(person, roles, spend.digest)])
       /* A token without Etiuda.Admin ends every administrator's card of the person, on any key (directoryOf). */
       .concat(roles === undefined ? [] : [db.prepare("DELETE FROM directory_cards WHERE person = ?1 AND (?2 & " + ROLE_BITS.admin + ") = 0" + UNSPENT)
@@ -2442,7 +2437,7 @@ function makeService(o) {
     const release = seatRoleOf(roles) ? ent : null; /* plant:release-before */
     /* Beside the refusal, that the tenant is managed, why, and that the token holds the Administrator's role, for Studio's view. */
     if (!mine && !seatRoleOf(roles)) {
-      if (!await noRole(c.db, spend, s.person, ent.id, c.now, release, s.roles, s)) return badToken(); /* plant:entra-lead-role */
+      if (!await noRole(c.db, spend, s.person, ent.id, c.now, s.roles, s)) return badToken(); /* plant:entra-lead-role */
       return answer(403, Object.assign({ ok: false, reason: "no-role", managed: true }, cause ? { cause } : {}, roles && roles.has(ROLE.admin) ? { admin: true } : {}));
     }
     const row = mine ? own : ent;
@@ -3329,19 +3324,6 @@ function makeService(o) {
     for (const r of rows) out.push(Object.assign({ ref: await refOf(cfg, r.id) }, r));
     return out;
   }
-  /* THE PERSON ON A LICENCE'S LISTS BY THE PSEUDONYM THOSE LISTS GIVE (lead/make; person/admit by pseudonym, board 1017): admitted to it by
-     name, seated on it, or signed in, to Studio or a desk, from an organisation it admits (never through a person), as seat/list's
-     unnamed and person/list's people are. {person, provider} of the one whose pseudonym on `licence` is `pseudonym`, or null: a pseudonym is
-     keyed by the service's secret and the licence, so a lead learns one only from these lists, and it names nobody off them. */
-  async function onLicenceLists(c, licence, pseudonym) {
-    const rows = await c.db.prepare("SELECT p.person AS person, p.provider AS provider FROM persons p WHERE p.person IN (SELECT substr(org, ?2) FROM admits WHERE licence = ?1 "
-      + "AND substr(org, 1, ?3) = ?4 UNION SELECT person FROM seats WHERE licence = ?1 "
-      + "UNION SELECT s.person FROM seats s JOIN admits a ON a.licence = ?1 AND a.provider = s.provider AND a.org = s.org WHERE substr(a.org, 1, ?3) <> ?4 "
-      + "UNION SELECT d.person FROM person_desks d JOIN persons q ON q.person = d.person JOIN admits a ON a.licence = ?1 AND a.provider = q.provider AND a.org = d.org "
-      + "WHERE substr(a.org, 1, ?3) <> ?4)").bind(licence, PERSON.length + 1, PERSON.length, PERSON).all(); /* plant:name-person-on */
-    for (const r of rows.results) if (await personOutOf(c.cfg, licence, r.person) === pseudonym) return r;
-    return null;
-  }
   /* A SAME-ORGANISATION COLLEAGUE ELIGIBLE TO BE ADMITTED BY PSEUDONYM, found by their per-licence pseudonym: signed in within LIST_DAYS
      from a non-person, non-personal organisation admitted on `licence`, with a name or address kept and an active desk or lead
      sign-in (never a person: guest, personal account, signed-out desk or person past LIST_DAYS). */
@@ -4149,7 +4131,7 @@ function makeService(o) {
       const mine = !!ent && !seatRoleOf(roles) && !!own;
       /* An Entra removal frees the desk seat at once (decision 50) and marks the person's company store there lost (noRole, roleKept). */
       if (ent && !mine && !(roles && (roles.has(ROLE.agent) || roles.has(ROLE.lead)))) { /* plant:entra-desk-role */
-        if (!await noRole(c.db, spend, s.person, ent.id, c.now, null, s.roles, s)) return badToken();
+        if (!await noRole(c.db, spend, s.person, ent.id, c.now, s.roles, s)) return badToken();
         return answer(403, { ok: false, reason: "no-role", managed: true });
       }
       /* A PERSON WITH A LICENCE OF THEIR OWN FROM BEFORE THE TURN, WITH NO SEAT ROLE NOW: removed from the company's licence all the same, as one with none is above, before the desk moves to their own (or waits
@@ -4338,7 +4320,7 @@ function makeService(o) {
        as "person:" and their keyed hash, so their desks are seated there at their next sign-in or renewal. The lead learns the
        person's pseudonym on its licence and nothing else. A key holding no such seat and a code nobody holds are refused alike.
        BY PSEUDONYM (a lead is named by email address and no code shows on any screen): the same admission of the person
-       whose pseudonym on this licence person/list or seat/list gave (onLicenceLists), under its own signed line, answered with that pseudonym;
+       whose pseudonym on this licence person/list or seat/list gave (onSearchableOrg, else removedByName), under its own signed line, answered with that pseudonym;
        a pseudonym of nobody on those lists is refused as a code nobody holds is. The code's shape stays only while a Studio in use still
        sends it, and leaves the service with the other code routes. */
     async "person/admit"(c) {
