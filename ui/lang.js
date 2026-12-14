@@ -347,6 +347,8 @@
     "{N} more is named and not admitted yet.": "{N} kolejne jest nazwane, ale jeszcze nieprzyjęte.",
     "{N} more are named and not admitted yet.": "{N} kolejnych jest nazwanych, ale jeszcze nieprzyjętych.",
     "Enter publishes; Esc goes back to the replies.": "Enter publikuje, Esc wraca do odpowiedzi.",
+    /* The foot of a cover an old variable stops, which offers no Confirm for Enter to press. */
+    "Esc goes back to the replies.": "Esc wraca do odpowiedzi.",
     "Publishing rev {n}": "Publikowanie wersji {n}",
     "Any desk": "Każde stanowisko",
     "not admitted": "nieprzyjęte",
@@ -1240,8 +1242,8 @@
        `src/modules/ui-lang.js`, where each is the word the engine paints on a desk, bar the one
        marked below.
        Checked against the pin with
-           grep -o '"New intent":"[^"]*"' engine/pinned/src/modules/ui-lang.js
-       and the same for the other three. They arrived when the Intents and Categories sections
+           grep -o '"New scenario":"[^"]*"' engine/pinned/src/modules/ui-lang.js
+       and the same for the other three. They arrived when the Scenarios and Categories sections
        became editable and needed a word for an act the canvas drew no screen for. */
     "New scenario": "Nowa sytuacja",
     "New category": "Nowa kategoria",
@@ -1259,8 +1261,10 @@
     "Delete": "Usuń",
     "Name": "Nazwa",
     "Nominative": "Mianownik",
-    /* The intent's clause, the head of its fields in Intents (board 1018, piece C): the desk's own pair, checked with
-           grep -o '"Clause":"[^"]*"' engine/pinned/src/modules/ui-lang.js */
+    /* A scenario's two forms, the heads of its fields in Scenarios (board 1018, piece C): the desk's own pairs, checked with
+           grep -o '"Nominative":"[^"]*"' engine/pinned/src/modules/ui-lang.js
+           grep -o '"Instrumental":"[^"]*"' engine/pinned/src/modules/ui-lang.js
+       The two lines on one form alone are Studio's. */
     "Instrumental": "Narzędnik",
     "Only the instrumental is filled, so it also stands where the nominative belongs. Adding the nominative fixes that.":
       "Wypełniony jest tylko narzędnik, więc trafi też tam, gdzie powinien stać mianownik. Wystarczy dopisać mianownik.",
@@ -1272,8 +1276,8 @@
     "Icon": "Ikona",
     "Colour": "Kolor",
     "Supporting category": "Kategoria wspierająca",
-    /* The intent and category windows. The two heads are the desk's own pairs, checked with
-         grep -o '"Edit intent":"[^"]*"' engine/pinned/src/modules/ui-lang.js; Saving is the desk's too. Create, the fold's head and the
+    /* The scenario and category windows. The two heads are the desk's own pairs, checked with
+         grep -o '"Edit scenario":"[^"]*"' engine/pinned/src/modules/ui-lang.js; Saving is the desk's too. Create, the fold's head and the
          foot's two sayings are the copywriter's: the draft is „szkic” wherever Studio names it, and the retry line says
          who tries again, so nobody presses anything. */
     "Edit scenario": "Edytuj sytuację",
@@ -1303,8 +1307,8 @@
     "Previous scenario": "Poprzednia sytuacja",
     "Next scenario": "Następna sytuacja",
     "Not created yet": "Jeszcze nie utworzono",
-    /* The card as a window (board 1018, piece H). Edit card, the card arrows and Reply are the desk's own pairs, checked with
-         grep -o '"Edit card":"[^"]*"' engine/pinned/src/modules/ui-lang.js and the same for each; the shape fold's head is a
+    /* The reply as a window (board 1018, piece H). Edit reply and the reply arrows are the desk's own pairs, checked with
+         grep -o '"Edit reply":"[^"]*"' engine/pinned/src/modules/ui-lang.js and the same for each; the shape fold's head is a
          placeholder for the copywriter. */
     "Edit reply": "Edytuj odpowiedź",
     "Previous reply": "Poprzednia odpowiedź",
