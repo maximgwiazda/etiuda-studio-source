@@ -2332,6 +2332,18 @@ html.carrying,html.carrying *{cursor:default!important;user-select:none!importan
 .ce-fold-v>.chip{margin-right:4px;vertical-align:1px}
 .kv .mg-bub p+p{margin-top:-3px}
 .kv .mg-bub p .chip{vertical-align:1px}
+/* THE TOKEN BUBBLE (the designer's values): the token's name in mono, what it fills, the example, and the scenario pair's lines under
+   a rule; the token ringed under the clear box while it stands. */
+.kv .tk-bub h4{margin:0 0 5px;font:700 13px var(--mono);letter-spacing:.2px;color:var(--bub-ink)}
+.kv .tk-bub p{margin:0;font-size:12.5px;font-weight:600;text-wrap:balance}
+.kv .tk-bub p.tk-ex{margin-top:6px;font-weight:400}
+.kv .tk-bub p.tk-ex b{font-weight:700}
+.kv .tk-bub .tk-r{margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,.28)}
+.kv .tk-bub .tk-r p{font-weight:400}
+.kv .tk-bub .tk-r p+p{margin-top:4px}
+/* the box's other bubble waits while the token's stands: one bubble to read at a time */
+.mg-field.tk-on+.mg-slot>.mg-bub{visibility:hidden}
+.tk-ring{position:absolute;z-index:0;pointer-events:none;border-radius:4px;background:color-mix(in srgb,var(--bub) 24%,transparent);outline:1px solid var(--bub)}
 .mg-bub code{font:600 12.5px var(--mono);padding:1px 5px;border-radius:5px;background:rgba(255,255,255,.18);color:#fff;white-space:nowrap}
 .mg-bub .btn.solid{background:var(--bub-main,#fff);border-color:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub))}
 .kv .mg-bub .btn.solid:hover,.kv .mg-bub .btn.solid:focus-visible{background:var(--bub-main,#fff);color:var(--bub-main-ink,var(--bub));filter:brightness(.94)}

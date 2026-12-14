@@ -2037,7 +2037,8 @@ async function main(argv) {
       getAttribute: (k) => (k === "data-dir" ? "C:\\Second" : k === "data-team" ? TID1 : k === "data-cat" ? "c-second" : null)
     });
     const coverOpenPl = P_PL.page.S.cover === "team-leave" && left.length === 0;
-    const dlgPl = P_PL.node("#dlg").innerHTML;
+    /* the question hangs as a bubble, which binds its Polish one-letter words (STUDIO_T.bound): read as the table writes them */
+    const dlgPl = P_PL.node("#dlg").innerHTML.replace(/\u00a0/g, " ");
     const headingPl = dlgPl.includes(offAsk("Second Light").pl);
     const line1Pl = dlgPl.includes(offLine1.pl);
     const line2Pl = dlgPl.includes(offLine2.pl);
@@ -2070,7 +2071,7 @@ async function main(argv) {
       getAttribute: (k) => (k === "data-dir" ? "" : k === "data-team" ? TID1 : k === "data-cat" ? "c-orphan-title" : null)
     });
     const orphanCoverOpenPl = P_PL.page.S.cover === "team-leave" && left.length === 0;
-    const dlgOrphanPl = P_PL.node("#dlg").innerHTML;
+    const dlgOrphanPl = P_PL.node("#dlg").innerHTML.replace(/\u00a0/g, " ");
     const orphanHeadingPl = dlgOrphanPl.includes(offAsk("Orphan Book").pl);
     const orphanLine1Pl = dlgOrphanPl.includes(offLine1.pl);
     const orphanLine2Pl = dlgOrphanPl.includes(offLine2.pl);
@@ -2086,7 +2087,7 @@ async function main(argv) {
     await P_PL.page.ACTS["team-catalog-leave"]({
       getAttribute: (k) => (k === "data-dir" ? "" : k === "data-team" ? TID1 : k === "data-cat" ? "c-orphan-notitle" : null)
     });
-    const dlgOrphanNoTitlePl = P_PL.node("#dlg").innerHTML;
+    const dlgOrphanNoTitlePl = P_PL.node("#dlg").innerHTML.replace(/\u00a0/g, " ");
     const orphanNoTitleHeadingPl = dlgOrphanNoTitlePl.includes(offAsk("c-orphan-notitle").pl);
     await P_PL.page.ACTS["do-team-catalog-leave"]();
     const orphanNoTitleCalledPl = left.length === 1

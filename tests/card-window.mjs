@@ -1034,7 +1034,7 @@ async function main(argv) {
     const at47 = s47.indexOf("{INTENT}");
     s47 = rep47(s47, { at: at47, end: at47 + 8 }, ret47("{INTENT}", "en"));
     cuts47 = ["Hello,{Z} {INTENT}", "Re {Z}.", "Keep {Z}", "Keep {Z}\nnext", "next {Z}{INTENT}", "a{Z}b", "Ask {Z}  now", "{Z} Start", "x{Z}."].map(del47);
-    ok47 = ret47("{Z}", "pl") === "z" && ret47("{INTENT:a|b}", "en") === "{SCENARIO_INSTRUMENTAL:a|b}"
+    ok47 = ret47("{Z}", "pl") === "z" && ret47("{Z}", "en") === "" && ret47("{INTENT:a|b}", "en") === "{SCENARIO_INSTRUMENTAL:a|b}"
       && ret47("{TOPIC:x}", "pl") === "{SCENARIO_NOMINATIVE:x}" && ret47("{intent}", "en") === null
       && J(cuts47) === J(["Hello, {INTENT}", "Re.", "Keep", "Keep\nnext", "next {INTENT}", "a b", "Ask  now", "Start", "x."]);
   } catch (e) { s47 = String(e && e.message); }
@@ -1485,7 +1485,7 @@ async function main(argv) {
     "ckw64a a new card with no title is refused in its own window, by the bubble under the field: the page holds no error and no other window draws the sentence, through a paint of all: "
     + J({ err: NP.S.err, saved: /needs a title/.test(savedHtml), fieldHtml: (/<input class="field" id="newCard"[^>]*>/.exec(newHtml) || [])[0] }));
   check(gone64.length === 1 && !("aria-invalid" in edge64.attrs) && !("aria-describedby" in edge64.attrs) && !win64.miss
-        && /^Odpowiedź musi mieć tytuł w głównym języku katalogu \(angielski\)/.test(pl64[0]) && /^A reply needs a title in English/.test(pl64[1]),
+        && /^Odpowiedź musi mieć tytuł w\u00a0głównym języku katalogu \(angielski\)/.test(pl64[0]) && /^A reply needs a title in English/.test(pl64[1]),
     "ckw64b the first key in the title ends the mark and the bubble in place, and the refusal is kept as the shell gave it, so a Polish screen says it in Polish: " + J({ gone64, attrs: edge64.attrs, pl64 }));
 
   /* ckw65: Mark as a commitment on Paths ticks the window's own box */

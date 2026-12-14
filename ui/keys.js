@@ -89,6 +89,15 @@
       display: "F8"
     },
     {
+      id: "explainToken",
+      scope: "editor",
+      glyph: "info",
+      label: "Explain a variable",
+      hint: "Show what the variable at the caret fills, with an example",
+      def: { code: "F1", key: "F1", ctrl: 0, alt: 0, shift: 0, meta: 0 },
+      display: "F1"
+    },
+    {
       id: "nextMoveUp",
       scope: "next",
       glyph: "move-up",

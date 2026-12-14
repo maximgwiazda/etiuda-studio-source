@@ -1485,6 +1485,8 @@
     "Close the tab in front": "Zamyka zakładkę na wierzchu",
     "Next finding": "Następna uwaga",
     "Go to the next finding in the catalog": "Przechodzi do następnej uwagi w katalogu",
+    "Explain a variable": "Objaśnij zmienną",
+    "Show what the variable at the caret fills, with an example": "Pokazuje, co wypełnia zmienna przy kursorze, wraz z przykładem",
     "Move next reply up": "Przesuń następną odpowiedź wyżej",
     "Move the focused one of Next replies up the list": "Przesuwa zaznaczoną odpowiedź wyżej na liście następnych odpowiedzi",
     "Move next reply down": "Przesuń następną odpowiedź niżej",
@@ -3193,8 +3195,18 @@
     "what was done, for internal comments": "co zostało zrobione, do komentarzy wewnętrznych",
     "the chosen scenario in the nominative": "wybrana sytuacja w mianowniku",
     "words chosen by the time of day": "słowa dobrane do pory dnia",
+    "words chosen by the customer's gender": "słowa dobrane do płci klienta",
     "a variable this catalog fills": "zmienna wypełniana przez katalog",
     "Perhaps {SUGGESTED}, {WHAT}?": "Może {SUGGESTED}, czyli {WHAT}?",
+    /* THE TOKEN BUBBLE (the designer's sheet): the example's two lead-ins and the scenario pair's lines under the rule. */
+    "In this catalog, for example:": "W tym katalogu na przykład:",
+    "Now:": "Teraz:",
+    "For a customer named Anna Nowak:": "Gdy klientka nazywa się Anna Nowak:",
+    "For example:": "Na przykład:",
+    "Its options:": "Do wyboru:",
+    "Write a plain z before it in Polish; Etiuda turns it into ze where needed.": "Wystarczy przed nią samo z: Etiuda sama zmieni je na ze, gdy trzeba.",
+    "A scenario with no instrumental puts its nominative here.": "Sytuacja bez narzędnika wstawi tu swój mianownik.",
+    "A scenario with no nominative puts its instrumental here.": "Sytuacja bez mianownika wstawi tu swój narzędnik.",
     "{TOKEN} is not a variable this catalog fills, so the customer would see it as typed, braces and all.": "Zmiennej {TOKEN} katalog nie wypełnia, więc klient zobaczyłby ją dosłownie, razem z nawiasami.",
     "{TOKEN} reaches the customer exactly as typed": "{TOKEN} trafi do klienta dosłownie",
     "This catalog fills no variable by that name.": "Katalog nie wypełnia zmiennej o tej nazwie.",
@@ -4413,6 +4425,8 @@
 
   let lang = "en";
   let forced = false;
+  /* how deep in STUDIO_T.bound() the painting is */
+  let binding = 0;
 
   /* WHICH SCREEN IS BEING PAINTED, and it is a single value rather than a stack because every
      painter in ui/app.js declares its own before it writes anything. The default is the chrome:
@@ -4456,7 +4470,11 @@
       const polish = pl() && TWIN(en);
       const s = polish ? PL[en] : String(en).replace(CTX, "");
       if (false) return s; /* plant:frames-count */
-      if (polish) { const [s2, v2] = teamShortened(s, vars); return fill(s2, v2); }
+      if (polish) {
+        const [s2, v2] = teamShortened(s, vars);
+        const frame = binding ? bindShort(s2) : s2; /* plant:pl-bind-frame */
+        return fill(frame, v2); /* plant:pl-bind-values */
+      }
       return fill(s, vars);
     },
 
@@ -4515,5 +4533,40 @@
     force(l) { lang = (l === "pl" ? "pl" : "en"); forced = true; return lang; },
 
     lang() { return lang; },
+
+    /* bind(html, l): in Polish a one-letter word (a, i, o, u, w, z, either case) never ends a line, so the space after it becomes a
+       no-break space. `l` is the text's language, else the one spoken on this screen; any other language, and text already bound,
+       comes back unchanged. Tags are never touched. For a frame alone: a render point binds through bound(), never its finished html. */
+    bind(html, l) {
+      return (l === undefined ? pl() : l === "pl") ? bindShort(html) : html;
+    },
+
+    /* bound(draw): what draw() returns, every Polish frame T gives it meanwhile bound before its values go in, so a name, a code or
+       a catalog's words copied from a bubble, a note or a field hint carry the spaces they were given. Never the table. */
+    bound(draw) {
+      binding++;
+      try { return draw(); } finally { binding--; }
+    },
   };
+
+  /* The text between the tags read as one run, a tag that breaks a line read as a line break: a letter after a space, a bracket or
+     an opening quote, followed by one space and a word, gives that space up, whichever piece of text it stands in. */
+  /* What a field, a script or a style holds is never text to bind: a field's words are the person's own. */
+  const SHORT = /^[aiouwzAIOUWZ]$/, SHORT_AFTER = /^[\s(„“"'«[]$/, LINE_TAG = /^<\/?(br|p|div|li|h[1-6])\b/i, RAW_TAG = /^<(\/?)(textarea|script|style)\b/i;
+  function bindShort(html) {
+    const parts = String(html == null ? "" : html).split(/(<[^>]*>)/), at = [];
+    let raw = false;
+    parts.forEach((p, i) => {
+      if (i % 2) { const r = RAW_TAG.exec(p); if (r) raw = !r[1]; if (LINE_TAG.test(p) || r) at.push(null); return; }
+      if (raw) { at.push(null); return; }
+      for (let k = 0; k < p.length; k++) at.push([i, k]);
+    });
+    const ch = (n) => (n < 0 || n >= at.length ? "" : at[n] ? parts[at[n][0]].charAt(at[n][1]) : "\n");
+    const swap = [];
+    for (let n = 0; n < at.length; n++) {
+      if (SHORT.test(ch(n)) && (n === 0 || SHORT_AFTER.test(ch(n - 1))) && ch(n + 1) === " " && /\S/.test(ch(n + 2))) swap.push(at[n + 1]); /* plant:pl-bind */
+    }
+    swap.forEach(([i, k]) => { parts[i] = parts[i].slice(0, k) + " " + parts[i].slice(k + 1); });
+    return parts.join("");
+  }
 })();

@@ -1884,7 +1884,7 @@ const PLANTS = [
   { mark: "adm-signout-kept-again", leg: "ad42", rel: "ui/app.js", line: "" },
   { mark: "adm-signout-kept-again", leg: "ad42b", rel: "ui/app.js", line: "" },
   { mark: "directory-kept-same", leg: "ad43", rel: "shell/main.js", line: "  if (st.provider) {" },
-  { mark: "adm-short-bound", leg: "ad34", rel: "ui/administration.js", line: "    : html);" },
+  { mark: "adm-short-bound", leg: "ad34", rel: "ui/administration.js", line: "  const bindShortWords = (draw) => draw();" },
   { mark: "adm-remove-wide", leg: "ad34", rel: "ui/administration.js", line: "    const wide = 340;" },
   { mark: "adm-said-balanced", leg: "ad42", rel: "ui/index.html", line: "#admActBub:is([data-adm-act=\"remove\"],[data-adm-act=\"signout\"]) .vb-out{text-wrap:balance}" },
   { mark: "adm-signout-browser", leg: "ad42", rel: "ui/app.js", line: "        + \"\"" },

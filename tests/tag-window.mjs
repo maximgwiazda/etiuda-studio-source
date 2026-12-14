@@ -791,7 +791,7 @@ async function main(argv) {
   check(errP === null && /id="twMiss"/.test(intentP) && !/data-err/.test(intentP)
         && !/data-err|A scenario needs/.test(catP)
         && /^A scenario needs its nominative or its instrumental in English,/.test(unesc(lineP(plP) || "")) && (plP.match(/data-err/g) || []).length === 1
-        && /id="twMiss"/.test(enP) && !/data-err/.test(enP) && /^A scenario needs its nominative or its instrumental in English/.test(en27) && /^Sytuacja musi mieć mianownik albo narzędnik w głównym języku katalogu \(angielski\)/.test(pl27),
+        && /id="twMiss"/.test(enP) && !/data-err/.test(enP) && /^A scenario needs its nominative or its instrumental in English/.test(en27) && /^Sytuacja musi mieć mianownik albo narzędnik w\u00a0głównym języku katalogu \(angielski\)/.test(pl27),
     "twb27 an empty required field's refusal belongs to its window: the page holds none, the category window beside it shows none, the intent window shows the bubble on its"
     + " primary tab and one line above the foot on the other, and never both: " + J({ errP, cat: /data-err|A scenario needs/.test(catP), line: lineP(plP), enLine: lineP(enP) }));
 
