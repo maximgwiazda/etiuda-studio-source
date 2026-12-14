@@ -139,8 +139,8 @@ function missingMembers(seen, required, ordered) {
 /* MOVED AT BOARD 1018, PIECES C AND A (not run by the builder: this is a window leg). Was: the Intents table's heads before
    Cards are the shown languages alone, ["English"]. Now an intent's row holds its name (the topic), its clause and its
    comment action, a field each per shown language, so the heads before Cards are those three for English. */
-const TAG_HEADS = ["Name (English)", "Replies"];
-const TAG_LANGS = ["Name (English)", "Clause (English)", "Comment action (English)"];
+const TAG_HEADS = ["Nominative (English)", "Replies"];
+const TAG_LANGS = ["Nominative (English)", "Instrumental (English)", "Comment action (English)"];
 function tagHeadsHeld(heads) {
   const list = (heads || []).map(s => String(s));
   const missing = missingMembers(list, TAG_HEADS, true);
@@ -205,12 +205,12 @@ async function main(argv) {
     }`);
     check(first.h1 === "Scenarios" && first.add === "New scenario"
       && first.fields.join("|") === "Asked twice|Baggage|Cancelled",
-      "1a the Intents section lists the three intents as fields, under the rail's own word: "
+      "1a the Scenarios section lists the three scenarios as fields, under the rail's own word: "
       + JSON.stringify(first.fields));
     const heads1 = tagHeadsHeld(first.heads);
     check(heads1.ok,
       /* Was: "1b one column per shown language, the count of cards beside it". */
-      "1b the name, the clause and the comment action per shown language, the count of cards beside them"
+      "1b the name, the clause and the comment action per shown language, the count of replies beside them"
       + (heads1.missing.length ? ", missing " + heads1.missing.join(", ") : "")
       + ": " + JSON.stringify(first.heads));
 
@@ -351,9 +351,9 @@ async function main(argv) {
     catRefusal = cat.note;
     check(cat.h1 === "Categories" && cat.add === "New category"
       && cat.cards.join("|") === "Card 1|Card 2",
-      "4a a category two cards sit in is refused the same way, and names them: "
+      "4a a category two replies sit in is refused the same way, and names them: "
       + JSON.stringify(cat.cards));
-    check(/Move or delete cards in this category first/.test(cat.note),
+    check(/Greeting is on 2 replies\. Move or delete replies in this category first\./.test(cat.note),
       "4b in the engine's own sentence for that refusal: " + JSON.stringify(cat.note));
   } finally {
     await studio.shut();
@@ -408,13 +408,13 @@ async function main(argv) {
 
   /* THE BRACKETED PLURAL IS GONE SINCE BOARD 523: a count in a refusal is a counted noun, in
      English as on a screen, because Polish cannot write "2 karta(y)" at all. */
-  check(/Asked twice is on 2 cards\./.test(refusal),
-    "7a the intent refusal names the tag and the number of cards: " + JSON.stringify(refusal));
+  check(/Asked twice is on 2 replies\. Take it off them first\./.test(refusal),
+    "7a the scenario refusal names the tag and the number of replies: " + JSON.stringify(refusal));
   check(refusedCards.length === 2 && jumped && jumped.screen === "cards"
     && jumped.title.trim() === "Card 1",
-    "7b and Jump goes from the refusal to the first of those cards, opened in the editor (screen "
+    "7b and Jump goes from the refusal to the first of those replies, opened in the editor (screen "
     + (jumped && jumped.screen) + ", " + JSON.stringify(jumped && jumped.title) + ")");
-  check(catRefusal.indexOf("Greeting is on 2 cards.") === 0,
+  check(catRefusal.indexOf("Greeting is on 2 replies.") === 0,
     "7c the category refusal is the same shape: " + JSON.stringify(catRefusal));
 
   if (!keep) dropScratch(SCRATCH, "tags-screen");

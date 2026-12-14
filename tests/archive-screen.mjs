@@ -390,6 +390,7 @@ async function main(argv) {
     };
     const state = async (js) => JSON.parse(await page.evaluate("JSON.stringify(" + js + ")"));
 
+    await press('#rail [data-act="home"][data-v="library"]', 500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await press('[data-act="open"][data-dir="' + dir.replace(/\\/g, "\\\\") + '"]', 900);
     await press('[data-act="section"][data-v="archive"]', 800);
     await settleOn(page, '(window.STUDIO_READY || {}).screen === "archive"', { bound: 30000 });

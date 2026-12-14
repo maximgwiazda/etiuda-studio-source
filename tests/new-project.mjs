@@ -164,9 +164,9 @@ async function main(argv) {
       "2a the page gives way and the new project opens in the editor in its tab (screen=" + ready.screen + ")");
     check(band.tabs.some(t => t.indexOf(NAME) === 0 && /rev 0/.test(t)),
       "2b it is a tab in the band at rev 0: " + JSON.stringify(band.tabs));
-    check(band.rail.slice(0, 3).join("|") === "Cards0|Intents0|Categories0",
+    check(band.rail.slice(0, 3).join("|") === "Replies0|Scenarios0|Categories0",
       "2c and the rail counts nothing in it yet: " + JSON.stringify(band.rail.slice(0, 3)));
-    check(/^0 cards\./.test(band.lede),
+    check(/^0 replies\./.test(band.lede),
       "2d with the same count under the table: " + JSON.stringify(band.lede));
     check(!/since the last publish/.test(band.lede),
       "2d2 and it does not speak of a last publish on a project never published (item 29)");
@@ -253,7 +253,7 @@ async function main(argv) {
     + (refusal ? ": " + refusal.message : ""));
 
   const l = lintCatalog(read);
-  check(l.errors.join("|") === "no replies" && l.warnings.join("|") === "no categories declared",
+  check(l.errors.join("|") === "no cards" && l.warnings.join("|") === "no categories declared",
     "4b and its lint says the two things an empty catalog must say and nothing else: "
     + JSON.stringify(l.errors) + " " + JSON.stringify(l.warnings));
 

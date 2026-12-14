@@ -104,6 +104,7 @@ async function main(argv) {
     await sleep(ms || 400);
   };
   try {
+    await pressWhen(page, '#rail [data-act="home"][data-v="library"]', { who: "tests/paste-screen.mjs" }); await sleep(500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await pressWhen(page, '[data-act="open"]', { who: "tests/paste-screen.mjs", attr: ["data-dir", home] });
     await sleep(700);
     await press('[data-act="import"]', 400);
