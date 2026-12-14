@@ -2567,8 +2567,8 @@ function makeService(o) {
      among team licences and any paid desk-only licence, one where fewer others hold a desk seat than it has, counted as takeSeat counts
      them, comes before one with none, so a full licence never leaves a desk waiting behind it when another team licence or the person's
      own paid desk-only licence has room; among licences with room, team licences still precede desk-only; a desk-only trial stays the
-     fallback after every team's (s54a), and with no room anywhere the order above picks the wait (decision 32), save where
-     ownTrialFirst (below) gives the choice to the person's own desk trial.
+     fallback after every team's (s54a), and with no room anywhere the order above picks the wait (decision 32), save where a
+     licence of the person's own runs, which comes before any other's with no room, or ownTrialFirst (below) gives the choice to their own desk trial.
      THE PERSON'S OWN PAID LICENCE BEFORE A TRIAL OF THEIR OWN (the decision, the vendor's to overturn: "a person who bought
      reads 'a seat on your licence, paid until', never 'trial'; the trial's clock runs on unseen"): among licences with room, the person's own
      Studio trial comes after every other, so a desk-only licence they bought is chosen before it, and so never gives way to their desk trial.
@@ -2627,7 +2627,9 @@ function makeService(o) {
       + "(NOT (trial_ends IS NOT NULL AND owner = ?5) AND " + room + ") DESC, " /* plant:desk-room-first */
       + "(?8 = 1 AND " + DESK_TRIAL_ROW + " AND owner = ?5 AND id IN (SELECT licence FROM seats WHERE person = ?5 AND proved_at > 0)) DESC, " /* plant:desk-renew-stays-trial */
       + "(NOT " + DESK_TRIAL_ROW + " AND trial_ends IS NOT NULL AND owner = ?5 AND " + room + ") DESC, "
-      + "(NOT " + DESK_TRIAL_ROW + " AND trial_ends IS NOT NULL AND owner = ?5) ASC, " + DESK_TRIAL_ROW + " ASC, " /* plant:desk-own-paid-first */
+      /* A licence not their own with no seat free for them comes after every running licence of their own but the desk's trial, whichever id is
+         newer; the desk's trial stays last, a fresh sign-in's fallback (ownTrialFirst) and never a quiet renewal's. */
+      + DESK_TRIAL_ROW + " ASC, (NOT " + room + " AND NOT IFNULL(owner = ?5, 0)) ASC, "
       + "(trial_ends IS NULL) DESC, " + named + " DESC, paid_until DESC, id DESC LIMIT 1") /* plant:desk-named-first */
       .bind(now, s.provider, PERSON + s.person, s.org, s.person, DAY, PROOF_MS, renew ? 1 : 0, kept, studio ? 1 : 0).first();
     /* Studio's quiet check, as before the one seat, hands a running trial of the person's own where the licence has no room for them. */
