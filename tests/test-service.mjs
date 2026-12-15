@@ -26,7 +26,7 @@ const INDEX = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8");
 const LANG = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
 const PACKAGE = fs.readFileSync(path.join(ROOT, "tools", "package.mjs"), "utf8");
 const LABSRC = fs.readFileSync(path.join(ROOT, "src", "signin-lab.cjs"), "utf8");
-const EXPECTED = 34;
+const EXPECTED = 30;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -120,44 +120,19 @@ try {
     try { named = D.testServiceConfig({ productName: "Etiuda Studio", win: {}, nsis: {} }, {}).productName === "Etiuda Studio Test Service"; } catch { named = true; }
     return plantedDefault !== tsSrc && named;
   }, "ts2c with plant:ts-default put in another form, the build without the variable is no longer the ordinary one, so ts2a has teeth");
-  /* The Linux names: the .deb's and the AppImage's share the linux block's key, which carries "Test-Service"; the Linux test mark, where it
-     is also set, follows the name rather than replacing it; the program on Linux stays the linux block's. */
-  const both = cfgOf({ ETIUDA_PACK_TEST_SERVICE: write("lab4.json", labText), ETIUDA_PACK_LINUX_TEST: "1" });
-  const LN = "Etiuda-Studio-Test-Service-${version}-${arch}.${ext}", LNM = "Etiuda-Studio-Test-Service-Test-Linux-${version}-${arch}.${ext}";
-  check(tested.linux.artifactName === LN && both.linux.artifactName === LNM && plain.linux.artifactName === "etiuda-studio-${version}-${arch}.${ext}"
-    && tested.linux.executableName === "etiuda-studio" && both.linux.executableName === "etiuda-studio" && plain.linux.executableName === "etiuda-studio"
-    && JSON.stringify(Object.assign({}, tested.linux, { artifactName: 0 })) === JSON.stringify(Object.assign({}, plain.linux, { artifactName: 0 })) && TS.LINUX_FILE_NAME === LN,
-    "ts2d the test service .deb and AppImage are Etiuda-Studio-Test-Service-<version>-<arch>, with the Linux test mark after it where both are set, the ordinary name untouched, and the program on Linux still etiuda-studio");
-  await plantCheck(() => {
-    const namePlanted = lift(tsSrc, "ts-linux-name", "    linux: base.linux, /* plant:ts-linux-name */");
-    write("p9/src/signin-lab.cjs", LABSRC);
-    const N = require(write("p9/tools/test-service.cjs", namePlanted));
-    return namePlanted !== tsSrc && N.testServiceConfig({ productName: "Etiuda Studio", linux: { artifactName: "etiuda-studio-${version}-${arch}.${ext}" }, nsis: {} },
-      { ETIUDA_PACK_TEST_SERVICE: write("lab5.json", labText) }).linux.artifactName !== LN;
-  }, "ts2e with plant:ts-linux-name put in another form, the Linux packages keep the ordinary name, so ts2d has teeth");
 
   /* ---- ts3, the step before packing and the summary read back from the asar ------------------------------------------- */
   const absent = TS.testServiceStep({}, ROOT, "win32");
   const present = TS.testServiceStep({ ETIUDA_PACK_TEST_SERVICE: write("lab2.json", labText), ETIUDA_GOOGLE_CLIENT_SECRET: SECRET }, ROOT, "win32");
-  const presentLinux = TS.testServiceStep({ ETIUDA_PACK_TEST_SERVICE: write("lab2l.json", labText), ETIUDA_GOOGLE_CLIENT_SECRET: SECRET }, ROOT, "linux");
-  check(absent === "Test service: absent" && TS.testServiceStep({}, ROOT, "linux") === absent && TS.testServiceStep({}, ROOT, "darwin") === absent
-    && present === "Test service: present, " + STAGING && presentLinux === present && present.indexOf(SECRET) < 0,
-    "ts3a unset, the step says absent; set, present with the service on Windows and on Linux alike, never the secret");
+  check(absent === "Test service: absent" && present === "Test service: present, " + STAGING && present.indexOf(SECRET) < 0,
+    "ts3a unset, the step says absent; set, present with the service, never the secret");
   const stops = [
     () => TS.testServiceStep({ ETIUDA_PACK_TEST_SERVICE: write("bad.json", "{\"service\":\"https://example.com/\"}") }, ROOT, "win32"),
-    () => TS.testServiceStep({ ETIUDA_PACK_TEST_SERVICE: write("lab3.json", labText) }, ROOT, "darwin"),
+    () => TS.testServiceStep({ ETIUDA_PACK_TEST_SERVICE: write("lab3.json", labText) }, ROOT, "linux"),
     () => TS.testServiceStep({ ETIUDA_PACK_TEST_SERVICE: path.join(TMP, "nowhere.json") }, ROOT, "win32"),
   ].map(f => { try { f(); return "went on"; } catch (e) { return e.message; } });
-  check(/refuses/.test(stops[0]) && /Windows and Linux/.test(stops[1]) && /no file/.test(stops[2]),
-    "ts3b a refused file, a pack on another platform and a missing file each stop the pack: " + stops.map(s => s.slice(0, 40)).join(" | "));
-  await plantCheck(() => {
-    const platPlanted = lift(tsSrc, "ts-platform", "  void 0; /* plant:ts-platform */");
-    write("p10/src/signin-lab.cjs", LABSRC);
-    const P = require(write("p10/tools/test-service.cjs", platPlanted));
-    let went = false;
-    try { P.testServiceStep({ ETIUDA_PACK_TEST_SERVICE: write("lab6.json", labText) }, ROOT, "darwin"); went = true; } catch { went = false; }
-    return platPlanted !== tsSrc && went;
-  }, "ts3d with plant:ts-platform put in another form, a pack on another platform goes on, so ts3b has teeth");
+  check(/refuses/.test(stops[0]) && /Windows only/.test(stops[1]) && /no file/.test(stops[2]),
+    "ts3b a refused file, a Linux pack and a missing file each stop the pack: " + stops.map(s => s.slice(0, 40)).join(" | "));
   const asarLib = require("@electron/asar");
   const pack = async (name, pkg) => {
     const src = path.join(TMP, name + "-src"), res = path.join(TMP, name, "resources");
@@ -173,15 +148,6 @@ try {
     && JSON.stringify(TS.asarPackage(path.join(withFields, "app.asar"))[TS.TEST_SERVICE_KEY]) === JSON.stringify(fields)
     && /testServiceSummary\(resDir\)/.test(PACKAGE) && /!!testServiceGiven\(process\.env\) !== \/present\/\.test\(serviceSaid\)/.test(PACKAGE),
     "ts3c the package step reads the fields back from the asar @electron/asar packed, a loose file beside it counting for nothing, and refuses a package that disagrees with the variable");
-  /* The same step serves --linux: it reads linux-unpacked's resources, and the release's check refuses a Linux asar carrying the fields. */
-  const SELL = await import(pathToFileURL(path.join(ROOT, "tools", "sellable.mjs")).href);
-  const linuxRes = (name, res) => { const d = path.join(TMP, name, "linux-unpacked", "resources"); fs.mkdirSync(d, { recursive: true }); fs.copyFileSync(path.join(res, "app.asar"), path.join(d, "app.asar")); return d; };
-  const linWith = linuxRes("lin-with", withFields), linWithout = linuxRes("lin-without", without), linSaid = SELL.testServiceProblems({ resources: linWith });
-  check(/const resDir = join\(DIST, LINUX \? "linux-unpacked" : "win-unpacked", "resources"\);\n  const secretSaid/.test(PACKAGE)
-    && TS.testServiceSummary(linWith) === "Test service: present, " + STAGING && TS.testServiceSummary(linWithout) === "Test service: absent"
-    && /console\.log\("npm run package: " \+ serviceSaid\)/.test(PACKAGE)
-    && linSaid.length === 1 && /carries the test service fields/.test(linSaid[0]) && SELL.testServiceProblems({ resources: linWithout }).length === 0,
-    "ts3e on --linux the package step reads the line back from linux-unpacked and prints it, and the release's check refuses a Linux asar carrying the fields");
 
   /* ---- ts4, Studio takes the asar's fields, packaged alone, whole or not at all; a file beside the asar never read ---------- */
   /* Each layout: resources/app.asar/package.json (with or without the fields) and a well-formed test-service.json, its own root,

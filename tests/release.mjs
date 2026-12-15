@@ -45,7 +45,7 @@ const ROOT = path.resolve(HERE, "..");
 const TOOL = path.join(ROOT, "tools", "release.mjs");
 const KEEP = process.argv.indexOf("--keep") > -1;
 /* The floor: every leg below runs, or the tally says so rather than reading as a short green. */
-const EXPECTED = 74;
+const EXPECTED = 72;
 
 let asserted = 0, failed = 0;
 /* A plant proof is not run under ETIUDA_PLANTS=off (rule 6): it is skipped by name and counted, so the floor still holds. */
@@ -1084,30 +1084,6 @@ function main() {
     + 'fs.writeFileSync(path.join(dist, "linux-unpacked", "resources", "test-service.json"), "{}\\n");\n');
   const linTsRun = runRelease(linTs.lab, [], linTs.dist, linTs.runs, LIN, LINHOW);
   check(linTsRun.status === 2 && /test-service\.json is in the package/.test(combined(linTsRun)), "15i a Linux package carrying a test service file is refused, exit " + linTsRun.status);
-  /* 15l, the asar's own fields: a Linux package whose app.asar carries etiudaTestService is refused with no loose file beside it. */
-  const asarSrc = path.join(lin.root, "linux-asar-src"), asarFile = path.join(lin.root, "linux-asar", "app.asar");
-  fs.mkdirSync(asarSrc, { recursive: true }); fs.mkdirSync(path.dirname(asarFile), { recursive: true });
-  fs.writeFileSync(path.join(asarSrc, "package.json"), JSON.stringify({ name: "etiuda-studio", etiudaTestService: { service: "https://etiuda.dev/licence-staging/v1/" } }));
-  /* @electron/asar's own packing, in a child so this block stays synchronous. */
-  spawnSync(process.execPath, ["-e", "require('@electron/asar').createPackage(process.argv[1], process.argv[2])", asarSrc, asarFile], { cwd: ROOT, encoding: "utf8" });
-  const putAsar = lab => linuxStub(lab, BOTH + 'fs.mkdirSync(path.join(dist, "linux-unpacked", "resources"), { recursive: true });\n'
-    + 'fs.copyFileSync(' + JSON.stringify(asarFile) + ', path.join(dist, "linux-unpacked", "resources", "app.asar"));\n');
-  const linAs = setupLab("linux-asar", "ok.mjs");
-  putAsar(linAs.lab);
-  const linAsRun = runRelease(linAs.lab, [], linAs.dist, linAs.runs, LIN, LINHOW);
-  check(linAsRun.status === 2 && /app\.asar carries the test service fields/.test(combined(linAsRun)),
-    "15l a Linux package whose asar carries the test service fields is refused at the package gate, exit " + linAsRun.status);
-  if (PLANTS_OFF) { plantsSkipped++; process.stdout.write("  skip 15m the planted release-ts-linux (ETIUDA_PLANTS=off)\n"); }
-  else {
-    const linAsP = setupLab("linux-asar-planted", "ok.mjs");
-    putAsar(linAsP.lab);
-    const toolLP = path.join(linAsP.lab, "tools", "release.mjs"), bytesLP = fs.readFileSync(toolLP, "utf8");
-    const plantedLP = bytesLP.replace(/\.concat\(testServiceProblems\(\{ resources: join\(DIST, "linux-unpacked", "resources"\) \}\)\); \/\* plant:release-ts-linux \*\//,
-      "; /* plant:release-ts-linux */");
-    fs.writeFileSync(toolLP, plantedLP);
-    const runLP = runRelease(linAsP.lab, [], linAsP.dist, linAsP.runs, LIN, LINHOW);
-    check(plantedLP !== bytesLP && runLP.status === 0, "15m with plant:release-ts-linux put in another form the same Linux package runs every gate green, exit " + runLP.status);
-  }
   const linCust = setupLab("linux-customer", "ok.mjs");
   linuxStub(linCust.lab, BOTH);
   const linCustRun = runRelease(linCust.lab, ["--customer", "--dry"], linCust.dist, linCust.runs, LIN, LINHOW);

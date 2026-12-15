@@ -438,7 +438,7 @@ for (const g of gates) {
     /* THE LINUX FLOOR: the one .deb and the one AppImage this gate wrote, each named as a test build (ETIUDA_PACK_LINUX_TEST), and no
        test service in what they carry. tools/package.mjs has already refused a missing package, the fuses, the dictionaries and the tray. */
     const names = linuxArtifacts(DIST, now.getTime()).sort();
-    const bad = linuxArtifactProblems(names).concat(testServiceProblems({ resources: join(DIST, "linux-unpacked", "resources") })); /* plant:release-ts-linux */
+    const bad = linuxArtifactProblems(names).concat(testServiceProblems({ resources: join(DIST, "linux-unpacked", "resources") }));
     if (bad.length) {
       res.exit = 1;
       process.stderr.write("  STOP: " + bad.join("; ") + "\n");

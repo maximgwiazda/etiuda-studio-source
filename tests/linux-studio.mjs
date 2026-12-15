@@ -4,7 +4,8 @@
  *
  * with the window wall's variable set to today's date for that one command, never as root (Chromium
  * refuses its sandbox there), after the .deb is installed; <program> is /opt/Etiuda Studio/etiuda-studio
- * unless named. Not in npm test: it needs the installed package and a display.
+ * unless named, or an .AppImage, whose resources it reads from inside the image. Not in npm test: it needs the
+ * installed package and a display.
  *
  * WHAT IT HOLDS. Studio on Linux checks English and Polish spelling from the dictionaries its package
  * carries and asks nothing of the network for them (shell/main.js, spellingFromPackage). One launch through
@@ -28,6 +29,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { runStudio } from "./shell-door.mjs";
 import { windowWall } from "./window-wall.mjs";
@@ -120,6 +122,14 @@ windowWall(WHO);
 
 const LAB = fs.mkdtempSync(path.join(os.tmpdir(), "etiuda-linux-studio-"));
 try {
+  /* The package's resources/ folder: beside an installed program, or inside an AppImage, which is unpacked into the lab once for
+     the reading (the launch itself still runs the AppImage). A resources/ folder beside the AppImage file is not the package's. */
+  const RES = /\.appimage$/i.test(PROGRAM) ? (() => {
+    const x = spawnSync(PROGRAM, ["--appimage-extract"], { cwd: LAB, encoding: "utf8", timeout: 120000 });
+    const at = path.join(LAB, "squashfs-root", "resources");
+    if (x.status !== 0 || !fs.existsSync(at)) noVerdict(WHO + " could not unpack " + PROGRAM + " to read its resources: exit " + x.status);
+    return at;
+  })() : path.join(path.dirname(PROGRAM), "resources");
   const ud = path.join(LAB, "user-data"), projects = path.join(LAB, "projects"), net = path.join(LAB, "net.json");
   fs.mkdirSync(projects, { recursive: true });
   const r = runStudio(WHO, { exe: PROGRAM, userDataDir: ud, projects, timeout: 90000, args: ["--log-net-log=" + net],
@@ -129,7 +139,7 @@ try {
   check(r.status === 0 && / ok=1( |$)/.test(gate), "1a the installed program launched, painted and closed by itself: exit "
     + r.status + ", " + (gate || "no gate line; stderr " + String(r.stderr || "").split("\n").slice(-3).join(" | ")));
 
-  const carried = path.join(path.dirname(PROGRAM), "resources", "dictionaries"), into = path.join(ud, "Dictionaries");
+  const carried = path.join(RES, "dictionaries"), into = path.join(ud, "Dictionaries");
   const same = NAMES.filter(n => { try { return fs.readFileSync(path.join(into, n)).equals(fs.readFileSync(path.join(carried, n))); } catch { return false; } });
   check(same.length === 2, "2a the shell copied the package's two dictionaries into the profile byte for byte: "
     + JSON.stringify(same) + " of " + JSON.stringify(fs.existsSync(into) ? fs.readdirSync(into) : []));
@@ -158,7 +168,7 @@ try {
     + (dict.length ? ": " + dict.join(", ") : ""));
 
   /* The slices are read by the package's own copy, so 4a reads the installed asar, not the .deb's or the tree's. */
-  const asar = createRequire(import.meta.url)("@electron/asar"), asarAt = path.join(path.dirname(PROGRAM), "resources", "app.asar");
+  const asar = createRequire(import.meta.url)("@electron/asar"), asarAt = path.join(RES, "app.asar");
   const listed = asar.listPackage(asarAt).map(p => p.replace(/\\/g, "/").replace(/^\//, ""));
   let slicesSame = false;
   try { slicesSame = listed.indexOf(SLICES) > -1
