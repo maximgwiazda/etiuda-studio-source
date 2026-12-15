@@ -77,8 +77,12 @@
  *   ad32 the client signs the search, a co-administrator added by address and by pseudonym, one removed, the transfer and a removal from
  *       the licence over requests.mjs's bytes with the licence named, and reads each answer as the service recorded it (no code kept); the
  *       shell answers each, keeping an address it added for its handle
- *   ad33 Find a person: in the heading before Needs a decision, asked of the shell once the typing rests, its matches by name over team and
- *       role; one chosen offers Remove from licence, never for a co-administrator nor on a licence of the directory's seats; English and Polish
+ *   ad33 the bar takes over Find a person, saying it searches people and teams: asked of the shell once the typing rests, the words' found
+ *       page with Administration as the crumb, the people first by name over team and role, the chosen row with its acts, Remove from licence never
+ *       for a co-administrator nor on a licence of the directory's seats, Down from the bar to the first; then the teams whose name, leader
+ *       or members match; nothing found is one line; English and Polish
+ *   ad33b the found list's rows: Down and Up walk the people from the bar, Enter and a double click show the person's team with the words
+ *       gone, a right click chooses the row and opens its menu
  *   ad34 Remove from licence: one bubble hung from its press, what ends and stays, a team leader's team left with none, a refusal said in
  *       the bubble, Confirm asked once and the seats and teams read again; English and Polish
  *   ad35 Add a co-administrator: one bubble hung from the button, the people found but the owner and co-administrators, or an address
@@ -1183,59 +1187,113 @@ const hung = async (page) => { await page.waitForFunction(() => { const b = docu
 const doneAct = (b, kind) => !!b && b.kind === kind && b.side !== "none" && b.near && b.expanded === "true" && b.count === 1;
 Object.assign(LEGS, {
   async ad33(browser) {
-    const f = {};
+    const f = {}, seen = {};
     for (const pl of [false, true]) {
       const L = pl ? "pl" : "en";
       const { page, errors } = await bootPeople(browser, { pl });
-      const head = await page.evaluate(() => { const h = document.querySelector("#main .adm-head"), kids = Array.from(h.children);
-        const i = kids.findIndex((k) => k.matches("[data-adm-find-box]"));
-        return { at: i, needsAfter: kids.slice(i + 1).some((k) => k.matches("[data-adm-needs]")) || !document.querySelector("[data-adm-needs]"),
-          ph: (h.querySelector("[data-adm-find]") || {}).placeholder }; });
-      await typeIn(page, "#main [data-adm-find]", "colleague");
+      /* MOVED (the designer's notes of 15 December): Find a person in the heading went to the bar, which says what it searches. */
+      const head = await page.evaluate(() => ({ field: !!document.querySelector("#main .adm-head input"), ph: (document.querySelector("#chrome #q") || {}).placeholder }));
+      await typeIn(page, "#chrome #q", "colleague");
       const asked = await page.evaluate(() => window.__finds.slice());
+      const shape = await page.evaluate(() => { const t = (e) => (e ? e.textContent.replace(/\s+/g, " ").trim() : "");
+        const res = document.querySelector("#main [data-adm-results]");
+        const at = (sel) => { const e = res && res.querySelector(sel); return e ? Array.from(res.querySelectorAll("*")).indexOf(e) : -1; };
+        return { crumb: t(document.querySelector("#main .adm-crumb")), words: t(document.querySelector("#main [data-found-words]")),
+          heads: res ? Array.from(res.querySelectorAll(".res-h")).map(t) : [], peopleAt: at("#admFound"), teamsAt: at(".tcards"),
+          teams: Array.from(document.querySelectorAll("#admRes .team-card")).map((c) => c.getAttribute("data-label")), drawing: !!document.querySelector("#admOrg"),
+          actsUnchosen: document.querySelectorAll("#admFound .adm-acts").length }; });
       const rows = await text(page, "#admFound li");
-      await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + PEOPLE.ola.person + '"]');
-      await W(150);
-      const olaActs = await page.evaluate(() => Array.from(document.querySelectorAll("#admFound .adm-acts button")).map((b) => b.textContent.trim()).join());
-      await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + PEOPLE.ida.person + '"]');
-      await W(150);
-      const idaActs = await text(page, "#admFound li.on .adm-acts button");
-      await typeIn(page, "#main [data-adm-find]", "nobody");
-      const none = await text(page, "#admFound [data-adm-none]");
+      /* The acts stand on the chosen row only, as on everyone with a seat. */
+      const choose = async (who) => { await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + who + '"]'); await W(150);
+        return page.evaluate((p) => ({ mine: Array.from(document.querySelectorAll('#admFound li[data-v="' + p + '"] .adm-acts button')).map((b) => b.textContent.trim()).join(),
+          others: Array.from(document.querySelectorAll("#admFound li")).filter((li) => li.getAttribute("data-v") !== p && li.querySelector(".adm-acts")).length }), who); };
+      const ola = await choose(PEOPLE.ola.person), ida = await choose(PEOPLE.ida.person);
+      /* the keys: Down from the bar goes to the first person */
+      await page.evaluate(() => { const q = document.querySelector("#chrome #q"); q.focus(); q.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })); });
+      const down = await page.evaluate(() => !!document.activeElement && document.activeElement.matches("#admFound li[data-adm-found]"));
+      await typeIn(page, "#chrome #q", "north");
+      const byTeam = await page.evaluate(() => ({ people: document.querySelectorAll("#admFound li").length, teams: Array.from(document.querySelectorAll("#admRes .team-card")).map((c) => c.getAttribute("data-label")),
+        all: Array.from(document.querySelectorAll("#admOrg .team-card, #main .team-card")).length }));
+      await typeIn(page, "#chrome #q", "nobody");
+      const none = await text(page, "#main [data-adm-none]");
       await page.close();
-      f[L + "Head"] = head.at === 1 && head.needsAfter && head.ph === (pl ? "Znajdź osobę" : "Find a person");
+      f[L + "Bar"] = !head.field && head.ph === (pl ? "Szukaj osób i zespołów" : "Search people and teams");
       f[L + "Asked"] = asked.join() === "colleague";
-      f[L + "Rows"] = rows.length === 3 && rows.some((r) => r === "CC Colleague ca14-ida " + (pl ? "Support north · członek zespołu" : "Support north · team member"))
-        && rows.some((r) => r === "CC Colleague ca14-ola " + (pl ? "Członek zespołu" : "Team member"));
-      /* A co-administrator is offered Sign out everywhere alone; anyone else Remove from licence too (ad40 holds Sign out everywhere). */
-      /* MOVED (the designer's notes of 15 December): Release seat joins the search's results' acts, first. */
-      f[L + "Acts"] = olaActs === (pl ? "Zwolnij miejsce,Wyloguj wszędzie" : "Release seat,Sign out everywhere") && idaActs.join() === (pl ? "Zwolnij miejsce,Wyloguj wszędzie,Usuń z licencji" : "Release seat,Sign out everywhere,Remove from licence");
-      f[L + "None"] = none[0] === (pl ? "Wyszukiwanie nie pasuje do nikogo z tej licencji." : "No one on this licence matches the search.");
+      f[L + "Shape"] = shape.crumb === (pl ? "Administracja" : "Administration") && shape.words === "colleague" && !shape.drawing
+        && JSON.stringify(shape.heads) === JSON.stringify(pl ? ["Osoby", "Zespoły"] : ["People", "Teams"]) && JSON.stringify(shape.teams) === JSON.stringify(["Support north"]);
+      f[L + "PeopleFirst"] = shape.peopleAt >= 0 && shape.teamsAt > shape.peopleAt;
+      f[L + "Rows"] = rows.length === 3 && rows.some((r) => r.indexOf("CC Colleague ca14-ida " + (pl ? "Support north · członek zespołu" : "Support north · team member")) === 0)
+        && rows.some((r) => r.indexOf("CC Colleague ca14-ola " + (pl ? "Członek zespołu" : "Team member")) === 0);
+      /* A co-administrator is offered Release seat and Sign out everywhere; anyone else Remove from licence too (ad40 holds Sign out everywhere). */
+      f[L + "ChosenOnly"] = shape.actsUnchosen === 0 && ola.others === 0 && ida.others === 0;
+      f[L + "Acts"] = ola.mine === (pl ? "Zwolnij miejsce,Wyloguj wszędzie" : "Release seat,Sign out everywhere") && ida.mine === (pl ? "Zwolnij miejsce,Wyloguj wszędzie,Usuń z licencji" : "Release seat,Sign out everywhere,Remove from licence");
+      f[L + "Down"] = down;
+      /* the control: the teams that do not match are not on the page */
+      f[L + "ByTeam"] = byTeam.people === 0 && JSON.stringify(byTeam.teams) === JSON.stringify(["Support north"]) && byTeam.all === 1;
+      f[L + "None"] = none[0] === (pl ? "Żadna osoba ani zespół nie pasuje do tego wyszukiwania." : "No person or team matches this search.");
       f[L + "Clean"] = errors.length === 0;
-      if (!f[L + "Rows"]) f[L + "Seen"] = rows;
+      seen[L] = { rows, shape, ola, ida, byTeam, errors };
     }
     const co = await bootDir(browser, {});
-    await typeIn(co.page, "#main [data-adm-find]", "colleague");
+    await typeIn(co.page, "#chrome #q", "colleague");
     await press(co.page, '#admFound [data-act="adm-find-pick"][data-v="' + DIRP.agent.person + '"]');
     await W(150);
     /* Sign out everywhere alone: removal on such a licence is the directory's (ad42). */
-    f.companyNoRemove = await co.page.evaluate((n) => document.querySelectorAll("#admFound li").length === n
-      && Array.from(document.querySelectorAll("#admFound .adm-acts button")).map((b) => b.getAttribute("data-v")).join() === "signout", DIRP.found.colleague.people.length);
+    const coSeen = await co.page.evaluate(() => ({ rows: document.querySelectorAll("#admFound li").length,
+      acts: Array.from(document.querySelectorAll("#admFound li.on .adm-acts button")).map((b) => b.getAttribute("data-v")) }));
+    f.companyNoRemove = coSeen.rows === DIRP.found.colleague.people.length && coSeen.acts.length >= 1 && coSeen.acts.every((v) => v === "signout");
     await co.page.close();
-    const { enSeen, plSeen, ...held } = f;
-    check(Object.values(held).every(Boolean), "ad33 Find a person stands in the heading before Needs a decision; typing asks the shell once the typing rests and lists the"
-      + " matches by name over team and role; one chosen offers Remove from licence, never for a co-administrator nor on a licence of the directory's"
-      + " seats; nobody found is said; English and Polish", f);
+    check(Object.values(f).every((v) => v === true), "ad33 the bar takes over Find a person, saying it searches people and teams: typing asks the shell once the typing rests, and the"
+      + " page is the words' found page, Administration as the crumb, the people first by name over team and role, the chosen row with its acts, never Remove"
+      + " for a co-administrator nor on a licence of the directory's seats, the chosen row alone with its acts, Down from the bar to the first; then the teams whose name, leader or members"
+      + " match, the others gone; nothing found is one line; English and Polish", { f, seen, coSeen });
+  },
+  /* THE FOUND LIST'S ROW KEYS AND MOUSE (ui/row-walk.js, wired in ui/administration.js wireLists): Down and Up walk the people, Enter on a
+     row and a double click show the person's team on the drawing, the words going, and a right click chooses the row and opens its menu. */
+  async ad33b(browser) {
+    const f = {};
+    const { page, errors } = await bootPeople(browser, {});
+    const key = (k) => page.evaluate((k) => { const t = document.activeElement; t.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })); }, k).then(() => W(120));
+    const on = () => page.evaluate(() => (document.activeElement && document.activeElement.getAttribute("data-adm-found")) || "");
+    await typeIn(page, "#chrome #q", "colleague");
+    const order = await page.evaluate(() => Array.from(document.querySelectorAll("#admFound li[data-adm-found]")).map((li) => li.getAttribute("data-adm-found")));
+    await page.evaluate(() => document.querySelector("#chrome #q").focus());
+    await key("ArrowDown"); const a = await on();
+    await key("ArrowDown"); const b = await on();
+    await key("ArrowUp"); const c = await on();
+    f.walk = order.length === 3 && a === order[0] && b === order[1] && c === order[0];
+    /* Enter on Ida's row: her team on the drawing, the words gone */
+    await page.evaluate((p) => document.querySelector('#admFound li[data-adm-found="' + p + '"]').focus(), PEOPLE.ida.person);
+    await key("Enter"); await W(300);
+    const entered = await page.evaluate(() => ({ drawing: !!document.querySelector("#admOrg"), words: document.querySelector("#chrome #q").value, found: !!document.querySelector("#admFound") }));
+    f.enter = entered.drawing && entered.words === "" && !entered.found;
+    /* a right click chooses the row and opens its menu */
+    await typeIn(page, "#chrome #q", "colleague");
+    const box = await page.evaluate((p) => { const r = document.querySelector('#admFound li[data-adm-found="' + p + '"]').getBoundingClientRect(); return { x: r.left + 30, y: r.top + r.height / 2 }; }, PEOPLE.nik.person);
+    await page.mouse.click(box.x, box.y, { button: "right" }); await W(300);
+    const right = await page.evaluate((p) => ({ menu: !!document.querySelector("#ctxMenu:not([hidden])") && (document.querySelector("#ctxMenu").innerText || "").trim().length > 0,
+      chosen: !!document.querySelector('#admFound li.on[data-adm-found="' + p + '"]') }), PEOPLE.nik.person);
+    f.right = right.menu && right.chosen;
+    await page.keyboard.press("Escape"); await W(150);
+    /* a double click on Ida's row shows her team */
+    const box2 = await page.evaluate((p) => { const r = document.querySelector('#admFound li[data-adm-found="' + p + '"]').getBoundingClientRect(); return { x: r.left + 30, y: r.top + r.height / 2 }; }, PEOPLE.ida.person);
+    await page.mouse.click(box2.x, box2.y, { count: 2 }); await W(400);
+    const dbl = await page.evaluate(() => ({ drawing: !!document.querySelector("#admOrg"), words: document.querySelector("#chrome #q").value }));
+    f.double = dbl.drawing && dbl.words === "";
+    f.clean = errors.length === 0;
+    await page.close();
+    check(Object.values(f).every((v) => v === true), "ad33b the found list's rows: Down and Up walk the people from the bar, Enter and a double click show the person's team with the words gone,"
+      + " and a right click chooses the row and opens its menu", { f, order, a, b, c, entered, right, dbl, errors });
   },
   async ad34(browser) {
     const f = {};
     for (const pl of [false, true]) {
       const L = pl ? "pl" : "en";
       const { page, errors } = await bootPeople(browser, { pl });
-      await typeIn(page, "#main [data-adm-find]", "colleague");
+      await typeIn(page, "#chrome #q", "colleague");
       await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + PEOPLE.ida.person + '"]');
       await W(150);
-      await press(page, '#admFound [data-act="adm-act-open"][data-v="remove"]');
+      await press(page, '#admFound li[data-v="' + PEOPLE.ida.person + '"] [data-act="adm-act-open"][data-v="remove"]');
       await hung(page);
       const b = await actBub(page);
       const findsBefore = await page.evaluate(() => window.__finds.length);
@@ -1273,10 +1331,10 @@ Object.assign(LEGS, {
     /* A team leader: the team they lead will have none until one is named. */
     for (const pl of [false, true]) {
       const { page } = await bootPeople(browser, { pl });
-      await typeIn(page, "#main [data-adm-find]", "jan");
+      await typeIn(page, "#chrome #q", "jan");
       await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + PEOPLE.jan.person + '"]');
       await W(150);
-      await press(page, '#admFound [data-act="adm-act-open"][data-v="remove"]');
+      await press(page, '#admFound li[data-v="' + PEOPLE.jan.person + '"] [data-act="adm-act-open"][data-v="remove"]');
       await hung(page);
       const b = await actBub(page);
       await page.close();
@@ -1425,11 +1483,11 @@ Object.assign(LEGS, {
       const L = pl ? "pl" : "en";
       const { page, errors } = await bootPeople(browser, { pl, teams: teamsWithOwner, found: Object.assign({}, PEOPLE.found, { "test person": ownerFound }) });
       const chips = await page.evaluate((sel) => Array.from(document.querySelectorAll(sel)).map((x) => x.getAttribute("data-p")), chipSel);
-      await typeIn(page, "#main [data-adm-find]", "colleague");
+      await typeIn(page, "#chrome #q", "colleague");
       await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + ida + '"]');
       await W(150);
       const acts = await text(page, "#admFound li.on .adm-acts button");
-      await press(page, '#admFound [data-act="adm-act-open"][data-v="signout"]');
+      await press(page, '#admFound li.on [data-act="adm-act-open"][data-v="signout"]');
       await hung(page);
       const row = await actBub(page);
       await page.evaluate(() => { window.__admRefuse = true; });
@@ -1444,10 +1502,10 @@ Object.assign(LEGS, {
       await hung(page);
       const chip = await actBub(page);
       await press(page, '#admActBub [data-act="adm-act-close"]');
-      await typeIn(page, "#main [data-adm-find]", "test person");
+      await typeIn(page, "#chrome #q", "test person");
       await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + owner.person + '"]');
       await W(150);
-      const ownerActs = await page.evaluate(() => document.querySelectorAll('#admFound [data-v="signout"]').length);
+      const ownerActs = await page.evaluate((p) => document.querySelector('#admFound li[data-v="' + p + '"]') ? document.querySelectorAll('#admFound li[data-v="' + p + '"] [data-v="signout"]').length : -1, owner.person);
       await page.close();
       f[L + "Offered"] = chips.join() === ida && acts.join() === (pl ? "Zwolnij miejsce,Wyloguj wszędzie,Usuń z licencji" : "Release seat,Sign out everywhere,Remove from licence");
       f[L + "NotOwner"] = ownerActs === 0 && chips.indexOf(owner.person) < 0;
@@ -1534,11 +1592,11 @@ Object.assign(LEGS, {
       /* A sign-in kept, as the shell tells the page: the company licence's words and nothing more; Confirm asks the shell once. */
       const { page, errors } = await bootDir(browser, { pl, teams: teamsWithOwner, kept: sh.keptAtStart === true });
       const chips = await page.evaluate((sel) => Array.from(document.querySelectorAll(sel)).map((x) => x.getAttribute("data-p")), chipSel);
-      await typeIn(page, "#main [data-adm-find]", "colleague");
+      await typeIn(page, "#chrome #q", "colleague");
       await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + ida + '"]');
       await W(150);
       const acts = await text(page, "#admFound li.on .adm-acts button");
-      await press(page, '#admFound [data-act="adm-act-open"][data-v="signout"]');
+      await press(page, '#admFound li.on [data-act="adm-act-open"][data-v="signout"]');
       await hung(page);
       const kept = await actBub(page);
       /* Each refusal the shell answered, said in the bubble as itself, the bubble still open; the browser's line only once none is kept. */
@@ -1732,10 +1790,10 @@ Object.assign(LEGS, {
       const L = pl ? "pl" : "en";
       const { page, errors } = await bootDir(browser, { pl, owner: false, lic: { by: "admin", admin } });
       const tab = await page.evaluate(() => !!document.querySelector('[data-act="to-admin"]') && !!document.querySelector("#admRoot"));
-      await typeIn(page, "#main [data-adm-find]", "colleague");
+      await typeIn(page, "#chrome #q", "colleague");
       await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + DIRP.agent.person + '"]');
       await W(150);
-      const seen = await page.evaluate(() => ({ acts: Array.from(document.querySelectorAll("#admFound .adm-acts button")).map((b) => b.getAttribute("data-v")).join(),
+      const seen = await page.evaluate(() => ({ acts: Array.from(document.querySelectorAll("#admFound li.on .adm-acts button")).map((b) => b.getAttribute("data-v")).join(),
         finds: window.__finds.join(), seats: window.__asked.indexOf("licenceSeats") >= 0 }));
       await page.close();
       f[L + "Tab"] = tab && seen.acts === "signout" && seen.finds === "colleague" && seen.seats;

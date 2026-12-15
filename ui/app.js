@@ -1409,10 +1409,59 @@
   /* ---- the chrome row -------------------------------------------------------------------- */
 
   function seg(act, items, now, cls, said) {
+    /* A segment classed "off" is greyed: it keeps its place, takes no press and no focus, and marks no part chosen. */
+    const off = /(^|\s)off(\s|$)/.test(cls || "");
     return '<div class="seg' + (cls ? " " + cls : "") + '" role="radiogroup"' + (said ? ' aria-label="' + esc(said) + '"' : "")
-      + ">" + items.map((i) =>
-      "<span" + saidOn("radio", i[0] === now) + ' data-act="' + act + '" data-v="'
-      + esc(i[0]) + '" tabindex="0">' + esc(i[1]) + "</span>").join("") + "</div>";
+      + (off ? ' aria-disabled="true"' : "") + ">" + items.map((i) =>
+      "<span" + saidOn("radio", !off && i[0] === now) + (off ? "" : ' data-act="' + act + '"') + ' data-v="'
+      + esc(i[0]) + '" tabindex="' + (off ? "-1" : "0") + '">' + esc(i[1]) + "</span>").join("") + "</div>";
+  }
+
+  /* ONE SEARCH BAR IN EVERY TAB (the designer's notes of 15 December): the same place, height and eraser everywhere, searching the
+     tab it stands in. Each tab keeps its own words (a catalog's and the Repertoire's in their place, Settings', Maintenance's and
+     Administration's in their own state); Escape clears them, a second Escape leaves the bar. Where it would find nothing it is
+     greyed, takes no press and no focus, and says so; it is never removed. */
+  const BAR_ON = ["cards", "intents", "categories", "paths"];
+  /* EN | PL does something only where the page draws a language: elsewhere in a catalog it is greyed, never removed. */
+  const LANG_ON = ["cards", "intents", "categories", "paths", "proposals"];
+  /** The words in the bar of the tab in front. */
+  function barWords() {
+    if (S.screen === "settings") return S.sx.q || "";
+    if (S.screen === "maintenance") return S.mtQ || "";
+    if (S.screen === "admin") return S.admFindQ || "";
+    if (S.screen === "new" || (S.screen === "project" && BAR_ON.indexOf(S.section) < 0)) return "";
+    return S.q || "";
+  }
+  /** What the bar says while empty, or null where this tab has nothing to search. */
+  function barPlaceholder() {
+    if (S.screen === "settings") return T("Search settings");
+    if (S.screen === "maintenance") return T("Search maintenance");
+    if (S.screen === "admin") return S.admSeats ? T("Search people with a seat") : T("Search people and teams");
+    if (S.screen === "new") return null;
+    if (S.screen === "projects") return S.home === "team" ? T("Search team members") : T("Search catalogs");
+    if (BAR_ON.indexOf(S.section) < 0) return null;
+    return S.find && S.find.scope ? T("Find in the ticked replies") : T("Search replies, scenarios and categories");
+  }
+  function barHtml() {
+    const said = barPlaceholder(), off = said == null, words = off ? "" : barWords(), shown = off ? T("No search on this page") : said;
+    return '<div class="qbar' + (off ? " off" : "") + (words ? " has" : "") + '" data-bar><input class="field grow" id="q" type="text" autocomplete="off" spellcheck="false" placeholder="'
+      + esc(shown) + '" aria-label="' + esc(shown) + '" value="' + esc(words) + '"' + (off ? ' disabled tabindex="-1"' : "") + ">"
+      + '<button type="button" class="qclr" data-act="bar-clear" tabindex="-1" aria-label="' + esc(T("Clear search text")) + '"'
+      + (off || !words ? " disabled" : "") + ">" + I("clear") + "</button></div>";
+  }
+  /** The bar's words set for the tab in front, and its page painted to them. */
+  function barSet(v) {
+    const was = barWords();
+    if (S.screen === "settings") { S.sx.q = v; sxPagePaint(); }
+    else if (S.screen === "maintenance") { S.mtQ = v; paintMain(); }
+    else if (S.screen === "admin") admBarInput(v);
+    else { S.q = v; clearTimeout(qPaint); if (v === "" || was === "") paintMain(); else qPaint = setTimeout(paintMain, Q_PAUSE_MS); }
+    const box = document.querySelector("#chrome [data-bar]");
+    if (box) {
+      box.classList.toggle("has", !!v);
+      const x = box.querySelector(".qclr");
+      if (x) x.disabled = !v || box.classList.contains("off");
+    }
   }
 
   function paintChrome() {
@@ -1420,19 +1469,15 @@
     const bar = $("#chrome");
     /* THE ROW IS HIDDEN RATHER THAN EMPTIED WHERE A SCREEN HAS NOTHING TO PUT IN IT, and
        `hidden` alone does not hide it - the rule that makes it is below the marked line in
-       index.html and says so. Settings used to be such a screen; since board 465 it is a cover
-       over whatever screen is behind, which keeps its own chrome row. */
+       index.html and says so. */
     bar.hidden = false;
-    /* A SCREEN TAB HAS NO CHROME ROW: its page carries its own search and acts (board 965, S1). */
-    if (onScreenTab() || S.screen === "admin") { bar.innerHTML = ""; bar.hidden = true; return; }
+    if (onScreenTab() || S.screen === "admin") { bar.innerHTML = barHtml(); return; }
     if (S.wiz) return wizChrome();
     /* A TAB THAT WOULD NOT OPEN HAS NO CONTROLS: every one of them would act on a project that is not on screen. */
     if (S.screen === "unopened") { $("#chrome").innerHTML = ""; bar.hidden = true; return; }
     if (doorShown()) { $("#chrome").innerHTML = ""; bar.hidden = true; return; }
     if (S.screen === "projects") {
-      $("#chrome").innerHTML =
-        '<input class="field grow" id="q" placeholder="' + esc(T("Search catalogs"))
-        + '" value="' + esc(S.q) + '">';
+      $("#chrome").innerHTML = barHtml();
       return;
     }
     const p = S.open;
@@ -1445,10 +1490,10 @@
        English and 106 in Polish while the search box had already floored at 22px. The wrap and
        the field's floor are in index.html; this class is what they key off. */
     const all = langs();
-    /* NOT ON THE LINT LIST, which has no language column to choose: there the control did
-       nothing and at 900px its room was what the lint's own filter needed (polish 04, item 11). */
-    const lang = all.length > 1 && S.section !== "lint"
-      ? seg("lang", all.map((c) => [c, c.toUpperCase()]), S.lang, "langs") /* plant:sm23-both */
+    /* GREYED ON THE LINT LIST, which has no language column to choose: the row's controls keep their places on every page, and at
+       900px the greyed search bar gives up the room the lint's own filter needs (index.html, .qbar.off). */
+    const lang = all.length > 1
+      ? seg("lang", all.map((c) => [c, c.toUpperCase()]), S.lang, "langs" + (LANG_ON.indexOf(S.section) < 0 ? " off" : "")) /* plant:sm23-both */
       : "";
     /* A FOURTH ITEM SINCE BOARD 544, and on this segment rather than on a second control
        because the list it narrows is one list. It is there whether or not anything is awaiting,
@@ -1459,9 +1504,7 @@
                         ["warnings", T("Warnings")], ["awaiting", T("Awaiting")],
                         ["suggestions", T("Suggestions")]], S.lfilter)
       : "";
-    $("#chrome").innerHTML =
-      '<input class="field grow" id="q" placeholder="'
-      + esc(S.find && S.find.scope ? T("Find in the ticked replies") : T("Search replies, scenarios and categories")) + '" value="' + esc(S.q) + '">'
+    $("#chrome").innerHTML = barHtml()
       /* FIND AND REPLACE, BESIDE THE SEARCH THAT HOLDS THE WORD (C09, 9a): a glyph and no word, as the table's order
          arrows are, so the row keeps the room the 900px minimum needs; Ctrl+H does the same. */
       + (S.section === "cards" ? '<button class="btn icon" data-act="find-open" title="'
@@ -17586,6 +17629,9 @@
     const at = S.screens.indexOf(id);
     if (at < 0) return false;
     S.screens.splice(at, 1);
+    /* A tab closed takes the bar's words with it. */
+    if (id === "settings") S.sx.q = "";
+    if (id === "maintenance") S.mtQ = "";
     const from = S.screenFrom[id] || "";
     delete S.screenFrom[id];
     delete S.screenAt[id];
@@ -18032,6 +18078,12 @@
 
   const ACTS = {
     ...VR_ACTS,
+    /* The bar's eraser: the words go and the caret stays in the bar. */
+    "bar-clear": () => {
+      const q = $("#q");
+      if (!q || q.disabled) return;
+      q.value = ""; barSet(""); q.focus();
+    },
     "to-projects": async (el) => {
       /* THE BAND'S OVERVIEW TAB, OR CTRL+UP (ovChord), FROM A CATALOG: its window travels to its card once the Overview is painted */
       const from = el && (el.__travel || (el.closest && el.closest("#tabs"))) && S.screen === "project" && S.open && !onScreenTab() /* plant:ovm-screen */
@@ -18066,7 +18118,8 @@
       const raw = el.getAttribute("data-v");
       const v = raw === "library" ? "library" : raw === "team" ? "team" : "overview";
       if (v === "team") return openHomeTeam();
-      S.home = v; S.teamPickDir = "";
+      /* Choosing a place on the left clears the bar's words. */
+      S.home = v; S.teamPickDir = ""; S.q = "";
       if (S.screen !== "projects") await ACTS["to-projects"](el);
       else paint();
     },
@@ -20810,13 +20863,15 @@
     /* Last: a standing Undo is put away only where nothing above, and nothing else that took this press, wanted it. */
     else if (e.key === "Escape" && !e.defaultPrevented && S.tour == null && !S.wiz && !S.menu && !S.ctx && !S.acctPop && !S.mkOn
       && !(e.target && e.target.closest && e.target.closest("input, textarea, select, [contenteditable]"))) undoDismiss();
-    else if (e.key === "Escape" && S.screen === "settings" && S.sx.q && S.tour == null) {
-      S.sx.q = "";
-      paintMain();
-      const q = $("#sxQ");
-      if (q && q.focus) q.focus();
-    }
   });
+  /* ESCAPE IN THE BAR: words standing are cleared, the caret staying; with none, the bar is left. Taken before any other Escape
+     (a cover's, Administration's own), except find and replace's, whose word the bar holds and whose Escape closes it. */
+  document.addEventListener("keydown", (e) => {
+    const t = e.target;
+    if (e.key !== "Escape" || !t || t.id !== "q" || S.cover || S.tour != null || S.find) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (t.value) { t.value = ""; barSet(""); } else t.blur();
+  }, true);
   /* CTRL+H OPENS FIND AND REPLACE, and Ctrl+A with the cards table focused ticks every card it shows: in a field both are
      the field's own. Handlers ask the registry (board 965, S4). */
   document.addEventListener("keydown", (e) => {
@@ -21064,13 +21119,7 @@
     if (el.getAttribute && el.getAttribute("data-vr") && vrInput(el)) return;
     /* THE LIST FOLLOWS A PAUSE IN THE TYPING, NOT EACH KEY (sense pass 3, item 31): a team's
        table took up to a fifth of a second to build, once per key. */
-    if (el.id === "q") {
-      S.q = el.value;
-      clearTimeout(qPaint);
-      qPaint = setTimeout(paintMain, Q_PAUSE_MS);
-      return;
-    }
-    if (el.id === "sxQ" && S.screen === "settings") { S.sx.q = el.value; sxPagePaint(); return; }
+    if (el.id === "q") { barSet(el.value); return; }
     if (el.id === "findTo" && S.find) { S.find.to = el.value; findBodyPaint(); return; }
     /* The picker's list follows the typing in place; the field itself is never rebuilt under the caret. */
     if (el.id === "pathsNewFind" && S.pathsNew) {
@@ -21343,7 +21392,7 @@
   } = Object.assign(CORE, window.STUDIO_SCREENS.team(CORE));
   Object.assign(ACTS, TEAM_ACTS);
   const {
-    ADMIN_ACTS, adminOn, paintAdmin
+    ADMIN_ACTS, admBarInput, adminOn, paintAdmin
   } = Object.assign(CORE, window.STUDIO_SCREENS.admin(CORE));
   Object.assign(ACTS, ADMIN_ACTS);
 

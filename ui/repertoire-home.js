@@ -571,6 +571,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const back = focused ? (focused.getAttribute("data-dir") ? '[data-cv][data-dir="' + CSS.escape(focused.getAttribute("data-dir")) + '"]' : focused.getAttribute("data-cv") === "team" ? '[data-cv="team"][data-i="' + focused.getAttribute("data-i") + '"]' : "") : "";
     m.innerHTML = '<div class="pad projects ov">' + head + updateStripHtml()
       + (S.follow ? '<div class="zones' + (few ? " few" : "") + '"><div class="zone-y"><div class="zh">' + esc(T("Yours: what you publish, and to which teams")) + "</div>" : "")
+      + (q && hasProjects && !left.length && !teamsShown.length ? '<p class="sx-none" data-ov-none>' + esc(T("No catalog matches this search.")) + "</p>" : "")
       + '<div class="canvas' + (few ? " few" : "") + '"><div class="ccol">' + leftHtml + '</div><div class="cgap"></div><div class="tcol">' + rightHtml + "</div></div>"
       + (S.follow ? "</div>" + ovZoneHtml(S.follow) + "</div>" : "") /* plant:cz-zone */
       + keys + fileToastHtml()
@@ -741,11 +742,13 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const none = emptyBlockHtml();
     const pill = (key, name, num, on) => "<a" + saidOn("filter", on) + ' data-act="section" data-v="' + esc(key)
       + '" tabindex="0">' + esc(name) + '<span class="num">' + esc(num) + "</span></a>";
+    /* While words stand each filter counts the catalogs it would show under them, never the totals. */
+    const counted = q ? kept.filter(match) : kept;
     const filters = '<div class="lib-bar"><div class="lib-filters">'
-      + pill("all", T("All"), kept.length, S.pfilter === "all") /* plant:txpr-pr8 */
-      + pill("changes", T("With changes to publish"), kept.filter(hasChanges).length, S.pfilter === "changes")
-      + pill("published", T("Published"), kept.filter(isPublished).length, S.pfilter === "published") /* plant:txpr-pr16 */
-      + pill("desks", T("Read by a team"), kept.filter(isReadByTeam).length, S.pfilter === "desks")
+      + pill("all", T("All"), counted.length, S.pfilter === "all") /* plant:txpr-pr8 */
+      + pill("changes", T("With changes to publish"), counted.filter(hasChanges).length, S.pfilter === "changes")
+      + pill("published", T("Published"), counted.filter(isPublished).length, S.pfilter === "published") /* plant:txpr-pr16 */
+      + pill("desks", T("Read by a team"), counted.filter(isReadByTeam).length, S.pfilter === "desks")
       + '</div><div class="lib-bar-acts">'
       + '<button type="button" class="btn sm" data-act="open-catalog">' + I("open-project") + esc(T("Open a catalog file…")) + "</button>" /* plant:oc-bar */
       + '<button type="button" class="btn sm" data-act="bring">' + I("import") + esc(T("Bring in your replies")) + "</button>"
@@ -790,6 +793,8 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       + filters
       + (kept.length ? "" : none)
       + (kept.length ? '<div class="pane lib-pane"><table>' + head + rows + "</table></div>" : "")
+      /* With words in the bar and no catalog found, the one line of the designer's sheet. */
+      + (q && kept.length && !list.length ? '<p class="sx-none" data-lib-none>' + esc(T("No catalog matches this search.")) + "</p>" : "")
       + fileToastHtml()
       + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
       + "</div>";

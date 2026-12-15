@@ -336,7 +336,9 @@ async function main(argv) {
   const plAll = text(plPages.join("\n") + pl.tabs().map((t) => t.said).join(" "));
   const enMiss = WORDS.filter(([n, en]) => PAINTED_NOW.indexOf(n) >= 0 && enAll.indexOf(text(en)) < 0 && n !== 10);
   const plMiss = WORDS.filter(([n, , plw]) => PAINTED_NOW.indexOf(n) >= 0 && plAll.indexOf(text(plw)) < 0 && n !== 10);
-  const search = /placeholder="Search settings"/.test(navHtml()) && /placeholder="Szukaj w ustawieniach"/.test(plPages.join(""));
+  /* MOVED (the designer's notes of 15 December): the Settings search is the bar in the tab's row, no longer a field in the nav. */
+  const search = /placeholder="Search settings"/.test(home.node("#chrome").innerHTML) && /placeholder="Szukaj w ustawieniach"/.test(pl.home.node("#chrome").innerHTML)
+    && !/<input/.test(navHtml());
   check(enMiss.length === 0 && plMiss.length === 0 && search,
     "st10b and those it paints now are on the tab, its nav and its pages, in each language: "
     + JSON.stringify({ en: enMiss.map((r) => r[0]), pl: plMiss.map((r) => r[0]), search }));

@@ -290,7 +290,7 @@ const LEGS = {
           heads: Array.from(document.querySelectorAll("#main .sg.th span")).map(t).filter(Boolean), names: rows.map((r) => t(r.querySelector("b"))),
           teams: rows.map((r) => t(r.querySelector("[data-seat-team]"))), own: t(rows[0] && rows[0].querySelector(".ac-ok")),
           eve: (() => { const r = rows.find((x) => /Eve Pike/.test(t(x))); return r ? { gone: r.classList.contains("gone"), text: t(r) } : null; })(),
-          placeholder: (document.querySelector("[data-adm-find]") || {}).placeholder || "" };
+          placeholder: (document.querySelector("#chrome #q") || {}).placeholder || "" };
       });
       await page.keyboard.press("Escape");
       await W(200);
@@ -358,7 +358,7 @@ const LEGS = {
     /* The search's results on the drawing offer Release seat too. */
     const s = await boot(browser, {});
     await toAdmin(s.page);
-    await s.page.type("[data-adm-find]", "Finn");
+    await s.page.type("#chrome #q", "Finn");
     await s.page.waitForFunction(() => !!document.querySelector("#main .adm-found li"), { timeout: 3000 }).catch(() => {});
     await s.page.evaluate(() => document.querySelector("#main .adm-found li").click());
     await W(100);
