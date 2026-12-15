@@ -1355,8 +1355,9 @@ table.map td.miss{overflow-wrap:anywhere}
 :root{--off:.45}
 .qbar.off,.chrome .seg.off{opacity:var(--off);pointer-events:none}
 .qbar.off>#q{background:transparent;box-shadow:none}
-/* A greyed bar gives up its room before any control does: at 900px on the lint list EN | PL and the lint's filter keep theirs. */
-.chrome>.qbar.off,.qbar.off>#q{min-width:0}
+/* The lint list's greyed bar gives up its room before any control does, so EN | PL and the lint's filter keep theirs at 900px. Every
+   other bar, greyed or live, keeps its 180px floor and the language segment wraps instead (tests/langs.mjs 5c). */
+.chrome>.qbar.yields,.qbar.yields>#q{min-width:0}
 .chrome .seg.langs{flex:0 1 auto;flex-wrap:wrap;row-gap:2px}
 
 /* THE BASIS ABOVE IS THE WHOLE OF WHY THE SEGMENT DOES NOT WRAP AT THREE LANGUAGES, and it cost

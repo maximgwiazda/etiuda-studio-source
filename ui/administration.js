@@ -398,13 +398,13 @@
       : people.length ? '<h3 class="res-h">' + esc(T("People")) + '</h3><ul class="adm-found" id="admFound" role="listbox" aria-label="' + esc(T("People")) + '">'
         + people.map((x, i) => "<li" + saidOn("option", S.admFindPick === x.person) + ' tabindex="0" data-act="adm-find-pick" data-v="'
         + esc(x.person) + '" data-adm-found="' + esc(x.person) + '" data-adm-act-anchor="found:' + esc(x.person) + '" data-address-shown="' + esc((rows[i].indexOf("adm-addr") >= 0 && x.address) || "") + '">' + rows[i] + "</li>").join("") + "</ul>" : "";
-    /* A TEAM FOUND BY ITS NAME OR LEADER comes whole; one found by its members shows those members alone, and its count counts them, as
-       every number on a found page counts what is shown under it. The full numbers come back with the drawing when the words go. */
+    /* A TEAM FOUND BY ITS NAME OR LEADER comes whole; one found by its members shows those members alone. Its size is a fact of the team
+       and stays, and the members not shown go in the card's own "more" chip. */
     const hit = (x) => !!x && searchFold(String(x)).indexOf(want) >= 0;
     const shownTeam = (t) => {
       if (hit(t.label) || (t.lead && (hit(t.lead.name) || hit(t.lead.address)))) return t;
       const members = t.members.filter((p) => p && (hit(p.name) || hit(p.address)));
-      return Object.assign({}, t, { members, size: members.length });
+      return Object.assign({}, t, { members });
     };
     const teams = want ? teamsFound(m, want).map(shownTeam) : [];
     const teamsHtml = teams.length ? '<h3 class="res-h">' + esc(T("Teams")) + '</h3><div class="tcards">' + teams.map(cardHtml).join("") + "</div>" : "";

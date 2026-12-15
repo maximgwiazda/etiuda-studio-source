@@ -32,9 +32,10 @@
  *       front are the same at the press and after it
  *   sb8 typing on Replies, Scenarios and Categories narrows the page to fewer rows, and words that match nothing leave none; Paths takes
  *       the words too
- *   sb9 on a found page every number counts what is shown under it: the Library's filters count the catalogs the words leave, a team on
- *       Administration's found page found by a member shows that member and counts one, a team found by its name comes whole, and the
- *       full numbers come back when the words go (the Team page's heading is tests/team-page.mjs tp9's)
+ *   sb9 on a found page the results under a heading are counted as shown: the Library's filters count the catalogs the words leave; a
+ *       team on Administration's found page found by a member shows that member and keeps its size, a fact of the team, with the members
+ *       not shown in its "more" chip, a team found by its name comes whole, and the full numbers stand when the words go (the Team page's
+ *       heading is tests/team-page.mjs tp9's)
  *
  * WHAT IT CANNOT SEE: the real window. Administration's found page and its rows are tests/administration-tab.mjs ad33 and ad33b's, the
  * Team page's member search tests/team-page.mjs tp9's. Studio's sample has no path, so sb8 proves Paths takes the words, not that it
@@ -94,7 +95,7 @@ const SEATS = [{ person: ME, name: "Olga Nowak", address: "olga@example.test", p
   { person: BEN, name: "Ben Moss", address: "ben@example.test", proved: "2026-11-02", you: false, leader: true },
   { person: GRETA, name: "Greta Ilves", address: "greta@example.test", proved: "2026-11-03", you: false, leader: false },
   { person: NADIA, name: "Nadia Greene", address: "nadia@example.test", proved: "2026-11-03", you: false, leader: false }];
-const TEAMS = [{ team: "t-000000000000ab01", label: "Night shift", lead: ADA, size: 2, members: [{ person: GRETA, name: "Greta Ilves", address: null }] },
+const TEAMS = [{ team: "t-000000000000ab01", label: "Night shift", lead: ADA, size: 5, members: [{ person: GRETA, name: "Greta Ilves", address: null }, { person: P("c2"), name: "Halina Jorda", address: null }] },
   { team: "t-000000000000ab02", label: "Day shift", lead: BEN, size: 1, members: [] },
   { team: "t-000000000000ab03", label: "Returns", lead: ME, size: 2, members: [{ person: NADIA, name: "Nadia Greene", address: null }] }];
 const FOUND = { gre: { people: [
@@ -288,11 +289,18 @@ async function main() {
       const row = await narrow.page.evaluate(() => {
         const r = (e) => (e ? e.getBoundingClientRect() : null), top = document.querySelector("#topline");
         const langs = r(document.querySelector("#chrome .seg.langs")), lf = r(Array.from(document.querySelectorAll("#chrome .seg")).find((s) => s.querySelector('[data-act="lfilter"]')));
-        const btns = r(document.querySelector("#tbtns")), q = r(document.querySelector("#chrome #q"));
-        return { langs: langs && { l: langs.left, r: langs.right, t: langs.top }, lf: lf && { l: lf.left, r: lf.right, t: lf.top }, btns: btns && { l: btns.left },
+        const btns = r(document.querySelector("#tbtns")), q = r(document.querySelector("#chrome #q")), floor = getComputedStyle(document.querySelector("#chrome #q")).minWidth;
+        return { floor, langs: langs && { l: langs.left, r: langs.right, t: langs.top }, lf: lf && { l: lf.left, r: lf.right, t: lf.top }, btns: btns && { l: btns.left },
           q: q && { w: q.width, t: q.top }, over: top ? top.scrollWidth - top.clientWidth : null };
       });
+      /* only the lint list's greyed bar gives up its floor; elsewhere a greyed bar keeps the live bar's 180px and the segment wraps */
+      await act(narrow.page, "section", { "data-v": "settings" });
+      const otherFloor = await narrow.page.evaluate(() => getComputedStyle(document.querySelector("#chrome #q")).minWidth);
+      await act(narrow.page, "section", { "data-v": "cards" });
+      const liveFloor = await narrow.page.evaluate(() => getComputedStyle(document.querySelector("#chrome #q")).minWidth);
       await narrow.page.close();
+      f.floors = row.floor === "0px" && otherFloor === "180px" && liveFloor === "180px";
+      seen.floors = { lint: row.floor, other: otherFloor, live: liveFloor };
       f.lint900 = !!row.langs && !!row.lf && !!row.btns && row.over <= 0 && row.langs.r <= row.lf.l + 1 && row.lf.r <= row.btns.l + 1 && row.q.w > 0 && Math.abs(row.langs.t - row.lf.t) < 4;
       f.lint900Clean = narrow.errors.length === 0;
       seen.lint900 = row;
@@ -504,27 +512,30 @@ async function main() {
         .map((a) => [a.getAttribute("data-v"), +((a.querySelector(".num") || {}).textContent || -1)])));
       const cards = () => page.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll("#main .team-card")).map((c) => [c.getAttribute("data-label"),
         { count: ((c.querySelector(".ax-h .mono, .ax-count") || {}).textContent || "").trim(), chips: Array.from(c.querySelectorAll(".ax-pchip:not(.more)")).map((x) => x.textContent.trim()),
-          more: ((c.querySelector(".ax-pchip.more") || {}).textContent || "").trim(), text: c.innerText.replace(/\s+/g, " ") }])));
+          more: ((c.querySelector(".ax-pchip.more") || {}).textContent || "").replace(/\s+/g, " ").trim(), text: c.innerText.replace(/\s+/g, " ") }])));
       /* the Library's filters count the catalogs the words leave, and the whole again once they go */
       await act(page, "home", { "data-v": "library" });
       seen.libAll = await pills();
       await type(page, "quay"); seen.libFound = await pills();
       await type(page, ""); seen.libBack = await pills();
       f.library = seen.libAll.all === 3 && seen.libFound.all === 1 && seen.libBack.all === 3;
-      /* Administration: a team found by a member shows that member alone and counts one; found by its name it comes whole */
+      /* Administration: a team found by a member shows that member alone and keeps its size; found by its name it comes whole */
       await act(page, "to-admin"); seen.drawn = await cards();
       await type(page, "gre"); await sleep(900); seen.byMember = await cards();
       await type(page, "night"); await sleep(900); seen.byName = await cards();
       await type(page, ""); await sleep(600); seen.back = await cards();
-      f.byMember = !!seen.byMember["Night shift"] && /team members: 1\b/.test(seen.byMember["Night shift"].text) && !seen.byMember["Night shift"].more
-        && JSON.stringify(seen.byMember["Night shift"].chips.map((x) => x.replace(/^[A-Z]{2}\s*/, ""))) === JSON.stringify(["Greta Ilves"])
-        && /team members: 1\b/.test((seen.byMember.Returns || {}).text || "") && !seen.byMember["Day shift"];
-      f.byName = /team members: 2\b/.test((seen.byName["Night shift"] || {}).text || "") && /more: 1/.test((seen.byName["Night shift"] || {}).text || "");
-      f.back = /team members: 2\b/.test((seen.back["Night shift"] || {}).text || "") && /team members: 2\b/.test((seen.back.Returns || {}).text || "");
+      const names = (c) => JSON.stringify(((c || {}).chips || []).map((x) => x.replace(/\s+/g, " ").replace(/^[A-Z]{2}\s*/, "")));
+      /* a team's size is a fact of the team: it stays, and the members not shown go in the drawing's own "more" chip */
+      f.byMember = /team members: 5\b/.test((seen.byMember["Night shift"] || {}).text || "") && (seen.byMember["Night shift"] || {}).more === "more: 4"
+        && names(seen.byMember["Night shift"]) === JSON.stringify(["Greta Ilves"])
+        && /team members: 2\b/.test((seen.byMember.Returns || {}).text || "") && (seen.byMember.Returns || {}).more === "more: 1" && !seen.byMember["Day shift"];
+      f.byName = /team members: 5\b/.test((seen.byName["Night shift"] || {}).text || "") && (seen.byName["Night shift"] || {}).more === "more: 3"
+        && names(seen.byName["Night shift"]) === JSON.stringify(["Greta Ilves", "Halina Jorda"]);
+      f.back = /team members: 5\b/.test((seen.back["Night shift"] || {}).text || "") && /team members: 2\b/.test((seen.back.Returns || {}).text || "");
       f.clean = errors.length === 0;
       await page.close();
-      check(held(f), "sb9 on a found page every number counts what is shown under it: the Library's filters count the catalogs the words leave, a team found by"
-        + " a member shows that member and counts one while a team found by its name comes whole, and the full numbers come back when the words go", { f, seen, errors });
+      check(held(f), "sb9 on a found page the results under a heading are counted as shown: the Library's filters count the catalogs the words leave; a team found by"
+        + " a member shows that member and keeps its size, the rest in its more chip, a team found by its name comes whole, and the numbers stand again when the words go", { f, seen, errors });
     });
   } finally {
     await browser.close();

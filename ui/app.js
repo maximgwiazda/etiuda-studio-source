@@ -1444,7 +1444,9 @@
   }
   function barHtml() {
     const said = barPlaceholder(), off = said == null, words = off ? "" : barWords(), shown = off ? T("No search on this page") : said;
-    return '<div class="qbar' + (off ? " off" : "") + (words ? " has" : "") + '" data-bar><input class="field grow" id="q" type="text" autocomplete="off" spellcheck="false" placeholder="'
+    /* Only the lint list's greyed bar gives up its floor, so its own filter keeps its place at 900px; elsewhere the segment wraps. */
+    const yields = off && S.screen === "project" && S.section === "lint";
+    return '<div class="qbar' + (off ? " off" : "") + (yields ? " yields" : "") + (words ? " has" : "") + '" data-bar><input class="field grow" id="q" type="text" autocomplete="off" spellcheck="false" placeholder="'
       + esc(shown) + '" aria-label="' + esc(shown) + '" value="' + esc(words) + '"' + (off ? ' disabled tabindex="-1"' : "") + ">"
       + '<button type="button" class="qclr" data-act="bar-clear" tabindex="-1" aria-label="' + esc(T("Clear search text")) + '"'
       + (off || !words ? " disabled" : "") + ">" + I("clear") + "</button></div>";
