@@ -7,7 +7,8 @@
    their names and seats (studio:licence-seats, seat/list). Confirm and Withdraw the change are one press of the shell's Change team leader
    (studio:licence-team-leader, team/leader). */
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).admin = function (core) {
-  const { $, API, I, S, T, bubbleModule, errOf, esc, firstNameOf, leadSeatsLoad, onScreen, ownerOn, paint, saidOn, saidText, signedIn, teamDefaultName } = core;
+  const { $, API, I, S, T, bubbleModule, errOf, esc, firstNameOf, leadSeatsLoad, onScreen, openHomeTeam, ownerOn, paint, saidOn, saidText, signedIn, switchAsking,
+    teamDefaultName } = core;
 
   /** The licences this person administers, as the shell hands them ({licence, name, role, held, of}), and the one the tab shows. */
   const adminsOf = () => (S.lic && Array.isArray(S.lic.administers) ? S.lic.administers : []);
@@ -83,11 +84,13 @@
     return adminsOf().length > 1 ? '<button type="button" class="adm-org" aria-expanded="' + !!S.admLics + '" data-act="adm-lic" data-adm-chooser>' + org + I("chevron-down") + "</button>" : org; /* plant:adm-chooser */
   }
   function headHtml(m) {
-    const needs = m.needs.length ? '<div class="adm-flags" data-adm-needs><span class="pc-lbl">' + esc(T("Needs a decision")) + "</span>"
+    const ask = whoAsking();
+    const needs = m.needs.length || ask ? '<div class="adm-flags" data-adm-needs><span class="pc-lbl">' + esc(T("Needs a decision")) + "</span>"
+      + (ask ? '<button type="button" class="gapchip" data-act="adm-who-show" data-adm-who-chip><i class="adm-d8" aria-hidden="true"></i>' + esc(T("Who may take a seat")) + "</button>" : "")
       + m.needs.map((t) => '<button type="button"' + saidOn("open", S.admOpen === t.team, "gapchip") + ' data-act="adm-open" data-v="' + esc(t.team) + '">'
         + '<span class="ax-ring sm"></span>' + esc(T("{TEAM} has no team leader", { TEAM: t.label })) + "</button>").join("") + "</div>" : "";
     return '<header class="adm-head"><div><h2>' + orgTitle() + "</h2>" + chooserHtml() + '<p class="lede">'
-      + esc(T("people: {N} · teams: {TEAMS}", { N: m.people + (m.more ? "+" : ""), TEAMS: m.teams.length + (m.more ? "+" : "") })) + "</p></div>" + findHtml() + needs + "</header>";
+      + esc(T("team members: {N} · teams: {TEAMS}", { N: m.people + (m.more ? "+" : ""), TEAMS: m.teams.length + (m.more ? "+" : "") })) + "</p></div>" + findHtml() + needs + "</header>";
   }
   function seatLine(label, pool) {
     if (!pool || !Number.isFinite(Number(pool.of))) return "";
@@ -130,10 +133,10 @@
     const seated = new Set((Array.isArray(S.licSeats) ? S.licSeats : []).map((x) => x && x.person));
     const tr = a.transfer;
     return a.coadmins.map((x) => {
-      if (x.coadmin) return '<li data-adm-pending="' + esc(x.coadmin) + '"><span class="si-av s">@</span><span class="ax-tt"><b>' + esc(x.address || T("Address added on another computer")) + '</b><small class="adm-wait">'
+      if (x.coadmin) return '<li data-adm-pending="' + esc(x.coadmin) + '" data-address="' + esc(x.address || "") + '"><span class="si-av s">@</span><span class="ax-tt"><b>' + esc(x.address || T("Address added on another computer")) + '</b><small class="adm-wait">'
         + esc(saidByDay((DATE) => T("Becomes a co-administrator on signing in before {DATE}", { DATE }), x.lapses)) + "</small>" + link("adm-co-withdraw", x.coadmin, T("Withdraw")) + "</span></li>"; /* plant:adm-pending */
       const waits = tr && tr.to === x.person;
-      return '<li data-adm-coadmin="' + esc(x.person) + '"' + pressable("co-remove", "co:" + x.person, x.person) + '><span class="si-av s">' + esc(initials(x.name || x.address)) + '</span><span class="ax-tt"><b>' + esc(x.name || x.address || "")
+      return '<li data-adm-coadmin="' + esc(x.person) + '" data-name="' + esc(x.name || "") + '" data-address="' + esc(x.name ? "" : x.address || "") + '"' + pressable("co-remove", "co:" + x.person, x.person) + '><span class="si-av s">' + esc(initials(x.name || x.address)) + '</span><span class="ax-tt"><b>' + esc(x.name || x.address || "")
         + "</b><small>" + esc(T("Co-administrator")) + "</small>" + (seated.has(x.person) ? "" : '<span class="adm-tag">' + esc(T("Uses no seat")) + "</span>")
         + (waits ? '<small class="adm-wait" data-adm-transfer>' + esc(saidByDay((DATE) => T("Becomes the owner on opening Studio before {DATE}", { DATE }), tr.lapses)) + "</small>"
           + (isOwner() ? link("adm-transfer-cancel", "", T("Cancel transfer")) : "") : "") + "</span></li>"; /* plant:adm-transfer */
@@ -156,15 +159,38 @@
     const seats = unread + bar; /* plant:adm-seats-head */
     return '<div class="ax-root" id="admRoot"><div class="rt-h"><b>' + esc(org) + "</b></div>"
       + '<div class="pc-lbl">' + esc(T("Administrators")) + "</div>" + lapsedHtml() + adminSaidHtml() + '<ul class="rt-people">'
-      + (owner ? '<li data-adm-owner' + (isOwner() && coadminsOn().length ? pressable("transfer", "owner", "") : "") + '><span class="si-av s">' + esc(initials(owner.name)) /* plant:adm-owner-press */
+      + (owner ? '<li data-adm-owner data-name="' + esc(owner.name || "") + '"' + (isOwner() && coadminsOn().length ? pressable("transfer", "owner", "") : "") + '><span class="si-av s">' + esc(initials(owner.name)) /* plant:adm-owner-press */
         + '</span><span class="ax-tt"><b>' + esc(leaderName(owner)) + "</b><small>" + esc(T("Owner")) + "</small></span></li>" : "")
       + coadminRows(m) + "</ul>" + addCoadminHtml()
-      + (seats ? '<div class="pc-lbl">' + esc(T("Seats")) + "</div>" + seats : "") + "</div>";
+      + (seats ? '<div class="pc-lbl">' + esc(T("Seats")) + "</div>" + seats : "")
+      + (S.licSeatsOver ? '<p class="adm-over" data-adm-seats-over>' + esc(T("More seats are in use than the licence holds. At their next check, the people beyond it lose their seats; those the owner chose on the Team page keep theirs.")) + "</p>" : "")
+      + (seatsListed() ? '<button type="button" class="btn sm adm-add" data-act="adm-seats-open" data-adm-seats-open>' + esc(T("Show everyone with a seat")) + "</button>" : "")
+      + whoHtml() + "</div>";
+  }
+  /* WHO MAY TAKE A SEAT: drawn for the owner alone, on the licence this account owns, never where the seats follow the company's directory.
+     A press acts at once (the shell's studio:licence-switch). While the question asked once waits, the block is tinted with a dot and the
+     press only moves the choice, which Keep this choice then keeps. */
+  const whoOn = () => !!(S.lic && S.lic.signinOwner === true && typeof S.lic.orgDesks === "boolean") && !companyLic()
+    && (!shownLic() || shownLic().role === "owner");
+  const whoAsking = () => whoOn() && switchAsking();
+  function whoHtml() {
+    if (!whoOn()) return "";
+    const ask = whoAsking();
+    const now = ask && (S.switchPick === "on" || S.switchPick === "off") ? S.switchPick : S.lic.orgDesks ? "on" : "off";
+    const act = ask ? "switch-pick" : "lic-switch";
+    const radio = (v, words) => '<div class="adm-rd' + (v === now ? " on" : "") + '" role="radio" aria-checked="' + (v === now) + '" tabindex="' + (v === now ? "0" : "-1")
+      + '" data-act="' + act + '" data-v="' + v + '"><i class="rd" aria-hidden="true"></i><span>' + esc(words) + "</span></div>";
+    const said = S.licSwitchSaid ? '<p class="vb-said" data-switch-refused>' + esc(saidText(S.licSwitchSaid)) + "</p>" : "";
+    return '<div class="whom' + (ask ? " ask" : "") + '" id="admWho" data-adm-who' + (ask ? " data-adm-who-ask" : "") + '><div class="pc-lbl" id="admWhoH">'
+      + (ask ? '<i class="adm-d8" aria-hidden="true"></i>' : "") + esc(T("Who may take a seat")) + '</div><div role="radiogroup" aria-labelledby="admWhoH">'
+      + radio("off", T("People a team leader adds")) + radio("on", T("Anyone who signs in")) + "</div><p>"
+      + esc(ask ? T("The licence has arrived, so this waits for one answer. It can be changed here at any time.") : T("Changing this keeps everyone already seated.")) + "</p>"
+      + (ask ? '<button type="button" class="btn sm solid" data-act="switch-ask">' + esc(T("Keep this choice")) + "</button>" : "") + said + "</div>";
   }
   function benchHtml(m) {
     if (!m.bench.length) return "";
     return '<div class="bench" data-adm-bench><div class="pc-lbl">' + esc(T("Team leaders who lead no team")) + "</div>"
-      + m.bench.map((l) => '<div class="bn' + (S.admPick === l.person && S.admOpen ? " pick" : "") + '" data-bench="' + esc(l.person) + '"><span class="si-av s">'
+      + m.bench.map((l) => '<div class="bn' + (S.admPick === l.person && S.admOpen ? " pick" : "") + '" data-bench="' + esc(l.person) + '" data-adm-act-anchor="bn:' + esc(l.person) + '"><span class="si-av s">'
         + esc(initials(l.name)) + '</span><span class="ax-tt"><b>' + esc(leaderName(l)) + "</b>" + (l.address && l.address !== l.name ? "<small>" + esc(l.address) + "</small>" : "")
         + "</span></div>").join("") + "</div>";
   }
@@ -182,26 +208,26 @@
   /* A team as the small organisation draws it: its leader with the press at the left, its people at the right. */
   function cardHtml(t) {
     const sel = S.admOpen === t.team;
-    const lead = t.lead ? '<div class="ax-lead" data-lead="' + esc(t.lead.person) + '"><span class="si-av">' + esc(initials(t.lead.name)) + '</span><span class="ax-tt"><b>'
+    const lead = t.lead ? '<div class="ax-lead" data-lead="' + esc(t.lead.person) + '" data-adm-act-anchor="lead:' + esc(t.team) + ":" + esc(t.lead.person) + '"><span class="si-av">' + esc(initials(t.lead.name)) + '</span><span class="ax-tt"><b>'
         + esc(leaderName(t.lead)) + "</b><small>" + esc(leaderRole(t.lead)) + "</small></span></div>"
       : '<div class="ax-lead ax-none-lead"><span class="ax-ring"></span><span class="ax-tt"><b>' + esc(T("No team leader")) + "</b></span></div>";
     const press = '<button type="button" class="btn sm" aria-expanded="' + sel + '" data-act="adm-open" data-v="' + esc(t.team) + '" data-adm-anchor="' + esc(t.team) + '">' + I("change")
       + esc(t.lead ? T("Change team leader") : T("Choose a team leader")) + "</button>";
     /* A member's chip opens Sign out everywhere where it is offered (outable), the seat's own flags read for who they are. */
-    const shown = t.members.map((p) => '<span class="ax-pchip"' + (p && outable(Object.assign({}, p, seatOf(p.person))) ? pressable("signout", "so-chip:" + p.person, p.person) : "") /* plant:adm-signout-chip */
+    const shown = t.members.map((p) => '<span class="ax-pchip" data-p-person="' + esc((p && p.person) || "") + '"' + (p && outable(Object.assign({}, p, seatOf(p.person))) ? pressable("signout", "so-chip:" + p.person, p.person) : "") /* plant:adm-signout-chip */
       + '><span class="si-av s">' + esc(initials(p.name || p.address))
       + "</span><span class=\"nm\">" + esc(p.name || p.address || T("Team member")) + "</span></span>").join("")
       + (t.size > t.members.length ? '<span class="ax-pchip more">' + esc(T("more: {N}", { N: String(t.size - t.members.length) })) + "</span>" : "");
-    return '<div class="team-card' + (t.lead ? "" : " ax-gap") + (sel ? " ax-sel" : "") + '" data-team="' + esc(t.team) + '"><div class="tc-l">' + lead
+    return '<div class="team-card' + (t.lead ? "" : " ax-gap") + (sel ? " ax-sel" : "") + (S.admRing === t.team ? " ax-ringed" : "") + '" data-team="' + esc(t.team) + '" data-label="' + esc(t.label) + '"><div class="tc-in"><div class="tc-l">' + lead
       + '<div class="tc-acts">' + press + '</div></div><div class="tc-r"><div class="tc-h"><b>' + esc(t.label) + '</b><span class="mono dim">'
-      + esc(T("team members: {N}", { N: String(t.size) })) + "</span>" + changingHtml(t, "ax-mark") + "</div>" + endedHtml(t, "ax-end") + '<div class="ax-chips">' + shown + "</div></div></div>";
+      + esc(T("team members: {N}", { N: String(t.size) })) + "</span>" + changingHtml(t, "ax-mark") + "</div>" + endedHtml(t, "ax-end") + '<div class="ax-chips">' + shown + "</div></div></div></div>";
   }
   /* A team as the large organisation draws it: a tile with its name, its leader or the dashed ring, and its count. */
   function tileHtml(t) {
     const sel = S.admOpen === t.team, chosen = sel && S.admPick ? model().byPerson.get(S.admPick) : null;
     const second = t.waiting ? changingHtml(t, "ax-changing") : chosen ? '<small class="ax-who">' + esc(leaderName(chosen)) + "</small>"
       : t.lead ? "<small>" + esc(leaderName(t.lead)) + "</small>" : '<small class="ax-none">' + esc(T("No team leader")) + "</small>";
-    return '<div class="ax-tile' + (t.lead ? "" : " ax-gap") + (sel ? " ax-sel" : "") + (chosen ? " ax-pending" : "") + '" role="button" aria-expanded="' + sel + '" tabindex="0" data-act="adm-open" data-v="'
+    return '<div class="ax-tile' + (t.lead ? "" : " ax-gap") + (sel ? " ax-sel" : "") + (chosen ? " ax-pending" : "") + (S.admRing === t.team ? " ax-ringed" : "") + '" data-label="' + esc(t.label) + '" role="button" aria-expanded="' + sel + '" tabindex="0" data-act="adm-open" data-v="'
       + esc(t.team) + '" data-team="' + esc(t.team) + '" data-adm-anchor="' + esc(t.team) + '" title="' + esc(t.label) + '"><span class="ax-tt"><b>'
       + (t.lead ? "" : '<span class="ax-ring sm"></span>') + esc(t.label) + "</b>" + second + '</span><span class="ax-n">' + esc(String(t.size)) + "</span></div>";
   }
@@ -222,6 +248,7 @@
     if (openT && S.admPick && !candidates(m, openT).some((l) => l.person === S.admPick)) S.admPick = null; /* plant:adm-pick-fresh */
     const unread = S.admTeams && S.admTeams.error ? '<p class="n" data-adm-unread>' + esc(T("The licence's teams could not be read.")) + "</p>" : "";
     if (S.admAct && !actOn()) S.admAct = null;
+    if (S.admSeats) return seatsPageHtml(m) + (S.admAct ? bindShortWords(() => actBubbleHtml(m)) : "");
     return headHtml(m) + unread + orgHtml(m) + (S.admOpen ? bindShortWords(() => bubbleHtml(m)) : "") + (S.admAct ? bindShortWords(() => actBubbleHtml(m)) : "") + '<svg class="actwire" id="admWire" aria-hidden="true"></svg>';
   }
 
@@ -300,7 +327,8 @@
     if (!a || !(adminAs() || (directoryAs() && a.kind === "signout"))) return false;
     if (a.kind === "co-remove") return coadminsOn().some((x) => x.person === a.person);
     if (a.kind === "transfer") return isOwner() && coadminsOn().length > 0;
-    if (a.kind === "remove") return !!foundOf(a.person);
+    if (a.kind === "remove") return !!whoOf(a.person);
+    if (a.kind === "release") return releasable(whoOf(a.person));
     if (a.kind === "signout") return !!outWho(model(), a);
     return a.kind === "co-add";
   }
@@ -333,6 +361,8 @@
         + esc(personSub(m, x)) + "</small>" + (twin ? '<small class="adm-addr">' + esc(x.address) + "</small>" : "") + "</span>" + acts(x);
     });
   }
+  /* Release seat is offered for a held seat, never the owner's own nor the one asking's, and never where the seats follow the directory. */
+  const releasable = (x) => adminAs() && !companyLic() && !!x && !!x.person && !x.owner && !x.you && x.proved !== null;
   /* Remove from licence is offered for anyone but the owner, a co-administrator and the one asking, on a licence of its own seats. */
   const removable = (x) => !companyLic() && !x.owner && !x.coadmin && !x.you; /* plant:adm-removable */
   /* Sign out everywhere is offered to the owner and a co-administrator of a licence of its own seats, and to the directory's administrator
@@ -344,20 +374,150 @@
     if (!S.admFindOpen || !f || String(S.admFindQ || "").trim().length < FIND_MIN) return "";
     if (f.said) return '<p class="adm-none" data-adm-none>' + esc(saidText(f.said)) + "</p>";
     if (!f.people.length) return '<p class="adm-none" data-adm-none>' + esc(T("No one on this licence matches the search.")) + "</p>";
-    const acts = (x) => {
-      if (S.admFindPick !== x.person) return "";
+    const acts = (x0) => {
+      if (S.admFindPick !== x0.person) return "";
+      const x = whoOf(x0.person) || x0;
+      const rel = releasable(x) ? '<button type="button" class="btn sm"' + pressable("release", "rel:" + x.person, x.person) + ">" + esc(T("Release seat")) + "</button>" : "";
       const out = outable(x) ? '<button type="button" class="btn sm"' + pressable("signout", "so:" + x.person, x.person) + ">" + esc(T("Sign out everywhere")) + "</button>" : "";
       const rm = removable(x) ? '<button type="button" class="btn sm adm-danger"' + pressable("remove", "rm:" + x.person, x.person) + ">" + esc(T("Remove from licence")) + "</button>" : "";
-      return out || rm ? '<span class="adm-acts">' + out + rm + "</span>" : "";
+      return rel || out || rm ? '<span class="adm-acts">' + rel + out + rm + "</span>" : "";
     };
     const rows = foundRows(m, f.people, acts);
     return '<ul class="adm-found" role="listbox">' + f.people.map((x, i) => "<li" + saidOn("option", S.admFindPick === x.person) + ' tabindex="0" data-act="adm-find-pick" data-v="'
-      + esc(x.person) + '" data-adm-found="' + esc(x.person) + '">' + rows[i] + "</li>").join("") + "</ul>";
+      + esc(x.person) + '" data-adm-found="' + esc(x.person) + '" data-adm-act-anchor="found:' + esc(x.person) + '" data-address-shown="' + esc((rows[i].indexOf("adm-addr") >= 0 && x.address) || "") + '">' + rows[i] + "</li>").join("") + "</ul>";
   }
+  /* On everyone with a seat the search narrows the list itself, across the whole licence, and shows no list of its own. */
   function findHtml() {
     if (!adminAs() && !directoryAs()) return "";
+    const said = S.admSeats ? T("Search people with a seat") : T("Find a person");
     return '<div class="adm-find" data-adm-find-box><label class="field adm-q">' + I("search") + '<input data-adm-find autocomplete="off" spellcheck="false" maxlength="128" placeholder="'
-      + esc(T("Find a person")) + '" aria-label="' + esc(T("Find a person")) + '" value="' + esc(S.admFindQ || "") + '"></label><div id="admFound">' + foundListHtml() + "</div></div>";
+      + esc(said) + '" aria-label="' + esc(said) + '" value="' + esc(S.admFindQ || "") + '"></label>' + (S.admSeats ? "" : '<div id="admFound">' + foundListHtml() + "</div>") + "</div>";
+  }
+
+  /* ---- EVERYONE WITH A SEAT: the licence's seats as a page in the tab, in the shape of the search's found page --------------------------
+     The owner, the team leaders, the people on no team, then everyone else, each group by name; a released seat stays, dimmed. A hundred
+     rows at once and the next hundred as the scroll nears the end or the keys walk past the last; the search finds across the whole licence
+     and its matches come the same way. A pressed row shows its acts, each by its own rule. */
+  const SEAT_PAGE = 100;
+  /** A person as every list on the tab knows them: the seat's flags and day, the search's, and their team ({team, label}) from the search or
+      the teams as read. */
+  function asPerson(m, seat, found) {
+    const p = (seat || found).person;
+    const led = ledBy(m, p), member = m.teams.find((t) => t.members.some((y) => y && y.person === p));
+    /* The search's row names the person's team, and so does an administrator's seat list as onTeam; else the teams as read say it. */
+    const named = found && found.team && typeof found.team === "object" ? found.team : seat && seat.onTeam && typeof seat.onTeam === "object" ? seat.onTeam : null;
+    const team = named || (led.length ? { team: led[0].team, label: led[0].label } : member ? { team: member.team, label: member.label } : null);
+    /* Where the service named no team for the person, they are on none. */
+    const none = !team && ((seat && seat.onTeam === null) || (found && found.team === null));
+    return Object.assign({}, seat || {}, found || {}, { person: p, team, none, leader: !!((seat && seat.leader) || (found && found.leader)),
+      proved: seat && seat.proved !== undefined ? seat.proved : undefined });
+  }
+  /** Whoever `person` is on the tab: on the seats, among the people found, on a team or as a team leader; null where unknown. */
+  function whoOf(person) {
+    if (!person) return null;
+    const m = model(), seat = seatOf(person), found = foundOf(person);
+    if (seat || found) return asPerson(m, seat, found);
+    const t = m.teams.find((x) => x.members.some((y) => y && y.person === person));
+    const y = t ? t.members.find((z) => z && z.person === person) : m.byPerson.get(person);
+    return y ? asPerson(m, Object.assign({ person }, y), null) : null;
+  }
+  /** Where a person stands, as the list's Team column says it, and the group they are ordered in. */
+  function seatPlace(m, x) {
+    const led = ledBy(m, x.person), label = x.team ? teamWord(m, x.team) : "", id = x.team ? x.team.team : "";
+    if (x.owner) return { id, group: 0, word: label ? T("Owner") + " · " + label : T("Owner") };
+    if (x.leader) return { id, group: 1, word: led.length > 1 ? T("Teams led: {N}", { N: String(led.length) }) : label ? T("{TEAM} · team leader", { TEAM: label }) : T("Leads no team") };
+    if (id) return { id, group: 3, word: T("{TEAM} · team member", { TEAM: label }) };
+    /* On no team only where every team and all its people were read; else the column says nothing rather than something untrue. */
+    const known = x.none || (!m.more && m.teams.every((t) => t.members.length >= t.size));
+    return { id: "", group: known ? 2 : 3, word: known ? T("On no team") : "" };
+  }
+  const seatsListed = () => Array.isArray(S.licSeats) && (adminAs() || directoryAs());
+  const searching = () => String(S.admFindQ || "").trim().length >= FIND_MIN && !!S.admFound;
+  /** The page's rows as they stand: the search's matches while it narrows the page, else every seat, ordered. */
+  function seatPeople(m) {
+    if (searching()) {
+      if (S.admFound.said) return { said: S.admFound.said, rows: [] };
+      return { rows: S.admFound.people.map((f) => asPerson(m, seatOf(f.person), f)) };
+    }
+    const all = (Array.isArray(S.licSeats) ? S.licSeats : []).filter((x) => x && x.person).map((x) => asPerson(m, x, null));
+    const at = new Map(all.map((x) => [x.person, seatPlace(m, x)]));
+    /* Released seats come last, after everyone else; the rest by group, each group by name. */
+    const gone = (x) => (x.proved === null ? 1 : 0);
+    return { rows: all.sort((a, b) => (gone(a) - gone(b)) || (at.get(a.person).group - at.get(b.person).group) || String(a.name || a.address || "").localeCompare(String(b.name || b.address || ""))) };
+  }
+  /** A service day as the list's Signed in says it: "1 Nov", "1 lis". */
+  const shortDay = (d) => {
+    try { return new Intl.DateTimeFormat(window.STUDIO_T.lang() === "pl" ? "pl" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(Date.parse(d + "T00:00:00Z"))); }
+    catch { return String(d); }
+  };
+  function seatActsHtml(x) {
+    const rel = releasable(x) ? '<button type="button" class="btn sm"' + pressable("release", "rel:" + x.person, x.person) + ">" + esc(T("Release seat")) + "</button>" : "";
+    const out = outable(x) ? '<button type="button" class="btn sm"' + pressable("signout", "so:" + x.person, x.person) + ">" + esc(T("Sign out everywhere")) + "</button>" : "";
+    const rm = removable(x) ? '<button type="button" class="btn sm adm-danger"' + pressable("remove", "rm:" + x.person, x.person) + ">" + esc(T("Remove from licence")) + "</button>" : "";
+    return rel + out + rm;
+  }
+  function seatRowHtml(m, x) {
+    const at = seatPlace(m, x), on = S.admSeatPick === x.person, gone = x.proved === null;
+    return '<div class="sg' + (on ? " on" : "") + (gone ? " gone" : "") + '" role="option" aria-selected="' + on + '" data-act="adm-seat-pick" data-v="' + esc(x.person)
+      + '" data-seat="' + esc(x.person) + '" data-team-of="' + esc(at.id) + '" data-adm-act-anchor="seat:' + esc(x.person) + '"><span class="sg-n"><b>' + esc(x.name || x.address || "") + "</b>"
+      + (x.you ? '<span class="ac-ok">' + I("accept") + esc(T("This account")) + "</span>" : "") + '</span><span class="d">' + esc(x.address || "") + '</span><span class="d" data-seat-team>'
+      + esc(at.word) + '</span><span class="d">' + esc(gone ? T("released") : x.proved ? shortDay(x.proved) : "") + '</span><span class="adm-acts">' + (on ? seatActsHtml(x) : "") + "</span></div>";
+  }
+  function seatRowsHtml(m) {
+    const p = seatPeople(m), n = S.admSeats ? S.admSeats.n : SEAT_PAGE;
+    if (p.said) return { rows: '<p class="adm-none" data-adm-none>' + esc(saidText(p.said)) + "</p>", foot: "" };
+    if (!p.rows.length && searching()) return { rows: '<p class="adm-none" data-adm-none>' + esc(T("No one on this licence matches the search.")) + "</p>", foot: "" };
+    const shown = Math.min(n, p.rows.length);
+    let foot = "";
+    if (S.admSeatsReading) foot = '<p class="sg-foot" data-adm-seats-reading>' + esc(T("Reading more people.")) + "</p>";
+    else if (S.licSeatsUnread && !searching()) foot = '<p class="sg-foot" data-adm-seats-unread>' + esc(T("The rest of the list could not be read.")) + ' <button type="button" class="btn sm" data-act="adm-seats-again">' + esc(T("Try again")) + "</button></p>";
+    else if (shown < p.rows.length) foot = '<p class="sg-foot" data-adm-seats-shown>' + esc(T("Shown: {N} of {ROWS}", { N: String(shown), ROWS: String(p.rows.length) })) + "</p>";
+    return { rows: p.rows.slice(0, shown).map((x) => seatRowHtml(m, x)).join(""), foot, more: shown < p.rows.length };
+  }
+  function seatsPageHtml(m) {
+    const on = shownLic(), org = on ? on.name || T("Organisation not named") : (S.lic && S.lic.licence && S.lic.licence.org) || T("Organisation");
+    const c = S.licSeatsCounts, r = seatRowsHtml(m);
+    const count = c && Number.isFinite(Number(c.held)) && Number.isFinite(Number(c.of)) ? T("{HELD} of {OF} in use", { HELD: String(c.held), OF: String(c.of) }) : "";
+    return '<header class="adm-head adm-seats-head"><div><button type="button" class="adm-back" data-act="adm-seats-close" data-adm-seats-back>' + I("chevron-left") + esc(org) + "</button>"
+      + "<h2>" + esc(T("Seats")) + '</h2><p class="lede" data-adm-seats-count>' + esc(count) + "</p></div>" + findHtml() + "</header>"
+      + '<div class="adm-seats" data-adm-seats><div class="sg th" aria-hidden="true"><span>' + esc(T("Name ##person")) + "</span><span>" + esc(T("Email address")) + "</span><span>"
+      + esc(T("Team")) + "</span><span>" + esc(T("Signed in")) + '</span></div><div class="sg-rows" id="admSeatRows" role="listbox" aria-label="' + esc(T("Seats")) + '">' + r.rows
+      + '</div><div id="admSeatFoot">' + r.foot + "</div></div>";
+  }
+  /** The rows and the foot again, in place, so the scroll and the search's caret stay. */
+  function paintSeatRows() {
+    const box = $("#admSeatRows"), foot = $("#admSeatFoot");
+    if (!box || !S.admSeats) return paintAdmin();
+    const r = seatRowsHtml(model());
+    /* The row the hand is on keeps it through the paint. */
+    const had = document.activeElement && box.contains(document.activeElement) ? document.activeElement.closest(".sg[data-seat]") : null;
+    const key = had ? had.getAttribute("data-seat") : "";
+    box.innerHTML = r.rows;
+    if (foot) foot.innerHTML = r.foot;
+    wireLists();
+    const again = key ? box.querySelector('.sg[data-seat="' + cssq(key) + '"]') : null;
+    if (again) again.focus({ preventScroll: true });
+  }
+  /** The next hundred, where more stand unshown. */
+  function seatsMore() {
+    if (!S.admSeats) return false;
+    const p = seatPeople(model());
+    if (p.said || S.admSeats.n >= p.rows.length) return false;
+    S.admSeats.n += SEAT_PAGE;
+    paintSeatRows();
+    return true;
+  }
+  function seatPick(person) {
+    if (S.admSeatPick === person && !S.admAct) return;
+    S.admSeatPick = person;
+    if (S.admAct) { S.admAct = null; S.admActSaid = null; paintAdmin(); } else paintSeatRows();
+  }
+  /* GOING TO THE DRAWING: the person's team brought into view and rung, the teams' walk on it. */
+  function showTeam(team) {
+    if (!team) return;
+    S.admSeats = null; S.admSeatPick = null; S.admFindOpen = false; S.admFindPick = null; S.admAct = null; S.admOpen = null;
+    S.admRing = team;
+    paintAdmin();
   }
 
   /* THE ACT'S BUBBLE. An address typed whole, that no one found has, is offered as a co-administrator once someone signs in with it. */
@@ -430,8 +590,15 @@
         + (companyLic() && !(S.lic && S.lic.signinKept === true) ? '<p class="vb-out" data-adm-browser>' + esc(T("Confirm first opens a sign-in with your work account, because your company directory must confirm that you are its administrator for Etiuda.")) + "</p>" : "") /* plant:adm-signout-browser */
         + actButtons(true);
     }
+    if (a.kind === "release") {
+      const x = whoOf(a.person) || {}, name = x.name || x.address || "";
+      return head(T("Release {PERSON}'s seat", { PERSON: name }), "")
+        + '<p class="vb-out">' + esc(T("The seat is free at once, and Etiuda signs this person out at its next check. Their catalogs and teams stay where they are.")) + "</p>"
+        + '<p class="vb-out">' + esc(T("Signing in takes a seat again, while one is free. To keep this person out, use Remove from licence.")) + "</p>"
+        + actButtons(true);
+    }
     if (a.kind === "remove") {
-      const x = foundOf(a.person) || {}, name = x.name || x.address || "";
+      const x = whoOf(a.person) || {}, name = x.name || x.address || "";
       const led = x.leader ? ledBy(m, x.person) : []; /* plant:adm-remove-leader */
       return head(T("Remove {PERSON} from the licence", { PERSON: name }), personSub(m, x))
         + '<p class="vb-out">' + esc(T("This person loses access to Etiuda, and their seat on the licence becomes available to someone else at once. Etiuda stops working on their computers within the hour, or the next time they go online. Their work stays on their computers, the team's catalogs do not change, and the licence's owner or an administrator can add them again.")) + "</p>"
@@ -601,9 +768,135 @@
     if (!main) return;
     main.innerHTML = pageHtml();
     hovered = null;
+    wireLists();
+    const ring = S.admRing ? document.querySelector('#main .ax-ringed[data-team="' + cssq(S.admRing) + '"]') : null;
+    if (ring) { ring.scrollIntoView({ block: "nearest", inline: "nearest" }); ring.focus({ preventScroll: true }); }
+    if (S.admWhoKeyed) { S.admWhoKeyed = false; const r = document.querySelector('#admWho [role="radio"][aria-checked="true"]'); if (r) r.focus(); }
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(placeAll); else placeAll();
   }
   addEventListener("resize", () => { if (S.screen === "admin") placeAll(); });
+  /* Everyone with a seat reads its next hundred as the scroll nears the end, with no button. */
+  addEventListener("scroll", (e) => {
+    const main = $("#main");
+    if (S.screen !== "admin" || !S.admSeats || e.target !== main) return;
+    if (main.scrollTop + main.clientHeight >= main.scrollHeight - 240) seatsMore();
+  }, { capture: true, passive: true });
+
+  /* ---- THE KEYS AND THE POINTER ON EVERY ROW OF THE TAB (ui/row-walk.js, the designer's table) ------------------------------------------
+     The licence's card walks from its administrators to Show everyone with a seat; Right goes to the teams, which Up and Down walk, and Left
+     comes back; inside a team's card Right walks its people. A double click and Enter only ever open or show. */
+  const rowsApi = () => window.StudioRows || null;
+  const walkedIn = (sel) => { const l = document.querySelector(sel); return l ? l.querySelector('[data-rw][tabindex="0"]') || l.querySelector("[data-rw]") : null; };
+  const copies = (name, address) => [[T("Copy the name ##person"), name || ""], [T("Copy the email address"), address || ""]];
+  /** A person's list: the copies, Show the team where asked, Release seat and Sign out everywhere, then Remove from licence last. Each act
+      opens the bubble its button opens, hung from the button where it is drawn, else from the row. */
+  function personMenu(x, o) {
+    if (!x) return null;
+    const p = x.person, at = (k) => (document.querySelector('#main [data-adm-act-anchor="' + cssq(k + ":" + p) + '"]') ? k + ":" + p : o.row);
+    const acts = [];
+    const place = o.showTeam ? seatPlace(model(), x) : null;
+    if (place && place.id) acts.push({ label: T("Show the team"), run: () => showTeam(place.id), main: true });
+    if (releasable(x)) acts.push({ label: T("Release seat"), run: () => actOpen("release", at("rel"), p) });
+    if (outable(x)) acts.push({ label: T("Sign out everywhere"), run: () => actOpen("signout", o.chip ? "so-chip:" + p : at("so"), p) });
+    if (removable(x)) acts.push({ label: T("Remove from licence"), run: () => actOpen("remove", at("rm"), p), danger: true });
+    return { copy: copies(x.name, o.address ? x.address : ""), acts };
+  }
+  const led = (team) => (Array.isArray(S.teams) ? S.teams : []).findIndex((t) => t && t.led === true && t.id === team);
+  function wireLists() {
+    const R = rowsApi();
+    if (!R || S.screen !== "admin") return;
+    const teamsSel = "#admOrg .tcards, #admOrg .ax-teams";
+    const toTeams = () => walkedIn(teamsSel);
+    const root = $("#admRoot");
+    if (root) R.wire(root, { name: "adm-root", rows: ".rt-people > li, [data-adm-seats-open]",
+      key: (r) => (r.hasAttribute("data-adm-owner") ? "owner" : r.getAttribute("data-adm-coadmin") || r.getAttribute("data-adm-pending") || "seats"),
+      opens: (r) => r.getAttribute("data-act") === "adm-act-open" || r.hasAttribute("data-adm-seats-open"),
+      main: (r) => (r.getAttribute("data-act") === "adm-act-open" ? () => actOpen(r.getAttribute("data-v"), r.getAttribute("data-adm-act-anchor"), r.getAttribute("data-p") || "")
+        : r.hasAttribute("data-adm-seats-open") ? () => r.click() : null),
+      menu: (r) => {
+        if (r.hasAttribute("data-adm-seats-open")) return null;
+        const pend = r.getAttribute("data-adm-pending");
+        if (pend) {
+          const w = r.querySelector('[data-act="adm-co-withdraw"]');
+          return { copy: copies("", r.getAttribute("data-address")), acts: w ? [{ label: T("Withdraw"), run: () => w.click(), danger: true }] : [] };
+        }
+        const press = r.getAttribute("data-act") === "adm-act-open" ? () => actOpen(r.getAttribute("data-v"), r.getAttribute("data-adm-act-anchor"), r.getAttribute("data-p") || "") : null;
+        if (r.hasAttribute("data-adm-owner")) {
+          const on = shownLic(), org = on ? on.name || T("Organisation not named") : (S.lic && S.lic.licence && S.lic.licence.org) || T("Organisation");
+          return { copy: copies(r.getAttribute("data-name"), ""), acts: press ? [{ label: T("Transfer ownership of {ORG}", { ORG: org }), run: press, main: true }] : [] };
+        }
+        return { copy: copies(r.getAttribute("data-name"), r.getAttribute("data-address")), acts: press ? [{ label: T("Remove co-administrator"), run: press, danger: true }] : [] };
+      },
+      edge: (k) => (k === "ArrowRight" ? toTeams() : null) });
+    const bench = document.querySelector("#main [data-adm-bench]");
+    if (bench) R.wire(bench, { name: "adm-bench", rows: ".bn", key: (r) => r.getAttribute("data-bench"), main: () => null,
+      menu: (r) => { const p = r.getAttribute("data-bench"); return personMenu(whoOf(p), { row: "bn:" + p, address: !!r.querySelector("small") }); },
+      edge: (k) => (k === "ArrowRight" ? toTeams() : null) });
+    const teams = document.querySelector(teamsSel);
+    if (teams) R.wire(teams, { name: "adm-teams", rows: ".team-card, .ax-tile", key: (r) => r.getAttribute("data-team"),
+      opens: (r) => r.classList.contains("ax-tile"),
+      main: (r) => () => teamOpen(r.getAttribute("data-team")),
+      menu: (r) => {
+        const id = r.getAttribute("data-team"), t = model().teams.find((x) => x.team === id);
+        if (!t) return null;
+        const acts = [{ label: t.lead ? T("Change team leader") : T("Choose a team leader"), run: () => teamOpen(id), main: true }];
+        const i = led(id);
+        if (i >= 0) acts.push({ label: T("Open the Team page"), run: () => { S.teamTab = i; return openHomeTeam(); } });
+        return { copy: [[T("Copy the name"), t.label]], acts };
+      },
+      edge: (k, r) => (k === "ArrowLeft" ? walkedIn("#admRoot") : k === "ArrowRight" && r.classList.contains("team-card") ? r.querySelector(".tc-in [data-rw]") : null) });
+    document.querySelectorAll("#admOrg .team-card").forEach((card) => {
+      const inner = card.querySelector(".tc-in"), team = card.getAttribute("data-team");
+      if (!inner) return;
+      R.wire(inner, { name: "adm-people-" + team, rows: ".ax-lead[data-lead], .ax-pchip[data-p-person]:not(.more)", axis: "x",
+        key: (r) => r.getAttribute("data-lead") || r.getAttribute("data-p-person"),
+        opens: (r) => r.getAttribute("data-act") === "adm-act-open",
+        main: (r) => (r.getAttribute("data-act") === "adm-act-open" ? () => actOpen("signout", r.getAttribute("data-adm-act-anchor"), r.getAttribute("data-p") || "") : null),
+        menu: (r) => {
+          const chip = r.classList.contains("ax-pchip"), p = chip ? r.getAttribute("data-p-person") : r.getAttribute("data-lead");
+          return personMenu(whoOf(p), { row: chip ? "so-chip:" + p : r.getAttribute("data-adm-act-anchor"), chip });
+        },
+        edge: (k) => (k === "ArrowLeft" ? card : null) });
+    });
+    const found = document.querySelector("#main .adm-found");
+    if (found) R.wire(found, { name: "adm-found", rows: "li[data-adm-found]", key: (r) => r.getAttribute("data-adm-found"),
+      choose: (r) => findPick(r.getAttribute("data-adm-found")),
+      main: (r) => { const x = whoOf(r.getAttribute("data-adm-found")), at = x ? seatPlace(model(), x) : null; return at && at.id ? () => showTeam(at.id) : null; },
+      menu: (r) => { const p = r.getAttribute("data-adm-found"); return personMenu(whoOf(p), { row: "found:" + p, showTeam: true, address: !!r.getAttribute("data-address-shown") }); } });
+    const seats = $("#admSeatRows");
+    if (seats) R.wire(seats, { name: "adm-seats", rows: ".sg[data-seat]", key: (r) => r.getAttribute("data-seat"),
+      choose: (r) => seatPick(r.getAttribute("data-seat")),
+      main: (r) => { const id = r.getAttribute("data-team-of"); return id ? () => showTeam(id) : null; },
+      menu: (r) => { const p = r.getAttribute("data-seat"); return personMenu(whoOf(p), { row: "seat:" + p, showTeam: true, address: true }); },
+      /* Walking past the last row loaded brings the next hundred. */
+      edge: (k, r) => {
+        if (k !== "ArrowDown") return null;
+        const key = r.getAttribute("data-seat");
+        if (!seatsMore()) return null;
+        const now = $("#admSeatRows"), rows = now ? Array.from(now.querySelectorAll(".sg[data-seat]")) : [];
+        const i = rows.findIndex((x) => x.getAttribute("data-seat") === key);
+        return i >= 0 && rows[i + 1] ? rows[i + 1] : null;
+      } });
+  }
+  /* Down from the search goes to its first result; a radio of Who may take a seat moves by the arrows, as a radio group does. */
+  document.addEventListener("keydown", (e) => {
+    if (S.screen !== "admin" || e.ctrlKey || e.altKey || e.metaKey) return;
+    const t = e.target;
+    if (e.key === "ArrowDown" && t && t.hasAttribute && t.hasAttribute("data-adm-find")) {
+      const first = document.querySelector(S.admSeats ? "#admSeatRows .sg[data-seat]" : "#main .adm-found li[data-adm-found]");
+      if (first) { e.preventDefault(); first.focus(); }
+      return;
+    }
+    const rd = t && t.closest ? t.closest('#admWho [role="radio"]') : null;
+    if (!rd || ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].indexOf(e.key) < 0) return;
+    e.preventDefault();
+    const all = Array.from(document.querySelectorAll('#admWho [role="radio"]')), i = all.indexOf(rd);
+    const to = all[(i + (e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : all.length - 1)) % all.length];
+    if (!to || to === rd) return;
+    S.admWhoKeyed = true;
+    to.click();
+    if (to.isConnected) to.focus();
+  });
   /* One redraw of the curve per frame, however many scroll events the frame brings. */
   let wireAsked = false;
   addEventListener("scroll", () => {
@@ -639,12 +932,24 @@
   document.addEventListener("input", (e) => {
     const el = e.target;
     if (!el || !el.hasAttribute || S.screen !== "admin") return;
-    if (el.hasAttribute("data-adm-find")) {
+    if (el.hasAttribute("data-adm-find") && S.admSeats) {
+      const main = $("#main"), was = String(S.admFindQ || "").trim().length >= FIND_MIN;
+      if (!was && main) S.admSeats.top = main.scrollTop;
+      S.admFindQ = el.value; S.admSeatPick = null;
+      const now = String(el.value).trim().length >= FIND_MIN;
+      /* The matches come a hundred at a time; the list's own count is kept to come back to. */
+      if (now && !was) S.admSeats.list = S.admSeats.n;
+      if (now) S.admSeats.n = SEAT_PAGE;
+      else { S.admFound = null; if (was && S.admSeats.list) S.admSeats.n = S.admSeats.list; }
+      paintSeatRows();
+      if (!now && was && main && Number.isFinite(S.admSeats.top)) main.scrollTop = S.admSeats.top;
+      findSoon(el.value, (r) => { S.admFound = r; if (S.screen === "admin" && S.admSeats) paintSeatRows(); });
+    } else if (el.hasAttribute("data-adm-find")) {
       S.admFindQ = el.value; S.admFindOpen = true; S.admFindPick = null;
       if (S.admAct && S.admAct.kind === "remove") { S.admAct = null; paintAdmin(); return; }
       const box = $("#admFound");
-      if (box) box.innerHTML = foundListHtml();
-      findSoon(el.value, (r) => { S.admFound = r; const b = $("#admFound"); if (b && S.screen === "admin") b.innerHTML = foundListHtml(); });
+      if (box) { box.innerHTML = foundListHtml(); wireLists(); }
+      findSoon(el.value, (r) => { S.admFound = r; const b = $("#admFound"); if (b && S.screen === "admin") { b.innerHTML = foundListHtml(); wireLists(); } });
     } else if (el.hasAttribute("data-adm-act-q")) {
       S.admActQ = el.value; S.admActPick = null;
       const redraw = () => { const m = model(), rows = $("#admActRows"), out = $("#admActOut"), go = $('#admActBub [data-act="adm-act-go"]');
@@ -656,19 +961,46 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || S.screen !== "admin" || S.cover) return;
     if (S.admAct) { e.preventDefault(); actClose(); } else if (S.admOpen) { e.preventDefault(); close(); }
+    else if (S.admSeats) { e.preventDefault(); seatsClose(); }
     else if (S.admFindOpen) { e.preventDefault(); S.admFindOpen = false; S.admFindPick = null; paintAdmin(); }
   });
   document.addEventListener("mousedown", (e) => {
     if (S.screen !== "admin") return;
     const t = e.target, at = (sel) => !!(t && t.closest && t.closest(sel));
     if (S.admAct && !at("#admActBub") && !at("[data-adm-act-anchor]") && !at('[data-act="adm-find-pick"]')) { actClose(); return; }
-    if (S.admFindOpen && !S.admAct && !at("[data-adm-find-box]")) { S.admFindOpen = false; S.admFindPick = null; paintAdmin(); return; }
+    if (S.admRing) { S.admRing = null; document.querySelectorAll("#main .ax-ringed").forEach((r) => r.classList.remove("ax-ringed")); }
+    if (S.admFindOpen && !S.admSeats && !S.admAct && !at("[data-adm-find-box]")) { S.admFindOpen = false; S.admFindPick = null; paintAdmin(); return; }
     if (!S.admOpen) return;
     if (at("#admBub") || at('[data-act="adm-open"]') || at('[data-act="adm-pick"]')) return;
     close();
   }, true);
+  function findPick(v) {
+    if (S.admFindPick === v) return;
+    S.admFindPick = v;
+    if (S.admAct && (S.admAct.kind === "remove" || S.admAct.kind === "release")) S.admAct = null;
+    paintAdmin();
+  }
   function close() {
     S.admOpen = null; S.admPick = null; S.admQ = ""; S.admSaid = null;
+    paintAdmin();
+  }
+  /** The person's act opened from what was pressed or from a list's menu: the team's bubble, and another act's, close first. */
+  function actOpen(kind, anchor, person) {
+    S.admOpen = null; S.admPick = null; S.admQ = ""; S.admSaid = null;
+    S.admAct = { kind, anchor, person: person || "" };
+    S.admActQ = ""; S.admActFound = null; S.admActPick = null; S.admActSaid = null;
+    paintAdmin();
+    const q = $("#admActBub [data-adm-act-q]");
+    if (q) q.focus();
+  }
+  /** A team's own bubble opened, never shut by a second asking. */
+  function teamOpen(team) {
+    if (S.admOpen === team) return;
+    S.admOpen = team; S.admPick = null; S.admQ = ""; S.admSaid = null; S.admAct = null;
+    paintAdmin();
+  }
+  function seatsClose() {
+    S.admSeats = null; S.admSeatPick = null; S.admFindQ = ""; S.admFound = null; S.admFindOpen = false; S.admFindPick = null;
     paintAdmin();
   }
   function actClose() {
@@ -682,7 +1014,7 @@
       const p = t ? t.members.find((x) => x && x.person === a.person) : null;
       return p ? { chip: true, x: p, name: p.name || p.address || "", team: t.label } : null;
     }
-    const x = foundOf(a.person);
+    const x = whoOf(a.person);
     return x ? { chip: false, x, name: x.name || x.address || "", team: "" } : null;
   }
   /* THE ONE PLACE AN ACT ON ONE PERSON IS ASKED: one at a time; answered, the bubble closes and the seats are read again, and a removal reads
@@ -695,7 +1027,8 @@
     const run = a.kind === "co-add" ? () => API.licenceCoadminAdd(pick.charAt(0) === "@" ? { address: pick.slice(1) } : { person: pick }, shown)
       : a.kind === "co-remove" ? () => API.licenceCoadminRemove(a.person, shown)
         : a.kind === "transfer" ? () => API.licenceTransfer(pick, shown)
-          : a.kind === "remove" ? () => API.licencePersonRemove(a.person, shown) : null; /* plant:adm-act-run */
+          : a.kind === "remove" ? () => API.licencePersonRemove(a.person, shown)
+            : a.kind === "release" ? () => API.licenceSeatFree(a.person) : null; /* plant:adm-act-run */
     const out = a.kind === "signout" ? () => API.licencePersonSignout(a.person, shown) : null; /* plant:adm-signout-run */
     const go = run || out;
     if (!go || ((a.kind === "co-add" || a.kind === "transfer") && !pick)) return;
@@ -723,6 +1056,10 @@
       const q = String(S.admFindQ || "").trim();
       S.admFound = q.length >= FIND_MIN ? await findAsk(q) : null;
       await admLoad();
+    } else if (a.kind === "release") {
+      const q = String(S.admFindQ || "").trim();
+      if (q.length >= FIND_MIN) S.admFound = await findAsk(q);
+      await leadSeatsLoad();
     } else await leadSeatsLoad();
     if (S.screen === "admin") paint();
   }
@@ -797,24 +1134,36 @@
     "adm-act-open": (el) => {
       const kind = el.getAttribute("data-v"), anchor = el.getAttribute("data-adm-act-anchor") || "";
       if (S.admAct && S.admAct.anchor === anchor) return actClose();
-      S.admOpen = null; S.admPick = null; S.admQ = ""; S.admSaid = null;
-      S.admAct = { kind, anchor, person: el.getAttribute("data-p") || "" };
-      S.admActQ = ""; S.admActFound = null; S.admActPick = null; S.admActSaid = null;
+      actOpen(kind, anchor, el.getAttribute("data-p") || "");
+    },
+    "adm-seats-open": () => {
+      S.admSeats = { n: SEAT_PAGE }; S.admSeatPick = null; S.admOpen = null; S.admPick = null; S.admAct = null; S.admRing = null;
+      S.admFindQ = ""; S.admFound = null; S.admFindOpen = false; S.admFindPick = null;
       paintAdmin();
-      const q = $("#admActBub [data-adm-act-q]");
-      if (q) q.focus();
+      const main = $("#main");
+      if (main) main.scrollTop = 0;
+    },
+    "adm-seats-close": () => seatsClose(),
+    "adm-seat-pick": (el) => seatPick(el.getAttribute("data-v")),
+    "adm-seats-again": async () => {
+      if (S.admSeatsReading) return;
+      S.admSeatsReading = true; paintSeatRows();
+      try { await leadSeatsLoad(); } finally { S.admSeatsReading = false; }
+      if (S.screen === "admin") paintAdmin();
+    },
+    /* The chip under Needs a decision brings Who may take a seat into view, the hand on its choice. */
+    "adm-who-show": () => {
+      const box = $("#admWho");
+      if (!box) return;
+      box.scrollIntoView({ block: "nearest" });
+      const on = box.querySelector('[role="radio"][aria-checked="true"]');
+      if (on) on.focus({ preventScroll: true });
     },
     "adm-act-pick": (el) => { S.admActPick = el.getAttribute("data-v"); paintAdmin(); },
     "adm-act-close": () => actClose(),
     "adm-act-go": () => actPress(),
     /* A person found, chosen: their acts show on their row. */
-    "adm-find-pick": (el) => {
-      const v = el.getAttribute("data-v");
-      if (S.admFindPick === v) return;
-      S.admFindPick = v;
-      if (S.admAct && S.admAct.kind === "remove") S.admAct = null;
-      paintAdmin();
-    },
+    "adm-find-pick": (el) => findPick(el.getAttribute("data-v")),
     "adm-lic": () => { S.admLics = !S.admLics; paintAdmin(); },
     /* A licence chosen: kept on this computer by the shell, and the tab read afresh for it. */
     "adm-lic-pick": async (el) => {
@@ -822,7 +1171,7 @@
       S.admLics = false;
       const r = API && API.licenceChoose ? await API.licenceChoose(v) : null; /* plant:adm-lic-pick */
       if (r && !r.error && S.lic) { S.lic.administers = r.administers; S.lic.adminLicence = r.adminLicence; }
-      S.admTeams = null; S.admOpen = null; S.admPick = null;
+      S.admTeams = null; S.admOpen = null; S.admPick = null; S.admSeats = null; S.admSeatPick = null; S.admRing = null;
       S.admAct = null; S.admFindQ = ""; S.admFound = null; S.admFindOpen = false; S.admFindPick = null;
       paint();
       await admLoad();
@@ -837,6 +1186,7 @@
       core.leave();
       S.screen = "admin"; S.err = null; S.admOpen = null; S.admPick = null; S.admQ = ""; S.admSaid = null;
       S.admAct = null; S.admFindQ = ""; S.admFound = null; S.admFindOpen = false; S.admFindPick = null;
+      S.admSeats = null; S.admSeatPick = null; S.admRing = null;
       /* The teams last read for this licence and account show at once, marked stale, and are read again behind them (busyOn); a read of
          another licence's, or one that failed, is not shown, and the tab says it is reading until team/list answers. */
       S.admTeams = S.admTeams && !S.admTeams.error && S.admTeams.key === teamsKey() ? Object.assign({}, S.admTeams, { stale: true }) : null; /* plant:adm-stale */

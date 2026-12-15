@@ -3757,8 +3757,8 @@ function syncNoteNudge() {
 }
 /* WHERE EACH TEAM ON THE RELAY STANDS (board 935, G2 on Studio's side; the relay design note's section 9: a notice at each step,
    and a lapse never removes anything from a desk or Studio). From the lapse the relay last told the runner (src/relay.mjs
-   lapseStep), every team past working inside its grant: {team, name, names, step, until, readOnly, swept}, `name` the team's own name ("" where it
-   has none), `names` those of the projects that publish through it, each instant a day (YYYY-MM-DD) or null, and `key`, the step with its dates. `due` are those whose step
+   lapseStep), every team past working inside its grant: {team, names, step, until, readOnly, swept}, the names those of the projects
+   that publish through it, each instant a day (YYYY-MM-DD) or null, and `key`, the step with its dates. `due` are those whose step
    the lead has not yet dismissed as a notice (studio:relay-lapse-seen, below): fetching one tells nothing, so a step fetched behind
    another cover, or as Studio closed, is due again until the lead has closed it. A team working inside its grant is in neither. */
 async function relayLapses() {
@@ -3775,11 +3775,7 @@ async function relayLapses() {
     if (!s) continue;
     if (!projects.length) { try { const l = await thread.call("listProjects", projectsRoot(), listOpts()); projects = l && Array.isArray(l.projects) ? l.projects : []; } catch { projects = []; } }
     const names = projects.filter((p) => p && p.folder && pathsSame(p.folder, t.folder)).map((p) => String(p.name || ""));
-    /* The team's own name, as its lead signed it into the team file in the mirror, as the Teams screen reads it; "" where it has none or
-       the file is not there. */
-    let name = "";
-    try { const Tm = await teamLib(), r = await Tm.readTeam(t.folder); name = Tm.teamNameOf(r && r.team); } catch { name = ""; }
-    const row = { team: t.team, name, names, step: s.step, until: dayOf(s.until), readOnly: dayOf(s.readOnly), swept: dayOf(s.swept) };
+    const row = { team: t.team, names, step: s.step, until: dayOf(s.until), readOnly: dayOf(s.readOnly), swept: dayOf(s.swept) };
     if (s.first === true) row.first = true;
     row.key = [row.step, row.until, row.readOnly, row.swept].join("|");
     teams.push(row);

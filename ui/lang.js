@@ -3365,7 +3365,7 @@
        the step, what comes next with its dates, that nothing on the desks or in Studio goes, and where a licence is renewed; the
        Polish keeps to no second person and puts every date behind "dnia". */
     "This team's relay licence ended on {UNTIL}. Its team members work as before until {READONLY}; after that they can only read what is on the relay, and on {SWEPT} the relay deletes the team's copy. Nothing on the team's computers or in Studio is ever deleted. A licence is renewed from the Menu, under Settings, then Account.":
-      "Licencja przekaźnika dla tego zespołu wygasła dnia {UNTIL}. Do dnia {READONLY} zespół działa jak dotąd; potem może tylko odczytywać to, co jest na przekaźniku, a dnia {SWEPT} przekaźnik usunie kopię zespołu. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Licencję odnawia się z menu, w Ustawieniach, w części Konto.",
+      "Licencja przekaźnika dla tego zespołu wygasła dnia {UNTIL}. Do dnia {READONLY} zespół działa jak dotąd; potem mogą tylko odczytywać to, co jest na przekaźniku, a dnia {SWEPT} przekaźnik usunie kopię zespołu. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Licencję odnawia się z menu, w Ustawieniach, w części Konto.",
     /* Read-only, a licence's or a trial's lapse and the deletion are said in parts: the sentence with a date that stands alone is a
        string of its own, left out where the relay told no such date (ui/app.js lapseSaid). Her words, split at her own full stops. */
     "This team's relay licence ended on {UNTIL}, and since {READONLY} the relay is read-only: nothing new passes through it, from Studio or from a team member, so publishing waits for the renewal.":
@@ -3379,26 +3379,6 @@
       "Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Aby zespół został na przekaźniku, to Studio potrzebuje licencji: daje ją zalogowanie się z menu, w Ustawieniach, w części Konto.",
     "The relay deleted this team's copy on {SWEPT}, after its licence ended.": "Przekaźnik usunął kopię zespołu dnia {SWEPT}, po wygaśnięciu licencji.",
     "Nothing on the team's computers or in Studio was deleted.": "Z komputerów zespołu i ze Studia nic nie zostało usunięte.",
-    /* THE RELAY BUBBLE (ui/settings-and-signin.js lapseParas): the designer's drawing, her words in both languages. The team is named in
-       the title; the text is three short paragraphs, and the way through the Menu is left to the bubble's Licence button. */
-    "{TEAM} on the Etiuda relay": "{TEAM} na przekaźniku Etiudy",
-    "A team on the Etiuda relay": "Zespół na przekaźniku Etiudy",
-    "This team's relay licence ended on {UNTIL}.": "Licencja przekaźnika dla tego zespołu wygasła dnia {UNTIL}.",
-    "Its team members work as before until {READONLY}; after that they can only read what is on the relay, and on {SWEPT} the relay deletes the team's copy.":
-      "Do dnia {READONLY} zespół działa jak dotąd; potem może tylko odczytywać to, co jest na przekaźniku, a dnia {SWEPT} przekaźnik usunie kopię zespołu.",
-    "The licence or trial for the relay ended on {UNTIL}, and the relay no longer carries this team's revisions.":
-      "Licencja albo okres próbny przekaźnika skończyły się dnia {UNTIL} i przekaźnik nie przenosi już wydań tego zespołu.",
-    "Nothing on the team's computers or in Studio is ever deleted.": "Z komputerów zespołu i ze Studia nic nie zostanie usunięte.",
-    "To keep the team on the relay, this Studio needs a licence.": "Aby zespół został na przekaźniku, to Studio potrzebuje licencji.",
-    /* The steps without the three-part shape, cut at their own full stops. */
-    "The licence is renewed, but the team could not be restored to Etiuda's service.": "Licencję odnowiono, ale nie udało się przywrócić zespołu w usłudze Etiudy.",
-    "Start a new team and invite its team members again.": "Należy założyć nowy zespół i ponownie zaprosić członków zespołu.",
-    "The team's licence is being renewed. This normally takes minutes, at most an hour.": "Trwa odnawianie licencji zespołu. Zwykle zajmuje to kilka minut, najwyżej godzinę.",
-    "The team's licence could not be renewed yet. Studio retries each time it opens.": "Nie udało się jeszcze odnowić licencji zespołu. Studio ponawia próbę przy każdym uruchomieniu.",
-    "Until then nothing new reaches the team, and Studio cannot publish.": "Do tego czasu nic nowego nie dociera do zespołu, a Studio nie może publikować.",
-    "Renewing the licence keeps the team on the relay.": "Odnowienie licencji zachowuje zespół na przekaźniku.",
-    "Renewing the licence brings the team back: at the next sync Studio puts it on the relay again with its latest revision, and the team members on the team's list rejoin by themselves.":
-      "Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na przekaźniku z najnowszym wydaniem, a członkowie z listy zespołu dołączą sami.",
     /* The same refusal for an administrator's Studio without the Team leader role: placeholder words. */
     "Nothing was changed: leading a team needs the Team leader role, assigned in the organisation's Entra by its IT department. Once it is assigned, sign in again under Account.":
       "Nic nie zmieniono: prowadzenie zespołu wymaga roli Lider zespołu, którą przydziela dział IT organizacji w Entra. Po jej przydzieleniu należy zalogować się ponownie w części Konto.",
@@ -3686,12 +3666,8 @@
     "Studio signs out once the teams and catalogs are synced. Remaining: {N}. Keep Studio open.": "Studio wyloguje się po zsynchronizowaniu zespołów i katalogów. Pozostało: {N}. Studio musi pozostać otwarte.",
     "This computer is offline. The changes stay on it and reach the account at the next sign-in here.": "Ten komputer jest offline. Zmiany zostaną na nim i trafią na konto przy następnym logowaniu na tym komputerze.",
     "Too large to sync, so on this computer only: {NAMES}.": "Za duże do synchronizacji, więc tylko na tym komputerze: {NAMES}.",
-    "Signed in: {ALL}, including this one": "Zalogowane: {ALL}, w tym ten",
     /* SIGNED IN ON (Account): the computers this account is signed in on, each with Sign out. */
-    "Signed in on": "Zalogowane komputery",
     "Computer": "Komputer",
-    "{SYSTEM}, this computer": "{SYSTEM}, ten komputer",
-    "signed in {SIGNED} · last used {SEEN}": "zalogowano {SIGNED} · ostatnio używany {SEEN}",
     "That computer is signed out.": "Wybrany komputer został wylogowany.",
     "Signed out on this computer. Until Studio next connects, the licence service still counts it as signed in.": "Wylogowano na tym komputerze. Do następnego połączenia Studia usługa licencji nadal uznaje ten komputer za zalogowany.",
     "That computer is still signed in. Signing it out needs a fresh sign-in in the browser.": "Wybrany komputer nadal jest zalogowany. Aby go wylogować, należy ponownie zalogować się w przeglądarce.",
@@ -3733,14 +3709,7 @@
     "The sign-in service cannot be reached just now. Studio keeps working with the catalogs it has.":
       "Usługa logowania jest teraz nieosiągalna. Studio działa dalej na katalogach, które już ma.",
     "{HELD} of {OF} in use": "W użyciu: {HELD} z {OF}",
-    "this Studio · owner": "to Studio · licencja tego konta",
     "free": "wolne",
-    "Releasing a seat is immediate and asks nothing more. That Studio is signed out at its next check; its catalogs and teams stay where they are, and the seat is available to another account.":
-      "Zwolnienie miejsca działa od razu i o nic więcej nie pyta. Tamto Studio zostanie wylogowane przy najbliższym sprawdzeniu; jego katalogi i zespoły zostają na miejscu, a miejsce jest wolne dla innego konta.",
-    "Seat released just now. {NAME} can take a seat again by signing in, while one is free.":
-      "Miejsce zwolnione przed chwilą. {NAME} może zająć miejsce ponownie, logując się, o ile któreś będzie wolne.",
-    "Seat released just now. That account can take a seat again by signing in, while one is free.":
-      "Miejsce zwolnione przed chwilą. To konto może zająć miejsce ponownie, logując się, o ile któreś będzie wolne.",
     "Account settings": "Ustawienia konta",
     "Publishing to a team waits for sign-in.": "Publikowanie dla zespołu czeka na logowanie.",
     "Statistics wait for sign-in.": "Statystyki czekają na logowanie.",
@@ -3845,7 +3814,6 @@
       "To konto ma w swojej organizacji rolę Agent, a Studio jest przeznaczone dla liderów zespołów. Rolę Lider zespołu przydziela dział IT organizacji na jej kontach Microsoft.",
     "Seats on this licence follow the roles the organisation's IT department assigns, so nothing was changed here.":
       "Miejsca w tej licencji wynikają z ról przydzielonych przez dział IT organizacji, więc nic tu nie zmieniono.",
-    "desks on their team: {N}": "stanowiska w zespole: {N}",
     /* Board 1017, a lead named and a member invited by email address: the copywriter's words
     and the lead engineer's placeholders where marked, for her. */
     "\"{TYPED}\" is not an email address yet": "„{TYPED}” nie jest jeszcze adresem e-mail",
@@ -3871,32 +3839,26 @@
     "This person can no longer be invited.": "Tej osoby nie można już zaprosić.",
     "No one was invited. An invitation needs a recent sign-in to Etiuda with this email address, on an account the organisation has given access to Etiuda.":
       "Nikogo nie zaproszono. Zaproszenie wymaga niedawnego logowania do Etiudy z tym adresem e-mail, na koncie, któremu organizacja przyznała dostęp do Etiudy.",
-    "Named a team leader by the licence's owner": "Miejsce lidera zespołu nadała osoba, do której należy licencja",
-    "Only the owner assigns team leaders and removes this seat.": "Liderów zespołów przypisuje i to miejsce odbiera wyłącznie właściciel licencji.",
     "Your team": "Zespół",
-    "The people added on the Team screen. This Studio sees and manages them, and no other team.": "Osoby dodane na ekranie Zespół. To Studio je widzi i nimi zarządza; innych zespołów nie widać.",
-    "desks seated: {N}": "stanowiska z miejscem: {N}",
+    /* Account in the desk's Catalog & data form, the person's own (the designer's notes of 15 December). */
+    "Seat ##cell": "Miejsce",
+    "Computers": "Komputery",
+    "Where this account is signed in.": "Gdzie to konto jest zalogowane.",
+    "Last used ##computer": "Ostatnio używany",
+    "This computer": "Ten komputer",
+    "Seats held: {N}": "Zajęte miejsca: {N}",
+    "Open the Team page": "Otwórz stronę Zespół",
+    "All teams share the licence's seats: {HELD} of {OF} in use.": "Wszystkie zespoły korzystają ze wspólnych miejsc licencji: zajęte {HELD} z {OF}.",
+    "The licence's owner assigns team leaders.": "Liderów zespołów wyznacza właściciel licencji.",
     "The licence": "Licencja",
-    "One pool, shared by every team leader on this licence.": "Jedna pula, wspólna dla wszystkich liderów zespołów tej licencji.",
-    "seats in use: {HELD} of {OF}":
-      "zajęte miejsca: {HELD} z {OF}",
-    "Your team on this licence": "Własny zespół w tej licencji",
     "Its owner can name this account a team leader": "Osoba, do której należy licencja, może wskazać to konto jako lidera zespołu",
     "Your organisation no longer gives this account access to Etiuda.": "Organizacja nie przyznaje już temu kontu dostępu do Etiudy.",
     "This desk keeps its catalog and works with it as before, but new revisions from the team no longer reach it. The organisation's IT department can give access again.": "To stanowisko zachowuje swój katalog i działa z nim jak dotąd, ale nowe wydania od zespołu już do niego nie trafiają. Dostęp może przywrócić dział IT organizacji.",
     "This account's sign-in needs renewing.": "Logowanie tego konta wymaga odnowienia.",
     "This desk keeps its catalog and works with it as before. Signing in again, under Account, brings the team's new revisions back.": "To stanowisko zachowuje swój katalog i działa z nim jak dotąd. Po ponownym zalogowaniu się w części Konto nowe wydania od zespołu znów zaczną docierać.",
-    "Only people a team leader adds": "Tylko osoby dodane przez lidera zespołu",
-    "A colleague who signs in on a desk waits for a team leader to add them, by email address or from the Team screen's list.": "Osoba, która zaloguje się na stanowisku, czeka, aż lider zespołu doda ją po adresie e-mail lub z listy na ekranie Zespół.",
-    "Anyone at the organisation who signs in": "Każda osoba z organizacji, która się zaloguje",
-    "Each colleague's desk takes a seat by itself as they sign in, until the seats run out.": "Stanowisko każdej osoby z organizacji samo zajmuje miejsce przy logowaniu, dopóki miejsc wystarczy.",
     "Who may take a seat":
       "Kto może zająć miejsce",
     "Changing this keeps everyone already seated.": "Zmiana tego ustawienia nie odbiera miejsca nikomu, kto już je ma.",
-    "Licence active. Seats: {OF}.": "Licencja aktywna. Miejsca: {OF}.",
-    "The licence has arrived.": "Licencja dotarła.",
-    "One thing to settle, once: seats are taken as people sign in, so it matters who may take them. It can be changed here at any time.":
-      "Jedna rzecz do ustalenia, jeden raz: miejsca zajmuje się przy logowaniu, więc ważne jest, kto może je zająć. Można to zmienić tutaj w każdej chwili.",
     "Keep this choice": "Zachowaj ten wybór",
     "not added yet": "jeszcze nie dodano",
     "Only the licence's owner can change who may take a desk seat, so nothing was changed.": "Tylko osoba, do której należy licencja, może zmienić, kto zajmuje miejsca dla stanowisk, więc nic nie zmieniono.",
@@ -4132,7 +4094,7 @@
     "Leads {TEAM}": "Prowadzi zespół: {TEAM}",
     "Teams led: {N}": "Prowadzone zespoły: {N}",
     "Team leaders who lead no team": "Liderzy, którzy nie prowadzą zespołu",
-    "people: {N} · teams: {TEAMS}": "osoby: {N} · zespoły: {TEAMS}",
+    "team members: {N} · teams: {TEAMS}": "członkowie zespołów: {N} · zespoły: {TEAMS}",
     "Change team leader": "Zmień lidera zespołu",
     "Choose a team leader": "Wybierz lidera zespołu",
     "Change the team leader of {TEAM}": "Zmiana lidera zespołu: {TEAM}",
@@ -4142,6 +4104,28 @@
     "The licence's teams could not be read.": "Nie udało się odczytać zespołów licencji.",
     "Reading the licence's teams.": "Trwa odczyt zespołów licencji.",
     "The licence's seats could not be read.": "Nie udało się odczytać miejsc w licencji.",
+    /* The licence's seats, on Administration: who may take one, and everyone with a seat (the designer's notes of 15 December). */
+    "Show everyone with a seat": "Pokaż wszystkie osoby z miejscem",
+    "People a team leader adds": "Osoby dodane przez lidera",
+    "Anyone who signs in": "Każdy, kto się zaloguje",
+    "The licence has arrived, so this waits for one answer. It can be changed here at any time.":
+      "Licencja już działa, więc to czeka na jedną odpowiedź. Można ją tu zmienić w każdej chwili.",
+    "Name ##person": "Imię i nazwisko",
+    "Email address": "Adres e-mail",
+    "On no team": "Poza zespołami",
+    "This account": "To konto",
+    "Reading more people.": "Wczytywanie kolejnych osób.",
+    "The rest of the list could not be read.": "Nie udało się wczytać reszty listy.",
+    "Shown: {N} of {ROWS}": "Pokazano: {N} z {ROWS}",
+    "Search people with a seat": "Szukaj osób z miejscem",
+    "Release {PERSON}'s seat": "Zwolnienie miejsca: {PERSON}",
+    "The seat is free at once, and Etiuda signs this person out at its next check. Their catalogs and teams stay where they are.":
+      "Miejsce jest wolne od razu, a Etiuda wyloguje tę osobę przy następnym sprawdzeniu. Jej katalogi i zespoły zostają na miejscu.",
+    "Signing in takes a seat again, while one is free. To keep this person out, use Remove from licence.":
+      "Ponowne zalogowanie znów zajmuje miejsce, o ile jakieś jest wolne. Aby zablokować dostęp, należy usunąć tę osobę z licencji.",
+    "Copy the name ##person": "Kopiuj imię i nazwisko",
+    "Copy the email address": "Kopiuj adres e-mail",
+    "Show the team": "Pokaż zespół",
     /* A change of team leader the team still waits on: the tile's mark, the bubble's line and its one act; the copywriter's. */
     "Changing leader": "Zmiana lidera",
     "Waiting for {NEW} to take the team over.": "Zespół czeka na przejęcie. Nowy lider zespołu: {NEW}.",

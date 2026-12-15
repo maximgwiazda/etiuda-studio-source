@@ -468,10 +468,12 @@ async function pageHolds(source) {
     /* Moved for board 1017: old "no code in the band's panel managed, the code there unmanaged"; new: no code in it either way. */
     noCode: !/data-signin-code|data-act="lic-code-copy"/.test(ma + m.pop) && m.pop.replace(/\s+/g, "").indexOf(CODE_A) < 0 && u.pop.replace(/\s+/g, "").indexOf(CODE_A) < 0,
     // Moved (wording): seat: mt.indexOf("Seat Given to this account by your organisation. Etiuda Studio, lead seat") >= 0,
-    seat: mt.indexOf("Seat Given to this account by your organisation. Seat on this licence") >= 0,
+    /* MOVED (the designer's notes of 15 December): the seat is the person's card's first cell, its line under the cells. */
+    seat: mt.indexOf("Seat Seat on this licence") >= 0 && mt.indexOf("Given to this account by your organisation.") > mt.indexOf("Seat Seat on this licence"),
     /* Moved (Account's acts): Last checked is shown with no Check now (was: `/data-act="acct-check"/.test(ma)`). */
     lastChecked: /data-row="checked"/.test(ma) && !/data-act="acct-check"/.test(ma),
-    noOwner: !/data-lead-seats|data-act="lic-seat-free"|data-seat-name/.test(ma) && /data-lead-seats/.test(u.account),
+    /* MOVED (the designer's notes of 15 December): the owner's seat list is Administration's, so Account holds it neither way (was: shown unmanaged). */
+    noOwner: !/data-lead-seats|data-act="lic-seat-free"|data-seat-name/.test(ma) && !/data-lead-seats|data-act="lic-seat-free"/.test(u.account),
     cover: !/data-act="lic-way"|id="licKey"|data-act="lic-key"|data-act="lic-code"|data-act="lic-confirm"/.test(m.cover)
       && !/data-act="lic-way"|id="licKey"|data-act="lic-key"/.test(u.cover) && u.cover.length > 0
       && /data-act="lic-check"/.test(m.cover),
@@ -531,7 +533,9 @@ async function m1Holds(source) {
    seat by pseudonym. */
 /* Moved (one Sign out): Sign out is no longer among the acts a managed computer drops (it stood here as 'data-act="acct-signout"'). */
 /* Moved (Account's acts): "Use another account" ('data-act="lic-signin" data-v="provider" data-other') is gone from every Studio. */
-const ACCOUNT_ACTS = ['data-act="lic-seat-free" data-v="' + PERSON_B + '"']; /* team-trial retired in S-3 */
+/* MOVED (the designer's notes of 15 December): the owner's Free left Account for Administration's Release seat, so no account act is left to drop. */
+const ACCOUNT_ACTS = []; /* team-trial retired in S-3 */
+void PERSON_B;
 async function m2Holds(source) {
   const set = (s) => { const out = new Map(); for (const a of acts(s.account + s.pop + s.cover + s.door + s.menu).concat(s.trial ? ["team-trial"] : [])) out.set(a, (out.get(a) || 0) + 1); return out; };
   const u = set(await surfaces(SIGNED, { source })), m = set(await surfaces(Object.assign({}, SIGNED, { policy: pol(MANAGED) }), { source }));

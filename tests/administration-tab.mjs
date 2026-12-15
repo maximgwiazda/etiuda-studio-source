@@ -309,7 +309,7 @@ const LEGS = {
       night: /Ada Lark/.test(out.night) && /Greta Ilves/.test(out.night) && /Lena Sokol/.test(out.night) && /members: 5/.test(out.night) && /more: 2/.test(out.night) && out.chips === 3,
       day: out.dayGap && /No team leader/.test(out.day) && /Mira Wrona/.test(out.day), needs: /Needs a decision/.test(out.needs) && /Day shift has no team leader/.test(out.needs),
       bench: /Cleo Ng/.test(out.bench) && /Dan Roe/.test(out.bench) && !/Ada Lark|Eve Pike|Finn Hart/.test(out.bench),
-      head: out.head === "Harbour Ltd" && /people: 8 · teams: 3/.test(out.lede), clean: errors.length === 0 };
+      head: out.head === "Harbour Ltd" && /team members: 8 · teams: 3/.test(out.lede), clean: errors.length === 0 };
     check(Object.values(f).every(Boolean), "ad2 the small organisation draws the licence, each team with its team leader, its people and its count, the team with none dashed and named under Needs a decision, and the free team leaders on their shelf", { f, out, errors });
   },
   async ad3(browser) {
@@ -558,7 +558,7 @@ const LEGS = {
     await b.page.evaluate(() => document.querySelector('#tabs [data-act="to-admin"]').click());
     await W(400);
     const reading = await b.page.evaluate(() => ({ cards: document.querySelectorAll("#main .team-card, #main .ax-tile").length, old: /Night shift|Ada Lark/.test(document.querySelector("#main").textContent),
-      loading: (document.querySelector("#main [data-adm-loading]") || {}).textContent || "", zero: /people: 0/.test(document.querySelector("#main").textContent) }));
+      loading: (document.querySelector("#main [data-adm-loading]") || {}).textContent || "", zero: /team members: 0/.test(document.querySelector("#main").textContent) }));
     await b.page.close();
     const f = { night: !!refused.night && refused.night.person === ADA && !refused.night.gap, ret: !!refused.ret && refused.ret.person === OWNER && !refused.ret.gap,
       day: !!refused.day && refused.day.gap, needs: refused.needs.join() === "t-000000000000ab02",
@@ -586,7 +586,7 @@ const LEGS = {
     await page.close();
     /* Ula is on both teams and Ship has one person not listed: four people, not the five the teams' sizes add to; more teams stand than are listed.
        A name longer than its chip fades at its end and is its own tooltip; a name that fits carries neither. */
-    const f = { people: /people: 4\+ · teams: 2\+/.test(out.lede), initials: out.av === "\u{1F469}‍\u{1F4BB}Z",
+    const f = { people: /team members: 4\+ · teams: 2\+/.test(out.lede), initials: out.av === "\u{1F469}‍\u{1F4BB}Z",
       cut: !!out.cut && out.cut.faded && out.cut.title === long && !out.cut.chip,
       whole: !!out.whole && !out.whole.faded && !out.whole.title && !out.whole.chip, clean: errors.length === 0 };
     check(Object.values(f).every(Boolean), "ad12 the heading counts each person once and marks both counts when more teams stand than are listed, initials keep a joined"
@@ -1196,7 +1196,7 @@ Object.assign(LEGS, {
       const rows = await text(page, "#admFound li");
       await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + PEOPLE.ola.person + '"]');
       await W(150);
-      const olaActs = await page.evaluate(() => document.querySelectorAll("#admFound .adm-acts button").length);
+      const olaActs = await page.evaluate(() => Array.from(document.querySelectorAll("#admFound .adm-acts button")).map((b) => b.textContent.trim()).join());
       await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + PEOPLE.ida.person + '"]');
       await W(150);
       const idaActs = await text(page, "#admFound li.on .adm-acts button");
@@ -1208,7 +1208,8 @@ Object.assign(LEGS, {
       f[L + "Rows"] = rows.length === 3 && rows.some((r) => r === "CC Colleague ca14-ida " + (pl ? "Support north · członek zespołu" : "Support north · team member"))
         && rows.some((r) => r === "CC Colleague ca14-ola " + (pl ? "Członek zespołu" : "Team member"));
       /* A co-administrator is offered Sign out everywhere alone; anyone else Remove from licence too (ad40 holds Sign out everywhere). */
-      f[L + "Acts"] = olaActs === 1 && idaActs.join() === (pl ? "Wyloguj wszędzie,Usuń z licencji" : "Sign out everywhere,Remove from licence");
+      /* MOVED (the designer's notes of 15 December): Release seat joins the search's results' acts, first. */
+      f[L + "Acts"] = olaActs === (pl ? "Zwolnij miejsce,Wyloguj wszędzie" : "Release seat,Sign out everywhere") && idaActs.join() === (pl ? "Zwolnij miejsce,Wyloguj wszędzie,Usuń z licencji" : "Release seat,Sign out everywhere,Remove from licence");
       f[L + "None"] = none[0] === (pl ? "Wyszukiwanie nie pasuje do nikogo z tej licencji." : "No one on this licence matches the search.");
       f[L + "Clean"] = errors.length === 0;
       if (!f[L + "Rows"]) f[L + "Seen"] = rows;
@@ -1448,7 +1449,7 @@ Object.assign(LEGS, {
       await W(150);
       const ownerActs = await page.evaluate(() => document.querySelectorAll('#admFound [data-v="signout"]').length);
       await page.close();
-      f[L + "Offered"] = chips.join() === ida && acts.join() === (pl ? "Wyloguj wszędzie,Usuń z licencji" : "Sign out everywhere,Remove from licence");
+      f[L + "Offered"] = chips.join() === ida && acts.join() === (pl ? "Zwolnij miejsce,Wyloguj wszędzie,Usuń z licencji" : "Release seat,Sign out everywhere,Remove from licence");
       f[L + "NotOwner"] = ownerActs === 0 && chips.indexOf(owner.person) < 0;
       f[L + "Row"] = doneAct(row, "signout") && row.pressed === "so:" + ida && row.title === (pl ? "Wylogowanie wszędzie: Colleague ca14-ida" : "Sign out Colleague ca14-ida everywhere")
         && row.sub === (pl ? "Support north · członek zespołu" : "Support north · team member") && row.out.join("|") === BODY[L]

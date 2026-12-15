@@ -299,7 +299,7 @@ import { createRequire } from "node:module";
 import * as Engine from "../src/engine.mjs";
 import * as K from "../src/team-store.mjs";
 import { makeKeyFile, makePair, osFile, passphraseFile, readKeyFile, unlockKey, openLeadBox, OS_WRAP, signCatalog } from "../src/sign.mjs";
-import { newTeam, withName, withChannel, withDesk, withoutDesk, writeTeam, heldTeam, newEpoch, readTeam, teamPath, withRecovery, recoveryOf, withCatalog } from "../src/team.mjs";
+import { newTeam, withChannel, withDesk, withoutDesk, writeTeam, heldTeam, newEpoch, readTeam, teamPath, withRecovery, recoveryOf, withCatalog } from "../src/team.mjs";
 import { readStats } from "../src/stats.mjs";
 import { relayWorld, makeVault, keyPair, boxPair, agreeWith, deskProgram, settle, until, labDir, put, read, hex, sha, wait,
   placeGrant, GRANT_ROOTS, GRANT_ROOT_PUB, grantKit, deskCert, deskSeat, memberCert, LAB_LICENCE } from "./relay-lab.mjs";
@@ -5559,9 +5559,6 @@ LEGS.g2s5 = async () => {
     await madeWithCatalog(shell, R.proj);
     const rec = () => K.relayTeams(R.teamsFile)[0] || null;
     await until(() => !!rec() && !!world.store(rec().rt) && !!world.store(rec().rt).get("team") && !!rec().lapse, 20000);
-    /* The team's own name, signed into its file in the mirror by its lead, is handed over with each step; the page titles the notice with it. */
-    const cur = (await heldTeam(rec().folder, { key: R.keyAt })).team;
-    await writeTeam(rec().folder, withName(cur, "North quay"), { key: R.keyAt, passphrase: labSecret(R.keyAt) });
     const store = world.store(rec().rt), team = rec().team, now0 = Date.now();
     granted(R.keyAt, R.made.public, now0 - 40 * G2_DAY);
     const before = g2Files([rec().folder, R.proj]);
@@ -5577,7 +5574,7 @@ LEGS.g2s5 = async () => {
       steps.push({ name, first: first && first.due ? first.due.length : -1, second: second && second.due ? second.due.length : -1,
         third: third && third.due ? third.due.length : -1, got: d || null });
       return !!d && first.due.length === 1 && d.team === team && d.step === want.step && d.until === want.until && d.readOnly === want.readOnly
-        && d.swept === want.swept && JSON.stringify(d.names) === JSON.stringify(["Lantern Quay"]) && d.name === "North quay"
+        && d.swept === want.swept && JSON.stringify(d.names) === JSON.stringify(["Lantern Quay"])
         && second.due.length === 1 && third.due.length === 0 && third.teams.length === 1 && third.teams[0].step === want.step;
     };
     const g = now0 - 2 * G2_DAY;
@@ -5628,7 +5625,7 @@ LEGS.g2s6 = async () => {
       "read-only": "This team's relay licence ended on {UNTIL}, and since {READONLY} the relay is read-only: nothing new passes through it, from Studio or from a team member, so publishing waits for the renewal. On {SWEPT} the relay deletes the team's copy. Nothing on the team's computers or in Studio is ever deleted. A licence is renewed from the Menu, under Settings, then Account.",
       lapsed: "This team's licence or trial for the relay ended on {UNTIL}, and the relay no longer carries its revisions. On {SWEPT} the relay deletes the team's copy. Nothing on the team's computers or in Studio is ever deleted. To keep the team on the relay, this Studio needs a licence: signing in, from the Menu, under Settings, then Account, brings one.",
       gone: "The relay deleted this team's copy on {SWEPT}, after its licence ended. Nothing on the team's computers or in Studio was deleted. Renewing the licence brings the team back: at the next sync Studio puts it on the relay again with its latest revision, and the team members on the team's list rejoin by themselves. To renew: Menu, then Settings, then Licence." },
-    pl: { grace: "Licencja przekaźnika dla tego zespołu wygasła dnia {UNTIL}. Do dnia {READONLY} zespół działa jak dotąd; potem może tylko odczytywać to, co jest na przekaźniku, a dnia {SWEPT} przekaźnik usunie kopię zespołu. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Licencję odnawia się z menu, w Ustawieniach, w części Konto.",
+    pl: { grace: "Licencja przekaźnika dla tego zespołu wygasła dnia {UNTIL}. Do dnia {READONLY} zespół działa jak dotąd; potem mogą tylko odczytywać to, co jest na przekaźniku, a dnia {SWEPT} przekaźnik usunie kopię zespołu. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Licencję odnawia się z menu, w Ustawieniach, w części Konto.",
       "read-only": "Licencja przekaźnika dla tego zespołu wygasła dnia {UNTIL}, a od dnia {READONLY} przekaźnik działa tylko do odczytu: nic nowego przez niego nie przechodzi, ani ze Studia, ani od członków zespołu, więc publikacja czeka na odnowienie. Dnia {SWEPT} przekaźnik usunie kopię zespołu. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Licencję odnawia się z menu, w Ustawieniach, w części Konto.",
       lapsed: "Licencja albo okres próbny przekaźnika dla tego zespołu skończyły się dnia {UNTIL} i przekaźnik nie przenosi już jego wydań. Dnia {SWEPT} przekaźnik usunie kopię zespołu. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Aby zespół został na przekaźniku, to Studio potrzebuje licencji: daje ją zalogowanie się z menu, w Ustawieniach, w części Konto.",
       gone: "Przekaźnik usunął kopię zespołu dnia {SWEPT}, po wygaśnięciu licencji. Z komputerów zespołu i ze Studia nic nie zostało usunięte. Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na przekaźniku z najnowszym wydaniem, a członkowie z listy zespołu dołączą sami. Licencję można odnowić z menu, w Ustawieniach, w części Licencja." },
@@ -5641,7 +5638,7 @@ LEGS.g2s6 = async () => {
     for (const step of ["read-only", "lapsed", "gone"]) {
       const P0 = loadPage({ api: {}, uiLang: lang }).page, x = { team: "t-0011223344556677", names: [], step, until: "2026-11-02", readOnly: step === "read-only" ? "2026-12-02" : null, swept: null };
       const want = SWEPT_ALONE[lang].reduce((t, s) => t.replace(s, ""), WORDS[lang][step]).replace(/\{(UNTIL|READONLY)\}/g, (m, k) => days[lang][k === "UNTIL" ? x.until : x.readOnly]);
-      const got = (P0.lapseSaid ? P0.lapseSaid(x) : "").replace(/\u00a0/g, " "); /* a day's spaces do not break */
+      const got = P0.lapseSaid ? P0.lapseSaid(x) : "";
       if (got !== want) bad.push(lang + " " + step + " with no sweep date: " + got);
     }
   }
@@ -5654,7 +5651,7 @@ LEGS.g2s6 = async () => {
       const want = [x.until, x.readOnly, x.swept].filter((v) => v).map((v) => days[lang][v]);
       const name = x.names.length ? x.names[0] : (lang === "en" ? "A team on the relay" : "Zespół na przekaźniku");
       const enc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-      const wordsOk = line.replace(/\u00a0/g, " ") === (WORDS[lang][x.step] || "").replace(/\{(UNTIL|READONLY|SWEPT)\}/g, (m, k) => days[lang][x[{ UNTIL: "until", READONLY: "readOnly", SWEPT: "swept" }[k]]]);
+      const wordsOk = line === (WORDS[lang][x.step] || "").replace(/\{(UNTIL|READONLY|SWEPT)\}/g, (m, k) => days[lang][x[{ UNTIL: "until", READONLY: "readOnly", SWEPT: "swept" }[k]]]);
       if (!wordsOk) bad.push(lang + " " + x.step + " words: " + line);
       Object.assign(P.S, { open: { dir: "C:/quay", draft: { langs: [{ code: "en", name: "English" }], cards: [] }, editions: [], project: { rev: 0 },
         counts: { cards: 0, intents: 0, cats: 0 }, lint: { errors: 0, warnings: 0 } }, host: { tour: { offered: true } }, err: null, dkNote: null, q: "" });
@@ -5667,8 +5664,7 @@ LEGS.g2s6 = async () => {
       if (home.node("#main").innerHTML.indexOf(enc(line)) < 0) bad.push(lang + " " + x.step + " desks");
       P.S.cover = null;
       await P.relayLapseAsk();
-      /* The notice's own words are paragraphs, held by g2s50. */
-      const opened = P.S.cover === "relay-lapse" && String(P.relayLapseCoverHtml()).indexOf('data-lapse="' + x.step + '"') >= 0;
+      const opened = P.S.cover === "relay-lapse" && String(P.relayLapseCoverHtml()).indexOf(enc(line)) >= 0;
       P.ACTS["cover-close"]();
       await P.relayLapseAsk();
       if (!(opened && P.S.cover === null)) bad.push(lang + " " + x.step + " notice opened " + opened + ", then " + P.S.cover);
@@ -6166,9 +6162,9 @@ LEGS.g2s24 = async () => {
 };
 
 /* The next deploy's two refusals, as relay/team.cjs answers them (status 403, JSON {error, said}). The pin's lab relay has neither. */
-const { en: REVOKED_EN, pl: REVOKED_PL } = tableSaid("The team's licence is being renewed. This normally takes minutes, at most an hour. Until then nothing new reaches the team, and Studio cannot publish.");
-const { en: REVOKED_FETCH_EN, pl: REVOKED_FETCH_PL } = tableSaid("The team's licence is being renewed. This normally takes minutes, at most an hour. Until then nothing new reaches the team, and Studio cannot publish.");
-const { en: REVOKED_NONE_EN, pl: REVOKED_NONE_PL } = tableSaid("The team's licence could not be renewed yet. Studio retries each time it opens. Until then nothing new reaches the team, and Studio cannot publish.");
+const { en: REVOKED_EN, pl: REVOKED_PL } = tableSaid("The team's licence is being renewed. This normally");
+const { en: REVOKED_FETCH_EN, pl: REVOKED_FETCH_PL } = tableSaid("The team's licence is being renewed. This normally");
+const { en: REVOKED_NONE_EN, pl: REVOKED_NONE_PL } = tableSaid("The team's licence could not be renewed yet.");
 const revokedEnc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 async function revokedCover(step, en, pl) {
   const { loadPage } = await import("./page-stand-in.mjs");
@@ -7171,7 +7167,7 @@ LEGS["974m10"] = async () => {
 LEGS.g2s21 = async () => {
   const { loadPage } = await import("./page-stand-in.mjs");
   /* The table's sentences: with the renewal on the Licence cover and in the notice, without it on the Desks screen. */
-  const renewed = tableSaid("The licence is renewed, but the team could not be restored to Etiuda's service. Start a new team and invite its team members again."), away = tableSaid("This team could not be restored to Etiuda's service");
+  const renewed = tableSaid("The licence is renewed, but the team could not be restored"), away = tableSaid("This team could not be restored to Etiuda's service");
   const want = { en: [renewed.en, away.en], pl: [renewed.pl, away.pl] };
   const enc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   const bad = [];
@@ -7185,8 +7181,7 @@ LEGS.g2s21 = async () => {
     if (String(P.licenceCoverHtml()).indexOf(enc(want[lang][0])) < 0) bad.push(lang + " licence cover");
     P.S.cover = null;
     await P.relayLapseAsk();
-    const noticeText = Array.from(String(P.relayLapseCoverHtml()).matchAll(/<p>(.*?)<\/p>/g), (m) => m[1]).join(" ").replace(/&#39;/g, "'").replace(/\u00a0/g, " ");
-    if (!(P.S.cover === "relay-lapse" && noticeText === want[lang][0])) bad.push(lang + " notice"); /* two paragraphs, cut at the full stop */
+    if (!(P.S.cover === "relay-lapse" && String(P.relayLapseCoverHtml()).indexOf(enc(want[lang][0])) >= 0)) bad.push(lang + " notice");
     P.ACTS["cover-close"]();
     Object.assign(P.S, { screen: "projects", home: "team", teamDir: "C:/quay", cover: null,
       desks: { team: { id: x.team, epoch: 1, relay: true, roster: [], sealed: true }, folder: "C:/ud/relay/0123456789abcdef0123456789abcdef", file: "ours", requests: [], lapse: x } });
@@ -7196,98 +7191,6 @@ LEGS.g2s21 = async () => {
   }
   check(bad.length === 0, "g2s21 a taken place is said in the copywriter's words, with the renewal on the Licence cover and in the notice and without it on the Desks screen, in English and in Polish: "
     + (bad.length ? JSON.stringify(bad) : "every part holds"));
-};
-
-/* The relay bubble (the designer's section 12): the team is named in the title by the name the shell hands over (the lead's own, signed
-   into the team file), and the catalogs it publishes are never listed; the text is paragraphs, the way through the Menu left out; with
-   several teams due the title stays plain and each team's paragraphs stand under its name. English and Polish. */
-LEGS.g2s50 = async () => {
-  const { loadPage } = await import("./page-stand-in.mjs");
-  const days = { en: { "2026-11-02": "2 November 2026", "2026-12-02": "2 December 2026", "2027-01-31": "31 January 2027" },
-    pl: { "2026-11-02": "2 listopada 2026", "2026-12-02": "2 grudnia 2026", "2027-01-31": "31 stycznia 2027" } };
-  const NOTHING = { en: "Nothing on the team's computers or in Studio is ever deleted.", pl: "Z komputerów zespołu i ze Studia nic nie zostanie usunięte." };
-  const KEEPS = { en: "Renewing the licence keeps the team on the relay.", pl: "Odnowienie licencji zachowuje zespół na przekaźniku." };
-  const SWEPT = { en: "On {SWEPT} the relay deletes the team's copy.", pl: "Dnia {SWEPT} przekaźnik usunie kopię zespołu." };
-  const WORDS = {
-    en: {
-      grace: ["This team's relay licence ended on {UNTIL}.",
-        "Its team members work as before until {READONLY}; after that they can only read what is on the relay, and on {SWEPT} the relay deletes the team's copy. " + NOTHING.en, KEEPS.en],
-      "read-only": ["This team's relay licence ended on {UNTIL}, and since {READONLY} the relay is read-only: nothing new passes through it, from Studio or from a team member, so publishing waits for the renewal.",
-        SWEPT.en + " " + NOTHING.en, KEEPS.en],
-      lapsed: ["The licence or trial for the relay ended on {UNTIL}, and the relay no longer carries this team's revisions.", SWEPT.en + " " + NOTHING.en,
-        "To keep the team on the relay, this Studio needs a licence."],
-      gone: ["The relay deleted this team's copy on {SWEPT}, after its licence ended.", "Nothing on the team's computers or in Studio was deleted.",
-        "Renewing the licence brings the team back: at the next sync Studio puts it on the relay again with its latest revision, and the team members on the team's list rejoin by themselves."] },
-    pl: {
-      grace: ["Licencja przekaźnika dla tego zespołu wygasła dnia {UNTIL}.",
-        "Do dnia {READONLY} zespół działa jak dotąd; potem może tylko odczytywać to, co jest na przekaźniku, a dnia {SWEPT} przekaźnik usunie kopię zespołu. " + NOTHING.pl, KEEPS.pl],
-      "read-only": ["Licencja przekaźnika dla tego zespołu wygasła dnia {UNTIL}, a od dnia {READONLY} przekaźnik działa tylko do odczytu: nic nowego przez niego nie przechodzi, ani ze Studia, ani od członków zespołu, więc publikacja czeka na odnowienie.",
-        SWEPT.pl + " " + NOTHING.pl, KEEPS.pl],
-      lapsed: ["Licencja albo okres próbny przekaźnika skończyły się dnia {UNTIL} i przekaźnik nie przenosi już wydań tego zespołu.", SWEPT.pl + " " + NOTHING.pl,
-        "Aby zespół został na przekaźniku, to Studio potrzebuje licencji."],
-      gone: ["Przekaźnik usunął kopię zespołu dnia {SWEPT}, po wygaśnięciu licencji.", "Z komputerów zespołu i ze Studia nic nie zostało usunięte.",
-        "Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na przekaźniku z najnowszym wydaniem, a członkowie z listy zespołu dołączą sami."] },
-  };
-  const TITLE = { en: { one: "{TEAM} on the Etiuda relay", none: "A team on the Etiuda relay", many: "The Etiuda relay" },
-    pl: { one: "{TEAM} na przekaźniku Etiudy", none: "Zespół na przekaźniku Etiudy", many: "Przekaźnik Etiudy" } };
-  const dec = (s) => String(s).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&amp;/g, "&").replace(/ /g, " ");
-  const paras = (html) => Array.from(String(html).matchAll(/<p>(.*?)<\/p>/g), (m) => dec(m[1]));
-  const title = (html) => dec((/<h2>(.*?)<\/h2>/.exec(String(html)) || [])[1] || "");
-  const row = (step, over) => Object.assign({ team: "t-0011223344556677", names: ["Lantern Quay"], step, until: "2026-11-02",
-    readOnly: step === "grace" || step === "read-only" ? "2026-12-02" : null, swept: "2027-01-31" }, over || {});
-  const said = (lang, line, x) => line.replace(/\{(UNTIL|READONLY|SWEPT)\}/g, (m, k) => days[lang][x[{ UNTIL: "until", READONLY: "readOnly", SWEPT: "swept" }[k]]]);
-  const bad = [];
-  for (const lang of ["en", "pl"]) {
-    const bubble = async (due) => {
-      const home = loadPage({ api: { relayLapse: async () => ({ due, teams: due }), licence: async () => ({}) }, uiLang: lang }), P = home.page;
-      P.S.cover = null;
-      await P.relayLapseAsk();
-      return String(P.relayLapseCoverHtml());
-    };
-    for (const step of ["grace", "read-only", "lapsed", "gone"]) {
-      const x = row(step, { name: "North quay" }), html = await bubble([x]);
-      if (title(html) !== TITLE[lang].one.replace("{TEAM}", "North quay")) bad.push(lang + " " + step + " title: " + title(html));
-      const got = paras(html), want = WORDS[lang][step].map((p) => said(lang, p, x));
-      if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(lang + " " + step + " paragraphs: " + JSON.stringify(got));
-      if (html.indexOf("Lantern Quay") >= 0) bad.push(lang + " " + step + " lists a catalog");
-      if (/Menu|menu/.test(html)) bad.push(lang + " " + step + " gives the way through the Menu");
-      /* no sweep date told: the sentence that holds it alone is left out, and the others stand */
-      if (step !== "grace") {
-        const none = paras(await bubble([row(step, { name: "North quay", swept: null })]));
-        if (none.length !== (step === "gone" ? 2 : 3) || (step !== "gone" && none[1] !== NOTHING[lang])) bad.push(lang + " " + step + " with no sweep date: " + JSON.stringify(none));
-      }
-    }
-    /* a day never breaks: its spaces are no-break ones */
-    if ((await bubble([row("lapsed", { name: "North quay" })])).indexOf(lang === "en" ? "2\u00a0November\u00a02026" : "2\u00a0listopada\u00a02026") < 0) bad.push(lang + " a day breaks");
-    /* the steps cut at their own full stops: a taken place and the two states of a refused grant; a first-time taken place stays whole */
-    const UNTIL = { en: "Until then nothing new reaches the team, and Studio cannot publish.", pl: "Do tego czasu nic nowego nie dociera do zespołu, a Studio nie może publikować." };
-    const CUT = { taken: { en: ["The licence is renewed, but the team could not be restored to Etiuda's service.", "Start a new team and invite its team members again."],
-        pl: ["Licencję odnowiono, ale nie udało się przywrócić zespołu w usłudze Etiudy.", "Należy założyć nowy zespół i ponownie zaprosić członków zespołu."] },
-      revoked: { en: ["The team's licence is being renewed. This normally takes minutes, at most an hour.", UNTIL.en], pl: ["Trwa odnawianie licencji zespołu. Zwykle zajmuje to kilka minut, najwyżej godzinę.", UNTIL.pl] },
-      "revoked-none": { en: ["The team's licence could not be renewed yet. Studio retries each time it opens.", UNTIL.en], pl: ["Nie udało się jeszcze odnowić licencji zespołu. Studio ponawia próbę przy każdym uruchomieniu.", UNTIL.pl] } };
-    for (const step of Object.keys(CUT)) {
-      const got = paras(await bubble([row(step, { name: "North quay", until: null, readOnly: null, swept: null })]));
-      if (JSON.stringify(got) !== JSON.stringify(CUT[step][lang])) bad.push(lang + " " + step + " cut: " + JSON.stringify(got));
-    }
-    const first = paras(await bubble([row("taken", { name: "North quay", first: true, until: null, readOnly: null, swept: null })]));
-    if (first.length !== 1) bad.push(lang + " a first-time taken place is " + first.length + " paragraphs");
-    const unnamed = await bubble([row("lapsed")]);
-    if (title(unnamed) !== TITLE[lang].none || unnamed.indexOf("Lantern Quay") >= 0) bad.push(lang + " unnamed team title: " + title(unnamed));
-    if (lang === "en") {
-      const home = loadPage({ api: { relayLapse: async () => ({ due: [row("lapsed")], teams: [row("lapsed")] }), licence: async () => ({}) }, uiLang: "en" }), P = home.page;
-      P.S.lic = { licence: { status: "active" }, accountName: "Anna Nowak" };
-      P.S.teams = [{ id: "t-0011223344556677", led: true, projects: [] }];
-      P.S.cover = null;
-      await P.relayLapseAsk();
-      const t = title(String(P.relayLapseCoverHtml()));
-      if (t !== "Anna's team on the Etiuda relay") bad.push("default name title: " + t);
-    }
-    const two = await bubble([row("lapsed", { name: "North quay" }), row("grace", { team: "t-8899aabbccddeeff", name: "South quay", names: ["Harbour lamps"] })]);
-    if (title(two) !== TITLE[lang].many || (two.match(/class="lp"/g) || []).length !== 2 || !/<b[^>]*>North quay<\/b>/.test(two) || !/<b[^>]*>South quay<\/b>/.test(two)
-      || two.indexOf("Harbour lamps") >= 0 || paras(two).length !== 6) bad.push(lang + " several teams: " + title(two) + " " + paras(two).length);
-  }
-  check(bad.length === 0, "g2s50 the relay bubble names the team in its title, lists no catalog, says each step in short paragraphs without the way through the Menu, and keeps several teams apart, in English and in Polish: "
-    + (bad.length ? "failing " + JSON.stringify(bad) : "every part holds"));
 };
 
 /* The shell hands a taken place over as a step of its own: due once as a notice, on the Licence cover's list and on the team's Desks reply. */

@@ -134,14 +134,12 @@
     k: a.k * Math.pow(b.k / a.k, f)
   });
 
-  /** Where the band's mark stands: its centre, and the scale from this flight's fit (KF) to the mark's own size. `box` is the
-      mark's box as laid out, when the page has one; CORNER_BOX stands in for it without a page. */
-  function cornerTarget(box) {
-    const b = box && box.w > 0 ? box : CORNER_BOX;
-    const u = b.w / CORNER_FRAME.w, c = (128 * CORNER_FRAME.sc + CORNER_FRAME.tx - CORNER_FRAME.x0) * u;
+  /** Where the band's mark stands: its centre, and the scale from this flight's fit (KF) to the mark's own size. */
+  function cornerTarget() {
+    const u = CORNER_BOX.w / CORNER_FRAME.w, c = (128 * CORNER_FRAME.sc + CORNER_FRAME.tx - CORNER_FRAME.x0) * u;
     return {
-      cx: b.x + c,
-      cy: b.y + c,
+      cx: CORNER_BOX.x + c,
+      cy: CORNER_BOX.y + c,
       k: u * CORNER_FRAME.sc / KF
     };
   }
@@ -156,9 +154,9 @@
   }
 
   /** The figure position, scale, phase and colours across opening time t in seconds. */
-  function figureAt(t, W, H, box) {
+  function figureAt(t, W, H) {
     const big = bigTarget(W, H);
-    const c0 = cornerTarget(box);
+    const c0 = cornerTarget();
 
     if (t < TIMING.TURN) {
       const s = eio(t / TIMING.TURN);
@@ -214,13 +212,10 @@
     }
 
     if (t < TIMING.ARRIVE) {
-      /* The ground goes first and the mark whitens after, on the band: crossing together, ink and ground would meet
-         half way and the mark would all but vanish on the light ground. */
       const tau = (t - TIMING.LAND) / (TIMING.ARRIVE - TIMING.LAND);
-      const ground = 1 - ease(tau / 0.6);
-      const whiten = ease((tau - 0.5) / 0.5);
+      const ground = 1 - ease(tau);
       const phi = cornerPhase(t);
-      const curColour = mix(WHITE, INK_RGB, whiten);
+      const curColour = mix(INK_RGB, WHITE, ground);
       return {
         cx: c0.cx,
         cy: c0.cy,
@@ -229,7 +224,6 @@
         depth: 0,
         ground,
         colour: curColour,
-        whiten,
         alpha: 1.0,
         arc: 0
       };
@@ -244,7 +238,6 @@
       depth: 0,
       ground: 0,
       colour: WHITE,
-      whiten: 1,
       alpha: 1.0,
       arc: 0
     };
@@ -446,67 +439,6 @@
     let canvas = null;
     let ctx = null;
 
-    /* THE LANDING HANDS THE MARK TO THE CORNER'S OWN DRAWING. From the landing the window stands under the veil, whose
-       ground thins away, and the mark is a copy of the band's svg above the veil: the corner's path and mask, in the flight's
-       colour turning to the band's, its flat layer giving way to the corner's depth. When the veil goes, the copy and the
-       corner beneath it are one drawing, so nothing dims, moves or restarts. The flight is held at the corner until ready. */
-    let landed = false;
-    let playingOut = false;
-    let revealed = false;
-    let isReady = false;
-    let landing = null;
-    function cornerMark() {
-      return doc && typeof doc.querySelector === "function" ? doc.querySelector("#band .brand svg.mark") : null;
-    }
-    function cornerBox(snap) {
-      const m = cornerMark();
-      const r = m && typeof m.getBoundingClientRect === "function" ? m.getBoundingClientRect() : null;
-      if (!r || !(r.width > 0)) return null;
-      /* The browser paints an svg's box at whole CSS pixels (4.5 shows at 5): the flight aims where it shows. */
-      return snap ? { x: Math.round(r.left), y: Math.round(r.top), w: r.width, h: r.height } : { x: r.left, y: r.top, w: r.width, h: r.height };
-    }
-    function land() {
-      landed = true;
-      if (body && body.classList) {
-        body.classList.add("e-landed", "e-mark-held");
-        body.classList.remove("e-launch");
-      }
-      if (veil && veil.classList) veil.classList.add("e-landed");
-      try {
-        const m = cornerMark(), box = cornerBox(), from = m && m.querySelector("path");
-        if (!veil || !box || !from || typeof m.cloneNode !== "function") return;
-        const svg = m.cloneNode(true), deep = svg.querySelector("path"), flat = deep.cloneNode(false);
-        svg.setAttribute("class", "e-landing-mark");
-        flat.removeAttribute("mask");
-        deep.parentNode.appendChild(flat);
-        Object.assign(svg.style, { left: box.x + "px", top: box.y + "px", width: box.w + "px", height: box.h + "px" });
-        const end = /rgba?\(\s*(\d+)\D+(\d+)\D+(\d+)/.exec(win && win.getComputedStyle ? win.getComputedStyle(m).color : "");
-        veil.appendChild(svg);
-        landing = { svg, deep, flat, from, end: end ? [+end[1], +end[2], +end[3]] : WHITE };
-      } catch (err) { landing = null; }
-    }
-    /* The copy follows the corner's path each frame; its colour and flat layer follow the whitening, so at the arrival it
-       is the corner exactly. */
-    /** The copy comes in over the flight's own drawing in its first 80 ms, so any sub-pixel the two rasters differ by
-        slides rather than steps. */
-    function landingIn(fig) {
-      return cl((fig.t - TIMING.LAND) / 0.08);
-    }
-    function paintLanding(fig) {
-      const L = landing;
-      for (const a of ["d", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "mask"]) {
-        const v = L.from.getAttribute(a);
-        for (const p of a === "mask" ? [L.deep] : [L.deep, L.flat]) {
-          if (v == null) p.removeAttribute(a);
-          else if (p.getAttribute(a) !== v) p.setAttribute(a, v);
-        }
-      }
-      const w = fig.whiten || 0;
-      L.svg.style.color = rgb(mix(L.end, INK_RGB, w));
-      L.flat.setAttribute("opacity", String(1 - w));
-      L.svg.style.opacity = String(landingIn(fig));
-    }
-
     let currentOpeningFig = null;
     let openingMs = 0;
     let lastFrameTime = t0;
@@ -609,11 +541,7 @@
       if (failsafeTimer && clearTimer) { clearTimer(failsafeTimer); failsafeTimer = 0; }
       const now = (win && win.performance ? win.performance.now() : Date.now());
       state.ms = now - t0;
-      /* A press once the mark stands in the corner lets the landing play out under it, the window already taking input:
-         cut there, the veil's fade would cross the mark's ink and the ground together and bring the gap back. */
-      playingOut = !isStillMotion && !!veil && (state.skipped || false) && openingMs >= TIMING.LAND * 1000 - 1
-        && openingMs < TIMING.ARRIVE * 1000 && !!(rafId && win && win.requestAnimationFrame);
-      if (!playingOut && rafId && win && win.cancelAnimationFrame) {
+      if (rafId && win && win.cancelAnimationFrame) {
         win.cancelAnimationFrame(rafId);
         rafId = 0;
       }
@@ -626,25 +554,8 @@
       if (win) win.__lastSetCornerPhase = finalPhi;
       if (typeof o.onHandover === "function") o.onHandover(finalPhi);
 
-      if (playingOut) {
-        if (!landed) land();
-        if (veil.style) veil.style.pointerEvents = "none";
-        /* Frames that stop (a hidden window) never leave the veil standing. */
-        if (setTimer) setTimer(() => { playingOut = false; reveal(); }, TIMING.ARRIVE * 1000 - openingMs + 500);
-      } else reveal();
-
-      if (reason === "click") skipSearchFocus = true;
-      detachFlight();
-    }
-
-    /** The window shown and the veil going. Landed, the window already stands: the corner's own mark is shown under the
-        copy in the same frame. */
-    function reveal() {
-      if (revealed) return;
-      revealed = true;
       if (body && body.classList) {
-        if (landed) body.classList.remove("e-mark-held");
-        else body.classList.add("e-launch-out");
+        body.classList.add("e-launch-out");
         body.classList.remove("e-launch");
       }
 
@@ -654,14 +565,17 @@
         (setTimer || setTimeout)(() => {
           if (veil.remove) veil.remove();
           if (body && body.classList) {
-            body.classList.remove("e-launch-out", "e-landed");
+            body.classList.remove("e-launch-out");
           }
         }, isStillMotion ? 0 : 350);
       } else {
         if (body && body.classList) {
-          body.classList.remove("e-launch-out", "e-landed");
+          body.classList.remove("e-launch-out");
         }
       }
+
+      if (reason === "click") skipSearchFocus = true;
+      detachFlight();
     }
 
     if (win && win.addEventListener) {
@@ -699,7 +613,6 @@
     /* #q does not exist until the page is ready. A key pressed before that is held and handed over then,
        and focus moves off the page itself. A click on another control never pulls focus to #q. */
     const waitReady = (win && win.Promise ? win.Promise.resolve(o.ready) : Promise.resolve(o.ready));
-    waitReady.then(() => { isReady = true; });
     waitReady.then(() => {
       detachKey();
       if (skipSearchFocus || typeof o.focus !== "function" || !loose()) return;
@@ -733,32 +646,25 @@
     }
 
     function renderFrame(now) {
-      try { drawFrame(now); } catch (err) {
-        if (!state.ended) giveWay("error");
-        else { playingOut = false; reveal(); }
-      }
+      try { drawFrame(now); } catch (err) { giveWay("error"); }
     }
     function drawFrame(now) {
-      if (state.ended && !playingOut) return;
+      if (state.ended) return;
       const dt = Math.max(0, now - lastFrameTime);
       if (framed) noteGap(dt);
       const step = Math.min(dt, 2 * frameGap);
       framed = true;
       lastFrameTime = Math.max(lastFrameTime, now);
       openingMs += step;
-      if (!isReady && !landed && openingMs >= TIMING.LAND * 1000) openingMs = TIMING.LAND * 1000 - 1;
       const t = openingMs / 1000;
       const curW = (win && win.innerWidth) || 1280;
       const curH = (win && win.innerHeight) || 880;
-      const fig = figureAt(t, curW, curH, cornerBox(true));
-      fig.t = t;
+      const fig = figureAt(t, curW, curH);
       currentOpeningFig = fig;
 
       if (t >= TIMING.STILL_UNTIL) {
         syncCornerPhase(fig.phi);
       }
-      if (t >= TIMING.LAND && !landed) land();
-      if (landing) paintLanding(fig);
 
       if (ctx) {
         const dpr = (win && win.devicePixelRatio) || 1;
@@ -777,7 +683,7 @@
           ctx.globalAlpha = 1;
         }
         const curColour = Array.isArray(fig.colour) ? fig.colour : INK_RGB;
-        if (!landing || landingIn(fig) < 1) drawLine(ctx, fig.phi, fig, {
+        drawLine(ctx, fig.phi, fig, {
           depth: fig.depth,
           far: 0.4,
           colour: curColour,
@@ -786,17 +692,13 @@
         });
       }
 
-      if (t >= TIMING.ARRIVE && playingOut) {
-        reveal();
-        return;
-      }
       if (t >= TIMING.ARRIVE) {
         const waitReady = (win && win.Promise ? win.Promise.resolve(o.ready) : Promise.resolve(o.ready));
         waitReady.then(() => giveWay("time"));
         return;
       }
 
-      if ((!state.ended || playingOut) && win && win.requestAnimationFrame) {
+      if (!state.ended && win && win.requestAnimationFrame) {
         rafId = win.requestAnimationFrame(renderFrame);
       }
     }
