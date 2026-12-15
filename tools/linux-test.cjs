@@ -9,11 +9,14 @@ const MARK = "Test-Linux";
 
 function given(env) { const v = env && env[LINUX_TEST_VAR]; return typeof v === "string" ? v : ""; }
 
-/* One name for both packages, from the linux block's key, which the .deb and the AppImage share. */
+/* One name for both packages, from the linux block's key, which the .deb and the AppImage share. A name that already says
+   "Test-Service" (tools/test-service.cjs) keeps that, and the mark follows it. */
 function linuxTestConfig(base, env) {
   if (!given(env)) return base;
+  const was = base.linux && base.linux.artifactName;
+  const prefix = /^Etiuda-Studio-Test-Service-/.test(String(was)) ? "Etiuda-Studio-Test-Service-" : "Etiuda-Studio-";
   return Object.assign({}, base, {
-    linux: Object.assign({}, base.linux, { artifactName: "Etiuda-Studio-" + MARK + "-${version}-${arch}.${ext}" }),
+    linux: Object.assign({}, base.linux, { artifactName: prefix + MARK + "-${version}-${arch}.${ext}" }),
   });
 }
 

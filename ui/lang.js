@@ -2147,10 +2147,10 @@
     "imported here from {FILE}, so every row below is a reply or a tag coming in from that file. Nothing it leaves out is offered for removal and nothing about the catalog's own name or languages is offered at all":
       "import z pliku {FILE}, więc każdy wiersz poniżej to odpowiedź, sytuacja albo kategoria przychodząca z tego pliku. Niczego, czego w pliku nie ma, nie proponuje się do usunięcia, a nazwa i języki katalogu zostają bez zmian",
     "it does not carry modified: true, so it is not an engine export: it is a document built somewhere else":
-      "nie ma w nim modified: true, więc nie pochodzi z eksportu z Etiudy: to dokument"
+      "nie ma w nim modified: true, więc nie pochodzi z eksportu z Etiudy Desk: to dokument"
       + " zbudowany gdzie indziej",
     "the proposal does not carry modified: true, so it was not written by an engine export of this catalog; its id says it is this catalog all the same":
-      "propozycja nie ma modified: true, więc nie zapisał jej eksport tego katalogu z Etiudy;"
+      "propozycja nie ma modified: true, więc nie zapisał jej eksport tego katalogu z Etiudy Desk;"
       + " jej id mówi mimo to, że to ten sam katalog",
     /* Wersja rather than rewizja: the archive's rows have said wersja since board 479 and a
        second word for one thing would read as a second thing. */
