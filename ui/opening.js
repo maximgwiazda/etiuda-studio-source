@@ -1,7 +1,7 @@
 /* THE OPENING (board 957, decisions 30, by ruling):
  * First-round variant A, Studio's turn phiIcon 90 degrees (c-open), ink #8b5cf6 over the window's own ground (theme token),
  * landing in Studio's corner mark (.brand svg, 25 x 25 at 14, 6.5) with no jump, then the window arriving;
- * nothing of the UI before the landing; one clock with the corner logo.
+ * nothing of the UI before the landing but the band's ground, under the mark in the flight; one clock with the corner logo.
  * Under reduced motion: no opening; the window shows as soon as the page is ready, its corner mark still.
  * A key, click or wheel ends the opening at once.
  */
@@ -29,7 +29,14 @@
     TURN: 2.05,
     STILL_UNTIL: 2.35,
     LAND: 2.90,
-    ARRIVE: 3.25
+    ARRIVE: 3.25,
+    /* THE MARK BECOMES THE CORNER'S BY DEGREES. The corner's own drawing is the mark from the first frame, depth and all, so
+       only its colour and what lies under it travel. The band comes in over the flight, and the ink whitens from when it nears
+       the band to the arrival, each slow enough that no frame moves its colour by twice what a person just sees; ink and band
+       crossing together would meet half way on the light theme. */
+    BAND_FROM: 2.35,
+    BAND_TO: 2.86,
+    WHITEN_FROM: 2.62
   };
 
   /* A gap shorter than a 240 Hz frame is a repeated stamp, not a display frame: counted, it would cap every later
@@ -43,7 +50,7 @@
   const FIFTH_PHI0 = Math.PI / 4, FIFTH_A = 96, FIFTH_R = 10, FIFTH_SPACING = 0.6, FIFTH_FINE = 4000, FIFTH_INK = 150, FIFTH_BOX = 256;
   const FIFTH_T0 = 3 * Math.PI / 4, FIFTH_T1 = 7 * Math.PI / 4;
 
-  function fifthPass(phi) {
+  function fifthPass(phi, step) {
     const fine = [];
     for (let i = 0; i <= FIFTH_FINE; i++) {
       const t = FIFTH_T0 + (FIFTH_T1 - FIFTH_T0) * i / FIFTH_FINE;
@@ -52,7 +59,7 @@
     const out = [fine[0]]; let acc = 0;
     for (let i = 1; i < fine.length; i++) {
       acc += Math.hypot(fine[i][0] - fine[i - 1][0], fine[i][1] - fine[i - 1][1]);
-      if (acc >= FIFTH_R * FIFTH_SPACING) { out.push(fine[i]); acc = 0; }
+      if (acc >= (step || FIFTH_R * FIFTH_SPACING)) { out.push(fine[i]); acc = 0; }
     }
     out.push(fine[fine.length - 1]);
     return out;
@@ -94,8 +101,8 @@
      own pass's light). */
   const TURN_FAR = 0.4, TURN_MASK_W = 21.67;
   function turnLight(z) { const u = z * 0.5 + 0.5; return TURN_FAR + (1 - TURN_FAR) * u * u * (3 - 2 * u); }
-  function turnPieces(phi) {
-    const pass = fifthPass(phi), out = [];
+  function turnPieces(phi, step) {
+    const pass = fifthPass(phi, step), out = [];
     const at = (p, m) => [m ? FIFTH_BOX - p[0] : p[0], p[1], (m ? -1 : 1) * Math.cos(3 * p[2] + phi)];
     for (const m of [false, true]) for (let i = 1; i < pass.length; i++) {
       const a = at(pass[i - 1], m), b = at(pass[i], m);
@@ -103,8 +110,8 @@
     }
     return out.sort((p, q) => p[4] - q[4]);
   }
-  function turnMaskLines(phi) {
-    return turnPieces(phi).map((p) => {
+  function turnMaskLines(phi, step) {
+    return turnPieces(phi, step).map((p) => {
       const v = Math.round(255 * turnLight(p[4])).toString(16).padStart(2, "0");
       return '<line x1="' + fifthF2(p[0]) + '" y1="' + fifthF2(p[1]) + '" x2="' + fifthF2(p[2]) + '" y2="' + fifthF2(p[3])
         + '" stroke="#' + v + v + v + '" stroke-width="' + TURN_MASK_W + '"/>';
@@ -118,6 +125,11 @@
   const ease = (x) => { const u = cl(x); return u * u * (3 - 2 * u); };
   const eo = (x) => 1 - Math.pow(1 - cl(x), 3);
   const eio = (x) => { const u = cl(x); return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; };
+  /** 0 to 1 at an even pace, eased over its first and last quarters: the steepest frame is a quarter steeper than an even
+      pace, where smoothstep's is half as steep again. */
+  const glide = (x) => { const u = cl(x), r = 0.25, v = 1 / (1 - r); return u < r ? v * u * u / (2 * r) : u > 1 - r ? 1 - v * (1 - u) * (1 - u) / (2 * r) : v * (u - r / 2); };
+  const bandIn = (t) => glide((t - TIMING.BAND_FROM) / (TIMING.BAND_TO - TIMING.BAND_FROM));
+  const whitenAt = (t) => glide((t - TIMING.WHITEN_FROM) / (TIMING.ARRIVE - TIMING.WHITEN_FROM));
 
   const WHITE = [255, 255, 255];
   const INK_RGB = hex(OPENING_INK);
@@ -173,6 +185,8 @@
         phi,
         depth: 1.0,
         ground: 1.0,
+        band: 0,
+        whiten: 0,
         colour: OPENING_INK,
         alpha,
         arc: 0
@@ -187,6 +201,8 @@
         phi: PHI_ICON,
         depth: 1.0,
         ground: 1.0,
+        band: 0,
+        whiten: 0,
         colour: OPENING_INK,
         alpha: 1.0,
         arc: 0
@@ -198,27 +214,28 @@
       const f = eio(tau);
       const geom = lerpAt(big, c0, f);
       const arc = Math.sin(Math.PI * f) * 40;
-      const depth = 1 - ease(f * 3);
       const phi = cornerPhase(t);
+      const whiten = whitenAt(t);
       return {
         cx: geom.cx - arc * 0.3,
         cy: geom.cy - arc,
         k: geom.k,
         phi,
-        depth,
+        depth: 1.0,
         ground: 1.0,
-        colour: OPENING_INK,
+        band: bandIn(t),
+        whiten,
+        colour: mix(WHITE, INK_RGB, whiten),
         alpha: 1.0,
         arc
       };
     }
 
     if (t < TIMING.ARRIVE) {
-      /* The ground goes first and the mark whitens after, on the band: crossing together, ink and ground would meet
-         half way and the mark would all but vanish on the light ground. */
+      /* The window's ground thins away round the band; the mark goes on whitening on the band. */
       const tau = (t - TIMING.LAND) / (TIMING.ARRIVE - TIMING.LAND);
       const ground = 1 - ease(tau / 0.6);
-      const whiten = ease((tau - 0.5) / 0.5);
+      const whiten = whitenAt(t);
       const phi = cornerPhase(t);
       const curColour = mix(WHITE, INK_RGB, whiten);
       return {
@@ -226,8 +243,9 @@
         cy: c0.cy,
         k: c0.k,
         phi,
-        depth: 0,
+        depth: 1.0,
         ground,
+        band: 1,
         colour: curColour,
         whiten,
         alpha: 1.0,
@@ -241,8 +259,9 @@
       cy: c0.cy,
       k: c0.k,
       phi,
-      depth: 0,
+      depth: 1.0,
       ground: 0,
+      band: 1,
       colour: WHITE,
       whiten: 1,
       alpha: 1.0,
@@ -446,10 +465,11 @@
     let canvas = null;
     let ctx = null;
 
-    /* THE LANDING HANDS THE MARK TO THE CORNER'S OWN DRAWING. From the landing the window stands under the veil, whose
-       ground thins away, and the mark is a copy of the band's svg above the veil: the corner's path and mask, in the flight's
-       colour turning to the band's, its flat layer giving way to the corner's depth. When the veil goes, the copy and the
-       corner beneath it are one drawing, so nothing dims, moves or restarts. The flight is held at the corner until ready. */
+    /* THE CORNER'S OWN DRAWING IS THE MARK FROM THE FIRST FRAME. The mark is a copy of the band's svg above the veil, the
+       corner's turned line and depth with a mask of its own, scaled and moved along the flight, in the flight's colour turning
+       to the band's; the band comes in under it through the veil's ground. From the landing the window stands under the veil,
+       whose ground thins away. When the veil goes, the copy and the corner beneath it are one drawing, so nothing dims, moves
+       or restarts. The flight is held at the corner until ready. The canvas draws the mark only while the copy cannot be made. */
     let landed = false;
     let playingOut = false;
     let revealed = false;
@@ -465,6 +485,39 @@
       /* The browser paints an svg's box at whole CSS pixels (4.5 shows at 5): the flight aims where it shows. */
       return snap ? { x: Math.round(r.left), y: Math.round(r.top), w: r.width, h: r.height } : { x: r.left, y: r.top, w: r.width, h: r.height };
     }
+    let bandShown = false;
+    const SVGNS = "http://www.w3.org/2000/svg";
+    /** The copy, made once the band's mark is laid out: placed on the corner's box at whole pixels, where the browser paints
+        the corner, and carried from there by a transform. Its mask is its own, so it can be drawn finer while the mark is
+        large, and is the corner's #depth-turn line for line once it stands there; it sits beside #depth-turn, where Chromium
+        keeps painting every mark's mask. */
+    function makeCopy() {
+      try {
+        const m = cornerMark(), box = cornerBox(true);
+        if (!veil || !box || !m || typeof m.cloneNode !== "function" || !doc.createElementNS) return;
+        const svg = m.cloneNode(true), deep = svg.querySelector("path");
+        if (!deep) return;
+        /* Found here and not through the corner's wiring, which may come after the first frame. */
+        const turn = typeof doc.getElementById === "function" ? doc.getElementById("depth-turn") : null;
+        const mask = doc.createElementNS(SVGNS, "mask");
+        if (turn) {
+          for (const at of turn.attributes) if (at.name !== "id") mask.setAttribute(at.name, at.value);
+          mask.setAttribute("id", "depth-turn-flight");
+          turn.parentNode.appendChild(mask);
+        }
+        deep.setAttribute("fill", "none");
+        deep.setAttribute("stroke", "currentColor");
+        deep.setAttribute("stroke-width", String(2 * FIFTH_R));
+        deep.setAttribute("stroke-linecap", "round");
+        deep.setAttribute("stroke-linejoin", "round");
+        deep.setAttribute("mask", turn ? "url(#depth-turn-flight)" : "none");
+        svg.setAttribute("class", "e-landing-mark");
+        Object.assign(svg.style, { left: box.x + "px", top: box.y + "px", width: box.w + "px", height: box.h + "px", opacity: "0", transformOrigin: "0 0" });
+        const end = /rgba?\(\s*(\d+)\D+(\d+)\D+(\d+)/.exec(win && win.getComputedStyle ? win.getComputedStyle(m).color : "");
+        landing = { svg, deep, mask, box, end: end ? [+end[1], +end[2], +end[3]] : WHITE, phi: null, step: null };
+        veil.appendChild(svg);
+      } catch (err) { landing = null; }
+    }
     function land() {
       landed = true;
       if (body && body.classList) {
@@ -472,39 +525,40 @@
         body.classList.remove("e-launch");
       }
       if (veil && veil.classList) veil.classList.add("e-landed");
-      try {
-        const m = cornerMark(), box = cornerBox(), from = m && m.querySelector("path");
-        if (!veil || !box || !from || typeof m.cloneNode !== "function") return;
-        const svg = m.cloneNode(true), deep = svg.querySelector("path"), flat = deep.cloneNode(false);
-        svg.setAttribute("class", "e-landing-mark");
-        flat.removeAttribute("mask");
-        deep.parentNode.appendChild(flat);
-        Object.assign(svg.style, { left: box.x + "px", top: box.y + "px", width: box.w + "px", height: box.h + "px" });
-        const end = /rgba?\(\s*(\d+)\D+(\d+)\D+(\d+)/.exec(win && win.getComputedStyle ? win.getComputedStyle(m).color : "");
-        veil.appendChild(svg);
-        landing = { svg, deep, flat, from, end: end ? [+end[1], +end[2], +end[3]] : WHITE };
-      } catch (err) { landing = null; }
     }
-    /* The copy follows the corner's path each frame; its colour and flat layer follow the whitening, so at the arrival it
-       is the corner exactly. */
-    /** The copy comes in over the flight's own drawing in its first 80 ms, so any sub-pixel the two rasters differ by
-        slides rather than steps. */
-    function landingIn(fig) {
-      return cl((fig.t - TIMING.LAND) / 0.08);
-    }
-    function paintLanding(fig) {
+    /* The copy each frame: the figure's line, depth, place, size, colour and fade, on the box the flight aims at this frame
+       (a window resized in the flight moves it). The mask's pieces are the corner's at its
+       size and up to half as long while the figure is large, where the corner's would show as beads. */
+    function paintLanding(fig, box) {
       const L = landing;
-      for (const a of ["d", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "mask"]) {
-        const v = L.from.getAttribute(a);
-        for (const p of a === "mask" ? [L.deep] : [L.deep, L.flat]) {
-          if (v == null) p.removeAttribute(a);
-          else if (p.getAttribute(a) !== v) p.setAttribute(a, v);
-        }
+      if (box && (box.x !== L.box.x || box.y !== L.box.y || box.w !== L.box.w || box.h !== L.box.h)) {
+        L.box = box;
+        Object.assign(L.svg.style, { left: box.x + "px", top: box.y + "px", width: box.w + "px", height: box.h + "px" });
       }
-      const w = fig.whiten || 0;
-      L.svg.style.color = rgb(mix(L.end, INK_RGB, w));
-      L.flat.setAttribute("opacity", String(1 - w));
-      L.svg.style.opacity = String(landingIn(fig));
+      const c0 = cornerTarget(L.box), s = fig.k / c0.k;
+      const step = FIFTH_R * FIFTH_SPACING * Math.max(0.5, Math.min(1, 2 / s));
+      if (L.phi !== fig.phi || L.step !== step) {
+        L.phi = fig.phi;
+        L.step = step;
+        L.deep.setAttribute("d", fifthLinePath(fig.phi, OWN_SIZE));
+        L.mask.innerHTML = turnMaskLines(fig.phi, step);
+      }
+      const dx = fig.cx - L.box.x - (c0.cx - L.box.x) * s, dy = fig.cy - L.box.y - (c0.cy - L.box.y) * s;
+      L.svg.style.transform = Math.abs(s - 1) < 1e-6 && Math.abs(dx) < 1e-3 && Math.abs(dy) < 1e-3
+        ? "none" : "translate(" + dx + "px," + dy + "px) scale(" + s + ")";
+      L.svg.style.color = rgb(mix(L.end, INK_RGB, fig.whiten || 0));
+      L.svg.style.opacity = String(fig.alpha == null ? 1 : fig.alpha);
+    }
+    /** The band shown under the veil, its words and buttons still held back until the landing. */
+    function showBand() {
+      bandShown = true;
+      if (body && body.classList) body.classList.add("e-band-in", "e-mark-held");
+      if (veil && veil.classList) veil.classList.add("e-band-in");
+    }
+    function bandRect() {
+      const b = doc && typeof doc.getElementById === "function" ? doc.getElementById("band") : null;
+      const r = b && typeof b.getBoundingClientRect === "function" ? b.getBoundingClientRect() : null;
+      return r && r.width > 0 && r.height > 0 ? r : null;
     }
 
     let currentOpeningFig = null;
@@ -643,23 +697,27 @@
       if (revealed) return;
       revealed = true;
       if (body && body.classList) {
-        if (landed) body.classList.remove("e-mark-held");
-        else body.classList.add("e-launch-out");
+        body.classList.remove("e-mark-held");
+        if (!landed) body.classList.add("e-launch-out");
         body.classList.remove("e-launch");
       }
+      /* Landed, the corner shows in this frame and the copy goes in the same one: the two are one drawing, and both at once
+         would double the depth's faint far pass while the veil fades. */
+      if (landed && landing && landing.svg.style) landing.svg.style.visibility = "hidden";
 
       if (veil) {
         if (veil.classList) veil.classList.add("e-going");
         if (veil.style) veil.style.pointerEvents = "none";
         (setTimer || setTimeout)(() => {
           if (veil.remove) veil.remove();
+          if (landing && landing.mask.parentNode) landing.mask.parentNode.removeChild(landing.mask);
           if (body && body.classList) {
-            body.classList.remove("e-launch-out", "e-landed");
+            body.classList.remove("e-launch-out", "e-landed", "e-band-in");
           }
         }, isStillMotion ? 0 : 350);
       } else {
         if (body && body.classList) {
-          body.classList.remove("e-launch-out", "e-landed");
+          body.classList.remove("e-launch-out", "e-landed", "e-band-in");
         }
       }
     }
@@ -750,15 +808,18 @@
       const t = openingMs / 1000;
       const curW = (win && win.innerWidth) || 1280;
       const curH = (win && win.innerHeight) || 880;
-      const fig = figureAt(t, curW, curH, cornerBox(true));
+      const aim = cornerBox(true);
+      const fig = figureAt(t, curW, curH, aim);
       fig.t = t;
       currentOpeningFig = fig;
 
       if (t >= TIMING.STILL_UNTIL) {
         syncCornerPhase(fig.phi);
       }
+      if (!landing) makeCopy();
+      if (fig.band > 0 && !bandShown) showBand();
       if (t >= TIMING.LAND && !landed) land();
-      if (landing) paintLanding(fig);
+      if (landing) paintLanding(fig, aim);
 
       if (ctx) {
         const dpr = (win && win.devicePixelRatio) || 1;
@@ -770,14 +831,22 @@
         }
         const ground = getGroundRgb(doc);
         if (ctx.clearRect) ctx.clearRect(0, 0, curW, curH);
+        /* The band shows through the ground as it comes in. */
+        const br = bandShown ? bandRect() : null, bandGround = fig.ground * (1 - (fig.band || 0));
         if (fig.ground > 0 && ctx.fillStyle && ctx.fillRect) {
           ctx.fillStyle = rgb(ground);
           ctx.globalAlpha = fig.ground;
-          ctx.fillRect(0, 0, curW, curH);
+          if (br) {
+            ctx.fillRect(0, br.bottom, curW, curH - br.bottom);
+            ctx.fillRect(0, 0, br.left, br.bottom);
+            ctx.fillRect(br.right, 0, curW - br.right, br.bottom);
+            if (bandGround > 0) { ctx.globalAlpha = bandGround; ctx.fillRect(br.left, br.top, br.width, br.bottom - br.top); }
+            if (br.top > 0) { ctx.globalAlpha = fig.ground; ctx.fillRect(br.left, 0, br.width, br.top); }
+          } else ctx.fillRect(0, 0, curW, curH);
           ctx.globalAlpha = 1;
         }
         const curColour = Array.isArray(fig.colour) ? fig.colour : INK_RGB;
-        if (!landing || landingIn(fig) < 1) drawLine(ctx, fig.phi, fig, {
+        if (!landing) drawLine(ctx, fig.phi, fig, {
           depth: fig.depth,
           far: 0.4,
           colour: curColour,

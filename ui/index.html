@@ -868,8 +868,9 @@ table.view th.id-quiet{color:var(--dim)}
 }
 /* THE OPENING (board 957, the designer handover, decisions 30 and 31): variant A, ink #8b5cf6 over the window's
    own ground, landing in Studio's corner mark (.brand svg, 25 x 25 where the band lays it out). Nothing of the UI shows
-   before landing: #band, #chrome, #rail, #main are hidden until then. From the landing (e-landed) the window stands under
-   the veil, whose ground thins away round a copy of the corner mark; the band never moves, so its mark stays where it landed.
+   before landing but the band's ground, in the flight: #band, #chrome, #rail, #main are hidden until then. The mark is
+   a copy of the corner mark from the first frame; from the landing (e-landed) the window stands under the veil, whose ground
+   thins away round it; the band never moves, so its mark stays where it landed.
    --e-launch-out is the give-way fade. */
 .e-launch-veil{position:fixed;inset:0;z-index:100;width:100vw;height:100vh;background:var(--bg);display:block;
   margin:0;padding:0;overflow:hidden;transition:opacity var(--e-launch-out,.35s) ease-out}
@@ -888,6 +889,14 @@ body.e-launch-out #band{animation:e-launch-fade var(--e-launch-out,.35s) var(--m
 .e-launch-veil.e-landed{background:transparent}
 .e-launch-veil>svg.e-landing-mark{position:absolute;display:block;pointer-events:none}
 body.e-mark-held #band .brand svg.mark{visibility:hidden}
+/* The band comes in under the travelling mark in the flight (ui/opening.js showBand), through the veil's ground; its words
+   and buttons wait for the landing, and its own mark for the reveal, or for a press that ends the flight, and come in then. */
+.e-launch-veil.e-band-in{background:transparent}
+body.e-band-in #band{opacity:1}
+body.e-band-in.e-launch-out #band{animation:none}
+body.e-band-in #band>:not(.brand),body.e-band-in #band .brand>:not(svg){opacity:0}
+body.e-band-in.e-landed #band>:not(.brand),body.e-band-in.e-landed #band .brand>:not(svg),
+body.e-band-in.e-launch-out #band>*{animation:e-launch-fade var(--e-launch-out,.35s) var(--m-ease) both}
 :root.e-still .e-launch-veil{transition:none}
 @media (prefers-reduced-motion:reduce){ .e-launch-veil{transition:none} body.e-launch-out #band,body.e-launch-out #chrome,body.e-launch-out #rail,body.e-launch-out #main,
   body.e-landed #chrome,body.e-landed #rail,body.e-landed #main{animation:none} }
