@@ -110,11 +110,25 @@ function onWrites(code) {
     const near = before.slice(-16), after = code.slice(m.index + m[0].length, m.index + m[0].length + 12);
     const value = /[=!]==\s*$/.test(near) || /^\s*[=!]==/.test(after) || /\[\s*$/.test(near) || (/\?\s*$/.test(near) && /^\s*:\s*["']off["']/.test(after));
     if (value) continue;
+    /* The word handed to a row helper of the page's own that writes the class with its role's state beside it (the owner switch's
+       radio("on", ...)): the helper's own write is the one 1b reads, so the value it is handed is no write of its own. */
+    const callee = /\b([A-Za-z_$][\w$]*)\(\s*$/.exec(near);
+    if (callee && rowHelper(code, callee[1])) continue;
     out.push({ fn: fns.length ? fns[fns.length - 1][1] : "", line,
                text: (lines[line - 1] + "\n" + (lines[line] || "")) });
   }
   return out;
 }
+
+/* Whether `name` is defined in `code` as a row helper whose own markup gives the class with a role's state in the same statement. */
+function rowHelper(code, name) {
+  const m = new RegExp("(?:(?:const|let)\\s+" + name + "\\s*=\\s*\\(|function\\s+" + name + "\\s*\\()").exec(code);
+  if (!m) return false;
+  const body = code.slice(m.index, m.index + 600).split(";")[0];
+  return /["']\s?on["']/.test(body) && saysState(body);
+}
+/* A role's state written beside the class: a radio or checkbox with aria-checked, or a listbox option with aria-selected. */
+const saysState = (t) => (/role="(?:radio|checkbox)"/.test(t) && /aria-checked="/.test(t)) || (/role="option"/.test(t) && /aria-selected="/.test(t));
 
 /* THE DOORS, each with the state it writes beside the class. A door's name alone lets nothing
    through: 1c holds each one to its own attribute. */
@@ -125,9 +139,8 @@ const DOORS = { saidOn: /SAID_ON\[kind\]/, saidOnIn: /SAID_ON\[kind\][\s\S]*setA
                 ovRow: /classList\.toggle\("on", on\);\s*row\.setAttribute\("aria-hidden"/ };
 /* A .cbx written inline carries ticked(), the checkbox's own door, in the same statement. */
 /* A row written with its own role's state beside the class (role="radio" or "checkbox" and aria-checked in the same statement, as
-   section 9's switch rows are) says the state as well. */
-const inDoor = (w) => Object.prototype.hasOwnProperty.call(DOORS, w.fn) || /\bticked\(/.test(w.text)
-  || (/role="(?:radio|checkbox)"/.test(w.text) && /aria-checked="/.test(w.text));
+   section 9's switch rows are, or role="option" and aria-selected, as a listbox's rows are) says the state as well. */
+const inDoor = (w) => Object.prototype.hasOwnProperty.call(DOORS, w.fn) || /\bticked\(/.test(w.text) || saysState(w.text);
 
 /* Balanced arguments of a call whose "(" is at `at`, split at the top level. */
 function argsAt(code, at) {
@@ -174,11 +187,18 @@ function main() {
     const planted = blankComments("(function () {\n"
       + "  function rowsX() {\n    return '<div class=\"r' + (v === now ? \" on\" : \"\") + '\" role=\"radio\" aria-checked=\"' + (v === now) + '\">';\n  }\n"
       + "  function rowsY() {\n    return '<div class=\"r' + (v === now ? \" on\" : \"\") + '\" role=\"radio\">';\n  }\n"
-      + "  const z = v === \"on\" ? 1 : 0, w = [\"on\", \"x\"], q = a ? \"on\" : \"off\";\n})();\n");
-    const seen = onWrites(planted);
-    check(seen.length === 2 && seen[0].fn === "rowsX" && inDoor(seen[0]) && seen[1].fn === "rowsY" && !inDoor(seen[1]),
-      "1f CONTROL: a radio row with aria-checked says its state, the same row without it is loose, and \"on\" as a value is not a"
-      + " write: " + JSON.stringify(seen.map(w => [w.fn, inDoor(w)])));
+      + "  const z = v === \"on\" ? 1 : 0, w = [\"on\", \"x\"], q = a ? \"on\" : \"off\";\n"
+      + "  function rowsO() {\n    return '<div class=\"o' + (p ? \" on\" : \"\") + '\" role=\"option\" aria-selected=\"' + p + '\">';\n  }\n"
+      + "  function rowsP() {\n    return '<div class=\"o' + (p ? \" on\" : \"\") + '\" role=\"option\">';\n  }\n"
+      + "  function rowsQ() {\n    const rd = (v) => '<div class=\"r' + (v === now ? \" on\" : \"\") + '\" role=\"radio\" aria-checked=\"' + (v === now) + '\">';\n"
+      + "    const bare = (v) => '<div class=\"r' + (v === now ? \" on\" : \"\") + '\">';\n"
+      + "    return rd(\"on\") + bare(\"on\");\n  }\n})();\n");
+    const seen = onWrites(planted), got = seen.map(w => [w.fn, inDoor(w)]);
+    check(JSON.stringify(got) === JSON.stringify([["rowsX", true], ["rowsY", false], ["rowsO", true], ["rowsP", false], ["rowsQ", true],
+        ["rowsQ", false], ["rowsQ", false]]),
+      "1f CONTROL: a radio row with aria-checked and a listbox option with aria-selected say their state, the same rows without it"
+      + " are loose, \"on\" as a value is not a write, and \"on\" handed to a row helper that says its state is not a write while"
+      + " one handed to a helper that does not is: " + JSON.stringify(got));
   }
   const writes = onWrites(code);
   const loose = writes.filter(w => !inDoor(w));
