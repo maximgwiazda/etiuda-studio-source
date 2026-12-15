@@ -1267,20 +1267,66 @@ function afterCheckBefore(a, s) {
  * A key seated with the role lists the seats (seat/list), each by the person's pseudonym on the licence, never a code (board 1017);
  * the owner frees any (seat/free) and makes or unmakes a team leader (lead/make, lead/stop). Anyone else is shown none. */
 
-/** The list of seats, signed by the lead's key: {ok, seats: [{person, name?, address?, seen, proved, you, leader, team, owner}],
+/** The list of seats, signed by the lead's key: {ok, seats: [{person, name?, address?, seen, proved, you, leader, team, owner, onTeam?}],
  *  counts: {held, of}, orgDesks} or a refusal. The owner is answered every seat, a team leader the leaders alone. A row without the
- *  person's pseudonym is dropped, and a code the service sends is kept nowhere (board 1017). */
+ *  person's pseudonym is dropped, and a code the service sends is kept nowhere (board 1017). Read page by page (seatListPage) until the
+ *  service gives no `next`: every row is kept, in the service's order, and a page refused or unread refuses the whole read, never a list
+ *  shown short; a list still giving `next` after SEAT_PAGES pages is refused too. A service that knows no pages refuses the first as
+ *  malformed: the list is then asked once whole, as before pages, and read alike. A row that moved back across the cursor between two
+ *  pages (a leader made, a team left, a name changed) comes in no later page: where the last page's total is more than the rows kept, the
+ *  list is read again from its first page, SEAT_REREADS times at most, and a read still short is refused. */
 async function seatList(ask, open, now) {
-  const lead = open.public, t = Math.floor(now);
-  const a = await call(ask, "seat/list", Object.assign({ lead, t, sig: signHex(open, Q.seatListBytes(Object.assign({ lead, t }, namedLicence(open)))) }, namedLicence(open)));
+  const began = Date.now();
+  let calls = 0;
+  /* Each call's t a step later than the last, so a first page asked again is never the same signed bytes (refused as replayed). */
+  const at = () => now + (Date.now() - began) + calls++;
+  for (let read = 0; read <= SEAT_REREADS; read++) {
+    let first = await seatListPage(ask, open, "", at());
+    if (first.ok !== true && first.reason === "malformed" && read === 0) first = await seatListRead(ask, open, undefined, at()); /* plant:seat-pages-old-service */
+    if (first.ok !== true) return first;
+    const seats = first.seats.slice(), had = new Set(seats.map((x) => x.person));
+    let next = first.next, total = first.total;
+    for (let n = 1; next && n < SEAT_PAGES; n++) { /* plant:seat-pages-client */
+      const a = await seatListPage(ask, open, next, at());
+      if (a.ok !== true) return a;
+      /* A row whose place moved forward between two pages comes twice: it is kept once. */
+      for (const x of a.seats) if (!had.has(x.person)) { had.add(x.person); seats.push(x); }
+      next = a.next;
+      total = a.total;
+    }
+    if (next) return { ok: false, reason: "untrusted" }; /* plant:seat-pages-bound */
+    if (total !== null && total > seats.length) continue; /* plant:seat-pages-short */
+    return Object.assign({ ok: true, seats, counts: first.counts, orgDesks: first.orgDesks }, first.admins);
+  }
+  return { ok: false, reason: "untrusted" };
+}
+/* How often a read found short at its last page is read again from the first. */
+const SEAT_REREADS = 2;
+/* The person's team, on an administrator's row: {team, label}, or null for someone on no team; nothing on a row that does not say. */
+const onTeamOf = (x) => ("onTeam" in x ? { onTeam: x.onTeam && TEAM_RE.test(String(x.onTeam.team)) ? { team: x.onTeam.team, label: textOr(x.onTeam.label, 128) } : null } : {}); /* plant:seat-page-team-client */
+/* The pages of the seats' list read at most: SEAT_PAGES pages of the service's 100 rows (core.mjs SEAT_PAGE). */
+const SEAT_PAGES = 1000;
+const CURSOR_RE = /^[A-Za-z0-9_-]{22,4096}$/;
+/** One page of the list of seats (seat/list with `page`: "" for the first, then the `next` the last page gave): {ok, seats, total, counts,
+ *  orgDesks, admins, next} or a refusal, `next` null on the last page and `admins` what adminsOf keeps of the first page. A `next` that is
+ *  not a cursor refuses the page. A service that knows no pages answers the refusal as it came, "malformed": seatList reads the whole list.
+ *  Pages read one at a time can miss a row that moved back across the cursor between them; seatList reads again where the total says so,
+ *  and a caller reading pages itself is its own judge of that. */
+const seatListPage = (ask, open, page, now) => seatListRead(ask, open, typeof page === "string" ? page : "", now);
+/* One read of seat/list: a page where `page` is a string, else the whole list as asked before pages, read alike (no `next`, one page). */
+async function seatListRead(ask, open, page, now) {
+  const p = page === undefined ? {} : { page }, lead = open.public, t = Math.floor(now);
+  const a = await call(ask, "seat/list", Object.assign({ lead }, p, { t, sig: signHex(open, Q.seatListBytes(Object.assign({ lead, t }, p, namedLicence(open)))) }, namedLicence(open)));
   if (a.ok !== true) return a;
+  if (a.next !== undefined && !CURSOR_RE.test(String(a.next))) return { ok: false, reason: "untrusted" }; /* plant:seat-page-next-client */
   const day = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
   const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : null);
   const seats = (Array.isArray(a.seats) ? a.seats : []).filter((x) => x && PERSON_RE.test(String(x.person)))
-    .slice(0, 500).map((x) => Object.assign({ seen: day(x.seen), proved: day(x.proved), you: x.you === true,
-      leader: x.leader === true, team: count(x.team), owner: x.owner === true }, x.coadmin === true ? { coadmin: true } : {}, whoOfRow(x))); /* plant:seat-list-client-coadmin */
+    .map((x) => Object.assign({ seen: day(x.seen), proved: day(x.proved), you: x.you === true,
+      leader: x.leader === true, team: count(x.team), owner: x.owner === true }, onTeamOf(x), x.coadmin === true ? { coadmin: true } : {}, whoOfRow(x))); /* plant:seat-list-client-coadmin */
   const counts = a.counts && count(a.counts.held) !== null && count(a.counts.of) !== null ? { held: a.counts.held, of: a.counts.of } : null;
-  return Object.assign({ ok: true, seats, counts, orgDesks: typeof a.orgDesks === "boolean" ? a.orgDesks : null }, adminsOf(a, day));
+  return { ok: true, seats, total: count(a.total), counts, orgDesks: typeof a.orgDesks === "boolean" ? a.orgDesks : null, admins: adminsOf(a, day),
+    next: a.next === undefined ? null : a.next };
 }
 /* WHAT AN ADMINISTRATOR'S seat/list ADDS, each kept only whole: how the asker was admitted (`as`), the co-administrators (by pseudonym with
    name, address and the day they became one, or pending by handle with the days added and lapsing), the open transfer and what lapsed.
@@ -1784,7 +1830,7 @@ const keyEndFlow = (io, provider, open, key, clock) => signInFlow(io, provider, 
 
 export { quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS, ENDED, PAID_ENDED, BEFORE_SIGNIN,
   SIGN_IN_PROVIDERS, PROVIDERS_NOW, signInProviders, signInPreview, providerOf, authorizeRequest, loopbackAnswer, loopbackEnds, codeForm, refreshForm,
-  tokensOf, signIn, signInRenew, sealRefresh, signInFlow, renewSignIn, keepWho, afterCheck, renewsUnseated, seatList, teamList, teamLeader, makeLead, stopLead,
+  tokensOf, signIn, signInRenew, sealRefresh, signInFlow, renewSignIn, keepWho, afterCheck, renewsUnseated, seatList, seatListPage, teamList, teamLeader, makeLead, stopLead,
   invitePerson, withdrawInvite, admitAsk, refuseAsk, searchPeople, addressForm, setOrgDesks, freeSeat, SEAT_REFUSED, STAY_REFUSED, seatStay, SEAT_CODE,
   listPeople, LIST_PAGES, admitPerson, withdrawPerson, setDoors, moveTeam, moveTaken, moveState, storeStudio, folderAsk, folderQuiet, folderTokenOf, licenceAdmin, adminCard, adminCheck, SIGNIN_SECRET_FILE, SIGNIN_SECRET_SHAPE, signinSecretRead, setSigninPacked, signinSecretPart, traceLine,
   setSigninPolicy, pinnedProviders, pinRefuses, whoOf, serviceScopeOf, ACCESS_MAX,

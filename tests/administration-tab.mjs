@@ -31,9 +31,7 @@
  *   ad10 the client keeps of team/list's answer only what it can read: a team by its id, its team leader by pseudonym or none, its count,
  *       its members by pseudonym with their names; anything else is dropped
  *   ad11 the leaders are team/list's own: with seat/list refused each team keeps its team leader and only a team with none needs a
- *       decision; back on the tab while its teams are being read, the last read shows at once, but no press on a team is taken until
- *       the new read answers: Confirm stands disabled and pressed sends nothing, and a leader chosen meanwhile whom the new read makes
- *       the team's own is chosen no more; under another account the last read is not shown and the tab says it is reading
+ *       decision; back on the tab while its teams are being read, nothing of the last read shows and the tab says it is reading
  *   ad12 the heading counts each person once, however many teams they are on, and marks both counts when more teams stand than are
  *       listed; a name's initials keep a joined emoji whole
  *   ad13 at 900 by 560 in the light theme every team's bubble hangs from a team inside #main's box, a team below the fold or under
@@ -217,11 +215,8 @@ async function boot(browser, o) {
     };
     const no = () => {};
     window.__asked = [];
-    /* window.__holdTeams set, team/list does not answer until window.__teamsGo(), so a leg can look at the tab while its teams are being
-       read; window.__teamsNow, where set, is the list team/list then answers. */
+    /* window.__holdTeams set, team/list does not answer, so a leg can look at the tab while its teams are being read. */
     window.__holdTeams = false;
-    const held = [];
-    window.__teamsGo = () => held.splice(0).forEach((go) => go());
     /* The administrator's acts on what waits and lapsed, and the licence chosen, each kept in window.__adm as [act, value]. */
     window.__adm = [];
     /* window.__admRefuse refuses an act as the shell does, with its sentence; window.__finds keeps each search asked. */
@@ -242,11 +237,8 @@ async function boot(browser, o) {
         ? (window.__adm.push(["signout", v]), Promise.resolve(window.__signout.shift())) : adm("signout")(v)),
       projects: async () => ({ root: "C:/studio", projects: [], sample: "" }), teams: async () => ({ teams: [] }),
       /* `window.__licKept` stands for the shell's answer after a press dropped a dead sign-in (ad42). */
-      licence: async () => Object.assign({}, lic, window.__licNow || {}, window.__licKept === undefined ? {} : { signinKept: window.__licKept }), licenceCheck: async () => lic, licenceSeats: async () => JSON.parse(JSON.stringify(seats)),
-      licenceTeams: () => { const answer = () => ({ teams: JSON.parse(JSON.stringify(window.__teamsNow || teams)), more });
-        return window.__holdTeams ? new Promise((res) => held.push(() => res(answer()))) : Promise.resolve(answer()); },
-      /* window.__licNow, where set, is laid over the licence the shell answers, and window.__licChanged(), the shell's signal, reads it again. */
-      onLicenceChanged: (fn) => { window.__licChanged = fn; },
+      licence: async () => (window.__licKept === undefined ? lic : Object.assign({}, lic, { signinKept: window.__licKept })), licenceCheck: async () => lic, licenceSeats: async () => JSON.parse(JSON.stringify(seats)),
+      licenceTeams: () => (window.__holdTeams ? new Promise(() => {}) : Promise.resolve({ teams: JSON.parse(JSON.stringify(teams)), more })),
       licenceTeamLeader: leader,
     }, { get: (t, k) => (k in t ? (...a) => { window.__asked.push(k); return t[k](...a); } : typeof k !== "string" || k === "then" ? undefined
       : /^on[A-Z]/.test(k) ? no : async () => { window.__asked.push(k); return { error: null }; }) });
@@ -309,7 +301,7 @@ const LEGS = {
       night: /Ada Lark/.test(out.night) && /Greta Ilves/.test(out.night) && /Lena Sokol/.test(out.night) && /members: 5/.test(out.night) && /more: 2/.test(out.night) && out.chips === 3,
       day: out.dayGap && /No team leader/.test(out.day) && /Mira Wrona/.test(out.day), needs: /Needs a decision/.test(out.needs) && /Day shift has no team leader/.test(out.needs),
       bench: /Cleo Ng/.test(out.bench) && /Dan Roe/.test(out.bench) && !/Ada Lark|Eve Pike|Finn Hart/.test(out.bench),
-      head: out.head === "Harbour Ltd" && /team members: 8 · teams: 3/.test(out.lede), clean: errors.length === 0 };
+      head: out.head === "Harbour Ltd" && /people: 8 · teams: 3/.test(out.lede), clean: errors.length === 0 };
     check(Object.values(f).every(Boolean), "ad2 the small organisation draws the licence, each team with its team leader, its people and its count, the team with none dashed and named under Needs a decision, and the free team leaders on their shelf", { f, out, errors });
   },
   async ad3(browser) {
@@ -525,49 +517,21 @@ const LEGS = {
         needs: Array.from(document.querySelectorAll("#main [data-adm-needs] .gapchip")).map((b) => b.getAttribute("data-v")) };
     });
     await a.page.close();
-    /* (b) Back to the tab while its teams are being read: what the last read drew shows at once, and no press on a team is taken until the
-       new read answers; a leader chosen meanwhile whom it makes the team's own is chosen no more. */
+    /* (b) Back to the tab while its teams are being read: what the last read drew is gone, and the tab says it is reading, never a count of nothing. */
     const b = await boot(browser, {});
     const drawn = await b.page.evaluate(() => document.querySelectorAll("#main .team-card").length);
-    const DAY = "t-000000000000ab02";
     await b.page.evaluate(() => { window.__holdTeams = true; document.querySelector('#tabs [data-act="to-projects"]').click(); });
     await W(200);
     await b.page.evaluate(() => document.querySelector('#tabs [data-act="to-admin"]').click());
     await W(400);
-    const tab = () => b.page.evaluate(() => ({ cards: document.querySelectorAll("#main .team-card, #main .ax-tile").length, old: /Night shift/.test(document.querySelector("#main").textContent),
-      loading: !!document.querySelector("#main [data-adm-loading]"), confirm: (document.querySelector('#admBub [data-act="adm-confirm"]') || {}).disabled,
-      picked: Array.from(document.querySelectorAll('#admBub .vb-list li[aria-selected="true"]')).map((li) => li.getAttribute("data-v")), pressed: window.__pressed.length }));
-    const kept = await tab();
-    await openTeam(b.page, DAY);
-    await pick(b.page, CLEO);
-    await press(b.page, '#admBub [data-act="adm-confirm"]');
-    await W(200);
-    const held = await tab();
-    await b.page.evaluate((day, cleo) => {
-      window.__teamsNow = [{ team: "t-000000000000ab01", label: "Night shift", lead: "b1".repeat(32), size: 5, members: [] }, { team: day, label: "Day shift", lead: cleo, size: 2, members: [] },
-        { team: "t-000000000000ab03", label: "Returns", lead: "a0".repeat(32), size: 1, members: [] }];
-      window.__teamsGo();
-    }, DAY, CLEO);
-    await W(400);
-    const fresh = await tab();
-    await pick(b.page, DAN);
-    const again = await tab();
-    /* (c) Under another account, what the last read drew is not shown: the tab says it is reading, never a count of nothing. */
-    await b.page.evaluate(async () => { document.querySelector('#tabs [data-act="to-projects"]').click(); window.__licNow = { accountName: "Another account" }; await window.__licChanged(); });
-    await W(200);
-    await b.page.evaluate(() => document.querySelector('#tabs [data-act="to-admin"]').click());
-    await W(400);
     const reading = await b.page.evaluate(() => ({ cards: document.querySelectorAll("#main .team-card, #main .ax-tile").length, old: /Night shift|Ada Lark/.test(document.querySelector("#main").textContent),
-      loading: (document.querySelector("#main [data-adm-loading]") || {}).textContent || "", zero: /team members: 0/.test(document.querySelector("#main").textContent) }));
+      loading: (document.querySelector("#main [data-adm-loading]") || {}).textContent || "", zero: /people: 0/.test(document.querySelector("#main").textContent) }));
     await b.page.close();
     const f = { night: !!refused.night && refused.night.person === ADA && !refused.night.gap, ret: !!refused.ret && refused.ret.person === OWNER && !refused.ret.gap,
       day: !!refused.day && refused.day.gap, needs: refused.needs.join() === "t-000000000000ab02",
-      shown: drawn === 3 && kept.cards === 3 && kept.old && !kept.loading,
-      held: held.picked.join() === CLEO && held.confirm === true && held.pressed === 0,
-      fresh: fresh.picked.length === 0 && fresh.confirm === true && fresh.pressed === 0 && again.picked.join() === DAN && again.confirm === false,
-      reread: reading.cards === 0 && !reading.old && !reading.zero && /^Reading the licence's teams\.$/.test(reading.loading.trim()),
+      reread: drawn === 3 && reading.cards === 0 && !reading.old && !reading.zero && /^Reading the licence's teams\.$/.test(reading.loading.trim()),
       clean: a.errors.length === 0 && b.errors.length === 0 };
-    check(Object.values(f).every(Boolean), "ad11 with the seats refused each team keeps the leader team/list names; back on the tab the last read shows at once and no press is taken until the new read answers, a choice it overtakes dropped; under another account the tab says it is reading", { f, refused, drawn, kept, held, fresh, again, reading, e: a.errors.concat(b.errors) });
+    check(Object.values(f).every(Boolean), "ad11 with the seats refused each team keeps the leader team/list names, and a tab whose teams are being read says so and shows nothing of the last read", { f, refused, drawn, reading, e: a.errors.concat(b.errors) });
   },
   async ad12(browser) {
     const zoe = "\u{1F469}‍\u{1F4BB} Zoe Quill", long = "Vera Holm-Lindqvist-Saarinen van Oostenbroek";
@@ -586,7 +550,7 @@ const LEGS = {
     await page.close();
     /* Ula is on both teams and Ship has one person not listed: four people, not the five the teams' sizes add to; more teams stand than are listed.
        A name longer than its chip fades at its end and is its own tooltip; a name that fits carries neither. */
-    const f = { people: /team members: 4\+ · teams: 2\+/.test(out.lede), initials: out.av === "\u{1F469}‍\u{1F4BB}Z",
+    const f = { people: /people: 4\+ · teams: 2\+/.test(out.lede), initials: out.av === "\u{1F469}‍\u{1F4BB}Z",
       cut: !!out.cut && out.cut.faded && out.cut.title === long && !out.cut.chip,
       whole: !!out.whole && !out.whole.faded && !out.whole.title && !out.whole.chip, clean: errors.length === 0 };
     check(Object.values(f).every(Boolean), "ad12 the heading counts each person once and marks both counts when more teams stand than are listed, initials keep a joined"
@@ -1196,7 +1160,7 @@ Object.assign(LEGS, {
       const rows = await text(page, "#admFound li");
       await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + PEOPLE.ola.person + '"]');
       await W(150);
-      const olaActs = await page.evaluate(() => Array.from(document.querySelectorAll("#admFound .adm-acts button")).map((b) => b.textContent.trim()).join());
+      const olaActs = await page.evaluate(() => document.querySelectorAll("#admFound .adm-acts button").length);
       await press(page, '#admFound [data-act="adm-find-pick"][data-v="' + PEOPLE.ida.person + '"]');
       await W(150);
       const idaActs = await text(page, "#admFound li.on .adm-acts button");
@@ -1208,8 +1172,7 @@ Object.assign(LEGS, {
       f[L + "Rows"] = rows.length === 3 && rows.some((r) => r === "CC Colleague ca14-ida " + (pl ? "Support north · członek zespołu" : "Support north · team member"))
         && rows.some((r) => r === "CC Colleague ca14-ola " + (pl ? "Członek zespołu" : "Team member"));
       /* A co-administrator is offered Sign out everywhere alone; anyone else Remove from licence too (ad40 holds Sign out everywhere). */
-      /* MOVED (the designer's notes of 15 December): Release seat joins the search's results' acts, first. */
-      f[L + "Acts"] = olaActs === (pl ? "Zwolnij miejsce,Wyloguj wszędzie" : "Release seat,Sign out everywhere") && idaActs.join() === (pl ? "Zwolnij miejsce,Wyloguj wszędzie,Usuń z licencji" : "Release seat,Sign out everywhere,Remove from licence");
+      f[L + "Acts"] = olaActs === 1 && idaActs.join() === (pl ? "Wyloguj wszędzie,Usuń z licencji" : "Sign out everywhere,Remove from licence");
       f[L + "None"] = none[0] === (pl ? "Wyszukiwanie nie pasuje do nikogo z tej licencji." : "No one on this licence matches the search.");
       f[L + "Clean"] = errors.length === 0;
       if (!f[L + "Rows"]) f[L + "Seen"] = rows;
@@ -1449,7 +1412,7 @@ Object.assign(LEGS, {
       await W(150);
       const ownerActs = await page.evaluate(() => document.querySelectorAll('#admFound [data-v="signout"]').length);
       await page.close();
-      f[L + "Offered"] = chips.join() === ida && acts.join() === (pl ? "Zwolnij miejsce,Wyloguj wszędzie,Usuń z licencji" : "Release seat,Sign out everywhere,Remove from licence");
+      f[L + "Offered"] = chips.join() === ida && acts.join() === (pl ? "Wyloguj wszędzie,Usuń z licencji" : "Sign out everywhere,Remove from licence");
       f[L + "NotOwner"] = ownerActs === 0 && chips.indexOf(owner.person) < 0;
       f[L + "Row"] = doneAct(row, "signout") && row.pressed === "so:" + ida && row.title === (pl ? "Wylogowanie wszędzie: Colleague ca14-ida" : "Sign out Colleague ca14-ida everywhere")
         && row.sub === (pl ? "Support north · członek zespołu" : "Support north · team member") && row.out.join("|") === BODY[L]
@@ -1975,12 +1938,7 @@ const PLANTS = [
   { mark: "adm-dark-field", leg: "ad9", rel: "ui/index.html", line: ":root[data-theme=dark] .s-proxy-ask.hung .field{background:var(--field);color:var(--ink);border-color:color-mix(in srgb,#fff 16%,var(--field))}" },
   { mark: "team-list-client", leg: "ad10", rel: "src/licence-client.mjs", line: "    members: (Array.isArray(x.members) ? x.members : []).map((m) => m) }));" },
   { mark: "adm-team-lead", leg: "ad11", rel: "ui/app.js", line: "    listed.forEach(() => {});" },
-  /* the teams last read kept whoever the account, another licence's or account's shown */
-  { mark: "adm-stale", leg: "ad11", rel: "ui/app.js", line: "      S.admTeams = S.admTeams ? Object.assign({}, S.admTeams, { stale: true }) : null;" },
-  /* a press taken on the teams last read while they are read again */
-  { mark: "adm-stale-busy", leg: "ad11", rel: "ui/app.js", line: "  const busyOn = (t) => !!(S.admBusy && S.admBusy[t.team]);" },
-  /* a leader chosen on the last read kept when the new read makes them the team's own */
-  { mark: "adm-pick-fresh", leg: "ad11", rel: "ui/app.js", line: "    void openT;" },
+  { mark: "adm-stale", leg: "ad11", rel: "ui/app.js", line: "      S.err = null;" },
   { mark: "adm-people", leg: "ad12", rel: "ui/app.js", line: "    const people = teams.reduce((n, t) => n + t.size, 0);" },
   { mark: "adm-origin-seen", leg: "ad13", rel: "ui/app.js", line: "    void ar;" },
   { mark: "adm-sub-ink", leg: "ad13", rel: "ui/index.html", line: ".adm-bub .vb-list li .ax-tt small{font-size:12.5px;color:var(--bub-dim)}" },

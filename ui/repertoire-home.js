@@ -579,7 +579,6 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     m.querySelectorAll(".ov-face[data-face]").forEach((box) => { const p = faces[+box.getAttribute("data-face")]; if (p) box.appendChild(ovFace(p)); });
     if (back) { const el = m.querySelector(back); if (el) el.focus({ preventScroll: true }); }
     ovFit();
-    ovWatch();
     projectsMark();
     if (!keepFocus) ovFillFacts();
     ovFillReview();
@@ -625,25 +624,6 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     if (svg) svg.innerHTML = "<defs>" + mk("") + mk("old") + "</defs>" + paths.join("");
     ovRow();
     return floor;
-  }
-  /* THE FIT AGAIN WHENEVER THE CATALOGS' COLUMN CHANGES SIZE. A paint lays out more after ovFit (the corner discs' gutter, which
-     paintDiscs sets once the page is painted), and a fit measured before it leaves every wire where the ports were. A fit moves the
-     team cards and scales the faces, never this column, so it cannot set the watch off again. */
-  let ovSeen = null;
-  function ovWatch() {
-    if (ovSeen) ovSeen.disconnect();
-    ovSeen = null;
-    const col = $("#main .pad.ov .ccol");
-    if (!col || typeof ResizeObserver !== "function") return;
-    let w = col.offsetWidth, h = col.offsetHeight;
-    const seen = new ResizeObserver(() => {
-      if (!col.isConnected) { seen.disconnect(); if (ovSeen === seen) ovSeen = null; return; }
-      if (col.offsetWidth === w && col.offsetHeight === h) return;
-      w = col.offsetWidth; h = col.offsetHeight;
-      ovFit();
-    });
-    seen.observe(col); /* plant:ov-refit */
-    ovSeen = seen;
   }
   /* THE ROW SHOWS EXACTLY WHILE A CATALOG THAT NEEDS THE LEAD HAS ITS FIRST AMBER CHIP NOT WHOLLY IN THE PAGE AREA (handoff, section 5).
      The page area is #main's box less the row's own 46 px, whether or not the row shows, so the row cannot make itself appear and go.

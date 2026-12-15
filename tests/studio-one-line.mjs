@@ -384,8 +384,8 @@ function checkDarkEdge(name, { info, img, ox, oy }, dpr, extra = {}, fails = [])
 
 /* THE GROUP BORDERS. The rim also lies over the hairline of Settings' groups (.sx-card) and Maintenance's groups and tiles
    (.mt-card, .mt-tile) in dark, and in light the same surfaces carry the desk's reply shadow. The read is computed style on the
-   Settings and Maintenance screens: dark, the computed background holds the falling gradient (RIM_GROUP) on every one of them (the
-   accent-bordered card it once spared left Account with the violet spines); light, the box shadow is the
+   Settings and Maintenance screens: dark, the computed background holds the falling gradient (RIM_GROUP) on every one of them, except
+   the Settings card with a 3px accent on its left border (.si-ask), which keeps that border as it is; light, the box shadow is the
    reply's, 0 1px 2px at .05. The controls are two plants (the Maintenance tile's dark rule and its light rule, each given a selector
    that matches nothing). */
 const RIM_GROUP = "linear-gradient(rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.09) 16px, rgba(255, 255, 255, 0.07) calc(100% - 16px), rgba(255, 255, 255, 0.04))";
@@ -400,7 +400,7 @@ async function groupReads(browser, url, theme) {
       return true;
     }).map((e) => {
       const cs = getComputedStyle(e);
-      return { kind: e.classList.contains("sx-card") ? "sx-card" : e.classList.contains("mt-card") ? "mt-card" : "mt-tile",
+      return { kind: e.classList.contains("sx-card") ? "sx-card" : e.classList.contains("mt-card") ? "mt-card" : "mt-tile", ask: e.classList.contains("si-ask"),
         bg: cs.backgroundImage, shadow: cs.boxShadow, bw: cs.borderTopWidth, blw: cs.borderLeftWidth, blc: cs.borderLeftColor, btc: cs.borderTopColor };
     }));
     /* The catalog is open: back to the Overview, whose rail holds Settings. */
@@ -426,8 +426,10 @@ function groupFails(reads, theme, dpr, fails) {
   if (sx.length < 4 || mt.length < 4) fails.push(`${tag}: too few surfaces seen (sx-card ${sx.length}, mt-card ${mc.length}, mt-tile ${mt.length})`);
   for (const [kind, rows] of [["sx-card", sx], ["mt-card", mc], ["mt-tile", mt]]) {
     if (theme === "dark") {
-      const missing = rows.filter((x) => !x.bg.includes(RIM_GROUP));
+      const missing = rows.filter((x) => !x.ask && !x.bg.includes(RIM_GROUP));
       if (missing.length) fails.push(`${tag}: ${missing.length} of ${rows.length} ${kind} do not carry the rim`);
+      const ask = rows.filter((x) => x.ask && (parseFloat(x.blw) < 3 || x.blc === "rgba(0, 0, 0, 0)"));
+      if (ask.length) fails.push(`${tag}: ${ask.length} .si-ask lost its 3px accent border`);
     } else {
       const bare = rows.filter((x) => !SOFT_GROUP.test(x.shadow));
       if (bare.length) fails.push(`${tag}: ${bare.length} of ${rows.length} ${kind} lack the reply's soft shadow`);

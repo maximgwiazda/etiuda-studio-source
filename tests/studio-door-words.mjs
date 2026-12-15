@@ -344,8 +344,7 @@ async function runSuite(source, langSource, ck) {
       const p = pageFor(lic, { lang, source });
       p.P.S.screen = "settings"; p.P.S.sx = { sec: "account", q: "" };
       const html = p.get("settingsPageHtml") ? p.get("settingsPageHtml")() : "";
-      /* The person's card's cells and its line (the designer's notes of 15 December); an administrator's Account keeps its Seat row. */
-      const m = /<div class="ac-kv" data-acct-cells>[\s\S]*?<\/div><\/div>(?:<p class="ac-n" data-seat-line>[\s\S]*?<\/p>)?|<div class="sx-row" data-row="seat"[\s\S]*?<\/div><\/div>/.exec(html);
+      const m = /<div class="sx-row" data-row="seat"[\s\S]*?<\/div><\/div>/.exec(html);
       const day = p.get("signDay");
       return { raw: m ? m[0] : "", txt: plain(m ? m[0] : ""), day: (iso) => (day ? day(iso) : iso) };
     };
@@ -437,13 +436,13 @@ async function runSuite(source, langSource, ck) {
         said.push(plain(p.main()));
         p.P.S.screen = "settings"; p.P.S.sx = { sec: "account", q: "" };
         const html = p.get("settingsPageHtml") ? p.get("settingsPageHtml")() : "";
-        said.push(plain((/<div class="ac-kv" data-acct-cells>[\s\S]*?<\/div><\/div>(?:<p class="ac-n" data-seat-line>[\s\S]*?<\/p>)?/.exec(html) || [""])[0]));
+        said.push(plain((/<div class="sx-row" data-row="seat"[\s\S]*?<\/div><\/div>/.exec(html) || [""])[0]));
       }
       const all = said.join(" | ");
       const lede = (lic) => plain((/<p class="lede">([\s\S]*?)<\/p>/.exec(pageFor(lic, { lang, source }).main()) || [])[1] || "");
       const q = pageFor(LIC_TRIAL_ENDED_BARE, { lang, source });
       q.P.S.screen = "settings"; q.P.S.sx = { sec: "account", q: "" };
-      const seat = plain((/<div class="ac-kv" data-acct-cells>[\s\S]*?<\/div><\/div>(?:<p class="ac-n" data-seat-line>[\s\S]*?<\/p>)?/.exec(q.get("settingsPageHtml")()) || [""])[0]);
+      const seat = plain((/<div class="sx-row" data-row="seat"[\s\S]*?<\/div><\/div>/.exec(q.get("settingsPageHtml")()) || [""])[0]);
       parts[lang] = {
         noProject: !/project|projekt/i.test(all),
         none: lede(STATES[6]) === WANT.none[lang],
@@ -493,7 +492,7 @@ async function runSuite(source, langSource, ck) {
         const q = pageFor(refusedLic(reason), { lang, source });
         q.P.S.screen = "settings"; q.P.S.sx = { sec: "account", q: "" };
         const html = q.get("settingsPageHtml") ? q.get("settingsPageHtml")() : "";
-        const row = plain((/<div class="ac-kv" data-acct-cells>[\s\S]*?<\/div><\/div>(?:<p class="ac-n" data-seat-line>[\s\S]*?<\/p>)?/.exec(html) || [""])[0]);
+        const row = plain((/<div class="sx-row" data-row="seat"[\s\S]*?<\/div><\/div>/.exec(html) || [""])[0]);
         parts[lang] = { door: lede === want, seat: row.indexOf(want) >= 0, path: lede.indexOf("\\") < 0 && lede.indexOf("/") < 0 };
       }
       ck(["en", "pl"].every((l) => Object.values(parts[l]).every(Boolean)),

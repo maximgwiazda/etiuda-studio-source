@@ -405,7 +405,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2417; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2432; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -2074,8 +2074,8 @@ async function legs(K, ck) {
     ck(lead.pub === V.lead.pub && proof.pub === V.proof.pub && !!root && root.pub === V.root.pub && !!desk && desk.pub === V.desk.pub
       && !!service && service.pub === V.service.pub && !!V.certificate && V.certificate.sig.keyId === service.id, "s21a the vector's keys come from its seeds");
     const made = await vectorEntries(V, K.Q || RQ);
-    ck(V.entries.length === 59 && made.length === 59 && made.every((m, i) => m.text === V.entries[i].text && m.domain === V.entries[i].domain),
-      "s21b requests.mjs reproduces all fifty-nine signed bytes byte for byte (the cancel in both its forms, the one naming no transfer kept; MOVED for co-administrators, the transfer and its cancel, a lapse dismissed, the seats found by name, a person removed and an act naming its licence: ten more, was forty-eight; MOVED for the one seat: seat/free and seat/stay name no kind, lead/make and"
+    ck(V.entries.length === 61 && made.length === 61 && made.every((m, i) => m.text === V.entries[i].text && m.domain === V.entries[i].domain),
+      "s21b requests.mjs reproduces all sixty-one signed bytes byte for byte (MOVED for the seats' list a page at a time: its first page and a later one, two more, was fifty-nine; the cancel in both its forms, the one naming no transfer kept; MOVED for co-administrators, the transfer and its cancel, a lapse dismissed, the seats found by name, a person removed and an act naming its licence: ten more, was forty-eight; MOVED for the one seat: seat/free and seat/stay name no kind, lead/make and"
       + " lead/stop are new, and lead/invite, lead/pick, lead/withdraw, lead/confirm, invite/withdraw, ask/status, ask/pass, person/find and the join routes"
       + " are gone with their routes; team/move's two stay; was all sixty-one), the desk's own sign-in and the ask among them byte for byte as before");
     const keys = { lead, proof, root, desk, service };
@@ -21969,6 +21969,231 @@ async function legs(K, ck) {
         short: reason(tooShort), lead: reason(byLead) }));
   });
 
+  await leg("SP1", async () => {
+    /* THE SEATS IN PAGES at 1,200 seats (seat/list with page; core.mjs seatPage; src/licence-client.mjs seatList): Studio reads every page of
+       SEAT_PAGE rows and keeps every row, in the order the owner, the team leaders, the people on no team, everyone else, then the seats
+       released, each group by folded name, a nameless one last, then a stable tiebreak; an administrator's rows name each person's team. A team leader still reads the leaders
+       alone, a request without `page` is answered whole as before, and a page refused or unread fails the whole read. */
+    const SCL = await import("../src/licence-client.mjs");
+    const T = await coOf("sp1"), { w, ko, lic, ola } = T;
+    await addCo(w, ko, ola.out);
+    const N = 1200, PAGE = K.core.SEAT_PAGE, org = w.db.raw.prepare("SELECT org FROM seats WHERE person = ?").get(ola.p).org;
+    const had = w.db.raw.prepare("SELECT COUNT(*) AS n FROM seats WHERE licence = ?").get(lic.id).n;
+    const fold = v => v.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/ł/g, "l");
+    /* Names whose folded order is not their raw order (Ł, Á and a lower-case one), the same name more than once, and some with none. */
+    const FIRST = ["Łucja", "Lena", "Ánia", "anna", "Zbigniew", "Ewa", "Marek", "Ola"], LAST = ["Nowak", "Żak", "Wójcik", "Adamska"];
+    const insP = w.db.raw.prepare("INSERT INTO persons (person, provider, code, made, name, address, search_name, search_address) VALUES (?, 'microsoft', ?, ?, ?, ?, ?, ?)");
+    const insS = w.db.raw.prepare("INSERT INTO seats (person, licence, provider, org, seated_at, seen_at, proved_at, code) VALUES (?, ?, 'microsoft', ?, ?, ?, ?, ?)");
+    const insLead = w.db.raw.prepare("INSERT INTO lead_names (licence, person, named_by, at) VALUES (?, ?, ?, ?)");
+    const insTeam = w.db.raw.prepare("INSERT INTO admitted_by (licence, person, lead, team) VALUES (?, ?, ?, ?)");
+    const late = [];
+    w.db.raw.exec("BEGIN");
+    for (let i = 0; i < N - had; i++) {
+      const p = sha("sp1-many-" + i), code = "S1" + String(i).padStart(14, "0"), lead = i >= N - had - 60 && i % 10 === 1, freed = !lead && i % 13 === 0;
+      const name = i % 97 === 5 ? null : FIRST[i % FIRST.length] + " " + LAST[(i >> 3) % LAST.length] + " " + (i % 50);
+      insP.run(p, code, w.clock.now, name, name === null ? null : "p" + i + "@contoso.example", name === null ? null : fold(name), name === null ? null : "p" + i + "@contoso.example");
+      /* Seated in index order, after everyone already on the licence: the leaders made last were seated last. */
+      insS.run(p, lic.id, org, w.clock.now + i + 1, freed ? 0 : w.clock.now, freed ? 0 : w.clock.now, code);
+      if (lead) { insLead.run(lic.id, p, T.po, w.clock.now); late.push(p); }
+      else if (i % 3 === 0) insTeam.run(lic.id, p, T.pl, T.door.team);
+      else if (i % 6 === 1) insTeam.run(lic.id, p, T.pl, null);
+    }
+    w.db.raw.exec("COMMIT");
+    w.db.raw.prepare("UPDATE licences SET seats = seats + ? WHERE id = ?").run(N - had, lic.id);
+    /* The order as stated, from the rows themselves. */
+    const owner = w.db.raw.prepare("SELECT owner FROM licences WHERE id = ?").get(lic.id).owner;
+    const leaders = new Set(w.db.raw.prepare("SELECT person FROM lead_names WHERE licence = ?").all(lic.id).map(r => r.person).concat([owner]));
+    const all = w.db.raw.prepare("SELECT s.person AS p, s.proved_at AS proved, COALESCE(pp.search_name, '') AS sn, (SELECT MIN(t.team) FROM admitted_by t WHERE t.licence = s.licence "
+      + "AND t.person = s.person) AS team FROM seats s LEFT JOIN persons pp ON pp.person = s.person WHERE s.licence = ?").all(lic.id);
+    const rank = r => (r.p === owner ? 0 : !(r.proved > 0) ? 4 : leaders.has(r.p) ? 1 : r.team === null ? 2 : 3);
+    const by = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+    const want = all.slice().sort((a, b) => rank(a) - rank(b) || (a.sn === "") - (b.sn === "") || by(a.sn, b.sn) || by(a.p, b.p));
+    const teamOf = new Map(all.map(r => [personOn(w, lic.id, r.p), r.team]));
+    /* Studio's own read over the service's answers, each answer's size kept; `fail` refuses or drops a call by its place. */
+    let tick = 0;
+    const read = async (k, fail) => {
+      const sent = [], open = Object.assign({ public: k.pub, privateKey: k.privateKey }, licOf(w, k));
+      const ask = async (route, bytes) => {
+        const body = JSON.parse(Buffer.from(bytes).toString("utf8")), n = sent.length;
+        if (fail && fail.at === n && fail.how === "drop") { sent.push({ body, dropped: true }); throw new Error("connection reset"); }
+        if (fail && fail.at === n && fail.how === "bend") body.page = body.page.slice(0, -2) + (body.page.endsWith("AA") ? "BB" : "AA");
+        const r = await w.call(route, body);
+        sent.push({ body, status: r.status, size: Buffer.byteLength(r.text, "utf8"), answer: r.body });
+        return { status: r.status, bytes: Buffer.from(r.text, "utf8") };
+      };
+      const list = await SCL.seatList(ask, open, w.clock.now + (++tick) * 10);
+      return { list, sent };
+    };
+    const whole = await read(ko), L1 = whole.list, got = L1.ok ? L1.seats : [];
+    const pages = whole.sent.filter(x => x.status === 200), cap = 256 * 1024;
+    const inOrder = got.length === N && got.map(x => x.person).join() === want.map(r => personOn(w, lic.id, r.p)).join();
+    const teamed = got.length === N && got.every(x => "onTeam" in x && (teamOf.get(x.person) === null ? x.onTeam === null
+      : !!x.onTeam && x.onTeam.team === teamOf.get(x.person) && x.onTeam.label === "Support north"));
+    /* Read by eye too: the owner, then the leaders, then no team, then a team, then the released; a nameless row last in its group; a leader
+       seated last named. */
+    const groupOf = x => (x.owner ? 0 : x.proved === null ? 4 : x.leader ? 1 : x.onTeam === null ? 2 : 3);
+    const groups = got.map(groupOf), rising = groups.every((g, i) => i === 0 || groups[i - 1] <= g);
+    const noTeam = got.filter(x => groupOf(x) === 2), firstOf = pre => noTeam.findIndex(x => x.name && x.name.startsWith(pre));
+    const released = got.filter(x => groupOf(x) === 4).length;
+    const namelessLast = [1, 2, 3, 4].every(g => { const rows = got.filter(x => groupOf(x) === g); const i = rows.findIndex(x => !x.name); return i < 0 || rows.slice(i).every(x => !x.name); });
+    const lateNamed = late.length >= 5 && late.every(p => { const x = got.find(s => s.person === personOn(w, lic.id, p)); return !!x && x.leader === true && typeof x.name === "string"; });
+    const extrasFirst = pages.length > 1 && pages[0].answer.as === "owner" && Array.isArray(pages[0].answer.coadmins)
+      && pages.slice(1).every(x => !("as" in x.answer) && !("coadmins" in x.answer)) && L1.as === "owner" && L1.coadmins.length === 1;
+    ck(L1.ok === true && inOrder && teamed && rising && groups[0] === 0 && firstOf("Ánia") >= 0 && firstOf("Ánia") < firstOf("Lena") && firstOf("Lena") < firstOf("Łucja")
+      && firstOf("Łucja") < firstOf("Marek") && namelessLast && lateNamed && released > 50 && groups.slice(-released).every(g => g === 4) && pages.length === Math.ceil(N / PAGE) && pages.length === whole.sent.length
+      && pages.every(x => x.size < cap / 2 && x.answer.total === N && x.answer.seats.length <= PAGE) && pages.every((x, i) => (i === pages.length - 1) === !("next" in x.answer))
+      && whole.sent[0].body.page === "" && extrasFirst && JSON.stringify(L1.counts) === JSON.stringify(pages[0].answer.counts),
+      "SP1a at " + N + " seats Studio's seatList reads every page of " + PAGE + " rows, the first asked with an empty page and each next by the"
+      + " cursor the last gave, none at the last; it keeps all " + N + " rows in the stated order (the owner, the team leaders, the people on no"
+      + " team, everyone else, then the seats released, each group by folded name, a nameless one last, then the person), each row naming its person's team or none, every"
+      + " answer under half of ANSWER_MAX and carrying the total, the leaders seated last among them by name, and what an administrator's list"
+      + " adds on the first page alone: " + JSON.stringify({ ok: L1.ok, reason: L1.reason, rows: got.length, inOrder, teamed, rising, namelessLast, lateNamed, released,
+        pages: pages.length, calls: whole.sent.length, biggest: Math.max(...pages.map(x => x.size)), extrasFirst }));
+    /* The cursor tells nothing: neither the person's own id nor the name of the row it follows. */
+    const lastOfFirst = want[PAGE - 1], cur = pages[0].answer.next || "", inside = Buffer.from(cur, "base64url").toString("latin1");
+    ck(/^[A-Za-z0-9_-]{22,4096}$/.test(cur) && !inside.includes(lastOfFirst.p) && !(lastOfFirst.sn && inside.includes(lastOfFirst.sn)),
+      "SP1b a page's cursor is sealed: it names neither the person's own id nor the folded name of the row it follows: " + JSON.stringify({ length: cur.length }));
+    /* A team leader reads the leaders and the co-administrators alone, as the whole list answers one, and nothing of anyone's name or team. */
+    const asLead = await read(T.kl), oldLead = await listSeats(w, T.kl), LL = asLead.list;
+    const leadSet = LL.ok ? LL.seats.map(x => x.person).sort().join() : "", oldSet = (oldLead.body.seats || []).map(x => x.person).sort().join();
+    const lateIn = late.every(p => LL.ok && LL.seats.some(x => x.person === personOn(w, lic.id, p)));
+    ck(LL.ok === true && leadSet === oldSet && lateIn && LL.seats.length === leaders.size + 1 && LL.seats.every(x => x.leader || x.coadmin) && LL.seats[0].owner === true
+      && LL.seats.every(x => !("name" in x) && !("address" in x) && !("onTeam" in x) && !("code" in x)) && asLead.sent.every(x => !("as" in x.answer)),
+      "SP1c a team leader's paged read is the leaders and the co-administrators alone, the same rows as the whole list gives them, the owner first, with"
+      + " no name, address, team or code: " + JSON.stringify({ ok: LL.ok, rows: LL.ok ? LL.seats.length : LL.reason, whole: (oldLead.body.seats || []).length, leaders: leaders.size }));
+    /* A Studio already out there asks without `page`: the whole list, in the order seated, as before, with no cursor, total or team. */
+    const old = await listSeats(w, ko), oseats = old.body.seats || [];
+    const seatedOrder = w.db.raw.prepare("SELECT person FROM seats WHERE licence = ? ORDER BY seated_at, code, person").all(lic.id).map(r => personOn(w, lic.id, r.person)).join();
+    ck(old.status === 200 && oseats.length === N && oseats.map(x => x.person).join() === seatedOrder && !("next" in old.body) && !("total" in old.body)
+      && oseats.every(x => !("onTeam" in x)) && Object.keys(old.body).join() === "ok,seats,counts,orgDesks,as,coadmins,lapsed",
+      "SP1d a request without page is answered as before: every seat in the order seated, no cursor, total or team, the same fields: "
+      + JSON.stringify({ status: old.status, rows: oseats.length, keys: Object.keys(old.body).join(), bytes: old.text.length }));
+    /* A page dropped or refused midway fails the whole read; nothing is shown short. */
+    const dropped = await read(ko, { at: 3, how: "drop" }), bent = await read(ko, { at: 5, how: "bend" });
+    ck(dropped.list.ok === false && dropped.list.reason === "unreached" && !("seats" in dropped.list) && dropped.sent.length === 4
+      && bent.list.ok === false && bent.list.reason === "signature" && !("seats" in bent.list) && bent.sent.length === 6,
+      "SP1e a page lost on the way, or refused by the service, fails the whole read with its reason and no rows, and no later page is asked: "
+      + JSON.stringify([dropped.list.reason, dropped.sent.length, bent.list.reason, bent.sent.length]));
+    /* More than sixty calls in the hour, five whole reads among them, pass: a later page spends the key's "page" bucket, a first its 60. */
+    const more = [];
+    for (let i = 0; i < 4; i++) more.push((await read(ko)).list.ok);
+    const hit = kind => (w.db.raw.prepare("SELECT n FROM hits WHERE bucket = ?").get("seat/list:" + kind + ":" + ko.pub) || { n: 0 }).n;
+    ck(more.every(Boolean) && K.core.LIMITS["seat/list"].lead === 60 && hit("lead") <= 10 && hit("page") >= 5 * (Math.ceil(N / PAGE) - 1) && hit("lead") + hit("page") > 60,
+      "SP1f five whole reads of " + N + " seats and two broken ones in one hour, past sixty calls, pass: each first page spends the key's 60 an"
+      + " hour and each later page its page bucket: "
+      + JSON.stringify({ more, lead: hit("lead"), page: hit("page") }));
+    /* A row is placed by its key, never by a count: seats taken and gone between two pages move no row across a page's edge, so every row
+       there throughout comes once, where an offset would show some twice and skip others. */
+    const open = Object.assign({ public: ko.pub, privateKey: ko.privateKey }, licOf(w, ko));
+    const ask = async (route, bytes) => { const r = await w.call(route, JSON.parse(Buffer.from(bytes).toString("utf8"))); return { status: r.status, bytes: Buffer.from(r.text, "utf8") }; };
+    const before = w.db.raw.prepare("SELECT person FROM seats WHERE licence = ?").all(lic.id).map(r => personOn(w, lic.id, r.person)).sort().join();
+    const p1 = await SCL.seatListPage(ask, open, "", w.clock.now + (++tick) * 10);
+    const gone = want.slice(20, 22).map(r => r.p);
+    for (const p of gone) w.db.raw.prepare("DELETE FROM seats WHERE person = ?").run(p);
+    for (let i = 0; i < 3; i++) {
+      const p = sha("sp1-new-" + i), code = "S1N" + String(i).padStart(13, "0");
+      insP.run(p, code, w.clock.now, "Aaron " + i, "n" + i + "@contoso.example", "aaron " + i, "n" + i + "@contoso.example");
+      insS.run(p, lic.id, org, w.clock.now + N + i, w.clock.now, w.clock.now, code);
+    }
+    const seen = p1.ok ? p1.seats.map(x => x.person) : [];
+    let next = p1.ok ? p1.next : null, n = 0;
+    while (next && n++ < 50) { const a = await SCL.seatListPage(ask, open, next, w.clock.now + (++tick) * 10); if (a.ok !== true) break; seen.push(...a.seats.map(x => x.person)); next = a.next; }
+    ck(p1.ok === true && !next && seen.length === N && seen.slice().sort().join() === before && gone.every(p => p1.seats.some(x => x.person === personOn(w, lic.id, p))),
+      "SP1g two seats on the first page gone and three that sort onto it taken after it was read: the pages after it give every other row once,"
+      + " none twice and none skipped: " + JSON.stringify({ ok: p1.ok, rows: seen.length, once: new Set(seen).size === seen.length, all: seen.slice().sort().join() === before }));
+  });
+
+  await leg("SP2", async () => {
+    /* AN OLD SERVICE DOES NOT STRAND A NEW STUDIO (src/licence-client.mjs seatList): a service that knows no pages refuses the first page as
+       malformed, as it refuses any field it does not know; Studio asks once more without `page` and keeps the whole answer, every row of it,
+       past the 500 an older Studio kept. seatListPage says the refusal as it came; any other refusal is not asked again. */
+    const SCL = await import("../src/licence-client.mjs");
+    const T = await coOf("sp2"), { w, ko, lic, nik } = T;
+    const N = 600, org = w.db.raw.prepare("SELECT org FROM seats WHERE person = ?").get(nik.p).org;
+    const had = w.db.raw.prepare("SELECT COUNT(*) AS n FROM seats WHERE licence = ?").get(lic.id).n;
+    const insP = w.db.raw.prepare("INSERT INTO persons (person, provider, code, made, name, address, search_name, search_address) VALUES (?, 'microsoft', ?, ?, ?, ?, ?, ?)");
+    const insS = w.db.raw.prepare("INSERT INTO seats (person, licence, provider, org, seated_at, seen_at, proved_at, code) VALUES (?, ?, 'microsoft', ?, ?, ?, ?, ?)");
+    w.db.raw.exec("BEGIN");
+    for (let i = 0; i < N - had; i++) {
+      const p = sha("sp2-many-" + i), code = "S2" + String(i).padStart(14, "0"), name = "Person " + i;
+      insP.run(p, code, w.clock.now, name, "s" + i + "@contoso.example", name.toLowerCase(), "s" + i + "@contoso.example");
+      insS.run(p, lic.id, org, w.clock.now + i + 1, w.clock.now, w.clock.now, code);
+    }
+    w.db.raw.exec("COMMIT");
+    /* The old service: a body naming `page` reaches the service with that field under a name it does not know, so the refusal is the
+       service's own for a field it does not take. */
+    let tick = 0;
+    const oldService = (sent, paged) => async (route, bytes) => {
+      const body = JSON.parse(Buffer.from(bytes).toString("utf8"));
+      if ("page" in body && !paged) { body.unknown = body.page; delete body.page; }
+      const r = await w.call(route, body);
+      sent.push({ paged: "unknown" in body, status: r.status, reason: r.body && r.body.reason });
+      return { status: r.status, bytes: Buffer.from(r.text, "utf8") };
+    };
+    const open = k => Object.assign({ public: k.pub, privateKey: k.privateKey }, licOf(w, k));
+    const sent = [], list = await SCL.seatList(oldService(sent), open(ko), w.clock.now + (++tick) * 10);
+    const whole = (await listSeats(w, ko)).body.seats.map(x => x.person).join();
+    const pageSent = [], page = await SCL.seatListPage(oldService(pageSent), open(ko), "", w.clock.now + (++tick) * 10);
+    /* Today's service, which knows pages, refusing a key with no seat. */
+    const noSent = [], refused = await SCL.seatList(oldService(noSent, true), open(nik.k), w.clock.now + (++tick) * 10);
+    ck(list.ok === true && list.seats.length === N && list.seats.map(x => x.person).join() === whole && list.as === "owner" && !!list.counts
+      && sent.length === 2 && sent[0].paged && sent[0].reason === "malformed" && !sent[1].paged && sent[1].status === 200
+      && page.ok === false && page.reason === "malformed" && pageSent.length === 1
+      && refused.ok === false && refused.reason === "no-seat" && noSent.length === 1,
+      "SP2 a service that knows no pages refuses the first page as malformed and Studio asks once whole, keeping all " + N + " seats in the order"
+      + " the service gave and what an administrator's list adds; seatListPage says the refusal as it came; a key with no seat, refused otherwise,"
+      + " is not asked again: " + JSON.stringify({ ok: list.ok, rows: list.ok ? list.seats.length : list.reason, sent, page: page.reason, refused: refused.reason, noSent: noSent.length }));
+  });
+
+  await leg("SP3", async () => {
+    /* A ROW THAT MOVES BACK ACROSS THE CURSOR between two pages (a person made a leader, taken off their last team, renamed to sort earlier)
+       is behind every later page: the last page's total says the read is short, and seatList reads the list again from its first page, at
+       most twice more; a read still short then fails, never a list shown short as whole. */
+    const SCL = await import("../src/licence-client.mjs");
+    const T = await coOf("sp3"), { w, ko, lic, ola } = T;
+    const N = 250, org = w.db.raw.prepare("SELECT org FROM seats WHERE person = ?").get(ola.p).org;
+    const had = w.db.raw.prepare("SELECT COUNT(*) AS n FROM seats WHERE licence = ?").get(lic.id).n;
+    const insP = w.db.raw.prepare("INSERT INTO persons (person, provider, code, made, name, address, search_name, search_address) VALUES (?, 'microsoft', ?, ?, ?, ?, ?, ?)");
+    const insS = w.db.raw.prepare("INSERT INTO seats (person, licence, provider, org, seated_at, seen_at, proved_at, code) VALUES (?, ?, 'microsoft', ?, ?, ?, ?, ?)");
+    w.db.raw.exec("BEGIN");
+    for (let i = 0; i < N - had; i++) {
+      const p = sha("sp3-many-" + i), code = "S3" + String(i).padStart(14, "0"), name = "Person " + String(i).padStart(3, "0");
+      insP.run(p, code, w.clock.now, name, "m" + i + "@contoso.example", name.toLowerCase(), "m" + i + "@contoso.example");
+      insS.run(p, lic.id, org, w.clock.now + i + 1, w.clock.now, w.clock.now, code);
+    }
+    w.db.raw.exec("COMMIT");
+    /* The people who sort last, each on a later page than the first: one made a team leader after a first page is read. */
+    const lastOnes = w.db.raw.prepare("SELECT s.person AS p FROM seats s JOIN persons pp ON pp.person = s.person WHERE s.licence = ? "
+      + "AND pp.name LIKE 'Person %' ORDER BY pp.search_name DESC").all(lic.id).map(r => r.p);
+    let tick = 0, leadsMade = 0;
+    const read = async (moves) => {
+      const firsts = [], made = [];
+      const ask = async (route, bytes) => {
+        const body = JSON.parse(Buffer.from(bytes).toString("utf8"));
+        const r = await w.call(route, body);
+        if (body.page === "") {
+          firsts.push(r.status);
+          if (made.length < moves) { const p = lastOnes[leadsMade++]; w.db.raw.prepare("INSERT INTO lead_names (licence, person, named_by, at) VALUES (?, ?, ?, ?)").run(lic.id, p, T.po, w.clock.now); made.push(p); }
+        }
+        return { status: r.status, bytes: Buffer.from(r.text, "utf8") };
+      };
+      const list = await SCL.seatList(ask, Object.assign({ public: ko.pub, privateKey: ko.privateKey }, licOf(w, ko)), w.clock.now + (++tick) * 10);
+      return { list, firsts, made };
+    };
+    const once = await read(1), moved = personOn(w, lic.id, once.made[0]);
+    const kept = once.list.ok ? once.list.seats : [];
+    ck(once.list.ok === true && kept.length === N && new Set(kept.map(x => x.person)).size === N && kept.some(x => x.person === moved && x.leader === true)
+      && once.firsts.length === 2,
+      "SP3a a person made a team leader after the first of three pages is read moves back across the cursor; the last page's total says the read"
+      + " is short, and Studio reads again from the first page, keeping all " + N + " rows and the new leader among them: "
+      + JSON.stringify({ ok: once.list.ok, rows: kept.length, moved: kept.some(x => x.person === moved), firsts: once.firsts.length }));
+    /* Each read made short again: after the first read and two more, the read fails. */
+    const always = await read(3);
+    ck(always.list.ok === false && always.list.reason === "untrusted" && !("seats" in always.list) && always.firsts.length === 3 && always.made.length === 3,
+      "SP3b a read short at its last page each time, the first and two more, fails as untrusted with no rows, never a list shown short: "
+      + JSON.stringify({ ok: always.list.ok, reason: always.list.reason, firsts: always.firsts.length }));
+  });
+
   await leg("CA11", async () => {
     /* A PERSON REMOVED FROM THE LICENCE (person/remove): the owner or a co-administrator removes anyone but the owner, a co-administrator only
        once removed as one; the seat is freed as seat/free frees it, every admission ends, and an exclusion refuses them "removed" at every
@@ -22735,6 +22960,10 @@ async function vectorEntries(V, Q) {
   ]).concat(!Q.personRemoveBytes ? [] : [
     /* A person removed from the licence. */
     { route: "person/remove", domain: Q.DOMAINS.personRemove, signer: "lead", text: text(Q.personRemoveBytes({ person: "55".repeat(32), lead, t })) },
+  ]).concat([
+    /* The seats' list a page at a time: its first page, then a later one by the cursor a page gave, naming its licence. */
+    { route: "seat/list", domain: Q.DOMAINS.seatList, signer: "lead", text: text(Q.seatListBytes({ lead, t, page: "" })) },
+    { route: "seat/list", domain: Q.DOMAINS.seatList, signer: "lead", text: text(Q.seatListBytes({ lead, t, page: "c2VhdC1saXN0LWN1cnNvci10ZXN0", licence: "6a".repeat(16) })) },
   ]);
 }
 
@@ -22988,6 +23217,13 @@ const PLANTS = [
     `+ "ORDER BY p.search_name, s.person").bind(L, q).all()).results;`]] },
   { name: "seat-find-team", reds: ["CA9"], subs: [["core.mjs", `team: typeof r.team === "string" ? { team: r.team, label: typeof r.label === "string" ? r.label : null } : null, leader: r.leader === 1, /* plant:seat-find-team */`,
     `team: null, leader: r.leader === 1,`]] },
+  /* The seats' list a page at a time (SP1): the order's groups, a team leader's view, the first page's extras and the later pages' bucket. */
+  { name: "seat-page-released", reds: ["SP1a"], subs: [["core.mjs", `WHEN NOT (x.proved_at > 0) THEN 4 /* plant:seat-page-released */ "`, `"`]] },
+  { name: "seat-page-order", reds: ["SP1a"], subs: [["core.mjs", `WHEN x.team IS NULL THEN 2 ELSE 3 END AS rk, "`, `WHEN x.team IS NULL THEN 3 ELSE 2 END AS rk, "`]] },
+  { name: "seat-page-view", reds: ["SP1c"], subs: [["core.mjs", `const VIEW = admin ? "" : " WHERE x.proved_at > 0 AND (x.leader = 1 OR x.coadmin = 1)"; /* plant:seat-page-view */`, `const VIEW = "";`]] },
+  { name: "seat-page-extras", reds: ["SP1a"], subs: [["core.mjs", `if (admin && page === "") { /* plant:seat-page-extras */`, `if (admin) {`]] },
+  { name: "seat-page-bucket", reds: ["SP1f"], subs: [["core.mjs", `if (await keyOver(c, b.lead, paging && b.page !== "" ? "page" : undefined)) return slowDown(); /* plant:seat-page-bucket */`,
+    `if (await keyOver(c, b.lead)) return slowDown();`]] },
   /* A person removed from the licence (CA11; core.mjs person/remove and the exclusion's readers). */
   { name: "desk-excluded", reds: ["CA11g"], subs: [["core.mjs", `+ "AND (" + own + " OR ((" + named + " OR " + byOrg + ") AND id NOT IN (SELECT licence FROM licence_exclusions WHERE person = ?5))) " /* plant:desk-excluded */`,
     `+ "AND (" + own + " OR " + named + " OR " + byOrg + ") "`]] },
@@ -23647,10 +23883,10 @@ const PLANTS = [
     "      if (await signedOver(c)) return slowDown(); /* plant:signin-key-late */",
     "      if (await keyOver(c, b.lead)) return slowDown(); /* plant:signin-key-late */"]] },
   { name: "signed-backstop", reds: ["s18a", "NA3a"], subs: [["core.mjs",
-    "  const keyOver = (c, key) => overLimit(c.db, c.route, [[\"lead\", key], [\"signed\", c.ip]], c.now); /* plant:key-over */",
-    "  const keyOver = (c, key) => overLimit(c.db, c.route, [[\"lead\", key]], c.now); /* plant:key-over */"]] },
+    "  const keyOver = (c, key, kind) => overLimit(c.db, c.route, [[kind || \"lead\", key], [\"signed\", c.ip]], c.now); /* plant:key-over */",
+    "  const keyOver = (c, key, kind) => overLimit(c.db, c.route, [[kind || \"lead\", key]], c.now); /* plant:key-over */"]] },
   { name: "key-over", reds: ["s18c"], subs: [["core.mjs",
-    "  const keyOver = (c, key) => overLimit(c.db, c.route, [[\"lead\", key], [\"signed\", c.ip]], c.now); /* plant:key-over */",
+    "  const keyOver = (c, key, kind) => overLimit(c.db, c.route, [[kind || \"lead\", key], [\"signed\", c.ip]], c.now); /* plant:key-over */",
     "  const keyOver = () => Promise.resolve(false); /* plant:key-over */"]] },
   { name: "rate", reds: ["s18b", "s18c"], subs: [["core.mjs",
     "return buckets.some(([kind], i) => res[i + 1].results[0].n > limits[kind]); /* plant:rate */", "return false;"]] },
