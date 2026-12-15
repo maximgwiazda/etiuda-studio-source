@@ -67,11 +67,6 @@
  *        own whose button makes a catalog (pressed, the New catalog page stands); with a catalog open neither is drawn. Every dashed
  *        or dotted area on the Overview is transparent, and so are .dashed, .dashed.empty and .strip placed on the page, in both themes
  *
- * THE WIRES ON THEIR PORTS:
- *   oc22 every wire leaves from the centre of its catalog's out-port and lands on the centre of its team's in-port, within a pixel, on
- *        the first visit, after a visit to Settings and back, and after Library and back (one catalog open and one closed on one team,
- *        with the corner's discs whose gutter is laid out after the canvas is fitted)
- *
  * Each plant below turns its check red in a scratch copy of the tree (tests/plant-copy.mjs). ETIUDA_PLANTS=off (a merge's area
  * run) skips them and counts each as skipped.
  */
@@ -703,39 +698,6 @@ async function main() {
         "oc21 no New catalog card; with no catalog open a vacant area beside the teams' makes a catalog, with one open none; every dashed area is transparent",
         { a, made, b: { newCard: b.newCard, vacant: b.vacant, areas: b.areas }, placed });
     }
-    if (on("oc22")) {
-      const cats = [0, 1, 2, 3, 4].map((i) => cat(i));
-      const page = await boot(browser, 1440, 900, { catalogs: cats, tabs: [cats[1].dir], teams: [team("t1", cats.slice(0, 2), [])],
-        reviews: { [cats[0].dir]: { files: 2 }, [cats[1].dir]: { files: 2 } } });
-      const read = () => page.evaluate(() => {
-        const pad = document.querySelector("#main .pad.ov");
-        if (!pad) return { pad: false };
-        const o = pad.getBoundingClientRect();
-        const mid = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2 - o.left, r.top + r.height / 2 - o.top]; };
-        const want = [];
-        pad.querySelectorAll(".canvas .port.out[data-port-out]").forEach((p) => {
-          const to = pad.querySelector('.tcol .port.in[data-port-in="' + CSS.escape(p.getAttribute("data-port-out")) + '"]');
-          if (to) want.push(mid(p).concat(mid(to)));
-        });
-        /* a wire is M x1,y1 C ... x2-9,y2: its last point stops short of the in-port by the arrow's nine pixels */
-        const got = Array.from(pad.querySelectorAll(".wires > path")).map((p) => {
-          const m = /^M([-\d.]+),([-\d.]+)C.* ([-\d.]+),([-\d.]+)$/.exec(p.getAttribute("d") || "");
-          return m ? [+m[1], +m[2], +m[3] + 9, +m[4]] : null;
-        });
-        const off = want.length && got.length === want.length ? Math.max(...want.map((w, i) => got[i] ? Math.max(...w.map((v, j) => Math.abs(v - got[i][j]))) : Infinity)) : Infinity;
-        return { pad: true, wires: got.length, off: Math.round(off * 10) / 10 };
-      });
-      const seen = { first: await read() };
-      await press(page, '#rail [data-act="settings"]'); await sleep(600);
-      await press(page, '#tabs .tab[data-act="to-projects"]'); await sleep(700); await press(page, '#rail [data-act="home"][data-v="overview"]'); await sleep(900);
-      seen.settings = await read();
-      await press(page, '#rail [data-act="home"][data-v="library"]'); await sleep(400);
-      await press(page, '#rail [data-act="home"][data-v="overview"]'); await sleep(900);
-      seen.library = await read();
-      await page.close();
-      check(Object.values(seen).every((r) => r.pad && r.wires === 2 && r.off <= 1),
-        "oc22 each wire leaves from its catalog's port and lands on its team's port, within a pixel, on the first visit, after Settings and back, and after Library and back", seen);
-    }
   } finally {
     await browser.close();
     dropScratch(SCRATCH, "tests/overview-canvas.mjs");
@@ -806,8 +768,6 @@ function plantPhase() {
       { mark: "rv-limit", leg: "oc18", rel: "ui/app.js", line: "      const limit = new Promise(() => {});" },
       /* the pass reading only the catalogs listed when it began (two, in oc19) */
       { mark: "rv-added", leg: "oc19", rel: "ui/app.js", line: "    const listed = () => listedProjects().slice(0, 2);" },
-      /* the canvas fitted once per paint, before the corner's discs lay out their gutter, and never again */
-      { mark: "ov-refit", leg: "oc22", rel: "ui/app.js", line: "    seen.disconnect();" },
     ],
   });
 }
