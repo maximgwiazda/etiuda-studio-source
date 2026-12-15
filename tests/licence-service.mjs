@@ -23074,7 +23074,7 @@ async function writeVector() {
     desk: { seed: "55".repeat(32), pub: desk.pub }, service: { seed: "66".repeat(32), pub: service.pub }, seed: "77".repeat(32), mark: "88".repeat(32) };
   V.door = [{ team: "t-" + "9b".repeat(8), rt: "7a".repeat(16), url: "https://etiuda.dev/relay/v1", keyId: "studio-" + sha(Buffer.from(lead.pub, "hex")).slice(0, 16), box: "8c".repeat(32) },
     { team: "t-" + "1d".repeat(8), rt: "2e".repeat(16), url: "https://etiuda.dev/relay/v1/", keyId: "studio-" + sha(Buffer.from(lead.pub, "hex")).slice(0, 16), box: "3f".repeat(32) }];
-  V.certificate = { format: 1, licence: "5a".repeat(16), desk: desk.pub, person: "33".repeat(32), code: V.seatCode, issued: V.t,
+  V.certificate = { format: 1, licence: "5a".repeat(16), desk: desk.pub, person: "33".repeat(32), mark: "44".repeat(32), issued: V.t,
     until: V.t + 30 * DAY, sig: { keyId: service.id } };
   const keys = { lead, proof, root, desk, service };
   V.entries = (await vectorEntries(V, RQ)).map(e => Object.assign(e, { sig: signerOf(V, keys, e).sign(Buffer.from(e.text, "utf8")) }));
