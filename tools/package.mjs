@@ -6,7 +6,7 @@
  *     node tools/package.mjs --dir        the unpacked app only, no installer, for a quick look
  *     node tools/package.mjs --linux      the .deb and the AppImage; the default on a Linux machine
  *     node tools/package.mjs --test-identity   the installer legs' build, tools/electron-builder-test.cjs (Windows)
- *     ETIUDA_STUDIO_DIST=<folder>         where the output goes; ../etiuda-studio-dist unset
+ *     ETIUDA_STUDIO_DIST=<folder>         where the output goes; dist/ in the tree unset
  *
  * WHY THIS IS A FILE RATHER THAN A TWO-COMMAND SCRIPT, and it is the engine's reason, board 416.
  * `node tools/engine-fetch.mjs && electron-builder --win`, launched detached through
@@ -35,7 +35,7 @@ import { createRequire } from "node:module";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = process.env.ETIUDA_STUDIO_DIST
   ? resolve(process.env.ETIUDA_STUDIO_DIST)
-  : resolve(ROOT, "..", "etiuda-studio-dist");
+  : resolve(ROOT, "dist");
 const DIR_ONLY = process.argv.indexOf("--dir") > -1;
 /* THE PLATFORM IS THE MACHINE'S unless named: a Windows machine builds the Windows installer as it
    always did, a Linux one the .deb and the AppImage (electron-builder.js, the linux block). --linux
