@@ -159,7 +159,7 @@ const LEGS = {
         const doorText = plain(p.main());
         p.P.S.screen = "settings"; p.P.S.sx = { sec: "account", q: "" };
         const html = p.get("settingsPageHtml") ? p.get("settingsPageHtml")() : "";
-        const row = plain((/<div class="sx-row" data-row="seat"[\s\S]*?<\/div><\/div>/.exec(html) || [""])[0]);
+        const row = plain((/<div class="ac-kv" data-acct-cells>[\s\S]*?<\/div><\/div>(?:<p class="ac-n" data-seat-line>[\s\S]*?<\/p>)?/.exec(html) || [""])[0]);
         const want = WORDS[why || "none"][lang], others = Object.keys(WORDS).filter((k) => k !== (why || "none")).map((k) => WORDS[k][lang]);
         seen.push(doorText.indexOf(want) >= 0 && row.indexOf(want) >= 0 && others.every((x) => doorText.indexOf(x) < 0 && row.indexOf(x) < 0));
       }

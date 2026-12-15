@@ -836,8 +836,10 @@
     const bits = [];
     bits.push("<span" + saidOn("page", S.screen === "projects", "tab ico")
       + ' data-act="to-projects" tabindex="0" title="' + esc(ovTabTitle()) + '">' + I("repertoire") + esc(T("Repertoire")) + "</span>"); /* plant:wf-home */ /* plant:sm30-name */
-    /* THE ADMINISTRATION TAB stands beside Repertoire for a signed-in owner of an ordinary licence, and like it has no cross (ui/administration.js). */
+    /* THE ADMINISTRATION TAB stands beside Repertoire for a signed-in owner of an ordinary licence, and like it has no cross (ui/administration.js).
+       While Who may take a seat waits for its one answer, a dot stands before its name. */
     if (adminOn()) bits.push("<span" + saidOn("page", S.screen === "admin", "tab ico") + ' data-act="to-admin" tabindex="0">' + I("administration")
+      + (switchAsking() ? '<i class="adm-tab-dot" data-adm-tab-dot aria-hidden="true"></i>' : "")
       + '<span class="nm">' + esc(T("Administration")) + "</span></span>"); /* plant:adm-tab */
     bits.push(nav("tabsPrev", -1, I("chevron-left"), T("Scroll tabs left")), '<div class="tabs-bar" id="tabsBar">');
     /* THE STRIP IN THE BAND'S ORDER, catalogs and screen tabs as the hand left them (board 982, finding 16) */
@@ -9727,9 +9729,10 @@
     if (btn) {
       btn.hidden = !shown;
       if (shown) bandBtn(btn, acctAvHtml("s", false), T("Account")); /* plant:st-av-button */
-      /* The same dot where a renewal asks for the sign-in (signinAsk), named for it: the designer's words, no tooltip of its own. */
+      /* The dot only where a renewal asks for the sign-in (signinAsk), named for it: the designer's words, no tooltip of its own. Who may
+         take a seat waiting carries its dot on the Administration tab instead. */
       const reask = signedIn() && !!S.lic && S.lic.signinAsk === true; /* plant:acct-reask-dot */
-      btn.classList.toggle("si-ask-dot", signedIn() && (switchAsking() || reask));
+      btn.classList.toggle("si-ask-dot", reask);
       if (shown && reask) btn.setAttribute("aria-label", T("Sign in again")); /* plant:acct-reask-name */
       btn.setAttribute("aria-expanded", S.acctPop && shown ? "true" : "false");
     }
@@ -14648,6 +14651,12 @@
     path(el) {
       const p = el.getAttribute("data-path") || "";
       return { copy: [[T("Copy the path"), p]], place: p };
+    },
+    /* A ROW OF A LIST WIRED BY ui/row-walk.js: the list's own copies and acts, in its order, so none of its buttons is taken twice. */
+    row(el) {
+      const m = window.StudioRows ? window.StudioRows.menu(el) : null;
+      if (!m) return null;
+      return { copy: m.copy, acts: m.acts.map((a) => (a === "-" ? "-" : ctxRow(a.label, "", a.run, a.key))), own: false };
     },
   };
 
