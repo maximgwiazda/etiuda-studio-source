@@ -9802,8 +9802,9 @@
       .replace(NEWER_BUTTON, out); /* plant:u2-hold-page */
   }
   function relayLapseCoverHtml() {
-    return "<h2>" + esc(T("The Etiuda relay")) + "</h2>"
-      + '<div class="body">' + (S.lapseDue || []).map(lapseRowHtml).join("") + "</div>"
+    const due = S.lapseDue || [];
+    return "<h2>" + esc(lapseTitle(due)) + "</h2>"
+      + '<div class="body">' + lapseBubbleHtml(due) + "</div>"
       + '<div class="foot"><span class="spacer"></span>'
       + '<button class="btn" data-act="cover-close">' + esc(T("Close")) + "</button>"
       + '<button class="btn solid" data-act="lapse-licence">' + esc(T("Licence")) + "</button></div>";
@@ -21329,7 +21330,7 @@
   const {
     COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, confirmSub, doorFocus, doorHtml,
-    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, licenceChanged, licenceCoverHtml, licenceTook,
+    doorProvs, doorShown, followChanged, followedRowHtml, lapseBubbleHtml, lapseRowHtml, lapseSaid, lapseTitle, licenceChanged, licenceCoverHtml, licenceTook,
     loadMaintenance, makerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     relayLapseSeen, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutCoverHtml, signedIn, studioDoorState, switchAsking,

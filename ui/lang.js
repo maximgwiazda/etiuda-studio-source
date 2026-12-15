@@ -3365,7 +3365,7 @@
        the step, what comes next with its dates, that nothing on the desks or in Studio goes, and where a licence is renewed; the
        Polish keeps to no second person and puts every date behind "dnia". */
     "This team's relay licence ended on {UNTIL}. Its team members work as before until {READONLY}; after that they can only read what is on the relay, and on {SWEPT} the relay deletes the team's copy. Nothing on the team's computers or in Studio is ever deleted. A licence is renewed from the Menu, under Settings, then Account.":
-      "Licencja przekaźnika dla tego zespołu wygasła dnia {UNTIL}. Do dnia {READONLY} zespół działa jak dotąd; potem mogą tylko odczytywać to, co jest na przekaźniku, a dnia {SWEPT} przekaźnik usunie kopię zespołu. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Licencję odnawia się z menu, w Ustawieniach, w części Konto.",
+      "Licencja przekaźnika dla tego zespołu wygasła dnia {UNTIL}. Do dnia {READONLY} zespół działa jak dotąd; potem może tylko odczytywać to, co jest na przekaźniku, a dnia {SWEPT} przekaźnik usunie kopię zespołu. Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Licencję odnawia się z menu, w Ustawieniach, w części Konto.",
     /* Read-only, a licence's or a trial's lapse and the deletion are said in parts: the sentence with a date that stands alone is a
        string of its own, left out where the relay told no such date (ui/app.js lapseSaid). Her words, split at her own full stops. */
     "This team's relay licence ended on {UNTIL}, and since {READONLY} the relay is read-only: nothing new passes through it, from Studio or from a team member, so publishing waits for the renewal.":
@@ -3379,6 +3379,26 @@
       "Z komputerów zespołu i ze Studia nic nie zostanie usunięte. Aby zespół został na przekaźniku, to Studio potrzebuje licencji: daje ją zalogowanie się z menu, w Ustawieniach, w części Konto.",
     "The relay deleted this team's copy on {SWEPT}, after its licence ended.": "Przekaźnik usunął kopię zespołu dnia {SWEPT}, po wygaśnięciu licencji.",
     "Nothing on the team's computers or in Studio was deleted.": "Z komputerów zespołu i ze Studia nic nie zostało usunięte.",
+    /* THE RELAY BUBBLE (ui/settings-and-signin.js lapseParas): the designer's drawing, her words in both languages. The team is named in
+       the title; the text is three short paragraphs, and the way through the Menu is left to the bubble's Licence button. */
+    "{TEAM} on the Etiuda relay": "{TEAM} na przekaźniku Etiudy",
+    "A team on the Etiuda relay": "Zespół na przekaźniku Etiudy",
+    "This team's relay licence ended on {UNTIL}.": "Licencja przekaźnika dla tego zespołu wygasła dnia {UNTIL}.",
+    "Its team members work as before until {READONLY}; after that they can only read what is on the relay, and on {SWEPT} the relay deletes the team's copy.":
+      "Do dnia {READONLY} zespół działa jak dotąd; potem może tylko odczytywać to, co jest na przekaźniku, a dnia {SWEPT} przekaźnik usunie kopię zespołu.",
+    "The licence or trial for the relay ended on {UNTIL}, and the relay no longer carries this team's revisions.":
+      "Licencja albo okres próbny przekaźnika skończyły się dnia {UNTIL} i przekaźnik nie przenosi już wydań tego zespołu.",
+    "Nothing on the team's computers or in Studio is ever deleted.": "Z komputerów zespołu i ze Studia nic nie zostanie usunięte.",
+    "To keep the team on the relay, this Studio needs a licence.": "Aby zespół został na przekaźniku, to Studio potrzebuje licencji.",
+    /* The steps without the three-part shape, cut at their own full stops. */
+    "The licence is renewed, but the team could not be restored to Etiuda's service.": "Licencję odnowiono, ale nie udało się przywrócić zespołu w usłudze Etiudy.",
+    "Start a new team and invite its team members again.": "Należy założyć nowy zespół i ponownie zaprosić członków zespołu.",
+    "The team's licence is being renewed. This normally takes minutes, at most an hour.": "Trwa odnawianie licencji zespołu. Zwykle zajmuje to kilka minut, najwyżej godzinę.",
+    "The team's licence could not be renewed yet. Studio retries each time it opens.": "Nie udało się jeszcze odnowić licencji zespołu. Studio ponawia próbę przy każdym uruchomieniu.",
+    "Until then nothing new reaches the team, and Studio cannot publish.": "Do tego czasu nic nowego nie dociera do zespołu, a Studio nie może publikować.",
+    "Renewing the licence keeps the team on the relay.": "Odnowienie licencji zachowuje zespół na przekaźniku.",
+    "Renewing the licence brings the team back: at the next sync Studio puts it on the relay again with its latest revision, and the team members on the team's list rejoin by themselves.":
+      "Po odnowieniu licencji zespół wróci sam: przy następnej synchronizacji Studio ponownie umieści go na przekaźniku z najnowszym wydaniem, a członkowie z listy zespołu dołączą sami.",
     /* The same refusal for an administrator's Studio without the Team leader role: placeholder words. */
     "Nothing was changed: leading a team needs the Team leader role, assigned in the organisation's Entra by its IT department. Once it is assigned, sign in again under Account.":
       "Nic nie zmieniono: prowadzenie zespołu wymaga roli Lider zespołu, którą przydziela dział IT organizacji w Entra. Po jej przydzieleniu należy zalogować się ponownie w części Konto.",

@@ -14,7 +14,7 @@ let doorButtonsWere = false;
     $, ACTS, API, I, PREF_DEFAULTS, S, T, TOUR, aiHost, announce, applyAnimations, applyDensity, applyTheme, chordSaid, errOf,
     errText, esc, heldLinked, landOn, licenceSaid, loadProjects, localDay, localMinute, markHtml, monoSaid, monoVars, newerNote,
     newerOut, newerStands, onScreen, paint, paintAcctPop, paintCover, paintMain, paintNewPage, paintOverview, proxyAskHang,
-    saidOn, saidOnIn, saidText, sayOnly, screenOpen, searchFold, seg, sizeAsk, teamName, tell, tourState, updateOffer,
+    saidOn, saidOnIn, saidText, sayOnly, screenOpen, searchFold, seg, sizeAsk, teamName, teamOwnName, tell, tourState, updateOffer,
     updateSeeHtml
   } = core;
 
@@ -1777,6 +1777,38 @@ let doorButtonsWere = false;
   const lapseRowHtml = (x) => '<div class="kv" data-lapse="' + esc(x.step) + '"><span class="k">' + esc(lapseName(x)) + "</span>"
     + '<span class="n">' + esc(lapseSaid(x))
     + "</span></div>";
+  /* THE NOTICE'S TEXT, the designer's section 12: paragraphs, 9 px apart, saying what happened, what follows and what is never
+     deleted, and what keeps the team. The way through the Menu is left out, since the bubble's Licence button is there; the catalogs
+     the team publishes are never listed. The steps that have no such shape keep their one sentence. */
+  function lapseParas(x) {
+    const day = (iso) => aboutDay(iso) || String(iso || "");
+    const v = { UNTIL: day(x.until), READONLY: day(x.readOnly), SWEPT: day(x.swept) };
+    const said = (...parts) => parts.filter((p) => p).join(" ");
+    const swept = x.swept ? T("On {SWEPT} the relay deletes the team's copy.", v) : "";
+    const never = T("Nothing on the team's computers or in Studio is ever deleted.");
+    if (x.step === "grace") return [T("This team's relay licence ended on {UNTIL}.", v),
+      said(T("Its team members work as before until {READONLY}; after that they can only read what is on the relay, and on {SWEPT} the relay deletes the team's copy.", v), never),
+      T("Renewing the licence keeps the team on the relay.")];
+    if (x.step === "read-only") return [T("This team's relay licence ended on {UNTIL}, and since {READONLY} the relay is read-only: nothing new passes through it, from Studio or from a team member, so publishing waits for the renewal.", v),
+      said(swept, never), T("Renewing the licence keeps the team on the relay.")];
+    if (x.step === "lapsed") return [T("The licence or trial for the relay ended on {UNTIL}, and the relay no longer carries this team's revisions.", v),
+      said(swept, never), T("To keep the team on the relay, this Studio needs a licence.")];
+    /* each cut at its own full stop; the first-time form of a taken place stays one paragraph */
+    if (x.step === "taken" && x.first !== true) return [T("The licence is renewed, but the team could not be restored to Etiuda's service."), T("Start a new team and invite its team members again.")];
+    if (x.step === "revoked") return [T("The team's licence is being renewed. This normally takes minutes, at most an hour."), T("Until then nothing new reaches the team, and Studio cannot publish.")];
+    if (x.step === "revoked-none") return [T("The team's licence could not be renewed yet. Studio retries each time it opens."), T("Until then nothing new reaches the team, and Studio cannot publish.")];
+    if (x.step === "taken") return [lapseSaid(x)];
+    return [x.swept ? T("The relay deleted this team's copy on {SWEPT}, after its licence ended.", v) : "", T("Nothing on the team's computers or in Studio was deleted."),
+      T("Renewing the licence brings the team back: at the next sync Studio puts it on the relay again with its latest revision, and the team members on the team's list rejoin by themselves.")].filter((p) => p);
+  }
+  /* One team has its name in the title and its paragraphs alone; several keep the plain title and each team's paragraphs stand under its
+     name in bold, a hairline between teams. The name is the one Studio shows elsewhere (the lead's own, else the default drawn from the
+     account's first name), never its catalogs'; "" where none is known. */
+  const lapseOwnName = (x) => x.name || teamOwnName((S.teams || []).find((t) => t && t.id === x.team));
+  const lapseTitle = (rows) => (rows.length === 1 ? (lapseOwnName(rows[0]) ? T("{TEAM} on the Etiuda relay", { TEAM: lapseOwnName(rows[0]) }) : T("A team on the Etiuda relay")) : T("The Etiuda relay"));
+  const lapseBubbleHtml = (rows) => rows.map((x) => '<div class="lp" data-lapse="' + esc(x.step) + '">'
+    + (rows.length > 1 ? '<b class="lp-name">' + esc(lapseOwnName(x) || T("A team on the relay")) + "</b>" : "")
+    + lapseParas(x).map((p) => "<p>" + esc(p) + "</p>").join("") + "</div>").join("");
   /* The notice: the steps the shell hands over as not yet given, once each (shell/main.js relayLapses). Asked as the page starts and
      whenever the shell says one is due; where another cover is open, it waits for that cover to close. */
   async function relayLapseAsk() {
@@ -1822,15 +1854,15 @@ let doorButtonsWere = false;
     return esc(said).split(MAKER_WORD)
       .join('<a href="https://stardustcore.com" data-act="maker">' + MAKER_WORD + "</a>");
   }
-  /** A day as the screen's language writes it ("5 October 2026", "5 października 2026"), empty for
-   *  anything that is not one: the desk's aboutDay, src/modules/about.js at the pin. */
+  /** A day as the screen's language writes it ("5 October 2026", "5 października 2026", its spaces
+   *  not breaking), empty for anything that is not one: the desk's aboutDay, src/modules/about.js at the pin. */
   function aboutDay(iso) {
     const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(iso || ""));
     if (!m) return "";
     try {
       return new Intl.DateTimeFormat(aboutLang() === "pl" ? "pl" : "en-GB",
         { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
-        .format(Date.UTC(+m[1], m[2] - 1, +m[3]));
+        .format(Date.UTC(+m[1], m[2] - 1, +m[3])).replace(/ /g, "\u00a0");
     } catch (_) { return m[0]; }
   }
   /** A day as a sign-in's row says it, the language's own short month and no year: "3 Nov", "3 lis". */
@@ -2217,7 +2249,7 @@ let doorButtonsWere = false;
   return {
     COPIED_MS, SETTINGS_ACTS, SX_SECTIONS, aboutLang, acctAvHtml, acctPopHtml, acctPopShow, acctReaskHtml,
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, confirmSub, doorFocus, doorHtml,
-    doorProvs, doorShown, followChanged, followedRowHtml, lapseRowHtml, lapseSaid, licenceChanged, licenceCoverHtml, licenceTook,
+    doorProvs, doorShown, followChanged, followedRowHtml, lapseBubbleHtml, lapseRowHtml, lapseSaid, lapseTitle, licenceChanged, licenceCoverHtml, licenceTook,
     loadMaintenance, makerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
     leadSeatsLoad, relayLapseSeen, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutCoverHtml, signedIn, studioDoorState, switchAsking,
