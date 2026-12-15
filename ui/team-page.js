@@ -404,7 +404,12 @@
     if (S.tpOpen && !people.some((p) => p.key === S.tpOpen)) S.tpOpen = "";
     const f = TP_LINES.indexOf(S.tpFilter) >= 0 && people.some((p) => tpIn(p, S.tpFilter)) ? S.tpFilter : "";
     if (!f) S.tpFilter = "";
-    const shown = f ? people.filter((p) => tpIn(p, f)) : people;
+    /* THE BAR SEARCHES THE TEAM'S MEMBERS (the designer's notes of 15 December), by name, address and the catalog in use; the field
+       under Team members still adds a person. */
+    const want = searchFold(S.q || "");
+    const said = (p) => searchFold([p.name, p.address, p.chip && p.chip.name].filter(Boolean).join(" ")).indexOf(want) >= 0;
+    const shown = people.filter((p) => (!f || tpIn(p, f)) && (!want || said(p)));
+    const narrowed = !!f || !!want;
     const fWord = f === "older" ? T("On an older revision") : f ? tpStateWord(f) : "";
     const typed = S.piSaid && samePath(S.piSaid.dir, dir) ? S.piSaid : null;
     const inviteWord = T("Name or email address"); /* plant:invite-words */
@@ -441,8 +446,10 @@
       + (people.length ? tpStatusHtml(people) : "") + (d && d.team ? tpSettingsHtml(d, dir, team, d.why || "") : "");
     return '<div class="tp" data-team-page data-team="' + esc((team && team.id) || "") + '">' + tpHeadHtml(S.teams || [], Math.max(0, (S.teams || []).indexOf(team)), team) + moveLinesHtml(team) + (banners || "")
       + '<div class="tp-two"><div class="tp-col"><div class="gcard o3" data-tp-members><div class="ch">' + I("desks") + esc(T("Team members"))
-      + (f ? '<span class="count">' + esc(T("{K} of {N}", { K: shown.length, N: people.length })) + '</span><span class="cchip tp-flt" data-act="tp-filter" data-v="" role="button" tabindex="0" title="' + esc(fWord) + '">' + esc(fWord) + I("close") + "</span>" : "")
-      + '</div><div class="cb">' + invite + "</div>" + rows + leftLines + noSeatLine + "</div></div>"
+      + (narrowed ? '<span class="count">' + esc(T("{K} of {N}", { K: shown.length, N: people.length })) + "</span>" : "")
+      + (f ? '<span class="cchip tp-flt" data-act="tp-filter" data-v="" role="button" tabindex="0" title="' + esc(fWord) + '">' + esc(fWord) + I("close") + "</span>" : "")
+      + '</div><div class="cb">' + invite + "</div>" + rows
+      + (want && !shown.length ? '<p class="n" data-tp-none>' + esc(T("No team member matches this search.")) + "</p>" : "") + leftLines + noSeatLine + "</div></div>"
       + '<div class="tp-col tp-side">' + side + "</div></div></div>";
   }
   /* THE PEOPLE WHO SIGNED IN, until the colleague search lands (its service half is its own piece): one row that opens in place, as Team

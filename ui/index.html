@@ -868,9 +868,8 @@ table.view th.id-quiet{color:var(--dim)}
 }
 /* THE OPENING (board 957, the designer handover, decisions 30 and 31): variant A, ink #8b5cf6 over the window's
    own ground, landing in Studio's corner mark (.brand svg, 25 x 25 where the band lays it out). Nothing of the UI shows
-   before landing but the band's ground, in the flight: #band, #chrome, #rail, #main are hidden until then. The mark is
-   a copy of the corner mark from the first frame; from the landing (e-landed) the window stands under the veil, whose ground
-   thins away round it; the band never moves, so its mark stays where it landed.
+   before landing: #band, #chrome, #rail, #main are hidden until then. From the landing (e-landed) the window stands under
+   the veil, whose ground thins away round a copy of the corner mark; the band never moves, so its mark stays where it landed.
    --e-launch-out is the give-way fade. */
 .e-launch-veil{position:fixed;inset:0;z-index:100;width:100vw;height:100vh;background:var(--bg);display:block;
   margin:0;padding:0;overflow:hidden;transition:opacity var(--e-launch-out,.35s) ease-out}
@@ -889,14 +888,6 @@ body.e-launch-out #band{animation:e-launch-fade var(--e-launch-out,.35s) var(--m
 .e-launch-veil.e-landed{background:transparent}
 .e-launch-veil>svg.e-landing-mark{position:absolute;display:block;pointer-events:none}
 body.e-mark-held #band .brand svg.mark{visibility:hidden}
-/* The band comes in under the travelling mark in the flight (ui/opening.js showBand), through the veil's ground; its words
-   and buttons wait for the landing, and its own mark for the reveal, or for a press that ends the flight, and come in then. */
-.e-launch-veil.e-band-in{background:transparent}
-body.e-band-in #band{opacity:1}
-body.e-band-in.e-launch-out #band{animation:none}
-body.e-band-in #band>:not(.brand),body.e-band-in #band .brand>:not(svg){opacity:0}
-body.e-band-in.e-landed #band>:not(.brand),body.e-band-in.e-landed #band .brand>:not(svg),
-body.e-band-in.e-launch-out #band>*{animation:e-launch-fade var(--e-launch-out,.35s) var(--m-ease) both}
 :root.e-still .e-launch-veil{transition:none}
 @media (prefers-reduced-motion:reduce){ .e-launch-veil{transition:none} body.e-launch-out #band,body.e-launch-out #chrome,body.e-launch-out #rail,body.e-launch-out #main,
   body.e-landed #chrome,body.e-landed #rail,body.e-landed #main{animation:none} }
@@ -1349,10 +1340,21 @@ table.map td.miss{overflow-wrap:anywhere}
    Polish at sixteen. So the field gets a floor it can still be typed in, and the segment wraps
    rather than pushing. NEITHER RULE MOVES A PIXEL BELOW THIRTEEN LANGUAGES, which is what makes
    this a repair and not a redesign: the wrap only ever happens where the row was clipping. */
-.chrome>input.field.grow{flex-basis:180px;min-width:180px}
-/* THE MAIN SEARCH IS THE DESK'S (#intent in its box): 41 px tall over its edge, its words 16.5 px from an inset of 12.
-   tests/band-contrast.mjs bc5 measures both pages. */
-.chrome>#q{height:41px;padding:0 12px;font-size:16.5px}
+.chrome>.qbar{position:relative;display:flex;flex:1 1 180px}
+.qbar>#q{flex:1 1 auto;min-width:180px}
+/* THE MAIN SEARCH IS THE DESK'S (#intent in its box): 41 px tall over its edge, its words 16.5 px from an inset of 12, room kept at
+   the right for its eraser. tests/band-contrast.mjs bc5 measures both pages. */
+.qbar>#q{height:41px;padding:0 40px 0 12px;font-size:16.5px}
+/* THE ERASER IS THE DESK'S (its ICON_CLEAR_TEXT in the search box): faint while there is nothing to rub out. */
+.qbar .qclr{all:unset;position:absolute;right:8px;top:50%;transform:translateY(-50%);width:26px;height:26px;display:flex;
+  align-items:center;justify-content:center;color:var(--dim);border-radius:6px}
+.qbar .qclr .ic{width:16px;height:16px}
+.qbar .qclr:disabled{opacity:.35}
+.qbar .qclr:not(:disabled):hover,.qbar .qclr:focus-visible{color:var(--mark)}
+/* WHAT WOULD DO NOTHING IS GREYED AT THE SHEET'S --off, takes no press and no focus, and is never removed. */
+:root{--off:.45}
+.qbar.off,.chrome .seg.off{opacity:var(--off);pointer-events:none}
+.qbar.off>#q{background:transparent;box-shadow:none}
 .chrome .seg.langs{flex:0 1 auto;flex-wrap:wrap;row-gap:2px}
 
 /* THE BASIS ABOVE IS THE WHOLE OF WHY THE SEGMENT DOES NOT WRAP AT THREE LANGUAGES, and it cost
@@ -2955,12 +2957,6 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .sxp .ic{width:18px;height:18px;flex:0 0 auto}
 .sx-nav{flex:0 0 232px;background:var(--chrome);border-right:1px solid var(--line);padding:10px 8px;display:flex;
   flex-direction:column;gap:2px;overflow:auto;min-height:0}
-.sx-search{display:flex;align-items:center;gap:8px;margin:0 2px 12px;padding:0 10px;height:32px;border:1px solid var(--edge);
-  border-radius:var(--radius-sm);background:var(--field);color:var(--dim);box-shadow:inset 0 -1px 0 0 var(--field-edge)}
-.sx-search .ic{width:15px;height:15px}
-.sx-search input.field{height:30px;border:0;background:transparent;padding:0;box-shadow:none;font-size:13.5px}
-.sx-search input.field:focus{box-shadow:none;outline:none}
-.sx-search:focus-within{box-shadow:inset 0 -2px 0 0 var(--mark)}
 .sx-nav a{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--radius-sm);color:var(--ink);
   font-size:13.5px;text-decoration:none}
 .sx-nav a .ic{width:16px;height:16px;color:var(--dim)}
@@ -3718,16 +3714,13 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 #main.adm .adm-link[disabled]{opacity:.5;cursor:default}
 #main.adm .adm-note{padding:10px 12px;border-radius:var(--radius);background:color-mix(in srgb,#e8a33d 14%,var(--panel));border:1px solid color-mix(in srgb,#e8a33d 40%,var(--line))}
 #main.adm .adm-note p{margin:0;font-size:13px;text-wrap:pretty}
-/* The acts on one person: Find a person in the heading with its matches under it, the panel's rows that open an act, and what was pressed,
-   marked while its bubble hangs from it. */
-#main.adm .adm-find{position:relative;flex:0 1 380px;min-width:220px;margin-right:auto;align-self:flex-end}
-#main.adm .adm-q{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-radius:var(--radius-sm)}
-#main.adm .adm-q .ic{width:15px;height:15px;flex:none;color:var(--dim)}
-#main.adm .adm-q input{flex:1 1 auto;min-width:0;border:0;background:transparent;color:inherit;font:13.5px var(--sans);outline:none;padding:0}
-#main.adm .adm-found,#main.adm .adm-none{position:absolute;z-index:6;left:0;width:max(100%,560px);max-width:calc(100vw - 96px);box-sizing:border-box;margin:4px 0 0;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 24px rgba(0,0,0,.12)}
-#main.adm .adm-found{list-style:none;padding:4px;display:flex;flex-direction:column;gap:2px}
-#main.adm .adm-none{padding:10px 12px;font-size:13px;color:var(--dim)}
-#main.adm .adm-found li{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:6px}
+/* The acts on one person: the bar's found page (people, then teams), the panel's rows that open an act, and what was pressed, marked
+   while its bubble hangs from it. */
+#main.adm .adm-crumb{color:var(--dim);font-size:13px;margin:0 0 2px}
+#main.adm .res-h{font:600 15px var(--sans);margin:22px 0 10px;color:var(--ink)}
+#main.adm .adm-found{list-style:none;margin:0;padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
+#main.adm .adm-none{margin:0;padding:10px 0;font-size:14px;color:var(--dim)}
+#main.adm .adm-found li{display:flex;align-items:center;gap:12px;padding:9px 11px;border-radius:8px}
 #main.adm .adm-found li:hover{background:color-mix(in srgb,var(--mark) 6%,transparent)}
 #main.adm .adm-found li.on{outline:1.5px solid var(--mark);background:color-mix(in srgb,var(--mark) 6%,transparent)}
 #main.adm .adm-found .ax-tt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}

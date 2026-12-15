@@ -26,6 +26,8 @@
  *   tp8 a seat released, no seat free, the desk limit and a refused sign-in are one state, "Cannot sign in": Team status has one line
  *       for it, counting people (three people over four computers), no line for any of the four, and each person's opened row gives the
  *       reason once, in the copywriter's words (a person on two computers with two reasons gives both, each once)
+ *   tp9 the bar searches the team's members (the designer's notes of 15 December): it says so, the words narrow the rows by name with
+ *       "K of N" in the heading, nothing found is one line, and the add-a-person field stays where it was; English and Polish
  *
  * WHAT IT CANNOT SEE: how the motion looks to the eye (a frame series is rendered for that, outside this leg) and the real window.
  */
@@ -99,7 +101,7 @@ function world(o) {
 }
 
 async function boot(browser, o) {
-  const w = world(o), [vw, vh] = o.size || [1280, 800];
+  const w = Object.assign(world(o), { pl: !!o.pl }), [vw, vh] = o.size || [1280, 800];
   const page = await browser.newPage();
   await page.setViewport({ width: vw, height: vh });
   /* A leg that measures motion pins the system's reduced-motion setting both ways, since Studio mirrors it (e-system-still) and a
@@ -112,7 +114,7 @@ async function boot(browser, o) {
     const no = () => {};
     window.__asked = [];
     window.STUDIO = new Proxy({
-      host: async () => ({ version: "0.1.0", tour: { offered: true, taken: true, at: 0 }, signIn: ["microsoft", "google"] }),
+      host: async () => Object.assign({ version: "0.1.0", tour: { offered: true, taken: true, at: 0 }, signIn: ["microsoft", "google"] }, w.pl ? { lang: "pl" } : {}),
       projects: async () => ({ root: "C:/studio", projects: w.catalogs, sample: "" }), teams: async () => ({ teams: w.teams }),
       desks: async () => JSON.parse(JSON.stringify(w.facts)), peopleList: async () => JSON.parse(JSON.stringify(w.people)),
       archive: async () => ({ editions: ["2026-11-30"] }), licence: async () => lic, licenceCheck: async () => lic,
@@ -274,6 +276,31 @@ const LEGS = {
       hal: once(opened["Hal Dorn"], FREED) && once(opened["Hal Dorn"], FOURTH) && !opened["Hal Dorn"].includes(FULL) && !opened["Hal Dorn"].includes(REFUSED),
       ivy: once(opened["Ivy Lund"], FULL) && !opened["Ivy Lund"].includes(FREED), jo: once(opened["Jo Kerr"], REFUSED) && !opened["Jo Kerr"].includes(FULL) };
     check(Object.values(f).every(Boolean), "tp8 a seat released, no seat free, the desk limit and a refused sign-in are one state, Cannot sign in, counted by person in one Team status line, its reason given once in the opened row", { f, st, opened });
+  },
+  async tp9(browser) {
+    const f = {};
+    for (const pl of [false, true]) {
+      const L = pl ? "pl" : "en";
+      const { page, errors } = await boot(browser, { pl });
+      const typeBar = async (w) => { await page.evaluate((w) => { const q = document.querySelector("#chrome #q"); q.focus(); q.value = w; q.dispatchEvent(new Event("input", { bubbles: true })); }, w); await W(500); };
+      const read = () => page.evaluate(() => ({ ph: (document.querySelector("#chrome #q") || {}).placeholder, invite: document.querySelectorAll("#main [data-person-invite]").length,
+        head: (document.querySelector("#main [data-tp-members] .ch") || {}).innerText || "", none: ((document.querySelector("#main [data-tp-none]") || {}).textContent || "").trim() }));
+      const all = await rows(page), idle = await read();
+      await typeBar("lark");
+      const ada = await rows(page), narrowed = await read();
+      await typeBar("zzqqxx");
+      const nobody = await rows(page), empty = await read();
+      await typeBar("");
+      const back = await rows(page);
+      await page.close();
+      f[L + "Says"] = idle.ph === (pl ? "Szukaj członków zespołu" : "Search team members") && idle.invite === 1 && !idle.none;
+      f[L + "Narrows"] = all.length === 7 && ada.length === 1 && /Ada Lark/.test(ada[0].text) && /1\s+(of|z)\s+7/.test(narrowed.head) && narrowed.invite === 1;
+      f[L + "None"] = nobody.length === 0 && empty.none === (pl ? "Żaden członek zespołu nie pasuje do tego wyszukiwania." : "No team member matches this search.") && empty.invite === 1;
+      f[L + "Back"] = back.length === 7;
+      f[L + "Clean"] = errors.length === 0;
+      if (!f[L + "Narrows"] || !f[L + "None"] || !f[L + "Says"]) f[L + "Seen"] = { idle, narrowed, empty, n: [all.length, ada.length, nobody.length] };
+    }
+    check(Object.values(f).every((v) => v === true || typeof v === "object"), "tp9 the bar searches the team's members, saying so: the words narrow the rows with K of N, nothing found is one line, the add-a-person field stays; English and Polish", f);
   },
 };
 

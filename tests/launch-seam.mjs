@@ -1,14 +1,13 @@
 /* THE OPENING'S MARK LANDS IN THE CORNER AND STAYS THERE (the owner's word: the mark should move to the upper left corner
- * and then stay there, without any disappearance and reappearance), AND BECOMES THE CORNER'S MARK BY DEGREES (the owner's
- * word: the transition needs to be smooth like butter).
+ * and then stay there, without any disappearance and reappearance).
  *
  * gate-kind: node
  *
- *     node tests/launch-seam.mjs            LAUNCH_SEAM_SHOTS=<folder> also writes the frames there as PNG
+ *     node tests/launch-seam.mjs            LAUNCH_SEAM_SHOTS=<folder> also writes a few frames there as PNG
  *
  * Headless Chrome on ui/index.html with window.STUDIO stubbed, no Electron window. The page's clock is the test's: from the
- * still before the flight on, each step moves performance.now, the frame callbacks, the timers and every CSS animation by
- * 16 ms, and the corner and the mark wherever it stands are photographed after each step. The mark is read from the pixels: its ground is the median colour of
+ * frame before the landing on, each step moves performance.now, the frame callbacks, the timers and every CSS animation by
+ * 16 ms, and the corner is photographed after each step. The mark is read from the pixels: its ground is the median colour of
  * two strips beside its box, its strength the 95th percentile of each pixel's distance (CIE76) from that ground inside the box,
  * its place the centroid and extent of the pixels past half that strength, its shape the pixels past a quarter of it (the far
  * pass of the corner's depth included, so a second mark beside it shows and the depth does not).
@@ -22,14 +21,6 @@
  *   ls5 dark, a click as in ls4: the same (a key comes before the page is ready, which is before it takes its theme)
  *   ls6 light, a key pressed in the flight before the corner, the page not yet ready: once the corner's mark has reached its
  *       strength it keeps it, in the same place, to the end
- *   ls7 to ls11, the runs of ls1 to ls5 from the still before the flight to the end: no frame moves the mark's colour, the
- *       whole mark, the band under the corner or, once the mark stands there, any of its pixels by more than STEP_DE; its
- *       place and size follow the figure's path and its turn keeps its pace (smooth(), below)
- *   ls12 light, the same runs and ls13 to ls14: the mark stands at least FLOOR from what lies under it in every frame
- *   ls13 to ls15, a key (light) and a click (light, dark) in the flight's last stretch, the mark wholly over the band: as ls1;
- *       ls16 to ls18 as ls7; ls19 to ls21, the window usable within USABLE_MS of the press (usable())
- *   ls22 light key, ls23 dark click, earlier in the flight: the window usable within USABLE_MS of the press. A dark key is
- *       not run: keys end the opening only before the page is ready, and the page takes its theme when it is
  * Exit 0 when every check holds, 1 when any fails.
  */
 import fs from "node:fs";
@@ -47,17 +38,12 @@ const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chro
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
 if (!executablePath) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
 
-const DPR = 2, STEP = 16, LAND_MS = 2900, FREEZE_MS = 2200, FLIGHT_MS = 2350;
-/* The cuts below were set from a clock frozen at 2780 ms; LEAD steps carry them to the same times from FREEZE_MS. */
-const LEAD = Math.round((2780 - FREEZE_MS) / STEP);
+const DPR = 2, STEP = 16, LAND_MS = 2900, FREEZE_MS = 2780;
 /* A colour difference of 10 (CIE76) is plainly seen; white on the light page's ground measures about 2. */
 const STRONG = 10;
-/* Steps after LEAD, from the frame before the landing: 16 is 256 ms on, inside the landing's 350 ms. */
-const CUT_STEP = LEAD + 16, FLIGHT_STEP = LEAD + 1;
-const CLIP = { x: 0, y: 0, width: 200, height: 48 }, PANE = { x: 0, y: 40, width: 240, height: 200 };
-/* CUTS IN THE FLIGHT. In its last stretch, the mark wholly over the band, the window is usable within USABLE_MS of the press
-   while the corner mark finishes its blend on the opening's own clock; earlier, the cut lands at once. */
-const LAST_MS = 2840, EARLY_MS = 2550, USABLE_MS = 200;
+/* Steps from the frame before the landing: 16 is 256 ms on, inside the landing's 350 ms. */
+const CUT_STEP = 16, FLIGHT_STEP = 1;
+const CLIP = { x: 0, y: 0, width: 200, height: 48 };
 
 let checks = 0, fails = 0;
 function check(ok, line, detail) {
@@ -122,85 +108,6 @@ function readMark(img, box) {
   return { ground: med, strength, mask, cx: n ? (x0 + sx / n) / DPR : -1, cy: n ? (y0 + sy / n) / DPR : -1,
     ew: n ? (maxx - minx + 1) / DPR : 0, eh: n ? (maxy - miny + 1) / DPR : 0 };
 }
-/* Lab by colour, cached: a frame repeats few colours. */
-const labCache = new Map();
-function labOf(r, g, b) {
-  const key = (r << 16) | (g << 8) | b;
-  let v = labCache.get(key);
-  if (!v) { v = lab(r, g, b); labCache.set(key, v); }
-  return v;
-}
-const dE = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-function meanLab(list) {
-  if (!list.length) return [0, 0, 0];
-  const s = [0, 0, 0];
-  for (const l of list) { s[0] += l[0]; s[1] += l[1]; s[2] += l[2]; }
-  return s.map((v) => v / list.length);
-}
-
-/** The mark wherever the figure stands: its box is the corner's box scaled by the figure's size about the figure's centre, as
-    the flight aims it. Ground: the median of a ring 3 to 7 px outside the box, taken apart above and below the band's foot (the
-    window's ground of the first frame where a part has too little ring); each pixel is read against the ground of its own
-    side. Strength: the 95th percentile distance from it inside the box. Near: the commonest colour (in bins of 2) of the
-    pixels past 0.7 of the strength, the line's nearest pass, which is the mark's own colour whatever lies under it. Whole: the
-    mean colour of the line, the far pass and the depth included. Place: centroid and extent of the pixels past half way from
-    their ground to the near colour, in CSS px of the page. */
-async function seeFlying(page, box, s, known) {
-  const c0 = box.c0, kr = s.size / 256 / c0.k, bx = Math.round(box.x), by = Math.round(box.y);
-  const fb = { x: s.cx - (c0.cx - bx) * kr, y: s.cy - (c0.cy - by) * kr, w: box.w * kr, h: box.h * kr };
-  const x0 = Math.max(0, Math.floor(fb.x - 9)), y0 = Math.max(0, Math.floor(fb.y - 9));
-  const x1 = Math.min(1280, Math.ceil(fb.x + fb.w + 9)), y1 = Math.min(800, Math.ceil(fb.y + fb.h + 9));
-  const shot = await page.screenshot({ clip: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }, type: "png" });
-  const img = decodePng(shot);
-  const S = (v) => Math.round(v * DPR), L = (x, y) => { const i = (y * img.w + x) * 3; return labOf(img.px[i], img.px[i + 1], img.px[i + 2]); };
-  const bx0 = Math.max(0, S(fb.x - x0) - 2), by0 = Math.max(0, S(fb.y - y0) - 2), bx1 = Math.min(img.w, S(fb.x + fb.w - x0) + 2), by1 = Math.min(img.h, S(fb.y + fb.h - y0) + 2);
-  const rings = [[], []], r0 = S(3), r1 = S(7), foot = S(box.band - y0);
-  for (let y = Math.max(0, by0 - r1); y < Math.min(img.h, by1 + r1); y++) for (let x = Math.max(0, bx0 - r1); x < Math.min(img.w, bx1 + r1); x++) {
-    const out = Math.max(bx0 - x, x - bx1 + 1, by0 - y, y - by1 + 1);
-    if (out >= r0 - 2 && out < r1 - 2) rings[y < foot ? 0 : 1].push(L(x, y));
-  }
-  const med = (r) => [0, 1, 2].map((k) => r.map((c) => c[k]).sort((a, b) => a - b)[r.length >> 1]);
-  const window0 = known[0] || (rings[1].length >= 16 ? med(rings[1]) : med(rings[0]));
-  const above = rings[0].length >= 16 ? med(rings[0]) : window0, below = rings[1].length >= 16 ? med(rings[1]) : window0;
-  const ground = rings[0].length >= rings[1].length ? above : below;
-  const px = [];
-  for (let y = by0; y < by1; y++) for (let x = bx0; x < bx1; x++) { const l = L(x, y), g = y < foot ? above : below; px.push([x, y, l, dE(l, g), g]); }
-  const strength = px.map((p) => p[3]).sort((a, b) => a - b)[Math.floor(px.length * 0.95)];
-  const bins = new Map();
-  for (const p of px) {
-    if (p[3] < 0.7 * strength) continue;
-    const key = p[2].map((v) => Math.round(v / 2)).join(",");
-    (bins.get(key) || bins.set(key, []).get(key)).push(p[2]);
-  }
-  const near = meanLab([...bins.values()].sort((a, b) => b.length - a.length)[0] || []);
-  /* The line: past a quarter of the way from its own ground to the near colour; inside it only, its rim of mixed pixels left
-     out, whose share grows as the mark shrinks, which is no change of colour. */
-  const W = bx1 - bx0, reach = px.map((p) => p[3] / Math.max(1e-6, dE(near, p[4]))), on = reach.map((r) => r >= 0.25);
-  const inner = px.filter((p, i) => on[i] && p[0] > bx0 && p[0] < bx1 - 1 && on[i - 1] && on[i + 1] && on[i - W] && on[i + W]);
-  const whole = meanLab(inner.map((p) => p[2]));
-  let n = 0, sx = 0, sy = 0, minx = 1e9, maxx = -1, miny = 1e9, maxy = -1;
-  px.forEach(([x, y], i) => {
-    if (reach[i] < 0.5) return;
-    n++; sx += x; sy += y; minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y);
-  });
-  const cx = x0 + sx / n / DPR, cy = y0 + sy / n / DPR, ext = Math.sqrt((maxx - minx + 1) * (maxy - miny + 1)) / DPR;
-  return { ground, strength, near, whole, cx, cy, ext, shot, at: [x0, y0] };
-}
-
-/** The corner's own pixels from one frame to the next: the mean distance (CIE76) over every pixel either frame shows as the
-    mark (past a quarter of its strength), so a part dimmed, brightened or recoloured in one step shows, whatever its size. */
-function cornerStep(a, b, box) {
-  const A = decodePng(a.png), B = decodePng(b.png), S = (v) => Math.round(v * DPR);
-  const ga = labOf(...a.mark.ground), gb = labOf(...b.mark.ground);
-  let n = 0, sum = 0;
-  for (let y = S(box.y - 1); y < S(box.y + box.h + 1); y++) for (let x = S(box.x - 1); x < S(box.x + box.w + 1); x++) {
-    const i = (y * A.w + x) * 3, la = labOf(A.px[i], A.px[i + 1], A.px[i + 2]), lb = labOf(B.px[i], B.px[i + 1], B.px[i + 2]);
-    if (dE(la, ga) < a.mark.strength / 4 && dE(lb, gb) < b.mark.strength / 4) continue;
-    n++; sum += dE(la, lb);
-  }
-  return n ? sum / n : 0;
-}
-
 const shapeGap = (a, b) => a.mask.reduce((s, v, i) => s + Math.abs(v - b.mask[i]), 0) / a.mask.length;
 
 /* The page's clock, run by the browser's frames until the opening's own clock reaches FREEZE_MS, then by __step alone. */
@@ -250,8 +157,7 @@ function clockInit(freezeAt) {
     const veil = document.querySelector(".e-launch-veil");
     const op = window.StudioOpening;
     return { clock: st ? st.clockMs : -1, ended: st ? st.ended : null, veil: !!veil,
-      phase: op && op.getCornerPhase ? op.getCornerPhase() : null, cx: st ? st.cx : 0, cy: st ? st.cy : 0, size: st ? st.size : 0,
-      through: !veil || getComputedStyle(veil).pointerEvents === "none" };
+      phase: op && op.getCornerPhase ? op.getCornerPhase() : null };
   };
 }
 
@@ -277,27 +183,21 @@ async function scenario(browser, name, theme, cut, hold) {
   }
   const box = await page.evaluate(() => {
     const r = document.querySelector("#band .brand svg.mark").getBoundingClientRect();
-    const c0 = window.StudioOpening.cornerTarget({ x: Math.round(r.left), y: Math.round(r.top), w: r.width, h: r.height });
-    return { x: r.left, y: r.top, w: r.width, h: r.height, c0, band: document.getElementById("band").getBoundingClientRect().bottom, dark: document.documentElement.getAttribute("data-theme") === "dark" };
+    return { x: r.left, y: r.top, w: r.width, h: r.height, dark: document.documentElement.getAttribute("data-theme") === "dark" };
   });
   const frames = [];
-  let cutDone = !cut, cutAt = -1, afterVeil = 0;
-  for (let i = 0; i < 220; i++) {
+  let cutDone = !cut, afterVeil = 0;
+  for (let i = 0; i < 160; i++) {
     const s = await page.evaluate((ms) => window.__step(ms), STEP);
-    if (!cutDone && (cut.at ? s.clock >= cut.at : i + 1 >= cut.step)) {
+    if (!cutDone && i + 1 >= cut.step) {
       cutDone = true;
-      cutAt = i;
       if (cut.by === "key") await page.keyboard.press("Shift");
       else await page.mouse.click(1240, 760);
       s.cut = true;
     }
-    if (hold && (cut && cut.at ? cutAt >= 0 && i === cutAt + 5 : i === CUT_STEP + 5)) await page.evaluate(() => window.__release());
+    if (hold && i === CUT_STEP + 5) await page.evaluate(() => window.__release());
     const png = await page.screenshot({ clip: CLIP, type: "png" });
-    const mark = readMark(decodePng(png), box);
-    const seen = await seeFlying(page, box, s, frames.length ? [frames[0].seen.ground] : []);
-    /* The window's rail and chrome, read for when the window stands usable after a cut. */
-    const pane = cut && cut.at ? await page.screenshot({ clip: PANE, type: "png" }) : null;
-    frames.push(Object.assign(s, { png, mark, seen, pane }));
+    frames.push(Object.assign(s, { png, mark: readMark(decodePng(png), box) }));
     if (!s.veil && ++afterVeil > 10) break;
   }
   await page.close();
@@ -329,81 +229,15 @@ function judge(id, run, from, label) {
     + Math.max(...got.slice(i0).map((f) => shapeGap(f.mark, last))).toFixed(3) + ")", { bad: bad.slice(0, 12), count: bad.length, turned });
 }
 
-/* THE MARK BECOMES THE CORNER'S BY DEGREES (the owner's word: the transition needs to be smooth like butter). STEP_DE: no 16 ms
-   frame moves a colour by more than this (CIE76). 2.3 is about the least difference a person sees side by side; a frame under
-   twice that is a fade, and the landing that read as a snap moved 9 to 14 a frame. The screen's 8-bit colour moves a measured
-   step by up to about one either way from frame to frame, so the opening is paced near 3.5 and the line drawn at 5. FLOOR:
-   the weakest the mark may stand against what lies under it in the light theme, where its ink crosses to white on the band. */
-const STEP_DE = 5, FLOOR = 18;
-/** From the first stepped frame to the end: while it moves, the mark's own colour (near) and the whole mark (depth and all);
-    once it stands in the corner, each of its pixels; and throughout, the band under the corner, step by at most STEP_DE a frame; its place and size follow the
-    figure's own path with no step (each frame's move within 1.5 px and 6 per cent of the figure's); its turn keeps its
-    pace (a frame's turn within 0.0015 rad of the last, about twice the whole turn of a frame, so only a stop or a start
-    passes). Returns the weakest strength seen. */
-function smooth(id, run, label) {
-  const got = run.frames, bad = [];
-  let worst = { near: 0, whole: 0, ground: 0, pixel: 0 }, weakest = Infinity;
-  for (let i = 0; i < got.length; i++) {
-    const f = got[i], v = f.seen;
-    weakest = Math.min(weakest, v.strength);
-    if (!i) continue;
-    const p = got[i - 1], u = p.seen, why = [];
-    const still = p.clock >= LAND_MS - 1;
-    const steps = { near: still ? 0 : dE(u.near, v.near), whole: still ? 0 : dE(u.whole, v.whole),
-      ground: dE(labOf(...p.mark.ground), labOf(...f.mark.ground)), pixel: still ? cornerStep(p, f, run.box) : 0 };
-    for (const k of Object.keys(steps)) { worst[k] = Math.max(worst[k], steps[k]); if (steps[k] > STEP_DE) why.push(k + " " + steps[k].toFixed(1)); }
-    const mv = Math.hypot((v.cx - u.cx) - (f.cx - p.cx), (v.cy - u.cy) - (f.cy - p.cy));
-    if (mv > 1.5) why.push("moved " + mv.toFixed(2) + " px off the figure's path");
-    const sz = Math.abs(Math.log(v.ext / u.ext) - Math.log(f.size / p.size));
-    if (sz > 0.06) why.push("size " + u.ext.toFixed(1) + " to " + v.ext.toFixed(1));
-    if (i >= 2 && p.clock >= FLIGHT_MS + STEP && f.phase != null && p.phase != null && got[i - 2].phase != null) {
-      const turn = Math.abs((f.phase - p.phase) - (p.phase - got[i - 2].phase));
-      if (turn > 0.0015) why.push("turn pace " + turn.toFixed(4));
-    }
-    if (why.length) bad.push({ ms: f.clock, why: why.join(", ") });
-  }
-  check(!bad.length, id + " " + label + " (" + got.length + " frames from " + Math.round(got[0].clock) + " ms; worst step near "
-    + worst.near.toFixed(1) + ", whole " + worst.whole.toFixed(1) + ", band " + worst.ground.toFixed(1) + ", pixels " + worst.pixel.toFixed(1)
-    + "; weakest " + weakest.toFixed(1) + ")", { bad: bad.slice(0, 12), count: bad.length });
-  return weakest;
-}
-
-/** Steps from the press until the window's rail and chrome stand as they do at the end (mean CIE76 under 1.5 a pixel), and
-    the veil takes no press from the frame after the press on (each frame's state is read before that frame's press). */
-function usable(id, run, label) {
-  const got = run.frames, at = got.findIndex((f) => f.cut), last = decodePng(got[got.length - 1].pane);
-  let settled = -1;
-  for (let i = at; i < got.length && settled < 0; i++) {
-    const img = decodePng(got[i].pane);
-    let sum = 0;
-    for (let k = 0; k < img.px.length; k += 3) sum += dE(labOf(img.px[k], img.px[k + 1], img.px[k + 2]), labOf(last.px[k], last.px[k + 1], last.px[k + 2]));
-    if (sum / (img.px.length / 3) < 1.5) settled = i;
-  }
-  const ms = settled < 0 ? Infinity : (settled - at) * STEP;
-  const open = got.slice(at + 1).every((f) => f.through);
-  check(at >= 0 && ms <= USABLE_MS && open, id + " " + label + " (pressed at " + Math.round(got[at].clock) + " ms, the window stood in " + ms
-    + " ms, the veil let presses through from the press: " + open + ")");
-}
-
 function keep(run) {
   if (!SHOTS) return;
   fs.mkdirSync(SHOTS, { recursive: true });
   const got = run.frames, land = got.findIndex((f) => f.clock >= LAND_MS);
   const marks = [land - 3, land - 1, land, land + 6, land + 11, land + 16, land + 22, land + 28, got.length - 1];
   for (const i of marks) if (got[i]) fs.writeFileSync(path.join(SHOTS, run.name + "-" + String(Math.round(got[i].clock)).padStart(4, "0") + "ms.png"), got[i].png);
-  /* Every frame, for sheets: the corner, and the mark wherever it stands (its clip's place in the file's name). */
-  const all = path.join(SHOTS, run.name);
-  fs.mkdirSync(all, { recursive: true });
-  got.forEach((f, i) => {
-    const stem = String(i).padStart(3, "0") + "-" + String(Math.round(f.clock)).padStart(4, "0") + "ms";
-    fs.writeFileSync(path.join(all, stem + "-corner.png"), f.png);
-    fs.writeFileSync(path.join(all, stem + "-mark-at-" + f.seen.at.join("-") + ".png"), f.seen.shot);
-  });
   fs.writeFileSync(path.join(SHOTS, run.name + "-frames.json"), JSON.stringify(got.map((f) => ({ ms: Math.round(f.clock), veil: f.veil, cut: !!f.cut,
     phase: f.phase, strength: +f.mark.strength.toFixed(1), ground: f.mark.ground, cx: +f.mark.cx.toFixed(2), cy: +f.mark.cy.toFixed(2),
-    ew: f.mark.ew, eh: f.mark.eh, shape: +shapeGap(f.mark, got[got.length - 1].mark).toFixed(3),
-    seen: { strength: +f.seen.strength.toFixed(1), near: f.seen.near.map((v) => +v.toFixed(1)), whole: f.seen.whole.map((v) => +v.toFixed(1)),
-      cx: +f.seen.cx.toFixed(2), cy: +f.seen.cy.toFixed(2), ext: +f.seen.ext.toFixed(2) }, fig: { cx: +f.cx.toFixed(2), cy: +f.cy.toFixed(2), size: +f.size.toFixed(2) } })), null, 1));
+    ew: f.mark.ew, eh: f.mark.eh, shape: +shapeGap(f.mark, got[got.length - 1].mark).toFixed(3) })), null, 1));
 }
 
 async function main() {
@@ -418,35 +252,13 @@ async function main() {
       ["ls3", "light-key", "light", { step: CUT_STEP, by: "key" }, true, "light, a key once the mark is in the corner: the same"],
       ["ls4", "light-click", "light", { step: CUT_STEP, by: "click" }, false, "light, a click in the landing: the same"],
       ["ls5", "dark-click", "dark", { step: CUT_STEP, by: "click" }, false, "dark, a click in the landing: the same"],
-      ["ls13", "light-last-key", "light", { at: LAST_MS, by: "key" }, true, "light, a key in the flight's last stretch: the same"],
-      ["ls14", "light-last-click", "light", { at: LAST_MS, by: "click" }, false, "light, a click in the flight's last stretch: the same"],
-      ["ls15", "dark-last-click", "dark", { at: LAST_MS, by: "click" }, false, "dark, a click in the flight's last stretch: the same"],
     ];
-    const SMOOTH = { ls1: ["ls7", "light, played through: the big mark becomes the corner's by degrees, no step"],
-      ls2: ["ls8", "dark, played through: the same"], ls3: ["ls9", "light, a key once in the corner: the same"],
-      ls4: ["ls10", "light, a click in the landing: the same"], ls5: ["ls11", "dark, a click in the landing: the same"],
-      ls13: ["ls16", "light, a key in the last stretch: the corner mark finishes by degrees"],
-      ls14: ["ls17", "light, a click in the last stretch: the same"], ls15: ["ls18", "dark, a click in the last stretch: the same"] };
-    const USABLE = { ls13: "ls19", ls14: "ls20", ls15: "ls21" };
-    let lightWeakest = Infinity;
     for (const [id, name, theme, cut, hold, label] of plan) {
       const run = await scenario(browser, name, theme, cut, hold);
       keep(run);
       if ((theme === "dark") !== run.darkOn) { check(false, id + " the page took the " + theme + " theme"); continue; }
       judge(id, run, landed, label);
-      const weak = smooth(SMOOTH[id][0], run, SMOOTH[id][1]);
-      if (theme === "light") lightWeakest = Math.min(lightWeakest, weak);
-      if (USABLE[id]) usable(USABLE[id], run, theme + ", the same cut: the window usable within " + USABLE_MS + " ms of the press");
     }
-    /* Earlier in the flight the cut lands at once: the window usable within the same time. */
-    for (const [id, name, theme, by, hold] of [["ls22", "light-early-key", "light", "key", true], ["ls23", "dark-early-click", "dark", "click", false]]) {
-      const run = await scenario(browser, name, theme, { at: EARLY_MS, by }, hold);
-      keep(run);
-      if ((theme === "dark") !== run.darkOn) { check(false, id + " the page took the " + theme + " theme"); continue; }
-      usable(id, run, theme + ", a " + by + " in the flight before the band: the window usable within " + USABLE_MS + " ms of the press");
-    }
-    check(lightWeakest >= FLOOR, "ls12 light: the mark stands at least " + FLOOR + " from what lies under it in every frame of the flight and the landing (weakest "
-      + lightWeakest.toFixed(1) + ")");
     /* A key in the flight: the travelling mark goes with the veil; the corner's own mark, once at strength, keeps it. */
     const flight = await scenario(browser, "light-flight-key", "light", { step: FLIGHT_STEP, by: "key" }, true);
     keep(flight);

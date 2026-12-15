@@ -7,8 +7,8 @@
    their names and seats (studio:licence-seats, seat/list). Confirm and Withdraw the change are one press of the shell's Change team leader
    (studio:licence-team-leader, team/leader). */
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).admin = function (core) {
-  const { $, API, I, S, T, bubbleModule, errOf, esc, firstNameOf, leadSeatsLoad, onScreen, openHomeTeam, ownerOn, paint, saidOn, saidText, signedIn, switchAsking,
-    teamDefaultName } = core;
+  const { $, API, I, S, T, bubbleModule, errOf, esc, firstNameOf, leadSeatsLoad, onScreen, openHomeTeam, ownerOn, paint, saidOn, saidText, searchFold, signedIn,
+    switchAsking, teamDefaultName } = core;
 
   /** The licences this person administers, as the shell hands them ({licence, name, role, held, of}), and the one the tab shows. */
   const adminsOf = () => (S.lic && Array.isArray(S.lic.administers) ? S.lic.administers : []);
@@ -90,7 +90,7 @@
       + m.needs.map((t) => '<button type="button"' + saidOn("open", S.admOpen === t.team, "gapchip") + ' data-act="adm-open" data-v="' + esc(t.team) + '">'
         + '<span class="ax-ring sm"></span>' + esc(T("{TEAM} has no team leader", { TEAM: t.label })) + "</button>").join("") + "</div>" : "";
     return '<header class="adm-head"><div><h2>' + orgTitle() + "</h2>" + chooserHtml() + '<p class="lede">'
-      + esc(T("team members: {N} · teams: {TEAMS}", { N: m.people + (m.more ? "+" : ""), TEAMS: m.teams.length + (m.more ? "+" : "") })) + "</p></div>" + findHtml() + needs + "</header>";
+      + esc(T("team members: {N} · teams: {TEAMS}", { N: m.people + (m.more ? "+" : ""), TEAMS: m.teams.length + (m.more ? "+" : "") })) + "</p></div>" + needs + "</header>";
   }
   function seatLine(label, pool) {
     if (!pool || !Number.isFinite(Number(pool.of))) return "";
@@ -249,6 +249,7 @@
     const unread = S.admTeams && S.admTeams.error ? '<p class="n" data-adm-unread>' + esc(T("The licence's teams could not be read.")) + "</p>" : "";
     if (S.admAct && !actOn()) S.admAct = null;
     if (S.admSeats) return seatsPageHtml(m) + (S.admAct ? bindShortWords(() => actBubbleHtml(m)) : "");
+    if (barQ()) return foundPageHtml(m) + (S.admOpen ? bindShortWords(() => bubbleHtml(m)) : "") + (S.admAct ? bindShortWords(() => actBubbleHtml(m)) : "") + '<svg class="actwire" id="admWire" aria-hidden="true"></svg>';
     return headHtml(m) + unread + orgHtml(m) + (S.admOpen ? bindShortWords(() => bubbleHtml(m)) : "") + (S.admAct ? bindShortWords(() => actBubbleHtml(m)) : "") + '<svg class="actwire" id="admWire" aria-hidden="true"></svg>';
   }
 
@@ -369,29 +370,40 @@
      of a licence of the directory's seats, on anyone but the owner and the one asking. */
   const seatOf = (person) => (Array.isArray(S.licSeats) ? S.licSeats : []).find((x) => x && x.person === person) || null;
   const outable = (x) => (companyLic() || adminAs()) && !!x && !!x.person && !x.owner && !x.you; /* plant:adm-signout-who */
-  function foundListHtml() {
-    const f = S.admFound, m = model();
-    if (!S.admFindOpen || !f || String(S.admFindQ || "").trim().length < FIND_MIN) return "";
-    if (f.said) return '<p class="adm-none" data-adm-none>' + esc(saidText(f.said)) + "</p>";
-    if (!f.people.length) return '<p class="adm-none" data-adm-none>' + esc(T("No one on this licence matches the search.")) + "</p>";
+  /* THE BAR TAKES OVER FIND A PERSON (the designer's notes of 15 December): while words stand the tab is their found page, the
+     organisation as the crumb and the words as the heading; the people first, asked of the service as the field asked (three letters
+     at least, once the typing rests), each row with its acts; then the teams whose name, leader or listed members match, as the drawing
+     draws them; with nothing found, the one line. */
+  const peopleOn = () => adminAs() || directoryAs();
+  const barQ = () => String(S.admFindQ || "").trim();
+  function teamsFound(m, want) {
+    const hit = (x) => !!x && searchFold(String(x)).indexOf(want) >= 0;
+    return m.teams.filter((t) => hit(t.label) || (t.lead && (hit(t.lead.name) || hit(t.lead.address)))
+      || t.members.some((p) => p && (hit(p.name) || hit(p.address))));
+  }
+  function foundPageHtml(m) {
+    const q = barQ(), want = searchFold(q), on = shownLic();
+    const org = on ? on.name || T("Organisation not named") : (S.lic && S.lic.licence && S.lic.licence.org) || T("Organisation");
+    const asked = peopleOn() && q.length >= FIND_MIN, f = asked && S.admFound && S.admFound.q === q ? S.admFound : null;
     const acts = (x0) => {
-      if (S.admFindPick !== x0.person) return "";
       const x = whoOf(x0.person) || x0;
       const rel = releasable(x) ? '<button type="button" class="btn sm"' + pressable("release", "rel:" + x.person, x.person) + ">" + esc(T("Release seat")) + "</button>" : "";
       const out = outable(x) ? '<button type="button" class="btn sm"' + pressable("signout", "so:" + x.person, x.person) + ">" + esc(T("Sign out everywhere")) + "</button>" : "";
       const rm = removable(x) ? '<button type="button" class="btn sm adm-danger"' + pressable("remove", "rm:" + x.person, x.person) + ">" + esc(T("Remove from licence")) + "</button>" : "";
       return rel || out || rm ? '<span class="adm-acts">' + rel + out + rm + "</span>" : "";
     };
-    const rows = foundRows(m, f.people, acts);
-    return '<ul class="adm-found" role="listbox">' + f.people.map((x, i) => "<li" + saidOn("option", S.admFindPick === x.person) + ' tabindex="0" data-act="adm-find-pick" data-v="'
-      + esc(x.person) + '" data-adm-found="' + esc(x.person) + '" data-adm-act-anchor="found:' + esc(x.person) + '" data-address-shown="' + esc((rows[i].indexOf("adm-addr") >= 0 && x.address) || "") + '">' + rows[i] + "</li>").join("") + "</ul>";
-  }
-  /* On everyone with a seat the search narrows the list itself, across the whole licence, and shows no list of its own. */
-  function findHtml() {
-    if (!adminAs() && !directoryAs()) return "";
-    const said = S.admSeats ? T("Search people with a seat") : T("Find a person");
-    return '<div class="adm-find" data-adm-find-box><label class="field adm-q">' + I("search") + '<input data-adm-find autocomplete="off" spellcheck="false" maxlength="128" placeholder="'
-      + esc(said) + '" aria-label="' + esc(said) + '" value="' + esc(S.admFindQ || "") + '"></label>' + (S.admSeats ? "" : '<div id="admFound">' + foundListHtml() + "</div>") + "</div>";
+    const people = f && !f.said ? f.people : [];
+    const rows = foundRows(m, people, acts);
+    const peopleHtml = f && f.said ? '<h3 class="res-h">' + esc(T("People")) + '</h3><p class="adm-none" data-adm-said-find>' + esc(saidText(f.said)) + "</p>"
+      : people.length ? '<h3 class="res-h">' + esc(T("People")) + '</h3><ul class="adm-found" id="admFound" role="listbox" aria-label="' + esc(T("People")) + '">'
+        + people.map((x, i) => "<li" + saidOn("option", S.admFindPick === x.person) + ' tabindex="0" data-act="adm-find-pick" data-v="'
+        + esc(x.person) + '" data-adm-found="' + esc(x.person) + '" data-adm-act-anchor="found:' + esc(x.person) + '" data-address-shown="' + esc((rows[i].indexOf("adm-addr") >= 0 && x.address) || "") + '">' + rows[i] + "</li>").join("") + "</ul>" : "";
+    const teams = want ? teamsFound(m, want) : [];
+    const teamsHtml = teams.length ? '<h3 class="res-h">' + esc(T("Teams")) + '</h3><div class="tcards">' + teams.map(cardHtml).join("") + "</div>" : "";
+    /* While the service is still being asked the page says nothing rather than that nothing matched. */
+    const none = !peopleHtml && !teamsHtml && !(asked && !f) ? '<p class="adm-none" data-adm-none>' + esc(T("No person or team matches this search.")) + "</p>" : "";
+    return '<header class="adm-head adm-found-head"><div><div class="adm-crumb">' + esc(org) + '</div><h2 data-found-words>' + esc(q) + "</h2></div></header>"
+      + '<div class="adm-res" id="admRes" data-adm-results>' + peopleHtml + teamsHtml + none + "</div>";
   }
 
   /* ---- EVERYONE WITH A SEAT: the licence's seats as a page in the tab, in the shape of the search's found page --------------------------
@@ -432,7 +444,7 @@
     return { id: "", group: known ? 2 : 3, word: known ? T("On no team") : "" };
   }
   const seatsListed = () => Array.isArray(S.licSeats) && (adminAs() || directoryAs());
-  const searching = () => String(S.admFindQ || "").trim().length >= FIND_MIN && !!S.admFound;
+  const searching = () => barQ().length >= FIND_MIN && !!S.admFound;
   /** The page's rows as they stand: the search's matches while it narrows the page, else every seat, ordered. */
   function seatPeople(m) {
     if (searching()) {
@@ -479,7 +491,7 @@
     const c = S.licSeatsCounts, r = seatRowsHtml(m);
     const count = c && Number.isFinite(Number(c.held)) && Number.isFinite(Number(c.of)) ? T("{HELD} of {OF} in use", { HELD: String(c.held), OF: String(c.of) }) : "";
     return '<header class="adm-head adm-seats-head"><div><button type="button" class="adm-back" data-act="adm-seats-close" data-adm-seats-back>' + I("chevron-left") + esc(org) + "</button>"
-      + "<h2>" + esc(T("Seats")) + '</h2><p class="lede" data-adm-seats-count>' + esc(count) + "</p></div>" + findHtml() + "</header>"
+      + "<h2>" + esc(T("Seats")) + '</h2><p class="lede" data-adm-seats-count>' + esc(count) + "</p></div></header>"
       + '<div class="adm-seats" data-adm-seats><div class="sg th" aria-hidden="true"><span>' + esc(T("Name ##person")) + "</span><span>" + esc(T("Email address")) + "</span><span>"
       + esc(T("Team")) + "</span><span>" + esc(T("Signed in")) + '</span></div><div class="sg-rows" id="admSeatRows" role="listbox" aria-label="' + esc(T("Seats")) + '">' + r.rows
       + '</div><div id="admSeatFoot">' + r.foot + "</div></div>";
@@ -515,9 +527,9 @@
   /* GOING TO THE DRAWING: the person's team brought into view and rung, the teams' walk on it. */
   function showTeam(team) {
     if (!team) return;
-    S.admSeats = null; S.admSeatPick = null; S.admFindOpen = false; S.admFindPick = null; S.admAct = null; S.admOpen = null;
+    S.admSeats = null; S.admSeatPick = null; S.admFindQ = ""; S.admFound = null; S.admFindPick = null; S.admAct = null; S.admOpen = null;
     S.admRing = team;
-    paintAdmin();
+    paint();
   }
 
   /* THE ACT'S BUBBLE. An address typed whole, that no one found has, is offered as a co-administrator once someone signs in with it. */
@@ -805,7 +817,7 @@
   function wireLists() {
     const R = rowsApi();
     if (!R || S.screen !== "admin") return;
-    const teamsSel = "#admOrg .tcards, #admOrg .ax-teams";
+    const teamsSel = "#admOrg .tcards, #admOrg .ax-teams, #admRes .tcards";
     const toTeams = () => walkedIn(teamsSel);
     const root = $("#admRoot");
     if (root) R.wire(root, { name: "adm-root", rows: ".rt-people > li, [data-adm-seats-open]",
@@ -845,7 +857,7 @@
         return { copy: [[T("Copy the name"), t.label]], acts };
       },
       edge: (k, r) => (k === "ArrowLeft" ? walkedIn("#admRoot") : k === "ArrowRight" && r.classList.contains("team-card") ? r.querySelector(".tc-in [data-rw]") : null) });
-    document.querySelectorAll("#admOrg .team-card").forEach((card) => {
+    document.querySelectorAll("#admOrg .team-card, #admRes .team-card").forEach((card) => {
       const inner = card.querySelector(".tc-in"), team = card.getAttribute("data-team");
       if (!inner) return;
       R.wire(inner, { name: "adm-people-" + team, rows: ".ax-lead[data-lead], .ax-pchip[data-p-person]:not(.more)", axis: "x",
@@ -878,11 +890,11 @@
         return i >= 0 && rows[i + 1] ? rows[i + 1] : null;
       } });
   }
-  /* Down from the search goes to its first result; a radio of Who may take a seat moves by the arrows, as a radio group does. */
+  /* Down from the bar goes to its first result; a radio of Who may take a seat moves by the arrows, as a radio group does. */
   document.addEventListener("keydown", (e) => {
     if (S.screen !== "admin" || e.ctrlKey || e.altKey || e.metaKey) return;
     const t = e.target;
-    if (e.key === "ArrowDown" && t && t.hasAttribute && t.hasAttribute("data-adm-find")) {
+    if (e.key === "ArrowDown" && t && t.id === "q") {
       const first = document.querySelector(S.admSeats ? "#admSeatRows .sg[data-seat]" : "#main .adm-found li[data-adm-found]");
       if (first) { e.preventDefault(); first.focus(); }
       return;
@@ -929,28 +941,33 @@
     if (String(q).trim().length < FIND_MIN) { findN++; land(null); return; }
     findTimer = setTimeout(async () => { findTimer = null; const r = await findAsk(String(q).trim()); if (r) land(r); }, FIND_REST); /* plant:adm-find-ask */
   }
-  document.addEventListener("input", (e) => {
-    const el = e.target;
-    if (!el || !el.hasAttribute || S.screen !== "admin") return;
-    if (el.hasAttribute("data-adm-find") && S.admSeats) {
-      const main = $("#main"), was = String(S.admFindQ || "").trim().length >= FIND_MIN;
+  /** The bar's words on the tab: on everyone with a seat they narrow the list in place; elsewhere the page is their found page, the
+      people asked of the service once the typing rests. */
+  function admBarInput(v) {
+    if (S.admSeats) {
+      const main = $("#main"), was = barQ().length >= FIND_MIN;
       if (!was && main) S.admSeats.top = main.scrollTop;
-      S.admFindQ = el.value; S.admSeatPick = null;
-      const now = String(el.value).trim().length >= FIND_MIN;
+      S.admFindQ = v; S.admSeatPick = null;
+      const now = String(v).trim().length >= FIND_MIN;
       /* The matches come a hundred at a time; the list's own count is kept to come back to. */
       if (now && !was) S.admSeats.list = S.admSeats.n;
       if (now) S.admSeats.n = SEAT_PAGE;
       else { S.admFound = null; if (was && S.admSeats.list) S.admSeats.n = S.admSeats.list; }
       paintSeatRows();
       if (!now && was && main && Number.isFinite(S.admSeats.top)) main.scrollTop = S.admSeats.top;
-      findSoon(el.value, (r) => { S.admFound = r; if (S.screen === "admin" && S.admSeats) paintSeatRows(); });
-    } else if (el.hasAttribute("data-adm-find")) {
-      S.admFindQ = el.value; S.admFindOpen = true; S.admFindPick = null;
-      if (S.admAct && S.admAct.kind === "remove") { S.admAct = null; paintAdmin(); return; }
-      const box = $("#admFound");
-      if (box) { box.innerHTML = foundListHtml(); wireLists(); }
-      findSoon(el.value, (r) => { S.admFound = r; const b = $("#admFound"); if (b && S.screen === "admin") { b.innerHTML = foundListHtml(); wireLists(); } });
-    } else if (el.hasAttribute("data-adm-act-q")) {
+      findSoon(v, (r) => { S.admFound = r; if (S.screen === "admin" && S.admSeats) paintSeatRows(); });
+      return;
+    }
+    const was = barQ();
+    S.admFindQ = v; S.admFindPick = null;
+    if (barQ() !== was) { S.admOpen = null; S.admPick = null; S.admQ = ""; S.admSaid = null; S.admAct = null; }
+    paintAdmin();
+    if (peopleOn()) findSoon(v, (r) => { S.admFound = r; if (S.screen === "admin" && !S.admSeats && barQ()) paintAdmin(); });
+  }
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    if (!el || !el.hasAttribute || S.screen !== "admin") return;
+    if (el.hasAttribute("data-adm-act-q")) {
       S.admActQ = el.value; S.admActPick = null;
       const redraw = () => { const m = model(), rows = $("#admActRows"), out = $("#admActOut"), go = $('#admActBub [data-act="adm-act-go"]');
         if (rows) rows.innerHTML = actRowsHtml(m); if (out) out.innerHTML = actOutHtml(m); if (go) go.disabled = !pickName(m) || !!S.admActBusy; };
@@ -962,14 +979,12 @@
     if (e.key !== "Escape" || S.screen !== "admin" || S.cover) return;
     if (S.admAct) { e.preventDefault(); actClose(); } else if (S.admOpen) { e.preventDefault(); close(); }
     else if (S.admSeats) { e.preventDefault(); seatsClose(); }
-    else if (S.admFindOpen) { e.preventDefault(); S.admFindOpen = false; S.admFindPick = null; paintAdmin(); }
   });
   document.addEventListener("mousedown", (e) => {
     if (S.screen !== "admin") return;
     const t = e.target, at = (sel) => !!(t && t.closest && t.closest(sel));
     if (S.admAct && !at("#admActBub") && !at("[data-adm-act-anchor]") && !at('[data-act="adm-find-pick"]')) { actClose(); return; }
     if (S.admRing) { S.admRing = null; document.querySelectorAll("#main .ax-ringed").forEach((r) => r.classList.remove("ax-ringed")); }
-    if (S.admFindOpen && !S.admSeats && !S.admAct && !at("[data-adm-find-box]")) { S.admFindOpen = false; S.admFindPick = null; paintAdmin(); return; }
     if (!S.admOpen) return;
     if (at("#admBub") || at('[data-act="adm-open"]') || at('[data-act="adm-pick"]')) return;
     close();
@@ -1000,8 +1015,8 @@
     paintAdmin();
   }
   function seatsClose() {
-    S.admSeats = null; S.admSeatPick = null; S.admFindQ = ""; S.admFound = null; S.admFindOpen = false; S.admFindPick = null;
-    paintAdmin();
+    S.admSeats = null; S.admSeatPick = null; S.admFindQ = ""; S.admFound = null; S.admFindPick = null;
+    paint();
   }
   function actClose() {
     S.admAct = null; S.admActQ = ""; S.admActFound = null; S.admActPick = null; S.admActSaid = null;
@@ -1138,8 +1153,8 @@
     },
     "adm-seats-open": () => {
       S.admSeats = { n: SEAT_PAGE }; S.admSeatPick = null; S.admOpen = null; S.admPick = null; S.admAct = null; S.admRing = null;
-      S.admFindQ = ""; S.admFound = null; S.admFindOpen = false; S.admFindPick = null;
-      paintAdmin();
+      S.admFindQ = ""; S.admFound = null; S.admFindPick = null;
+      paint();
       const main = $("#main");
       if (main) main.scrollTop = 0;
     },
@@ -1172,7 +1187,7 @@
       const r = API && API.licenceChoose ? await API.licenceChoose(v) : null; /* plant:adm-lic-pick */
       if (r && !r.error && S.lic) { S.lic.administers = r.administers; S.lic.adminLicence = r.adminLicence; }
       S.admTeams = null; S.admOpen = null; S.admPick = null; S.admSeats = null; S.admSeatPick = null; S.admRing = null;
-      S.admAct = null; S.admFindQ = ""; S.admFound = null; S.admFindOpen = false; S.admFindPick = null;
+      S.admAct = null; S.admFindQ = ""; S.admFound = null; S.admFindPick = null;
       paint();
       await admLoad();
     },
@@ -1185,8 +1200,11 @@
       if (!adminOn()) return;
       core.leave();
       S.screen = "admin"; S.err = null; S.admOpen = null; S.admPick = null; S.admQ = ""; S.admSaid = null;
-      S.admAct = null; S.admFindQ = ""; S.admFound = null; S.admFindOpen = false; S.admFindPick = null;
+      /* The tab keeps the bar's words while another is in front; its people are asked again for them. */
+      S.admAct = null; S.admFindPick = null;
+      if (S.admSeats) { S.admFindQ = ""; S.admFound = null; }
       S.admSeats = null; S.admSeatPick = null; S.admRing = null;
+      if (barQ() && peopleOn()) findSoon(barQ(), (r) => { S.admFound = r; if (S.screen === "admin" && !S.admSeats && barQ()) paintAdmin(); });
       /* The teams last read for this licence and account show at once, marked stale, and are read again behind them (busyOn); a read of
          another licence's, or one that failed, is not shown, and the tab says it is reading until team/list answers. */
       S.admTeams = S.admTeams && !S.admTeams.error && S.admTeams.key === teamsKey() ? Object.assign({}, S.admTeams, { stale: true }) : null; /* plant:adm-stale */
@@ -1217,5 +1235,5 @@
     },
   };
 
-  return { ADMIN_ACTS, adminOn, admLoad, admPress, paintAdmin };
+  return { ADMIN_ACTS, admBarInput, adminOn, admLoad, admPress, paintAdmin };
 };

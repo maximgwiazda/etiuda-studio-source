@@ -501,11 +501,9 @@ function paneFails(reads, theme, dpr, fails) {
 
 /* THE FIELD STYLE HAS NO EXCEPTION AMONG THE ORDINARY FIELDS. At rest a field is one 1px edge all round with the firmer foot inside; focused,
    the foot is 2px in the mark's colour, with no ring, no outline, and the edge keeps its colour. The reference is an input.field; a select
-   and the Settings search (.sx-search, a wrapper that holds its input) are read against it, in height, corners, edge, foot and focus.
-   Each is a node laid in the page, since the pages that draw them are out of this leg's stub's reach. Two plants (the select's focus
-   rule and the search's focus rule, each given a selector that matches nothing). */
-const FIELD_NODES = '<input class="field" id="zfRef"><select class="field" id="zfSel"><option>One</option></select>'
-  + '<label class="sx-search" id="zfSearch"><svg class="ic" viewBox="0 0 24 24"></svg><input class="field" type="search" id="zfSearchIn"></label>';
+   is read against it, in height, corners, edge, foot and focus, laid in the page as a node. The search bar is an input.field of its own
+   height, held by tests/band-contrast.mjs bc5. One plant (the select's focus rule, given a selector that matches nothing). */
+const FIELD_NODES = '<input class="field" id="zfRef"><select class="field" id="zfSel"><option>One</option></select>';
 async function fieldReads(browser, url, theme) {
   const page = await openCatalogPage(browser, url, theme, 1);
   try {
@@ -518,7 +516,7 @@ async function fieldReads(browser, url, theme) {
       const focus = await page.evaluate((src, id, wid) => { const e = document.getElementById(id); e.focus(); const o = eval(src)(e, wid ? document.getElementById(wid) : null); e.blur(); return o; }, sig, id, wrapId);
       return { rest, focus };
     };
-    return { ref: await read("zfRef"), select: await read("zfSel"), search: await read("zfSearchIn", "zfSearch") };
+    return { ref: await read("zfRef"), select: await read("zfSel") };
   } finally {
     await page.close();
   }
@@ -527,7 +525,7 @@ function fieldFails(r, theme, dpr, fails) {
   const tag = `${theme} fields (${dpr}x)`;
   const mark = /rgb\(\d+, \d+, \d+\) 0px -2px 0px 0px inset/;
   if (!mark.test(r.ref.focus.shadow) || r.ref.focus.outline !== "none") fails.push(`${tag}: the reference field's focus is not the 2px foot with no outline (${r.ref.focus.shadow}, ${r.ref.focus.outline})`);
-  for (const [kind, x] of [["select", r.select], ["search", r.search]]) {
+  for (const [kind, x] of [["select", r.select]]) {
     if (x.rest.h !== r.ref.rest.h) fails.push(`${tag}: ${kind} is ${x.rest.h}px high at rest, a field ${r.ref.rest.h}px`);
     if (x.rest.radius !== r.ref.rest.radius) fails.push(`${tag}: ${kind} has corners ${x.rest.radius}, a field ${r.ref.rest.radius}`);
     if (x.rest.bc !== r.ref.rest.bc || x.rest.bbc !== r.ref.rest.bbc) fails.push(`${tag}: ${kind} edge ${x.rest.bc}/${x.rest.bbc} at rest, a field ${r.ref.rest.bc}/${r.ref.rest.bbc}`);
@@ -807,11 +805,9 @@ try {
       html.replace(":root[data-theme=dark] .bk-g,\n", ":root[data-theme=dark] .never-bk-g,\n"));
     await runPlant(browser, url, "bk-g-shadow-removed", /light panes [(]1x[)]: 1 of 1 bk-g lack the reply's soft shadow/, (h) => overrideHtml = h, (html) =>
       html.replace(":root:not([data-theme=dark]) .bk-g,\n", ":root:not([data-theme=dark]) .never-bk-g,\n"));
-    /* The field style: the select's focus rule and the search's focus rule. */
+    /* The field style: the select's focus rule. */
     await runPlant(browser, url, "select-focus-foot-removed", /dark fields [(]1x[)]: select focus foot/, (h) => overrideHtml = h, (html) =>
       html.replace("input.field:focus,select.field:focus,textarea.ta:focus,", "input.field:focus,select.never:focus,textarea.ta:focus,").replace("input.field:focus-visible,select.field:focus-visible,", "input.field:focus-visible,select.never:focus-visible,"));
-    await runPlant(browser, url, "search-focus-foot-thin", /dark fields [(]1x[)]: search focus foot/, (h) => overrideHtml = h, (html) =>
-      html.replace(".sx-search:focus-within{box-shadow:inset 0 -2px 0 0 var(--mark)}", ".sx-search:focus-within{box-shadow:inset 0 -1px 0 0 var(--mark)}"));
     /* The space between stacked groups: the rule for a pane after a pane. */
     await runPlant(browser, url, "pane-gap-removed", /stacked groups [(]1x[)]: 14px between pane and pane/, (h) => overrideHtml = h, (html) =>
       html.replace(".pad>.pane+.pane,\n", ".pad>.never-pane+.pane,\n"));
