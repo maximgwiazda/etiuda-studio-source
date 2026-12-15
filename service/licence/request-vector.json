@@ -468,6 +468,20 @@
    "signer": "lead",
    "text": "etiuda-licence-person-remove\n5555555555555555555555555555555555555555555555555555555555555555\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n1793610000000",
    "sig": "fd7a058ac76eb671cd950d34bbc9523c8b5f57493c16023ea384b5ed4de1ff752e38954d4700881bb3ecbf6869d7228fa2cdc4f665ca849c6defc29a8c19cb05"
+  },
+  {
+   "route": "seat/list",
+   "domain": "etiuda-licence-seat-list",
+   "signer": "lead",
+   "text": "etiuda-licence-seat-list\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\n\n1793610000000",
+   "sig": "50209c031ff04deb6ec955c2fbe1eb0c4342a83afb7603d53b05237ec3c5b0dca6b49c6a927adc49c3e80ed17ccd9494a49a65b28adeefab7c7daedea31a0d02"
+  },
+  {
+   "route": "seat/list",
+   "domain": "etiuda-licence-seat-list",
+   "signer": "lead",
+   "text": "etiuda-licence-seat-list\nd04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737\nc2VhdC1saXN0LWN1cnNvci10ZXN0\n1793610000000\nlicence:6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a",
+   "sig": "92d3a53c7c8bd8be2e9bb166bd4b6fd48aecf665109337cdc23e5f5e387fdc78a5bea4696a90625881e48381de1744e1ba29dc1d4c1bca6b7387f46c96436206"
   }
  ]
 }

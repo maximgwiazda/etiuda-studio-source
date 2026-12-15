@@ -378,7 +378,8 @@ const keysListBytes = ({ lead, t }) => lines(DOMAINS.keysList, [lead, t]);
 const keysEndBytes = ({ key, lead, t, provider, tokenHash, seed }) => lines(DOMAINS.keysEnd, [key, lead, t]
   .concat(provider === undefined ? [] : [provider, tokenHash], seedLine(seed)));
 /** The owner of a licence asking for its lead seats by their codes (stage H): the lead, t. Signed by the lead. */
-const seatListBytes = ({ lead, t, licence }) => lines(DOMAINS.seatList, ([lead, t]).concat(licenceLine(licence)));
+/* `page` only where the list is asked a page at a time (core.mjs seatPage): "" for the first, then the cursor the last page gave. */
+const seatListBytes = ({ lead, t, page, licence }) => lines(DOMAINS.seatList, (page === undefined ? [lead, t] : [lead, page, t]).concat(licenceLine(licence)));
 /** The owner of an ordinary licence asking for its teams, each with its team leader and members (team/list): the lead, t. Signed by the lead. */
 const teamListBytes = ({ lead, t, licence }) => lines(DOMAINS.teamList, ([lead, t]).concat(licenceLine(licence)));
 /** An owner or co-administrator adding a co-administrator (coadmin/add): the person's pseudonym on the licence (64 hex, as seat/list gives

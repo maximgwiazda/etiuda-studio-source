@@ -1267,20 +1267,47 @@ function afterCheckBefore(a, s) {
  * A key seated with the role lists the seats (seat/list), each by the person's pseudonym on the licence, never a code (board 1017);
  * the owner frees any (seat/free) and makes or unmakes a team leader (lead/make, lead/stop). Anyone else is shown none. */
 
-/** The list of seats, signed by the lead's key: {ok, seats: [{person, name?, address?, seen, proved, you, leader, team, owner}],
+/** The list of seats, signed by the lead's key: {ok, seats: [{person, name?, address?, seen, proved, you, leader, team, owner, onTeam?}],
  *  counts: {held, of}, orgDesks} or a refusal. The owner is answered every seat, a team leader the leaders alone. A row without the
- *  person's pseudonym is dropped, and a code the service sends is kept nowhere (board 1017). */
+ *  person's pseudonym is dropped, and a code the service sends is kept nowhere (board 1017). Read page by page (seatListPage) until the
+ *  service gives no `next`: every row is kept, in the service's order, and a page refused or unread refuses the whole read, never a list
+ *  shown short; a list still giving `next` after SEAT_PAGES pages is refused too. */
 async function seatList(ask, open, now) {
-  const lead = open.public, t = Math.floor(now);
-  const a = await call(ask, "seat/list", Object.assign({ lead, t, sig: signHex(open, Q.seatListBytes(Object.assign({ lead, t }, namedLicence(open)))) }, namedLicence(open)));
+  const first = await seatListPage(ask, open, "", now);
+  if (first.ok !== true) return first;
+  const seats = first.seats.slice(), had = new Set(seats.map((x) => x.person)), began = Date.now();
+  let next = first.next;
+  for (let n = 1; next && n < SEAT_PAGES; n++) { /* plant:seat-pages-client */
+    const a = await seatListPage(ask, open, next, now + (Date.now() - began));
+    if (a.ok !== true) return a;
+    /* A row whose place moved between two pages (a leader made meanwhile) comes twice: it is kept once. */
+    for (const x of a.seats) if (!had.has(x.person)) { had.add(x.person); seats.push(x); }
+    next = a.next;
+  }
+  if (next) return { ok: false, reason: "untrusted" }; /* plant:seat-pages-bound */
+  return Object.assign({ ok: true, seats, counts: first.counts, orgDesks: first.orgDesks }, first.admins);
+}
+/* The person's team, on an administrator's row: {team, label}, or null for someone on no team; nothing on a row that does not say. */
+const onTeamOf = (x) => ("onTeam" in x ? { onTeam: x.onTeam && TEAM_RE.test(String(x.onTeam.team)) ? { team: x.onTeam.team, label: textOr(x.onTeam.label, 128) } : null } : {}); /* plant:seat-page-team-client */
+/* The pages of the seats' list read at most: SEAT_PAGES pages of the service's 100 rows (core.mjs SEAT_PAGE). */
+const SEAT_PAGES = 1000;
+const CURSOR_RE = /^[A-Za-z0-9_-]{22,4096}$/;
+/** One page of the list of seats (seat/list with `page`: "" for the first, then the `next` the last page gave): {ok, seats, total, counts,
+ *  orgDesks, admins, next} or a refusal, `next` null on the last page and `admins` what adminsOf keeps of the first page. A `next` that is
+ *  not a cursor refuses the page. */
+async function seatListPage(ask, open, page, now) {
+  const p = typeof page === "string" ? page : "", lead = open.public, t = Math.floor(now);
+  const a = await call(ask, "seat/list", Object.assign({ lead, page: p, t, sig: signHex(open, Q.seatListBytes(Object.assign({ lead, t, page: p }, namedLicence(open)))) }, namedLicence(open)));
   if (a.ok !== true) return a;
+  if (a.next !== undefined && !CURSOR_RE.test(String(a.next))) return { ok: false, reason: "untrusted" }; /* plant:seat-page-next-client */
   const day = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
   const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : null);
   const seats = (Array.isArray(a.seats) ? a.seats : []).filter((x) => x && PERSON_RE.test(String(x.person)))
-    .slice(0, 500).map((x) => Object.assign({ seen: day(x.seen), proved: day(x.proved), you: x.you === true,
-      leader: x.leader === true, team: count(x.team), owner: x.owner === true }, x.coadmin === true ? { coadmin: true } : {}, whoOfRow(x))); /* plant:seat-list-client-coadmin */
+    .map((x) => Object.assign({ seen: day(x.seen), proved: day(x.proved), you: x.you === true,
+      leader: x.leader === true, team: count(x.team), owner: x.owner === true }, onTeamOf(x), x.coadmin === true ? { coadmin: true } : {}, whoOfRow(x))); /* plant:seat-list-client-coadmin */
   const counts = a.counts && count(a.counts.held) !== null && count(a.counts.of) !== null ? { held: a.counts.held, of: a.counts.of } : null;
-  return Object.assign({ ok: true, seats, counts, orgDesks: typeof a.orgDesks === "boolean" ? a.orgDesks : null }, adminsOf(a, day));
+  return { ok: true, seats, total: count(a.total), counts, orgDesks: typeof a.orgDesks === "boolean" ? a.orgDesks : null, admins: adminsOf(a, day),
+    next: a.next === undefined ? null : a.next };
 }
 /* WHAT AN ADMINISTRATOR'S seat/list ADDS, each kept only whole: how the asker was admitted (`as`), the co-administrators (by pseudonym with
    name, address and the day they became one, or pending by handle with the days added and lapsing), the open transfer and what lapsed.
@@ -1784,7 +1811,7 @@ const keyEndFlow = (io, provider, open, key, clock) => signInFlow(io, provider, 
 
 export { quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS, ENDED, PAID_ENDED, BEFORE_SIGNIN,
   SIGN_IN_PROVIDERS, PROVIDERS_NOW, signInProviders, signInPreview, providerOf, authorizeRequest, loopbackAnswer, loopbackEnds, codeForm, refreshForm,
-  tokensOf, signIn, signInRenew, sealRefresh, signInFlow, renewSignIn, keepWho, afterCheck, renewsUnseated, seatList, teamList, teamLeader, makeLead, stopLead,
+  tokensOf, signIn, signInRenew, sealRefresh, signInFlow, renewSignIn, keepWho, afterCheck, renewsUnseated, seatList, seatListPage, teamList, teamLeader, makeLead, stopLead,
   invitePerson, withdrawInvite, admitAsk, refuseAsk, searchPeople, addressForm, setOrgDesks, freeSeat, SEAT_REFUSED, STAY_REFUSED, seatStay, SEAT_CODE,
   listPeople, LIST_PAGES, admitPerson, withdrawPerson, setDoors, moveTeam, moveTaken, moveState, storeStudio, folderAsk, folderQuiet, folderTokenOf, licenceAdmin, adminCard, adminCheck, SIGNIN_SECRET_FILE, SIGNIN_SECRET_SHAPE, signinSecretRead, setSigninPacked, signinSecretPart, traceLine,
   setSigninPolicy, pinnedProviders, pinRefuses, whoOf, serviceScopeOf, ACCESS_MAX,
