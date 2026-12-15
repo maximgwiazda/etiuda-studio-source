@@ -312,9 +312,7 @@ const LIMITS = Object.freeze({
      joins behind one address, one read each, stay under it. */
   "person/list": { ip: ADDRESS_LEADS, signed: ADDRESS_STUDIOS_SIGNED, lead: 60 },
   "door/set": { ip: ADDRESS_LEADS, signed: ADDRESS_LEADS_SIGNED, lead: 60 },
-  /* A list read a page at a time spends "lead" on its first page alone and "page" on each later one: a page reads SEAT_PAGE rows, so 3000
-     an hour is sixty whole reads of a licence of 5,000 seats, where one bucket would stop the fifth read of 1,200 seats in an hour. */
-  "seat/list": { ip: ADDRESS_LEADS, signed: ADDRESS_LEADS_SIGNED, lead: 60, page: 3000 },
+  "seat/list": { ip: ADDRESS_LEADS, signed: ADDRESS_LEADS_SIGNED, lead: 60 },
   /* The name search types ahead, so it is wider than the lists; a code and a name a call, never more than FIND_MAX. */
   "person/search": { ip: ADDRESS_LEADS, signed: ADDRESS_LEADS_SIGNED, lead: 240 },
   "seat/free": { ip: ADDRESS_LEADS, signed: ADDRESS_LEADS_SIGNED, lead: 60 },
@@ -613,8 +611,6 @@ const LEFT_SHOWN_DAYS = 30, LEFT_MAX = 5;
 const TEAM_MEMBERS_MAX = 60;
 /* A lead's own list where it is paged (core.mjs memberList): LIST_PAGE members and LIST_PAGE invitations a page, LIST_PAGES pages at most. */
 const LIST_PAGE = 1000, LIST_PAGES = 100;
-/* The seats' list read a page at a time (core.mjs seatPage): SEAT_PAGE rows a page. */
-const SEAT_PAGE = 100;
 const FIND_MIN = 3, FIND_MAX = 10, FIND_QUERY_MAX = 254;
 /* What a licence row holds where a purchase key's and address's hashes went, columns the schema keeps NOT NULL and unique:
    a value no hash (64 hex) ever is. */
@@ -644,8 +640,6 @@ const KEYED = Object.freeze({
   seatMark: "etiuda-licence-seat-mark",
   /* The handle a person's Studio is given for each of their Studio keys (keys/list), so no body names another computer's key. */
   keyOut: "etiuda-licence-key-out",
-  /* The key a page of the seats' list seals its place under (cursorSeal). */
-  cursor: "etiuda-licence-seat-list-cursor",
 });
 
 const HEX64 = /^[0-9a-f]{64}$/, HEX128 = /^[0-9a-f]{128}$/;
@@ -810,31 +804,6 @@ async function keyedHash(hmacKey, kind, value) {
   const all = new Uint8Array(head.length + tail.length);
   all.set(head, 0); all.set(tail, head.length);
   return Q.toHex(await globalThis.crypto.subtle.sign("HMAC", hmacKey, all));
-}
-
-/* A PAGE'S PLACE IN THE SEATS' LIST (core.mjs seatPage): the last row's licence and sort key, sealed (AES-GCM) under a key kept from the
-   service's own, so Studio echoes it and reads nothing in it, the person's own id included, and a cursor nobody here made opens to null. */
-const CURSOR_RE = /^[A-Za-z0-9_-]{22,4096}$/;
-const hexBytes = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16));
-const cursorKey = async hmacKey => globalThis.crypto.subtle.importKey("raw", hexBytes(await keyedHash(hmacKey, KEYED.cursor, "seat/list")),
-  "AES-GCM", false, ["encrypt", "decrypt"]);
-async function cursorSeal(hmacKey, place) {
-  const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
-  const sealed = new Uint8Array(await globalThis.crypto.subtle.encrypt({ name: "AES-GCM", iv }, await cursorKey(hmacKey), new TextEncoder().encode(JSON.stringify(place))));
-  const all = new Uint8Array(iv.length + sealed.length);
-  all.set(iv, 0); all.set(sealed, iv.length);
-  let bin = "";
-  for (const b of all) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-async function cursorOpen(hmacKey, text) {
-  try {
-    const all = Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), ch => ch.charCodeAt(0));
-    const plain = await globalThis.crypto.subtle.decrypt({ name: "AES-GCM", iv: all.subarray(0, 12) }, await cursorKey(hmacKey), all.subarray(12));
-    const v = JSON.parse(new TextDecoder().decode(plain));
-    return Array.isArray(v) && v.length === 5 && Number.isSafeInteger(v[0]) && Number.isSafeInteger(v[1]) && Number.isSafeInteger(v[2])
-      && typeof v[3] === "string" && typeof v[4] === "string" ? v : null;
-  } catch { return null; }
 }
 
 /* ---- answers ------------------------------------------------------------------------------------------------------ */
@@ -1213,8 +1182,7 @@ function makeService(o) {
      (LIMITS' "lead") is counted only after signedOk, so bodies with a junk signature naming someone else's desk or Studio key never lock
      that key's real sign-in out. */
   /* A signed call also spends its address's backstop ("signed"), the one bound on calls signed each by a fresh key. */
-  /* `kind` names another of the key's buckets on the route where LIMITS gives one (seat/list's "page"). */
-  const keyOver = (c, key, kind) => overLimit(c.db, c.route, [[kind || "lead", key], ["signed", c.ip]], c.now); /* plant:key-over */
+  const keyOver = (c, key) => overLimit(c.db, c.route, [["lead", key], ["signed", c.ip]], c.now); /* plant:key-over */
   /* WHERE THE REPLAY RECORD WAITS FOR THE TOKEN (signin, signin/desk, licence/admin): the backstop once the signature holds, the key's own
      bucket only once the record has taken the request, so copies of a signed body sent again never spend the key's hour. */
   /* THE BACKSTOP SPENT, A HELD KEY STILL SIGNS IN: before the token is judged nothing tells a fresh key's call from a genuine one, so
@@ -2893,85 +2861,6 @@ function makeService(o) {
       team: typeof r.team === "string" ? { team: r.team, label: typeof r.label === "string" ? r.label : null } : null, leader: r.leader === 1, /* plant:seat-find-team */
       you: r.person === admin.person }, r.person === admin.owner ? { owner: true } : {}, r.coadmin === 1 ? { coadmin: true } : {}));
     return answer(200, { ok: true, seats, more: rows.length > FIND_MAX });
-  }
-
-  /* One seat as an administrator's list names it (seat/list, whole or a page): `made` the day each team leader was made, `teams` their sizes. */
-  async function adminSeatRow(c, mine, row, teams, made, r) {
-    return Object.assign({ person: await personOutOf(c.cfg, mine.licence, r.person), code: r.code, /* plant:seat-list-person */
-      name: typeof r.name === "string" ? r.name : null, address: typeof r.address === "string" ? r.address : null,
-      seen: r.seen_at > 0 ? dayOf(r.seen_at) : null, proved: r.proved_at > 0 ? dayOf(r.proved_at) : null, you: r.person === mine.person,
-      leader: r.leader === 1, team: teams.get(r.person) || 0 }, r.person === row.owner ? { owner: true } : {}, /* plant:seat-list-leader */
-      r.leader === 1 && r.person !== row.owner && made.get(r.person) > 0 ? { namedAt: dayOf(made.get(r.person)) } : {}); /* plant:seat-list-named-at */
-  }
-
-  /* WHAT AN ADMINISTRATOR'S LIST OF SEATS ADDS beyond the seats (seat/list, whole or its first page): whether colleagues' desks are seated by
-     the organisation, how the gate admitted the asker (`as`), the co-administrators, what lapsed and an open transfer. */
-  async function seatListExtras(c, mine, admin, row) {
-    /* The licence's co-administrators: each one by pseudonym, with the name and address kept and the day they became one; each still pending
-       by its handle and the day it was added. A transfer still open names its new owner. `as` is how the gate admitted the asker. */
-    const coadmins = [];
-    for (const r of (await c.db.prepare("SELECT a.person AS person, a.address AS keyed, a.added_at AS added, a.became_at AS became, p.name AS name, p.address AS address "
-      + "FROM co_admins a LEFT JOIN persons p ON p.person = a.person WHERE a.licence = ?1 ORDER BY a.added_at, a.person, a.address").bind(mine.licence).all()).results)
-      coadmins.push(r.became !== null ? { person: await personOutOf(c.cfg, mine.licence, r.person), name: typeof r.name === "string" ? r.name : null,
-        address: typeof r.address === "string" ? r.address : null, since: dayOf(r.became) }
-        : { coadmin: await handleOf(c.cfg, "coadmin", mine.licence, r.keyed), added: dayOf(r.added), lapses: dayOf(r.added + PENDING_MS) }); /* plant:seat-list-coadmins */
-    const move = await c.db.prepare("SELECT to_person, asked_at FROM ownership_moves WHERE licence = ?1 AND kind = 'transfer' AND " + MOVE_OPEN).bind(mine.licence).first();
-    /* What lapsed, each by its own handle and the day: a transfer, to the owner alone, by the pseudonym, name and address it was to; an
-       address, to every administrator, by its pending handle (the service keeps no address but keyed, so Studio says the one it typed). */
-    const lapsed = [];
-    for (const r of (await c.db.prepare("SELECT l.id AS id, l.person AS person, l.address AS keyed, l.at AS at, p.name AS name, p.address AS address "
-      + "FROM admin_lapses l LEFT JOIN persons p ON p.person = l.person WHERE l.licence = ?1 ORDER BY l.at, l.id").bind(mine.licence).all()).results)
-      if (r.person === null || admin.via === "owner") /* plant:lapse-owner-only */
-        lapsed.push(Object.assign({ lapse: await handleOf(c.cfg, "lapse", mine.licence, String(r.id)), at: dayOf(r.at) },
-          r.person !== null ? { to: await personOutOf(c.cfg, mine.licence, r.person), name: typeof r.name === "string" ? r.name : null,
-            address: typeof r.address === "string" ? r.address : null } : { coadmin: await handleOf(c.cfg, "coadmin", mine.licence, r.keyed) }));
-    const to = move && await c.db.prepare("SELECT name, address FROM persons WHERE person = ?1").bind(move.to_person).first();
-    return Object.assign({ orgDesks: row.org_desks === 1, as: admin.via, coadmins, lapsed },
-      move ? { transfer: { to: await personOutOf(c.cfg, mine.licence, move.to_person), name: to && typeof to.name === "string" ? to.name : null,
-        address: to && typeof to.address === "string" ? to.address : null, asked: dayOf(move.asked_at), lapses: dayOf(move.asked_at + PENDING_MS) } } : {});
-  }
-
-  /* THE LIST OF SEATS A PAGE AT A TIME (seat/list with `page`): SEAT_PAGE rows of what the whole list answers the same asker, in one order,
-     the owner, the team leaders, the people on no team, then everyone else, each by folded name (a nameless one last) and then by person.
-     Each row is placed by that key, so a seat taken or freed between two pages moves no other row across a page's edge; `next` seals the last
-     row's key, absent on the last page. An administrator's row also names the person's team ({team, label} or null, as the search's rows),
-     and only the first page carries seatListExtras. `total` is the rows of the whole list. */
-  async function seatPage(c, lead, mine, dir, page) {
-    const L = mine.licence, after = page === "" ? null : await cursorOpen(c.cfg.hmac, page);
-    if (page !== "" && (!after || after[0] !== L)) return malformed(); /* plant:seat-page-cursor */
-    const row = await c.db.prepare("SELECT " + LICENCE_COLUMNS + " FROM licences WHERE id = ?1").bind(L).first();
-    const admin = dir || await adminOf(c, lead, mine);
-    /* A team leader is answered the leaders and the co-administrators alone, as the whole list answers one. */
-    const VIEW = admin ? "" : " WHERE x.proved_at > 0 AND (x.leader = 1 OR x.coadmin = 1)"; /* plant:seat-page-view */
-    const ROWS = "SELECT s.person AS person, s.code AS code, s.seen_at AS seen_at, s.proved_at AS proved_at, p.name AS name, p.address AS address, "
-      + "COALESCE(p.search_name, '') AS sn, " + leadsOn("s.person", "s.licence") + " AS leader, "
-      + "EXISTS (SELECT 1 FROM co_admins a WHERE a.licence = s.licence AND a.person = s.person AND a.became_at IS NOT NULL) AS coadmin, "
-      + "(SELECT MIN(t.team) FROM admitted_by t WHERE t.licence = s.licence AND t.person = s.person) AS team "
-      + "FROM seats s LEFT JOIN persons p ON p.person = s.person WHERE s.licence = ?1";
-    const KEYS = "SELECT x.*, CASE WHEN x.person = ?2 THEN 0 WHEN x.leader = 1 THEN 1 WHEN x.team IS NULL THEN 2 ELSE 3 END AS rk, "
-      + "CASE WHEN x.sn = '' THEN 1 ELSE 0 END AS nk FROM (" + ROWS + ") x" + VIEW; /* plant:seat-page-order */
-    const got = (await c.db.prepare("SELECT y.*, (SELECT d.label FROM doors d WHERE d.licence = ?1 AND d.team = y.team ORDER BY d.at LIMIT 1) AS label "
-      + "FROM (" + KEYS + ") y WHERE ?3 IS NULL OR (y.rk, y.nk, y.sn, y.person) > (?3, ?4, ?5, ?6) " /* plant:seat-page-after */
-      + "ORDER BY y.rk, y.nk, y.sn, y.person LIMIT " + (SEAT_PAGE + 1))
-      .bind(L, row.owner, after ? after[1] : null, after ? after[2] : null, after ? after[3] : null, after ? after[4] : null).all()).results;
-    const total = (await c.db.prepare("SELECT COUNT(*) AS n FROM (" + ROWS + ") x" + VIEW).bind(L).first()).n;
-    const rows = got.slice(0, SEAT_PAGE), last = rows[rows.length - 1];
-    const teams = await teamSizes(c.db, row, c.now), counts = await seatCounts(c.db, row, c.now), seats = [];
-    if (!admin) {
-      for (const r of rows) seats.push(Object.assign({ person: await personOutOf(c.cfg, L, r.person), you: r.person === mine.person, leader: r.leader === 1 },
-        r.person === row.owner ? { owner: true } : {}, r.person === mine.person ? { team: teams.get(r.person) || 0 } : {}, r.coadmin === 1 ? { coadmin: true } : {}));
-    } else {
-      const made = new Map((await c.db.prepare("SELECT person, at FROM lead_names WHERE licence = ?1").bind(L).all()).results.map(n => [n.person, n.at]));
-      for (const r of rows) seats.push(Object.assign(await adminSeatRow(c, mine, row, teams, made, r),
-        { onTeam: typeof r.team === "string" ? { team: r.team, label: typeof r.label === "string" ? r.label : null } : null })); /* plant:seat-page-team */
-    }
-    let extras = {};
-    if (admin && page === "") { /* plant:seat-page-extras */
-      await c.db.batch(pendingLapse(c.db, c.now, L));
-      extras = await seatListExtras(c, mine, admin, row);
-    }
-    return answer(200, Object.assign({ ok: true, seats, total, counts }, extras,
-      got.length > SEAT_PAGE ? { next: await cursorSeal(c.cfg.hmac, [L, last.rk, last.nk, last.sn, last.person]) } : {}));
   }
 
   /* A SEAT FREED, the statements seat/free writes in one batch, for person P on mine.licence as mine.person frees it (FREES_DESK): the seat
@@ -4818,22 +4707,19 @@ function makeService(o) {
        leader learns the leaders and the co-administrators alone, each co-administrator marked, and their own team's size. `counts` is the
        licence's seats in use and in force. Anyone else is answered as a key with no seat. With `q`, the owner or an administrator alone is answered the seats held now whose person's name has a
        word, or whose address, beginning with q (case and diacritics folded, from FIND_MIN characters), at most FIND_MAX and whether there are
-       more: a read bounded whatever the licence's size, never the whole list. With `page`, the same list a page at a time (seatPage); a
-       request without it is answered whole, as before. */
+       more: a read bounded whatever the licence's size, never the whole list. */
     async "seat/list"(c) {
-      const b = c.body, finding = b.q !== undefined, paging = b.page !== undefined;
-      if (!exactly(b, finding ? ["q", "lead", "t", "sig"] : paging ? ["lead", "page", "t", "sig"] : ["lead", "t", "sig"]) || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))
-          || (paging && (typeof b.page !== "string" || (b.page !== "" && !CURSOR_RE.test(b.page))))
+      const b = c.body, finding = b.q !== undefined;
+      if (!exactly(b, finding ? ["q", "lead", "t", "sig"] : ["lead", "t", "sig"]) || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))
           || (finding && (typeof b.q !== "string" || b.q.length > FIND_QUERY_MAX || /[\x00-\x1f\x7f]/.test(b.q) || Array.from(foldSearch(b.q) || "").length < FIND_MIN))) return malformed();
-      const no = await signedOk(c.db, c.cfg, namedBytes(c, finding ? Q.seatListFindBytes({ q: b.q, lead: b.lead, t: b.t }) : Q.seatListBytes({ lead: b.lead, t: b.t, page: b.page })), b.lead, b.sig, b.t, c.now);
+      const no = await signedOk(c.db, c.cfg, namedBytes(c, finding ? Q.seatListFindBytes({ q: b.q, lead: b.lead, t: b.t }) : Q.seatListBytes({ lead: b.lead, t: b.t })), b.lead, b.sig, b.t, c.now);
       if (no) return unsigned(c, no);
-      if (await keyOver(c, b.lead, paging && b.page !== "" ? "page" : undefined)) return slowDown(); /* plant:seat-page-bucket */
+      if (await keyOver(c, b.lead)) return slowDown();
       const dir = await directoryOf(c, b.lead); /* plant:dir-seat-list */
       if (!dir && await managedKey(c.db, b.lead)) return managed(); /* plant:managed-seat-list */
       if (finding) return seatsFound(c, b.lead, foldSearch(b.q), dir);
       const mine = dir || await leaderOrAdmin(c, b.lead);
       if (!mine) return noSeatHere();
-      if (paging) return seatPage(c, b.lead, mine, dir, b.page);
       const row = await c.db.prepare("SELECT " + LICENCE_COLUMNS + " FROM licences WHERE id = ?1").bind(mine.licence).first();
       const rows = await c.db.prepare("SELECT s.person AS person, s.code AS code, s.seen_at AS seen_at, s.proved_at AS proved_at, p.name AS name, p.address AS address, "
         + leadsOn("s.person", "s.licence") + " AS leader FROM seats s LEFT JOIN persons p ON p.person = s.person WHERE s.licence = ?1 "
@@ -4853,8 +4739,33 @@ function makeService(o) {
       await c.db.batch(pendingLapse(c.db, c.now, mine.licence));
       /* The day each team leader was made, the owner's own row none. */
       const made = new Map((await c.db.prepare("SELECT person, at FROM lead_names WHERE licence = ?1").bind(mine.licence).all()).results.map(n => [n.person, n.at]));
-      for (const r of rows.results) seats.push(await adminSeatRow(c, mine, row, teams, made, r));
-      return answer(200, Object.assign({ ok: true, seats, counts }, await seatListExtras(c, mine, admin, row)));
+      for (const r of rows.results) seats.push(Object.assign({ person: await personOutOf(c.cfg, mine.licence, r.person), code: r.code, /* plant:seat-list-person */
+        name: typeof r.name === "string" ? r.name : null, address: typeof r.address === "string" ? r.address : null,
+        seen: r.seen_at > 0 ? dayOf(r.seen_at) : null, proved: r.proved_at > 0 ? dayOf(r.proved_at) : null, you: r.person === mine.person,
+        leader: r.leader === 1, team: teams.get(r.person) || 0 }, r.person === row.owner ? { owner: true } : {}, /* plant:seat-list-leader */
+        r.leader === 1 && r.person !== row.owner && made.get(r.person) > 0 ? { namedAt: dayOf(made.get(r.person)) } : {})); /* plant:seat-list-named-at */
+      /* The licence's co-administrators: each one by pseudonym, with the name and address kept and the day they became one; each still pending
+         by its handle and the day it was added. A transfer still open names its new owner. `as` is how the gate admitted the asker. */
+      const coadmins = [];
+      for (const r of (await c.db.prepare("SELECT a.person AS person, a.address AS keyed, a.added_at AS added, a.became_at AS became, p.name AS name, p.address AS address "
+        + "FROM co_admins a LEFT JOIN persons p ON p.person = a.person WHERE a.licence = ?1 ORDER BY a.added_at, a.person, a.address").bind(mine.licence).all()).results)
+        coadmins.push(r.became !== null ? { person: await personOutOf(c.cfg, mine.licence, r.person), name: typeof r.name === "string" ? r.name : null,
+          address: typeof r.address === "string" ? r.address : null, since: dayOf(r.became) }
+          : { coadmin: await handleOf(c.cfg, "coadmin", mine.licence, r.keyed), added: dayOf(r.added), lapses: dayOf(r.added + PENDING_MS) }); /* plant:seat-list-coadmins */
+      const move = await c.db.prepare("SELECT to_person, asked_at FROM ownership_moves WHERE licence = ?1 AND kind = 'transfer' AND " + MOVE_OPEN).bind(mine.licence).first();
+      /* What lapsed, each by its own handle and the day: a transfer, to the owner alone, by the pseudonym, name and address it was to; an
+         address, to every administrator, by its pending handle (the service keeps no address but keyed, so Studio says the one it typed). */
+      const lapsed = [];
+      for (const r of (await c.db.prepare("SELECT l.id AS id, l.person AS person, l.address AS keyed, l.at AS at, p.name AS name, p.address AS address "
+        + "FROM admin_lapses l LEFT JOIN persons p ON p.person = l.person WHERE l.licence = ?1 ORDER BY l.at, l.id").bind(mine.licence).all()).results)
+        if (r.person === null || admin.via === "owner") /* plant:lapse-owner-only */
+          lapsed.push(Object.assign({ lapse: await handleOf(c.cfg, "lapse", mine.licence, String(r.id)), at: dayOf(r.at) },
+            r.person !== null ? { to: await personOutOf(c.cfg, mine.licence, r.person), name: typeof r.name === "string" ? r.name : null,
+              address: typeof r.address === "string" ? r.address : null } : { coadmin: await handleOf(c.cfg, "coadmin", mine.licence, r.keyed) }));
+      const to = move && await c.db.prepare("SELECT name, address FROM persons WHERE person = ?1").bind(move.to_person).first();
+      return answer(200, Object.assign({ ok: true, seats, counts, orgDesks: row.org_desks === 1, as: admin.via, coadmins, lapsed },
+        move ? { transfer: { to: await personOutOf(c.cfg, mine.licence, move.to_person), name: to && typeof to.name === "string" ? to.name : null,
+          address: to && typeof to.address === "string" ? to.address : null, asked: dayOf(move.asked_at), lapses: dayOf(move.asked_at + PENDING_MS) } } : {}));
     },
 
     /* THE NAME SEARCH: the owner or a team leader of a licence (leadOf) finds the people of that licence by a prefix of each word of their name
@@ -6610,7 +6521,7 @@ async function purgeRetention(db, now) {
   ]));
 }
 
-export { makeService, purgeRetention, keyedHash, KEYED, API, LIMITS, NOTES, NOTE_MAX, LIST_PAGE, LIST_PAGES, SEAT_PAGE, DEVICES_PER_SEAT, TRIAL_DAYS,
+export { makeService, purgeRetention, keyedHash, KEYED, API, LIMITS, NOTES, NOTE_MAX, LIST_PAGE, LIST_PAGES, DEVICES_PER_SEAT, TRIAL_DAYS,
   LICENCE_KIND, LICENCE_FORMAT, TRIAL_KIND, TRIAL_FORMAT, PAID_ENDED,
   PROVIDER_DEFAULTS, CONSUMERS_TENANT, TRIAL_ONCE_PER, TRIAL_SEATS, TRIAL_PERSONAL_SEATS, RETENTION_DAYS, RETENTION_MS, KID_REFRESH_MS, KEYS_TTL_MIN,
   KEYS_TTL_MAX, NO_KEY, PERSON, PERSONAL, DESK_TRIAL, DESKS_PER_PERSON, PROOF_DAYS, PROOF_ASK_DAYS, RENEW_IAT_MS, CERT_KIND, CERT_FORMAT,

@@ -1072,14 +1072,13 @@ await leg("si18", async () => {
     } catch { listed = null; }
     const pub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(open.public, "hex")]), format: "der", type: "spki" });
     const b0 = sent[0] ? sent[0].body : {}, b2 = sent[2] ? sent[2].body : {};
-    /* MOVED (the seats' list a page at a time): the list is asked from its first page, `page` "" signed beside the lead; was no page. */
-    const listSigned = typeof Q.seatListBytes === "function" && !!b0.sig && b0.page === "" && crypto.verify(null, Buffer.from(Q.seatListBytes({ lead: open.public, t: NOW, page: "" })), pub, Buffer.from(b0.sig, "hex"));
+    const listSigned = typeof Q.seatListBytes === "function" && !!b0.sig && crypto.verify(null, Buffer.from(Q.seatListBytes({ lead: open.public, t: NOW })), pub, Buffer.from(b0.sig, "hex"));
     const freeSigned = !!b2.sig && crypto.verify(null, Buffer.from(Q.seatFreeBytes({ person: L3, lead: open.public, t: NOW + 2 })), pub, Buffer.from(b2.sig, "hex"));
     return { listed, refusedList, freed, sent, b0, b2, listSigned, freeSigned,
       ok: !!listed && listed.ok === true && listed.seats.length === 2 && listed.seats[0].person === L1 && listed.seats[0].you === true && listed.seats[1].person === L3
         && JSON.stringify(listed.counts) === '{"held":2,"of":3}' && listed.seats.every((x) => !("code" in x)) && !JSON.stringify(listed).includes(CODE1)
         && refusedList.ok === false && refusedList.reason === "no-seat" && freed.ok === true
-        && sent.map((x) => x.route).join(",") === "seat/list,seat/list,seat/free" && JSON.stringify(Object.keys(b0).sort()) === '["lead","page","sig","t"]' && listSigned
+        && sent.map((x) => x.route).join(",") === "seat/list,seat/list,seat/free" && JSON.stringify(Object.keys(b0).sort()) === '["lead","sig","t"]' && listSigned
         && JSON.stringify(Object.keys(b2).sort()) === '["lead","person","sig","t"]' && b2.person === L3 && freeSigned };
   };
   const cp = await clientPart(C), { listed, sent, listSigned } = cp;
@@ -5575,7 +5574,7 @@ await leg("si108", async () => {
   if (!planted.off) for (const [name, from, to, part, file] of [
     /* MOVED (board 1017, Studio sends no person's code): the client drops the code now (src/licence-client.mjs seatList), so the plant keeps it there. Was: the shell's strip,
        `const seats = a.seats.filter((x) => x.person).map(...delete y.code...)` made `const seats = a.seats;`. */
-    ["nba-shell-code", "    .map((x) => Object.assign({ seen: day(x.seen),", "    .map((x) => Object.assign({ code: x.code, seen: day(x.seen),", "list", path.join("src", "licence-client.mjs")],
+    ["nba-shell-code", "    .slice(0, 500).map((x) => Object.assign({ seen: day(x.seen),", "    .slice(0, 500).map((x) => Object.assign({ code: x.code, seen: day(x.seen),", "list", path.join("src", "licence-client.mjs")],
     /* One seat: the naming's plants (nba-shell-typed, nba-shell-confirm, nba-shell-wait) went with the naming acts. The mutant of the one-seat
        Free: seat/free sent with a kind again. */
     ["free-shell-person", "const a = await C.freeSeat(wire.licenceRequest, open, c, Date.now()); /* plant:free-shell-person */",
@@ -7440,10 +7439,9 @@ await leg("si158", async () => {
   const pub = crypto.createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(open.public, "hex")]), format: "der", type: "spki" });
   const holds = (b, bytes) => !!b && !!b.sig && crypto.verify(null, Buffer.from(bytes), pub, Buffer.from(b.sig, "hex"));
   const [l, s1, l0] = sent.map((x) => x.body);
-  /* MOVED (the seats' list a page at a time): the list's first page signs `page` "" before t. */
-  const parts = { listNamed: !!l && l.licence === REF && holds(l, Q.seatListBytes({ lead: open.public, t: NOW, page: "", licence: REF })),
+  const parts = { listNamed: !!l && l.licence === REF && holds(l, Q.seatListBytes({ lead: open.public, t: NOW, licence: REF })),
     setNamed: !!s1 && s1.licence === REF && holds(s1, Q.licenceSetBytes({ orgDesks: true, lead: open.public, t: NOW + 1, licence: REF })),
-    noneUnnamed: !!l0 && l0.licence === undefined && holds(l0, Q.seatListBytes({ lead: open.public, t: NOW + 2, page: "" })) };
+    noneUnnamed: !!l0 && l0.licence === undefined && holds(l0, Q.seatListBytes({ lead: open.public, t: NOW + 2 })) };
   check(Object.values(parts).every(Boolean), "si158 a key opened with its licence names it on an act, sent and signed as the last line, and one opened with none"
     + " sends none: " + JSON.stringify(parts));
 });
