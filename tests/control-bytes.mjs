@@ -40,7 +40,7 @@ export function controlBytes(buf) {
 }
 const said = (rel, f) => rel + ":" + f.line + ":" + f.col + " 0x" + f.byte.toString(16).padStart(2, "0");
 
-/* The tree's tracked source files, by git; a tree with no git walks its own folders, node_modules, dist and dot folders left out. */
+/* The tree's tracked source files, by git; a tree with no git walks its own folders, node_modules and dot folders left out. */
 function sources() {
   try {
     const out = execFileSync("git", ["-C", ROOT, "ls-files", "-z"], { encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
@@ -49,7 +49,7 @@ function sources() {
     const found = [];
     const walk = (dir, rel) => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-        if (e.name === "node_modules" || e.name === "dist" || e.name.startsWith(".")) continue;
+        if (e.name === "node_modules" || e.name.startsWith(".")) continue;
         const r = rel ? rel + "/" + e.name : e.name;
         if (e.isDirectory()) walk(path.join(dir, e.name), r);
         else if (e.isFile() && SOURCE.test(e.name)) found.push(r);

@@ -96,7 +96,7 @@ function launch(projects, ms, exe, args, userData) {
 function packagedExe() {
   const given = process.env.ETIUDA_STUDIO_APP_EXE || "";
   if (given) return fs.existsSync(given) ? given : "";
-  const dist = process.env.ETIUDA_STUDIO_DIST || path.resolve(ROOT, "dist");
+  const dist = process.env.ETIUDA_STUDIO_DIST || path.resolve(ROOT, "..", "etiuda-studio-dist");
   const at = process.platform === "linux" ? path.join(dist, "linux-unpacked", "etiuda-studio")
     : path.join(dist, "win-unpacked", "Etiuda Studio.exe");
   return fs.existsSync(at) ? at : "";
@@ -178,7 +178,7 @@ async function main(argv) {
   if (!packaged) {
     notRun = 5;
     process.stdout.write("  --   5a-5e NOT RUN: no packaged app at "
-      + path.join(process.env.ETIUDA_STUDIO_DIST || path.resolve(ROOT, "dist"),
+      + path.join(process.env.ETIUDA_STUDIO_DIST || path.resolve(ROOT, "..", "etiuda-studio-dist"),
                   "win-unpacked", "Etiuda Studio.exe")
       + "; build one with `npm run package:dir`\n");
   } else {

@@ -59,14 +59,14 @@ function withCeiling(dir, fn) {
   }
 }
 
-/* A history-less export: the tree, without .git, and without the modules junction, dist or scratch. */
+/* A history-less export: the tree, without .git, and without the modules junction or scratch. */
 function copyWithoutGit(from, to) {
   fs.cpSync(from, to, {
     recursive: true,
     filter(src) {
       if (src === from) return true;
       const base = path.basename(src);
-      if (base === ".git" || base === "node_modules" || base === "dist" || base === "scratch") return false;
+      if (base === ".git" || base === "node_modules" || base === "scratch") return false;
       if (base.startsWith(".")) {
         try { if (fs.lstatSync(src).isDirectory()) return false; }
         catch { return false; }

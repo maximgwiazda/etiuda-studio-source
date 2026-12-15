@@ -41,7 +41,7 @@ import { jsLiterals } from "./js-literals.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WATCH = ["src/relay.mjs", "src/invite.mjs", "src/studio.mjs"];
-const SKIP = new Set(["node_modules", ".git", "scratch", ".plant-hold", "engine", "dist"]);
+const SKIP = new Set(["node_modules", ".git", "scratch", ".plant-hold", "engine"]);
 
 let asserted = 0, failed = 0;
 function check(cond, line) {

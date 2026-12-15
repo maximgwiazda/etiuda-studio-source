@@ -115,7 +115,7 @@ function walkCopy(root, copy) {
       if (ent.isSymbolicLink()) continue;
       const relPath = rel ? rel + "/" + ent.name : ent.name;
       if (ent.isDirectory()) {
-        if (ent.name === "node_modules" || ent.name === "dist" || ent.name === "scratch" || ent.name.startsWith(".")) continue;
+        if (ent.name === "node_modules" || ent.name === "scratch" || ent.name.startsWith(".")) continue;
         walk(path.join(curr, ent.name), relPath);
         continue;
       }

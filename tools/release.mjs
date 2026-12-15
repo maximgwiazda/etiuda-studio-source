@@ -72,7 +72,7 @@ const PLAN = releasePlan(PLATFORM, { pkg: !DRY });
 const on = id => PLAN.includes(id);
 if (flag("--plan")) { console.log(planLines(PLATFORM, { pkg: !DRY }).join("\n")); process.exit(0); }
 /* The etiuda-runs folder found from this tree, as tools/machine-lock.mjs finds it (an ancestor of a worktree, or a sibling of the main
-   checkout). */
+   checkout); the studio-dist folder is its sibling. */
 function runsFolder(root) {
   for (let dir = root; dirname(dir) !== dir; dir = dirname(dir)) if (basename(dir).toLowerCase() === "etiuda-runs") return dir;
   for (let dir = root; dirname(dir) !== dir; dir = dirname(dir)) {
@@ -81,7 +81,7 @@ function runsFolder(root) {
   }
   return resolve(root, "..", "etiuda-runs");
 }
-const DIST = resolve(process.env.ETIUDA_STUDIO_DIST || join(ROOT, "dist"));
+const DIST = resolve(process.env.ETIUDA_STUDIO_DIST || join(dirname(runsFolder(ROOT)), "etiuda-studio-dist"));
 const NO_VERDICT = 78;
 
 if (flag("--tag") || flag("--push")) {
