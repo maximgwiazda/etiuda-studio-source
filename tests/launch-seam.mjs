@@ -1,0 +1,276 @@
+/* THE OPENING'S MARK LANDS IN THE CORNER AND STAYS THERE (the owner's word: the mark should move to the upper left corner
+ * and then stay there, without any disappearance and reappearance).
+ *
+ * gate-kind: node
+ *
+ *     node tests/launch-seam.mjs            LAUNCH_SEAM_SHOTS=<folder> also writes a few frames there as PNG
+ *
+ * Headless Chrome on ui/index.html with window.STUDIO stubbed, no Electron window. The page's clock is the test's: from the
+ * frame before the landing on, each step moves performance.now, the frame callbacks, the timers and every CSS animation by
+ * 16 ms, and the corner is photographed after each step. The mark is read from the pixels: its ground is the median colour of
+ * two strips beside its box, its strength the 95th percentile of each pixel's distance (CIE76) from that ground inside the box,
+ * its place the centroid and extent of the pixels past half that strength, its shape the pixels past a quarter of it (the far
+ * pass of the corner's depth included, so a second mark beside it shows and the depth does not).
+ *   ls1 light, played through: from the landing until the veil is gone, every frame shows the mark at a strength a person
+ *       sees (at least STRONG), its centroid within 0.75 px and its extent within 1.5 px of where it stands afterwards, its
+ *       shape that of the mark afterwards (no second mark beside it), and its clock turning on without a step back or a leap
+ *   ls2 dark, the same
+ *   ls3 light, a key pressed once the mark is in the corner, the page not yet ready (keys end the opening only until then):
+ *       the same from the corner to the end
+ *   ls4 light, a click 256 ms after the landing began: the same
+ *   ls5 dark, a click as in ls4: the same (a key comes before the page is ready, which is before it takes its theme)
+ *   ls6 light, a key pressed in the flight before the corner, the page not yet ready: once the corner's mark has reached its
+ *       strength it keeps it, in the same place, to the end
+ * Exit 0 when every check holds, 1 when any fails.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
+import { fileURLToPath } from "node:url";
+import puppeteer from "puppeteer-core";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, "..");
+const URL_ = "file:///" + path.join(ROOT, "ui", "index.html").replace(/\\/g, "/");
+const SHOTS = process.env.LAUNCH_SEAM_SHOTS ? path.resolve(process.env.LAUNCH_SEAM_SHOTS) : "";
+const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
+if (!executablePath) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
+
+const DPR = 2, STEP = 16, LAND_MS = 2900, FREEZE_MS = 2780;
+/* A colour difference of 10 (CIE76) is plainly seen; white on the light page's ground measures about 2. */
+const STRONG = 10;
+/* Steps from the frame before the landing: 16 is 256 ms on, inside the landing's 350 ms. */
+const CUT_STEP = 16, FLIGHT_STEP = 1;
+const CLIP = { x: 0, y: 0, width: 200, height: 48 };
+
+let checks = 0, fails = 0;
+function check(ok, line, detail) {
+  checks++;
+  if (!ok) fails++;
+  process.stdout.write((ok ? "  ok   " : "  FAIL ") + line + (!ok && detail !== undefined ? ": " + JSON.stringify(detail).slice(0, 1500) : "") + "\n");
+}
+
+function decodePng(buf) {
+  let off = 8, w = 0, h = 0, bpp = 4;
+  const idat = [];
+  while (off < buf.length) {
+    const len = buf.readUInt32BE(off), type = buf.subarray(off + 4, off + 8).toString("ascii"), data = buf.subarray(off + 8, off + 8 + len);
+    off += 12 + len;
+    if (type === "IHDR") { w = data.readUInt32BE(0); h = data.readUInt32BE(4); bpp = data[9] === 2 ? 3 : 4; }
+    else if (type === "IDAT") idat.push(data);
+    else if (type === "IEND") break;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat)), stride = w * bpp, px = new Uint8Array(w * h * 3);
+  let prev = new Uint8Array(stride);
+  const paeth = (a, b, c) => { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); return pa <= pb && pa <= pc ? a : pb <= pc ? b : c; };
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)], row = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)), rec = new Uint8Array(stride);
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? rec[x - bpp] : 0, b = prev[x], c = x >= bpp ? prev[x - bpp] : 0, v = row[x];
+      rec[x] = (f === 0 ? v : f === 1 ? v + a : f === 2 ? v + b : f === 3 ? v + ((a + b) >> 1) : v + paeth(a, b, c)) & 255;
+    }
+    for (let x = 0; x < w; x++) for (let k = 0; k < 3; k++) px[(y * w + x) * 3 + k] = rec[x * bpp + k];
+    prev = rec;
+  }
+  return { w, h, px };
+}
+
+function lab(r, g, b) {
+  const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const R = lin(r), G = lin(g), B = lin(b);
+  const f = (t) => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+  const x = f((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047), y = f(0.2126 * R + 0.7152 * G + 0.0722 * B), z = f((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+
+/** The mark in one frame: ground, strength, the pixels past half of it, their centroid and extent, in CSS px. */
+function readMark(img, box) {
+  const at = (x, y) => { const i = (y * img.w + x) * 3; return [img.px[i], img.px[i + 1], img.px[i + 2]]; };
+  const S = (v) => Math.round(v * DPR);
+  const strip = [];
+  for (let y = S(box.y + 4); y < S(box.y + box.h - 4); y++) for (let x = S(box.x - 7); x < S(box.x - 3); x++) strip.push(at(x, y));
+  for (let y = S(1); y < S(box.y - 1.5); y++) for (let x = S(box.x + 4); x < S(box.x + box.w - 4); x++) strip.push(at(x, y));
+  const med = [0, 1, 2].map((k) => strip.map((c) => c[k]).sort((a, b) => a - b)[strip.length >> 1]);
+  const g = lab(...med);
+  const x0 = S(box.x - 1), x1 = S(box.x + box.w + 1), y0 = S(box.y - 1), y1 = S(box.y + box.h + 1);
+  const de = [];
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const l = lab(...at(x, y)); de.push(Math.hypot(l[0] - g[0], l[1] - g[1], l[2] - g[2])); }
+  const sorted = de.slice().sort((a, b) => a - b), strength = sorted[Math.floor(sorted.length * 0.95)];
+  const W = x1 - x0, mask = de.map((v) => (v >= strength / 4 ? 1 : 0));
+  let n = 0, sx = 0, sy = 0, minx = 1e9, maxx = -1, miny = 1e9, maxy = -1;
+  de.forEach((v, i) => {
+    if (v < strength / 2) return;
+    const x = i % W, y = (i / W) | 0;
+    n++; sx += x; sy += y; minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y);
+  });
+  return { ground: med, strength, mask, cx: n ? (x0 + sx / n) / DPR : -1, cy: n ? (y0 + sy / n) / DPR : -1,
+    ew: n ? (maxx - minx + 1) / DPR : 0, eh: n ? (maxy - miny + 1) / DPR : 0 };
+}
+const shapeGap = (a, b) => a.mask.reduce((s, v, i) => s + Math.abs(v - b.mask[i]), 0) / a.mask.length;
+
+/* The page's clock, run by the browser's frames until the opening's own clock reaches FREEZE_MS, then by __step alone. */
+function clockInit(freezeAt) {
+  const rNow = performance.now.bind(performance), rRaf = window.requestAnimationFrame.bind(window);
+  let F = rNow(), lastReal = F, manual = false, seq = 0;
+  const frames = new Map(), timers = new Map(), held = new Map();
+  performance.now = () => F;
+  window.requestAnimationFrame = (cb) => { const id = ++seq; frames.set(id, cb); return id; };
+  window.cancelAnimationFrame = (id) => { frames.delete(id); };
+  window.setTimeout = (fn, ms, ...a) => { const id = ++seq; timers.set(id, { at: F + (+ms || 0), fn, a }); return id; };
+  window.clearTimeout = (id) => { timers.delete(id); };
+  const hold = () => {
+    for (const an of document.getAnimations()) {
+      let r = held.get(an);
+      if (!r) { r = { base: an.currentTime || 0, at: F }; held.set(an, r); an.pause(); }
+      an.currentTime = r.base + (F - r.at);
+    }
+  };
+  const tick = (dt) => {
+    F += dt;
+    for (;;) {
+      let next = null;
+      for (const [id, t] of timers) if (t.at <= F && (!next || t.at < next[1].at)) next = [id, t];
+      if (!next) break;
+      timers.delete(next[0]);
+      try { if (typeof next[1].fn === "function") next[1].fn(...next[1].a); } catch (e) {}
+    }
+    const due = [...frames.values()];
+    frames.clear();
+    for (const cb of due) { try { cb(F); } catch (e) {} }
+    if (manual) hold();
+  };
+  const pump = () => {
+    if (manual) return;
+    const n = rNow();
+    tick(n - lastReal);
+    lastReal = n;
+    const st = window.__launchOpeningState && window.__launchOpeningState();
+    if (st && st.clockMs >= freezeAt) { manual = true; hold(); window.__frozen = true; return; }
+    rRaf(pump);
+  };
+  rRaf(pump);
+  window.__step = (ms) => {
+    tick(ms);
+    const st = window.__launchOpeningState && window.__launchOpeningState();
+    const veil = document.querySelector(".e-launch-veil");
+    const op = window.StudioOpening;
+    return { clock: st ? st.clockMs : -1, ended: st ? st.ended : null, veil: !!veil,
+      phase: op && op.getCornerPhase ? op.getCornerPhase() : null };
+  };
+}
+
+async function scenario(browser, name, theme, cut, hold) {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: DPR });
+  await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: theme }, { name: "prefers-reduced-motion", value: "no-preference" }]);
+  await page.evaluateOnNewDocument((hold) => {
+    const host = { version: "0.1.0", tour: { offered: true, taken: true, at: 0 } };
+    /* Held, the page is not ready until the test releases it, as on a slow start. */
+    const ready = hold ? new Promise((r) => { window.__release = () => r(host); }) : null;
+    window.STUDIO = { host: async () => (ready ? ready : host),
+      projects: async () => ({ root: "C:/studio", projects: [], sample: "" }),
+      onMaximized: () => {}, onTrayGo: () => {}, onOpenDir: () => {}, onTask: () => {}, onTeamMoved: () => {},
+      onRelayLapse: () => {}, onRelaySyncNote: () => {} };
+  }, !!hold);
+  await page.evaluateOnNewDocument(clockInit, FREEZE_MS);
+  await page.goto(URL_, { waitUntil: "domcontentloaded" });
+  const t0 = Date.now();
+  while (!(await page.evaluate(() => !!window.__frozen))) {
+    if (Date.now() - t0 > 20000) throw new Error(name + ": the opening never reached " + FREEZE_MS + " ms");
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  const box = await page.evaluate(() => {
+    const r = document.querySelector("#band .brand svg.mark").getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height, dark: document.documentElement.getAttribute("data-theme") === "dark" };
+  });
+  const frames = [];
+  let cutDone = !cut, afterVeil = 0;
+  for (let i = 0; i < 160; i++) {
+    const s = await page.evaluate((ms) => window.__step(ms), STEP);
+    if (!cutDone && i + 1 >= cut.step) {
+      cutDone = true;
+      if (cut.by === "key") await page.keyboard.press("Shift");
+      else await page.mouse.click(1240, 760);
+      s.cut = true;
+    }
+    if (hold && i === CUT_STEP + 5) await page.evaluate(() => window.__release());
+    const png = await page.screenshot({ clip: CLIP, type: "png" });
+    frames.push(Object.assign(s, { png, mark: readMark(decodePng(png), box) }));
+    if (!s.veil && ++afterVeil > 10) break;
+  }
+  await page.close();
+  return { name, theme, box, frames, darkOn: box.dark };
+}
+
+/** Every frame from `from` on: strong, in place, one mark of the final shape, its clock turning on. */
+function judge(id, run, from, label) {
+  const got = run.frames, last = got[got.length - 1].mark;
+  const i0 = got.findIndex(from);
+  const bad = [];
+  if (i0 < 0) { check(false, id + " " + label, "no frame to start from"); return; }
+  const landed = got[i0].mark.strength;
+  let prevPhase = null;
+  for (let i = i0; i < got.length; i++) {
+    const f = got[i], m = f.mark, why = [];
+    if (m.strength < STRONG) why.push("strength " + m.strength.toFixed(1));
+    if (Math.hypot(m.cx - last.cx, m.cy - last.cy) > 0.75) why.push("centroid off " + Math.hypot(m.cx - last.cx, m.cy - last.cy).toFixed(2));
+    if (Math.abs(m.ew - last.ew) > 1.5 || Math.abs(m.eh - last.eh) > 1.5) why.push("extent " + m.ew + "x" + m.eh + " against " + last.ew + "x" + last.eh);
+    const gap = shapeGap(m, last);
+    if (gap > 0.12) why.push("shape off " + gap.toFixed(3));
+    if (f.phase != null && prevPhase != null && (f.phase < prevPhase - 1e-9 || f.phase - prevPhase > 0.01)) why.push("clock " + prevPhase.toFixed(4) + " to " + f.phase.toFixed(4));
+    if (f.phase != null) prevPhase = f.phase;
+    if (why.length) bad.push({ ms: f.clock, veil: f.veil, why: why.join(", ") });
+  }
+  const turned = got[got.length - 1].phase != null && got[i0].phase != null && got[got.length - 1].phase > got[i0].phase;
+  check(!bad.length && turned, id + " " + label + " (" + (got.length - i0) + " frames, landed strength " + landed.toFixed(1)
+    + ", weakest " + Math.min(...got.slice(i0).map((f) => f.mark.strength)).toFixed(1) + ", widest shape gap "
+    + Math.max(...got.slice(i0).map((f) => shapeGap(f.mark, last))).toFixed(3) + ")", { bad: bad.slice(0, 12), count: bad.length, turned });
+}
+
+function keep(run) {
+  if (!SHOTS) return;
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const got = run.frames, land = got.findIndex((f) => f.clock >= LAND_MS);
+  const marks = [land - 3, land - 1, land, land + 6, land + 11, land + 16, land + 22, land + 28, got.length - 1];
+  for (const i of marks) if (got[i]) fs.writeFileSync(path.join(SHOTS, run.name + "-" + String(Math.round(got[i].clock)).padStart(4, "0") + "ms.png"), got[i].png);
+  fs.writeFileSync(path.join(SHOTS, run.name + "-frames.json"), JSON.stringify(got.map((f) => ({ ms: Math.round(f.clock), veil: f.veil, cut: !!f.cut,
+    phase: f.phase, strength: +f.mark.strength.toFixed(1), ground: f.mark.ground, cx: +f.mark.cx.toFixed(2), cy: +f.mark.cy.toFixed(2),
+    ew: f.mark.ew, eh: f.mark.eh, shape: +shapeGap(f.mark, got[got.length - 1].mark).toFixed(3) })), null, 1));
+}
+
+async function main() {
+  const browser = await puppeteer.launch({ executablePath, headless: true,
+    args: ["--hide-scrollbars", "--no-sandbox", "--allow-file-access-from-files", "--force-color-profile=srgb"] });
+  try {
+    /* The mark is in the corner from LAND_MS, or held a millisecond short of it while the page is not ready. */
+    const landed = (f) => f.clock >= LAND_MS - 1;
+    const plan = [
+      ["ls1", "light-played", "light", null, false, "light, played through: one mark from the landing on, seen, in place, turning"],
+      ["ls2", "dark-played", "dark", null, false, "dark, played through: the same"],
+      ["ls3", "light-key", "light", { step: CUT_STEP, by: "key" }, true, "light, a key once the mark is in the corner: the same"],
+      ["ls4", "light-click", "light", { step: CUT_STEP, by: "click" }, false, "light, a click in the landing: the same"],
+      ["ls5", "dark-click", "dark", { step: CUT_STEP, by: "click" }, false, "dark, a click in the landing: the same"],
+    ];
+    for (const [id, name, theme, cut, hold, label] of plan) {
+      const run = await scenario(browser, name, theme, cut, hold);
+      keep(run);
+      if ((theme === "dark") !== run.darkOn) { check(false, id + " the page took the " + theme + " theme"); continue; }
+      judge(id, run, landed, label);
+    }
+    /* A key in the flight: the travelling mark goes with the veil; the corner's own mark, once at strength, keeps it. */
+    const flight = await scenario(browser, "light-flight-key", "light", { step: FLIGHT_STEP, by: "key" }, true);
+    keep(flight);
+    const fin = flight.frames[flight.frames.length - 1].mark.strength;
+    judge("ls6", flight, (f) => f.mark.strength >= 0.9 * fin && Math.hypot(f.mark.cx - flight.frames[flight.frames.length - 1].mark.cx,
+      f.mark.cy - flight.frames[flight.frames.length - 1].mark.cy) <= 0.75,
+      "light, a key in the flight: the corner's mark, once at strength, keeps it in place");
+  } finally {
+    await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 10000))]);
+  }
+  process.stdout.write("#counts checks=" + checks + " failures=" + fails + "\n");
+  process.exit(fails ? 1 : 0);
+}
+
+main().catch((err) => { process.stderr.write(String((err && err.stack) || err) + "\n"); process.exit(2); });

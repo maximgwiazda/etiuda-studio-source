@@ -1,6 +1,6 @@
 # Icon index
 
-One line per icon: name, its use, and any compromise. 118 icons.
+One line per icon: name, its use, and any compromise. 116 icons.
 
 Two tones: a part with `class="ic-a"` takes the accent (`ic-g` gold, `ic-f` filled), stroked at 1.2 times the ink, and the rest stays ink. A file's parts are listed in the order they are painted, a part behind first, at the coordinates drawn: no tool reorders, merges, re-splits or rounds them.
 
@@ -12,7 +12,6 @@ Two tones: a part with `class="ic-a"` takes the accent (`ic-g` gold, `ic-f` fill
 - `repertoire`: the Repertoire tab, the home tab that holds Overview, Team and Library. Compromise: a plain open book, nothing inside; no catalog tab wears it, and the closed book stays the catalog's own.
 - `administration`: the Administration tab, where the licence's owner sees its teams and their team leaders. Compromise: an organisation chart, its top box the accent.
 - `maintenance`: the Maintenance tab. Compromise: a wrench, so it stops sharing Settings' gear.
-- `all`: Settings' All settings row. The desk's drawing (its section list's `all` glyph): a dotted list, the dots the accent.
 - `search`: the search field.
 - `close`: closes a cover, tab or window; takes a card off a card's Next list.
 - `tab-close`: a tab's own cross in the band. The desk's drawing (ICON_TAB_X in its icons.js): a 20 grid at a 1.5 stroke, symmetric about the centre so its ink centre is the box's (board 982, finding 17).

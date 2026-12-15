@@ -14,8 +14,6 @@
   const shownLic = () => adminsOf().find((x) => x.licence === (S.lic && S.lic.adminLicence)) || null;
   /* The licence the tab shows, handed with each administrative act so the shell refuses one asked of a licence it no longer acts on. */
   const shownRef = () => (S.lic && typeof S.lic.adminLicence === "string" && S.lic.adminLicence ? S.lic.adminLicence : undefined); /* plant:adm-shown-ref */
-  /* Whose teams a read holds: the licence shown and the account it was read under. Teams kept from one never show for another. */
-  const teamsKey = () => JSON.stringify([shownRef() || "", (S.lic && S.lic.by) || "", (S.lic && typeof S.lic.accountName === "string" && S.lic.accountName) || ""]);
   /** Whether the tab is offered: a signed-in owner of an ordinary licence, or anyone who administers one, the directory's administrator who
       came in by the administrator's card included. */
   const cardIn = () => !!(S.lic && S.lic.by === "admin" && S.lic.admin); /* plant:adm-tab-card */
@@ -217,9 +215,6 @@
       + esc(T("Reading the licence's teams.")) + "</p></div></header>";
     const m = model();
     if (S.admOpen && !m.teams.some((t) => t.team === S.admOpen)) { S.admOpen = null; S.admPick = null; }
-    /* A leader chosen on the teams as last read, and no longer one the team can be given as they now stand, is chosen no more. */
-    const openT = S.admOpen ? m.teams.find((t) => t.team === S.admOpen) : null;
-    if (openT && S.admPick && !candidates(m, openT).some((l) => l.person === S.admPick)) S.admPick = null; /* plant:adm-pick-fresh */
     const unread = S.admTeams && S.admTeams.error ? '<p class="n" data-adm-unread>' + esc(T("The licence's teams could not be read.")) + "</p>" : "";
     if (S.admAct && !actOn()) S.admAct = null;
     return headHtml(m) + unread + orgHtml(m) + (S.admOpen ? bindShortWords(() => bubbleHtml(m)) : "") + (S.admAct ? bindShortWords(() => actBubbleHtml(m)) : "") + '<svg class="actwire" id="admWire" aria-hidden="true"></svg>';
@@ -254,9 +249,8 @@
   }
   /* A refusal of the press, said in the bubble of the team it was for, and in no other; nothing changed. */
   const saidHtml = (t) => (S.admSaid && S.admSaid.team === t.team ? '<p class="vb-said" data-adm-said>' + esc(saidText(S.admSaid.said)) + "</p>" : "");
-  /* A press on its way, or the teams shown as last read while they are read again: the team's Confirm and Withdraw the change stand
-     disabled until the answer, so no press is made on a list the service may since have changed. */
-  const busyOn = (t) => !!(S.admBusy && S.admBusy[t.team]) || !!(S.admTeams && S.admTeams.stale); /* plant:adm-stale-busy */
+  /* A press on its way: the team's Confirm and Withdraw the change stand disabled until it is answered. */
+  const busyOn = (t) => !!(S.admBusy && S.admBusy[t.team]);
   function bubbleHtml(m) {
     const t = m.teams.find((x) => x.team === S.admOpen);
     if (!t) return "";
@@ -734,7 +728,7 @@
     let r = null;
     if (API && API.licenceTeams) [r] = await Promise.all([API.licenceTeams(), leadSeatsLoad()]);
     if (n !== loads) return;
-    S.admTeams = r && !r.error && Array.isArray(r.teams) && !r.reason ? { teams: r.teams, more: r.more === true, key: teamsKey() } : { teams: [], error: (r && (r.reason || r.error)) || "unread" };
+    S.admTeams = r && !r.error && Array.isArray(r.teams) && !r.reason ? { teams: r.teams, more: r.more === true } : { teams: [], error: (r && (r.reason || r.error)) || "unread" };
     if (S.screen === "admin") paint();
   }
 
@@ -774,7 +768,7 @@
       return r;
     }
     if (here) { S.admSaid = null; S.admPick = null; S.admQ = ""; }
-    if (Array.isArray(r.teams) && !r.reason) S.admTeams = { teams: r.teams, more: r.more === true, key: teamsKey() };
+    if (Array.isArray(r.teams) && !r.reason) S.admTeams = { teams: r.teams, more: r.more === true };
     else S.admTeams = { teams: pressedTeams(team, to, r), more: !!(S.admTeams && S.admTeams.more), error: r.reason || "unread" }; /* plant:adm-press-unread */
     if (S.screen === "admin") paintAdmin();
     return r;
@@ -837,9 +831,7 @@
       core.leave();
       S.screen = "admin"; S.err = null; S.admOpen = null; S.admPick = null; S.admQ = ""; S.admSaid = null;
       S.admAct = null; S.admFindQ = ""; S.admFound = null; S.admFindOpen = false; S.admFindPick = null;
-      /* The teams last read for this licence and account show at once, marked stale, and are read again behind them (busyOn); a read of
-         another licence's, or one that failed, is not shown, and the tab says it is reading until team/list answers. */
-      S.admTeams = S.admTeams && !S.admTeams.error && S.admTeams.key === teamsKey() ? Object.assign({}, S.admTeams, { stale: true }) : null; /* plant:adm-stale */
+      S.admTeams = null; /* plant:adm-stale */
       paint();
       await admLoad();
     },

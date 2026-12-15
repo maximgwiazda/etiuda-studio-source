@@ -867,8 +867,10 @@ table.view th.id-quiet{color:var(--dim)}
   #main .projects>.none .row2,#main .projects>.none .none-dir{margin-top:8px}
 }
 /* THE OPENING (board 957, the designer handover, decisions 30 and 31): variant A, ink #8b5cf6 over the window's
-   own ground, landing in Studio's corner mark (.brand svg, 25 x 25 at 14, 6.5). Nothing of the UI shows before
-   landing: #band, #chrome, #rail, #main are hidden until the window arrives. --e-launch-out is the give-way fade. */
+   own ground, landing in Studio's corner mark (.brand svg, 25 x 25 where the band lays it out). Nothing of the UI shows
+   before landing: #band, #chrome, #rail, #main are hidden until then. From the landing (e-landed) the window stands under
+   the veil, whose ground thins away round a copy of the corner mark; the band never moves, so its mark stays where it landed.
+   --e-launch-out is the give-way fade. */
 .e-launch-veil{position:fixed;inset:0;z-index:100;width:100vw;height:100vh;background:var(--bg);display:block;
   margin:0;padding:0;overflow:hidden;transition:opacity var(--e-launch-out,.35s) ease-out}
 .e-launch-veil>.e-fifth-spot{width:280px;height:280px;flex:none;position:relative;z-index:1}
@@ -879,9 +881,16 @@ table.view th.id-quiet{color:var(--dim)}
 @keyframes e-launch-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @media (max-height:640px){.e-launch-veil>.e-fifth-spot{width:160px;height:160px}}
 body.e-launch #band,body.e-launch #chrome,body.e-launch #rail,body.e-launch #main{opacity:0;pointer-events:none}
-body.e-launch-out #band,body.e-launch-out #chrome,body.e-launch-out #rail,body.e-launch-out #main{animation:e-launch-in var(--e-launch-out,.35s) var(--m-ease) both}
+body.e-launch-out #chrome,body.e-launch-out #rail,body.e-launch-out #main,
+body.e-landed #chrome,body.e-landed #rail,body.e-landed #main{animation:e-launch-in var(--e-launch-out,.35s) var(--m-ease) both}
+@keyframes e-launch-fade{from{opacity:0}to{opacity:1}}
+body.e-launch-out #band{animation:e-launch-fade var(--e-launch-out,.35s) var(--m-ease) both}
+.e-launch-veil.e-landed{background:transparent}
+.e-launch-veil>svg.e-landing-mark{position:absolute;display:block;pointer-events:none}
+body.e-mark-held #band .brand svg.mark{visibility:hidden}
 :root.e-still .e-launch-veil{transition:none}
-@media (prefers-reduced-motion:reduce){ .e-launch-veil{transition:none} body.e-launch-out #band,body.e-launch-out #chrome,body.e-launch-out #rail,body.e-launch-out #main{animation:none} }
+@media (prefers-reduced-motion:reduce){ .e-launch-veil{transition:none} body.e-launch-out #band,body.e-launch-out #chrome,body.e-launch-out #rail,body.e-launch-out #main,
+  body.e-landed #chrome,body.e-landed #rail,body.e-landed #main{animation:none} }
 /* Below 1160 the pane is under 900px, stacked or beside the rail. The cells give up 6px a side,
    8px instead of 14. At 10px the six columns that remain once Last asked is hidden, the name at
    its 256px floor and Written to at its 210px floor, sum to 846.6px against the 838px pane
@@ -3346,10 +3355,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 /* A field's label is said in the bubble's own line, as the desk's "Type RESET to confirm.", and no rule divides it. */
 .dlg.bub .kv{gap:0;padding:0 0 8px;border-top:0}
 .dlg.bub .kv .k{font:13.5px/1.5 var(--sans);letter-spacing:0;text-transform:none}
-/* THE RELAY NOTICE (app.js relayLapseCoverHtml): paragraphs 9 px apart; with several teams, each one's name in bold and a hairline between. */
-.dlg.bub .lp p{margin:0 0 9px}
-.dlg.bub .lp-name{display:block;margin:0 0 4px;font-weight:700;color:var(--bub-ink)}
-.dlg.bub .lp+.lp{border-top:1px solid rgba(255,255,255,.28);padding-top:9px}
 .dlg.bub .foot{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center;background:none;
   margin-top:4px;padding:0;border-top:0}
 .dlg.bub .btn{background:rgba(0,0,0,.14);color:#fff;border-color:transparent;font-weight:600}

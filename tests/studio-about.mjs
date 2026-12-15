@@ -254,7 +254,7 @@ async function main(argv) {
     const plp = pageIn("pl", { released: "2026-10-05" }).P;
     plp.paint();
     aboutDatedPl = aboutOf(plp);
-    check(verOf(aboutDated).cap === "Released on\u00a05\u00a0October\u00a02026" && verOf(aboutDatedPl).cap === "z\u00a05\u00a0października\u00a02026",
+    check(verOf(aboutDated).cap === "Released on 5 October 2026" && verOf(aboutDatedPl).cap === "z 5 października 2026",
       "2g with the release day a packaged build carries, the line beside the version, in each language: "
       + JSON.stringify(verOf(aboutDated).cap) + " and " + JSON.stringify(verOf(aboutDatedPl).cap));
     const pp = pageIn("pl").P;
@@ -397,15 +397,15 @@ async function main(argv) {
     const paintedPl = text([mPl, aboutPl, aboutDatedPl, pp.settingsPageHtml ? pp.settingsPageHtml() : ""].join("\n")) + "\n"
       + JSON.stringify(states.pl || {});
     const fill = (s) => s.split("{N} of {OF}").join("4 of").split("krok {N} z {OF}").join("krok 4 z").split("{VERSION}").join("0.1.0")
-      .split(" {DATE}").join("\u00a05\u00a0October\u00a02026").split("{ENGINE}").join(S.MIN_ENGINE).split("{FOLDER}").join("")
+      .split("{DATE}").join("5 October 2026").split("{ENGINE}").join(S.MIN_ENGINE).split("{FOLDER}").join("")
       .split("{PROJECT}").join("About page");
     const PAINTED_ELSEWHERE = new Set(["M1", "M3b", "B6"]);   /* the button's name (1c), the resumed row (1d), the folder (5a, 5j) */
     /* MOVED (About in Settings): the cover's Version, Licence terms, Read the licence and Close went with the cover (section 2). */
     ["A2", "A8", "A11", "A17"].forEach((id) => PAINTED_ELSEWHERE.add(id));
-    const plFill = (s) => fill(s).split("5\u00a0October\u00a02026").join("5\u00a0października\u00a02026");
+    const plFill = (s) => fill(s).split("5 October 2026").join("5 października 2026");
     const missEn = DRAFT.filter(([id, e]) => !PAINTED_ELSEWHERE.has(id) && paintedEn.indexOf(fill(e).split(" (4 of")[0]) < 0);
     const missPl = DRAFT.filter(([id, , p]) => !PAINTED_ELSEWHERE.has(id) && paintedPl.indexOf(plFill(p)) < 0
-      && !(id === "A4" && aboutDatedPl.indexOf("z\u00a05\u00a0października\u00a02026") >= 0));
+      && !(id === "A4" && aboutDatedPl.indexOf("z 5 października 2026") >= 0));
     check(missEn.length === 0 && missPl.length === 0,
       "3b and each is painted on the Menu, the About, Settings' About page or the bar, in English and in Polish"
       + (missEn.length || missPl.length ? "; not found: EN " + missEn.map(r => r[0]).join(",") + " PL " + missPl.map(r => r[0]).join(",") : ""));
