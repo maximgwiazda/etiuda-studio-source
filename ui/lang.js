@@ -4275,19 +4275,6 @@
     "One of the people chosen no longer holds a seat on this licence, so nothing was changed.":
       "Jedna z wybranych osób nie ma już miejsca w tej licencji, więc nic nie zostało zmienione.",
     "waiting for a free seat": "czeka na wolne miejsce",
-    /* ONE SEARCH BAR IN EVERY TAB: the designer's words from her sheet of 15 December, each tab's placeholder and its empty line, and
-       the two headings of Administration's found page from her frames. The eraser's title is the desk's own pair, checked with
-           grep -o '"Clear search text":"[^"]*"' engine/pinned/src/modules/ui-lang.js */
-    "Search team members": "Szukaj członków zespołu",
-    "Search people and teams": "Szukaj osób i zespołów",
-    "Search maintenance": "Szukaj w Konserwacji",
-    "No search on this page": "Na tej stronie nie ma wyszukiwania",
-    "No catalog matches this search.": "Żaden katalog nie pasuje do tego wyszukiwania.",
-    "No team member matches this search.": "Żaden członek zespołu nie pasuje do tego wyszukiwania.",
-    "No person or team matches this search.": "Żadna osoba ani zespół nie pasuje do tego wyszukiwania.",
-    "Nothing in Maintenance matches this search.": "Nic w Konserwacji nie pasuje do tego wyszukiwania.",
-    "People": "Osoby",
-    "Clear search text": "Wyczyść tekst wyszukiwania",
   };
 
   /* THE FEW FORM, for 2 to 4 and not 12 to 14, keyed by the English plural it belongs to. A noun

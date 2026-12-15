@@ -250,16 +250,11 @@ async function main() {
     const foundLib = await rowNames();
     await pressHome("overview");
     await page.waitForFunction(() => /Overview/.test((document.querySelector("#main h1") || {}).textContent || ""));
-    /* MOVED (the designer's notes of 15 December): a place chosen on the left clears the words, so the Overview is searched on its own. */
-    const cleared = await page.evaluate(() => (document.querySelector("#q") || {}).value);
-    await page.click("#q");
-    await page.keyboard.type("Fenders");
-    await new Promise((r) => setTimeout(r, 400));
     /* the Overview's catalog cards since the canvas (they were buttons before) */
     const foundOv = await page.evaluate(() => Array.from(document.querySelectorAll("#main [data-catalog]"))
       .map((b) => b.innerText.replace(/\s+/g, " ").trim()).filter((t) => /Fenders|Harbour lamps|Quay ropes/.test(t)));
-    check(foundLib.length === 1 && foundLib[0] === "Fenders" && cleared === "" && foundOv.length === 0,
-      "l3 the search field finds a catalog by name in Catalogs, a place chosen on the left clears it, and the Overview draws no card for one that is closed and on no team", { foundLib, cleared, foundOv });
+    check(foundLib.length === 1 && foundLib[0] === "Fenders" && foundOv.length === 0,
+      "l3 the search field finds a catalog by name in Catalogs, and the Overview draws no card for one that is closed and on no team", { foundLib, foundOv });
 
     await page.evaluate(() => {
       const q = document.querySelector("#q");

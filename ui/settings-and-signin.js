@@ -457,10 +457,8 @@ let doorButtonsWere = false;
     const q = String(S.sx.q || "").trim();
     if (q) {
       const want = searchFold(q); /* plant:sx-fold-query */
-      /* A word matching a section's own name brings the whole section. */
-      const found = want ? listed.map((x) => ({ x, rows: searchFold(x.name()).indexOf(want) >= 0 ? x.rows() : x.rows().filter((h) => sxWords(h).indexOf(want) >= 0) })).filter((f) => f.rows.length) : [];
-      /* THE FOUND PAGE (the designer's notes of 15 December): the tab's name as the crumb, the words typed as the heading. */
-      return '<div class="sx-crumb">' + esc(T("Settings")) + "</div><h2 data-found-words>" + esc(q) + "</h2>" + err
+      const found = want ? listed.map((x) => ({ x, rows: x.rows().filter((h) => sxWords(h).indexOf(want) >= 0) })).filter((f) => f.rows.length) : [];
+      return '<div class="sx-crumb">' + esc(T("Settings")) + "</div>" + err
         + (found.length ? found.map((f) => '<div class="sx-group"><h3>' + esc(f.x.name()) + '</h3><div class="sx-card">'
             + f.rows.join("") + "</div></div>").join("")
           : '<p class="sx-none">' + esc(T("No setting matches this search.")) + "</p>");
@@ -476,7 +474,7 @@ let doorButtonsWere = false;
       + err + sxGroupsHtml(sec)
       + (sec.note ? '<div class="sx-note">' + (typeof sec.noteHtml === "function" ? sec.noteHtml() : esc(sec.note())) + "</div>" : "");
   }
-  /** The Settings tab's whole page: the section list, and the page beside it; its search is the bar's (paintChrome). */
+  /** The Settings tab's whole page: the section list with its search, and the page beside it. */
   function settingsPageHtml() {
     onScreen("settings");
     const listed = sxListed();
@@ -487,6 +485,8 @@ let doorButtonsWere = false;
     const maintIsDef = maintDef && maintChord && StudioKeys.chordsEqual(maintChord, maintDef.def);
     const maintText = maintChord && (maintChord.code || maintChord.key) ? (maintIsDef ? "Ctrl+Shift+M" : StudioKeys.formatChord(maintChord)) : "";
     return '<div class="sxp"><nav class="sx-nav" aria-label="' + esc(T("Settings")) + '"><div class="grp">' + esc(T("Settings")) + "</div>"
+      + '<label class="sx-search">' + I("search") + '<input class="field" id="sxQ" type="search" autocomplete="off" placeholder="'
+      + esc(T("Search settings")) + '" aria-label="' + esc(T("Search settings")) + '" value="' + esc(S.sx.q || "") + '"></label>'
       + "<a" + saidOn("page", !searching && S.sx.sec === "all") + ' data-act="sx-all" tabindex="0">' + I("all") + "<span>" + esc(T("All settings")) + "</span></a>" /* plant:sx-all-row */
       + listed.map((x) => "<a" + saidOn("page", !searching && x.id === S.sx.sec) + ' data-act="sx-sec" data-v="' + x.id + '" tabindex="0">' /* plant:sx-all-two-marks */
         + I(x.glyph) + "<span>" + esc(x.name()) + "</span></a>").join("")
@@ -655,54 +655,52 @@ let doorButtonsWere = false;
     const winVal = d.window ? esc(d.window.replace("(maximised)", T("(maximised)"))) : unav;
     const notifVal = d.notifications === "unsupported" ? unav : (d.notifications === "supported" ? T("supported") : (d.notifications ? esc(d.notifications) : unav));
 
-    const tile = (k, v) => '<div class="mt-tile"><span class="mt-tile-k">' + esc(k) + '</span><span class="mt-tile-v">' + esc(v) + '</span></div>';
-    const tiles = [tile(T("Catalogs"), libTile), tile(T("Signing key"), keyTile), tile(T("Relay"), relayTile), tile(T("Background work"), bgTile),
-      tile(T("Last start"), startTile), tile(T("Last crash"), crashTile)];
-    const readings = [row(T("open catalogs"), d.openCatalogs != null ? esc(String(d.openCatalogs)) : unav), row(T("teams"), esc(teamsVal)),
-      row(T("engine"), d.enginePin ? '<span class="mono">' + esc(d.enginePin) + '</span>' : unav), row(T("spelling"), d.spelling ? esc(d.spelling) : unav),
-      row(T("window"), winVal), row(T("notifications"), notifVal), row(T("local memory used"), d.localMemory ? esc(d.localMemory) : unav),
-      row(T("Last start"), startVal), row(T("Last crash"), crashVal),
-      row(T("catalogs folder"), d.libraryFolder ? '<span class="mono">' + esc(d.libraryFolder) + '</span>' : unav),
-      row(T("data folder"), d.dataFolder ? '<span class="mono">' + esc(d.dataFolder) + '</span>' : unav)];
-    const actRow = (name, line, btn) => '<div class="mt-act-row"><div class="t"><b>' + esc(name) + '</b><small>' + esc(line) + '</small></div><div class="c">' + btn + '</div></div>';
-    const acts = [actRow(T("Copy report"), T("Every reading above as text, for whoever helps."), '<button class="btn sm" data-act="copy-report">' + I("copy") + esc(T("Copy report")) + '</button>'),
-      actRow(T("Re-read the catalogs"), T("Reads every catalog's folder again, as at a start."), '<button class="btn sm" data-act="reread-library">' + I("change") + esc(T("Re-read")) + '</button>'),
-      actRow(T("Reset Studio"), T("Returns Studio to a fresh install, keeping the licence, the teams and the catalog folders."), '<button class="btn sm" data-act="reset-studio-ask">' + esc(T("Reset Studio")) + '</button>')];
-    const note = '<p class="mt-note">' + esc(T("Reset defaults is in Settings, under Data and defaults.")) + '</p>';
-    const readingsHead = T("Readings");
-
-    /* THE FOUND PAGE (the designer's notes of 15 December): the tab's name as the crumb, the words typed as the heading, what matched
-       under its group, a group whose own name matches whole; with nothing matched, the one line. */
-    const q = String(S.mtQ || "").trim();
-    if (q) {
-      const want = searchFold(q), hit = (h) => sxWords(h).indexOf(want) >= 0;
-      const tilesHit = tiles.filter(hit);
-      const readHit = searchFold(readingsHead).indexOf(want) >= 0 ? readings : readings.filter(hit);
-      const actsHit = acts.filter(hit), noteHit = hit(note);
-      const any = tilesHit.length || readHit.length || actsHit.length || noteHit;
-      return '<div class="mt-page" data-mt-found>'
-        + '<div class="mt-head"><div class="mt-head-copy"><div class="sx-crumb">' + esc(T("Maintenance")) + '</div><h1 data-found-words>' + esc(q) + '</h1></div></div>'
-        + (tilesHit.length ? '<div class="mt-strip">' + tilesHit.join("") + '</div>' : "")
-        + (readHit.length ? '<div class="mt-group"><h3>' + esc(readingsHead) + '</h3><div class="mt-card">' + readHit.join("") + '</div></div>' : "")
-        + (actsHit.length ? '<div class="mt-group"><div class="mt-card">' + actsHit.join("") + '</div></div>' : "")
-        + (noteHit ? note : "")
-        + (any ? "" : '<p class="sx-none" data-mt-none>' + esc(T("Nothing in Maintenance matches this search.")) + '</p>')
-        + '</div>';
-    }
     return '<div class="mt-page">'
       + '<div class="mt-head">'
       + '<div class="mt-head-copy"><h1>' + esc(T("Maintenance")) + '</h1>'
       + '<p class="lede">' + esc(T("Diagnostics and repair.")) + '</p></div>'
       + '</div>'
-      + '<div class="mt-strip">' + tiles.join("") + '</div>'
-      + '<div class="mt-group">'
-      + '<h3>' + esc(readingsHead) + '</h3>'
-      + '<div class="mt-card">' + readings.join("") + '</div>'
+      + '<div class="mt-strip">'
+      + '<div class="mt-tile"><span class="mt-tile-k">' + esc(T("Catalogs")) + '</span><span class="mt-tile-v">' + esc(libTile) + '</span></div>'
+      + '<div class="mt-tile"><span class="mt-tile-k">' + esc(T("Signing key")) + '</span><span class="mt-tile-v">' + esc(keyTile) + '</span></div>'
+      + '<div class="mt-tile"><span class="mt-tile-k">' + esc(T("Relay")) + '</span><span class="mt-tile-v">' + esc(relayTile) + '</span></div>'
+      + '<div class="mt-tile"><span class="mt-tile-k">' + esc(T("Background work")) + '</span><span class="mt-tile-v">' + esc(bgTile) + '</span></div>'
+      + '<div class="mt-tile"><span class="mt-tile-k">' + esc(T("Last start")) + '</span><span class="mt-tile-v">' + esc(startTile) + '</span></div>'
+      + '<div class="mt-tile"><span class="mt-tile-k">' + esc(T("Last crash")) + '</span><span class="mt-tile-v">' + esc(crashTile) + '</span></div>'
       + '</div>'
       + '<div class="mt-group">'
-      + '<div class="mt-card">' + acts.join("") + '</div>'
+      + '<h3>' + esc(T("Readings")) + '</h3>'
+      + '<div class="mt-card">'
+      + row(T("open catalogs"), d.openCatalogs != null ? esc(String(d.openCatalogs)) : unav)
+      + row(T("teams"), esc(teamsVal))
+      + row(T("engine"), d.enginePin ? '<span class="mono">' + esc(d.enginePin) + '</span>' : unav)
+      + row(T("spelling"), d.spelling ? esc(d.spelling) : unav)
+      + row(T("window"), winVal)
+      + row(T("notifications"), notifVal)
+      + row(T("local memory used"), d.localMemory ? esc(d.localMemory) : unav)
+      + row(T("Last start"), startVal)
+      + row(T("Last crash"), crashVal)
+      + row(T("catalogs folder"), d.libraryFolder ? '<span class="mono">' + esc(d.libraryFolder) + '</span>' : unav)
+      + row(T("data folder"), d.dataFolder ? '<span class="mono">' + esc(d.dataFolder) + '</span>' : unav)
       + '</div>'
-      + note
+      + '</div>'
+      + '<div class="mt-group">'
+      + '<div class="mt-card">'
+      + '<div class="mt-act-row">'
+      + '<div class="t"><b>' + esc(T("Copy report")) + '</b><small>' + esc(T("Every reading above as text, for whoever helps.")) + '</small></div>'
+      + '<div class="c"><button class="btn sm" data-act="copy-report">' + I("copy") + esc(T("Copy report")) + '</button></div>'
+      + '</div>'
+      + '<div class="mt-act-row">'
+      + '<div class="t"><b>' + esc(T("Re-read the catalogs")) + '</b><small>' + esc(T("Reads every catalog's folder again, as at a start.")) + '</small></div>'
+      + '<div class="c"><button class="btn sm" data-act="reread-library">' + I("change") + esc(T("Re-read")) + '</button></div>'
+      + '</div>'
+      + '<div class="mt-act-row">'
+      + '<div class="t"><b>' + esc(T("Reset Studio")) + '</b><small>' + esc(T("Returns Studio to a fresh install, keeping the licence, the teams and the catalog folders.")) + '</small></div>'
+      + '<div class="c"><button class="btn sm" data-act="reset-studio-ask">' + esc(T("Reset Studio")) + '</button></div>'
+      + '</div>'
+      + '</div>'
+      + '</div>'
+      + '<p class="mt-note">' + esc(T("Reset defaults is in Settings, under Data and defaults.")) + '</p>'
       + '</div>';
   }
 
@@ -1978,7 +1976,7 @@ let doorButtonsWere = false;
     /* the all-sections page of Settings */
     "sx-all": () => {
       S.sx.sec = "all"; S.sx.q = ""; S.err = null;
-      paint();
+      paintMain();
     },
     /* a section of the Settings tab; a search typed is let go, since the section asked for is the answer wanted */
     "sx-sec": (el) => {
@@ -1986,7 +1984,7 @@ let doorButtonsWere = false;
       if (v === "all") { ACTS["sx-all"](); return; }
       if (!SX_SECTIONS.some((x) => x.id === v)) return;
       S.sx.sec = v; S.sx.q = ""; S.err = null;
-      paint();
+      paintMain();
     },
     /* Sign-in (board 980), from the door or from Account: the provider's name to the shell, which answers once the browser has come
        back, or refuses with its reason; "Use another account" is the same press, the provider's own page asking which account. A

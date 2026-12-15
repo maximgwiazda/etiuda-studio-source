@@ -607,17 +607,16 @@ async function main() {
       await enter(page);
       if (wants("rd7")) {
         const h0 = (await look(page)).hand.key;
-        /* MOVED (the designer's notes of 15 December): Review's search bar is greyed and takes no focus, so a field is laid in the page. */
-        const inField = await page.evaluate(() => { const f = document.createElement("input"); f.className = "field"; f.id = "rdField";
-          document.querySelector("#main").appendChild(f); f.focus(); return document.activeElement && document.activeElement.id; });
+        await page.focus("#q").catch(() => {});
+        const inField = await page.evaluate(() => document.activeElement && document.activeElement.id);
         await key(page, "ArrowDown"); await key(page, "j");
         const h1 = (await look(page)).hand.key;
-        await page.evaluate(() => { document.activeElement.blur(); document.querySelector("#rdField").remove(); document.querySelector("#stkStage").focus(); });
+        await page.evaluate(() => { document.activeElement.blur(); document.querySelector("#stkStage").focus(); });
         await key(page, "j");
         const h2 = (await look(page)).hand.key;
         await key(page, "ArrowDown"); await key(page, "k");
         const h3 = (await look(page)).hand.key;
-        check(inField === "rdField" && h1 === h0 && h2 !== h0 && h3 === h2, "rd7 J, K and the arrows move the hand and are silent while focus is in a field", { inField, h0, h1, h2, h3 });
+        check(inField === "q" && h1 === h0 && h2 !== h0 && h3 === h2, "rd7 J, K and the arrows move the hand and are silent while focus is in a field", { inField, h0, h1, h2, h3 });
       }
       if (wants("rd8")) {
         const at = async () => (await look(page)).hand.key;
