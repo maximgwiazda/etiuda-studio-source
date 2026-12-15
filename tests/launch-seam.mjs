@@ -25,7 +25,11 @@
  *   ls7 to ls11, the runs of ls1 to ls5 from the still before the flight to the end: no frame moves the mark's colour, the
  *       whole mark, the band under the corner or, once the mark stands there, any of its pixels by more than STEP_DE; its
  *       place and size follow the figure's path and its turn keeps its pace (smooth(), below)
- *   ls12 light, the same runs: the mark stands at least FLOOR from what lies under it in every frame
+ *   ls12 light, the same runs and ls13 to ls14: the mark stands at least FLOOR from what lies under it in every frame
+ *   ls13 to ls15, a key (light) and a click (light, dark) in the flight's last stretch, the mark wholly over the band: as ls1;
+ *       ls16 to ls18 as ls7; ls19 to ls21, the window usable within USABLE_MS of the press (usable())
+ *   ls22 light key, ls23 dark click, earlier in the flight: the window usable within USABLE_MS of the press. A dark key is
+ *       not run: keys end the opening only before the page is ready, and the page takes its theme when it is
  * Exit 0 when every check holds, 1 when any fails.
  */
 import fs from "node:fs";
@@ -50,7 +54,10 @@ const LEAD = Math.round((2780 - FREEZE_MS) / STEP);
 const STRONG = 10;
 /* Steps after LEAD, from the frame before the landing: 16 is 256 ms on, inside the landing's 350 ms. */
 const CUT_STEP = LEAD + 16, FLIGHT_STEP = LEAD + 1;
-const CLIP = { x: 0, y: 0, width: 200, height: 48 };
+const CLIP = { x: 0, y: 0, width: 200, height: 48 }, PANE = { x: 0, y: 40, width: 240, height: 200 };
+/* CUTS IN THE FLIGHT. In its last stretch, the mark wholly over the band, the window is usable within USABLE_MS of the press
+   while the corner mark finishes its blend on the opening's own clock; earlier, the cut lands at once. */
+const LAST_MS = 2840, EARLY_MS = 2550, USABLE_MS = 200;
 
 let checks = 0, fails = 0;
 function check(ok, line, detail) {
@@ -243,7 +250,8 @@ function clockInit(freezeAt) {
     const veil = document.querySelector(".e-launch-veil");
     const op = window.StudioOpening;
     return { clock: st ? st.clockMs : -1, ended: st ? st.ended : null, veil: !!veil,
-      phase: op && op.getCornerPhase ? op.getCornerPhase() : null, cx: st ? st.cx : 0, cy: st ? st.cy : 0, size: st ? st.size : 0 };
+      phase: op && op.getCornerPhase ? op.getCornerPhase() : null, cx: st ? st.cx : 0, cy: st ? st.cy : 0, size: st ? st.size : 0,
+      through: !veil || getComputedStyle(veil).pointerEvents === "none" };
   };
 }
 
@@ -273,20 +281,23 @@ async function scenario(browser, name, theme, cut, hold) {
     return { x: r.left, y: r.top, w: r.width, h: r.height, c0, band: document.getElementById("band").getBoundingClientRect().bottom, dark: document.documentElement.getAttribute("data-theme") === "dark" };
   });
   const frames = [];
-  let cutDone = !cut, afterVeil = 0;
+  let cutDone = !cut, cutAt = -1, afterVeil = 0;
   for (let i = 0; i < 220; i++) {
     const s = await page.evaluate((ms) => window.__step(ms), STEP);
-    if (!cutDone && i + 1 >= cut.step) {
+    if (!cutDone && (cut.at ? s.clock >= cut.at : i + 1 >= cut.step)) {
       cutDone = true;
+      cutAt = i;
       if (cut.by === "key") await page.keyboard.press("Shift");
       else await page.mouse.click(1240, 760);
       s.cut = true;
     }
-    if (hold && i === CUT_STEP + 5) await page.evaluate(() => window.__release());
+    if (hold && (cut && cut.at ? cutAt >= 0 && i === cutAt + 5 : i === CUT_STEP + 5)) await page.evaluate(() => window.__release());
     const png = await page.screenshot({ clip: CLIP, type: "png" });
     const mark = readMark(decodePng(png), box);
     const seen = await seeFlying(page, box, s, frames.length ? [frames[0].seen.ground] : []);
-    frames.push(Object.assign(s, { png, mark, seen }));
+    /* The window's rail and chrome, read for when the window stands usable after a cut. */
+    const pane = cut && cut.at ? await page.screenshot({ clip: PANE, type: "png" }) : null;
+    frames.push(Object.assign(s, { png, mark, seen, pane }));
     if (!s.veil && ++afterVeil > 10) break;
   }
   await page.close();
@@ -357,6 +368,23 @@ function smooth(id, run, label) {
   return weakest;
 }
 
+/** Steps from the press until the window's rail and chrome stand as they do at the end (mean CIE76 under 1.5 a pixel), and
+    the veil takes no press from the frame after the press on (each frame's state is read before that frame's press). */
+function usable(id, run, label) {
+  const got = run.frames, at = got.findIndex((f) => f.cut), last = decodePng(got[got.length - 1].pane);
+  let settled = -1;
+  for (let i = at; i < got.length && settled < 0; i++) {
+    const img = decodePng(got[i].pane);
+    let sum = 0;
+    for (let k = 0; k < img.px.length; k += 3) sum += dE(labOf(img.px[k], img.px[k + 1], img.px[k + 2]), labOf(last.px[k], last.px[k + 1], last.px[k + 2]));
+    if (sum / (img.px.length / 3) < 1.5) settled = i;
+  }
+  const ms = settled < 0 ? Infinity : (settled - at) * STEP;
+  const open = got.slice(at + 1).every((f) => f.through);
+  check(at >= 0 && ms <= USABLE_MS && open, id + " " + label + " (pressed at " + Math.round(got[at].clock) + " ms, the window stood in " + ms
+    + " ms, the veil let presses through from the press: " + open + ")");
+}
+
 function keep(run) {
   if (!SHOTS) return;
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -390,10 +418,16 @@ async function main() {
       ["ls3", "light-key", "light", { step: CUT_STEP, by: "key" }, true, "light, a key once the mark is in the corner: the same"],
       ["ls4", "light-click", "light", { step: CUT_STEP, by: "click" }, false, "light, a click in the landing: the same"],
       ["ls5", "dark-click", "dark", { step: CUT_STEP, by: "click" }, false, "dark, a click in the landing: the same"],
+      ["ls13", "light-last-key", "light", { at: LAST_MS, by: "key" }, true, "light, a key in the flight's last stretch: the same"],
+      ["ls14", "light-last-click", "light", { at: LAST_MS, by: "click" }, false, "light, a click in the flight's last stretch: the same"],
+      ["ls15", "dark-last-click", "dark", { at: LAST_MS, by: "click" }, false, "dark, a click in the flight's last stretch: the same"],
     ];
     const SMOOTH = { ls1: ["ls7", "light, played through: the big mark becomes the corner's by degrees, no step"],
       ls2: ["ls8", "dark, played through: the same"], ls3: ["ls9", "light, a key once in the corner: the same"],
-      ls4: ["ls10", "light, a click in the landing: the same"], ls5: ["ls11", "dark, a click in the landing: the same"] };
+      ls4: ["ls10", "light, a click in the landing: the same"], ls5: ["ls11", "dark, a click in the landing: the same"],
+      ls13: ["ls16", "light, a key in the last stretch: the corner mark finishes by degrees"],
+      ls14: ["ls17", "light, a click in the last stretch: the same"], ls15: ["ls18", "dark, a click in the last stretch: the same"] };
+    const USABLE = { ls13: "ls19", ls14: "ls20", ls15: "ls21" };
     let lightWeakest = Infinity;
     for (const [id, name, theme, cut, hold, label] of plan) {
       const run = await scenario(browser, name, theme, cut, hold);
@@ -402,6 +436,14 @@ async function main() {
       judge(id, run, landed, label);
       const weak = smooth(SMOOTH[id][0], run, SMOOTH[id][1]);
       if (theme === "light") lightWeakest = Math.min(lightWeakest, weak);
+      if (USABLE[id]) usable(USABLE[id], run, theme + ", the same cut: the window usable within " + USABLE_MS + " ms of the press");
+    }
+    /* Earlier in the flight the cut lands at once: the window usable within the same time. */
+    for (const [id, name, theme, by, hold] of [["ls22", "light-early-key", "light", "key", true], ["ls23", "dark-early-click", "dark", "click", false]]) {
+      const run = await scenario(browser, name, theme, { at: EARLY_MS, by }, hold);
+      keep(run);
+      if ((theme === "dark") !== run.darkOn) { check(false, id + " the page took the " + theme + " theme"); continue; }
+      usable(id, run, theme + ", a " + by + " in the flight before the band: the window usable within " + USABLE_MS + " ms of the press");
     }
     check(lightWeakest >= FLOOR, "ls12 light: the mark stands at least " + FLOOR + " from what lies under it in every frame of the flight and the landing (weakest "
       + lightWeakest.toFixed(1) + ")");

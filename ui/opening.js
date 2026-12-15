@@ -555,6 +555,15 @@
       if (body && body.classList) body.classList.add("e-band-in", "e-mark-held");
       if (veil && veil.classList) veil.classList.add("e-band-in");
     }
+    /** The mark's box wholly within the band, as the copy stands this frame. */
+    function overBand() {
+      const fig = currentOpeningFig, box = cornerBox(true), br = bandShown ? bandRect() : null;
+      if (!fig || !box || !br || !(fig.k > 0)) return false;
+      const c0 = cornerTarget(box), s = fig.k / c0.k;
+      return fig.cy + (box.y + box.h - c0.cy) * s <= br.bottom && fig.cx + (box.x - c0.cx) * s >= br.left;
+    }
+    const CUT_MS = 150;
+    let cutAt = null;
     function bandRect() {
       const b = doc && typeof doc.getElementById === "function" ? doc.getElementById("band") : null;
       const r = b && typeof b.getBoundingClientRect === "function" ? b.getBoundingClientRect() : null;
@@ -663,10 +672,16 @@
       if (failsafeTimer && clearTimer) { clearTimer(failsafeTimer); failsafeTimer = 0; }
       const now = (win && win.performance ? win.performance.now() : Date.now());
       state.ms = now - t0;
-      /* A press once the mark stands in the corner lets the landing play out under it, the window already taking input:
-         cut there, the veil's fade would cross the mark's ink and the ground together and bring the gap back. */
-      playingOut = !isStillMotion && !!veil && (state.skipped || false) && openingMs >= TIMING.LAND * 1000 - 1
+      /* A press once the mark is wholly over the band, or stands in the corner, lets the rest play out under it on the
+         opening's own clock (0.45 s at most), the window taking input at once and standing within CUT_MS: cut there, the
+         veil's fade would cross the mark's ink and the ground together and bring the gap back. A press earlier, the mark
+         not yet over the band, lands at once, the window and its corner mark coming in within CUT_MS. */
+      const cut = !isStillMotion && !!veil && (state.skipped || false);
+      const lastStretch = cut && !landed && overBand();
+      playingOut = cut && (lastStretch || openingMs >= TIMING.LAND * 1000 - 1)
         && openingMs < TIMING.ARRIVE * 1000 && !!(rafId && win && win.requestAnimationFrame);
+      if (cut && !landed && body && body.style && body.style.setProperty) body.style.setProperty("--e-launch-out", CUT_MS / 1000 + "s");
+      if (playingOut && !landed) cutAt = now;
       if (!playingOut && rafId && win && win.cancelAnimationFrame) {
         win.cancelAnimationFrame(rafId);
         rafId = 0;
@@ -714,6 +729,7 @@
           if (body && body.classList) {
             body.classList.remove("e-launch-out", "e-landed", "e-band-in");
           }
+          if (body && body.style && body.style.removeProperty) body.style.removeProperty("--e-launch-out");
         }, isStillMotion ? 0 : 350);
       } else {
         if (body && body.classList) {
@@ -810,6 +826,8 @@
       const curH = (win && win.innerHeight) || 880;
       const aim = cornerBox(true);
       const fig = figureAt(t, curW, curH, aim);
+      /* Cut in the last stretch: the window's ground goes within CUT_MS of the press. */
+      if (cutAt != null) fig.ground = Math.min(fig.ground, 1 - ease((now - cutAt) / CUT_MS));
       fig.t = t;
       currentOpeningFig = fig;
 
