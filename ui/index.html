@@ -3346,6 +3346,10 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 /* A field's label is said in the bubble's own line, as the desk's "Type RESET to confirm.", and no rule divides it. */
 .dlg.bub .kv{gap:0;padding:0 0 8px;border-top:0}
 .dlg.bub .kv .k{font:13.5px/1.5 var(--sans);letter-spacing:0;text-transform:none}
+/* THE RELAY NOTICE (app.js relayLapseCoverHtml): paragraphs 9 px apart; with several teams, each one's name in bold and a hairline between. */
+.dlg.bub .lp p{margin:0 0 9px}
+.dlg.bub .lp-name{display:block;margin:0 0 4px;font-weight:700;color:var(--bub-ink)}
+.dlg.bub .lp+.lp{border-top:1px solid rgba(255,255,255,.28);padding-top:9px}
 .dlg.bub .foot{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center;background:none;
   margin-top:4px;padding:0;border-top:0}
 .dlg.bub .btn{background:rgba(0,0,0,.14);color:#fff;border-color:transparent;font-weight:600}
