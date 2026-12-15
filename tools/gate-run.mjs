@@ -1555,7 +1555,7 @@ function gitTree() {
   return git(["rev-parse", "HEAD^{tree}"]) || "no commit";
 }
 
-const SKIP_DIRS = new Set([".git", "node_modules", ".plant-hold"]);
+const SKIP_DIRS = new Set([".git", "node_modules", ".plant-hold", "dist"]);
 
 function walkInto(dir, prefix, out) {
   let entries;
@@ -1609,7 +1609,7 @@ function treeFiles() {
   if (gitAnswered && names.length) return { how: "git ls-files -co --exclude-standard", files: names.sort(), unmerged: unmergedPaths() };
   const out = [];
   walkInto(ROOT, "", out);
-  return { how: "walk skipping .git, node_modules and .plant-hold", files: out.sort(), unmerged: 0, gitFailed: !gitAnswered };
+  return { how: "walk skipping .git, node_modules, .plant-hold and dist", files: out.sort(), unmerged: 0, gitFailed: !gitAnswered };
 }
 
 function unmergedPaths() {

@@ -9,7 +9,7 @@
  * value not of a secret's shape stops the pack. Every line this prints says "present" or "absent" and never the value, and the
  * summary is read back from the packaged resources, so two packages are told apart without opening the secret.
  *
- * The output folder is ../etiuda-studio-dist or ETIUDA_STUDIO_DIST, outside the tree. tests/sign-in.mjs si65 drives every path here.
+ * The output folder is dist/ in the tree or ETIUDA_STUDIO_DIST. tests/sign-in.mjs si65 drives every path here.
  */
 "use strict";
 const fs = require("node:fs");

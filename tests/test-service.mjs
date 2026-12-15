@@ -280,7 +280,7 @@ try {
   }, "ts6b with plant:sell-ts-file, plant:sell-ts-var and plant:sell-ts-asar each put in another form, the loose file, the variable and the asar's fields each go unrefused");
   /* The release profile: this tree's own package, in the folder electron-builder.js writes to, carries no test service file. */
   if (process.env.ETIUDA_PROFILE === "release" || process.env.ETIUDA_PROFILE === "nightly") {
-    const own = path.join(path.resolve(process.env.ETIUDA_STUDIO_DIST || path.resolve(ROOT, "..", "etiuda-studio-dist")), "win-unpacked", "resources");
+    const own = path.join(path.resolve(process.env.ETIUDA_STUDIO_DIST || path.resolve(ROOT, "dist")), "win-unpacked", "resources");
     const ownSaid = S.testServiceProblems({ resources: own });
     check(ownSaid.length === 0, "ts6c the release profile finds no test service package in " + own + (ownSaid.length ? ": " + ownSaid.join("; ") : ""));
   } else check(true, "ts6c outside the release profile, this tree's own package is not read (ETIUDA_PROFILE is not release or nightly)");

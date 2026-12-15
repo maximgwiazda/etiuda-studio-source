@@ -90,7 +90,7 @@ check(!/github\.com/i.test(JSON.stringify(linux)),
   "2e and nothing in the config a Linux build reads names a repository's address");
 
 /* ---- 3. THE SPELLING DICTIONARIES ------------------------------------------------------------- */
-const output = process.env.ETIUDA_STUDIO_DIST || path.resolve(ROOT, "..", "etiuda-studio-dist");
+const output = process.env.ETIUDA_STUDIO_DIST || path.resolve(ROOT, "dist");
 check(JSON.stringify(linux.linux.extraResources) === JSON.stringify([{ from: path.join(output, ".dictionaries"), to: "dictionaries" }])
       && win.extraResources === undefined && win.nsis.extraResources === undefined
       && JSON.stringify(win.win.extraResources) === JSON.stringify([{ from: "engine/pinned/shell/policy", to: "policy" }]),

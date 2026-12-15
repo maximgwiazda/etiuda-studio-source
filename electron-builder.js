@@ -1,7 +1,7 @@
 // Packaging: the shell, the interface, the modules and the pinned engine become a Windows
 // installer, the same shape as the engine's.
 //
-//   npm run package        the installer, into ../etiuda-studio-dist or $ETIUDA_STUDIO_DIST
+//   npm run package        the installer, into dist/ or $ETIUDA_STUDIO_DIST
 //   npm run package:dir    the unpacked app only, no installer, for a quick look
 //
 // electron-builder finds this file by name. CommonJS because package.json declares no module
@@ -35,10 +35,9 @@ const now = new Date();
 const released = releasedEnv || now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0")
   + "-" + String(now.getDate()).padStart(2, "0");
 
-// An absolute path is local to one machine. The default is a SIBLING of this checkout rather
-// than dist/ inside it, so that nothing an installer build writes can ever be picked up by the
-// content scan, by a gate walking the tree, or by the allowlist below; ETIUDA_STUDIO_DIST moves
-// it elsewhere.
+// An absolute path is local to one machine. The default is dist/ in this tree, as the desk's is;
+// every walker of the tree skips it and the allowlist below never packs it. ETIUDA_STUDIO_DIST
+// moves it elsewhere.
 // A LINUX BUILD is one electron-builder was asked for with --linux, which tools/package.mjs passes on
 // a Linux machine. Read from the command line rather than from a variable so that a bare
 // `electron-builder --linux` is the same build; a Windows build, and every test that requires this
@@ -54,7 +53,7 @@ const LINUX_BUILD = process.argv.indexOf("--linux") > -1;
 const LINUX_METADATA = { desktopName: "etiuda-studio.desktop", homepage: "https://etiuda.dev",
   license: "LicenseRef-Etiuda-EULA" };
 
-const output = process.env.ETIUDA_STUDIO_DIST || path.resolve(__dirname, "..", "etiuda-studio-dist");
+const output = process.env.ETIUDA_STUDIO_DIST || path.resolve(__dirname, "dist");
 
 // GOOGLE'S CLIENT SECRET (tools/signin-secret.cjs): copied into resources only when ETIUDA_GOOGLE_CLIENT_SECRET is set for the
 // packaging command, written by beforePack below; unset, both desks' resources are as before. Its value is never in this tree.
@@ -290,7 +289,7 @@ module.exports = linuxTest.linuxTestConfig(sellerAddress.sellerConfig(testServic
   //   NO SIGNING. Linux checks no signature on a .deb or an AppImage at install; signing on this
   // platform means signing an apt repository, which is a later step (the same report, section 2).
   //   The icon is a PNG drawn out of packaging/etiuda-studio.ico by tools/package.mjs at build time
-  // and written outside this tree, so no derived picture is committed beside the one it came from.
+  // and written into the output folder, so no derived picture is committed beside the one it came from.
   linux: {
     target: [{ target: "deb", arch: ["x64"] }, { target: "AppImage", arch: ["x64"] }],
     executableName: "etiuda-studio",
