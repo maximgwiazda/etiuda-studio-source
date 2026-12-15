@@ -487,7 +487,7 @@ let doorButtonsWere = false;
     return '<div class="sxp"><nav class="sx-nav" aria-label="' + esc(T("Settings")) + '"><div class="grp">' + esc(T("Settings")) + "</div>"
       + '<label class="sx-search">' + I("search") + '<input class="field" id="sxQ" type="search" autocomplete="off" placeholder="'
       + esc(T("Search settings")) + '" aria-label="' + esc(T("Search settings")) + '" value="' + esc(S.sx.q || "") + '"></label>'
-      + "<a" + saidOn("page", !searching && S.sx.sec === "all") + ' data-act="sx-all" tabindex="0">' + I("facts") + "<span>" + esc(T("All settings")) + "</span></a>" /* plant:sx-all-row */
+      + "<a" + saidOn("page", !searching && S.sx.sec === "all") + ' data-act="sx-all" tabindex="0">' + I("all") + "<span>" + esc(T("All settings")) + "</span></a>" /* plant:sx-all-row */
       + listed.map((x) => "<a" + saidOn("page", !searching && x.id === S.sx.sec) + ' data-act="sx-sec" data-v="' + x.id + '" tabindex="0">' /* plant:sx-all-two-marks */
         + I(x.glyph) + "<span>" + esc(x.name()) + "</span></a>").join("")
       + '<div class="sx-foot"><a class="sx-nav-link" data-act="to-screen" data-v="maintenance" tabindex="0" title="'
