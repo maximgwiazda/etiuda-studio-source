@@ -2170,8 +2170,8 @@ async function main(argv) {
     /* MOVED 2026-12-02 (rows that open): was "the Desks table has a column for each member's Etiuda version, the version where the desk
        reported one and not reported yet where it has not"; the version is a fact of the opened row, and only where the desk reported one. */
     const en = await paint5("en", "d:" + DA.id), pl = await paint5("pl", "d:" + DA.id), silent = await paint5("en", "d:" + DD.id);
-    return text(en).indexOf("Etiuda 2.0.0") >= 0 && text(pl).indexOf("Etiuda 2.0.0") >= 0 && /Członkowie zespołu/.test(text(pl))
-      && !/Etiuda \d/.test(text(silent).replace(/Etiuda Studio/g, "")) && /data-tp-part="d:k-/.test(silent);
+    return text(en).indexOf("Etiuda Desk 2.0.0") >= 0 && text(pl).indexOf("Etiuda Desk 2.0.0") >= 0 && /Członkowie zespołu/.test(text(pl))
+      && !/Etiuda Desk \d/.test(text(silent).replace(/Etiuda Studio/g, "")) && /data-tp-part="d:k-/.test(silent);
   };
   await leg("p5b an opened row says the member's Etiuda version where the desk reported one and no version where it has not, in English and in"
     + " Polish (red where the version is not there)", async () => p5b(source));

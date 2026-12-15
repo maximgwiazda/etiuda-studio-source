@@ -1895,7 +1895,7 @@ async function main() {
       await page.evaluate(() => { const b = document.querySelector('[data-act="stk-above-no"]'); if (b) b.click(); });
       await page.waitForFunction(() => {
         const d = document.querySelector('.rv-above[data-above][role="alertdialog"]');
-        return d && /Etiuda 99\.0 or newer/.test(d.textContent || "");
+        return d && /Etiuda Desk 99\.0 or newer/.test(d.textContent || "");
       }, { timeout: 5000 }).catch(() => {});
       const q2 = await page.evaluate(() => {
         const d = document.querySelector('.rv-above[data-above][role="alertdialog"]');
@@ -1928,13 +1928,13 @@ async function main() {
       await page.waitForFunction(() => /^Apply decided/.test((document.querySelector("#stkApply") || {}).textContent || ""), { timeout: 8000 }).catch(() => {});
       await idle(page);
       const t3 = await tray(page);
-      check(/cannot show\. Archiving keeps it whole\./.test(q1) && /Etiuda 99\.0 or newer/.test(q2)
+      check(/cannot show\. Archiving keeps it whole\./.test(q1) && /Etiuda Desk 99\.0 or newer/.test(q2)
         && !calls1.some((c) => c[0] === "proposalDecide" && c[1] === "S:\\inbox\\winter.ec")
         && calls1.some((c) => c[0] === "proposalDecide" && c[1] === "S:\\inbox\\desk-four.ec")
         && calls1.some((c) => c[0] === "leaveFinding")
         && t1.rows.length === 2 && t1.rows.every((r) => r.ref === "Not applied: This proposal holds things this Studio cannot show. Archiving keeps it whole." && r.back)
         && t2.rows.length === 0 && t2.wholes.some((w) => /^winter-prices\.csv/.test(w))
-        && t3.rows.length === 3 && t3.rows.every((r) => /^Not applied: This proposal asks for Etiuda 99\.0 or newer/.test(r.ref)),
+        && t3.rows.length === 3 && t3.rows.every((r) => /^Not applied: This proposal asks for Etiuda Desk 99\.0 or newer/.test(r.ref)),
         "rd48 archive question asks once per aboveEngine/unknownHead file before archiving; Cancel keeps its rows in Decided with a reason without archiving while other files apply; Archive anyway applies it",
         { q1, q2, calls1: calls1.map((c) => c[0] + ":" + c[1]), t1: t1.rows.map((r) => [r.t, r.ref]), t2: [t2.rows.length, t2.wholes], t3: t3.rows.map((r) => r.ref) });
       await page.close();

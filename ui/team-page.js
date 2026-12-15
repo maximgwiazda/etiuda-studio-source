@@ -245,10 +245,10 @@
     if (p.state !== "nosign") {
       if (p.desks.length > 1) {
         parts.push(["desk", T("Computers: {N} of 3", { N: p.desks.length }), ""]);
-        p.desks.forEach((c, k) => parts.push(["#" + (k + 1), T("Last seen {WHEN} · Etiuda {V}", { WHEN: c.seen ? tpWhen(c.seen) : "", V: c.r.version || "" }) + (c.r.below ? " · " + T("Update required") : ""), c.r.below ? "look" : ""]));
+        p.desks.forEach((c, k) => parts.push(["#" + (k + 1), T("Last seen {WHEN} · Etiuda Desk {V}", { WHEN: c.seen ? tpWhen(c.seen) : "", V: c.r.version || "" }) + (c.r.below ? " · " + T("Update required") : ""), c.r.below ? "look" : ""]));
       } else {
         if (top.seen) parts.push(["clock", T("Last seen {WHEN}", { WHEN: tpWhen(top.seen) }), ""]);
-        if (top.r.version) parts.push(["info", /* plant:p5-page-version */ T("Etiuda {V}", { V: top.r.version }) + (top.r.below ? " · " + T("Update required") : ""), top.r.below ? "look" : ""]);
+        if (top.r.version) parts.push(["info", /* plant:p5-page-version */ T("Etiuda Desk {V}", { V: top.r.version }) + (top.r.below ? " · " + T("Update required") : ""), top.r.below ? "look" : ""]);
         if (p.person) parts.push(["desk", T("Computers: {N} of 3", { N: 1 }), ""]);
       }
     }

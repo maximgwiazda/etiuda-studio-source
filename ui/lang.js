@@ -544,8 +544,8 @@
     "decided in an earlier review": "rozstrzygnięte już wcześniej",
     "Check first": "Do sprawdzenia",
     "Whose proposal this is": "Czyja to propozycja",
-    "This proposal asks for Etiuda {VERSION} or newer, and this Studio works with Etiuda {ENGINE}, so it may not show everything in it. Archiving keeps the proposal whole, and a newer Etiuda Studio shows all of it.":
-      "Ta propozycja wymaga Etiudy w wersji {VERSION} lub nowszej, a to Studio współpracuje z Etiudą w wersji {ENGINE}, więc może nie pokazać wszystkiego, co w niej jest. Archiwizacja zachowa propozycję w całości, a nowsza wersja Etiudy Studio pokaże ją całą.",
+    "This proposal asks for Etiuda Desk {VERSION} or newer, and this Studio works with Etiuda Desk {ENGINE}, so it may not show everything in it. Archiving keeps the proposal whole, and a newer Etiuda Studio shows all of it.":
+      "Ta propozycja wymaga Etiudy Desk w wersji {VERSION} lub nowszej, a to Studio współpracuje z Etiudą Desk w wersji {ENGINE}, więc może nie pokazać wszystkiego, co w niej jest. Archiwizacja zachowa propozycję w całości, a nowsza wersja Etiudy Studio pokaże ją całą.",
     "This proposal holds things this Studio cannot show. Archiving keeps it whole.":
       "Ta propozycja zawiera coś, czego to Studio nie potrafi pokazać. Archiwizacja zachowa ją w całości.",
     "Archive anyway?": "Zarchiwizować mimo to?",
@@ -1671,9 +1671,9 @@
     "Version": "Wersja",
     "Released on {DATE}": "z {DATE}",
     "Publishes for": "Zgodność",
-    "Etiuda {ENGINE} and later": "Etiuda od wersji {ENGINE}",
+    "Etiuda Desk {ENGINE} and later": "Etiuda Desk od wersji {ENGINE}",
     "Every revision this Studio publishes opens on a desk running that version or a newer one.":
-      "Każde wydanie z tego Studia otworzy się na stanowisku z tą wersją Etiudy lub nowszą.",
+      "Każde wydanie z tego Studia otworzy się na stanowisku z tą wersją Etiudy Desk lub nowszą.",
     "Etiuda End-User Licence Agreement": "Umowa licencyjna Etiudy",
     "An organisation holds a subscription to Etiuda with Studio for each author it names. Publishing is open while the subscription is current, and the catalogs stay the organisation's own, to open, edit and export at any time.":
       "Organizacja ma subskrypcję Etiudy ze Studiem dla każdego ze swoich autorów. Publikowanie jest"
@@ -1739,9 +1739,9 @@
        codes it can read arrive as {READS}, a comma-separated list, because "en and pl" would put
        an English conjunction inside a Polish sentence. */
     "{LANG}: a desk built from this engine has no columns for it and refuses a catalog that declares it. It reads {READS}. Adding a column is an engine release.":
-      "{LANG}: Etiuda na stanowiskach w obecnej wersji nie obsługuje tego języka i nie wczyta"
+      "{LANG}: Etiuda Desk w obecnej wersji nie obsługuje tego języka i nie wczyta"
       + " katalogu, który go zawiera. Obsługuje: {READS}. Nowy język przychodzi z nową wersją"
-      + " Etiudy.",
+      + " Etiudy Desk.",
     "Remove {LANG} and its text?":
       "Usunąć język {LANG} wraz z tekstem?",
     /* words: placeholder */
@@ -2029,14 +2029,14 @@
     "This Studio's saved data were written by a newer Etiuda Studio, so this version leaves them untouched. Installing the newest Etiuda Studio opens them as they were.":
       "Dane tego Studia zapisała nowsza wersja Etiudy Studio, więc ta wersja zostawia je nietknięte. Po zainstalowaniu najnowszej wersji Etiudy Studio otworzą się bez zmian.",
     /* the copywriter's (081eb32e) */
-    "This revision needs Etiuda {VERSION} or newer, and these desks run an older one: {NAMES}. They keep the revision they have until a newer Etiuda is installed there.":
-      "Ta wersja wymaga Etiudy {VERSION} lub nowszej, a te stanowiska mają starszą: {NAMES}. Pozostaną przy wersji, którą mają, dopóki nie zostanie na nich zainstalowana nowsza Etiuda.",
+    "This revision needs Etiuda Desk {VERSION} or newer, and these desks run an older one: {NAMES}. They keep the revision they have until a newer Etiuda Desk is installed there.":
+      "Ta wersja wymaga Etiudy Desk {VERSION} lub nowszej, a te stanowiska mają starszą: {NAMES}. Pozostaną przy wersji, którą mają, dopóki nie zostanie na nich zainstalowana nowsza Etiuda Desk.",
     /* the copywriter's (f21c8b89): the desks that have not reported a version, one and more */
-    "1 desk has not reported its version yet, so it may need a newer Etiuda too.":
-      "Jedno stanowisko nie podało jeszcze wersji, więc także ono może potrzebować nowszej Etiudy.",
+    "1 desk has not reported its version yet, so it may need a newer Etiuda Desk too.":
+      "Jedno stanowisko nie podało jeszcze wersji, więc także ono może potrzebować nowszej Etiudy Desk.",
     /* the copywriter's (f21c8b89) */
-    "Desks that have not reported their version yet: {N}. Some of them may need a newer Etiuda too.":
-      "Stanowiska, które nie podały jeszcze wersji: {N}. Także one mogą potrzebować nowszej Etiudy.",
+    "Desks that have not reported their version yet: {N}. Some of them may need a newer Etiuda Desk too.":
+      "Stanowiska, które nie podały jeszcze wersji: {N}. Także one mogą potrzebować nowszej Etiudy Desk.",
     /* the copywriter's (081eb32e) */
     /* the copywriter's (081eb32e) */
     "{FILE} was not used: {WHY}": "Plik {FILE} nie został użyty: {WHY}",
@@ -2725,9 +2725,9 @@
     /* A catalog chooses its team, on the page (board 962 stage 5, T5): the cover's third choice, the Teams screen's Add a catalog to
        this team, the Writes to row of a team of several catalogs and the Desks screen's team catalog. */
     "The team": "Zespół",
-    "These team members run an Etiuda older than {VERSION}, which may mix up this team's catalogs until it is updated: {NAMES}.": "Ci członkowie zespołu mają Etiudę starszą niż {VERSION}, która do czasu aktualizacji może mylić katalogi tego zespołu: {NAMES}.",
-    "1 team member has not reported its version yet, so it may run an older Etiuda too.": "Od jednego członka zespołu nie ma jeszcze wersji, więc także tam może działać starsza Etiuda.",
-    "Team members that have not reported their version yet: {N}. Some of them may run an older Etiuda too.": "Członkowie zespołu bez podanej jeszcze wersji: {N}. Także u części z nich może działać starsza Etiuda.",
+    "These team members run an Etiuda Desk older than {VERSION}, which may mix up this team's catalogs until it is updated: {NAMES}.": "Ci członkowie zespołu mają Etiudę Desk starszą niż {VERSION}, która do czasu aktualizacji może mylić katalogi tego zespołu: {NAMES}.",
+    "1 team member has not reported its version yet, so it may run an older Etiuda Desk too.": "Od jednego członka zespołu nie ma jeszcze wersji, więc także tam może działać starsza Etiuda Desk.",
+    "Team members that have not reported their version yet: {N}. Some of them may run an older Etiuda Desk too.": "Członkowie zespołu bez podanej jeszcze wersji: {N}. Także u części z nich może działać starsza Etiuda Desk.",
     "Add it all the same": "Dodaj mimo to",
     "Add to this team": "Dodaj do tego zespołu",
     "The catalog is in the team now, and every team member receives it.": "Katalog jest już w zespole i trafia do wszystkich jego członków.",
@@ -3768,11 +3768,11 @@
     /* Account's Seat row for Studio trials (states 4, 5, 6 and 6a). */
     "Trial, day {N} of 14": "Okres próbny, dzień {N} z 14",
     "Trial until {DATE}": "Okres próbny do {DATE}",
-    "Etiuda Studio's own fourteen days, until {STUDIO_END}. Etiuda on this account runs on them too: its own fourteen days ended on {DESK_END}.":
-      "Własne czternaście dni Etiudy Studio, do {STUDIO_END}. Etiuda na tym koncie też z nich korzysta: jej własne czternaście dni skończyły się {DESK_END}.",
+    "Etiuda Studio's own fourteen days, until {STUDIO_END}. Etiuda Desk on this account runs on them too: its own fourteen days ended on {DESK_END}.":
+      "Własne czternaście dni Etiudy Studio, do {STUDIO_END}. Etiuda Desk na tym koncie też z nich korzysta: jej własne czternaście dni skończyły się {DESK_END}.",
     "Trial ended": "Okres próbny skończony",
-    "Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda's on {DESK_END}. Catalogs open again once a licence is bought. Each catalog's draft can be saved as a catalog file meanwhile.":
-      "Okres próbny Etiudy Studio zakończył się {STUDIO_END}, a Etiudy {DESK_END}. Katalogi otworzą się ponownie po zakupie licencji. Do tego czasu szkic każdego katalogu można zapisać jako plik katalogu.",
+    "Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda Desk's on {DESK_END}. Catalogs open again once a licence is bought. Each catalog's draft can be saved as a catalog file meanwhile.":
+      "Okres próbny Etiudy Studio zakończył się {STUDIO_END}, a Etiudy Desk {DESK_END}. Katalogi otworzą się ponownie po zakupie licencji. Do tego czasu szkic każdego katalogu można zapisać jako plik katalogu.",
     "Etiuda Studio's trial ended on {STUDIO_END}. Catalogs open again once a licence is bought. Each catalog's draft can be saved as a catalog file meanwhile.":
       "Okres próbny Etiudy Studio zakończył się {STUDIO_END}. Katalogi otworzą się ponownie po zakupie licencji. Do tego czasu szkic każdego katalogu można zapisać jako plik katalogu.",
     /* Trial-ended without an end date: the copywriter's line (finding 17). */
@@ -3945,8 +3945,8 @@
     "Joined {DATE}, by invitation": "Dołączenie: {DATE}, z\u00a0zaproszenia",
     "Joined {DATE}, on request": "Dołączenie: {DATE}, na prośbę",
     "Last seen {WHEN}": "Ostatnio online: {WHEN}",
-    "Last seen {WHEN} · Etiuda {V}": "Ostatnio online: {WHEN} · Etiuda {V}",
-    "Etiuda {V}": "Etiuda {V}",
+    "Last seen {WHEN} · Etiuda Desk {V}": "Ostatnio online: {WHEN} · Etiuda Desk {V}",
+    "Etiuda Desk {V}": "Etiuda Desk {V}",
     "Computers: {N} of 3": "Komputery: {N} z\u00a03",
     "Takes effect once this computer is online and up to date with the team.":
       "Nastąpi, gdy ten komputer połączy się z\u00a0siecią i\u00a0pobierze aktualną listę członków.",

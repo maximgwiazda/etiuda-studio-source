@@ -144,7 +144,7 @@ const LEGS = {
     const ada = r.filter((x) => /Ada Lark/.test(x.text)), cleo = r.filter((x) => /Cleo Ng/.test(x.text)), gus = r.filter((x) => /Gustavo/.test(x.text));
     const f = { rows: r.length === 7, ada: ada.length === 1 && ada[0].key === "p:" + "a".repeat(64), cleo: cleo.length === 1 && cleo[0].key === "d:" + desk(3) && /Not signed in/.test(cleo[0].text),
       gus: gus.length === 1, counted: st.ok === 4 && st.nosign === 1 && st.old === 1 && st.waitrm === 1 && Object.values(st).filter((v, i) => Object.keys(st)[i] !== "older").reduce((a, b) => a + b, 0) === 7,
-      computers: /Computers: 2 of 3/.test(t) && /1 Last seen .* Etiuda 2\.1\.0/.test(t) && /2 Last seen .* Etiuda 2\.0\.3 · Update required/.test(t), errors: errors.length === 0 };
+      computers: /Computers: 2 of 3/.test(t) && /1 Last seen .* Etiuda Desk 2\.1\.0/.test(t) && /2 Last seen .* Etiuda Desk 2\.0\.3 · Update required/.test(t), errors: errors.length === 0 };
     await page.close();
     check(Object.values(f).every(Boolean), "tp1 one row a person: two computers naming one person are one row, with Computers: 2 of 3 and a numbered line each; a computer with no certificate is its own row; Team status counts people", { f, r: r.map((x) => x.key), st, t: t.slice(0, 400), errors });
   },

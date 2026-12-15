@@ -1413,12 +1413,12 @@ let doorButtonsWere = false;
     if (ds.status === "trial") { /* plant:s3-seat-trial */
       seatVal = T("Trial, day {N} of 14", { N: String(ds.day || 1) });
       seatLine = dkEnd
-        ? T("Etiuda Studio's own fourteen days, until {STUDIO_END}. Etiuda on this account runs on them too: its own fourteen days ended on {DESK_END}.", { STUDIO_END: stEnd, DESK_END: dkEnd })
+        ? T("Etiuda Studio's own fourteen days, until {STUDIO_END}. Etiuda Desk on this account runs on them too: its own fourteen days ended on {DESK_END}.", { STUDIO_END: stEnd, DESK_END: dkEnd })
         : T("Trial until {DATE}", { DATE: stEnd });
     } else if (ds.state === "trial-over") {
       seatVal = T("Trial ended");
       seatLine = dkEnd && stEnd
-        ? T("Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda's on {DESK_END}. Catalogs open again once a licence is bought. Each catalog's draft can be saved as a catalog file meanwhile.", { STUDIO_END: stEnd, DESK_END: dkEnd })
+        ? T("Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda Desk's on {DESK_END}. Catalogs open again once a licence is bought. Each catalog's draft can be saved as a catalog file meanwhile.", { STUDIO_END: stEnd, DESK_END: dkEnd })
         : stEnd
           ? T("Etiuda Studio's trial ended on {STUDIO_END}. Catalogs open again once a licence is bought. Each catalog's draft can be saved as a catalog file meanwhile.", { STUDIO_END: stEnd })
           : T("Etiuda Studio's trial has ended. Catalogs open again once a licence is bought. Each catalog's draft can be saved as a catalog file meanwhile.");
@@ -1884,7 +1884,7 @@ let doorButtonsWere = false;
     return '<div class="sx-row ab-page" data-row="about"><div class="ab-in">'
       + '<div class="ab-top">' + markHtml() + '<span class="ab-name">Etiuda Studio</span></div>'
       + aboutVersionHtml(h, aboutDay(h.released))
-      + aboutRow(T("Publishes for"), esc(T("Etiuda {ENGINE} and later", { ENGINE: h.minEngine || "" })),
+      + aboutRow(T("Publishes for"), esc(T("Etiuda Desk {ENGINE} and later", { ENGINE: h.minEngine || "" })),
           esc(T("Every revision this Studio publishes opens on a desk running that version or a newer one.")))
       + aboutRow(T("Source"), esc(T("Etiuda Source-Available Licence 1.0")),
           esc(T("Governs the published source of Etiuda, on which Studio is built.")))

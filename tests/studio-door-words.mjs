@@ -98,8 +98,8 @@ const WORDS = {
       "pl": "Okres próbny, dzień {N} z 14"
     },
     "line": {
-      "en": "Etiuda Studio's own fourteen days, until {STUDIO_END}. Etiuda on this account runs on them too: its own fourteen days ended on {DESK_END}.",
-      "pl": "Własne czternaście dni Etiudy Studio, do {STUDIO_END}. Etiuda na tym koncie też z nich korzysta: jej własne czternaście dni skończyły się {DESK_END}."
+      "en": "Etiuda Studio's own fourteen days, until {STUDIO_END}. Etiuda Desk on this account runs on them too: its own fourteen days ended on {DESK_END}.",
+      "pl": "Własne czternaście dni Etiudy Studio, do {STUDIO_END}. Etiuda Desk na tym koncie też z nich korzysta: jej własne czternaście dni skończyły się {DESK_END}."
     }
   },
   "seat6": {
@@ -107,7 +107,7 @@ const WORDS = {
       "en": "Trial ended",
       "pl": "Okres próbny skończony"
     },
-    "line": said("Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda's")
+    "line": said("Etiuda Studio's trial ended on {STUDIO_END}, and Etiuda Desk's")
   },
   "seat6a": {
     "val": {

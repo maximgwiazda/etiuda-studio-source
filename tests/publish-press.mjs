@@ -583,7 +583,7 @@ async function main(argv) {
       const { Q, pressed } = pressOf(src, "en", ACTIVE, OLD);
       const h = Q.coverHtml(), foot = said(footOf(h));
       await Q.ACTS["do-publish"]();
-      return /data-older/.test(footOf(h)) && foot.indexOf(tableSaid("This revision needs Etiuda {VERSION}", { VERSION: "2.0.0", NAMES: "Older lamp (1.9.0)" }).en) >= 0
+      return /data-older/.test(footOf(h)) && foot.indexOf(tableSaid("This revision needs Etiuda Desk {VERSION}", { VERSION: "2.0.0", NAMES: "Older lamp (1.9.0)" }).en) >= 0
         && foot.indexOf("Ola (") < 0 && foot.indexOf("reported") < 0 && !/data-sure|Publish anyway/.test(h)
         && pressed.length === 1;
     };
@@ -598,10 +598,10 @@ async function main(argv) {
         lines.push(said(footOf(Q.coverHtml())));
       }
       process.stdout.write("       " + lines.map((a) => a.slice(Math.max(0, a.length - 110))).join(" | ") + "\n");
-      return lines[0].indexOf("installed there. 1 desk has not reported its version yet, so it may need a newer Etiuda too.") >= 0
-        && lines[1].indexOf("installed there. Desks that have not reported their version yet: 2. Some of them may need a newer Etiuda too.") >= 0
-        && lines[2].indexOf("nowsza Etiuda. Jedno stanowisko nie podało jeszcze wersji, więc także ono może potrzebować nowszej Etiudy.") >= 0
-        && lines[3].indexOf("nowsza Etiuda. Stanowiska, które nie podały jeszcze wersji: 2. Także one mogą potrzebować nowszej Etiudy.") >= 0;
+      return lines[0].indexOf("installed there. 1 desk has not reported its version yet, so it may need a newer Etiuda Desk too.") >= 0
+        && lines[1].indexOf("installed there. Desks that have not reported their version yet: 2. Some of them may need a newer Etiuda Desk too.") >= 0
+        && lines[2].indexOf("nowsza Etiuda Desk. Jedno stanowisko nie podało jeszcze wersji, więc także ono może potrzebować nowszej Etiudy Desk.") >= 0
+        && lines[3].indexOf("nowsza Etiuda Desk. Stanowiska, które nie podały jeszcze wersji: 2. Także one mogą potrzebować nowszej Etiudy Desk.") >= 0;
     };
     /* pw1: warnings ask for nothing: no tick on the press, and the first press publishes over them. */
     const pw1 = async (src) => {

@@ -1726,10 +1726,10 @@
     const below = mates.filter((m) => m.version && verBelow(m.version, TEAM_MANY_FROM)); /* plant:t5-below */
     const unreported = mates.filter((m) => !m.version).length; /* plant:t5-unreported */
     const lines = [];
-    if (below.length) lines.push(T("These team members run an Etiuda older than {VERSION}, which may mix up this team's catalogs until it is updated: {NAMES}.",
+    if (below.length) lines.push(T("These team members run an Etiuda Desk older than {VERSION}, which may mix up this team's catalogs until it is updated: {NAMES}.",
       { VERSION: TEAM_MANY_FROM, NAMES: below.map((m) => String(m.name || m.id || "") + " (" + String(m.version) + ")").join(", ") }));
-    if (unreported === 1) lines.push(T("1 team member has not reported its version yet, so it may run an older Etiuda too."));
-    else if (unreported > 1) lines.push(T("Team members that have not reported their version yet: {N}. Some of them may run an older Etiuda too.", { N: unreported }));
+    if (unreported === 1) lines.push(T("1 team member has not reported its version yet, so it may run an older Etiuda Desk too."));
+    else if (unreported > 1) lines.push(T("Team members that have not reported their version yet: {N}. Some of them may run an older Etiuda Desk too.", { N: unreported }));
     return lines;
   }
   /* The press reads as the lead's confirm where the warning stands. */
@@ -12334,7 +12334,7 @@
     const version = o && o.minEngine != null ? String(o.minEngine) : "";
     const engine = o && o.engine != null ? String(o.engine) : "";
     return o && o.aboveEngine
-      ? T("This proposal asks for Etiuda {VERSION} or newer, and this Studio works with Etiuda {ENGINE}, so it may not show everything in it. Archiving keeps the proposal whole, and a newer Etiuda Studio shows all of it.",
+      ? T("This proposal asks for Etiuda Desk {VERSION} or newer, and this Studio works with Etiuda Desk {ENGINE}, so it may not show everything in it. Archiving keeps the proposal whole, and a newer Etiuda Studio shows all of it.",
         { VERSION: version, ENGINE: engine })
       : T("This proposal holds things this Studio cannot show. Archiving keeps it whole.");
   }
@@ -13377,9 +13377,9 @@
     /* The members admitted that have not reported a version yet, counted, and said only where there are any (the copywriter,
        2026-11-01, f21c8b89). Each count's words are whole sentences, one and more, in both languages. */
     const unreported = prRoster().filter((r) => r && r.admitted && !r.version).length; /* plant:p5-unreported */
-    const quiet = unreported === 1 ? T("1 desk has not reported its version yet, so it may need a newer Etiuda too.")
-      : unreported > 1 ? T("Desks that have not reported their version yet: {N}. Some of them may need a newer Etiuda too.", { N: unreported }) : "";
-    if (below.length) lines.push(T("This revision needs Etiuda {VERSION} or newer, and these desks run an older one: {NAMES}. They keep the revision they have until a newer Etiuda is installed there.",
+    const quiet = unreported === 1 ? T("1 desk has not reported its version yet, so it may need a newer Etiuda Desk too.")
+      : unreported > 1 ? T("Desks that have not reported their version yet: {N}. Some of them may need a newer Etiuda Desk too.", { N: unreported }) : "";
+    if (below.length) lines.push(T("This revision needs Etiuda Desk {VERSION} or newer, and these desks run an older one: {NAMES}. They keep the revision they have until a newer Etiuda Desk is installed there.",
       { VERSION: (S.planDesks && S.planDesks.minEngine) || "", NAMES: below.map((r) => String(r.name || "") + " (" + String(r.version || "") + ")").join(", ") })
       + (quiet ? " " + quiet : ""));
     return lines.length ? '<span class="pwc-older" data-older role="note">' + I("info") + "<span>" + esc(lines.join(" ")) + "</span></span>" : "";

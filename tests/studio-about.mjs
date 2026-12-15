@@ -91,9 +91,9 @@ const DRAFT = [
   ["A3", "{VERSION}", "{VERSION}"],
   ["A4", "Released on {DATE}", "z {DATE}"],
   ["A5", "Publishes for", "Zgodność"],
-  ["A6", "Etiuda {ENGINE} and later", "Etiuda od wersji {ENGINE}"],
+  ["A6", "Etiuda Desk {ENGINE} and later", "Etiuda Desk od wersji {ENGINE}"],
   ["A7", "Every revision this Studio publishes opens on a desk running that version or a newer one.",
-    "Każde wydanie z tego Studia otworzy się na stanowisku z tą wersją Etiudy lub nowszą."],
+    "Każde wydanie z tego Studia otworzy się na stanowisku z tą wersją Etiudy Desk lub nowszą."],
   ["A8", "Licence terms", "Warunki licencji"],
   ["A9", "Etiuda End-User Licence Agreement", "Umowa licencyjna Etiudy"],
   ["A10", "An organisation holds a subscription to Etiuda with Studio for each author it names. Publishing is open while the subscription is current, and the catalogs stay the organisation's own, to open, edit and export at any time.",
@@ -216,7 +216,7 @@ async function main(argv) {
     aboutEn = aboutOf(P);
     const by = Object.fromEntries(aboutRows(aboutEn).map(r => [r.k, r]));
     const v = verOf(aboutEn);
-    check(v.num === "0.1.0" && v.cap === "" && (by["Publishes for"] || {}).v === "Etiuda " + S.MIN_ENGINE + " and later" && S.MIN_ENGINE === "2.0.0",
+    check(v.num === "0.1.0" && v.cap === "" && (by["Publishes for"] || {}).v === "Etiuda Desk " + S.MIN_ENGINE + " and later" && S.MIN_ENGINE === "2.0.0",
       "2b the version is the host's and the engine is src/studio.mjs's MIN_ENGINE (" + S.MIN_ENGINE + "); with no release day"
       + " in the host the line beside the version is left out, never filled from the clock");
     const fold = (/<details class="ab-acc"[^>]*><summary data-act="about-licence">(.*?)<\/summary>/.exec(aboutEn) || [])[1] || "";

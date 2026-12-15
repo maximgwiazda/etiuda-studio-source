@@ -14,8 +14,6 @@ const TEST_SERVICE_KEY = "etiudaTestService";
 const TEST_SERVICE_FILE = "test-service.json";
 const SUFFIX = " Test Service";
 const FILE_NAME = "Etiuda-Studio-Test-Service-${version}-Setup.${ext}";
-/* The .deb's and the AppImage's name; tools/linux-test.cjs keeps this prefix and adds its own mark after it. */
-const LINUX_FILE_NAME = "Etiuda-Studio-Test-Service-${version}-${arch}.${ext}";
 const FIELDS = ["service", "provider", "clientIds", "serviceIds", "root"];
 
 function given(env) { const v = env && env[TEST_SERVICE_VAR]; return typeof v === "string" ? v : ""; }
@@ -53,15 +51,13 @@ function testServiceConfig(base, env) {
     productName: name, executableName: base.productName,
     extraMetadata: Object.assign({}, base.extraMetadata, { [TEST_SERVICE_KEY]: fieldsFrom(env) }),
     nsis: Object.assign({}, base.nsis, { artifactName: FILE_NAME, shortcutName: name, uninstallDisplayName: name }),
-    /* One name for the .deb and the AppImage, from the linux block's key. The program there stays the linux block's executableName. */
-    linux: Object.assign({}, base.linux, { artifactName: LINUX_FILE_NAME }), /* plant:ts-linux-name */
   });
 }
 
-/* Before packing: the one line saying which build this is. A platform that is neither Windows nor Linux stops. */
+/* Before packing: the one line saying which build this is. A Linux pack under the variable stops. */
 function testServiceStep(env, root, plat) {
   if (!given(env)) return line(false);
-  if (plat !== "win32" && plat !== "linux") throw new Error(TEST_SERVICE_VAR + " is set, and the test service build is for Windows and Linux only"); /* plant:ts-platform */
+  if (plat !== "win32") throw new Error(TEST_SERVICE_VAR + " is set, and the test service build is Windows only");
   return line(true, fieldsFrom(env).service);
 }
 
@@ -89,5 +85,5 @@ function testServiceSummary(resourcesDir) {
   return line(!!d, d && d.service);
 }
 
-module.exports = { TEST_SERVICE_VAR, TEST_SERVICE_KEY, TEST_SERVICE_FILE, SUFFIX, FILE_NAME, LINUX_FILE_NAME, FIELDS, given, labOf, testServiceFields,
+module.exports = { TEST_SERVICE_VAR, TEST_SERVICE_KEY, TEST_SERVICE_FILE, SUFFIX, FILE_NAME, FIELDS, given, labOf, testServiceFields,
   fieldsFrom, testServiceConfig, testServiceStep, asarPackage, testServiceSummary };

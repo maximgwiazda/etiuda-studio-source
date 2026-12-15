@@ -1008,8 +1008,8 @@ async function keptThroughReview() {
   }
 }
 
-const ASKS = "This proposal asks for Etiuda";
-const ASKS_PL = "Ta propozycja wymaga Etiudy";
+const ASKS = "This proposal asks for Etiuda Desk";
+const ASKS_PL = "Ta propozycja wymaga Etiudy Desk";
 const HOLDS = "This proposal holds things this Studio cannot show";
 const HOLDS_PL = "Ta propozycja zawiera coś, czego to Studio nie potrafi pokazać";
 /* THE ONE SENTENCE BEFORE AN ARCHIVE (rvAboveText), read on the page stand-in in either language. Since board 1016 item 7 the
