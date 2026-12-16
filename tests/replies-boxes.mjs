@@ -252,18 +252,17 @@ async function main() {
   Object.assign(bodyBox.attrs, { "data-f": "body", "data-l": "en" });
   bodyBox.value = "Hello {"; bodyBox.selectionStart = bodyBox.selectionEnd = 7; bodyBox.setSelectionRange = (a) => { bodyBox.caret = a; };
   bodyBox.previousElementSibling = { classList: { contains: (k) => k === "mg-mirror" }, isConnected: true, innerHTML: "Hello.\n" };
-  const chips = node('[data-chips="en"]'); chips.innerHTML = "as painted for Hello.";
   const bodyHolder = node("holder en"); bodyHolder.attrs["data-vr-ins"] = "en"; bodyHolder.innerHTML = "";
   doc.querySelectorAll = (sel) => (sel === "[data-vr-ins]" ? holders.concat([bodyHolder]) : wasAll.call(doc, sel));
   saved.length = 0;
   type(bodyBox, "{");
   const bodyOpened = /class="vr-menu vr-insm"/.test(bodyHolder.innerHTML) && !holders.some((h) => /vr-insm/.test(h.innerHTML));
   await tick();
-  const keyed = { chips: chips.innerHTML, mirror: bodyBox.previousElementSibling.innerHTML };
+  const keyed = { mirror: bodyBox.previousElementSibling.innerHTML };
   P.ACTS["vr-ins"](el({ "data-v": "NAME" }));
   doc.querySelectorAll = wasAll;
   await tick();
-  const took = { chips: chips.innerHTML, mirror: bodyBox.previousElementSibling.innerHTML };
+  const took = { mirror: bodyBox.previousElementSibling.innerHTML };
   await P.flush();
   const plainCard = JSON.parse(fs.readFileSync(path.join(dir, "draft.json"), "utf8")).cards.find((x) => x.id === plainId);
   check(/<textarea class="ta tall" data-f="body" data-l="en">Hello\.<\/textarea><\/div><div class="mg-slot" data-mg="en">/.test(plainEd)
@@ -271,11 +270,10 @@ async function main() {
         && !/rp-row/.test(plainEd) && bodyOpened && bodyBox.value === "Hello {NAME}" && bodyBox.caret === 12
         && saved.length >= 1 && saved.every((p) => p.body && !p.replies) && plainCard.body.en === "Hello {NAME}"
         && ["alts", "steps"].indexOf(plainCard.bodyShape) < 0
-        && keyed.chips === String(P.chipsFor("Hello {", "en")) && keyed.mirror === "Hello {\n"
-        && took.chips === String(P.chipsFor("Hello {NAME}", "en")) && /\{NAME\}/.test(took.chips) && took.mirror === "Hello {NAME}\n",
+        && keyed.mirror === "Hello {\n" && took.mirror === "Hello {NAME}\n" && !/data-chips/.test(plainEd),
     "rx8 CONTROL: a one-reply card keeps its body's box, its { opening the body's menu and the variable saved as the body, its"
-    + " chips and mirror following the key and the variable: "
-    + JSON.stringify({ opened: bodyOpened, body: plainCard.body.en, patches: saved.length, mirror: took.mirror, chips: took.chips.length }));
+    + " mirror following the key and the variable, and no list of variables beside it (moved: its chips followed them too): "
+    + JSON.stringify({ opened: bodyOpened, body: plainCard.body.en, patches: saved.length, mirror: took.mirror }));
 
   /* ---- one copy of each rule -------------------------------------------------------------------------------------- */
   /* read with its comments taken out, so a rule kept only in a comment counts as none (the test architect's read of E3) */

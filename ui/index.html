@@ -1893,13 +1893,7 @@ input.vr-big{width:15em}
 .vr-n{font-size:12px}
 .vr-insrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 2px}
 .vr-or{font-size:12.5px;color:var(--dim)}
-.vr-pair{display:inline-flex;align-items:center;gap:0;border:1px solid var(--line-strong);border-radius:999px;overflow:hidden}
-.vr-pair .chip{border:0;border-radius:0;background:var(--quiet)}
-.vr-pair .vr-val{padding:1px 9px;font-size:12.5px;width:auto}
 .vr-for{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 0;font-size:13px;color:var(--dim)}
-.vr-inl{margin:8px 0 0;padding:8px 10px;border:1px dashed var(--line-strong);border-radius:var(--radius-sm);
-  font-size:13px;color:var(--dim);display:grid;gap:3px}
-.vr-inl>div:first-child{color:var(--ink)}
 /* ---- THE TRAVEL BETWEEN A CATALOG AND ITS CARD (the canvas's motion; board 862's places before it). The overlay lies over all
    that is under the band while a catalog's window travels to or from its card's face (ui/app.js travelOut, travelIn): the window is
    a copy at full size, scaled and clipped onto the face; under it the veil (the page fading in) or the Overview held as a still. Going
@@ -2212,6 +2206,23 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 :root[data-theme=dark] .cbadge.hit{background:#132419;color:#4ec98a}
 /* a shaped card's replies in the Reply's place say their shape in a line; the choice of shape is Advanced's */
 .rp-inplace-k{display:block;margin:0 0 8px;font-size:12.5px;color:var(--dim)}
+/* THE EDITORS KEEP THE DESK EDITOR'S MEASURES AND ANSWERS (tests/editors-like-desk.mjs holds each against the pinned desk sheet):
+   its gap under the tabs, its field heights and its rhythm, its titles bold in full ink, and what answers the pointer, in violet. */
+.edw .tw-f{gap:4px;padding:0 0 10px}
+.edw .tw-f label,.edw .tw-k,.ce .ce-lang [data-ck-lab],.ce .ce-lang>.ce-k{font-weight:600;color:var(--ink)}
+.ce .ce-lang{gap:4px}
+.ce .ce-lang>.ce-row{position:relative;min-height:0;margin-top:0}
+.ce .ce-lang>.ce-row>.ce-stamp{position:absolute;right:0;top:-5px;height:24px}
+.edw .ce-lang input.field[data-f=title],.edw .tw-pane input.field{height:auto;padding:8px 10px;font-size:14px}
+.edw .mg-field>textarea.ta.tall{min-height:110px}
+.edw textarea.ta[data-f=note]{min-height:0;padding:8px 10px;font-size:14px;line-height:normal}
+.tw-tab:not(.on):hover{color:var(--ink)}
+.ce-fold-h:hover .ce-fold-k,.ce-fold-h:hover .tw-chev,.ce-fold-h:focus-visible .ce-fold-k,.ce-fold-h:focus-visible .tw-chev,
+.tw-fold-h:hover,.tw-fold-h:focus-visible{color:var(--mark)}
+.tw-ic:hover,.tw-ic:focus-visible{color:var(--mark);background:color-mix(in srgb,var(--mark) 12%,var(--panel))}
+.tw-sw:not(.on):hover,.tw-sw:not(.on):focus-visible{border-color:color-mix(in srgb,var(--sw) 55%,transparent)}
+/* In the dark the window is the desk's raised face and its fields take the page's ground, the darker of the two, as the desk's do. */
+:root[data-theme=dark] .edw{background:var(--win-raised);--field:var(--bg)}
 .edw .foot .ed-acts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}
 .edw .foot .ed-acts [data-act=card-del]{color:#c44;border-color:currentColor}
 .edw .ce-name .chip{margin-left:6px}
@@ -2239,6 +2250,13 @@ body.s-test-service .eds{top:var(--s-tb-h)}
 .eds.show .edw{transform-origin:0 0}
 .eds.show .edw.ed-pick{outline:6px solid var(--mark);outline-offset:12px}
 .eds.show .edw:not(.ed-pick):hover{outline:6px solid color-mix(in srgb,var(--mark) 35%,transparent);outline-offset:12px}
+/* The showcase's X at each window's upper right, its own size on screen whatever the window's scale (--eds-s, ui/app.js edPlace). */
+.edw-showx{display:none}
+.eds.show .edw-showx{display:flex;align-items:center;justify-content:center;position:absolute;top:calc(12px / var(--eds-s,1));right:calc(12px / var(--eds-s,1));
+  z-index:3;width:40px;height:40px;padding:0;border:1px solid var(--line-strong);border-radius:50%;background:var(--panel);color:var(--ink);
+  box-shadow:0 4px 12px rgba(0,0,0,.18);scale:calc(1 / var(--eds-s,1));transform-origin:100% 0;pointer-events:auto}
+.eds.show .edw-showx .ic{width:20px;height:20px}
+.eds.show .edw-showx:hover,.eds.show .edw-showx:focus-visible{color:var(--mark);border-color:var(--mark)}
 .edw-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-width:0;padding:12px 12px 11px 16px;border-bottom:1px solid var(--line)}
 .edw-i{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;flex:0 0 auto;
   background:color-mix(in srgb,var(--mark) 12%,var(--panel));color:var(--mark)}

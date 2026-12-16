@@ -2189,34 +2189,6 @@
     return table;
   }
 
-  /* THE PLACEHOLDERS, SHOWN AS THE ENGINE SHOWS THEM. The vocabulary is the engine's own
-     TOKEN_CANARY, sliced at the pin by src/engine.mjs, so a token the engine grows appears here
-     at the next fetch rather than at the next time somebody remembers. A brace pair the
-     vocabulary does not know is shown too, marked, because dropping it silently is how a card
-     reaches a desk with a placeholder nothing will ever fill. */
-  /* A TOKEN THE CATALOG DEFINES IS KNOWN TOO, and beside each known one what it writes for the test
-     customer (the designer's E), the customer said above them and turned by Another customer. */
-  /* An inline form is a token though its words hold spaces; any other brace pair is up to 40 characters with no space. */
-  const VR_CHIPS = /\{[A-Z][A-Z0-9_]*:[^{}]*\}|\{[^}\s]{1,40}\}/g;
-  function chipsFor(body, l, c) {
-    const known = (S.open && S.open.tokens) || [];
-    const found = String(body || "").match(VR_CHIPS) || [];
-    const seen = [];
-    for (const raw of found) if (seen.indexOf(raw) < 0) seen.push(raw);
-    if (!seen.length) return "";
-    const L = l || langs()[0] || "en", v = V(), set = deskSet(c);
-    const chips = seen.map((raw) => {
-      const name = raw.replace(/^\{/, "").replace(/\}$/, "").split(":")[0];
-      const ok = known.indexOf(name) >= 0 || !!vrCat(name);
-      const chip = '<span class="chip' + (ok ? "" : " err") + '">' + esc(raw) + "</span>";
-      const said = set && ok ? deskSay(raw, L, set) : "";
-      const val = said && said !== raw ? said : null; /* plant:cwd-chip */
-      return val ? '<span class="vr-pair">' + chip + '<span class="vr-val">' + esc(val) + "</span></span>" : chip;
-    }).join("");
-    if (!v) return '<div class="chips" style="margin-top:6px">' + chips + "</div>";
-    return vrInlineHtml(body) + '<div class="chips" style="margin-top:6px">' + chips + "</div>";
-  }
-
   /* A .cbx IS A CHECKBOX TO A SCREEN READER TOO (sense pass item 28): its state is said, and a
      press that flips the class flips the attribute with it. */
   const ticked = (on) => ' role="checkbox" aria-checked="' + (on ? "true" : "false") + '"';
@@ -5235,10 +5207,9 @@
       + esc(text(c.title, l)) + '"' + ckDesc(c, l, null, true) + ">"
       + '<div class="mg-slot" data-mg="' + esc(ckKeyOf(l, null, true)) + '">' + ckBubbleHtml(c, l, null, true) + "</div>"
       + ckLabHtml(c, l, false)
-      + (rows ? (inPlace ? rows : "") : mgField(c, l) + aiLangAskHtml(c, l) + vrInsRow(l, null, c)
-      + '<div data-chips="' + esc(l) + '">' + chipsFor(text(c.body, l), l, c) + "</div>")
-      + '<span class="n">' + esc(T("Note")) + "</span>"
-      + '<textarea class="ta" data-f="note" data-l="' + esc(l) + '">'
+      + (rows ? (inPlace ? rows : "") : mgField(c, l) + aiLangAskHtml(c, l) + vrInsRow(l, null, c))
+      + '<span class="n ce-k">' + esc(T("Note")) + "</span>"
+      + '<textarea class="ta" data-f="note" data-l="' + esc(l) + '" rows="1">'
       + esc(text(c.note, l)) + "</textarea>"
       + "</div>").join("");
 
@@ -5275,8 +5246,8 @@
       content: fold("content", T("Content"), content),
       next: fold("next", T("Next replies"), nextHtml(c)),
       keywords: fold("keywords", T("Keywords"), bag),
-      category: fold("category", T("Category"), cat),
-      intents: fold("intents", T("Scenarios"), intentHtml(c)),
+      category: fold("category", T("Parent category"), cat),
+      intents: fold("intents", T("Linked scenarios"), intentHtml(c)),
       adv: fold("adv", T("Advanced"), cardOwnHtml(c)),
     };
     const order = ["content", "next", "keywords", "category", "intents", "adv"]; /* plant:ckw-order */
@@ -5461,9 +5432,9 @@
       + '<button type="button" class="edw-b" data-act="ed-min" data-k="' + key + '" title="' + esc(T("Minimise this editor"))
       + '" aria-label="' + esc(T("Minimise this editor")) + '"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'
       + '<path d="M5 10h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>'
-      + '<button type="button" class="edw-b" data-act="ed-x" data-k="' + key + '" title="' + esc(T("Close this screen"))
-      + '" aria-label="' + esc(T("Close this screen")) + '">' + I("close") + "</button></div>"
-      + '<div class="body ce-body">' + body + '</div><div class="foot">' + foot + "</div>";
+      + '<button type="button" class="edw-b" data-act="ed-x" data-k="' + key + '" title="' + esc(T("Close this editor"))
+      + '" aria-label="' + esc(T("Close this editor")) + '">' + I("close") + "</button></div>"
+      + '<div class="body ce-body">' + body + '</div><div class="foot">' + foot + "</div>" + edShowX(key);
   }
   /** A saved card's own window opened, or brought forward, and put in hand; nothing painted (the caller paints). `into`, a
    *  window that steps (Prev and Next, the next finding), takes the card in its place where no window shows it yet. A window in new
@@ -6958,19 +6929,6 @@
     return { text: (l) => tagFieldShown(t, "text", l), topic: (l) => tagFieldShown(t, "topic", l), action: (l) => tagFieldShown(t, "action", l),
       icon: typeof t.icon === "string" ? t.icon : "", hue: Number.isInteger(t.hue) ? t.hue : null, supporting: !!t.supporting };
   }
-  /** The look the pill wears: what is chosen, else (a saved category) the look the desk works out for it. */
-  function tagWinDress(t, v) {
-    const offered = (S.open && S.open.offered) || {}, own = t ? lookOf(t.id) : null;
-    return { hue: v.hue != null ? v.hue : own ? own.hue : null,
-      icon: v.icon ? (offered.drawn || {})[v.icon] || (own ? own.icon : "") : own ? own.icon : "" };
-  }
-  function tagWinPrevHtml(t, v, lt) {
-    const d = tagWinDress(t, v), primary = langs()[0] || "";
-    const name = v.text(lt.shown[0] || primary) || v.text(primary);
-    return '<span class="tw-pill"' + (d.hue != null ? ' data-ec="' + d.hue + '"' : "") + ">"
-      + (d.icon ? '<svg class="tw-pill-i" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + d.icon + "</svg>" : "")
-      + '<span class="tw-pill-l">' + esc(name) + "</span></span>";
-  }
   /** The words under a save: the three the foot can say, read from the entry's own place in the tag save queue (queueTagSave,
    *  flushTag, saveTag): a refusal the disk gave it still waiting is the retry line, typing waiting or on its way to the file is
    *  Saving, and nothing waiting is Saved to the draft. Another entry's save, or a card's, says nothing in this foot. */
@@ -7085,13 +7043,13 @@
         + '<div class="tw-f tw-sup"><span class="cbx' + (v.supporting ? " on" : "") + '"' + ticked(!!v.supporting) + ' data-act="tw-sup" tabindex="0" aria-label="'
         + esc(T("Supporting category")) + '"></span><span data-act="tw-sup">' + esc(T("Supporting category")) + "</span></div>";
     }
-    /* THE CARDS THE ENTRY IS ON, as one fold for both: an intent's are the cards that answer it, each with its category's dot; a
-       category's are the cards on its shelf, which share the dot, so they have none. A press on a chip is the lint list's own Jump. */
-    if (t) { /* plant:shf-fold */
+    /* THE CARDS A SCENARIO IS ON, as a fold: the cards that answer it, each with its category's dot; a press on a chip is the lint
+       list's own Jump. A category's window has none (the owner's ruling). */
+    if (t && req) {
       answered = '<div class="tw-fold"><button type="button" class="tw-fold-h" data-act="tw-fold" aria-expanded="' + (w.fold ? "true" : "false") + '">'
-        + '<span class="tw-chev" aria-hidden="true"></span>' + esc(req ? T("Replies linked to it") : T("Replies in this category")) + '</button><span class="tw-fold-n">'
+        + '<span class="tw-chev" aria-hidden="true"></span>' + esc(T("Replies linked to it")) + '</button><span class="tw-fold-n">'
         + esc(C(used.length, "{N} reply", "{N} replies")) + "</span>"
-        + (w.fold ? '<div class="tw-chips">' + used.map((c) => '<button type="button" class="tw-chip" data-act="jump" data-id="' + esc(c.id) + '">' + (req ? dotOf(c.shelf) : "")
+        + (w.fold ? '<div class="tw-chips">' + used.map((c) => '<button type="button" class="tw-chip" data-act="jump" data-id="' + esc(c.id) + '">' + dotOf(c.shelf)
           + esc(firstText(c.title, langs()) || c.id) + "</button>").join("") + "</div>" : "") + "</div>";
     }
     /* A DELETE THE DRAFT REFUSED PRINTS THE CARDS, each with the lint list's own Jump: the person has to reach them for the delete to
@@ -7118,7 +7076,7 @@
       title: isNew ? (req ? T("New scenario") : T("New category")) : (req ? T("Edit scenario") : T("Edit category")),
       name: t ? label(t, langs()) : "",
       tabs: winTabsHtml(lt),
-      body: (req ? "" : '<div class="tw-prev" id="twPrev' + sfx + '">' + tagWinPrevHtml(t, v, lt) + "</div>") + '<div class="tw-panes">' + panes + "</div>"
+      body: '<div class="tw-panes">' + panes + "</div>"
         + look + answered + use + said,
       foot: isNew
         ? '<span class="spacer"></span><button class="btn" data-act="tw-cancel">' + esc(T("Cancel")) + '</button><button class="btn solid" data-act="tw-create">'
@@ -7185,13 +7143,6 @@
   }
   /** Whether a staged or typed name leaves the primary language empty; a scenario's, whether neither of its forms is left there. */
   const tagWinNeeds = (text, topic) => !String((text || {})[langs()[0] || ""] || "").trim() && !String((topic || {})[langs()[0] || ""] || "").trim();
-  /** The live pill follows the name typed and the look picked, in place, so the field keeps its caret. */
-  function tagWinPrevPaint() {
-    const w = S.tagWin, box = $("#twPrev" + edSfx(edKeyOfWin(edsHere(), w)));
-    if (!w || w.kind !== "shelf" || !box) return;
-    const t = w.id ? tags().find((x) => x.id === w.id) || null : null;
-    box.innerHTML = tagWinPrevHtml(t, tagWinVals(w, t), winLangTabs(langs(), w.lang));
-  }
   /** A key in a window's field: kept as staged in new mode, saved as it is typed in edit mode. */
   function tagWinTyped(el) {
     const w = S.tagWin;
@@ -7202,7 +7153,6 @@
     else if (w.miss && f === "topic" && l === langs()[0] && el.value.trim()) tagWinUnmark(w, $("#tw-text-" + l + edSfx(edKeyOfWin(edsHere(), w))));
     if (w.id) queueTagSave(w.id, l, el.value, f);
     else w.staged[f] = Object.assign({}, w.staged[f], { [l]: el.value }); /* plant:twb-stage */
-    tagWinPrevPaint();
     tagWinNotePaint();
     if (!w.id) edPlace();   /* the head's amber dot follows a new entry's typing, in place */
   }
@@ -7488,6 +7438,26 @@
     paint();
     edFocusHand();
   }
+  /** The showcase's X: that window closes where it stands, the others staying as they stand, as its own X would close it (what a
+   *  saved entry's window holds goes to disk first, a refusal keeping it; a new entry's typing is kept for Undo). The showcase ends
+   *  when fewer than two are left in it. */
+  async function edShowClose(key) {
+    const e = edsHere(), w = e && e.win[key];
+    if (!w || !edRec(e, key)) return;
+    if (w.id && !(await (edKindOf(key) === "card" ? flush() : flushTag()))) { paintEds(); return; }
+    const was = edsHere();
+    if (was !== e || !edRec(e, key)) return;
+    if (!w.id && edStaged(w)) edKeepUndo([{ kind: edRec(e, key).kind, w }]);
+    /* the press put this window's card in hand (ceRebind); it goes with the window, and no other card window is closed for it (ceSync) */
+    if (edKindOf(key) === "card" && w.id && S.sel === w.id) S.sel = null;
+    ceSelWas = S.sel;
+    edDrop(e, key); /* plant:ed-showx-drop */
+    edDrawn[key] = null;
+    edBind();
+    paintEds();
+    paintDiscs();
+    if (!e.st.show) edFocusDesk();
+  }
   /** Esc held: every editor closes at once, what is saved having gone to disk, a new entry's typing kept for the one Undo. */
   function edCloseAll() {
     const e = edsHere();
@@ -7560,6 +7530,10 @@
     e.st.wins.forEach((r) => EDS.setDirty(e.st, r.key, edStaged(e.win[r.key]))); /* plant:zk-dirty */
   }
 
+  /** THE SHOWCASE'S X (the owner's note): each window shown there carries a large X at its upper right that closes it from there. Drawn
+   *  in every window and shown only in the showcase, where it alone of the window's parts stays awake. */
+  const edShowX = (key) => '<button type="button" class="edw-showx" data-act="ed-show-x" data-k="' + key + '" title="' + esc(T("Close this editor"))
+    + '" aria-label="' + esc(T("Close this editor")) + '">' + I("close") + "</button>";
   /** A window's head, body and foot. The head carries the kind's mark, the title, the entry's name, the amber dot, the arrows to
    *  the previous and next entry, minimise and the X, as the desk's head does. */
   function edHtml(key, w) {
@@ -7585,9 +7559,9 @@
       + '<button type="button" class="edw-b" data-act="ed-min" data-k="' + key + '" title="' + esc(T("Minimise this editor"))
       + '" aria-label="' + esc(T("Minimise this editor")) + '"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'
       + '<path d="M5 10h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>'
-      + '<button type="button" class="edw-b" data-act="ed-x" data-k="' + key + '" title="' + esc(T("Close this screen"))
-      + '" aria-label="' + esc(T("Close this screen")) + '">' + I("close") + "</button></div>"
-      + '<div class="body tw">' + p.tabs + p.body + '</div><div class="foot">' + p.foot + "</div>";
+      + '<button type="button" class="edw-b" data-act="ed-x" data-k="' + key + '" title="' + esc(T("Close this editor"))
+      + '" aria-label="' + esc(T("Close this editor")) + '">' + I("close") + "</button></div>"
+      + '<div class="body tw">' + p.tabs + p.body + '</div><div class="foot">' + p.foot + "</div>" + edShowX(key);
   }
   /** What is typed in a window's fields, by id, to put back over a redraw of the same entry. */
   function edTypedIn(el) {
@@ -7660,11 +7634,105 @@
     });
   }
 
+  /* ---- THE EDITORS' MOTION, the desk's (src/modules/dialog.js edFlyOut and edFlyIn, motion.js animateModalHeightFrom): a minimised
+     window's copy flies into the editors' button on the fly tier, accelerating, and the button rings on arrival; a window brought back
+     flies out of it on the sheet's curve; the showcase's dim fades in on the scrim tier and its windows come in on the surface tier; a
+     fold glides the window's height on the resize tier. Each is drawn over a state already changed, so nothing waits on it. Under
+     html.e-still or the system's reduced motion nothing travels: a copy or a window fades on the reveal tier, and a fold just changes. */
+  const ED_FLY = "cubic-bezier(.4,0,1,1)";   /* the desk's E_FLY, the one place its curve is not the sheet's */
+  const edMs = (name, ms) => { const v = tier(name, ms); return document.documentElement.classList.contains("e-still") ? 0 : v; };
+  const edRectOf = (key) => { const el = key ? edEl(key) : null;
+    return el && !el.hidden && el.getClientRects && el.getClientRects().length && el.getBoundingClientRect ? el.getBoundingClientRect() : null; };
+  function edFabRect() {
+    const fab = $("#discEds"), r = fab && fab.getClientRects && fab.getClientRects().length ? fab.getBoundingClientRect() : null;
+    return r && r.width > 0 ? r : null;
+  }
+  /** The pose that puts a box of rect b on target's centre, shrunk to fit it, from its top left. */
+  function edFlyPose(b, target) {
+    const s = Math.min(target.width / b.width, target.height / b.height);
+    return "translate(" + (target.left + (target.width - b.width * s) / 2 - b.left) + "px," + (target.top + (target.height - b.height * s) / 2 - b.top) + "px) scale(" + s + ")";
+  }
+  function edRing() {
+    const fab = $("#discEds");
+    if (!fab || typeof fab.animate !== "function") return;
+    fab.animate([{ boxShadow: "0 0 0 0 color-mix(in srgb,var(--mark) 55%,transparent)" }, { boxShadow: "0 0 0 6px color-mix(in srgb,var(--mark) 0%,transparent)" }],
+      { duration: edMs("celebrate", 420), easing: M_EASE });
+  }
+  /** A copy of a window standing where it stood, outside the host, inert and nameless, for the flight to the button. */
+  function edGhost(key, b) {
+    const el = edEl(key);
+    if (!el || !b || !(b.width > 0) || typeof el.cloneNode !== "function" || typeof el.animate !== "function") return null;
+    const g = el.cloneNode(true);
+    g.removeAttribute("id");
+    Array.prototype.forEach.call(g.querySelectorAll("[id]"), (n) => n.removeAttribute("id"));
+    g.classList.remove("ed-front", "ed-back", "ed-pick");
+    g.classList.add("ed-ghost");
+    g.setAttribute("aria-hidden", "true");
+    g.inert = true;
+    g.hidden = false;
+    Object.assign(g.style, { position: "fixed", margin: "0", left: b.left + "px", top: b.top + "px", width: b.width + "px", height: b.height + "px",
+      maxHeight: "none", transform: "none", transformOrigin: "0 0", pointerEvents: "none", zIndex: "8" });
+    return g;
+  }
+  function edFlyOut(ghosts) {
+    if (!ghosts.length) return;
+    /* the button is said after the stack is placed (paintDiscs), so the flight starts once this task has drawn it */
+    Promise.resolve().then(() => {
+      const to = edFabRect(), quiet = still();
+      if (!to) return;
+      ghosts.forEach(({ g, b }) => {
+        document.body.appendChild(g);
+        if (typeof g.animate !== "function") { g.remove(); return; }
+        const run = quiet ? g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: edMs("reveal", 120), easing: M_EASE, fill: "forwards" })
+          : g.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.55 }, { transform: edFlyPose(b, to), opacity: 0 }],
+            { duration: edMs("fly", 240), easing: ED_FLY, fill: "forwards" });
+        const done = () => g.remove();
+        run.onfinish = done; run.oncancel = done;
+        setTimeout(done, 1000);
+      });
+      setTimeout(edRing, quiet ? edMs("reveal", 120) : edMs("fly", 240)); /* plant:ed-fly-ring */
+    });
+  }
+  function edFlyIn(el) {
+    const from = edFabRect();
+    if (!el || !from || typeof el.animate !== "function") return;
+    const b = el.getBoundingClientRect();
+    if (!(b.width > 0)) return;
+    if (still()) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: edMs("reveal", 120), easing: M_EASE, fill: "backwards" }); return; }
+    const end = el.style.transform || "none";
+    el.animate([{ transform: edFlyPose(b, from), opacity: 0, transformOrigin: "0 0" }, { opacity: 1, offset: 0.45 }, { transform: end, opacity: 1, transformOrigin: "0 0" }],
+      { duration: edMs("fly", 240), easing: M_EASE, fill: "backwards" });
+  }
+  /** The showcase opening: its dim fades in, the desk's eModalBgIn, and each window comes in as the desk's cards do (eModalCardIn). */
+  function edShowIn(keys) {
+    const dim = $("#edsDim"), quiet = still();
+    if (dim && typeof dim.animate === "function") dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: quiet ? edMs("reveal", 120) : edMs("scrim", 160), easing: "ease" });
+    keys.forEach((k) => {
+      const el = edEl(k);
+      if (!el || typeof el.animate !== "function") return;
+      if (quiet) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: edMs("reveal", 120), easing: M_EASE, fill: "backwards" });
+      else el.animate([{ opacity: 0, translate: "0 8px" }, { opacity: 1, translate: "0 0" }], { duration: edMs("surface", 180), easing: M_EASE, fill: "backwards" });
+    });
+  }
+  /** A fold opened or shut: the window glides from the box it had to the one it has now, on the resize tier. */
+  function edGrow(key, was) {
+    const el = key ? edEl(key) : null, now = edRectOf(key);
+    if (!el || !was || !now || still() || typeof el.animate !== "function" || Math.abs(now.height - was.height) < 2) return;
+    const top = parseFloat(el.style.top) || 0;
+    el.animate([{ height: was.height + "px", top: top + (was.top - now.top) + "px" }, { height: now.height + "px", top: top + "px" }],
+      { duration: edMs("resize", 200), easing: M_EASE }); /* plant:ed-grow */
+  }
+  /* What stood on screen at the last placing, and which windows were minimised then: the flights are read from the difference. */
+  let edMinWas = new Set();
+
   /** Where every window stands, by the stack's layout() over the host's measured room. Moves nothing but styles and classes. */
   function edPlace() {
     const host = $("#eds"), e = edsHere();
-    if (!host || !e || !edsUp()) { edLast = { mode: "", items: [] }; return; }
+    if (!host || !e || !edsUp()) { edLast = { mode: "", items: [] }; edMinWas = new Set(); return; }
     edDirtySync(e);
+    /* the windows standing before this placing, as they stand: a minimised one's copy leaves from here */
+    const before = edLast.mode === "show" ? [] : edLast.items.map((i) => ({ key: i.key, b: edRectOf(i.key) })).filter((x) => x.b);
+    const wasShow = edLast.mode === "show";
     const st = e.st, hr = host.getBoundingClientRect ? host.getBoundingClientRect() : null;
     const W = (hr && Math.round(hr.width)) || innerWidth, H = (hr && Math.round(hr.height)) || innerHeight;
     /* THE BAND IS MEASURED (the desk's is 36, and so is Studio's tab strip, the band, by its token, more under the test service's
@@ -7722,10 +7790,19 @@
       el.setAttribute("aria-modal", front && edsModal() ? "true" : "false");
       /* In the showcase a window is one thing to press, its controls asleep (the desk's own rule); a window behind in a stack
          stays pressable by its head, which brings it forward. */
-      Array.prototype.forEach.call(el.children || [], (c) => { if ("inert" in c) c.inert = !!st.show; });
+      Array.prototype.forEach.call(el.children || [], (c) => { if ("inert" in c) c.inert = !!st.show && !c.classList.contains("edw-showx"); });
+      if (el.style.setProperty) el.style.setProperty("--eds-s", String(it.scale || 1));
     });
     edLast = { mode: st.rest && !st.show ? "rest" : lay.mode, W, H, band, w,
       items: items.filter((i) => !i.off).map((i) => ({ key: i.key, kind: i.kind, x: i.x, y: i.y, scale: i.scale || 1, back: !!i.back, pick: !!i.pick, changed: !!i.changed })) };
+    /* THE FLIGHTS: a window minimised since the last placing flies to the button, one brought back flies out of it, and the
+       showcase opening brings its windows in. */
+    const ghosts = before.filter((x) => { const r = edRec(e, x.key); return r && r.min && !edMinWas.has(x.key); })
+      .map((x) => ({ g: edGhost(x.key, x.b), b: x.b })).filter((x) => x.g);
+    edFlyOut(ghosts); /* plant:ed-fly-out */
+    if (st.show && !wasShow) edShowIn(edLast.items.map((i) => i.key)); /* plant:ed-show-in */
+    else if (!st.show) edLast.items.forEach((i) => { const r = edRec(e, i.key); if (r && !r.min && edMinWas.has(i.key)) edFlyIn(edEl(i.key)); }); /* plant:ed-fly-in */
+    edMinWas = new Set(st.wins.filter((r) => r.min).map((r) => r.key));
     cutSoon();   /* a width written into a style: the cut pass measures the heads' names again (wireCut) */
     mgFloat();
   }
@@ -7916,7 +7993,11 @@
     if (!win) return;
     const key = win.getAttribute("data-wk") || win.getAttribute("data-kind"), rec = edRec(e, key);
     if (!rec) return;
-    if (e.st.show) { if (rec.min && ev.type === "pointerdown") { EDS.pick(e.st, key); edMoved(key); } return; }
+    if (e.st.show) {
+      if (ev.target.closest(".edw-showx")) return; /* plant:ed-showx-own */
+      if (rec.min && ev.type === "pointerdown") { EDS.pick(e.st, key); edMoved(key); }
+      return;
+    }
     if (rec !== e.st.active && !rec.min) edHand(key);
   }
   document.addEventListener("pointerdown", edPressIn, true);
@@ -9119,29 +9200,6 @@
     return "walk";
   }
   document.addEventListener("keydown", vrInsKey, true);
-  /* Under an inline form, what each rule takes from it: the card's words, the first standing in, or,
-     for a nonbinary customer under {GENDER}, the place left to the agent. */
-  function vrInlineHtml(body) {
-    const v = V();
-    if (!v) return "";
-    const out = [];
-    v.varTokensIn(body).forEach((tk) => {
-      if (!tk.parts || tk.name === "DAYPART") return;
-      const def = vrDef(tk.name);
-      if (!def) return;
-      const lines = def.rules.map((r, i) => {
-        const name = vrRuleName(def, i);
-        if (tk.parts[i] != null) return esc(T("{RULE}: {WORDS}", { RULE: name, WORDS: tk.parts[i] }));
-        if (tk.name === "GENDER" && i === 2)
-          return esc(T("This reply gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent."));
-        return esc(T("{RULE}: the first words stand in", { RULE: name }));
-      });
-      out.push('<div class="vr-inl"><div>' + esc(T("{TOKEN} gives this reply's own words to each rule of {VAR}, in order:",
-        { TOKEN: tk.raw, VAR: "{" + tk.name + "}" })) + "</div>" + lines.map((x) => "<div>" + x + "</div>").join("") + "</div>");
-    });
-    return out.join("");
-  }
-
   /* ONE FIELD, AND A HINT ONLY WHILE IT IS EMPTY (board 976, item 8). The heading names the
      thing. The hint says what belongs in it, and it is gone once there are words. The face
      stays the field's own sans: quick facts were left in that face. The pane, the scroller
@@ -18959,6 +19017,7 @@
       if (EDS.minimise(e.st)) edMoved();
     },
     "ed-x": (el) => edX(el.getAttribute("data-k")),
+    "ed-show-x": (el) => edShowClose(el.getAttribute("data-k")),
     /* Prev and Next: the entry before or after this one in its list takes the window, what was typed having gone first. */
     "ed-step": async (el) => {
       const e = edsHere(), key = el.getAttribute("data-k"), d = +el.getAttribute("data-d");
@@ -19052,12 +19111,14 @@
       if (b && b.focus) b.focus({ preventScroll: true }); /* plant:pv-lang-hand */
     },
     "ce-fold": (el) => {
-      const w = ceWinFrom(el), k = el.getAttribute("data-v");
+      const w = ceWinFrom(el), k = el.getAttribute("data-v"), key = edKeyOfWin(edsHere(), w);
       if (!w || !k) return;
       if (!w.folds) w.folds = {};
+      const was = edRectOf(key);
       w.folds[k] = !ceFoldIsOpen(w, k);
-      edDraw(edKeyOfWin(edsHere(), w), true);
+      edDraw(key, true);
       edPlace();
+      edGrow(key, was);
     },
     /* THE WINDOW'S OWN ACTS: the tabs and the fold, the look, Create, Done, Delete and Cancel. */
     "tw-tab": async (el) => {
@@ -19065,7 +19126,13 @@
       if (S.tagWin.id && !(await flushTag())) { tagWinPaint(); return; }
       S.tagWin.lang = el.getAttribute("data-v"); tagWinPaint();
     },
-    "tw-fold": () => { if (S.tagWin) { S.tagWin.fold = !S.tagWin.fold; tagWinPaint(); } },
+    "tw-fold": () => {
+      if (!S.tagWin) return;
+      const key = edKeyOfWin(edsHere(), S.tagWin), was = edRectOf(key);
+      S.tagWin.fold = !S.tagWin.fold;
+      tagWinPaint();
+      edGrow(key, was);
+    },
     "tw-icon": (el) => tagWinLook({ icon: el.getAttribute("data-v") || "" }), /* plant:twb-look */
     "tw-hue": (el) => { const v = el.getAttribute("data-v"); return tagWinLook({ hue: v === "" || v == null ? null : +v }); }, /* plant:twb-hue-clear */
     "tw-sup": () => {
@@ -21087,16 +21154,14 @@
     });
   }
 
-  /* TEXT IN A CARD'S BOX, typed or put there by Insert variable (vrInsTake): the body in one language, kept on the card,
-     its chips brought up to it and saved as the body; or one reply of a shaped card (E3), kept in the Replies block, its
+  /* TEXT IN A CARD'S BOX, typed or put there by Insert variable (vrInsTake): the body in one language, kept on the card
+     and saved as the body; or one reply of a shaped card (E3), kept in the Replies block, its
      notes said and saved through repliesSave. Either way the mirror follows the words. */
   function boxTyped(c, l, i, el) {
     const v = el.value, mirror = el.previousElementSibling;
     let b = null;
     if (i == null) {
       c.body = Object.assign({}, c.body, { [l]: v });
-      const holder = ceQ('[data-chips="' + CSS.escape(l) + '"]', c.id);
-      if (holder) holder.innerHTML = chipsFor(v, l, c);
     } else {
       b = S.rp && S.rp.id === c.id ? S.rp.blocks[i] : null;
       if (!b) return;

@@ -17,8 +17,8 @@
  *   5  a variable made from nothing: its name refused until it is one, refused when taken, kept once it is; its rules
  *      added, conditioned, worded, moved and deleted, Otherwise last throughout
  *   6  the hours: a moved evening is kept, an order that cannot be is not, and Etiuda's own is said under it
- *   7  a card using variables: Insert variable, the chips with what they write for the test customer, the inline form
- *      explained rule by rule, Another customer, and a token taken in where the { was typed
+ *   7  a card using variables: Insert variable, no list of its variables beside the text, and a token taken in where the { was
+ *      typed
  *   8  the lint knows a team's token, says a short inline form, and lists no card's own address any more
  *  10  a variables save that lands takes back a forced close, as every other saver does
  *  11  Etiuda's own are the pinned engine's two lists, the address is {NAME_VOCATIVE}'s, and nothing offers {PAX}
@@ -50,7 +50,7 @@ import { licensedOpts } from "./licensed.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "variables-page");
-const EXPECTED = 47 + 7 + 10 + 3 + 2 + 4 + 1 + 1 + 1 + 1 + 2 + 3 + 3 + 2 + 3 + 6 + 2;
+const EXPECTED = 47 + 7 + 10 + 3 + 2 + 4 + 1 + 1 + 1 + 1 + 2 + 3 + 3 + 2 + 3 + 6 + 2 - 3;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0;
@@ -126,8 +126,7 @@ const WORDS = [
   ["E3", "words by gender", "słowa według płci"], ["E4", "words by the hour", "słowa według pory dnia"],
   ["E5", "As {NAME} would read them on {DAY} at {TIME}", "Tak przeczyta je {NAME}: {DAY}, {TIME}"],
   ["E7", "Another customer", "Inny klient"],
-  ["E8", "{TOKEN} gives this reply's own words to each rule of {VAR}, in order:", "{TOKEN} daje kolejnym regułom zmiennej {VAR} własne słowa tej odpowiedzi:"],
-  ["E9", "{RULE}: {WORDS}", "{RULE}: {WORDS}"], ["E10", "{RULE}: the first words stand in", "{RULE}: wstawiane są pierwsze słowa"],
+  /* E8 to E10, the inline form's lines beside the text, went with the list of variables (the owner's ruling). */
   ["L1", "This reply gives {VAR} fewer words than it has rules; the rest write the first.", "Ta odpowiedź podaje dla {VAR} mniej słów, niż zmienna ma reguł; w pozostałych wstawiane są pierwsze."],
   ["L2", "This reply gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent.", "Ta odpowiedź nie podaje słów {GENDER} dla płci niebinarnej, więc przy płci niebinarnej stanowisko zostawi to miejsce agentowi."],
   ["N1", "The customer's first name, in the genitive", "Imię klienta w dopełniaczu"],
@@ -404,7 +403,7 @@ async function main(argv) {
   {
     await wire(S.saveVariables(dir, { list: [{ name: "NAME_VOCATIVE", rules: VARS.varAddressRules("titleFirst", "first") },
       { name: "REPLYBY", rules: [{ when: [{ fact: "gender", op: "is", value: "m" }], write: { pl: "jutro" } }, { when: [], write: { pl: "dziś" } }] }] }));
-    /* The card's {NAME_VOCATIVE} is the team's address; the chips are the pinned engine's fill(). */
+    /* The card's {NAME_VOCATIVE} is the team's address. */
     const { home, P } = pageIn("en");
     await openIn(P, "cards");
     P.S.sel = cardId;
@@ -415,24 +414,12 @@ async function main(argv) {
     const ed = P.editorHtml(P.cardById(cardId));
     check(ed.indexOf('data-act="vr-insert"') >= 0 && text(ed).indexOf("Insert variable") >= 0 && text(ed).indexOf("or type { in the text") >= 0,
       "7a under the text, Insert variable and the line beside it");
-    const chips = P.chipsFor(body, "pl", P.cardById(cardId));
-    const pairs = [...chips.matchAll(/<span class="vr-pair"><span class="chip">([^<]*)<\/span><span class="vr-val">([^<]*)<\/span><\/span>/g)]
-      .map(m => text(m[1]) + "=" + text(m[2]));
-    check(pairs.join("|") === "{GREET}=Dzień dobry|{NAME_VOCATIVE}=Pani Anno|{GENDER:otrzymał Pan|otrzymała Pani}=otrzymała Pani|{REPLYBY}=dziś"
-          && /<span class="chip err">\{NOPE\}<\/span>/.test(chips),
-      "7b each chip says what it writes for Anna on Tuesday at 17:20, and a token nobody defines stays an error (moved: the chips are the pinned engine's fill() for the card, not Studio's own evaluation): " + JSON.stringify(pairs));
-    /* The customer is said inside the preview's bubble alone (tests/card-window-desk.mjs), never beside the chips. */
-    check(text(chips).indexOf("Anna Kowalska") < 0 && text(chips).indexOf("Shown for") < 0 && !/data-act="vr-test"/.test(chips),
-      "7c the chips name no customer and carry no Another customer: the preview's bubble says who reads the card");
-    const inl = text(chips);
-    check(inl.indexOf("{GENDER:otrzymał Pan|otrzymała Pani} gives this reply's own words to each rule of {GENDER}, in order:") >= 0
-          && inl.indexOf("Male: otrzymał Pan") >= 0 && inl.indexOf("Female: otrzymała Pani") >= 0
-          && inl.indexOf("This reply gives {GENDER} no words for nonbinary") >= 0,
-      "7d the inline form explained rule by rule, the nonbinary place left to the agent said");
+    /* No list of the card's variables (the owner's ruling): what a token writes is the preview's bubble alone. */
+    const edV = String(P.editorHtml(Object.assign({}, P.cardById(cardId), { body: { pl: body, en: body } })));
+    check(edV.indexOf("data-chips") < 0 && edV.indexOf('class="chips"') < 0 && edV.indexOf("vr-inl") < 0,
+      "7b the editor lists none of the card's variables and explains no inline form beside the text (moved: was 7b to 7e, the chips"
+      + " with what each writes for the test customer, the inline form rule by rule, and Another customer turning them)");
     P.ACTS["vr-test"]();
-    const chips2 = P.chipsFor(body, "pl", P.cardById(cardId));
-    check(chips2.indexOf(">Panie Tomaszu<") >= 0 && chips2.indexOf(">jutro<") >= 0 && text(chips2).indexOf("Tomasz Nowak") < 0,
-      "7e Another customer turns the chips to Tomasz, his address and the team's own word for him (moved: by the pinned fill(), as 7b)");
     dropEngineText(ET);
     P.S.vrTest = 0;
     const menu = P.vrInsHtml("pl");
