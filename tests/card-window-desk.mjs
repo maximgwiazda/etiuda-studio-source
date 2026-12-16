@@ -24,8 +24,7 @@
  *   cwd9   typing in the reply brings the open bubble up to the words in place
  *   cwdj   a body finding on a card of alternatives lands on a reply box (data-rp) from the Checks list
  *   cwdv   Another customer turns the window's own card, whatever S.sel says
- *   cwd11 to cwd17, cwdo   the words are the pinned engine's fill() for the same card and customer
- *   cwdc  the Reply field lists no variables (the owner's ruling)
+ *   cwd11 to cwd17, cwdo, cwdc   the words are the pinned engine's fill() for the same card and customer, the chips' too
  *   cwdz   every leg ran
  *
  * WHAT IT CANNOT SEE, said rather than implied: how the bubble and the folds look, and the in-place paint on a live page (the stand-in
@@ -53,7 +52,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-window-desk");
-const EXPECTED = 38;
+const EXPECTED = 39;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const source = process.env.CARD_WINDOW_DESK_APP ? fs.readFileSync(path.resolve(process.env.CARD_WINDOW_DESK_APP), "utf8") : undefined;
 
@@ -394,11 +393,20 @@ async function main(argv) {
   check(rowsAll.length === 3 * Object.keys(asked).length && off.length === 0,
     "cwdo every one of the " + rowsAll.length + " bubbles above is what the pinned fill() writes for the same card and customer"
     + (off.length ? ": " + J(off.slice(0, 3)) : ""));
-  /* the Reply field carries no chips: what a token writes is the preview's alone (the owner's ruling on the list above the Note) */
-  const edC = String(P.editorHtml(P.cardById(ROW.dp.id)));
-  check(edC.indexOf("data-chips") < 0 && edC.indexOf("vr-val") < 0 && edC.indexOf('class="chips"') < 0,
-    "cwdc the Reply field lists no variables and says no value beside one: what a token writes is the preview's (moved: was the chips"
-    + " writing each token by the same fill())");
+  /* the Reply field's chips say what each token writes, by the same fill() */
+  const chipsAt = (body, L) => {
+    const html = P.chipsFor(body, L, P.cardById(ROW.dp.id));
+    return [...html.matchAll(/<span class="chip">([^<]*)<\/span>(?:<span class="vr-val">([^<]*)<\/span>)?/g)].map((m) => m[1] + "=" + (m[2] || ""));
+  };
+  const chipWant = { pl: ["{DAYPART:a|b}=a|{SCENARIO_NOMINATIVE}=mailem", "{DAYPART:a|b}=a|{SCENARIO_NOMINATIVE}=zmianą rezerwacji", "{DAYPART:a|b}=b|{SCENARIO_NOMINATIVE}="],
+    en: ["{DAYPART:a|b}=a|{SCENARIO_NOMINATIVE}=email", "{DAYPART:a|b}=a|{SCENARIO_NOMINATIVE}=changing a booking", "{DAYPART:a|b}=b|{SCENARIO_NOMINATIVE}="] };
+  const chipGot = { pl: [], en: [] };
+  for (let k = 0; k < 3; k++) {
+    while (((P.S.vrTest || 0) % 3 + 3) % 3 !== k) await press("vr-test");
+    for (const L of ["pl", "en"]) chipGot[L].push(chipsAt("{DAYPART:a|b} {SCENARIO_NOMINATIVE}", L).join("|"));
+  }
+  while (((P.S.vrTest || 0) % 3 + 3) % 3 !== 0) await press("vr-test");
+  check(J(chipGot) === J(chipWant), "cwdc the Reply field's chips write each token by the same fill(): the part of the day, and the scenario's nominative as the desk borrows it: " + J(chipGot));
 
   /* ---- plants -------------------------------------------------------------------------------------------------------------------- */
   copyPlants({
@@ -418,6 +426,7 @@ async function main(argv) {
       { mark: "cwd-clock", leg: "cwd11", rel: "ui/app.js", line: "      clock: { minutes: 12 * 60, weekday: String(t.day), date: two(now.getMonth() + 1) + \"-\" + two(now.getDate()) }," },
       { mark: "cwd-intents", leg: "cwd12", rel: "ui/app.js", line: "      intents: []," },
       { mark: "cwd-model", leg: "cwd13", rel: "ui/app.js", line: "    return set ? set.X.fill(String(body || \"\"), {}, false, l, set.ctx) : String(body || \"\");" },
+      { mark: "cwd-chip", leg: "cwdc", rel: "ui/app.js", line: "      const val = null;" },
       { mark: "cwd-role", leg: "cwd14", rel: "ui/app.js", line: "      greet: X.greetTableOf(draft.greet || null), pax: t.name, role: \"Ops\"," },
       { mark: "cwd-lock", leg: "cwd15", rel: "ui/app.js", line: "    const Lp = L;" },
       { mark: "cwd-vars", leg: "cwd16", rel: "ui/app.js", line: "      langs: codes, lang: codes[0] || \"en\", commentLang: commentLangOf(draft, codes), vars: null," },

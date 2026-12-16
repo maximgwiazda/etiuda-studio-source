@@ -198,7 +198,7 @@ async function walkEverything(page, projectDir) {
 
   /* One card picked, which is the only way the editor's own labels are painted, and one edit
      typed, which is the only way the Last edit column has anything in it to read. */
-  await press("#main tr.pick", 350);
+  await press('#main tr.pick [data-act="card-edit"]', 350);
   await settleOn(page, '!!document.querySelector("#main tr.pick.sel") || !!document.querySelector(\'[data-f="title"]\')', { bound: 30000 });
   await grab("editor");
   await page.evaluate(() => {

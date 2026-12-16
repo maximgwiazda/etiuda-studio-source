@@ -463,7 +463,7 @@ async function main(argv) {
     await sleep(900);
 
     /* ---- one copied -------------------------------------------------------------------------- */
-    await press('[data-act="pick"][data-id="c-two"]', 500);
+    await press('#main [data-act="card-edit"][data-id="c-two"]', 500);
     await press(win("c-two") + ' [data-act="card-dup"]', 900);   /* c-two's own window (was: the page's first Duplicate, the new card's) */
     await settleOn(page, 'document.querySelectorAll("#main tr[data-id]").length > 4', { bound: 30000 });
     dup = await state(`{
