@@ -75,6 +75,22 @@ async function deskLab(dir, opts) {
   return { lab: dir, docs: path.join(dir, "documents"), pin: pin.slice(0, 7) };
 }
 
+/* THE SEAT KIT, from the pin by the same door as the lab: an unseated desk shows the first sign-in door, which holds every
+   offer, so the desk stage seats its lab copy through the shell's own sign-in lab before it looks for the offer. The helpers are
+   the engine's (tests/seat-shell.mjs) and are read from the pin, not from Studio's fetched list. */
+const SEAT_KIT = ["tests/seat-shell.mjs", "tests/seat-lab.mjs", "tests/shell-code.cjs", "relay/core.cjs"];
+async function seatKit(labDir) {
+  const { readPin, engineRepo, readPinnedOrBuilt } =
+    await import(pathToFileURL(path.join(ROOT, "tools", "engine-fetch.mjs")).href);
+  const pin = readPin(path.join(ROOT, "tools", "engine-pin")).pin;
+  const repo = engineRepo({}).dir;
+  for (const rel of SEAT_KIT) {
+    fs.mkdirSync(path.dirname(path.join(labDir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(labDir, rel), readPinnedOrBuilt(repo, pin, PINNED, rel));
+  }
+  return import(pathToFileURL(path.join(labDir, "tests", "seat-shell.mjs")).href);
+}
+
 /* A PORT THE OPERATING SYSTEM CHOSE, not one this file guessed. Two gates running at once on a
    fixed port is a flake that reads as a product fault. */
 function freePort() {
@@ -93,8 +109,8 @@ function freePort() {
    a middot with spaces, each count a figure, a NON-BREAKING space and a noun. Anchored on the
    noun rather than on the position, because the edition and the disk time come and go from the
    front of that line depending on what the file declares. Singular and plural both, since a
-   catalog of one card says "1 card". `cats` is spelled "categories" or "category" there, which
-   is the one place this gate's key and the desk's word differ. */
+   catalog of one reply says "1 reply". This gate's keys are cards, macros, intents and cats; the desk's
+   words are replies, texts, scenarios and categories. */
 function metaCounts(meta) {
   const NBSP = String.fromCharCode(160);
   const parts = String(meta || "").split(" " + String.fromCharCode(183) + " ");
@@ -105,9 +121,9 @@ function metaCounts(meta) {
       if (m) { out[key] = +m[1]; return; }
     }
   };
-  take("cards", "cards", "card");
-  take("macros", "macros", "macro");
-  take("intents", "intents", "intent");
+  take("cards", "replies", "reply");
+  take("macros", "texts", "text");
+  take("intents", "scenarios", "scenario");
   take("cats", "categories", "category");
   return out;
 }
@@ -451,6 +467,13 @@ const STAGES = [
       const sleep = ms => new Promise(r => setTimeout(r, ms));
       const said = [];
       st.guard = guardControl();
+      /* A packaged desk cannot be seated this way (the shell reads the lab file only unpackaged), so it is driven as it is. */
+      let seat = null;
+      if (!packaged) {
+        const kit = await seatKit(lab.lab);
+        if (kit.stubShellBrowser(lab.lab) !== 1) throw new Error("the lab shell's one browser call could not be stubbed once");
+        seat = await kit.openShellSeat({ dir: path.join(path.dirname(st.userData), "signin-lab") });
+      }
       /* THE ONE DOOR, AND STUDIO GOES THROUGH IT. On 2026-09-17 two labs on one desk wrote the
          real profile because the rule was written down in five places and enforced in none, and
          this gate was one of the two suspects. A refusal exits 78 before anything is spawned, so
@@ -462,7 +485,7 @@ const STAGES = [
         (packaged ? [] : [lab.lab])
           .concat(["--remote-debugging-port=" + port, "--user-data-dir=" + st.userData]),
         { stdio: ["ignore", "pipe", "pipe"],
-          env: E.offscreenEnv({ ETIUDA_TEST_DOCUMENTS: lab.docs }) });
+          env: E.offscreenEnv(Object.assign({ ETIUDA_TEST_DOCUMENTS: lab.docs }, seat ? seat.env : {})) });
       /* THE DOOR'S KILL, NOT A THIRD COPY OF IT, board item 629. This was taskkill and nothing
          else, which is a sentence about Windows inside a stage that is already about Windows -
          but it was the third copy of a rule tests/shell-door.mjs exports, and the copies were
@@ -471,8 +494,8 @@ const STAGES = [
          puppeteer-core into a gate that has no window. */
       const { killTree, waitGone, shellDidNotStart } = await import("./shell-door.mjs");
       const kill = () => waitGone(killTree(child.pid));
-      child.stdout.on("data", d => said.push(String(d).trim()));
-      child.stderr.on("data", d => said.push(String(d).trim()));
+      child.stdout.on("data", d => { said.push(String(d).trim()); if (seat) seat.hear(String(d)); });
+      child.stderr.on("data", d => { said.push(String(d).trim()); if (seat) seat.hear(String(d)); });
       let b = null;
       try {
         for (let i = 0; i < 40 && !b; i++) {
@@ -493,6 +516,7 @@ const STAGES = [
         const page = pages.filter(p => /etiuda\.html$/i.test(p.url()))[0] || pages[0];
         if (!page) throw new Error("the desk opened no page at all");
         await waitLaunchGone(page, { who: "tests/round-trip.mjs desk stage" });
+        if (seat) await seat.seat(page);
         await sleep(3500);
 
         const offer = await page.evaluate(() => ({
@@ -533,7 +557,7 @@ const STAGES = [
           const item = await when(() => document.querySelector('#settingsMenu [data-act="manage"]'));
           if (!item) return { step: "no Library item in the menu within 10 s" };
           item.click(); await wait(1200);
-          const fold = await when(() => document.querySelector('#modalCard details.manage-sec[data-mg="data"]'));
+          const fold = await when(() => document.querySelector('#screenHost details.manage-sec[data-mg="data"]'));
           if (!fold) return { step: "no catalog fold within 10 s" };
           if (!fold.open) fold.querySelector("summary").click();
           await wait(1200);
@@ -559,6 +583,7 @@ const STAGES = [
       } finally {
         try { if (b) b.disconnect(); } catch (x) { /* already gone */ }
         await kill();
+        if (seat) seat.close();
         await sleep(600);
       }
     },
