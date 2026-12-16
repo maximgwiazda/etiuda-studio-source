@@ -15,14 +15,12 @@
  *   tgs5  a rename still keeps every field it does not name, and goes through the same verb
  *   tgs6  reopened, the draft carries every field and the open answer the icons and colours offered
  *   tgs7  published, the edition carries every field, and the pinned reader loads it with each in its runtime column
- *   tgs8  the Intents table shows per language the topic, the clause and the action; the Categories table the icon, the
- *         colour and the supporting tick, each showing what the tag holds (moved: the table held a field for each until the owner's
- *         notes of 16 December, which made the table read and the editor the place they are changed)
+ *   tgs8  the Intents table holds a field per language for the topic, the clause and the action; the Categories table an
+ *         icon, a colour and the supporting tick, each showing what the tag holds
  *   tgs9  a topic typed in the page goes through the one save verb and lands in the file; a name typed alone still goes as
  *         a rename
  *   tgs10 an icon, a colour and the tick chosen in the page land in the file, and the page's tag follows it
- *   tgs11 neither table holds a field: what is typed goes in the entry's editor (moved: was "the name's field is still the only
- *         input that answers `input[data-tag]`")
+ *   tgs11 the name's field is still the only input that answers `input[data-tag]`, so a finding, F2 and the window legs find it
  *   tgs13 a field the verb does not write is refused, never answered as saved (the test architect's F1)
  *   tgs14 the published edition goes through the desk's own reader and writer and comes back unchanged (F4)
  *   tgs15 a tag save is undone from Changes (F4)
@@ -194,20 +192,19 @@ async function main(argv) {
   P.S.screen = "project"; P.S.lang = "both"; P.S.q = "";
   const paintTags = P.__get("paintTags");
   const table = (kind) => { P.S.section = kind === "request" ? "intents" : "categories"; paintTags(kind, "x"); return P.__get("$")("#main").innerHTML; };
-  const rowOf = (html, id) => html.split('<tr class="tag-row').slice(1).find((r) => r.indexOf('data-id="' + id + '"') >= 0) || "";
-  const iTable = table("request"), iRow = rowOf(iTable, r1), iRow2 = rowOf(iTable, r2);
-  /* the row's cells after its tick, as text: the topic per language, the clause per language, the action per language */
-  const cells = (row) => row.split("<td").slice(2).map((c) => c.replace(/^[^>]*>/, "").replace(/<[^>]+>/g, "").trim());
-  const ic = cells(iRow), ic2 = cells(iRow2);
-  check(ic[0] === "Berth change" && ic[1] === "zmianą miejsca" && /<td><span class="n">zmianą miejsca<\/span><\/td>/.test(iRow)
-        && ic[2] === "moving your berth" && ic[5] === "zmieniono miejsce" && /<span class="n">/.test(iRow2.split("<td")[2] || ""),
-    "tgs8a the Intents table shows the topic, the clause and the action per language, and an empty topic shows the clause dimmed"
-    + " in its place: " + J([ic, ic2]));
-  const cTable = table("shelf"), cRow = rowOf(cTable, shelf), hueName = (offered.hues.find((h) => h.slot === hue) || {}).name;
-  check(new RegExp('<svg class="tg-ic"[^>]*>.*</svg><span>' + icon + "</span>").test(cRow)
-        && new RegExp('<i class="tg-dot" data-ec="' + hue + '"></i><span>' + hueName + "</span>").test(cRow)
-        && /class="tg-sup"/.test(cRow),
-    "tgs8b the Categories table shows the icon drawn, the colour's dot and the supporting tick, each showing what the tag holds");
+  const rowOf = (html, id) => html.split('<tr data-ctx="tag"').slice(1).find((r) => r.indexOf('data-id="' + id + '"') >= 0) || "";
+  const iRow = rowOf(table("request"), r1), iRow2 = rowOf(table("request"), r2);
+  const field = (row, f, l) => (new RegExp('data-tf="' + f + '" data-l="' + l + '" value="([^"]*)"').exec(row) || [])[1];
+  check(field(iRow, "topic", "en") === "Berth change" && field(iRow, "topic", "pl") === "" && field(iRow, "action", "pl") === "zmieniono miejsce"
+        && /data-l="en" value="moving your berth"/.test(iRow) && /data-tf="topic" data-l="pl" value="" placeholder="zmianą miejsca"/.test(iRow)
+        && field(iRow2, "topic", "en") === "",
+    "tgs8a the Intents table holds the topic, the clause and the action per language, and an empty topic shows the clause"
+    + " as its placeholder: " + J([field(iRow, "topic", "en"), field(iRow, "action", "pl")]));
+  const cRow = rowOf(table("shelf"), shelf);
+  check(new RegExp('data-act="tag-icon"[^>]*>.*<option value="' + icon + '" selected>').test(cRow)
+        && new RegExp('data-act="tag-hue"[^>]*>.*<option value="' + hue + '" selected>').test(cRow)
+        && /class="cbx on"[^>]*data-act="tag-supporting"/.test(cRow),
+    "tgs8b the Categories table holds an icon, a colour and the supporting tick, each showing what the tag holds");
 
   calls.length = 0;
   P.queueTagSave(r2, "en", "Tide times", "topic");
@@ -238,9 +235,12 @@ async function main(argv) {
   check(!("hue" in tagIn(other)) && !("supporting" in tagIn(other)) && tagIn(other).icon === icon2,
     "tgs10b Automatic takes the colour off and a second press takes the mark off, the icon staying: " + J(tagIn(other)));
 
-  /* What is typed goes in the entry's editor (tests/tag-window.mjs): neither table holds a field. */
-  const fields = (iTable.match(/<(input|select|textarea)\b/g) || []).length + (cTable.match(/<(input|select|textarea)\b/g) || []).length;
-  check(fields === 0, "tgs11 neither the Intents nor the Categories table holds a field: " + fields);
+  /* The topic and the action carry their tag in data-tg, so every `input[data-tag]` selector (a finding's focus, F2's rename,
+     the window legs) still finds the name's field alone, one per language. */
+  const tagged = (iRow.match(/<input[^>]*data-tag="[^"]*"[^>]*>/g) || []);
+  check(tagged.length === 2 && tagged.every((x) => x.indexOf("data-tf") < 0) && /data-tg="[^"]*" data-tf="topic"/.test(iRow),
+    "tgs11 the name's field is the one input per language that carries data-tag, the topic and the action carry data-tg: "
+    + tagged.length + " tagged");
 
   /* ---- after the test architect's read (F1, F2, F4) ------------------------------------------------ */
   const b13 = bytes();
@@ -326,7 +326,7 @@ async function main(argv) {
       { mark: "a1018-supporting", leg: "tgs3", rel: "src/studio.mjs", line: "        void 0;" },
       { mark: "a1018-intent-look", leg: "tgs4", rel: "src/studio.mjs", line: "    if (false)" },
       { mark: "a1018-tag-call", leg: "tgs9a", rel: "ui/app.js", line: "    more.forEach(() => {});" },
-      { mark: "a1018-tag-row", leg: "tgs8b", rel: "ui/app.js", line: '      + (req ? ls.map((l) => td(esc(tagFieldShown(t, "action", l)))).join("") : "")' },
+      { mark: "a1018-tag-row", leg: "tgs8b", rel: "ui/app.js", line: '      + (req ? ls.map((l) => tf(t, "action", l, "")).join("") : "")' },
       { mark: "f1-tag-stray", leg: "tgs13", rel: "src/studio.mjs", line: '    const stray = "";' },
       { mark: "f1-tag-words", leg: "tgs13", rel: "src/studio.mjs", line: "    void 0;" },
       { mark: "f1-tag-supporting", leg: "tgs13", rel: "src/studio.mjs", line: "    void 0;" },

@@ -1243,7 +1243,7 @@
 
     /* The cards table's chip, and the reorder arrows' tooltips (board 479). Wyżej and niżej
        rather than w górę and w dół: the intent moves one place in an order, not a distance. */
-    "Duplicate": "Duplikat",
+    "Duplicate": "Duplikuj",
     "Move up": "Przenieś wyżej",
     "Move down": "Przenieś niżej",
 
@@ -1258,6 +1258,10 @@
     "New scenario": "Nowa sytuacja",
     "New category": "Nowa kategoria",
     "New reply": "Nowa odpowiedź",
+    /* The reply window's fold, the owner's English; its Polish the engine's own pair, as the designer confirms. */
+    "Linked scenarios": "Powiązane sytuacje",
+    /* The reply window's other fold, the owner's English and the designer's Polish. */
+    "Parent category": "Kategoria nadrzędna",
     /* Studio's own: the desk says Load for opening a catalog and leaves Import to Studio. */
     "A catalog file": "Plik katalogu",
     "It becomes a catalog here, ready to edit and publish.": "Stanie się tu katalogiem, gotowym do edycji i publikacji.",
@@ -1294,7 +1298,6 @@
     "Edit category": "Edytuj kategorię",
     "Create": "Utwórz",
     "Replies linked to it": "Odpowiedzi powiązane z tą sytuacją",
-    "Replies in this category": "Odpowiedzi w tej kategorii",
     "Saved to the draft": "Zapisano w szkicu",
     "Saving": "Zapisywanie",
     "Not saved yet; Studio tries again": "Jeszcze nie zapisano; Studio spróbuje ponownie",
@@ -1307,7 +1310,8 @@
        says Changed of one intent, category or card, all three feminine in Polish, so it is "Changed ##card", „Zmieniona”; the
        list's chip keeps the plural. */
     "Minimise this editor": "Zminimalizuj ten edytor",
-    "Close this screen": "Zamknij ten ekran",
+    /* Every editor's X: the designer's words. */
+    "Close this editor": "Zamknij ten edytor",
     "Bring back the minimised editor": "Przywróć zminimalizowany edytor",
     "Choose a minimised editor": "Wybierz zminimalizowany edytor",
     "Its unsaved changes are kept": "Jego niezapisane zmiany są zachowane",
@@ -1321,18 +1325,6 @@
          grep -o '"Edit reply":"[^"]*"' engine/pinned/src/modules/ui-lang.js and the same for each; the shape fold's head is a
          placeholder for the copywriter. */
     "Edit reply": "Edytuj odpowiedź",
-    /* The tables' Edit, in a row's menu and the ticked bar, and a menu's acts on several rows chosen: the designer's words. The Polish
-       puts the number after a colon, so it needs no case. */
-    "Edit": "Edytuj",
-    "Edit {N} replies": "Edytuj odpowiedzi: {N}",
-    "Edit {N} scenarios": "Edytuj sytuacje: {N}",
-    "Edit {N} categories": "Edytuj kategorie: {N}",
-    "Delete {N} replies": "Usuń odpowiedzi: {N}",
-    "Delete {N} scenarios": "Usuń sytuacje: {N}",
-    "Delete {N} categories": "Usuń kategorie: {N}",
-    "Retire {N} replies": "Wycofaj odpowiedzi: {N}",
-    "Restore {N} replies": "Przywróć odpowiedzi: {N}",
-    "Duplicate {N} replies": "Duplikuj odpowiedzi: {N}",
     "Previous reply": "Poprzednia odpowiedź",
     "Next reply": "Następna odpowiedź",
     "Text shape": "Kształt treści",
@@ -1366,6 +1358,63 @@
     "Always one language": "Zawsze jeden język",
     /* An icon or a colour left to the look a desk works out; the copywriter's, the same brief. */
     "Automatic": "Automatycznie",
+    /* The category editor's icons, by name, in the order offered (ui/app.js ICON_NAMES): the designer's words. A key ends " ##icon"
+       because Note and Seat already say another Polish elsewhere. */
+    "Note ##icon": "Nuta",
+    "Two notes ##icon": "Dwie nuty",
+    "Sharp ##icon": "Krzyżyk",
+    "Flat ##icon": "Bemol",
+    "Natural ##icon": "Kasownik",
+    "Fermata ##icon": "Fermata",
+    "Staff ##icon": "Pięciolinia",
+    "Tuning fork ##icon": "Kamerton",
+    "Speech bubble ##icon": "Dymek",
+    "Shield ##icon": "Tarcza",
+    "Pause ##icon": "Pauza",
+    "Clock ##icon": "Zegar",
+    "Tick ##icon": "Znacznik",
+    "Identity card ##icon": "Dowód osobisty",
+    "Link ##icon": "Ogniwo",
+    "Split ##icon": "Rozwidlenie",
+    "Plane ##icon": "Samolot",
+    "Back arrow ##icon": "Strzałka wstecz",
+    "Payment card ##icon": "Karta płatnicza",
+    "Arrow out ##icon": "Strzałka na zewnątrz",
+    "Lightning ##icon": "Błyskawica",
+    "Document ##icon": "Dokument",
+    "Bag ##icon": "Torba",
+    "Seat ##icon": "Fotel",
+    "Person ##icon": "Osoba",
+    "Child ##icon": "Dziecko",
+    "Calendar ##icon": "Kalendarz",
+    "Ticket ##icon": "Bilet",
+    "Wheelchair ##icon": "Wózek inwalidzki",
+    "Two circles ##icon": "Dwa koła",
+    "Gift ##icon": "Prezent",
+    "Lock ##icon": "Kłódka",
+    "Key ##icon": "Klucz",
+    "Car ##icon": "Samochód",
+    "Heart ##icon": "Serce",
+    "Sticky note ##icon": "Karteczka",
+    "Star ##icon": "Gwiazdka",
+    "Cat ##icon": "Kot",
+    "Paw ##icon": "Łapa",
+    "Fish ##icon": "Ryba",
+    "Parcel ##icon": "Paczka",
+    "Truck ##icon": "Ciężarówka",
+    "Broken ##icon": "Stłuczone",
+    "Receipt ##icon": "Paragon",
+    "Brush ##icon": "Pędzel",
+    "Cup ##icon": "Filiżanka",
+    /* The colours a category is offered, the engine's own names (its E_HUE_NAMES), as the editor's dots name them: the designer's words. */
+    "Blue": "Niebieski",
+    "Orange": "Pomarańczowy",
+    "Green": "Zielony",
+    "Magenta": "Magenta",
+    "Red": "Czerwony",
+    "Cyan": "Cyjan",
+    "Violet": "Fioletowy",
+    "Pink": "Różowy",
     "Export": "Eksportuj",
     /* N14, a catalog's menu: the row, the dialog's title where the file holds edits the team has not received, and the line after the export,
        which says what was written. Placeholders for the copywriter. */
@@ -2828,7 +2877,7 @@
     "Dismiss": "Pomiń",
     "Terminus: nothing comes next on the path.": "Stacja końcowa: po tej odpowiedzi nie ma następnej.",
     "Commitment: the firm is bound by this.": "Zobowiązanie: firma jest do tego zobowiązana wobec klienta.",
-    "Next replies": "Następne odpowiedzi",
+    "Next replies": "Kolejne odpowiedzi",
     "After this reply, every desk offers these in this order. Drag to reorder.": "Po tej odpowiedzi każde stanowisko proponuje te odpowiedzi w tej kolejności. Kolejność zmienia się przeciągnięciem.",
     "Show on the Paths map": "Pokaż na mapie ścieżek",
     "Take it off this list": "Usuń z tej listy",
@@ -3074,9 +3123,6 @@
     "words by the hour": "słowa według pory dnia",
     "As {NAME} would read them on {DAY} at {TIME}": "Tak przeczyta je {NAME}: {DAY}, {TIME}",
     "Another customer": "Inny klient",
-    "{TOKEN} gives this reply's own words to each rule of {VAR}, in order:": "{TOKEN} daje kolejnym regułom zmiennej {VAR} własne słowa tej odpowiedzi:",
-    "{RULE}: {WORDS}": "{RULE}: {WORDS}",
-    "{RULE}: the first words stand in": "{RULE}: wstawiane są pierwsze słowa",
     "This reply gives {VAR} fewer words than it has rules; the rest write the first.": "Ta odpowiedź podaje dla {VAR} mniej słów, niż zmienna ma reguł; w pozostałych wstawiane są pierwsze.",
     "This reply gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent.": "Ta odpowiedź nie podaje słów {GENDER} dla płci niebinarnej, więc przy płci niebinarnej stanowisko zostawi to miejsce agentowi.",
     /* ---- STUDIO'S LEFTOVERS (T3, W3, R2). The copywriter's words;

@@ -19,8 +19,7 @@
  *   om8  Show in folder shows the object's own file or folder: a project's folder, an edition's catalog file
  *   om9  a button the object shows is a row of its menu, pressed where it stands
  *   om10 the objects are marked in the screens' own markup: project rows, tabs, card rows, tiles, map nodes, lint rows,
- *        editions, categories and intents, languages, proposals, desks, variables, changes and paths shown as text; a card row and a category row as
- *        rows of their lists (ui/row-walk.js), their menus the lists' own
+ *        editions, categories and intents, languages, proposals, desks, variables, changes and paths shown as text
  *   om11 a catalog's row, in the Overview and the Library, holds no button that only opens its menu (the three dots were
  *        dropped as redundant with right-click): its actions cell holds Open and Remove and
  *        nothing else, and no act "row-more" is left (Moved: was "holds Open and nothing else"; Remove stands in the row too)
@@ -386,15 +385,13 @@ const CHECKS = {
     const marks = {
       "project rows": (projects.match(/<tr[^>]*data-ctx="project"[^>]*data-where="row"[^>]*data-act="open"/g) || []).length === 2,
       "tabs": /data-ctx="project" data-where="tab"/.test(tabs),
-      /* a card's row and a category's are rows of their lists since the owner's notes of 16 December, their menus the lists' own
-         (ui/row-walk.js; tests/tables-select.mjs reads them). Moved: were data-ctx="card" and data-ctx="tag". */
-      "card rows": /data-ctx="row" data-where="card"/.test(row),
+      "card rows": /data-ctx="card" data-where="card"/.test(row),
       "tiles": /data-ctx="card" data-where="tile"/.test(tile),
       "map nodes": /data-ctx="card" data-where="node"/.test(nodeHtml),
       "lint rows": /<tr data-ctx="finding" data-id="/.test(lint),
       "lint rows by kind": /<tr class="bk-row" data-ctx="finding" data-id="/.test(P.__get("bkRowHtml")({ card: w.card.id, lang: "en", phrase: "by Friday", where: "" })),
       "editions": /data-ctx="edition" data-act="arch-pick"/.test(arch),
-      "categories": /<tr class="tag-row[^"]*" data-ctx="row" data-act="row-pick" data-list="shelf" data-id="/.test(tagsHtml),
+      "categories": /<tr data-ctx="tag" data-id="/.test(tagsHtml),
       "languages": /data-ctx="lang" data-v="pl"/.test(langRow),
       "proposals": /data-ctx="proposal" data-file="/.test(props),
       "the inbox path": /data-ctx="path" data-path="/.test(props),

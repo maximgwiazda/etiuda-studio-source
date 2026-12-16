@@ -80,15 +80,13 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   "paintPaths", "pathsWalk", "pathsKey", "pathsLink",
   /* the lint list's suggestions and the publish cover that counts them (board 814, S3e) */
   "paintLint", "coverHtml", "ruleSaid",
-  /* the card editor's placeholder chips */
-  "chipsFor",
   /* the Menu's list, the About and the status bar (2026-10-06, tests/studio-about.mjs) */
   "run", "menuHtml", "paintMenu", "menuShow", "saveState",
   "statusLeftHtml", "statusRightHtml", "paintStatus", "flushFacts",
   /* the maximise button and the tour as the desk's (tests/follow-desk.mjs) */
   "winMaxSay",
   /* the Variables page and a card using variables (board 845, tests/variables-page.mjs) */
-  "paintVariables", "vrInput", "vrValue", "vrFacts", "vrWordsOf", "vrWordsHtml", "vrInsHtml", "vrInsTake", "vrInlineHtml",
+  "paintVariables", "vrInput", "vrValue", "vrFacts", "vrWordsOf", "vrWordsHtml", "vrInsHtml", "vrInsTake",
   "vrMoveRule", "flushVars", "vrPut", "vrDef", "vrCat", "vrTest", "vrNameSaid", "vrNameLeave", "VR_OWN", "VR_TEST",
   /* a window kept as a still, and the travel to its card that replaced the places (board 862, tests/places.mjs) */
   "faceOf", "faceBlank", "travelOut", "travelIn", "travelStop",

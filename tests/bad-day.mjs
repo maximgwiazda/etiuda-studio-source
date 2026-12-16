@@ -451,7 +451,7 @@ async function windowHalf() {
     /* A card opens in its own window over the table (board 1018, H), and a window stays up beside the next, so a field is
        read in the window of the card it belongs to, and its language is the window's own tab. */
     const bodyOf = (cid, l) => '.edw[data-card="' + cid + '"] textarea[data-f="body"][data-l="' + l + '"]';
-    await press('#main [data-act="card-edit"][data-id="' + ids[0] + '"]', 700);
+    await press('tr[data-act="pick"][data-id="' + ids[0] + '"]', 700);
     readOnly(draftAt, true);
     await append(bodyOf(ids[0], "en"), " ALPHA");
     await settleOn(page, '((document.querySelector("#main .dashed") || {}).textContent || "").trim() !== ""', { bound: 30000 });
@@ -462,7 +462,7 @@ async function windowHalf() {
       "4a a card save into a read-only draft says so, naming the draft, and the edit stays on the"
       + " screen: " + JSON.stringify(refused));
     readOnly(draftAt, false);
-    await press('#main [data-act="card-edit"][data-id="' + ids[1] + '"]', 700);
+    await press('tr[data-act="pick"][data-id="' + ids[1] + '"]', 700);
     await append(bodyOf(ids[1], "en"), " BETA");
     await sleep(2000);
     const d = readJson(draftAt);
@@ -634,7 +634,7 @@ async function windowHalf() {
     /* ---- 4. A CLOSE WITH AN EDIT STILL WAITING FOR ITS SAVE (finding 13) ---------------------- */
     await press('[data-act="section"][data-v="cards"]', 700);
     await press('[data-act="lang"][data-v="en"]', 700);
-    await press('#main [data-act="card-edit"][data-id="' + ids[2] + '"]', 700);
+    await press('tr[data-act="pick"][data-id="' + ids[2] + '"]', 700);
     readOnly(draftAt, true);
     await append(bodyOf(ids[2], "en"), " DELTA");
     await pressWhen(page, '[data-act="win-close"]', { who: "tests/bad-day.mjs" });

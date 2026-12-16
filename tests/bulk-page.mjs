@@ -115,13 +115,12 @@ async function main(argv) {
   [ids[0], ids[1], ids[2]].forEach(id => P.ACTS.tick(el({ "data-id": id })));
   const bar = barHtml();
   /* Since the tray (board 862, tests/vision-gamma.mjs section 4) the bar names the ticked cards, offers Replace in these, says
-     the ticks are kept through searches and unticks all; Shift+click's range is its head's tooltip. Edit leads the acts since the
-     owner's notes of 16 December (moved: the acts began at Move to a category). */
-  check(home.node("#bulk").hidden === false && text(bar).startsWith("3 replies ticked Card A Card B Card C Edit Move to a category Delivery Workshops Replace in these Retire Export replies Kept through searches")
+     the ticks are kept through searches and unticks all; Shift+click's range is its head's tooltip. */
+  check(home.node("#bulk").hidden === false && text(bar).startsWith("3 replies ticked Card A Card B Card C Move to a category Delivery Workshops Replace in these Retire Export replies Kept through searches")
         && !/data-act="bulk-delete"/.test(bar)
         && /title="Shift\+click ticks a range"/.test(bar) && /data-act="bulk-untick">Untick all</.test(bar)
         && /<select class="btn sm" id="bulkMove"/.test(bar) && count(bar, "<option") === 3,
-    "bp2b with 3 ticked the bar says so, offers Edit, each category to move to, Retire, Export replies (published cards only retire, no Delete) and Untick all: " + text(bar));
+    "bp2b with 3 ticked the bar says so, offers each category to move to, Retire, Export replies (published cards only retire, no Delete) and Untick all: " + text(bar));
   P.S.find = { whole: true, matchCase: false, to: "", rows: null, places: 0, off: new Set(), asked: null };
   P.paintBulk();
   check(home.node("#bulk").hidden === true, "bp2c CONTROL: while find and replace is up the bar is not");
@@ -341,7 +340,7 @@ async function main(argv) {
   Q.paint();
   [ids[0], ids[1], ids[2]].forEach(id => Q.ACTS.tick(el({ "data-id": id })));
   const pb = text(pl.node("#bulk").innerHTML);
-  check(/3 zaznaczone odpowiedzi Card A Card B Card C Edytuj Przenieś do kategorii/.test(pb) && /Wycofaj/.test(pb)
+  check(/3 zaznaczone odpowiedzi Card A Card B Card C Przenieś do kategorii/.test(pb) && /Wycofaj/.test(pb)
         && /Eksportuj odpowiedzi Zaznaczenie zostaje przy każdym wyszukiwaniu Odznacz wszystkie/.test(pb) && !/Usuń/.test(pb)
         && /title="Shift\+klik zaznacza zakres"/.test(pl.node("#bulk").innerHTML),
     "bp7a the bar in Polish, in the sheet's words: " + pb);
@@ -468,10 +467,9 @@ async function main(argv) {
 
   P.S.section = "cards"; P.S.ticks = new Set(); P.S.find = null; P.S.cardView = "active";
   P.paint();
-  /* each row is also an object since board 901, and wears its two marks before its act; since the owner's notes of 16 December a
-     press chooses the row and its menu is the list's own (moved: was data-ctx="card" and data-act="pick", a press opening the card) */
-  check(rowsOf().length === 6 && rowsOf().every(r => /^<tr class="pick" data-ctx="row" data-where="card" data-act="row-pick" data-list="cards" data-id="/.test(r) && !/ ret"/.test(r)),
-    "bp8a CONTROL: with nothing ticked the table's rows are the same six rows, each still a row of the list");
+  /* each row is also the card's object since board 901, and wears its two marks before its act */
+  check(rowsOf().length === 6 && rowsOf().every(r => /^<tr class="pick" data-ctx="card" data-where="card" data-act="pick" data-id="/.test(r) && !/ ret"/.test(r)),
+    "bp8a CONTROL: with nothing ticked the table's rows are the same six rows, each still a pick");
   check(P.visibleCards().length === 6 && P.S.ticks.size === 0, "bp8b and the page holds no tick it was not given");
 
   /* ---- 9. ONE EXPORT BUTTON ------------------------------------------------------------------ */

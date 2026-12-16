@@ -327,7 +327,7 @@ async function main(argv) {
     const pl = loadPage({ api, uiLang: "pl" }).page;
     Object.assign(pl.S, { open, screen: "project", section: "cards", lang: "en", sel: id.a, uiLang: "pl" });
     const plEd = pl.editorHtml(pl.cardById(id.a));
-    check(/Następne odpowiedzi/.test(plEd) && /Zobowiązuje firmę/.test(plEd) && !/Next replies|Commits the firm/.test(plEd),
+    check(/Kolejne odpowiedzi/.test(plEd) && /Zobowiązuje firmę/.test(plEd) && !/Next replies|Commits the firm/.test(plEd),
       "cn7c the editor's new parts turn Polish whole with the screen");
 
     /* ---- 8. THE TEAM'S CANDIDATES IN THE EDITOR (S3c carve A) -------------------------------------------- */

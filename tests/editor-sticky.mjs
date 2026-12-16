@@ -145,8 +145,7 @@ function main() {
     "stk3 with a card open the work area holds no editor and no .cols, the card's window does (was: the editor aligns to the start"
     + " of its row): " + summary({ inMain: /id="cardEditor"/.test(main), cols: /class="cols"/.test(main), inWindow: /id="cardEditor"/.test(win) }));
 
-  /* the page's title stands over the table since the owner's notes of 16 December */
-  check(/^<div class="pad">(<h1>[^<]*<\/h1>)?(<div class="strip"[^]*?<\/div>)?<div class="pane"><\/div>/.test(main),
+  check(/^<div class="pad">(<div class="strip"[^]*?<\/div>)?<div class="pane"><\/div>/.test(main),
     "stk4 the table's pane is the pad's own child, with no width of its own (was: the editor's height is capped at the window"
     + " less what is around #main): " + JSON.stringify(main.slice(0, 60)));
 

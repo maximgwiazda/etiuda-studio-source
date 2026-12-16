@@ -478,15 +478,8 @@ input.field.naming{height:28px;padding:0 7px;font-weight:inherit}
 /* Read by a screen reader and drawn nowhere: #said, the status line (ui/app.js announce). */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
   white-space:nowrap}
-/* A TICK IS A TICK GLYPH INSIDE ITS BOX, never the box filled (the owner's note): the box keeps its ground, and its edge and the
-   tick take the tick's ink, the canvas's light colour and the dark block's --tick. The glyph is the set's own accept drawing. */
-.cbx{position:relative}
-/* An empty inline box draws as a thin line: a box that stands alone, a table head's above all, is an inline block. */
-.cbx{display:inline-block;vertical-align:middle}
-.cbx.on{background:var(--field);border-color:var(--tick,var(--solid))}
-.cbx.on::after{content:"";position:absolute;inset:0;background:var(--tick,var(--solid));
-  -webkit-mask:var(--tick-glyph) center/13px 13px no-repeat;mask:var(--tick-glyph) center/13px 13px no-repeat}
-:root{--tick-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4.5 12.5l5 5 10-10' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+/* The canvas's tick, its light colour unchanged; the dark block sets --tick. */
+.cbx.on{background:var(--tick,var(--solid));border-color:var(--tick,var(--solid))}
 
 /* ONE RULE FOR `hidden`, FIRST BELOW THE LINE BECAUSE EVERY SCREEN DEPENDS ON IT. The user
    agent's own `[hidden]{display:none}` has the specificity of a bare attribute selector, so any
@@ -686,23 +679,13 @@ input.field:focus-visible,select.field:focus-visible,textarea.ta:focus-visible,i
    would otherwise outrank the field's own focus foot. The three buttons stay in the row
    at opacity 0, so Tab still reaches them, and the row reveals them under the pointer
    or when focus is inside it. */
-/* THE ROWS OF SCENARIOS AND CATEGORIES ARE READ, NOT EDITED, IN THE TABLE (the owner's notes, 2026-12-16): the name in the
-   weight the fields had, and the editor opened from the row. A row's own buttons, and a reply's edit glyph, stand at full strength
-   at rest in the dim ink, a hairline and the ink coming under the pointer. */
-tr.tag-row td.t-title{font-weight:600}
-tr.tag-row:hover td,tbody tr.tag-row:hover td{background:color-mix(in srgb,var(--ink) 3%,var(--panel))}
-tr.tag-row.sel:hover td{background:#eef1f6}
-:root[data-theme=dark] tr.tag-row.sel:hover td{background:#1b1f27}
-tr.tag-row .row2 .btn.sm,#main td.r-acts .btn.sm{border-color:transparent;background:transparent;color:var(--dim)}
-tr.tag-row .row2 .btn.sm:hover,#main td.r-acts .btn.sm:hover{border-color:var(--line-strong);background:var(--panel);color:var(--ink)}
-tr.tag-row td{padding-top:5px;padding-bottom:5px}
-#main td.r-acts,#main th.r-acts{width:1%;white-space:nowrap;text-align:right;padding-top:2px;padding-bottom:2px}
-/* A category's look as the table shows it: the icon drawn beside its name, the colour's dot beside its name, and a supporting
-   category's blue tick (the desk's own blue, its first category hue); another's cell is empty. */
-.tg-look{display:inline-flex;align-items:center;gap:8px}
-.tg-ic{width:18px;height:18px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.tg-dot{display:block;width:14px;height:14px;border-radius:50%;background:var(--ecat);flex:0 0 auto}
-.tg-sup{display:inline-flex;color:var(--e-c0)}
+tr[data-ctx=tag] td .field{border-color:transparent;background:transparent;box-shadow:none;font-weight:600;padding-left:8px}
+tr[data-ctx=tag]:hover td .field{border-color:var(--edge);background:var(--field);box-shadow:inset 0 -1px 0 0 var(--field-edge)}
+tr[data-ctx=tag] td .field:focus,tr[data-ctx=tag] td .field:focus-visible{border-color:var(--edge);background:var(--field);outline:none;box-shadow:inset 0 -2px 0 0 var(--mark)}
+tr[data-ctx=tag] .row2 .btn.sm{border-color:transparent;background:transparent;color:var(--dim);opacity:0;transition:opacity .15s ease}
+tr[data-ctx=tag]:hover .row2 .btn.sm,tr[data-ctx=tag]:focus-within .row2 .btn.sm{opacity:1}
+tr[data-ctx=tag] .row2 .btn.sm:hover{border-color:var(--line-strong);background:var(--panel);color:var(--ink)}
+tr[data-ctx=tag] td{padding-top:5px;padding-bottom:5px}
 /* THE PANE THAT HOLDS THE CARDS TABLE SCROLLS SIDEWAYS (polish 02, fault 8): in Polish with a card open the table was wider than its
    half of the row, and .pane clips, so the last column was cut with no way to reach it. The table keeps the whole width since the
    card's editor became a window (board 1018, piece H), and a narrow window can still be narrower than a Polish table. */
@@ -1910,13 +1893,7 @@ input.vr-big{width:15em}
 .vr-n{font-size:12px}
 .vr-insrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 2px}
 .vr-or{font-size:12.5px;color:var(--dim)}
-.vr-pair{display:inline-flex;align-items:center;gap:0;border:1px solid var(--line-strong);border-radius:999px;overflow:hidden}
-.vr-pair .chip{border:0;border-radius:0;background:var(--quiet)}
-.vr-pair .vr-val{padding:1px 9px;font-size:12.5px;width:auto}
 .vr-for{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 0;font-size:13px;color:var(--dim)}
-.vr-inl{margin:8px 0 0;padding:8px 10px;border:1px dashed var(--line-strong);border-radius:var(--radius-sm);
-  font-size:13px;color:var(--dim);display:grid;gap:3px}
-.vr-inl>div:first-child{color:var(--ink)}
 /* ---- THE TRAVEL BETWEEN A CATALOG AND ITS CARD (the canvas's motion; board 862's places before it). The overlay lies over all
    that is under the band while a catalog's window travels to or from its card's face (ui/app.js travelOut, travelIn): the window is
    a copy at full size, scaled and clipped onto the face; under it the veil (the page fading in) or the Overview held as a still. Going
@@ -2134,15 +2111,14 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 .tw-pane[hidden]{display:none}
 .tw-f{display:grid;gap:3px;padding:6px 0}
 .tw-f label,.tw-k{font-size:12.5px;color:var(--dim)}
-.tw-prev{padding:2px 0 10px}
-.tw-pill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px 0 8px;border-radius:13px;border:1px solid var(--ecat);
-  background:color-mix(in srgb,var(--ecat) 12%,transparent);color:var(--ecat);font:600 13px var(--sans)}
-.tw-pill-i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.95;stroke-linecap:round;stroke-linejoin:round}
-.tw-pill-l{color:var(--ink)}
 .tw-grid{display:flex;flex-wrap:wrap;gap:6px}
 .tw-ic{min-width:34px;height:34px;padding:0 8px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--panel);color:var(--ink);
   font:inherit;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center}
 .tw-ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+/* The icons stand in a fixed grid of 13, Automatic spanning three, so the offered icons fill whole rows whatever Automatic's word. */
+.tw-grid[id^=twIcons]{display:grid;grid-template-columns:repeat(13,minmax(0,1fr))}
+.tw-grid[id^=twIcons]>.tw-ic{min-width:0;padding:0}
+.tw-grid[id^=twIcons]>.tw-ic[data-v=""]{grid-column:span 3;padding:0 4px}
 .tw-sw{width:28px;height:28px;padding:0;border:1px solid var(--line-strong);border-radius:50%;background:none;display:inline-flex;align-items:center;justify-content:center}
 .tw-sw i{display:block;width:18px;height:18px;border-radius:50%;background:var(--sw)}
 .tw-ic.on,.tw-sw.on{border-color:var(--mark);box-shadow:0 0 0 1px var(--mark)}
@@ -2161,10 +2137,11 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 /* THE CARD'S WINDOW (board 1018, piece H; ui/app.js ceHtml): Title, Reply and Note in the tab's language, then the folds, each head
    saying on its right what it holds; the foot's left holds Delete, Duplicate and Retire, its right the save line and Done. */
 .ce .ce-lang{border-top:0;padding-top:0}
-.ce .ce-lang>.n{margin-top:6px}
+.ce .ce-lang>.n{margin-top:2px}
+.ce .ce-lang>.vr-insrow+.n{margin-top:4px}
 .ce-fold{border-top:1px solid var(--line)}
 .ce-fold[hidden]{display:none}
-.ce-fold-h{width:100%;display:flex;align-items:center;gap:8px;background:none;border:0;padding:10px 0;font:600 13.5px var(--sans);
+.ce-fold-h{width:100%;display:flex;align-items:center;gap:8px;background:none;border:0;padding:8.5px 0;font:600 13.5px var(--sans);
   color:var(--ink);text-align:left;min-width:0}
 .ce-fold-h:focus-visible{outline:2px solid var(--mark);outline-offset:2px;border-radius:var(--radius-xs)}
 .ce-fold-h[aria-expanded=true] .tw-chev{transform:rotate(45deg)}
@@ -2179,7 +2156,7 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 /* THE CARD WINDOW IN THE DESK EDITOR'S ARRANGEMENT (the card window's sheet; ui/app.js editorHtmlIn). Content is the first fold,
    no rule above it, "Editing" standing before its tabs, not a tab; the Title's row carries the commitment's stamp, as the desk's. */
 .ce-fold.ce-content{border-top:0}
-.ce-fold.ce-content>.ce-fold-h{padding-top:2px}
+.ce-fold.ce-content>.ce-fold-h{padding:2px 0 3.5px}
 .ce-fold.ce-content>.ce-fold-b{padding-bottom:14px}
 .tw-tabs>.tw-lab{align-self:center;padding:6px 12px 6px 0;font-size:13.5px;color:var(--dim)}
 .ce .ce-lang>.ce-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px;margin-top:6px}
@@ -2229,6 +2206,26 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 :root[data-theme=dark] .cbadge.hit{background:#132419;color:#4ec98a}
 /* a shaped card's replies in the Reply's place say their shape in a line; the choice of shape is Advanced's */
 .rp-inplace-k{display:block;margin:0 0 8px;font-size:12.5px;color:var(--dim)}
+/* THE EDITORS KEEP THE DESK EDITOR'S MEASURES AND ANSWERS (tests/editors-like-desk.mjs holds each against the pinned desk sheet):
+   its gap under the tabs, its field heights and its rhythm, its titles bold in full ink, and what answers the pointer, in violet. */
+.edw .tw-f{gap:4px;padding:0 0 10px}
+.edw .tw-f label,.edw .tw-k,.ce .ce-lang [data-ck-lab],.ce .ce-lang>.ce-k{font-weight:600;color:var(--ink)}
+/* a title's line is the desk's (its font shorthand leaves it normal), so the gaps around it measure as the desk's */
+.edw .tw-f label,.edw .tw-k,.ce .ce-lang .n,.ce .ce-lang [data-ck-lab]{line-height:normal}
+.ce-fold-h .tw-chev{color:var(--dim)}
+.ce .ce-lang{gap:4px}
+.ce .ce-lang>.ce-row{position:relative;min-height:0;margin-top:0}
+.ce .ce-lang>.ce-row>.ce-stamp{position:absolute;right:0;top:-5px;height:24px}
+.edw .ce-lang input.field[data-f=title],.edw .tw-pane input.field{height:auto;padding:8px 10px;font-size:14px}
+.edw .mg-field>textarea.ta.tall{min-height:110px}
+.edw textarea.ta[data-f=note]{min-height:0;padding:8px 10px;font-size:14px;line-height:normal}
+.tw-tab:not(.on):hover{color:var(--ink)}
+.ce-fold-h:hover .ce-fold-k,.ce-fold-h:hover .tw-chev,.ce-fold-h:focus-visible .ce-fold-k,.ce-fold-h:focus-visible .tw-chev,
+.tw-fold-h:hover,.tw-fold-h:focus-visible{color:var(--mark)}
+.tw-ic:hover,.tw-ic:focus-visible{color:var(--mark);background:color-mix(in srgb,var(--mark) 12%,var(--panel))}
+.tw-sw:not(.on):hover,.tw-sw:not(.on):focus-visible{border-color:color-mix(in srgb,var(--sw) 55%,transparent)}
+/* In the dark the window is the desk's raised face and its fields take the page's ground, the darker of the two, as the desk's do. */
+:root[data-theme=dark] .edw{background:var(--win-raised);--field:var(--bg)}
 .edw .foot .ed-acts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}
 .edw .foot .ed-acts [data-act=card-del]{color:#c44;border-color:currentColor}
 .edw .ce-name .chip{margin-left:6px}
@@ -2256,6 +2253,16 @@ body.s-test-service .eds{top:var(--s-tb-h)}
 .eds.show .edw{transform-origin:0 0}
 .eds.show .edw.ed-pick{outline:6px solid var(--mark);outline-offset:12px}
 .eds.show .edw:not(.ed-pick):hover{outline:6px solid color-mix(in srgb,var(--mark) 35%,transparent);outline-offset:12px}
+/* The showcase's X, its own size on screen whatever the window's scale (--eds-s, ui/app.js edPlace), centred on the window's own X
+   (the head's right padding, 12px, and half its 28px button, from the corner), so it hides that X alone and stands a little out. */
+.edw-showx{display:none}
+.eds.show .edw-showx{display:flex;align-items:center;justify-content:center;position:absolute;top:calc(12px + 14px - 20px);right:calc(12px + 14px - 20px);
+  z-index:3;width:40px;height:40px;padding:0;border:1px solid var(--line-strong);border-radius:50%;background:var(--panel);color:var(--ink);
+  box-shadow:0 4px 12px rgba(0,0,0,.18);scale:calc(1 / var(--eds-s,1));transform-origin:50% 50%;pointer-events:auto}
+.eds.show .edw-showx .ic{width:20px;height:20px}
+/* In the showcase the head's small controls step aside, their places kept, so the disc alone answers at the corner. */
+.eds.show .edw-head .edw-b{visibility:hidden}
+.eds.show .edw-showx:hover,.eds.show .edw-showx:focus-visible{color:var(--mark);border-color:var(--mark)}
 .edw-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-width:0;padding:12px 12px 11px 16px;border-bottom:1px solid var(--line)}
 .edw-i{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;flex:0 0 auto;
   background:color-mix(in srgb,var(--mark) 12%,var(--panel));color:var(--mark)}
