@@ -5836,7 +5836,7 @@
   function aiDraftRow(d) {
     const c = d.job === "language" ? cardById(d.card) : null;
     const name = c ? titleShown(c) : String((((d.fields || {}).title) || {})[langs()[0]] || "");
-    return '<tr data-ai-draft="' + esc(d.id) + '"><td class="t-title">' + esc(name) + "</td>"
+    return '<tr data-ctx="draft" data-ai-draft="' + esc(d.id) + '"><td class="t-title">' + esc(name) + "</td>"
       + '<td><span class="chip model">' + esc(T("model")) + "</span> " + esc(d.job === "language" ? T("other language") : T("new reply"))
       + (d.job === "language" ? " " + esc(langCode(d.lang)) : "") + "</td>"
       + '<td class="n" colspan="4">' + esc(T("no source: written by the model")) + "</td><td></td>"
@@ -13849,30 +13849,6 @@
     return lines.length ? '<span class="pwc-older" data-older role="note">' + I("info") + "<span>" + esc(lines.join(" ")) + "</span></span>" : "";
   }
 
-  /* A DAMAGED CATALOG FILE IS THE CATALOG'S STATE, NOT A FINDING (src/studio.mjs findings, `damaged`): in place of the publish
-     window, and on opening Review, the designer's one sentence and three buttons, Close holding the focus. No list, and nothing
-     here writes. */
-  const damagedNow = () => !!(S.open && S.open.lint && S.open.lint.damaged);
-  /** Opens the state's window where the catalog on screen is damaged, or the plan just read says so; answers whether it did.
-   *  `quiet` sets it for the next paint without painting (an entry to Review paints on its own). */
-  function damagedAsk(plan, quiet) {
-    if (plan && plan.damaged && S.open) S.open.lint = Object.assign({}, S.open.lint || {}, { damaged: true });
-    if (!damagedNow()) return false;
-    S.cover = "pr-damaged"; S.plan = null; S.err = null;
-    if (!quiet) paint();
-    return true;
-  }
-  function prDamagedCoverHtml() {
-    onScreen("publish");
-    const words = T("This catalog's file is damaged, so it cannot be published. Restore a revision from the Archive, or open the file again.");
-    const m = /^([^]*?[.?!])\s+(\S[^]*)$/.exec(words) || [null, words, ""];
-    return "<h2>" + esc(m[1]) + "</h2>" + '<div class="body" data-damaged>' + (m[2] ? '<p class="lede">' + esc(m[2]) + "</p>" : "") + "</div>"
-      + '<div class="foot"><span class="spacer"></span>'
-      + '<button class="btn" data-act="dmg-archive">' + esc(T("Open the Archive")) + "</button>"
-      + '<button class="btn" data-act="dmg-reopen">' + esc(T("Open the file again")) + "</button>"
-      + '<button class="btn solid" data-act="cover-close" id="dmgClose">' + esc(T("Close")) + "</button></div>";
-  }
-
   /* THE PUBLISH STEP OF A CATALOG ON NO TEAM: what publishing does, named for this catalog, and the ways onto a team; the copywriter's words
      of 2026-11-30. "Add to a team…" opens the teams this Studio leads in place, each with the press the Team page gives it. */
   function prNoTeamCoverHtml() {
@@ -14899,7 +14875,6 @@
       : S.cover === "upgrade" ? upgradeCoverHtml()
       : S.cover === "team" ? teamCoverHtml()
       : S.cover === "pr-noteam" ? prNoTeamCoverHtml()
-      : S.cover === "pr-damaged" ? prDamagedCoverHtml()
       : S.cover === "team-move" ? teamMoveCoverHtml()
       : S.cover === "team-leave" ? teamLeaveCoverHtml()
       : S.cover === "team-letgo" ? teamLetGoCoverHtml()
@@ -14927,7 +14902,6 @@
     const first = back || $("#newName") || $("#upName") || $("#newLang")
       || (S.cover === "signout" ? $("#soDefault") : null)
       || (S.cover === "studio-close" ? $("#scStay") : null)
-      || (S.cover === "pr-damaged" ? $("#dmgClose") : null)
       || $("#override") || (press ? $("#leadNote-" + prLeadOn()) : null) || $("#inviteName");
     if (first) first.focus();
     /* A REFUSAL IS SAID WHERE THE PRESS WAS: at the foot of a long cover it was painted below
@@ -15044,7 +15018,10 @@
    * the Rename row both start, absent where the name is not Studio's to change; `del`, what the Delete key does, where
    * it does anything; and `own: false` where the kind lists every act itself, so none of its buttons is taken twice.
    */
-  const ctxRow = (said, glyph, go, key) => ({ said: String(said || ""), glyph: glyph || "", go, key: key || "" });
+  const ctxRow = (said, glyph, go, key, checked) => ({ said: String(said || ""), glyph: glyph || "", go, key: key || "",
+    checked: typeof checked === "boolean" ? checked : undefined });
+  /** Acts of a row's own buttons that take something away: in a menu they stand last, under a line. */
+  const CTX_DANGER = new Set(["lang-rm", "arch-restore"]);
   const CTX_FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
   const inField = (t) => !!(t && t.closest && t.closest(CTX_FIELD));
   /** The object a node belongs to, or null. */
@@ -15077,7 +15054,7 @@
         ctxRow(T("Export replies"), I("export"), () => repliesExport(dir)));
       if (tab) acts.push(ctxRow(T("Close catalog"), I("close"), () => closeTab(dir)));
       if (tab && where === "tab" && S.tabs.length > 1) acts.push(ctxRow(T("Close the other catalogs"), "", () => closeOthers(dir)));
-      if (del) acts.push(ctxRow(T("Move to the Recycle Bin"), I("delete"), del, "Delete"));
+      if (del) acts.push("-", ctxRow(T("Move to the Recycle Bin"), I("delete"), del, "Delete"));
       return { copy: [[T("Copy the name"), name], [T("Copy the path"), dir]], place: dir, acts, rename, del, own: false };
     },
     /* A CARD, on its row, its tile or its node on the Paths map. Its acts are the editor's, done to this card. */
@@ -15129,9 +15106,14 @@
       const rename = team ? () => nameStart("variable", n) : null;
       const acts = [ctxRow(T("Open"), "", open, "Enter")];
       if (rename) acts.push(ctxRow(T("Rename"), I("rename"), rename, keyLabel("rename", "F2")));
-      if (team) acts.push(ctxRow(T("Delete"), I("delete"), () => { open(); VR_ACTS["vr-del"](); }));
+      if (team) acts.push("-", ctxRow(T("Delete"), I("delete"), () => { open(); VR_ACTS["vr-del"](); }));
       else if (vrChanged(n)) acts.push(ctxRow(T("Back to Etiuda's own"), "", () => { open(); VR_ACTS["vr-back"](); }));
       return { copy: [[T("Copy the variable"), vrShown(n)]], acts, rename, own: false };
+    },
+    /* A MODEL'S DRAFT in the Proposals table: its name; its Open is its own button. */
+    draft(el) {
+      const t = el.querySelector ? el.querySelector(".t-title") : null;
+      return { copy: [[T("Copy the name"), t ? t.textContent.trim() : ""]] };
     },
     /* A FINDING'S CARD IN REVIEW: its sentence and the reply it names; its answers are its own buttons. */
     finding(el) {
@@ -15156,7 +15138,7 @@
     row(el) {
       const m = window.StudioRows ? window.StudioRows.menu(el) : null;
       if (!m) return null;
-      return { copy: m.copy, acts: m.acts.map((a) => (a === "-" ? "-" : ctxRow(a.label, a.glyph || "", a.run, a.key))), rename: m.rename || null, own: false };
+      return { copy: m.copy, acts: m.acts.map((a) => (a === "-" ? "-" : ctxRow(a.label, a.glyph || "", a.run, a.key, a.checked))), rename: m.rename || null, own: false };
     },
   };
 
@@ -15172,7 +15154,9 @@
         if (!name || said.has(name)) return null;
         said.add(name);
         const g = b.querySelector ? b.querySelector("svg.ic") : null;
-        return ctxRow(name, g && g.outerHTML ? g.outerHTML : "", () => ctxPress(b));
+        const r = ctxRow(name, g && g.outerHTML ? g.outerHTML : "", () => ctxPress(b));
+        r.danger = CTX_DANGER.has(b.getAttribute("data-act"));
+        return r;
       }).filter(Boolean);
   }
   /** A button of the object pressed as it stands; one a paint has replaced since is found again by what it is. */
@@ -15192,7 +15176,9 @@
       .map((c) => ctxRow(c[0], I("copy"), () => ctxCopy(c[1]))) /* plant:txom-om7 */
       .concat(own.place ? [ctxRow(T("Show in folder"), I("folder"), () => ctxReveal(own.place))] : []); /* plant:txom-om8 */
     const acts = (own.acts || []).filter(Boolean);
-    const all = own.own === false ? acts : acts.concat(ctxHarvest(el, acts)); /* plant:txom-om9 */
+    const hv = own.own === false ? [] : ctxHarvest(el, acts); /* plant:txom-om9 */
+    const day = hv.filter((r) => !r.danger), bad = hv.filter((r) => r.danger);
+    const all = acts.concat(day, bad.length ? (acts.length || day.length ? ["-"] : []).concat(bad) : []);
     return first.length && all.length ? first.concat(["-"], all) : first.concat(all);
   }
 
@@ -15235,13 +15221,16 @@
     if (!box) return true;
     onScreen("chrome");
     box.setAttribute("aria-label", T("Actions"));
+    /* A switch is a checkable item: its tick stands where another item's glyph does. */
     box.innerHTML = items.map((it, i) => it === "-" ? '<hr role="separator">'
-      : '<button type="button" role="menuitem" class="mi" data-act="ctx-item" data-v="' + i + '" tabindex="-1">'
-        + (it.glyph || '<span class="ic"></span>') + "<span>" + esc(it.said) + "</span>"
+      : '<button type="button" role="' + (typeof it.checked === "boolean" ? "menuitemcheckbox" : "menuitem") + '"'
+        + (typeof it.checked === "boolean" ? ' aria-checked="' + it.checked + '"' : "") + ' class="mi" data-act="ctx-item" data-v="' + i + '" tabindex="-1">'
+        + (typeof it.checked === "boolean" ? (it.checked ? I("accept") : '<span class="ic"></span>') : it.glyph || '<span class="ic"></span>')
+        + "<span>" + esc(it.said) + "</span>"
         + (it.key ? "<small>" + esc(it.key) + "</small>" : "") + "</button>").join("");
     box.hidden = false;
     ctxPlace(box, at || ctxNear(el));
-    const first = keyed ? box.querySelector('[role="menuitem"]') : null;
+    const first = keyed ? box.querySelector('[role="menuitem"], [role="menuitemcheckbox"]') : null;
     if (first) first.focus();
     else if (box.focus) box.focus();
     return true;
@@ -15261,10 +15250,12 @@
   /* THE THREE WAYS IN. A right-click on an object opens its menu where the pointer is; the Menu key and Shift+F10 open
      the menu of the object the hand is on, under it. Either inside a field is the field's own edit menu, which the shell
      builds; inside the menu itself nothing opens again. Not under a cover or the tour, whose own keys hold. */
+  /** A cover holds the object menus back, but for a change in the publish window's open list. */
+  const ctxCovered = (t) => !!S.cover && !(S.cover === "publish" && t && t.closest && !!t.closest("#dlg .pwc-list"));
   function ctxMouse(e) {
     const t = e && e.target;
     if (t && t.closest && t.closest("#ctxMenu")) { if (e.preventDefault) e.preventDefault(); return "inside"; }
-    const el = S.cover || S.tour != null || inField(t) ? null : ctxAt(t); /* plant:txom-om5 */
+    const el = ctxCovered(t) || S.tour != null || inField(t) ? null : ctxAt(t); /* plant:txom-om5 */
     if (!el) { if (S.ctx) ctxShow(false); return ""; }
     if (e.preventDefault) e.preventDefault();
     return ctxOpen(el, { x: e.clientX | 0, y: e.clientY | 0 }, false) ? "open" : "";
@@ -15274,7 +15265,7 @@
     const menuKey = e && (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey)); /* plant:txom-om2 */
     if (!menuKey) return "";
     if (t && t.closest && t.closest("#ctxMenu")) { if (e.preventDefault) e.preventDefault(); return "inside"; }
-    if (S.cover || S.tour != null || inField(t)) return "";
+    if (ctxCovered(t) || S.tour != null || inField(t)) return "";
     const el = ctxAt(t);
     if (!el) return "";
     if (e.preventDefault) e.preventDefault();
@@ -15612,12 +15603,6 @@
       + '<span class="sb-st" data-state="' + st + '">' + esc(SAVE_SAID[st]()) + "</span></span></span>"
       + '<button type="button" class="stx-go" data-act="' + (retry ? "stx-retry" : "stx-close") + '">' + esc(retry ? T("Try again") : T("Close")) + "</button>";
   }
-  /** A damaged file's line, for as long as the file does not read whole, with the Archive as its act. */
-  function stxDamagedHtml() {
-    return '<span class="bad sb-p">' + I("warning") + '<span class="sb-st" data-state="damaged">'
-      + esc(T("{CATALOG} · the file is damaged", { CATALOG: stxName() })) + "</span></span>"
-      + '<button type="button" class="stx-go" data-act="dmg-archive">' + esc(T("Open the Archive")) + "</button>";
-  }
   /** The line in or out on the surface tier; none under reduced motion, where it comes and goes. THE HOST'S OWN OPACITY IS NEVER
    *  TOUCHED: an opacity below 1 on it makes it the backdrop root of its ::before, and the blur would be dead until the fade ends.
    *  The ::before's own opacity and each piece of the words fade instead (the desk's way). Answers a handle to cancel, or null. */
@@ -15751,8 +15736,7 @@
     }
     /* THE PROBLEM stays while it is true; a refusal can be put away, and comes again with the next one. */
     if (st !== "refused") stxClosed = false;
-    const prob = inProject && (st === "held" || (st === "refused" && !stxClosed)) ? stxProblemHtml(st)
-      : inProject && damagedNow() ? stxDamagedHtml() : "";
+    const prob = inProject && (st === "held" || (st === "refused" && !stxClosed)) ? stxProblemHtml(st) : "";
     if (problem && prob !== stxProb) {
       const was = !!stxProb;
       stxProb = prob;
@@ -15785,17 +15769,6 @@
    *  commitment and a number changed in another reply, each a card of its own. An awaiting language is said where it shows
    *  (the publish window, the strip over Replies). */
   const doorCheck = (r) => !!r && (r.severity === "error" || r.severity === "warning" || r.kind === "commitment" || r.kind === "changed-number"); /* plant:door-numbers */
-  /** A STALE FINDING, about words no longer in the file: the reply, scenario, category or variable it names has left the draft. A
-   *  finding naming nothing (no `go`) is not stale. */
-  function findingGone(r) {
-    if (r.kind === "commitment" || r.kind === "changed-number") return !cardById(r.card);
-    const go = r.go;
-    if (!go || !go.id) return false;
-    if (go.section === "cards") return !cardById(go.id);
-    if (go.section === "intents" || go.section === "categories") return !tags().some((t) => t.id === go.id);
-    if (go.section === "variables") return VR_OWN.indexOf(go.id) < 0 && !vrListOf().some((d) => d && d.name === go.id);
-    return false;
-  }
   /** A finding's own card key: one reply may hold a commitment and a changed number at once, and two numbers from two replies. */
   const doorKey = (r) => "check:" + (r.card || "") + ":" + (r.kind === "commitment" || r.kind === "changed-number"
     ? r.kind + ":" + (r.kind === "changed-number" ? (r.numberKey || r.number) + ":" + (r.from || "") : r.phrase || "") : r.why);
@@ -15807,7 +15780,7 @@
       name: p.name, desk: p.desk || null, n: p.pending | 0, rows: stkRows(p.file) }));
     const drafts = aiSet() ? aiDrafts() : [];
     drafts.forEach((d) => out.push({ kind: "model", key: "draft:" + d.id, draft: d, n: 1 })); /* plant:door-model */
-    const checks = ((S.open.lint && S.open.lint.rows) || []).filter((r) => doorCheck(r) && !findingGone(r));
+    const checks = ((S.open.lint && S.open.lint.rows) || []).filter(doorCheck);
     checks.forEach((r) => out.push({ kind: "check", key: doorKey(r), row: r, n: 1 })); /* plant:door-check */
     return out;
   }
@@ -16854,6 +16827,7 @@
     };
     const hand = card(st.at);
     hand.classList.add("hand");
+    if (window.StudioRows && window.StudioRows.stop) window.StudioRows.stop(hand);
     place(hand, STK.top, 0, true);
     /* A LONG CHANGE SCROLLS INSIDE THE HAND, capped so the hand, two edges and the foot always fit the stage. */
     const scroll = hand.querySelector(".stk-scroll");
@@ -18003,7 +17977,7 @@
     if (S.screen === "project" && S.open) {
       nameDrop();
       S.section = sec;
-      if (sec === "proposals") { S.arrived = false; arriveHide(); damagedAsk(null, true); }
+      if (sec === "proposals") { S.arrived = false; arriveHide(); }
       S.q = ""; S.tagUse = null; S.langPrimary = null; S.err = null; S.find = null;
       const reading = readOnEntry(sec);
       if (reading) {
@@ -18877,7 +18851,6 @@
       if (S.screen !== "projects" && v === "proposals" && S.section !== "proposals") S.stackFrom = S.section;
       if (S.screen === "projects") S.pfilter = v; else S.section = v;
       if (v === "proposals") { S.arrived = false; arriveHide(); }
-      if (v === "proposals" && S.screen !== "projects") damagedAsk(null, true);
       if (S.screen !== "projects") S.q = "";
       S.tagUse = null; S.langPrimary = null; S.err = null; S.find = null;
       const reading = S.screen !== "projects" ? readOnEntry(v) : null;
@@ -20583,11 +20556,9 @@
          publish step, names the catalog, and offers to put it on a team or make one; once it is on a team, publishing comes back here
          (prBackTo). Was: the press threw the team leader onto that catalog's Team page, which did not name it. */
       S.prList = null; S.prRoll = null;
-      if (damagedAsk()) return;
       if (!S.open.project.sealedTeam) { /* plant:u1-publish-place */
         const dir = S.open.dir;
         const [p] = await Promise.all([API.publishPlan ? API.publishPlan(dir) : null, chgRead(dir)]);
-        if (p && p.damaged) { damagedAsk(p); return; }
         S.plan = p && !p.error ? Object.assign({ dir }, p) : null;
         S.prNoTeam = { dir }; S.cover = "pr-noteam"; S.err = null; paint();
         return;
@@ -20596,7 +20567,6 @@
       S.prBackNext = null;
       const [r, desks] = await Promise.all([API.publishPlan(S.open.dir), prDesksRead(S.open.dir), chgRead(S.open.dir)]);
       if (!r || r.error) { S.err = errOf(r); paint(); return; }
-      if (r.damaged) { damagedAsk(r); return; }
       S.plan = r; S.planDesks = desks; S.cover = "publish"; S.leadOn = ""; S.prBack = back;
       S.err = null; prLandedHide(); paint();
     },
@@ -20630,16 +20600,6 @@
     "pressed-archive": () => {
       prLandedHide();
       ACTS.section({ getAttribute: () => "archive" });
-    },
-    /* A damaged file's two ways on, from its window and from the status text: the Archive, where a revision is restored; the
-       catalog read again from its folder, which lifts the state once the file reads whole. */
-    "dmg-archive": () => {
-      if (S.cover === "pr-damaged") { S.cover = null; paintCover(); }
-      ACTS.section({ getAttribute: () => "archive" });
-    },
-    "dmg-reopen": async () => {
-      if (S.cover === "pr-damaged") { S.cover = null; paintCover(); }
-      if (S.open) await openDir(S.open.dir); else paint();
     },
     "stats-more": (el) => {
       const k = el.getAttribute("data-v");
@@ -21428,7 +21388,8 @@
     /* AN OBJECT'S MENU HANDS THE HAND BACK ON TAB TOO: it hangs outside the page's order, so a Tab out of it would land
        nowhere the person was. */
     if (e.key === "Tab") { if (S.ctx) { e.preventDefault(); show(false, true); } else show(false); return; }
-    const rows = Array.from(document.querySelectorAll((S.ctx ? "#ctxMenu" : S.menu ? "#menuList" : "#tabList") + ' [role="menuitem"]'));
+    const rows = Array.from(document.querySelectorAll((S.ctx ? "#ctxMenu" : S.menu ? "#menuList" : "#tabList") + ' [role="menuitem"], '
+      + (S.ctx ? "#ctxMenu" : S.menu ? "#menuList" : "#tabList") + ' [role="menuitemcheckbox"]'));
     const at = rows.indexOf(document.activeElement);
     const to = e.key === "ArrowDown" ? at + 1 : e.key === "ArrowUp" ? (at < 0 ? rows.length - 1 : at - 1)
       : e.key === "Home" ? 0 : e.key === "End" ? rows.length - 1 : null;
@@ -21444,13 +21405,13 @@
   document.addEventListener("keydown", () => { if (document.documentElement.dataset.hand !== "keys") document.documentElement.dataset.hand = "keys"; }, true);
   document.addEventListener("pointermove", (e) => {
     if (document.documentElement.dataset.hand !== "pointer") document.documentElement.dataset.hand = "pointer";
-    const row = e.target && e.target.closest ? e.target.closest('.menu-list [role="menuitem"]') : null;
+    const row = e.target && e.target.closest ? e.target.closest('.menu-list [role^="menuitem"]') : null;
     if (row && row !== document.activeElement) row.focus({ preventScroll: true });
   });
   document.addEventListener("pointerout", (e) => {
-    const row = e.target && e.target.closest ? e.target.closest('.menu-list [role="menuitem"]') : null;
+    const row = e.target && e.target.closest ? e.target.closest('.menu-list [role^="menuitem"]') : null;
     if (!row || row !== document.activeElement) return;
-    const to = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('[role="menuitem"]') : null;
+    const to = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('[role^="menuitem"]') : null;
     if (to && row.parentNode && row.parentNode.contains(to)) return;
     const box = row.closest(".menu-list");
     if (box && !box.hidden) box.focus({ preventScroll: true });
@@ -21461,7 +21422,7 @@
   document.addEventListener("mousedown", (e) => {
     if (e.button === 1 && e.target.closest('.tab[data-act="to-project"], .tab[data-band^="screen:"]')) e.preventDefault();
     /* A mouse press on a publish count or on its list's buttons leaves the focus where it was, so Enter still publishes. */
-    if (e.button === 0 && e.target.closest && e.target.closest("#dlg .pwc-cnt, #dlg .pwc-list button")) e.preventDefault();
+    if (e.button === 0 && e.target.closest && e.target.closest("#dlg .pwc-cnt, #dlg .pwc-list button, #dlg .pwc-list .pwc-chg")) e.preventDefault();
   });
   document.addEventListener("auxclick", (e) => {
     const el = e.button === 1 ? e.target.closest('.tab[data-act="to-project"], .tab[data-band^="screen:"]') : null;
@@ -21474,6 +21435,58 @@
      leaves the name and never a cover, the find strip or the map's panel behind it. A scroll, a resize or the window
      losing the focus shuts an object's menu, which would otherwise hang beside a thing that has moved. */
   document.addEventListener("contextmenu", ctxMouse); /* plant:txom-om1 */
+  /* THE LISTS THAT ARE PAINTED WHOLE AND ANSWER THE KEYS AND THE POINTER BY ONE HELPER (ui/row-walk.js, wired as they appear): the
+     arrows, Home and End walk the rows, Enter and a double click do the row's main act, and the right click, the Menu key and Shift+F10
+     offer the acts the row already has. A row whose one click already does its act (`opens`) takes no second press of a double click.
+     The Library and the Archive keep their own object menus (CTX_KINDS), as Variables, Languages, the Team page's members and the
+     Proposals table do; Paths and the Team page's waiting rows gain one from their own words. */
+  const rowRun = (r) => () => run(r);
+  const rowIn = (sel) => (r) => r.closest(sel);
+  const WAITING_REMOVALS = '[data-act="person-decline"], [data-act="person-invite-withdraw"]';
+  if (window.StudioRows && window.StudioRows.auto) window.StudioRows.auto([
+    { rows: "#main .lib-pane tr.pick", box: rowIn("table"),
+      spec: { name: "library", rows: "#main .lib-pane tr.pick", key: (r) => r.getAttribute("data-dir"), opens: () => true, main: rowRun } },
+    { rows: '#main tr.pick[data-act="arch-pick"]', box: rowIn("table"),
+      spec: { name: "archive", rows: '#main tr.pick[data-act="arch-pick"]', key: (r) => r.getAttribute("data-e"), opens: () => true, main: rowRun } },
+    { rows: '#main tr[data-act="paths-show"]', box: rowIn("table"),
+      spec: { name: "paths", rows: '#main tr[data-act="paths-show"]', key: (r) => r.getAttribute("data-id"), opens: () => true, main: rowRun,
+        menu: (r) => {
+          const c = cardById(r.getAttribute("data-id") || "");
+          return c ? { copy: [[T("Copy the title"), text(c.title, cardTitleLang(c))]],
+            acts: [{ label: T("Show on the Paths map"), glyph: I("paths"), run: () => run(r), main: true }] } : null;
+        } } },
+    { rows: "#main .vr-list a.vr-li", box: rowIn(".vr-list"),
+      spec: { name: "variables", rows: "#main .vr-list a.vr-li", key: (r) => r.getAttribute("data-v"), opens: () => true, main: rowRun } },
+    { rows: '#main .ls > [data-ctx="lang"]', box: rowIn(".ls"),
+      spec: { name: "languages", rows: '#main .ls > [data-ctx="lang"]', key: (r) => r.getAttribute("data-v"), main: () => null } },
+    { rows: "#main [data-tp-members] .prow", box: rowIn("[data-tp-members]"),
+      spec: { name: "team-members", rows: "#main [data-tp-members] .prow", key: (r) => r.getAttribute("data-v"), opens: () => true, main: rowRun } },
+    { rows: "#main [data-tp-waiting] .wrow", box: rowIn("[data-tp-waiting]"),
+      spec: { name: "team-waiting", rows: "#main [data-tp-waiting] .wrow",
+        key: (r) => r.getAttribute("data-person-confirm") || r.getAttribute("data-person-invited") || r.getAttribute("data-person"), main: () => null,
+        menu: (r) => {
+          const b = r.querySelector(".t > b"), at = b && b.textContent.indexOf("@") > 0 ? b.textContent.trim() : "";
+          return { copy: [[T("Copy the email address"), at]], acts: window.StudioRows.buttons(r, WAITING_REMOVALS) };
+        } } },
+    { rows: "#main [data-people] .wrow", box: rowIn(".oin"),
+      spec: { name: "team-people", rows: "#main [data-people] .wrow", key: (r) => r.getAttribute("data-person"), main: () => null,
+        menu: (r) => ({ acts: window.StudioRows.buttons(r) }) } },
+    /* Review's stack keeps its own keys for the arrows; a click brings a card to the hand, so Enter does, and the card's own buttons are its menu. */
+    { rows: "#stkStage .stk-card", box: rowIn("#stkStage"),
+      spec: { name: "stack", rows: "#stkStage .stk-card", key: (r) => r.getAttribute("data-key"), arrows: false, opens: () => true, main: rowRun,
+        stop: (rows) => rows.find((r) => r.classList.contains("hand")) || null, choose: (r) => { ACTS["stk-go"](r); },
+        menu: (r) => {
+          const all = window.StudioRows.buttons(r, '[data-a="no"]'), src = (a) => (a.el.getAttribute("data-act") === "stk-src" ? 1 : 0);
+          return { copy: CTX_KINDS.finding(r).copy, acts: all.slice().sort((a, b) => src(a) - src(b)) };
+        } } },
+    /* The publish window's open list of changes: its rows are walked, and a row's own Undo is its menu. */
+    { rows: "#dlg .pwc-list .pwc-chg", box: rowIn(".pwc-list"),
+      spec: { name: "changes", rows: "#dlg .pwc-list .pwc-chg", key: (r) => r.getAttribute("data-n") + ":" + Array.prototype.indexOf.call(r.parentNode.children, r), main: () => null } },
+    { rows: '#main tr[data-ctx="proposal"], #main tr[data-ctx="draft"]', box: rowIn("table"),
+      spec: { name: "proposals", rows: '#main tr[data-ctx="proposal"], #main tr[data-ctx="draft"]',
+        key: (r) => r.getAttribute("data-file") || r.getAttribute("data-ai-draft"),
+        main: (r) => { const b = r.querySelector('[data-act="rv-open"], [data-act="ai-open-draft"]'); return b ? () => run(b) : null; } } },
+  ]);
   document.addEventListener("keydown", ctxKey);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && trayMoreAway()) e.stopPropagation(); }, true);
   window.addEventListener("resize", trayFan);

@@ -5,18 +5,22 @@
  *     name     the list's name, kept across paints so the row walked last is walked again
  *     rows     the selector of its rows, inside `list`
  *     key(row)        what tells a row from the next paint's same row
- *     menu(row)       {copy: [[label, text]], acts: [{label, run, danger, main, glyph}], rename} for the right-click list, or null;
- *                     `rename`, where given, is what F2 does on the row
+ *     menu(row)       {copy: [[label, text]], acts: [{label, run, danger, main, glyph, checked}], rename} for the right-click list, or null;
+ *                     `rename`, where given, is what F2 does on the row; `checked` (a boolean) makes an act a switch, shown as a checkable
+ *                     item. Left out, the rows keep the object menu they already carry (data-ctx) and Delete is theirs
  *     main(row)       the row's one harmless main act, a function, or null: a double click and Enter both run it
  *     opens(row)      true where one click on the row already opens a bubble: a double click then adds nothing
  *     choose(row, why) walking ("walk") and a right click ("menu") choose the row, where a row can be chosen (it may paint the list
  *                     again); a list that holds several rows chosen keeps them on "menu" when the row is one of them
  *     edge(key, row)  where a key leads out of the list (an element to focus), or what it does at the list's end
  *     axis     "y" (Up and Down, the default) or "x" (Left and Right)
+ *     arrows   false where the list keeps its own keys for the arrows (Review's stack): Enter, the menu and the double click are still the helper's
+ *     stop(rows)  the row that stands as the list's one Tab stop when none has the hand or was walked last
  *
  * The list is one stop for Tab: one row carries tabindex 0, the others and the controls of rows not walked -1, so Tab goes on into the
  * walked row's buttons. A right click, the Menu key and Shift+F10 open Studio's own object menu (ui/app.js CTX_KINDS.row): the copies, a
- * line, the everyday acts in their order, and an act marked `danger` last under its own line. NOTHING THAT REMOVES, RELEASES OR SIGNS OUT
+ * line, the everyday acts in their order, and an act marked `danger` last under its own line. StudioRows.buttons(row, danger) offers a row's
+ * own buttons as those acts, in their own words. NOTHING THAT REMOVES, RELEASES OR SIGNS OUT
  * EVER RUNS ON A DOUBLE CLICK OR ON ENTER: `main` alone does, and an act marked `danger` is refused as a main act. The second press of a
  * double click that began on a row lands nowhere but on that row's own body, so it never presses a button that the first press showed or
  * a Confirm in the bubble it opened.
@@ -44,8 +48,9 @@
   function rove(list, spec, at) {
     const rows = rowsOf(list, spec);
     if (!rows.length) return;
-    const want = WALKED.get(spec.name);
-    const to = at && rows.indexOf(at) >= 0 ? at : rows.find((r) => keyOf(spec, r) === want) || rows[0];
+    const want = WALKED.get(spec.name), on = document.activeElement;
+    const to = at && rows.indexOf(at) >= 0 ? at : rows.indexOf(on) >= 0 ? on : (spec.stop && spec.stop(rows))
+      || rows.find((r) => keyOf(spec, r) === want) || rows[0];
     rows.forEach((r) => {
       r.setAttribute("tabindex", r === to ? "0" : "-1");
       r.querySelectorAll(CONTROL).forEach((c) => {
@@ -62,7 +67,7 @@
     if (!list || !spec || !spec.name || !spec.rows) return;
     SPECS.set(spec.name, spec);
     list.setAttribute("data-rows", spec.name);
-    rowsOf(list, spec).forEach((r) => { r.setAttribute(ROW_MARK, ""); r.setAttribute("data-ctx", "row"); });
+    rowsOf(list, spec).forEach((r) => { r.setAttribute(ROW_MARK, ""); if (spec.menu) r.setAttribute("data-ctx", "row"); });
     rove(list, spec, null);
   }
 
@@ -105,7 +110,8 @@
       if (go) go();
       return;
     }
-    if (e.key === "Delete" && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (e.key === "Delete" && !e.shiftKey) { if (spec.menu) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
+    if (spec.arrows === false) return;
     const x = spec.axis === "x";
     const back = x ? "ArrowLeft" : "ArrowUp", fwd = x ? "ArrowRight" : "ArrowDown";
     if (e.shiftKey || [back, fwd, "Home", "End", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].indexOf(e.key) < 0) return;
@@ -187,11 +193,53 @@
     const copy = (m.copy || []).filter((c) => c && String(c[1] || "").trim());
     const acts = (m.acts || []).filter(Boolean);
     const day = acts.filter((a) => !a.danger), bad = acts.filter((a) => a.danger);
-    const list = day.map((a) => ({ label: a.label, run: a.run, key: a.main ? "Enter" : a.key || "", glyph: a.glyph || "" }));
+    const list = day.map((a) => ({ label: a.label, run: a.run, key: a.main ? "Enter" : a.key || "", glyph: a.glyph || "",
+      checked: typeof a.checked === "boolean" ? a.checked : undefined }));
     if (day.length && bad.length) list.push("-");
-    bad.forEach((a) => list.push({ label: a.label, run: a.run, key: "", glyph: a.glyph || "" }));
+    bad.forEach((a) => list.push({ label: a.label, run: a.run, key: a.key || "", glyph: a.glyph || "" }));
     return copy.length || list.length ? { copy, acts: list, rename: typeof m.rename === "function" ? m.rename : null } : null;
   }
 
-  window.StudioRows = { wire, menu, findRow };
+  /** A row's own buttons as its acts, each in its own words (label, else title, else text), in the order they stand; a button the
+   *  selector `danger` names is marked as one that removes, and goes last under its line. A hidden or disabled button is left out. */
+  function buttons(row, danger) {
+    const out = [];
+    row.querySelectorAll("button, [data-act]").forEach((b) => {
+      if (b === row || b.disabled || b.closest("[hidden]") || b.closest("[data-rw]") !== row) return;
+      /* a key cap inside the button (<kbd>) is the act's key, not part of its words */
+      const kbd = b.querySelector ? b.querySelector("kbd") : null;
+      const words = Array.from(b.childNodes).filter((n) => n !== kbd).map((n) => n.textContent).join("");
+      const label = String(b.getAttribute("aria-label") || b.getAttribute("title") || words || "").replace(/\s+/g, " ").trim();
+      if (!label || out.some((o) => o.label === label)) return;
+      const g = b.querySelector ? b.querySelector("svg.ic") : null;
+      out.push({ label, glyph: g && g.outerHTML ? g.outerHTML : "", run: () => b.click(), danger: !!(danger && b.matches(danger)),
+        key: kbd ? kbd.textContent.trim() : "", el: b });
+    });
+    return out;
+  }
+
+  /* LISTS WIRED AS THEY ARE PAINTED. `entries` name rows by a selector and the list they stand in; each paint that brings rows not yet
+     wired wires their list, so a screen's own paint need not know of this file. */
+  function auto(entries) {
+    let queued = false;
+    const sweep = () => {
+      queued = false;
+      entries.forEach((en) => {
+        const lists = new Set();
+        document.querySelectorAll(en.rows).forEach((r) => { const l = en.box(r); if (l && !r.hasAttribute(ROW_MARK)) lists.add(l); });
+        lists.forEach((l) => wire(l, en.spec));
+      });
+    };
+    const ask = () => { if (!queued) { queued = true; Promise.resolve().then(sweep); } };
+    new MutationObserver(ask).observe(document.body, { childList: true, subtree: true });
+    ask();
+  }
+
+  /** The hand's row becomes the list's one Tab stop, where the list moves the hand by keys of its own. */
+  function stop(row) {
+    const at = rowOf(row);
+    if (at) { WALKED.set(at.spec.name, keyOf(at.spec, at.row)); rove(at.list, at.spec, at.row); }
+  }
+
+  window.StudioRows = { wire, menu, findRow, buttons, auto, stop };
 })();

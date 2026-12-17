@@ -885,31 +885,7 @@ function emptyReplies(draft) {
   });
   return out;
 }
-/* A LINE STUDIO PLACES ON NOTHING IS NEVER A CARD IN REVIEW. The reader refusing the file's own identity (its id or rev), a field
-   Studio never writes into a draft (notes, grew, desk) or its hash is the file damaged: the whole catalog's state (`damaged`), not a
-   finding. A frame fault in what Studio does write (the variables, the stop words, a tag's or a reply's id) and a line about the
-   runtime shape the engine maps from a file it reads can only come of Studio's own writing, a Studio bug, and are not shown. Any
-   other line placed on nothing, such as a role listed twice, stays a finding with Leave as it is and Later. */
-const DAMAGE_LINE = /^(?:catalog is not an object$|id: |rev: |notes: not a table of text by language$|notes\.[a-z]{2,3}: not text$|(?:grew|desk): not an entry$|(?:grew|desk)\.[a-z]+: |hash: )/;
-const STUDIO_WROTE_LINE = new RegExp("^(?:intents\\.\\S+ length \\d+ != |\\S+ names a category that does not exist: \""
-  + "|\\S+ must be an object keyed by category id$|variables(?:\\[\\d+\\])?: not an entry$|variables\\.list: not a list$"
-  + "|stop: not a table of words by language$|stop\\.[a-z]{2,3}: not a list of words$|(?:tags|cards)\\[\\d+\\]\\.id: absent$)");
-/** What a line placed on nothing is: "damage", "studio" (Studio's own bug) or null, a finding as any other. */
-function unplacedKind(line) {
-  const s = String(line);
-  return DAMAGE_LINE.test(s) ? "damage" : STUDIO_WROTE_LINE.test(s) ? "studio" : null;
-}
-/** A draft the reader cannot take for a catalog at all: no object, no list of replies, or not the pinned format (`F`, else the one
- *  awaitingFor kept). */
-const notCatalog = (draft, F) => {
-  const fm = F || FORMAT;
-  return !draft || typeof draft !== "object" || Array.isArray(draft) || !Array.isArray(draft.cards)
-    || (!!fm && (+draft.format !== fm.FORMAT || draft.kind !== fm.KIND));
-};
-/** The lint of a file that is damaged as a whole: no finding, only the state. */
-const damagedLint = () => ({ errors: 0, warnings: 0, awaiting: 0, suggestions: 0, rows: [], damaged: true });
 function findings(draft, classed, awaits, dismissed, left, changedNumbers) {
-  if (notCatalog(draft)) return damagedLint();
   const held = classed || new Set();
   const all = lintOf(withHash(draft));
   const tokens = Engine.cardTokens().tokens;
@@ -955,15 +931,11 @@ function findings(draft, classed, awaits, dismissed, left, changedNumbers) {
   /* A NUMBERS WARNING IS LEFT BY THE SAME RULE (not every change requires a correction in both languages): its
      fingerprint is its own line of numbers, so it comes back when the numbers change, and, like any left finding, when its card does. */
   const numberWarns = keep(numbersWarnings(draft)); /* plant:left-numbers */
-  const kindOf = (l) => (whereTo(l, draft) ? null : unplacedKind(l));
-  const shown = (l) => !kindOf(l);
-  const damaged = r.errors.concat(r.warnings).some(l => kindOf(l) === "damage");
-  const errors = keep(r.errors.filter(shown).map(l => one(l, "error"))), warnings = keep(r.warnings.filter(shown).map(l => one(l, "warning")));
+  const errors = keep(r.errors.map(l => one(l, "error"))), warnings = keep(r.warnings.map(l => one(l, "warning")));
   return {
     errors: errors.length, warnings: warnings.length + numberWarns.length, awaiting: waiting.length,
     suggestions: suggested.length,
     rows: errors.concat(warnings).concat(numberWarns).concat(waiting).concat(suggested),
-    damaged,
   };
 }
 
@@ -1075,11 +1047,7 @@ async function lintProject(dir) {
   const home = path.resolve(dir);
   const found = projectAt(home);
   if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
-  /* A draft that no longer parses is the file damaged, as one the reader refuses is; a fault of the disk is thrown as it came. */
-  let draft;
-  try { draft = readJson(path.join(home, found.draftName)); }
-  catch (e) { if (e instanceof SyntaxError) return damagedLint(); throw e; }
-  if (notCatalog(draft, await Engine.format())) return damagedLint();
+  const draft = readJson(path.join(home, found.draftName));
   const awaits = await awaitingFor(draft);
   return findings(draft, awaits.classed, awaits.rows, found.project.notPromises,
     found.project.findingsLeft, found.project.changedNumbers);
@@ -5756,17 +5724,10 @@ async function licenceLine(o) {
 
 async function publishPlan(dir, opts) {
   const home = path.resolve(dir);
-  /* A DAMAGED FILE IS NO PLAN: the window says so in its place and offers nothing that writes (`damaged`). */
-  let p;
-  try { p = readProject(home); }
-  catch (e) { if (e instanceof SyntaxError) return { dir: home, damaged: true }; throw e; }
-  if (notCatalog(p.draft, await Engine.format())) return { dir: home, damaged: true };
+  const p = readProject(home);
   /* WHAT THE DRAFT IS AWAITING, BY THE SAME CLASSIFIER THE PUBLISHER WILL ASK (board 510), and
      through the one door the open and the save go through since board 548. */
   const awaits = await awaitingFor(p.draft);
-  /* NO FINDING IS LEFT OUT HERE: the cover asks for the note over every error, as src/publish.mjs refuses without one. */
-  const lint = findings(p.draft, awaits.classed, awaits.rows, p.project.notPromises, null, p.project.changedNumbers);
-  if (lint.damaged) return { dir: home, damaged: true };
   const awaiting = awaits.rows;
   const rules = editionRules(null);
   const taken = editionsIn(home);
@@ -5797,7 +5758,9 @@ async function publishPlan(dir, opts) {
     folder: planFolder,
     editions: taken.length,
     counts: countsOf(p.draft),
-    lint,
+    /* NO FINDING IS LEFT OUT HERE: the cover asks for the note over every error, as src/publish.mjs refuses without one. */
+    lint: findings(p.draft, awaits.classed, awaits.rows, p.project.notPromises, null,
+      p.project.changedNumbers),
     awaiting,
     /* The codes the lead's note can be written in, one box each on the cover. */
     langs: (p.draft.langs || []).map(l => l.code),
@@ -7259,7 +7222,7 @@ async function modelDraftAccept(dir, id, edit) {
 
 export { listProjects, openProject, newProject, discardUntouched, saveCard, setPublishFolder, bringKind, seedSample, folderCheck, cloudOf, teamFacts, setTeamSealed, startRelayTeam, chooseTeam, leaveTeam, undoRelayTeam, letGoTeam, handoverTeam, lintProject, rootFor, pointCheck,
          keptTabs, openTabs, signingKey, defaultKeyFile, defaultLicenceFile,
-         publishPlan, publishProject, countsOf, findings, whereTo, unplacedKind, importPlan, importLand, writePaste, landCatalog,
+         publishPlan, publishProject, countsOf, findings, whereTo, importPlan, importLand, writePaste, landCatalog,
          setStatsSpan, statsFor, exportStatsBook,
          listProposals, reviewCounts, openProposal, decideProposal, revertProposalMarks,
          flagsWaiting, flagKeep, flagsAnswered,

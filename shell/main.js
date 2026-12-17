@@ -2568,16 +2568,15 @@ answer("studio:discard-untouched", async (e, dir) => guard(async () => {
 
 /* Draft and Checks for one Library row, after the table is on screen, and the same read for the Overview's cards. Only a catalog
    Studio lists is read. A row that names anything else is answered with nothing to fill, as a stray row was, and the path is not
-   read. `findings` is the part of Checks that waits in the Review (its errors and warnings), which the Overview says by that name;
-   `damaged`, a file Studio cannot take for the catalog, which Checks says in place of a count. */
+   read. `findings` is the part of Checks that waits in the Review (its errors and warnings), which the Overview says by that name. */
 answer("studio:row-facts", async (e, dir) => guard(async () => {
   const home = projectPlace(dir);
-  if (!home) return { changes: null, checks: null, findings: null, damaged: false };
+  if (!home) return { changes: null, checks: null, findings: null };
   const changes = await thread.call("changesCount", home);
   const lint = await thread.call("lintProject", home);
   const findings = (lint.errors | 0) + (lint.warnings | 0);
   const checks = findings + (lint.awaiting | 0) + (lint.suggestions | 0);
-  return { changes, checks, findings, damaged: !!lint.damaged };
+  return { changes, checks, findings };
 }));
 
 /* THE IMPORT WIZARD'S THREE VERBS. Pick a file, plan what would happen, land it. The plan is a
@@ -8216,7 +8215,7 @@ answer("studio:publish-plan", async (e, dir) => guard(async () => {
   const plan = await thread.call("publishPlan", projectDir(dir),
     withHere({ licenceFile: await licenceFileNow(), seen: await seenFor(), seat: await seatFor(), leadKey: await keyFileNow(), shown: readServiceState().licenceShown,
       teamKeys: (await teamsNow()).teamKeys }));
-  return plan && typeof plan === "object" && !plan.damaged ? Object.assign({}, plan, { signing: await signingPlan(dir) }) : plan;
+  return plan && typeof plan === "object" ? Object.assign({}, plan, { signing: await signingPlan(dir) }) : plan;
 }));
 /* WHETHER WHAT THE VAULT OPENED OPENS THE KEY, tried rather than assumed (the test architect's read of studio-sign): bytes that are
    not the key promised Signed on the cover and then refused the publish whole. Tried here, where the secret already is. */

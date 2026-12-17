@@ -3240,13 +3240,6 @@
     "To mend": "Do poprawy",
     "Leave as it is": "Zostaw bez zmian",
     "Left as it is": "Bez zmian",
-    /* A damaged catalog file, the catalog's state in place of the publish window, the status text and the Library's Checks: the designer's. */
-    "This catalog's file is damaged, so it cannot be published. Restore a revision from the Archive, or open the file again.":
-    "Plik tego katalogu jest uszkodzony, więc nie można go opublikować. Należy przywrócić wydanie z Archiwum albo ponownie otworzyć plik.",
-    "Open the Archive": "Otwórz Archiwum",
-    "Open the file again": "Otwórz plik ponownie",
-    "{CATALOG} · the file is damaged": "{CATALOG} · plik jest uszkodzony",
-    "file damaged": "plik uszkodzony",
     /* A publish that could not read the flag settlement store: the designer's. */
     "The team leaders' answers could not be read, so this revision went out without them. They return with the next publish once {FILE} can be read again.":
     "Nie udało się odczytać odpowiedzi liderów zespołu, więc ta wersja wyszła bez nich. Wrócą przy następnej publikacji, gdy plik {FILE} znów da się odczytać.",
