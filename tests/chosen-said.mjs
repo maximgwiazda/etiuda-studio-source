@@ -127,10 +127,8 @@ function rowHelper(code, name) {
   const body = code.slice(m.index, m.index + 600).split(";")[0];
   return /["']\s?on["']/.test(body) && saysState(body);
 }
-/* A role's state written beside the class: a radio or checkbox with aria-checked, a listbox option with aria-selected, or a
-   <button> that opens a list under it with aria-expanded (Publish's counts), its "on" being the open list. */
-const saysState = (t) => (/role="(?:radio|checkbox)"/.test(t) && /aria-checked="/.test(t)) || (/role="option"/.test(t) && /aria-selected="/.test(t))
-  || (/<button\b/.test(t) && /aria-expanded="/.test(t));
+/* A role's state written beside the class: a radio or checkbox with aria-checked, or a listbox option with aria-selected. */
+const saysState = (t) => (/role="(?:radio|checkbox)"/.test(t) && /aria-checked="/.test(t)) || (/role="option"/.test(t) && /aria-selected="/.test(t));
 
 /* THE DOORS, each with the state it writes beside the class. A door's name alone lets nothing
    through: 1c holds each one to its own attribute. */
@@ -141,7 +139,7 @@ const DOORS = { saidOn: /SAID_ON\[kind\]/, saidOnIn: /SAID_ON\[kind\][\s\S]*setA
                 ovRow: /classList\.toggle\("on", on\);\s*row\.setAttribute\("aria-hidden"/ };
 /* A .cbx written inline carries ticked(), the checkbox's own door, in the same statement. */
 /* A row written with its own role's state beside the class (role="radio" or "checkbox" and aria-checked in the same statement, as
-   section 9's switch rows are, role="option" and aria-selected, as a listbox's rows are, or a button's aria-expanded) says it as well. */
+   section 9's switch rows are, or role="option" and aria-selected, as a listbox's rows are) says the state as well. */
 const inDoor = (w) => Object.prototype.hasOwnProperty.call(DOORS, w.fn) || /\bticked\(/.test(w.text) || saysState(w.text);
 
 /* Balanced arguments of a call whose "(" is at `at`, split at the top level. */

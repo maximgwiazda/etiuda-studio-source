@@ -11,7 +11,6 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
-import { copyPlants } from "./plant-copy.mjs";
 
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -237,60 +236,6 @@ async function run() {
   const heldWithThrow = makeCloseHeld(ThrowingTray)(fakeWin, fakeEvent);
   check(heldWithThrow === false && !prevented && !hidden,
     "ts1j closeHeld: tray creation made to throw, close is not hidden");
-
-  /* Leg 1k: EDITORS HOLDING CHANGES ASK BEFORE THE TRAY'S HIDE (shell/main.js closeHeld, hideToTray), with a working tray and the
-     page's answer stood in: held, nothing hides; none, the window hides and the page is told it hid; no editor holding, no question. */
-  const hideSrc = extractFunction(mainText, "hideToTray");
-  const heldWith = (answer, asked) => new Function(
-    "decideClose", "createTray", "Tray", "Menu", "trayIcon", "trayWords", "trayMenuItems", "showStudio", "theWindow", "trayQuit",
-    "readQuitOnClose", "quitting", "maybeFirstClose", "console", "askPage", "HIDE_WAIT_MS", "firstCloseNote", "goAway",
-    ["let studioTray = null;", "function trayHostShown() { return true; }", ensureTraySrc, closeHeldSrc, hideSrc || "",
-      "return (win, e) => closeHeld(win, e);"].join("\n")
-  )(decideClose, createTray, fakeElec.Tray, fakeElec.Menu, () => ({ isEmpty: () => false }),
-    () => ({ trayOpen: "Open", trayTip: "Tip", trayQuit: "Quit" }), () => [], () => {}, {}, () => {}, () => false, false, () => {},
-    { error() {}, log() {}, warn() {} },
-    (win, what, ms, arg) => { asked.push(what + (arg ? ":" + arg : "")); return Promise.resolve(what === "closeAsk" ? answer : true); },
-    15000, () => {}, () => {});
-  const trayClose = async (answer, unsaved) => {
-    const asked = [], seen = { prevented: false, hidden: false };
-    const win = { etiudaEditorsUnsaved: unsaved, hide() { seen.hidden = true; } };
-    const kept = heldWith(answer, asked)(win, { preventDefault() { seen.prevented = true; } });
-    await new Promise((r) => setTimeout(r, 0));
-    return { kept, prevented: seen.prevented, hidden: seen.hidden, asked };
-  };
-  const ask1 = await trayClose("held", true), ask2 = await trayClose("none", true), ask3 = await trayClose("held", false);
-  check(!!hideSrc && ask1.kept && ask1.prevented && !ask1.hidden && JSON.stringify(ask1.asked) === JSON.stringify(["closeAsk:hide"])
-        && ask2.kept && ask2.hidden && JSON.stringify(ask2.asked) === JSON.stringify(["closeAsk:hide", "hidden"])
-        && ask3.kept && ask3.hidden && JSON.stringify(ask3.asked) === JSON.stringify(["hidden"]),
-    "ts1k the tray's hide asks the page first while its editors hold changes, hides nothing it holds, hides where it answers none, and"
-    + " tells the page it hid: " + JSON.stringify({ ask1, ask2, ask3 }));
-
-  /* Leg 1l: THE PAGE'S QUESTION CONFIRMED (shell/main.js, the studio:window acts): close-quit quits whatever reset `quitting` while it
-     asked, and close-hide hides; the editors' state is kept on the window for closeHeld. */
-  const winActs = (() => {
-    const at = mainText.indexOf('hear("studio:window", ');
-    const end = at < 0 ? -1 : mainText.indexOf("\n});", at);
-    return at < 0 || end < 0 ? "" : mainText.slice(at + 'hear("studio:window", '.length, end + 2).replace(/\)\s*;?\s*$/, "");
-  })();
-  const actsRun = (() => {
-    const out = { quitting: false, quit: 0, hid: 0 };
-    const app = { quit() { out.quit++; } };
-    const fw = { isDestroyed: () => false, close() {}, minimize() {}, maximize() {}, isMaximized: () => false, unmaximize() {} };
-    let fn = null;
-    try {
-      fn = new Function("BrowserWindow", "app", "hideToTray", "out", "let quitting = false; const f = " + winActs
-        + "; return (act) => { f({ sender: null }, act); out.quitting = quitting; };")(
-        { fromWebContents: () => fw }, app, () => { out.hid++; }, out);
-    } catch (e) { return { error: e.message }; }
-    fn("unsaved"); const unsaved = fw.etiudaEditorsUnsaved;
-    fn("saved"); const saved = fw.etiudaEditorsUnsaved;
-    fn("close-hide"); const hid = out.hid;
-    fn("close-quit");
-    return { unsaved, saved, hid, quitting: out.quitting, quit: out.quit, closeOk: !!fw.etiudaCloseOk };
-  })();
-  check(actsRun.unsaved === true && actsRun.saved === false && actsRun.hid === 1 && actsRun.quitting && actsRun.quit === 1 && actsRun.closeOk,
-    "ts1l the page's close question confirmed: close-quit quits and lets the close through, close-hide hides, and the editors' state"
-    + " is kept on the window: " + JSON.stringify(actsRun));
 
   /* Leg 2: --update-close with the window hidden ends the process */
   check(mainText.includes("updateClose") && /updateClose\(argv\)\)?\s*\{\s*quitting\s*=\s*true;\s*app\.quit\(\);/.test(mainText),
@@ -723,17 +668,6 @@ async function run() {
       check(mainText.includes("plant:tray-shown-platform") && (p3.decision !== "hide" || p3.asked > 0), "tsh8 control: cutting plant:tray-shown-platform asks the bus on Windows: " + say(p3));
     }
   }
-
-  /* the editors' close marks, each put wrong in a scratch copy of the tree, turn ts1k or ts1l red */
-  if (!process.env.TRAY_MAIN) copyPlants({
-    root: ROOT, self: fileURLToPath(import.meta.url), label: "tray-studio", onlyVar: "TRAY_STUDIO_ONLY", check,
-    skip: (line) => console.log("  NOT RUN " + line),
-    plants: [
-      { mark: "es-tray-asks", leg: "ts1k", rel: "shell/main.js", line: "    if (false) {" },
-      { mark: "es-hidden-reset", leg: "ts1k", rel: "shell/main.js", line: "  void 0;" },
-      { mark: "es-close-quit", leg: "ts1l", rel: "shell/main.js", line: "  else if (act === \"close-quit\") { if (!win.isDestroyed()) win.close(); }" },
-    ],
-  });
 
   console.log("\n#counts checks=" + checks + " failures=" + failed);
   process.exit(failed ? 1 : 0);

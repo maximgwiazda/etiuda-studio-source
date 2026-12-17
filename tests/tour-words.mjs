@@ -46,8 +46,7 @@ if (want("tw3")) {
   const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8");
   const n = /const TOUR_STEPS = (\d+);/.exec(shell);
   const ceiling = n ? Number(n[1]) : null;
-  /* nine steps since the Checks page went with its step (was ten) */
-  check(ceiling === tour.length && tour.length === 9,
+  check(ceiling === tour.length && tour.length === 10,
     "tw3 the shell's resume ceiling is the number of steps: TOUR_STEPS " + ceiling + ", steps " + tour.length);
 }
 
@@ -56,7 +55,7 @@ if (!ONLY) {
     root: ROOT, self: SELF, label: "tour-words", onlyVar: "TOUR_WORDS_ONLY", check, skip,
     plants: [
       { mark: "f10-count", leg: "tw3", rel: "shell/main.js",
-        line: "const TOUR_STEPS = 10;" },
+        line: "const TOUR_STEPS = 9;" },
     ],
   });
 }

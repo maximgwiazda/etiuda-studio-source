@@ -15,7 +15,7 @@
  *   oc3 no sideways scroll at 900x560, 1280x880 and 1440x900: scrollWidth is no more than clientWidth on the document, on #main
  *       and on the canvas, with five catalogs and two teams
  *   oc4 each kind of chip leads to its place (handoff, section 4): cards to Cards, the rev to Archive, the Review's chip (here "Review: 1",
- *       its count read without the Review being opened) to Review, edits not published to that catalog's publish window, each in that catalog; "on no team
+ *       its count read without the Review being opened) to Review, edits not published to Changes, each in that catalog; "on no team
  *       yet" to Team offering that catalog; a team's card to Team
  *   oc5 the row of needs out of view shows exactly while a catalog that needs the lead has its first amber chip not wholly inside
  *       #main's box less the row's 46 px (twenty catalogs, the top of the page: shown, its pills and its "more" counting exactly
@@ -292,7 +292,6 @@ async function main() {
       const page = await boot(browser, 1440, 900, o);
       const where = () => page.evaluate(() => ({
         screen: window.STUDIO_READY && window.STUDIO_READY.screen,
-        cover: window.STUDIO_READY && window.STUDIO_READY.cover,
         tab: (document.querySelector("#tabs .tab.on[data-dir]") || { getAttribute: () => "" }).getAttribute("data-dir"),
         team: !!document.querySelector('#rail a[data-act="home"][data-v="team"].on'),
         desks: (window.__desks || []).slice(window.__desksFrom || 0),
@@ -301,7 +300,7 @@ async function main() {
       const back = async () => { await press(page, '#tabs .tab[data-act="to-projects"]'); await sleep(700); await press(page, '#rail [data-act="home"][data-v="overview"]'); await sleep(700); await page.waitForSelector("#main .pad.ov .canvas", { timeout: 5000 }).catch(() => {}); await sleep(400); };
       const sel = (dir, v) => '#main [data-cv="cat"][data-dir="' + dir.replace(/\\/g, "\\\\") + '"] [data-act="ov-sec"][data-v="' + v + '"]';
       const seen = {};
-      for (const [v, want] of [["cards", "cards"], ["archive", "archive"], ["proposals", "proposals"]]) {
+      for (const [v, want] of [["cards", "cards"], ["archive", "archive"], ["proposals", "proposals"], ["changes", "changes"]]) {
         await back();
         const pressed = await press(page, sel(cA.dir, v));
         await sleep(1200);
@@ -309,14 +308,6 @@ async function main() {
         seen[v] = { pressed, screen: w.screen, tab: w.tab };
         seen[v].ok = pressed && w.screen === want && w.tab === cA.dir;
       }
-      /* moved: edits not published open the publish window over that catalog's Cards, where its changes open in place, the Changes
-         page having gone (was: ov-sec to Changes); the window is "pr-noteam" where the opened catalog reads no team of its own */
-      await back();
-      const edits = await press(page, '#main [data-cv="cat"][data-dir="' + cA.dir.replace(/\\/g, "\\\\") + '"] [data-act="ov-publish"]');
-      await sleep(1500);
-      const we = await where();
-      seen["edits not published"] = { pressed: edits, screen: we.screen, cover: we.cover, tab: we.tab,
-        ok: edits && we.screen === "cards" && (we.cover === "publish" || we.cover === "pr-noteam") && we.tab === cA.dir };
       await back();
       await page.evaluate(() => { window.__desksFrom = (window.__desks || []).length; });
       const noTeam = await press(page, '#main [data-cv="cat"][data-dir="' + cB.dir.replace(/\\/g, "\\\\") + '"] [data-act="ov-team-pick"]');
@@ -332,7 +323,7 @@ async function main() {
       const wh = await where();
       seen["a team's card"] = { pressed: teamHead, screen: wh.screen, team: wh.team, read: wh.desks.length, ok: teamHead && wh.screen === "projects" && wh.team && wh.desks.indexOf(cA.dir) >= 0 };
       await page.close();
-      check(Object.values(seen).every((x) => x.ok), "oc4 each kind of chip leads to its place: cards, rev and the Review's chip open that catalog at Cards, Archive and Review, and edits not published at its publish window; on no team yet opens Team at that catalog; a team's card opens Team at that team (its catalog's roster)", seen);
+      check(Object.values(seen).every((x) => x.ok), "oc4 each kind of chip leads to its place: cards, rev, the Review's chip and edits not published open that catalog at Cards, Archive, Review and Changes; on no team yet opens Team at that catalog; a team's card opens Team at that team (its catalog's roster)", seen);
     }
     if (on("oc5")) {
       const twenty = NAMES.map((n, i) => cat(i));

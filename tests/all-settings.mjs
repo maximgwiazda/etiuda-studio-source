@@ -1,4 +1,4 @@
-/* THE "ALL SETTINGS" PAGE AND ITS RAIL ROW, THE WAY BACK TO IT (node, no browser).
+/* THE "ALL SETTINGS" PAGE, ITS RAIL ROW AND THE CRUMB BACK TO IT (node, no browser).
  *
  * gate-kind: node
  *
@@ -10,9 +10,8 @@
  *        the "All settings" row stands first in .sx-nav and is the sole marked row
  *   as2  in English and Polish, with S.sx.sec = "all", sxPageHtml() shows every listed section once,
  *        in list order, with the exact rows (in order) and card count of each section's own page
- *   as3  in English and Polish, nothing stands above a single section's title nor above a search's (MOVED with finding 25 of
- *        16 December: a section's crumb "All settings" linked back, a search's said "Settings"); the side list's All settings row,
- *        there beside every section, returns to S.sx.sec = "all" via ACTS["sx-all"]
+ *   as3  in English and Polish, a single section's crumb is a link ("All settings") that returns
+ *        to S.sx.sec = "all" via ACTS["sx-all"]; a search keeps the plain "Settings" crumb
  *   as4  ACTS["sx-sec"] refuses unknown ids and accepts "all"; followChanged() repaints live on "all"
  *
  * Proved by making each claim fail on a scratch copy of the tree (ETIUDA_PLANTS=off skips).
@@ -134,25 +133,21 @@ const CHECKS = {
   },
 
   async as3() {
-    for (const [lang, allWord] of [["en", "All settings"], ["pl", "Wszystkie ustawienia"]]) {
+    for (const [lang, crumbWord, settingsWord] of [["en", "All settings", "Settings"], ["pl", "Wszystkie ustawienia", "Ustawienia"]]) {
       const { page } = makePage(lang);
       page.S.sx.sec = "general";
       page.S.sx.q = "";
       const secHtml = page.sxPageHtml();
-      if (!secHtml.startsWith("<h2>") || /sx-crumb/.test(secHtml)) {
-        return no("as3", lang + " something stands above the single section's title: " + secHtml.slice(0, 140));
-      }
-      const secNav = (/<nav class="sx-nav"[\s\S]*?<\/nav>/.exec(page.settingsPageHtml()) || [""])[0];
-      const back = /<a[^>]*data-act="sx-all"[^>]*>[\s\S]*?<span>([^<]+)<\/span><\/a>/.exec(secNav);
-      if (!back || back[1] !== allWord) {
-        return no("as3", lang + " no All settings row beside the section: " + secNav.slice(0, 200));
+      const crumbLink = /<a class="sx-crumb sx-back"[^>]*data-act="sx-all"[^>]*>([^<]+)<\/a>/.exec(secHtml);
+      if (!crumbLink || crumbLink[1] !== crumbWord) {
+        return no("as3", lang + " single-section crumb is not link '" + crumbWord + "': " + secHtml.slice(0, 140));
       }
 
       page.S.sx.q = "theme";
       const searchPageHtml = page.settingsPageHtml();
       const searchBody = page.sxPageHtml();
-      if (!searchBody.startsWith("<h2 data-found-words>") || /sx-crumb/.test(searchBody)) {
-        return no("as3", lang + " something stands above the search's title: " + searchBody.slice(0, 120));
+      if (!searchBody.startsWith('<div class="sx-crumb">' + settingsWord + "</div>")) {
+        return no("as3", lang + " search crumb changed: " + searchBody.slice(0, 120));
       }
       const nav = (/<nav class="sx-nav"[\s\S]*?<\/nav>/.exec(searchPageHtml) || [""])[0];
       if (/\bclass="[^"]*\bon\b/.test(nav)) {
@@ -211,8 +206,8 @@ const PLANTS = [
     '        + err + \'<div class="sx-all">\' + listed.map((s) => sxBlockHtml(s)).join("") + "</div>"; /* plant:sx-all-drop */',
     '        + err + \'<div class="sx-all">\' + listed.slice(1).map((s) => sxBlockHtml(s)).join("") + "</div>";'],
   ["as3", "ui/app.js",
-    '    return "<h2>" + esc(sec.name()) /* plant:sx-crumb-gone */',
-    '    return \'<a class="sx-crumb sx-back" href="#settings" data-act="sx-all">\' + esc(T("All settings")) + "</a><h2>" + esc(sec.name())'],
+    '    return \'<a class="sx-crumb sx-back" href="#settings" data-act="sx-all">\' + esc(T("All settings")) + "</a><h2>" + esc(sec.name()) /* plant:sx-crumb-plain */',
+    '    return \'<div class="sx-crumb">\' + esc(T("Settings")) + "</div><h2>" + esc(sec.name())'],
 ];
 
 function sha(buf) { return crypto.createHash("sha256").update(buf).digest("hex"); }

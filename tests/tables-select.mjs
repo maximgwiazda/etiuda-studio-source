@@ -482,8 +482,7 @@ try {
       seen[theme] = { s, errs: page.__errs };
       await page.close();
       f[theme + ".bar"] = ["cards", "intents", "categories"].every((k) => s[k].discs > 0 && s[k].parts > 2 && s[k].right <= s[k].left - 8);
-      /* Quick facts and Settings are the titled pages left since Checks, Changes and the Spreadsheet went into Review and Publish */
-      f[theme + ".title"] = ["cards", "intents", "categories"].every((k) => s[k].gap === 14) && ["facts", "settings"].every((k) => k in s.titles)
+      f[theme + ".title"] = ["cards", "intents", "categories"].every((k) => s[k].gap === 14) && Object.keys(s.titles).length >= 3
         && Object.keys(s.titles).every((k) => s.titles[k] === 14);
       f[theme + ".rows"] = [s.cards.rowH, s.intents.rowH, s.categories.rowH].every((h) => Math.abs(h - 43) <= 0.5);
       if (theme === "dark") f.darkTick = s.categories.sup === "rgb(116, 167, 255)";

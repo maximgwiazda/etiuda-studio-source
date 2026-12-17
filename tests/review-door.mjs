@@ -607,19 +607,17 @@ async function main() {
       await enter(page);
       if (wants("rd7")) {
         const h0 = (await look(page)).hand.key;
-        /* MOVED, 16 December: Review searches too: the field is Review's own search bar, which takes the caret again. */
-        const inField = await page.evaluate(() => { const q = document.querySelector("#chrome #q"); if (q) q.focus(); return document.activeElement && document.activeElement.id; });
-        /* the keys as the stack hears them, dispatched at the bar: typed for real, a letter would be the bar's search */
-        await page.evaluate(() => ["ArrowDown", "j"].forEach((k) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown",
-          { key: k, code: k === "j" ? "KeyJ" : k, bubbles: true, cancelable: true }))));
-        await new Promise((r) => setTimeout(r, 300));
+        /* MOVED (the designer's notes of 15 December): Review's search bar is greyed and takes no focus, so a field is laid in the page. */
+        const inField = await page.evaluate(() => { const f = document.createElement("input"); f.className = "field"; f.id = "rdField";
+          document.querySelector("#main").appendChild(f); f.focus(); return document.activeElement && document.activeElement.id; });
+        await key(page, "ArrowDown"); await key(page, "j");
         const h1 = (await look(page)).hand.key;
-        await page.evaluate(() => { document.activeElement.blur(); document.querySelector("#stkStage").focus(); });
+        await page.evaluate(() => { document.activeElement.blur(); document.querySelector("#rdField").remove(); document.querySelector("#stkStage").focus(); });
         await key(page, "j");
         const h2 = (await look(page)).hand.key;
         await key(page, "ArrowDown"); await key(page, "k");
         const h3 = (await look(page)).hand.key;
-        check(inField === "q" && h1 === h0 && h2 !== h0 && h3 === h2, "rd7 J, K and the arrows move the hand and are silent while focus is in a field", { inField, h0, h1, h2, h3 });
+        check(inField === "rdField" && h1 === h0 && h2 !== h0 && h3 === h2, "rd7 J, K and the arrows move the hand and are silent while focus is in a field", { inField, h0, h1, h2, h3 });
       }
       if (wants("rd8")) {
         const at = async () => (await look(page)).hand.key;

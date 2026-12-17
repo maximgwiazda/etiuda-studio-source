@@ -13,10 +13,7 @@
  *        band; the row has no New catalog button (the tabs' plus makes one)
  *   sm22 those buttons are the desk's toolbar buttons: 8 px corners, a faint grey ground, and under the pointer the accent
  *        in the lettering on its soft ground
- *   sm20 Import into this catalog and Publish are action buttons, round discs in the corner, Publish the first from the right and
- *        Import to the left of New reply (MOVED with finding 6 of 16 December: Publish stood left of New reply)
- *   sm31 a catalog page's title is set as Settings' title is: one family, weight, size and line height, on Scenarios, Categories
- *        and Paths beside a Settings section and Maintenance (finding 26 of 16 December)
+ *   sm20 Import into this catalog and Publish are action buttons, round discs in the corner, joining from the left of New card
  *   sm23 the language segment has a part for each language and no Both or All
  *   sm24 a language cell says full or not by a glyph, the word kept for the reader that cannot see
  *   sm25 on the Team page the catalogs the team receives stand under its name, above Team members and Team settings (MOVED 2026-12-02)
@@ -177,33 +174,12 @@ async function main() {
     const discs = await page.evaluate(() => {
       const g = (id) => { const e = document.getElementById(id); if (!e) return null; const r = e.getBoundingClientRect(); return { l: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height), act: e.getAttribute("data-act"), radius: getComputedStyle(e).borderTopLeftRadius, title: e.title }; };
       return { imp: g("discImport"), pub: g("discPublish"), neu: g("discNew"), rev: g("discReview"), bak: g("discBackup"),
-        right: Math.max(...Array.from(document.querySelectorAll("#discs > .disc")).filter((e) => e.getClientRects().length).map((e) => Math.round(e.getBoundingClientRect().left))),
         inChrome: !!document.querySelector('#chrome [data-act="import"], #chrome [data-act="publish"]') };
     });
     check("sm20", !!discs.imp && !!discs.pub && !!discs.neu && discs.imp.act === "import" && discs.pub.act === "publish" && discs.imp.w === 44 && discs.pub.w === 44
-      && discs.imp.radius === "50%" && discs.pub.radius === "50%" && discs.imp.l < discs.neu.l && discs.neu.l < discs.pub.l && !discs.inChrome
-      && discs.pub.l === discs.right && /Import into this catalog/.test(discs.imp.title) && /Publish/.test(discs.pub.title),
-      "Import into this catalog and Publish are round discs in the corner, Publish the first from the right and Import left of New reply, and are no longer in the toolbar row", discs);
-
-    /* sm31: the titles */
-    if (want("sm31")) {
-      const font = (sel) => page.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const cs = getComputedStyle(e);
-        return [cs.fontFamily, cs.fontWeight, cs.fontSize, cs.lineHeight].join(" | "); }, sel);
-      const t = {};
-      for (const sec of ["intents", "categories", "paths"]) {
-        await page.click('a[data-act="section"][data-v="' + sec + '"]'); await sleep(300);
-        t[sec] = await font("#main h1");
-      }
-      await page.click("#btnMenu"); await page.click('[data-act="settings"]');
-      await page.waitForSelector(".sx-nav", { timeout: 8000 });
-      await page.click('.sx-nav [data-act="sx-sec"]'); await sleep(250);
-      t.settings = await font(".sx-page h2");
-      await page.evaluate(() => { const a = document.querySelector('.sx-foot a[data-v="maintenance"]'); if (a) a.click(); }); await sleep(300);
-      t.maintenance = await font(".mt-page h1");
-      await page.click('#tabs [data-act="to-project"]'); await sleep(400);
-      check("sm31", !!t.settings && ["intents", "categories", "paths", "maintenance"].every((k) => t[k] === t.settings) && / \| 300 \| 30px \| /.test(t.settings),
-        "a catalog page's title is set as Settings' title is, one family, weight, size and line height", t);
-    }
+      && discs.imp.radius === "50%" && discs.pub.radius === "50%" && discs.imp.l < discs.pub.l && discs.pub.l < discs.neu.l && !discs.inChrome
+      && /Import into this catalog/.test(discs.imp.title) && /Publish/.test(discs.pub.title),
+      "Import into this catalog and Publish are round discs in the corner, joining from the left of New card, and are no longer in the toolbar row", discs);
 
     /* sm24 */
     await page.click('a[data-act="section"][data-v="cards"]'); await sleep(250);

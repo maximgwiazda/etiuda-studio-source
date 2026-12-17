@@ -159,14 +159,6 @@ async function main(argv) {
       await press('[data-act="intent-add"]');
     }
 
-    /* moved: the window holds what is typed until its Save, as the desk's editor does; each step below is saved by it, and the file
-       is read before the first of them to show nothing went sooner */
-    await sleep(900);
-    const heldFile = fs.readFileSync(draftAt, "utf8");
-    check(heldFile.indexOf(NEW_TITLE_EN) < 0 && heldFile.indexOf(NEW_BODY_PL.split("\n")[0]) < 0,
-      "1a0 nothing typed in the window reaches the file before its Save");
-    await press('#edw-card [data-act="ce-save"]');
-
     /* THE DEBOUNCE IS WAITED OUT BY WATCHING THE FILE, not by sleeping a number somebody chose:
        the screen saves 350 ms after the last keystroke, and a sleep long enough here today is a
        sleep too short on a slower desk. */
@@ -178,11 +170,8 @@ async function main(argv) {
     }
     check(landed, "1b the edit reached the file on disk within the debounce");
 
-    /* moved: was the chosen row's last cell; the edit glyph opens the window without choosing the row, and the row's last cell is
-       its edit glyph now, so the row is the window's card's and the cell its edited one */
-    const editedId = await page.evaluate(() => (document.querySelector("#edw-card") || { getAttribute: () => "" }).getAttribute("data-card") || "");
-    const shown = await page.evaluate((id) =>
-      (document.querySelector('#main tr[data-id="' + id + '"] td.mono') || {}).textContent || "", editedId);
+    const shown = await page.evaluate(() =>
+      (document.querySelector("#main tr.sel td:last-child") || {}).textContent || "");
     check(shown.trim() === "a moment ago",
       '1c the row says when it was edited, in the canvas\'s own words: "' + shown.trim() + '"');
 
@@ -201,22 +190,18 @@ async function main(argv) {
       return false;
     };
     await put('input.field[data-f="k"]', NEW_KEYS);
-    await sleep(600);
-    check(JSON.parse(fs.readFileSync(draftAt, "utf8")).cards.find(x => x.title && x.title.en === NEW_TITLE_EN).k !== NEW_KEYS,
-      "1d0 the keyword bag typed is held by the window until its Save");
-    await press('#edw-card [data-act="ce-save"]');
     check(await onDraft(c => c.k === NEW_KEYS),
       "1d the keyword bag typed into the box reaches the file as the one string it was typed as");
     await put('input.field[data-f="k"]', "   ");
-    await press('#edw-card [data-act="ce-save"]');
     check(await onDraft(c => !("k" in c)),
       "1e and an emptied box takes the field OFF the card rather than writing an empty string,"
       + " so a bag nobody filled cannot move the content hash");
     await put('input.field[data-f="k"]', NEW_KEYS);
-    await press('#edw-card [data-act="ce-save"]');
     check(await onDraft(c => c.k === NEW_KEYS),
       "1f and typing it back puts it back, which is what leaves it there for the oracle below");
 
+    const editedId = await page.evaluate(() =>
+      (document.querySelector("#main tr.sel") || { getAttribute: () => "" }).getAttribute("data-id"));
     const noted = before.cards.find(c => c.id !== editedId && c.note && c.note.en);
     /* MOVED: a card chosen opens its own window, which shows one language at a time by its tabs, so the note is read in the
        noted card's window, a language by its tab. Was: every note field of the page, both languages at once. */
@@ -242,15 +227,12 @@ async function main(argv) {
     await put(ew + ' textarea.ta[data-f="note"][data-l="en"]', NEW_NOTE_EN);
     await tabTo(ew, "pl");
     await put(ew + ' textarea.ta[data-f="note"][data-l="pl"]', NEW_NOTE_PL);
-    await press(ew + ' [data-act="ce-save"]');
     check(await onDraft(c => c.note && c.note.en === NEW_NOTE_EN && c.note.pl === NEW_NOTE_PL),
       "1h the note typed in both languages reaches the file");
     await put(ew + ' textarea.ta[data-f="note"][data-l="pl"]', " ");
-    await press(ew + ' [data-act="ce-save"]');
     check(await onDraft(c => c.note && c.note.en === NEW_NOTE_EN && !("pl" in c.note)),
       "1i and a note emptied in one language comes off in that language alone");
     await put(ew + ' textarea.ta[data-f="note"][data-l="pl"]', NEW_NOTE_PL);
-    await press(ew + ' [data-act="ce-save"]');
     check(await onDraft(c => c.note && c.note.pl === NEW_NOTE_PL),
       "1j and typing it back puts it back, for the oracle below");
     await studio.shut();

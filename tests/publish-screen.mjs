@@ -229,25 +229,26 @@ async function main(argv) {
     const ecA = path.join(a.dir, "twin.ec");
     check(fs.existsSync(ecA), "1c the screen wrote the catalog into the folder chosen for it, the project's own");
     /* Publish is a disc in the corner whose words are its label, not its text (board 938, U1). */
-    /* moved: was read with an ordinary space; a number is bound to its word by a no-break space (tests/polish.mjs 8), read as one */
     const after = await page.evaluate(() => { const b = document.querySelector('[data-act="publish"]');
-      return (b ? b.getAttribute("aria-label") || b.textContent || "" : "").split(String.fromCharCode(160)).join(" "); });
+      return b ? b.getAttribute("aria-label") || b.textContent || "" : ""; });
     check(/rev 2/.test(after), "1d and the screen now offers the next revision: "
       + JSON.stringify(after));
 
     /* ---- 2. THE BROKEN ONE, AND THE NOTE THE COVER ASKS FOR ---------------------------------- */
 
     await openNamed(broken.dir);
-    /* The engine's errors wait in Review, each a card of its own; the note publishing over them needs is the cover's (2c on). */
-    await press('[data-act="section"][data-v="proposals"]', 600);
-    await settleOn(page, 'document.querySelectorAll("#main #stk .stk-check").length > 0', { bound: 30000 });
+    await press('[data-act="section"][data-v="lint"]', 500);
+    await settleOn(page, 'document.querySelectorAll("#main tbody tr").length > 0', { bound: 30000 });
     const lint = await page.evaluate(() => ({
-      rows: document.querySelectorAll("#main #stk .stk-check").length,
-      tags: Array.from(document.querySelectorAll("#main #stk .stk-check .stk-tag")).map(c => c.textContent),
+      rows: document.querySelectorAll("#main tbody tr").length,
+      chips: Array.from(document.querySelectorAll("#main .chip")).map(c => c.textContent),
+      tail: (document.querySelector("#main .dashed") || {}).textContent || "",
     }));
-    check(lint.rows > 0 && lint.tags.length === lint.rows,
-      "2a Review holds the pinned engine's errors, one card each (" + lint.rows + " card(s), tags "
-      + JSON.stringify(lint.tags.slice(0, 3)) + ")");
+    check(lint.rows > 0 && lint.chips.indexOf("Error") >= 0,
+      "2a the lint list shows the pinned engine's errors (" + lint.rows + " row(s), chips "
+      + JSON.stringify(lint.chips.slice(0, 3)) + ")");
+    check(/needs a note saying why/.test(lint.tail),
+      "2b and says publishing over them needs a note");
 
     await press('[data-act="publish"]', 700);
     await settleOn(page, '!!document.querySelector("#override")', { bound: 30000 });
@@ -300,8 +301,7 @@ async function main(argv) {
     await settleOn(page, '((document.querySelector("#dlg .pwc-gate[data-gate=\\"lint\\"]") || {}).textContent || "").trim() !== ""', { bound: 30000 });
     const wait = await page.evaluate(() => {
       const gate = (n) => (document.querySelector('#dlg .pwc-gate[data-gate="' + n + '"]') || {}).textContent || "";
-      /* moved: was read with ordinary spaces; the count is bound to its words by no-break spaces (tests/polish.mjs 8), read as one */
-      return { checked: (gate("lint") + " " + gate("langs")).split(String.fromCharCode(160)).join(" "),
+      return { checked: gate("lint") + " " + gate("langs"),
                asks: !!document.querySelector("#override"),
                /* Every tick on the cover with the words beside it: none stands, the awaiting state's or the warnings'. */
                ticks: Array.from(document.querySelectorAll("#dlg .cbx"))
@@ -441,8 +441,7 @@ async function main(argv) {
       return { said: said ? said.textContent : "", inView: !!(r && v && r.top >= v.top - 0.5
                  && r.bottom <= v.bottom + 0.5 && r.bottom <= innerHeight),
                top: r ? Math.round(r.top) : null, fold: v ? Math.round(v.bottom) : null,
-               /* moved: was read with ordinary spaces; a count is bound to its colon by a no-break space (tests/polish.mjs 8) */
-               licence: kv ? kv.textContent.split(String.fromCharCode(160)).join(" ") : "",
+               licence: kv ? kv.textContent : "",
                screen: (window.STUDIO_READY || {}).screen || "",
                h2: (document.querySelector("#dlg h2") || {}).textContent || "",
                opens: document.querySelectorAll('[data-act="open"]').length };

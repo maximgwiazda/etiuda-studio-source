@@ -891,14 +891,10 @@ async function main(argv) {
 
     /* THE PRESS, AND THE PRESS AGAIN. Pressed by the mouse from the rectangle's own centre
        rather than by a synthesised click, because a press is what a person does. */
-    /* moved: was pressed where the page drew it; in a window about 1024 by 768 (the runner's) the short passage stood under the corner's
-       Import disc before tonight as well, so each is brought into view first, as a person scrolls to what they press. The page draws it
-       3.3px lower than before, the page title's new size (26px at 1.2 to 30px at 1.15), which is not what moved it under the disc. */
     const hit = async (n) => {
       const box = JSON.parse(await page.evaluate(`JSON.stringify((function () {
         const e = document.querySelectorAll("#main .mk")[${n}];
         if (!e) return null;
-        e.scrollIntoView({ block: "center" });
         const r = e.getClientRects()[0];
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       })())`));
@@ -1010,26 +1006,14 @@ async function main(argv) {
       hidden: document.querySelector("#mkTip").hidden,
       scrollHeight: document.querySelector("#main").scrollHeight,
     }));
-    /* moved: was hovered where the page drew it; in a window about 1024 by 768 the run's foot (about 690) leaves the 168px panel no
-       room below, before tonight as well (measured headless: foot 688, panel above at 408), so the passage is brought to the top of
-       the view first, where the panel has the room it opens into */
     const spot = await page.evaluate(() => {
       const e = document.querySelectorAll("#main .mk")[0];
-      e.scrollIntoView({ block: "start" });
       const r = e.getClientRects();
       const last = r[r.length - 1];
       return { x: last.left + last.width / 2, y: last.top + last.height / 2 };
     });
     await page.mouse.move(spot.x, spot.y);
     await settleOn(page, '!document.querySelector("#mkTip").hidden', { bound: 30000 });
-    /* what stood under the hand and what the panel said as it rose, printed beside a red 10c to 10e */
-    const rose = await page.evaluate((x, y) => {
-      const at = document.elementFromPoint(x, y), mks = Array.from(document.querySelectorAll("#main .mk"));
-      const act = document.activeElement;
-      return { at: at ? at.tagName + "." + at.className + " mk" + mks.indexOf(at.closest ? at.closest(".mk") : null) : null,
-        was: ((document.querySelector("#mkTipWas") || {}).textContent || "").slice(0, 24), hidden: document.querySelector("#mkTip").hidden,
-        active: act ? act.tagName + "." + act.className + " mk" + mks.indexOf(act) : null, inner: [innerWidth, innerHeight] };
-    }, spot.x, spot.y);
     const up = await page.evaluate(() => {
       const t = document.querySelector("#mkTip");
       const e = document.querySelectorAll("#main .mk")[0];
@@ -1051,9 +1035,6 @@ async function main(argv) {
         was: (document.querySelector("#mkTipWas") || {}).textContent,
       };
     });
-    if (!(restAt.hidden === true && up.hidden === false && up.side === "below" && up.was === WAS_LONG))
-      process.stderr.write("       10c-10e at rest hidden " + restAt.hidden + ", spot " + JSON.stringify(spot) + ", as it rose "
-        + JSON.stringify(rose) + ", read after hidden " + up.hidden + "\n");
     check(restAt.hidden === true && up.hidden === false && up.insideMain === false
       && up.scrollHeight === restAt.scrollHeight,
       "10c hovering a marked fragment raises the panel, and it is a layer outside #main that"

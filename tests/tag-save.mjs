@@ -235,15 +235,12 @@ async function main(argv) {
   await P.ACTS["tw-icon"](sel("tw-icon", icon2)); await settle();
   await P.ACTS["tw-hue"](sel("tw-hue", String(hue2))); await settle();
   await P.ACTS["tw-sup"](sel("tw-sup")); await settle();
-  /* moved: the editor holds what is chosen until its Save, so the Save is pressed (was: each choice wrote at once) */
-  await P.ACTS["tw-save"](); await settle();
   const pt = P.S.open.draft.tags.find((t) => t.id === other) || {};
   check(tagIn(other).icon === icon2 && tagIn(other).hue === hue2 && tagIn(other).supporting === true
         && pt.icon === icon2 && pt.hue === hue2 && pt.supporting === true && calls.every((c) => c[0] === "saveTag"),
     "tgs10a an icon, a colour and the tick chosen in the category's editor land in the file through the one verb, and the page's tag follows: " + J(calls));
   await P.ACTS["tw-hue"](sel("tw-hue", "")); await settle();
   await P.ACTS["tw-sup"](sel("tw-sup")); await settle();
-  await P.ACTS["tw-save"](); await settle();
   check(!("hue" in tagIn(other)) && !("supporting" in tagIn(other)) && tagIn(other).icon === icon2,
     "tgs10b Automatic takes the colour off and a second press takes the mark off, the icon staying: " + J(tagIn(other)));
 

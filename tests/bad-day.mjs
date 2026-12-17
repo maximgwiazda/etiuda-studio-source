@@ -479,18 +479,24 @@ async function windowHalf() {
     await sleep(1500);
     const lede = await page.evaluate(() =>
       (document.querySelector("#main .pad>.lede") || {}).textContent || "");
-    /* The draft's own reading of the checks, from the open a fresh read makes: its errors and warnings, a language awaiting
-       and the suggestions. The lede must count the first two only; the fixture's cards hold likely commitments, so a reading
-       of no suggestion would pass a lede that forgot them. */
-    const read37 = (await openProject(dir)).lint || {};
-    const rows37 = read37.rows || [];
-    const waiting = rows37.filter((r) => r.severity === "awaiting").length;
-    const suggested = rows37.filter((r) => r.severity === "suggestion").length;
-    const counted = (read37.errors | 0) + (read37.warnings | 0);
+    const rail = +(await page.evaluate(() =>
+      (document.querySelector('#rail a[data-v="lint"] .num') || {}).textContent || "0"));
+    await press('[data-act="section"][data-v="lint"]', 900);
+    await settleOn(page, '(window.STUDIO_READY || {}).screen === "lint"', { bound: 30000 });
+    const waiting = await page.evaluate(() => Array.from(document.querySelectorAll("#main tr"))
+      .filter(r => /Awaiting/.test(r.textContent)).length);
+    /* The test's own created cards hold likely commitments, and each
+       is a suggestion the rail counts and the lede, which counts what is unfixed, does not. With By kind (board 862,
+       tests/vision-gamma.mjs) the Lint page opens with the unanswered likely commitments grouped by kind, each kind's count of
+       what is left in its `.bk-c`, and only the other suggestions keep a `.chip.note` row in the table, so the leg
+       reads both. It also wants one at least: the cards hold them, and a reading of none would pass a rail that
+       forgot suggestions, as the old reading of the table alone would have once By kind took the rows away. */
+    const suggested = await page.evaluate(() => document.querySelectorAll("#main tr .chip.note").length
+      + Array.from(document.querySelectorAll("#main .bk-g .bk-c")).reduce((n, e) => n + (+e.textContent || 0), 0));
     const said37 = +((/(\d+) (?:lint )?finding/.exec(lede) || [])[1] || -1);
-    check(waiting > 0 && suggested > 0 && said37 >= 0 && said37 === counted,
+    check(waiting > 0 && suggested > 0 && said37 >= 0 && said37 + waiting + suggested === rail,
       "6a the cards lede counts errors and warnings and not a language awaiting nor a suggestion: " + said37
-      + " in the lede, " + counted + " errors and warnings, " + waiting + " awaiting, " + suggested + " suggested ("
+      + " in the lede, " + waiting + " awaiting, " + suggested + " suggested, " + rail + " on the rail ("
       + JSON.stringify(lede) + ")");
 
     /* ---- 8. A CATEGORY AND A PROJECT NAME THE DISK REFUSES ---------------------------------- */

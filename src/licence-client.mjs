@@ -80,6 +80,9 @@ async function call(ask, route, body, max) {
   if (json.agent === true) no.agent = true; /* plant:client-agent-carry */
   /* invite's "already-invited" names the lead whose invitation stands, said in Studio's sentence. */
   if (no.reason === "already-invited" && typeof json.name === "string" && json.name.trim()) no.name = textOr(json.name.trim(), 128); /* plant:client-invite-held */
+  /* owner/take's "owned" names who took the ownership first, said in Studio's sentence. */
+  if (no.reason === "owned" && typeof json.name === "string" && json.name.trim()) no.name = textOr(json.name.trim(), 128); /* plant:client-owned-name */
+  if (no.reason === "owned" && typeof json.address === "string" && json.address.trim()) no.address = textOr(json.address.trim(), 254);
   /* move/team's "named" says the team the service already holds for the order. */
   if (no.reason === "named" && TEAM_RE.test(String(json.team))) no.team = json.team; /* plant:mv-client-named-team */
   /* signin's "no-licence" also carries the person's own sign-in code (aaedb9d1), so they can still be bought for, and what the service says
@@ -1343,7 +1346,12 @@ function adminsOf(a, day) {
   const lapsed = (Array.isArray(a.lapsed) ? a.lapsed : []).slice(0, 50).filter((x) => x && HANDLE_RE.test(String(x.lapse)) && day(x.at)).map((x) => (PERSON_RE.test(String(x.to))
     ? Object.assign({ lapse: x.lapse, at: x.at, to: x.to }, (({ name, address }) => ({ name, address }))(Object.assign({ name: null, address: null }, whoOfRow(x))))
     : HANDLE_RE.test(String(x.coadmin)) ? { lapse: x.lapse, at: x.at, coadmin: x.coadmin } : null)).filter(Boolean); /* plant:seat-list-client-lapsed */
-  return Object.assign({ as: a.as, coadmins: co, lapsed }, tr);
+  /* Who took the ownership of a licence whose owner was erased, each line by its handle, the taker's pseudonym, name and address, and the day; and
+     whether the licence has no owner. */
+  const notes = (Array.isArray(a.notes) ? a.notes : []).slice(0, 50).filter((x) => x && HANDLE_RE.test(String(x.note)) && PERSON_RE.test(String(x.by)) && day(x.at))
+    .map((x) => ({ note: x.note, by: x.by, at: x.at, name: typeof x.name === "string" ? textOr(x.name, 128) : null,
+      address: typeof x.address === "string" ? textOr(x.address, 254) : null })); /* plant:seat-list-client-notes */
+  return Object.assign({ as: a.as, coadmins: co, lapsed }, notes.length ? { notes } : {}, a.noOwner === true ? { noOwner: true } : {}, tr);
 }
 
 /** The owner's cancel of the open transfer (owner/transfer/cancel), signed by the lead's key, naming whom the transfer shown is to (seat/list's
@@ -1401,6 +1409,11 @@ async function transferOwner(ask, open, to, now) {
   const p = String(to || ""), lead = open.public, t = Math.floor(now);
   if (!PERSON_RE.test(p)) return { ok: false, reason: "malformed" };
   return call(ask, "owner/transfer", Object.assign({ to: p, lead, t, sig: signHex(open, Q.ownerTransferBytes(Object.assign({ to: p, lead, t }, namedLicence(open)))) }, namedLicence(open)));
+}
+/** A co-administrator taking the ownership of a licence whose owner was erased (owner/take): {ok} or a refusal, "owned" naming who took it first. */
+async function takeOwnership(ask, open, now) {
+  const lead = open.public, t = Math.floor(now);
+  return call(ask, "owner/take", Object.assign({ lead, t, sig: signHex(open, Q.ownerTakeBytes(Object.assign({ lead, t }, namedLicence(open)))) }, namedLicence(open)));
 }
 /** A person removed from the licence (person/remove), by the pseudonym seat/list gave. */
 async function removePerson(ask, open, person, now) {
@@ -1836,4 +1849,4 @@ export { quietCheck, take, planFor, grantHeld, CHECK_MS, RETRY_MS, ENDED, PAID_E
   setSigninPolicy, pinnedProviders, pinRefuses, whoOf, serviceScopeOf, ACCESS_MAX,
   PICTURE_SCOPE, PICTURE_OFF_MS, PICTURE_MAX, accountOf, accountKept, pictureRefused, pictureTokenOf, pictureType, pictureFetch,
   PLATFORM, keysList, keyEnd, keyEndFlow, administersOf, cancelTransfer, dismissLapse, withdrawCoadmin,
-  seatFind, addCoadmin, removeCoadmin, transferOwner, removePerson, signOutPerson, signOutPersonByToken, signOutDirectory, signOutDirectoryFlow };
+  seatFind, addCoadmin, removeCoadmin, transferOwner, takeOwnership, removePerson, signOutPerson, signOutPersonByToken, signOutDirectory, signOutDirectoryFlow };
