@@ -473,7 +473,9 @@ async function pageHolds(source) {
     /* Moved (Account's acts): Last checked is shown with no Check now (was: `/data-act="acct-check"/.test(ma)`). */
     lastChecked: /data-row="checked"/.test(ma) && !/data-act="acct-check"/.test(ma),
     /* MOVED (the designer's notes of 15 December): the owner's seat list is Administration's, so Account holds it neither way (was: shown unmanaged). */
-    noOwner: !/data-lead-seats|data-act="lic-seat-free"|data-seat-name/.test(ma) && !/data-lead-seats|data-act="lic-seat-free"/.test(u.account),
+    noOwner: !/data-lead-seats|data-act="lic-seat-free"|data-seat-name/.test(ma) && !/data-lead-seats|data-act="lic-seat-free"/.test(u.account)
+      /* and Administration, where the owner's seats are, is the Menu's unmanaged and not managed */
+      && !/data-act="to-admin"/.test(m.menu) && /data-act="to-admin"/.test(u.menu),
     cover: !/data-act="lic-way"|id="licKey"|data-act="lic-key"|data-act="lic-code"|data-act="lic-confirm"/.test(m.cover)
       && !/data-act="lic-way"|id="licKey"|data-act="lic-key"/.test(u.cover) && u.cover.length > 0
       && /data-act="lic-check"/.test(m.cover),
@@ -534,7 +536,9 @@ async function m1Holds(source) {
 /* Moved (one Sign out): Sign out is no longer among the acts a managed computer drops (it stood here as 'data-act="acct-signout"'). */
 /* Moved (Account's acts): "Use another account" ('data-act="lic-signin" data-v="provider" data-other') is gone from every Studio. */
 /* MOVED (the designer's notes of 15 December): the owner's Free left Account for Administration's Release seat, so no account act is left to drop. */
-const ACCOUNT_ACTS = []; /* team-trial retired in S-3 */
+/* The Menu offers Administration since the owner's findings of 16 December, and managed holds no owner (mp-page-owner), so the owner's
+   Administration is the one account act managed takes away. */
+const ACCOUNT_ACTS = ['data-act="to-admin"']; /* team-trial retired in S-3 */
 void PERSON_B;
 async function m2Holds(source) {
   const set = (s) => { const out = new Map(); for (const a of acts(s.account + s.pop + s.cover + s.door + s.menu).concat(s.trial ? ["team-trial"] : [])) out.set(a, (out.get(a) || 0) + 1); return out; };

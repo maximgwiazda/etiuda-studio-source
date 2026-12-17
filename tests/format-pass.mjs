@@ -325,7 +325,8 @@ async function main(argv) {
      sibling spelling of a feature that is here, searched in the same text, so that a silence means the text was read. */
   const sibling7 = {
     doors: (src7("shell/main.js") + src7("shell/preload.js")).indexOf("studio:card") >= 0,
-    page: ["railRow(" + JSON.stringify("cards"), 'data-fld="', "tag-new"].every(w => app7.indexOf(w) >= 0),
+    /* the editor's data-f= stands for the Checks page's data-fld=, which went with that page */
+    page: ["railRow(" + JSON.stringify("cards"), 'data-f="', "tag-new"].every(w => app7.indexOf(w) >= 0),
     screen: src7("ui/lang.js").indexOf(" tags: [],") >= 0,
     draft: (studioSrc + app7).indexOf("draft.cards") >= 0,
   };

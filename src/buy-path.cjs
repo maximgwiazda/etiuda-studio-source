@@ -36,11 +36,9 @@ const CODE = /^[0-9A-HJKMNP-TV-Z]{16}$/;
 
 const plain = (o) => !!o && typeof o === "object" && !Array.isArray(o);
 
-/** `pays.team` as kept: {provider, portal?}, the portal only where it is Stripe's own login link; for an owner who is not the
- *  subscription's payer {provider, previousOwner, until}, the date the licence is paid to and never a portal; else null. */
+/** `pays.team` as kept: {provider, portal?}, the portal only where it is Stripe's own login link; else null. */
 function paysOf(p) {
   if (!plain(p) || PAY_PROVIDERS.indexOf(p.provider) < 0) return null;
-  if (p.previousOwner === true) return Object.assign({ provider: p.provider }, Number.isSafeInteger(p.until) && p.until > 0 ? { previousOwner: true, until: p.until } : {}); /* plant:buy-previous-owner */
   return Object.assign({ provider: p.provider }, typeof p.portal === "string" && PORTAL.test(p.portal) ? { portal: p.portal } : {});
 }
 /** One `held` entry as kept: {kind, provider, at}; else null. */
@@ -99,11 +97,8 @@ function buyView(st, origin, managed) {
   const pays = kept && !buyBarred(s, managed) ? paysOf(kept.pays) : null, held = kept ? heldOf(kept.held) : null; /* plant:buy-view-managed */
   /* `barred`: Buy is withheld because the account or this computer is managed, so the door says so; `refused`: Buy is a refused sign-in's. */
   const barred = buyBarred(s, managed) || (s.by !== "signin" && plain(s.signinNoLicence) && s.signinNoLicence.managed === true); /* plant:buy-view-barred */
-  const view = Object.assign({ offer: !!buyAddress(s, origin, managed, "en"), pays: pays ? { provider: pays.provider, portal: !!pays.portal } : null, held }, /* plant:buy-view-portal */
+  return Object.assign({ offer: !!buyAddress(s, origin, managed, "en"), pays: pays ? { provider: pays.provider, portal: !!pays.portal } : null, held }, /* plant:buy-view-portal */
     barred ? { barred: true } : {}, who && who.refused ? { refused: true } : {});
-  /* An owner who is not the subscription's payer: the date the licence is paid to, for the previous owner's line. */
-  if (view.pays && pays.previousOwner) Object.assign(view.pays, { previousOwner: true, until: pays.until }); /* plant:buy-view-previous */
-  return view;
 }
 
 module.exports = { buyKept, noLicenceKept, buyAddress, buyView, ORDER_ORIGIN, ORDER_PATHS, PORTAL };

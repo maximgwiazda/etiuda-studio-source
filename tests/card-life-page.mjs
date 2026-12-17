@@ -433,7 +433,7 @@ async function main(argv) {
         /* the question and its lines, read from the table, then Cancel and Confirm */
         && dlg13 === [tableSaid("Restore rev {R} to the draft?", { R: 4 }), tableSaid("The draft takes this revision's"),
           tableSaid("The next Publish sends it out", { N: next13 }), tableSaid("Nothing in the archive changes, and every"),
-          tableSaid("The restore can be undone from Changes"), tableSaid("Cancel"), tableSaid("Confirm")]
+          tableSaid("The restore can be undone from the list of changes"), tableSaid("Cancel"), tableSaid("Confirm")]
           .map((t) => t.en.replace(/&/g, "&amp;").replace(/'/g, "&#39;")).join(" ")
         && /data-act="cover-close"/.test(home.node("#dlg").innerHTML) && /class="btn solid" data-act="cover-close"[^]*class="btn" data-act="arch-restore-go"/.test(home.node("#dlg").innerHTML),
     "pg13b markup: pressing it opens a cover saying what happens, the rev first and its edition after, and nothing is written"

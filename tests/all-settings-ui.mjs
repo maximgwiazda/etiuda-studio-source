@@ -1,4 +1,4 @@
-/* ALL SETTINGS PAGE, RAIL MARK AND CRUMB LINK IN HEADLESS CHROME.
+/* ALL SETTINGS PAGE, RAIL MARK AND THE WAY BACK IN HEADLESS CHROME.
  *
  * gate-kind: node
  *
@@ -9,10 +9,11 @@
  *   au1  the "All settings" row stands first in .sx-nav and matches a section row in height, font size and weight
  *   au2  choosing "All settings" leaves one marked row in .sx-nav (non-transparent computed background), draws every
  *        listed section's heading, every row in the DOM and as many cards as sections require
- *   au3  from the all-sections page, a section's heading opens that section alone, moves the mark to it, and shows
- *        a.sx-crumb.sx-back ("All settings") above its heading, styled at 13 px, underlined as a link and reachable by Tab
- *   au4  pressing the crumb by click and by keyboard Enter brings the all-sections page back, scrolls to top, and
- *        marks "All settings" alone; no horizontal overflow in light or dark theme at 1280 px wide
+ *   au3  from the all-sections page, a section's heading opens that section alone, moves the mark to it, and nothing stands
+ *        above its heading (MOVED with finding 25 of 16 December: a crumb link "All settings" stood there)
+ *   au4  the side list's All settings row, beside the section at 1280 and at the 900 px minimum, by click and by keyboard Enter
+ *        brings the all-sections page back, scrolled to top, and marks "All settings" alone; no horizontal overflow in light or
+ *        dark theme at 1280 px wide (MOVED: the crumb was pressed)
  *
  * Proved by making each claim fail on a scratch copy of the tree (ETIUDA_PLANTS=off skips).
  */
@@ -215,23 +216,11 @@ async function runBrowserChecks(onlyId) {
       if (marked.length !== 1 || marked[0].v !== "general") {
         return no("au3", "expected general marked, got " + JSON.stringify(marked));
       }
-      const crumb = await page.evaluate(() => {
-        const a = document.querySelector("#sxPage a.sx-crumb.sx-back");
-        if (!a) return null;
-        const cs = getComputedStyle(a);
-        return {
-          text: a.textContent.trim(),
-          href: a.getAttribute("href"),
-          tabIndex: a.tabIndex,
-          fontSize: cs.fontSize,
-          textDecorationLine: cs.textDecorationLine,
-          cursor: cs.cursor,
-        };
+      const above = await page.evaluate(() => {
+        const h = document.querySelector("#sxPage h2");
+        return { first: !!h && h === document.querySelector("#sxPage").firstElementChild, crumbs: document.querySelectorAll("#sxPage .sx-crumb").length };
       });
-      if (!crumb || crumb.text !== "All settings" || crumb.tabIndex < 0 || crumb.fontSize !== "13px"
-        || !crumb.textDecorationLine.includes("underline")) {
-        return no("au3", "crumb link missing or not styled as link: " + JSON.stringify(crumb));
-      }
+      if (!above.first || above.crumbs !== 0) return no("au3", "something stands above the section's heading: " + JSON.stringify(above));
       return true;
     };
 
@@ -239,25 +228,25 @@ async function runBrowserChecks(onlyId) {
       await page.click('.sx-nav a[data-act="sx-sec"][data-v="general"]');
       await page.mouse.move(2, 2);
       await settle(page);
-      const backByClick = await page.$("#sxPage a.sx-crumb.sx-back");
-      if (!backByClick) return no("au4", "no crumb link to click");
+      const backByClick = await page.$('.sx-nav a[data-act="sx-all"]');
+      if (!backByClick) return no("au4", "no All settings row to click");
       await backByClick.click();
       await page.mouse.move(2, 2);
       await settle(page);
       let rows = await navMarks(page);
       let marked = rows.filter((r) => r.marked);
       if (marked.length !== 1 || marked[0].act !== "sx-all" || !(await page.$("#sxPage .sx-all"))) {
-        return no("au4", "click on crumb did not return to All settings: " + JSON.stringify(marked));
+        return no("au4", "click on All settings did not return to All settings: " + JSON.stringify(marked));
       }
 
-      // Now go to a section, scroll down, focus crumb, press Enter
+      // Now go to a section, scroll down, focus the All settings row, press Enter
       await page.click('.sx-nav a[data-act="sx-sec"][data-v="keys"]');
       await page.mouse.move(2, 2);
       await settle(page);
       await page.evaluate(() => {
         const p = document.querySelector("#sxPage");
         if (p) p.scrollTop = 120;
-        const a = document.querySelector("#sxPage a.sx-crumb.sx-back");
+        const a = document.querySelector('.sx-nav a[data-act="sx-all"]');
         if (a) a.focus();
       });
       await page.keyboard.press("Enter");
@@ -266,8 +255,17 @@ async function runBrowserChecks(onlyId) {
       marked = rows.filter((r) => r.marked);
       const scrollTop = await page.evaluate(() => (document.querySelector("#sxPage") || {}).scrollTop || 0);
       if (marked.length !== 1 || marked[0].act !== "sx-all" || scrollTop !== 0 || !(await page.$("#sxPage .sx-all"))) {
-        return no("au4", "Enter on crumb did not return to top of All settings: " + JSON.stringify({ marked, scrollTop }));
+        return no("au4", "Enter on All settings did not return to top of All settings: " + JSON.stringify({ marked, scrollTop }));
       }
+      /* at the 900 px minimum the side list and its All settings row stand beside a section, the way back on every width */
+      await page.setViewport({ width: 900, height: 600 });
+      await page.click('.sx-nav a[data-act="sx-sec"][data-v="keys"]');
+      await settle(page);
+      const narrow = await page.evaluate(() => { const a = document.querySelector('.sx-nav a[data-act="sx-all"]'), r = a && a.getBoundingClientRect();
+        return !!r && r.width > 0 && r.height > 0 && r.right <= innerWidth && getComputedStyle(a.closest(".sx-nav")).display !== "none"; });
+      await page.setViewport({ width: 1280, height: 900 });
+      await settle(page);
+      if (!narrow) return no("au4", "at 900 px the All settings row is not in view");
 
       for (const theme of ["light", "dark"]) {
         await page.evaluate((th) => { document.documentElement.setAttribute("data-theme", th); }, theme);
@@ -309,7 +307,7 @@ const PLANTS = [
     '        + err + \'<div class="sx-all">\' + listed.map((s) => sxBlockHtml(s)).join("") + "</div>"; /* plant:sx-all-drop */',
     '        + err + \'<div class="sx-all">\' + listed.slice(1).map((s) => sxBlockHtml(s)).join("") + "</div>";'],
   ["au3", "ui/app.js",
-    '    return \'<a class="sx-crumb sx-back" href="#settings" data-act="sx-all">\' + esc(T("All settings")) + "</a><h2>" + esc(sec.name()) /* plant:sx-crumb-plain */',
+    '    return "<h2>" + esc(sec.name()) /* plant:sx-crumb-gone */',
     '    return \'<div class="sx-crumb">\' + esc(T("Settings")) + "</div><h2>" + esc(sec.name())'],
 ];
 

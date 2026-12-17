@@ -21,6 +21,8 @@
  *       its row, Draft and Checks show the dot and the number, Published and Reaches are one line under the name in each of its three
  *       states, a damaged row's message is that line in its name cell, whole and wrapped, never faded, with the cells between empty,
  *       and the longest name fades at its end
+ *   l17b the same at 900 px reached by narrowing a wider window, in English and Polish: the longest name fades at its end, with the
+ *        whole name its tooltip (the sheds are classes, which the cut pass does not hear by itself)
  *   l18 at 2000 px Reaches names up to three teams, and from four the first two and a count, the whole list in the tooltip; a damaged
  *       row's message runs on one line across the cells between name and buttons where it fits, whole and never faded
  *   l5 a row's click and its Open each open that catalog; Shift+F10 on the row opens the menu the row's right-click opens, with the same items, and no put-away item
@@ -694,6 +696,19 @@ async function main() {
     check(l17.every((x) => !x.fails17.length),
       "l17 at 900 px in English and Polish, with a twelve-team row and a damaged one: the name keeps 160 px and nothing runs past the box, each Open stays in its row, Draft and Checks show the dot and the number with the words as tooltip, Published and Reaches are one line under the name in each of its three states, the damaged row's message is that line in its name cell, whole and wrapped, never faded, with the cells between empty, and the longest name fades at its end", l17);
 
+    /* l17b: 900 px reached from 1500, as a person narrows the window: the sheds come after the resize's own cut pass. */
+    const l17b = [];
+    for (const lang of ["en", "pl"]) {
+      const lp = await libAt(1500, lang);
+      await lp.setViewport({ width: 900, height: 560 });
+      await new Promise((r) => setTimeout(r, 400));
+      const h = ((await libRead(lp)).rows.find((x) => x.id === "harbour")) || {};
+      await lp.close();
+      l17b.push({ lang, faded: !!h.faded, whole: h.nameTitle === LONGEST });
+    }
+    check(l17b.every((x) => x.faded && x.whole),
+      "l17b at 900 px reached by narrowing a wider window, the longest name still fades at its end with the whole name its tooltip", l17b);
+
     /* l18: at a wide window every column shows, and Reaches names up to three teams; from four it names the first two and a count,
        every team in the cell's tooltip. */
     const wideLib = await libAt(2000, "en");
@@ -794,8 +809,8 @@ async function main() {
   } finally {
     await browser.close();
   }
-  process.stdout.write("#counts checks=" + checks + " failures=" + fails + " expected=20\n");
-  process.exit(fails || checks !== 20 ? 1 : 0);
+  process.stdout.write("#counts checks=" + checks + " failures=" + fails + " expected=21\n");
+  process.exit(fails || checks !== 21 ? 1 : 0);
 }
 
 main().catch((err) => {

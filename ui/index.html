@@ -173,7 +173,8 @@ body:not(.s-max) #winMax .win-g-restore,body.s-max #winMax .win-g-max{display:no
 .pane>h3.t{text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink)}
 .pane.scroll{display:flex;flex-direction:column;min-height:0}
 .pane.scroll>.sc{overflow:auto;min-height:0}
-h1{font:350 26px/1.2 var(--sans-display);margin:0 0 4px}
+/* A PAGE'S TITLE IS SETTINGS' TITLE: one weight, size and line for every page (.sx-page h2, .mt-head h1). */
+h1{font:300 30px/1.15 var(--sans-display);margin:0 0 4px}
 /* A CATALOG PAGE'S TITLE stands 14px over what follows it (the designer's reading of the tables). */
 #main.in-cat .pad > h1{margin-bottom:14px}
 h2{font:600 17px var(--sans);margin:0 0 3px}
@@ -464,6 +465,8 @@ input.field.naming{height:28px;padding:0 7px;font-weight:inherit}
 :root[data-theme=dark] .sbar .bad,:root[data-theme=dark] .sbar .bad .ic{color:#f5a623}
 .sbar svg{width:14px;height:14px;flex:0 0 auto}
 .sbar .bad .ic,.sbar .bad svg{width:15px;height:15px;color:inherit}
+/* The signature at the opening is a little dimmer than news; the host's own opacity is never touched (see stxFade). */
+.sbar .stx.sig .sb-t,.sbar .stx.sig b{color:color-mix(in srgb,var(--ink) 78%,transparent)}
 .sbar .stx-go{pointer-events:auto;border:0;background:none;padding:0;font:600 12.5px var(--sans);color:var(--ink);text-decoration:underline;
   text-underline-offset:3px;cursor:pointer}
 /* On Review the words take the keys' line while they show. */
@@ -1398,7 +1401,6 @@ table.map td.miss{overflow-wrap:anywhere}
 .qbar.off>#q{background:transparent;box-shadow:none}
 /* The lint list's greyed bar gives up its room before any control does, so EN | PL and the lint's filter keep theirs at 900px. Every
    other bar, greyed or live, keeps its 180px floor and the language segment wraps instead (tests/langs.mjs 5c). */
-.chrome>.qbar.yields,.qbar.yields>#q{min-width:0}
 .chrome .seg.langs{flex:0 1 auto;flex-wrap:wrap;row-gap:2px}
 
 /* THE BASIS ABOVE IS THE WHOLE OF WHY THE SEGMENT DOES NOT WRAP AT THREE LANGUAGES, and it cost
@@ -1434,8 +1436,10 @@ table.map td.miss{overflow-wrap:anywhere}
    in light, by arithmetic rather than by reference (see the token at the head of this sheet),
    and steps to #a78bfa at 6.76:1 in dark. So the light frame is what he chose to the byte and
    the dark one is the same decision made legible. */
-.discs{position:fixed;right:22px;bottom:22px;z-index:4;display:flex;align-items:center;gap:10px}
-.disc{width:44px;height:44px;padding:0;border:1px dashed var(--line-strong);border-radius:50%;
+/* The row takes no press of its own: over an editor's foot at a narrow window, its box with the discs hidden kept the foot's buttons
+   from the pointer. A disc shown takes its own. */
+.discs{position:fixed;right:22px;bottom:22px;z-index:4;display:flex;align-items:center;gap:10px;pointer-events:none}
+.disc{pointer-events:auto;width:44px;height:44px;padding:0;border:1px dashed var(--line-strong);border-radius:50%;
   background:var(--panel);color:var(--dim);display:flex;align-items:center;justify-content:center;
   transition:color .16s,background-color .16s,border-color .16s}
 /* The hover is .btn's own and invents no colour; :focus-visible rides it, as every hover rule
@@ -1561,12 +1565,8 @@ table.map td.miss{overflow-wrap:anywhere}
 .cn-row .x{width:26px;height:26px;padding:0;display:grid;place-items:center;border:0;background:transparent;
   color:var(--dim);border-radius:6px}
 .cn-row .x:hover,.cn-row .x:focus-visible{background:var(--line);color:var(--ink)}
-.cn-end{padding:9px 10px;border:1px dashed var(--line-strong);border-radius:var(--radius-sm);color:var(--dim);
-  font-size:13.5px;margin:6px 0 4px}
 .cn-foot{display:flex;gap:8px;align-items:center;margin-top:2px}
-/* A path's end carries its Dismiss (S3e-2); the team's candidates sit under the list (S3c carve A). */
-.cn-end:has(>.btn){display:flex;align-items:center;gap:8px}
-.cn-end>span{flex:1 1 auto;min-width:0}
+/* The team's candidates sit under the list (S3c carve A). */
 .cn-team{display:grid;gap:2px;margin:6px 0 4px}
 .cn-pick{display:grid;gap:4px;margin-top:2px}
 .cn-pick .row2 .field{flex:1 1 auto;min-width:0}
@@ -1615,7 +1615,6 @@ table.map td.miss{overflow-wrap:anywhere}
 .pm-node .tt{font-size:14.5px;line-height:1.3;max-height:2.6em;overflow:hidden}
 .pm-node .n{font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden}
 .pm-node .n .cn-mark{margin-left:6px}
-.pm-ends{position:absolute;right:9px;top:7px;color:var(--dim);display:grid}
 .pm-dot{position:absolute;right:-7px;top:50%;width:14px;height:14px;margin-top:-7px;padding:0;border-radius:50%;
   border:1.5px solid var(--dim);background:var(--panel)}
 .pm-dot:hover,.pm-dot:focus-visible,.pm-dot.armed{background:var(--mark);border-color:var(--mark)}
@@ -2003,6 +2002,12 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 .stk-body ins{text-decoration:underline 2px var(--mark);text-underline-offset:3px;background:color-mix(in srgb,var(--mark) 9%,transparent)}
 .stk-body .stk-was{color:var(--dim);font-size:13px;margin:-6px 0 12px}
 .stk-body .stk-flag-note{margin:0 0 10px;padding:8px 12px;border-left:3px solid var(--k);background:color-mix(in srgb,var(--k) 7%,transparent);border-radius:0 8px 8px 0;font-size:14.5px;max-width:74ch}
+/* A likely commitment's promise and a changed number, marked in the reply's own words; the other reply's change under it (the designer's values). */
+.stk-mk{background:color-mix(in srgb,var(--k) 13%,transparent);color:inherit;border-radius:3px;padding:1px 2px;margin:0 -2px;text-decoration:underline 2px var(--k);text-underline-offset:4px}
+.stk-body .stk-was{text-wrap:balance}
+.stk-flag-note b{font-weight:600}
+.stk-flag-note del{color:var(--dim)}
+.stk-flag-note ins{text-decoration:underline 2px var(--k);text-underline-offset:3px;background:none}
 .stk-keys{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 0 14px;border-top:1px solid var(--line);margin-top:6px}
 .stk-sp{flex:1}
 .stk-k{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 13px 0 8px;border:1px solid var(--line-strong);
@@ -2025,6 +2030,7 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
   justify-content:center;gap:8px;text-align:center}
 #main .stk-empty h2{font:350 26px/1.2 var(--sans-display);margin:0}
 #main .stk-empty .lede{margin:0}
+.stk-empty.stk-none{display:block;top:0;bottom:auto;padding-top:14px;text-align:left}
 .stk-tray{display:flex;flex-direction:column;min-height:0;padding-bottom:70px}
 .stk-th{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .stk-th h3{margin:0;font:600 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
@@ -2462,39 +2468,6 @@ input.field[aria-invalid=true],input.field[aria-invalid=true]:focus,input.field[
 .tw-f .mg-bub p{margin:0;font-size:13.5px;line-height:1.45;color:var(--bub-ink)}
 .tw-f .mg-bub:not([data-side=right]):not([data-side=left])>.bub-tip,.kv .mg-bub:not([data-side=right]):not([data-side=left])>.bub-tip{left:22px} /* plant:ec-tip */
 
-/* BY KIND: the lint's likely commitments in a pane per kind, a violet meter of what is answered, the stamp as the seal. */
-.bk-head{display:flex;align-items:flex-end;gap:16px;margin:0 0 14px}
-.bk-head h1{margin-top:0}
-.bk-head .lede{margin:0}
-.bk-list{display:flex;flex-direction:column;gap:10px;margin:0 0 14px}
-.bk-g{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
-.bk-gh{width:100%;display:grid;grid-template-columns:18px minmax(0,1fr) minmax(90px,180px) auto;align-items:center;gap:12px;
-  padding:12px 16px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left}
-.bk-gh:hover:not(:disabled){background:color-mix(in srgb,var(--quiet) 60%,transparent)}
-.bk-gh>svg{width:16px;height:16px;color:var(--dim);transition:transform var(--m-move) var(--m-ease)}
-.bk-g.open .bk-gh>svg{transform:rotate(90deg)}
-.bk-g.done .bk-gh>svg{visibility:hidden}
-.bk-name{display:flex;flex-direction:column;min-width:0}
-.bk-name b{font:600 15px var(--sans)}
-.bk-name small{font-size:12.5px;color:var(--dim);overflow:hidden;max-height:1.5em}
-.bk-meter{height:4px;border-radius:2px;background:var(--quiet);overflow:hidden}
-.bk-meter i{display:block;height:100%;width:0;background:var(--mark);border-radius:2px}
-.bk-n{text-align:right;white-space:nowrap;min-width:64px;font:12px var(--mono);color:var(--dim)}
-.bk-n .bk-c{font:600 13px var(--mono);color:var(--ink);display:inline-block}
-.bk-g.done .bk-name b,.bk-g.done .bk-n .bk-c{color:var(--dim)}
-.bk-body{border-top:1px solid var(--line)}
-.bk-body table td{padding:8px 14px}
-.bk-body td.tk{width:1%}
-.bk-q{font-size:13.5px}
-.bk-q .chip{margin-right:6px}
-.bk-where{color:var(--dim);font-size:13px;text-align:right}
-.bk-row .bk-seal{display:inline-flex;width:16px;height:16px;color:var(--ink)}
-.bk-row .bk-seal svg{width:16px;height:16px}
-.bk-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--line);background:var(--chrome)}
-.bk-foot .n{font-size:12.5px;color:var(--dim);margin-left:6px}
-.bk-foot .btn:disabled{opacity:.45}
-.bk-done{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim)}
-.bk-done svg{width:15px;height:15px}
 
 /* THE TRAY: the ticked cards' bar shows what it holds, each card a chip in its category's dress, in two rows: the cards,
    then the acts. More chips than the row holds are left to "+N more", which lists them all (trayFan in ui/app.js). */
@@ -2532,40 +2505,6 @@ input.field[aria-invalid=true],input.field[aria-invalid=true]:focus,input.field[
 @media (max-width:1099px){ .tr-acts{flex-wrap:wrap} .tr-acts .n{display:none} }
 .fstrip .tr-scope{font-weight:600}
 
-/* SINCE THE LAST EDITION: the changes newest first beside the one picked, in the find preview's own strike and underline. */
-.chg-head{display:flex;align-items:flex-end;gap:16px;margin:0 0 14px}
-.chg-head h1{margin-top:0}
-.chg-head .lede{margin:0;max-width:760px}
-.chg-head>.btn{margin-left:auto;flex:0 0 auto}
-.chg-cols{align-items:start}
-.chg-list{padding:6px 0}
-.chg-row{display:flex;align-items:center;gap:10px;padding:4px 12px 4px 0;border-left:3px solid transparent}
-.chg-row.sel{background:var(--quiet);border-left-color:var(--mark)}
-.chg-pick{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;align-items:baseline;
-  padding:8px 0 8px 12px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left}
-.chg-t{font-size:12.5px;color:var(--dim)}
-.chg-l{display:flex;flex-direction:column;min-width:0}
-.chg-l b{font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
-.chg-l small{font-size:12.5px;color:var(--dim)}
-.chg-row>.btn{flex:0 0 auto}
-.chg-detail>.sc{padding:4px 14px 12px}
-.chg-spot{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
-.chg-spot:first-child{border-top:0}
-.chg-sl{flex:1 1 auto;min-width:0;font-size:13.5px}
-.chg-sl b{display:block;font-weight:600}
-.chg-spot.off .chg-sl{color:var(--dim)}
-.chg-detail .fl{display:block;padding:2px 0;font-size:13.5px}
-.chg-detail del{text-decoration:line-through;color:#a02a1c;background:#fbe9e6;border-radius:3px;padding:0 2px}
-.chg-detail ins{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px;color:#1b6b3a;
-  background:#e4f4ea;border-radius:3px;padding:0 2px;margin-left:2px}
-:root[data-theme=dark] .chg-detail del{color:#f1a79d;background:#3a1f1c}
-:root[data-theme=dark] .chg-detail ins{color:#8fd6a8;background:#16301f}
-.chg-ed{padding:8px 0;border-top:1px solid var(--line)}
-.chg-ed:first-child{border-top:0}
-.chg-ed .k{font:600 11.5px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
-.chg-mv{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13.5px}
-.chg-mv svg.ic{width:14px;height:14px;color:var(--dim)}
-.chg-mv .cat-dot{width:10px;height:10px;padding:2px}
 /* G1, THE KEY'S SIGN: a small disc before the four groups, violet with a key for Studio's key,
    cobalt with the desk glyph for a desk's, as the designer drew it on the 6 October sheet. The groups keep the mono face; the
    disc is painted, so a glyph that says whose does not rest on colour alone. */
@@ -2659,6 +2598,38 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .pwc-legend i.c{background:color-mix(in srgb,var(--mark) 60%,var(--panel))}
 .pwc-legend i.r{background:transparent;box-shadow:inset 0 0 0 1px var(--line-strong)}
 .pwc-legend .pwc-out{margin-left:auto;color:var(--ink)}
+/* THE COUNTS ARE BUTTONS; each opens its changes in place under them, on the surface tier, scrolling in its own box (the designer's values). */
+.pwc-legend{gap:22px}
+.pwc-cnt{display:inline-flex;align-items:center;margin:-4px -8px;padding:3px 6px 3px 8px;border:1px solid transparent;border-radius:999px;background:none;color:var(--dim);font:12.5px var(--sans);cursor:pointer;gap:3px}
+.pwc-cnt .ic{width:14px;height:14px;color:var(--dim);transition:transform var(--m-tone)}
+.pwc-cnt:hover,.pwc-cnt:focus-visible{color:var(--ink);border-color:var(--line-strong)}
+.pwc-cnt.on{color:var(--ink);border-color:var(--mark);background:color-mix(in srgb,var(--mark) 9%,var(--panel))}
+.pwc-cnt.on .ic{transform:rotate(180deg);color:var(--mark)}
+.pwc-list{margin-top:10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);max-height:max(172px,calc(100vh - 560px));overflow:auto;scrollbar-width:thin}
+.pwc-list .chg-note{margin:8px 14px;font-size:12.5px}
+.pwc-chg{display:grid;grid-template-columns:minmax(130px,190px) 72px minmax(0,1fr) 46px 78px;gap:0 14px;align-items:center;min-height:42px;padding:4px 10px 4px 14px;border-top:1px solid var(--line);font-size:13.5px}
+.pwc-chg:first-child,.pwc-chg.more{border-top:0}
+.pwc-chg b{font-weight:600;overflow-wrap:anywhere}
+.pwc-chg .w,.pwc-chg .tm{color:var(--dim);font-size:12.5px}
+.pwc-chg .fl{min-width:0;overflow-wrap:anywhere}
+.pwc-chg .btn{justify-self:end}
+.pwc-chg del{text-decoration:line-through;color:#a02a1c;background:#fbe9e6;border-radius:3px;padding:0 2px}
+.pwc-chg ins{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px;color:#1b6b3a;background:#e4f4ea;border-radius:3px;padding:0 2px}
+:root[data-theme=dark] .pwc-chg del{color:#f1a79d;background:#3a1f1c}
+:root[data-theme=dark] .pwc-chg ins{color:#8fd6a8;background:#16301f}
+.pwc-chg.off .fl{color:var(--dim)}
+.pwc-ask{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:8px 10px 10px 14px;border-top:1px dashed var(--line);background:color-mix(in srgb,var(--mark) 6%,var(--panel))}
+.pwc-ask h3{margin:0;font:600 13px var(--sans)}
+.pwc-ask .n{grid-column:1;margin:0}
+.pwc-ask .acts{grid-column:2;grid-row:1/3;display:flex;gap:8px}
+.pwc-nt{margin:16px 0 0;padding:12px 0 14px;border-top:1px solid var(--line)}
+.pwc-nt h3{margin:0 0 6px;font:600 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
+.pwc-nt .pwc-bars,.pwc-nt .pwc-labels,.pwc-nt .pwc-out{display:none}
+.pwc-nt .pwc-chg{grid-template-columns:120px minmax(0,1fr) 78px}
+.pwc-nt .pwc-chg .w,.pwc-nt .pwc-chg .tm{display:none}
+/* The no-team counts in a fixed grid of two columns, "as in rev" on its own line under them (the designer's values). */
+.pwc-nt .pwc-legend{display:grid;grid-template-columns:repeat(2,max-content);column-gap:28px;row-gap:10px;align-items:center;justify-items:start}
+.pwc-nt .pwc-as{grid-column:1/-1}
 .pwc-cols{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:14px 22px;min-height:0;overflow:hidden}
 .pwc-pane{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);min-width:0;display:flex;flex-direction:column;min-height:0;
   text-wrap:balance}
@@ -3054,10 +3025,6 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 :root[data-hand=pointer] :is(.rail,.sx-nav):hover a:focus-visible:not(:hover):not(.on){background:transparent}
 :root[data-hand=keys] :is(.rail,.sx-nav) a:hover:not(:focus-visible):not(.on){background:transparent}
 .sx-page{flex:1 1 auto;min-width:0;overflow:auto;padding:24px 32px 32px}
-.sx-crumb{color:var(--dim);font-size:13px;margin-bottom:2px}
-a.sx-crumb{position:relative;z-index:1;background:var(--bg);box-shadow:0 0 0 3px var(--bg);-webkit-box-decoration-break:clone;box-decoration-break:clone;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}
-a.sx-crumb:hover,a.sx-crumb:focus-visible{color:var(--ink);text-decoration-color:currentColor}
-.sx-crumb+h2{margin-top:10px}
 .sx-page h2{font:300 30px/1.15 var(--sans-display);margin:0 0 4px}
 .sx-page .lede{margin:0 0 20px;font-size:14px}
 /* ALL SETTINGS STANDS IN COLUMNS WHERE THE WINDOW IS WIDE, as the desk's does: one below 1100 px of window, two
@@ -3389,6 +3356,9 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 [data-rows] [data-rw].ac-me:hover{background-color:color-mix(in srgb,var(--si-ok) 8%,var(--panel))}
 .adm-tab-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--state-look);margin-right:2px}
 #btnAcct.si-ask-dot{position:relative}
+#btnMenu.adm-ask-dot{position:relative}
+#btnMenu.adm-ask-dot::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--state-look);box-shadow:0 0 0 2px var(--chrome)}
+#menuList .mi .adm-tab-dot{margin:0 0 0 6px}
 #btnAcct.si-ask-dot::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--mark);box-shadow:0 0 0 2px var(--chrome)}
 /* The way back to the door at the rail's foot, and the band's account panel. */
 .rail:has(> .si-rf){display:flex;flex-direction:column}
@@ -3559,14 +3529,13 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 :root:not([data-theme=dark]) .mt-card,
 :root:not([data-theme=dark]) .mt-tile{box-shadow:0 1px 2px rgba(15,23,42,.05)}
 /* THE SAME RIM ON THE OTHER GROUP SURFACES (dark): the panes wherever one stands (the cards table's frame, Team, Checks, Changes, Archive,
-   Statistics, Catalog details), the Statistics counting period, the team screen's box, the commitments' groups, the list of people who
+   Statistics, Catalog details), the Statistics counting period, the team screen's box, the list of people who
    signed in and the publish cover's panes, by the construction above. Each surface is its own selector line. Not here: the cards
    view's tiles and shelves, the Overview's cards and the stack's cards, which are items; rows, fields and a table's inner lines. */
 @supports (background-clip:border-area){
   :root[data-theme=dark] .pane,
   :root[data-theme=dark] section.sp,
   :root[data-theme=dark] .teams-screen .sec-box,
-  :root[data-theme=dark] .bk-g,
   :root[data-theme=dark] .si-people,
   :root[data-theme=dark] .pwc-pane{
     border-color:transparent;
@@ -3576,7 +3545,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 }
 /* IN LIGHT a pane keeps its drop shadow, which is the reply's (.pane, above), and the counting period its own; the rest gain the reply's. */
 :root:not([data-theme=dark]) .teams-screen .sec-box,
-:root:not([data-theme=dark]) .bk-g,
 :root:not([data-theme=dark]) .si-people,
 :root:not([data-theme=dark]) .pwc-pane{box-shadow:0 1px 2px rgba(15,23,42,.05)}
 /* BORDERED GROUPS THAT STACK keep one space, the Settings groups' own (--group-gap, the 20px of .sx-group): a pane that follows a pane,
@@ -3757,11 +3725,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 #main.adm .adm-head .lede{margin:0;font-size:14px;font-family:var(--mono);color:var(--dim)}
 #main.adm .adm-flags{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 #main.adm .adm-flags .pc-lbl{margin:0 4px 0 0}
-/* A licence whose owner was erased: its row, first under Needs a decision, its two lines and Take ownership. */
-#main.adm .adm-take{display:flex;align-items:center;gap:12px;padding:8px 10px 8px 14px;border-radius:var(--radius);
-  border:1px solid color-mix(in srgb,var(--state-look) 50%,transparent);background:color-mix(in srgb,var(--state-look) 14%,var(--panel))}
-#main.adm .adm-take .ax-tt b{display:block;font:600 13.5px var(--sans)}
-#main.adm .adm-take .ax-tt small{display:block;font-size:12.5px;color:var(--dim);text-wrap:pretty}
 #main.adm .gapchip{display:inline-flex;align-items:center;gap:9px;height:32px;padding:0 14px 0 11px;border-radius:999px;
   border:1px solid color-mix(in srgb,var(--state-look) 50%,transparent);
   background:color-mix(in srgb,var(--state-look) 14%,var(--panel));color:var(--ink);font:600 13.5px var(--sans)}
@@ -3807,7 +3770,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 #main.adm .adm-note p{margin:0;font-size:13px;text-wrap:pretty}
 /* The acts on one person: the bar's found page (people, then teams), the panel's rows that open an act, and what was pressed, marked
    while its bubble hangs from it. */
-#main.adm .adm-crumb{color:var(--dim);font-size:13px;margin:0 0 2px}
 #main.adm .res-h{font:600 15px var(--sans);margin:22px 0 10px;color:var(--ink)}
 #main.adm .adm-found{list-style:none;margin:0;padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
 #main.adm .adm-none{margin:0;padding:10px 0;font-size:14px;color:var(--dim)}
@@ -4025,16 +3987,16 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
   <!-- THE DISCS IN THE CORNER (board 616). Static, like the band's two buttons and like
        the engine's own pair: ui/app.js gives each its glyph, its title and its state, and the
        element itself stays put so that a disc arriving can fade in rather than appear. Order
-       reads right to left, as the corner does: the making act nearest the corner, then the
-       review. -->
+       reads right to left, as the corner does: Publish nearest the corner, then the making act,
+       then the review. -->
   <div class="discs" id="discs" hidden>
     <button type="button" class="disc q" id="discReview" data-act="disc-review"
             tabindex="-1" aria-hidden="true"></button>
     <button type="button" class="disc q eds" id="discEds" data-act="eds-fab"
             tabindex="-1" aria-hidden="true"></button>
     <button type="button" class="disc" id="discImport" data-act="import"></button>
-    <button type="button" class="disc solid" id="discPublish" data-act="publish"></button>
     <button type="button" class="disc" id="discNew" data-act="card-new"></button>
+    <button type="button" class="disc solid" id="discPublish" data-act="publish"></button>
   </div>
   <!-- THE MARKER PEN'S PANEL (board 604). Static, like the corner's discs and for the same reason:
        an innerHTML container would re-create these elements on every paint. It sits outside

@@ -206,9 +206,11 @@ async function walkEverything(page, projectDir) {
     e.value = e.value + "x";
     e.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  /* moved: the window holds the typing until its Save, so the Last edit column has it after Save; Cancel then closes it */
+  await press('#eds [data-act="ce-save"]', 300);
   await sleep(900);
   await grab("cards-edited");
-  await press('#eds [data-act="ce-done"]', 300);
+  await press('#eds [data-act="ce-cancel"]', 300);
   await settleOn(page, '!!document.querySelector("#eds").hidden', { bound: 30000 });
 
   /* New card opens in the editors' host (ceNewOpen, not #scrim), which is the only way its
@@ -222,7 +224,7 @@ async function walkEverything(page, projectDir) {
   await press('#eds [data-act="ce-cancel"]', 300);
   await settleOn(page, '!!document.querySelector("#eds").hidden', { bound: 30000 });
 
-  for (const s of ["intents", "categories", "lint", "archive", "import", "proposals",
+  for (const s of ["intents", "categories", "archive", "proposals",
                    "facts", "audit", "settings"]) {
     if (s === "audit") {
       await press('[data-act="section"][data-v="archive"]', 300);
@@ -499,14 +501,14 @@ function screensHeld(plScreens, enScreens) {
   if ((plScreens || []).length < SCREEN_KEYS.length) missing.push("screens under " + SCREEN_KEYS.length);
   return { ok: missing.length === 0 && untranslated.length === 0, missing, untranslated };
 }
-const FEW_KEYS = ["{N} days ago","{N} weeks ago","{N} months ago","{N} years ago","{N} revs","{N} replies","{N} places","{N} replies ticked","{N} findings","{N} errors","{N} warnings","{N} suggestions","{N} rows","{N} columns","{N} uses","{N} categories","{N} scenarios","{N} changes","{N} problems","{N} unexpected differences","{N} pairs","{N} cells","{N} times","{N} more replies","{N} asks","{N} characters","{N} revisions kept","{N} new replies","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} more paths on the map","{N} findings","{N} kinds","{N} words","{N} replies changed","{N} replies retired","{N} replies as in rev {REV}","{N} replies go out in rev {REV}","{N} replies, every one new","{N} team members","{N} more are named and not admitted yet."];
+const FEW_KEYS = ["{N} days ago","{N} weeks ago","{N} months ago","{N} years ago","{N} revs","{N} replies","{N} places","{N} replies ticked","{N} findings","{N} errors","{N} warnings","{N} suggestions","{N} rows","{N} columns","{N} uses","{N} categories","{N} scenarios","{N} changes","{N} problems","{N} unexpected differences","{N} pairs","{N} cells","{N} times","{N} more replies","{N} asks","{N} characters","{N} revisions kept","{N} new replies","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} more paths on the map","{N} findings","{N} words","{N} replies changed","{N} replies retired","{N} replies as in rev {REV}","{N} replies go out in rev {REV}","{N} replies, every one new","{N} team members","{N} more are named and not admitted yet."];
 function fewFormsHeld(few, plainLen) {
   const missing = missingMembers(few, FEW_KEYS, false);
   if ((few || []).length < FEW_KEYS.length) missing.push("few-forms under " + FEW_KEYS.length);
   if (!(plainLen > 100)) missing.push("pairs at or under 100");
   return { ok: missing.length === 0, missing };
 }
-const WALK_SCREENS = ["projects","cover-new","library","cards","editor","cards-edited","cover-card","intents","categories","lint","archive","import","proposals","queue-foreign","queue-own","facts","audit","settings","cover-lang","cover-publish"];
+const WALK_SCREENS = ["projects","cover-new","library","cards","editor","cards-edited","cover-card","intents","categories","archive","proposals","queue-foreign","queue-own","facts","audit","settings","cover-lang","cover-publish"];
 function walkHeld(names) {
   const missing = missingMembers(names, WALK_SCREENS, true);
   if ((names || []).length < WALK_SCREENS.length) missing.push("screens under " + WALK_SCREENS.length);
@@ -522,7 +524,7 @@ function wizardWalkHeld(plKeys, enKeys, plNodes, enNodes) {
   if ((enKeys || []).length < WIZARD_KEYS.length) missing.push("en covers under " + WIZARD_KEYS.length);
   return { ok: missing.length === 0, missing };
 }
-const DESK_SCREENS = ["settings","projects","chrome","cards","lint","archive","facts","queue","publish"];
+const DESK_SCREENS = ["settings","projects","chrome","cards","archive","facts","queue","publish"];
 function deskWalkHeld(names) {
   const missing = missingMembers(names, DESK_SCREENS, true);
   if ((names || []).length < DESK_SCREENS.length) missing.push("screens under " + DESK_SCREENS.length);
@@ -1071,7 +1073,7 @@ async function main(argv) {
     await sleep(800);
     await grab("chrome", "#rail, #chrome");
     await grab("cards", "#main");
-    for (const s of ["lint", "archive", "facts", "proposals"]) {
+    for (const s of ["archive", "facts", "proposals"]) {
       await press('[data-act="section"][data-v="' + s + '"]', s === "proposals" ? 700 : 400);
       await settleOn(page, '(window.STUDIO_READY || {}).screen === "' + s + '"', { bound: 30000 });
       await grab(s === "proposals" ? "queue" : s, "#main");

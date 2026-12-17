@@ -287,7 +287,8 @@ async function main(argv) {
     /* MOVED (the language segment lost Both and All): one language shows at a time, so each field is typed and read while
        its own language shows. Was: both read at once.
        MOVED AGAIN (the owner's notes of 16 December): the rename is typed in the scenario's editor, English then the Polish tab,
-       and Done closes it; the table's row is read after. Was: the row's own field, under the page's language segment. */
+       and Done closes it; the table's row is read after. Was: the row's own field, under the page's language segment.
+       MOVED (an editor holds its typing until Save): Save writes both languages; was Done, which the window no longer has. */
     await press('#main [data-act="tw-open"][data-id="' + added.ids[3] + '"]', 500);
     await settleOn(page, '!!document.querySelector(' + JSON.stringify(IN_FRONT("en")) + ')', { bound: 30000 });
     await type(IN_FRONT("en"), RENAMED_EN);
@@ -297,7 +298,7 @@ async function main(argv) {
     await type(IN_FRONT("pl"), RENAMED_PL);
     await sleep(900);
     const plSide = await state(`(document.querySelector(${JSON.stringify(IN_FRONT("pl"))}) || {}).value || ""`);
-    await press('.edw.ed-front [data-act="tw-done"]', 600);
+    await press('.edw.ed-front [data-act="tw-save"]', 600);
     await press('[data-act="lang"][data-v="en"]', 450);
     await settleOn(page, CLAUSES + '[3] === ' + JSON.stringify(RENAMED_EN), { bound: 30000 });
     const renamed = await state(`{

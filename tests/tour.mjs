@@ -155,7 +155,8 @@ function tourStringsRequired(pairs, list) {
     return hits.length === 1 ? hits[0] : "no single line of ui/lang.js opens with: " + open;
   }));
 }
-const TOUR_STEPS = 10;
+/* Nine since the Checks page went with its step. */
+const TOUR_STEPS = 9;
 /* Studio's bubble fill, the token it redeclares after the engine's span, as the computed style reads it in each theme. */
 const STUDIO_FILL = { light: "rgb(87, 41, 166)", dark: "rgb(109, 63, 196)" };
 function tourStringsHeld(pack, unanswered, required) {

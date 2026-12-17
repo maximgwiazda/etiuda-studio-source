@@ -63,7 +63,7 @@ const PAGE_WORDS = ["Active {N}", "Retired {N}", "All {N}", "retired", "Retire",
   tableSaid("The draft takes this revision's").en,
   "The next Publish sends it out as revision {N}.",
   "Nothing in the archive changes, and every revision already published stays as it is.",
-  "The restore can be undone from Changes, even after a later edit: the draft comes back as it was just before the restore, its unpublished changes included.",
+  "The restore can be undone from the list of changes in the Publish window, even after a later edit: the draft comes back as it was just before the restore, its unpublished changes included.",
   "Restored rev {R} ({EDITION}) to the draft.", "Restored revision {EDITION} to the draft.",
   "The draft already holds this revision's content."];
 const REFUSALS = ["Studio no longer remembers the deleted reply, so the deletion cannot be undone",
