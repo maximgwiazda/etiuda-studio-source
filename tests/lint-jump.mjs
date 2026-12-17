@@ -363,14 +363,20 @@ async function main(argv) {
       /* THE FINDING IS A CARD IN REVIEW, its line under the finding; its first act, the Mend, is the jump. */
       await press('[data-act="section"][data-v="proposals"]', 700);
       await settleOn(page, '(window.STUDIO_READY || {}).screen === "proposals" && !!document.querySelector("#main #stk")', { bound: 30000 });
-      const cardsOf = (re) => page.evaluate((re) => {
-        const rx = new RegExp(re), line = (e) => (e.textContent || "").replace(/\u00a0/g, " ");
+      /* The card is found by the finding it is for (the door's own key: its reply and the engine's line), and what it says is a sentence
+         a person reads (a capital, a full stop, no id), not the engine's line, which findingLine rewrites. */
+      const row = said[w.key][0], wantKey = "check:" + (row.card || "") + ":" + row.why;
+      const cardsOf = (k) => page.evaluate((k) => {
+        const line = (e) => (e.textContent || "").replace(/\u00a0/g, " ").trim();
         return Array.from(document.querySelectorAll('#main [data-act="stk-go"]'))
-          .filter((c) => Array.from(c.querySelectorAll(".stk-scroll p")).some((p) => rx.test(line(p))))
-          .map((c) => c.getAttribute("data-key"));
-      }, re);
-      const mine = await cardsOf(w.says.source);
+          .filter((c) => c.getAttribute("data-key") === k)
+          .map((c) => ({ key: c.getAttribute("data-key"), says: Array.from(c.querySelectorAll(".stk-scroll p")).map(line) }));
+      }, k);
+      const found = await cardsOf(wantKey);
+      const mine = found.map((c) => c.key);
       if (mine.length !== 1) throw new Error(w.key + ": Review shows " + mine.length + " card(s) saying the finding");
+      if (!found[0].says.some((t) => /^[\p{Lu}\p{N}{“"„]/u.test(t) && /[.!?…]["”)]?$/.test(t) && !/\bc-[0-9a-f]{12,}/.test(t)))
+        throw new Error(w.key + ": the finding's card does not say it as a sentence: " + JSON.stringify(found[0].says));
       const key = mine[0];
       /* A finding that names nothing Studio opens has no Mend: its card's keys, as the card shows them. */
       if (!w.focus) {
