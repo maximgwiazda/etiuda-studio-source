@@ -120,7 +120,7 @@ async function boot(browser, o) {
 }
 /* The first reply's editor opened, and a word typed into its text: the save lands after the page's own pause. */
 async function openEditor(page) {
-  await page.click('tr[data-id="c1"] td:nth-child(2)');
+  await page.click('tr[data-id="c1"] [data-act="card-edit"]'); /* a click on a row now only chooses it; the edit glyph opens */
   await page.waitForSelector('textarea[data-f="body"][data-l="en"]', { timeout: 8000 });
   await sleep(300);
 }
