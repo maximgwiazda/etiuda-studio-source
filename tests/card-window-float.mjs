@@ -23,8 +23,8 @@
  *   cwf5 Advanced open, a plain card, two languages: no taller than the desk's own Advanced for the same card, the desk's measured on the
  *        pinned engine's built page's own stylesheet at the same width; both heights are printed
  *   cwf7 a reply whose numbers differ from the other language's has its label waved and a Warning pill beside it whose tooltip says
- *        the finding; untouched, with the pointer on the pill, in hand and left, no control under its bubble; typed to agree and
- *        saved, the wave, the bubble and the pill go in place, the box not drawn again (moved: they went at the key)
+ *        the finding; untouched, with the pointer on the pill, in hand and left, no control under its bubble; typed to agree, the wave,
+ *        the bubble and the pill go in place, the box not drawn again
  *   cwf10 a plain card whose numbers differ, alternatives, steps and four alternatives, each with a finding: a severity pill beside
  *        the label; untouched and after the hand leaves, no control of the window shown in its view has its centre under a findings
  *        bubble, nor in hand, the box itself included
@@ -430,17 +430,12 @@ const SCENES = {
         ta.focus(); ta.select();
         document.execCommand("insertText", false, "Open at 9.");
       }, win);
-      /* moved: the checks read the saved reply, so the finding goes at the window's Save, not at the key; until then it stands and the
-         disk holds the old number */
-      await sleep(600);
-      const typed = await look(), heldDisk = ((await S.openProject(dir)).draft.cards.find((c) => c.id === cN).body || {}).en;
-      await press(page, win + ' [data-act="ce-save"]');
       await page.waitForFunction((w) => { const l = document.querySelector(w + ' [data-ck-lab="r"]'); return !!l && !l.querySelector(".mg-w"); }, { timeout: 6000 }, win).catch(() => {});
       const mended = await look();
       await shot(page, "cwf7-marks");
-      out.cwf7 = { ok: typed.waved && heldDisk === "Open at 8." && before.waved && /^Warning\|.*ck-pill.*warn/.test(before.pill) && /^Warning: Numbers differ/.test(before.tip) && before.covered === 0
+      out.cwf7 = { ok: before.waved && /^Warning\|.*ck-pill.*warn/.test(before.pill) && /^Warning: Numbers differ/.test(before.tip) && before.covered === 0
           && peek.covered === 0 && held.covered === 0 && left.covered === 0 && !mended.waved && !mended.bub && !mended.pill && mended.same,
-        before, peek, held, left, typed, heldDisk, mended };
+        before, peek, held, left, mended };
     } finally { await page.close(); }
   },
   /* cwf10: on each card with a finding, no control under a findings bubble untouched, and the box in hand never under its own. */

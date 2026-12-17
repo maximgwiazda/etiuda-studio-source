@@ -891,13 +891,10 @@ async function main(argv) {
 
     /* THE PRESS, AND THE PRESS AGAIN. Pressed by the mouse from the rectangle's own centre
        rather than by a synthesised click, because a press is what a person does. */
-    /* moved: was pressed where the page first drew it; the page draws the passages lower now, the long one's foot near the window's,
-       so each is brought into view first, as a person scrolls to what they press */
     const hit = async (n) => {
       const box = JSON.parse(await page.evaluate(`JSON.stringify((function () {
         const e = document.querySelectorAll("#main .mk")[${n}];
         if (!e) return null;
-        e.scrollIntoView({ block: "center" });
         const r = e.getClientRects()[0];
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       })())`));
@@ -1009,11 +1006,8 @@ async function main(argv) {
       hidden: document.querySelector("#mkTip").hidden,
       scrollHeight: document.querySelector("#main").scrollHeight,
     }));
-    /* moved: was hovered where the page first drew it; drawn lower now, its run's foot left the panel no room below in the window,
-       so the passage is brought to the top of the view first, where the panel has the room it opens into */
     const spot = await page.evaluate(() => {
       const e = document.querySelectorAll("#main .mk")[0];
-      e.scrollIntoView({ block: "start" });
       const r = e.getClientRects();
       const last = r[r.length - 1];
       return { x: last.left + last.width / 2, y: last.top + last.height / 2 };

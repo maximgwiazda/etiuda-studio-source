@@ -135,23 +135,13 @@
     "Change catalogs folder": "Zmień folder katalogów",
     "New catalog": "Nowy katalog",
     "Close catalog": "Zamknij katalog",
-    /* What the bar says on each catalog page, and what a page says when its words find nothing: the designer's words. */
-    "Search replies": "Szukaj odpowiedzi",
-    "Search scenarios": "Szukaj sytuacji",
-    "Search categories": "Szukaj kategorii",
-    "Search replies by title": "Szukaj odpowiedzi po tytule",
-    "Search variables": "Szukaj zmiennych",
-    "No variable matches this search.": "Żadna zmienna nie pasuje do tego wyszukiwania.",
-    "Search what waits": "Szukaj wśród oczekujących",
-    "Nothing that waits matches this search.": "Nic z\u00a0oczekujących nie pasuje do tego wyszukiwania.",
-    "Search revisions": "Szukaj wydań",
-    "No revision matches this search.": "Żadne wydanie nie pasuje do tego wyszukiwania.",
-    "Search statistics": "Szukaj w\u00a0Statystykach",
-    "Nothing in Statistics matches this search.": "Nic w\u00a0Statystykach nie pasuje do tego wyszukiwania.",
+    "Search replies, scenarios and categories": "Szukaj odpowiedzi, sytuacji i kategorii",
     "All": "Wszystkie",
     "Published": "Opublikowane",
     "Read by a team": "Czytane przez zespół",
     "Start": "Na początek",
+    "Errors": "Błędy",
+    "Warnings": "Ostrzeżenia",
     "Import a file": "Importuj plik",
     /* THE CHROME ROW'S DOOR, REWORDED (board 539, frame B). The designer measured the faithful
        Polish, "Importuj do tego projektu", overflowing the row by 14px at the ruled 546px
@@ -252,7 +242,11 @@
 
     /* The lint list. */
     "What the checks found": "Co wykazała kontrola",
+    "Run on open, on import, and again before you publish. Jump goes to the reply with the finding still on screen.":
+      "Kontrola działa przy otwarciu katalogu, po imporcie i jeszcze raz przed publikacją. Przycisk Przejdź do odpowiedzi otwiera odpowiedź, a uwaga zostaje przy niej na ekranie.",
     "What is wrong": "Co jest nie tak",
+    "Where": "Gdzie",
+    "Why it fired": "Dlaczego się pojawiła",
     "Error": "Błąd",
     "Warning": "Ostrzeżenie",
     "Jump to it": "Przejdź do odpowiedzi",
@@ -265,6 +259,7 @@
        written yet is a state - and it is the same sentence the wizard's pane says. */
     "Awaiting": "Czeka",
     "the whole catalog": "cały katalog",
+    "Show the replies": "Pokaż te odpowiedzi",
     "It is a state, not a fault: the draft publishes as it stands, and the count travels with it.":
       "To stan, a nie błąd: szkic można opublikować w obecnej postaci, a ta liczba zostanie w nim"
       + " zapisana.",
@@ -296,6 +291,7 @@
     "Awaiting its {LANG} text.": "{LANG}: tekst jeszcze do uzupełnienia.",
     "Rev": "Wersja",
     "rev {a} becomes rev {b}": "wersja {a} zmieni się na {b}",
+    "The last publish was {when}.": "Ostatnia publikacja: {when}.",
     "Revision": "Wydanie",
     "Stamped for you. A second publish today would be {edition}.":
       "Nadawane automatycznie. Druga publikacja tego samego dnia dostanie {edition}.",
@@ -316,6 +312,7 @@
     "Each desk offers the file to the person at it; none loads it on its own.":
       "Każde stanowisko zaproponuje plik osobie, która przy nim pracuje; żadne nie wczyta go samo.",
     "Cancel": "Anuluj",
+    "Publish rev {n}": "Opublikuj wersję {n}",
     "{N} error": "{N} błąd",
     "{N} errors": "{N} błędów",
     "{N} warning": "{N} ostrzeżenie",
@@ -404,6 +401,7 @@
       "Przejście dalej będzie możliwe, gdy któraś kolumna będzie zawierać tekst.",
     "Next: land it as a draft": "Dalej: zapisz jako szkic",
     "Go to the replies": "Przejdź do odpowiedzi",
+    "Open the checks": "Otwórz wyniki kontroli",
 
     /* The wizard's first cover, the columns. */
     /* NO FINITE VERB AFTER THE COUNT: 3 kolumny nie należą against 5 kolumn nie należy, and
@@ -529,6 +527,7 @@
       "Plik, który agent wyeksportował i zostawił w tym folderze. O każdej zmianie decyduje się"
       + " tutaj.",
     "File": "Plik",
+    "Changes": "Zmiany",
     "Waiting": "Czeka",
     "Nothing is waiting.": "Nic nie czeka.",
     /* The empty Proposals screen names the folder it watches (board 976). */
@@ -1371,24 +1370,6 @@
     "Editors closed": "Edytory zamknięte",
     /* A tab kept because one of its editors holds a new entry not yet created: a placeholder for the copywriter. */
     "This catalog stays open while an editor holds a new entry not yet created": "Katalog zostaje otwarty, bo w edytorze jest nowy, jeszcze nieutworzony wpis",
-    /* SAVE AND CANCEL: Cancel and Save, the head's dot, a window whose entry was deleted elsewhere, a tab kept for an editor's changes,
-       and Studio's own close over unsaved editors, are the designer's words. One English line per kind, as the Polish differs by kind. */
-    "Save": "Zapisz",
-    "Close Etiuda Studio?": "Zamknąć Etiudę Studio?",
-    "Unsaved changes in “{TITLE}” will be lost.": "Niezapisane zmiany w edytorze „{TITLE}” zostaną utracone.",
-    "Editors with unsaved changes that will be lost: {N}.": "Edytory z niezapisanymi zmianami, które zostaną utracone: {N}.",
-    "Unsaved changes": "Niezapisane zmiany",
-    "“{TITLE}” was deleted elsewhere, so its editor was closed. ##reply": "Odpowiedź „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty.",
-    "“{TITLE}” was deleted elsewhere, so its editor was closed. ##scenario": "Sytuację „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty.",
-    "“{TITLE}” was deleted elsewhere, so its editor was closed. ##category": "Kategorię „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty.",
-    "An editor of this catalog has unsaved changes. Save or cancel them first.": "Edytor tego katalogu ma niezapisane zmiany. Najpierw należy je zapisać albo anulować.",
-    /* The editor's one line where its entry and another writer changed the same field: the desk's own pairs (ui-lang.js), word for word. */
-    "This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.":
-      "Ta odpowiedź zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
-    "This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.":
-      "Ta sytuacja zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
-    "This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.":
-      "Ta kategoria zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
     /* A card's own flags, address and language (board 1018, piece B): the desk's own pairs, checked the same way. */
     "Wears {INT} under every scenario": "Oznaczenie {INT} przy każdej sytuacji",
     "First among the replies marked {INT}": "Pierwsza wśród odpowiedzi oznaczonych {INT}",
@@ -1499,7 +1480,7 @@
       "Każdy komputer w zespole to członek zespołu. Tutaj wyłącza się z zespołu tych, którzy nie powinni już w nim być.",
     "Bring in the replies you already have": "Odpowiedzi, które już istnieją",
     /* S1: tour does not promise Proposals for an empty catalog */
-    "Point this at a spreadsheet or an export and Studio reads it here, on this computer. It shows you what it made of every column and lets you correct the guesses before anything is kept. Into an empty catalog the rows go straight in; once it has replies, they land in <b>Proposals</b>, not in the catalog, so an import you dislike is discarded rather than undone.<br><br>Under Catalogs, <b>Import replies</b> turns any file into a new catalog, a whole catalog file included.":
+    "Point this at a spreadsheet or an export and Studio reads it here, on this computer. It shows you what it made of every column and lets you correct the guesses before anything is kept. Into an empty catalog the rows go straight in; once it has replies, they land in <b>Proposals</b>, not in the catalog, so an import you dislike is discarded rather than undone.<br><br>Under Catalogs, <b>Bring in your replies</b> turns any file into a new catalog, a whole catalog file included.":
       "Wystarczy wskazać arkusz albo eksport, a Studio odczyta go tutaj, na tym komputerze. Pokaże, co rozpoznało w każdej kolumnie, i pozwoli poprawić to przed zapisaniem czegokolwiek. Do pustego katalogu wiersze trafiają od razu; gdy katalog ma już odpowiedzi, trafiają do <b>Propozycji</b>, a nie do katalogu, więc nieudany import wystarczy odrzucić, bez cofania.<br><br>W części Katalogi przycisk <b>Importuj odpowiedzi</b> tworzy z każdego pliku nowy katalog, również z całego pliku katalogu.",
     "Every reply, in every language": "Każda odpowiedź w każdym języku",
     "One row a reply. A language gets a column, and the column says whether that reply has text in it yet, not what the text is. <b>empty</b> is a reply waiting for its translation, which is a state and not a fault: the catalog publishes as it stands and a desk set to that language shows the first language instead of a gap.<br><br>Add or remove a language under <b>Catalog details</b> in the list at the left, and a column appears here.":
@@ -1580,7 +1561,6 @@
     /* The copywriter's words for the shortcuts registry (board 965, S4), 2026-11-09 04:51 and 04:52, word for word. */
     "Rename what is focused, where it stands": "Zmienia nazwę zaznaczonego elementu w miejscu",
     "Open the Maintenance tab: readings about this computer, and its recovery tools": "Otwiera zakładkę Konserwacja: odczyty tego komputera i narzędzia naprawcze",
-    "Open the Administration tab: the licence, its teams and its seats": "Otwiera kartę Administracja: licencja, jej zespoły i miejsca",
     "Go to the Overview: this Studio at a glance": "Przechodzi do Przeglądu: to Studio w skrócie",
     "Find and replace text across the catalog": "Wyszukuje i zamienia tekst w całym katalogu",
     "Take back what was just done, while its Undo button is on screen": "Cofa to, co właśnie zrobiono, dopóki na ekranie jest przycisk Cofnij",
@@ -1779,15 +1759,13 @@
       + " otwarte, dopóki subskrypcja jest aktualna, a własne katalogi można zawsze otwierać, edytować"
       + " i eksportować.",
     "Source": "Kod źródłowy",
-    "Etiuda Source-Available Licence 1.0": "Etiuda Source-Available Licence 1.0",
+    "Etiuda Source-Available Licence 1.0": "Licencja Etiuda Source-Available 1.0",
     "Governs the published source of Etiuda, on which Studio is built.":
       "Obejmuje opublikowany kod źródłowy Etiudy, na którym zbudowane jest Studio.",
     /* The trademark notice, the About's credit after the copyright, in the words: registration
        changes this pair and its one call in ui/app.js, and tests/licence.mjs holds the installer's
        texts to it. */
-    "Etiuda is a trademark of Max Gwiazda.": "Etiuda jest znakiem towarowym Maksa Gwiazdy.",
-    /* The signature at the opening: the two words before the © are bolded, the year is the clock's, and the licence keeps its English name. */
-    "Created by Max Gwiazda © {YEAR}": "Autorstwa Maksa Gwiazdy © {YEAR}",
+    "Etiuda is a trademark of Max Gwiazda.": "Etiuda jest znakiem towarowym Maxa Gwiazdy.",
     /* The licensor line, between the notice and the maker; a no-break space holds NIP to its number. */
     "Licensor: Stardust Maxim Gwiazda, NIP\u00a05242711262, Poland.":
       "Licencjodawca: Stardust Maxim Gwiazda, NIP\u00a05242711262, Polska.",
@@ -1848,8 +1826,8 @@
       "Ten katalog nie ma innej kopii tego tekstu.",
     "A published revision keeps a copy of it.":
       "Opublikowana wersja zachowuje jego kopię.",
-    "The removal can be undone from the list of changes in the Publish window.":
-      "Usunięcie można cofnąć na liście zmian w oknie publikacji.",
+    "The removal can be undone from Changes.":
+      "Usunięcie można cofnąć na liście Zmiany.",
     "{LANG}: as the primary language": "{LANG}: jako język główny",
     "Every reply must carry the primary language. Without text in this one: {CARDS}.":
       "Każda odpowiedź musi mieć treść w języku głównym. Bez treści w tym języku: {CARDS}.",
@@ -1924,8 +1902,8 @@
     /* words: placeholder. "Cards pinned to it" is new; the rest of each sentence is unchanged. */
     "removing {CODE} discards its text and nothing else holds a copy: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. Ask again to remove it.":
       "usunięcie {CODE} oznacza utratę jego tekstu, którego nigdzie indziej nie ma: {CARDS}, {INTENTS}, {CATS}. Odpowiedzi przypięte do niego: {PINS}. Ponowne kliknięcie usunie ten język.",
-    "removing {CODE} discards its text from the draft: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. A published revision keeps a copy, and the removal can be undone from the list of changes in the Publish window. Ask again to remove it.":
-      "usunięcie {CODE} usuwa jego tekst ze szkicu: {CARDS}, {INTENTS}, {CATS}. Odpowiedzi przypięte do niego: {PINS}. Kopia zostaje w opublikowanym wydaniu, a usunięcie można cofnąć na liście zmian w oknie publikacji. Ponowne kliknięcie usunie ten język.",
+    "removing {CODE} discards its text from the draft: {CARDS}, {INTENTS}, {CATS}. Replies pinned to it: {PINS}. A published revision keeps a copy, and the removal can be undone from Changes. Ask again to remove it.":
+      "usunięcie {CODE} usuwa jego tekst ze szkicu: {CARDS}, {INTENTS}, {CATS}. Odpowiedzi przypięte do niego: {PINS}. Kopia zostaje w opublikowanym wydaniu, a usunięcie można cofnąć na liście Zmiany. Ponowne kliknięcie usunie ten język.",
     "every reply must carry the primary language, and some have no {CODE} text: {CARDS}. Ask again to make it the primary.":
       "każda odpowiedź musi mieć treść w języku głównym. Bez treści {CODE}: {CARDS}. Ponowne kliknięcie ustawi ten język jako główny.",
     "there is already a folder at {DIR}": "pod ścieżką {DIR} jest już folder",
@@ -2645,8 +2623,8 @@
       "Następna publikacja wyśle go jako nowe wydanie, wersję {N}.",
     "Nothing in the archive changes, and every revision already published stays as it is.":
       "Nic w archiwum się nie zmienia, a każde opublikowane już wydanie zostaje takie, jakie było.",
-    "The restore can be undone from the list of changes in the Publish window, even after a later edit: the draft comes back as it was just before the restore, its unpublished changes included.":
-      "Przywrócenie można cofnąć na liście zmian w oknie publikacji, także po późniejszej edycji: szkic wróci do stanu sprzed przywrócenia, razem z nieopublikowanymi zmianami.",
+    "The restore can be undone from Changes, even after a later edit: the draft comes back as it was just before the restore, its unpublished changes included.":
+      "Przywrócenie można cofnąć na liście Zmiany, także po późniejszej edycji: szkic wróci do stanu sprzed przywrócenia, razem z nieopublikowanymi zmianami.",
     "The changes made after it are dropped too: {N}.":
       "Zmiany wprowadzone po nim również zostaną odrzucone: {N}.",
     "Undo this restore?": "Cofnąć to przywrócenie?",
@@ -2693,6 +2671,10 @@
       "Eksportuj odpowiedzi",
     "Shift+click ticks a range":
       "Shift+klik zaznacza zakres",
+    "To a spreadsheet":
+      "Do arkusza",
+    "The sheet carries an id column; while it stays, the same replies come back, even retitled.":
+      "Arkusz ma kolumnę id; dopóki w nim zostaje, wracają te same odpowiedzi, nawet z nowym tytułem.",
     "How should this spreadsheet be imported?": "Jak zaimportować ten arkusz?",
     "Update matching replies and add the rest": "Zaktualizuj pasujące odpowiedzi i dodaj pozostałe",
     "Add every row as a new reply": "Dodaj każdy wiersz jako nową odpowiedź",
@@ -2908,6 +2890,7 @@
     "For a reply that tells the customer what the firm will do, or has done: a refund, a parcel sent, a date kept.": "Gdy odpowiedź mówi klientowi, co firma zrobi albo już zrobiła: zwrot pieniędzy, wysyłka, termin.",
     "Checks: “{PHRASE}” reads like a commitment.": "Kontrola: „{PHRASE}” brzmi jak zobowiązanie.",
     "Dismiss": "Pomiń",
+    "Terminus: nothing comes next on the path.": "Stacja końcowa: po tej odpowiedzi nie ma następnej.",
     "Commitment: the firm is bound by this.": "Zobowiązanie: firma jest do tego zobowiązana wobec klienta.",
     "Next replies": "Kolejne odpowiedzi",
     "After this reply, every desk offers these in this order. Drag to reorder.": "Po tej odpowiedzi każde stanowisko proponuje te odpowiedzi w tej kolejności. Kolejność zmienia się przeciągnięciem.",
@@ -2928,6 +2911,8 @@
     "Paths": "Ścieżki",
     "Paths from the reply: {TITLE}": "Ścieżki od odpowiedzi: {TITLE}",
     "the team's copies, not yet a link": "kopie zespołu, jeszcze bez połączenia",
+    "terminus": "stacja końcowa",
+    "Terminus: nothing comes next on the path": "Stacja końcowa: po tej odpowiedzi nie ma następnej",
     "Drag from a reply's dot onto another reply to link them.": "Przeciągnięcie kropki odpowiedzi na inną odpowiedź tworzy połączenie.",
     "onto a reply to link": "na odpowiedź, żeby połączyć",
     "Arrow": "Strzałka",
@@ -2949,10 +2934,11 @@
     "Paths appear here once a reply leads to another.": "Ścieżki pojawią się tutaj, gdy któraś odpowiedź poprowadzi do innej.",
     "New path": "Nowa ścieżka",
     "Add the next reply": "Dodaj kolejną odpowiedź",
+    "Confirm these termini": "Potwierdź stacje końcowe",
+    "Termini are listed but not counted: most paths are meant to reach one.": "Stacje końcowe są na liście, ale nie liczą się jako uwagi: większość ścieżek ma do którejś dojechać.",
     "Shift+Enter adds the reply and carries the path on from it.": "Shift+Enter dodaje odpowiedź i od niej prowadzi ścieżkę dalej.",
-    "Import replies": "Importuj odpowiedzi",
-    /* Where Export replies from a catalog's menu wrote the sheet: the designer's words. */
-    "Replies exported to {FOLDER}.": "Odpowiedzi wyeksportowano do folderu {FOLDER}.",
+    "Bring in your replies": "Importuj odpowiedzi",
+    "Spreadsheet": "Arkusz",
     "Scenarios, separated by ;": "Sytuacje, rozdzielone średnikiem",
     "This will make {CARDS}, {CATS} and {INTENTS}.": "Powstanie: {CARDS}, {CATS} i {INTENTS}.",
     "and {N} more": "i jeszcze {N}",
@@ -3005,22 +2991,19 @@
        (L1, L2, L4 to L7, and the six rule names at the end of section 2.1);
        the five after them are the engineer seat's, written with the screen, for the copywriter to replace. */
     "“{PHRASE}” reads like a commitment": "„{PHRASE}” brzmi jak zobowiązanie",
+    "terminus: nothing comes next on the path": "stacja końcowa: po tej odpowiedzi nie ma następnej",
     "recognised by: {RULE}": "rozpoznano po: {RULE}",
+    "before it on the path: {FROM}": "wcześniej na ścieżce: {FROM}",
     "Suggestion": "Podpowiedź",
-    "Number changed elsewhere": "Liczba zmieniona gdzie indziej",
-    "Possible commitment": "Możliwe zobowiązanie",
-    "{NUMBER} was changed in “{FROM}”. This reply still has it.": "Liczbę {NUMBER} zmieniono w odpowiedzi „{FROM}”. Ta odpowiedź nadal ją zawiera.",
-    "Recognised by: {RULE}. Once marked, desks show the reply with a stamp.": "Rozpoznano po: {RULE}. Po oznaczeniu stanowiska pokazują tę odpowiedź z pieczątką.",
-    "A commitment": "Zobowiązanie",
-    "{N} other change": "inne zmiany:\u00a0{N}",
-    "{N} other changes": "inne zmiany:\u00a0{N}",
-    "In the draft": "W szkicu",
+    "A suggestion waits for your decision and never holds up publishing.": "Podpowiedź czeka na decyzję i nie wstrzymuje publikacji.",
     "a promise for later": "obietnica na przyszłość",
     "a thing promised by a date": "rzecz obiecana na termin",
     "a charge waived": "zwolnienie z kosztu",
     "a promise in so many words": "obietnica wprost",
     "a promise on a condition": "obietnica pod warunkiem",
     "an act reported as done": "czynność podana jako wykonana",
+    "Suggestions": "Podpowiedzi",
+    "Finding": "Uwagi",
     "{ERRORS}, {WARNINGS}, {SUGGESTIONS}": "{ERRORS}, {WARNINGS} i {SUGGESTIONS}",
     "{N} suggestion": "{N} podpowiedź",
     "{N} suggestions": "{N} podpowiedzi",
@@ -3230,13 +3213,6 @@
     "Accepted": "Zaakceptowano",
     "Rejected": "Odrzucono",
     "Mend the reply": "Popraw odpowiedź",
-    /* A finding's first act, by what it mends (the designer's words). */
-    "Mend the scenario": "Popraw sytuację",
-    "Mend the category": "Popraw kategorię",
-    "Mend the variable": "Popraw zmienną",
-    "Mend in Catalog details": "Popraw w Szczegółach katalogu",
-    "Add a category": "Dodaj kategorię",
-    "Mend in Quick facts": "Popraw w Szybkich faktach",
     "To mend": "Do poprawy",
     "Leave as it is": "Zostaw bez zmian",
     "Left as it is": "Bez zmian",
@@ -3343,9 +3319,24 @@
     /* By kind, from K1 to K17; K1, K6 and K15 are already here. The counted forms of a finding (uwaga) and of a kind in
      * the locative are this seat's, from her notes to N5 and K3; the quotation marks around a phrase and the undo bar's
      * line after a mark, which is K16's first sentence, likewise. */
+    "{FINDINGS} in {KINDS}.": "{FINDINGS} w {KINDS}.",
     "{N} finding": "{N} uwaga",
     "{N} findings": "{N} uwag",
+    "{N} kind": "{N} rodzaju",
+    "{N} kinds": "{N} rodzajach",
+    "Open a kind, untick what is not a commitment, and mark the rest in one press.": "W każdym rodzaju wystarczy odznaczyć to, co nie jest zobowiązaniem, i oznaczyć resztę jednym kliknięciem.",
+    "“{PHRASE}”": "„{PHRASE}”",
     "{PHRASE}, and {N} more": "{PHRASE} i jeszcze {N}",
+    "{LEFT} of {ALL}": "{LEFT} z {ALL}",
+    "Answered: {SEALED} commitments, {NOT} not.": "Rozstrzygnięte. Zobowiązania: {SEALED}, inne: {NOT}.",
+    "Answered: {SEALED} commitments.": "Rozstrzygnięte. Zobowiązania: {SEALED}.",
+    "Mark the ticked as commitments": "Oznacz zaznaczone jako zobowiązania",
+    "None are commitments": "To nie są zobowiązania",
+    "The rest are not commitments": "Pozostałe to nie zobowiązania",
+    "Unticked: {N}. They stay, to be answered one by one.": "Odznaczone: {N}. Zostają do rozstrzygnięcia pojedynczo.",
+    "Commitment: “{PHRASE}”": "Zobowiązanie: „{PHRASE}”",
+    "Marked as commitments: {N}. Still to answer: {M}.": "Oznaczono jako zobowiązania: {N}. Do rozstrzygnięcia: {M}.",
+    "Noted as not commitments: {N}. Still to answer: {M}.": "Odnotowano, że to nie zobowiązania: {N}. Do rozstrzygnięcia: {M}.",
     "Marked as commitments: {N}.": "Oznaczono jako zobowiązania: {N}.",
     /* The tray, Y1 to Y13; Y1, Y3's reused four, Y6, Y7, Y9 and Y12 are already here. */
     "Replace in these": "Zamień w zaznaczonych",
@@ -3359,6 +3350,9 @@
     "Ticked “{TITLE}”. Ticked in all: {N}.": "Zaznaczono odpowiedź „{TITLE}”. Zaznaczone razem: {N}.",
     /* Since the last edition, C1 to C23; C1, C4, C6, C9, C14, C15, C20 and C21 are already here. Four lines of the list
      * are this seat's, for changes her rows do not name: a card added, restored or otherwise changed, and the quick facts. */
+    "{CHANGES} since rev {REV}": "{CHANGES} od wersji {REV}",
+    "The draft is the same as rev {REV}": "Szkic jest taki sam jak wersja {REV}",
+    "Each change can be undone on its own; together they make rev {NEXT}.": "Każdą zmianę można cofnąć osobno; razem złożą się na wersję {NEXT}.",
     "Edited the {LANG} of “{TITLE}”": "Zmieniono treść {CODE} odpowiedzi „{TITLE}”",
     "Replaced “{WAS}” with “{NOW}”": "Zamieniono „{WAS}” na „{NOW}”",
     "Deleted “{WAS}”": "Usunięto „{WAS}”",
@@ -3374,6 +3368,9 @@
     "Undo here": "Cofnij w tym miejscu",
     "undone": "cofnięte",
     "and {PLACES} more": "i jeszcze {PLACES}",
+    "Other changed replies: {N}": "Pozostałe zmienione odpowiedzi: {N}",
+    "{TITLE}, from “{FROM}” to “{TO}”": "{TITLE}, z kategorii „{FROM}” do „{TO}”",
+    "A new change: {LINE}": "Nowa zmiana: {LINE}",
     "Undone: {LINE}": "Cofnięto: {LINE}",
     "Added the reply “{TITLE}”": "Dodano odpowiedź „{TITLE}”",
     "Restored the reply “{TITLE}”": "Przywrócono odpowiedź „{TITLE}”",
@@ -3396,9 +3393,11 @@
     "Copy the id": "Kopiuj identyfikator",
     "Copy the finding": "Kopiuj uwagę",
     "Copy the reply's title": "Kopiuj tytuł odpowiedzi",
+    "Open the reply": "Otwórz odpowiedź",
     "Copy the code": "Kopiuj kod",
     "Copy the variable": "Kopiuj zmienną",
     "Copy the change": "Kopiuj opis zmiany",
+    "Show the change": "Pokaż zmianę",
     "Copied.": "Skopiowano.",
     /* The sign-in's Copy button, for a moment after a copy (ui/app.js signInCopyBtn): a label, no full stop. */
     "Copied": "Skopiowano",
@@ -4181,6 +4180,27 @@
     "{PERSON} loses access to this tab at once. Their teams and work are unchanged.": "{PERSON} od razu traci dostęp do tej karty. Zespoły i praca pozostają bez zmian.",
     "Remove co-administrator": "Usuń współadministratora",
     "Transfer ownership of {ORG}": "Przeniesienie własności licencji: {ORG}",
+    /* A licence whose owner was erased: the designer's words. */
+    "This licence has no owner": "Licencja nie ma właściciela",
+    "The owner's account was deleted. Any co-administrator can take ownership.": "Konto właściciela zostało usunięte. Własność może przejąć każdy współadministrator.",
+    "No owner": "Brak właściciela",
+    "Take ownership": "Przejmij własność",
+    "Take ownership of {ORG}": "Przejęcie własności licencji: {ORG}",
+    "This account becomes the licence's owner at once. The other co-administrators keep their role and see the change in Administration.":
+      "To konto od razu stanie się właścicielem licencji. Pozostali współadministratorzy zachowają swoją rolę i zobaczą zmianę w Administracji.",
+    "This account becomes the licence's owner at once.": "To konto od razu stanie się właścicielem licencji.",
+    "{PERSON} took ownership of the licence on {DATE}, because the previous owner's account was deleted.":
+      "{PERSON} ma własność licencji od {DATE}, ponieważ konto poprzedniego właściciela zostało usunięte.",
+    "{PERSON} has already taken ownership, so nothing was changed.":
+      "Własność ma już {PERSON}, więc nic nie zmieniono.",
+    "A co-administrator took ownership of the licence on {DATE}, because the previous owner's account was deleted.":
+      "Współadministrator ma własność licencji od {DATE}, ponieważ konto poprzedniego właściciela zostało usunięte.",
+    "Another co-administrator has already taken ownership, so nothing was changed.":
+      "Własność przejął już inny współadministrator, więc nic nie zmieniono.",
+    "The licence is paid until {DATE}, on the previous owner's account.":
+      "Licencja jest opłacona do {DATE} z konta poprzedniego właściciela.",
+    "This licence has no owner, so nothing was changed. Take ownership in Administration first.":
+      "Licencja nie ma właściciela, więc nic nie zmieniono. Najpierw trzeba przejąć własność w Administracji.",
     "Co-administrator · teams led: {N}": "Współadministrator · lider zespołów: {N}",
     "Co-administrator · uses no seat": "Współadministrator · nie zajmuje miejsca",
     "{PERSON} becomes the owner when they next open Studio. Until then you remain the owner and can cancel; afterwards, a co-administrator.":
@@ -4368,7 +4388,6 @@
      whose few and many forms are the same word still has a row here, so that every counted noun
      is read the same way. */
   const PL_FEW = {
-    "{N} other changes": "inne zmiany:\u00a0{N}",
     "{N} days ago": "{N} dni temu",
     "{N} weeks ago": "{N} tygodnie temu",
     "{N} months ago": "{N} miesiące temu",
@@ -4416,6 +4435,7 @@
     "{N} more paths on the map": "{N} kolejne ścieżki na mapie",
     /* By kind (board 862). */
     "{N} findings": "{N} uwagi",
+    "{N} kinds": "{N} rodzajach",
     /* Since the last edition (board 862). */
     "{N} words": "{N} słowa",
     /* the press */

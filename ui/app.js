@@ -148,7 +148,7 @@
     + ".ov .cvh b,.ov .tr .tn,.ov .dk .dn,.ov .cp>span,"
     + ".prow .pn,.cchip>span,.ofoot>.n," /* the Team page: a person's name, a catalog chip's name, an opened row's address */
     + "#main.adm .ax-tt b,#main.adm .ax-tt small,#main.adm .ax-pchip .nm"; /* the Administration tab: a name and its second line, a member chip's name */
-  const CUT_FOOT = ".pm-node .tt,.tile-t,.tile-b,.ov .cv.open .cvn b,.ov .cv.team .cvn b";
+  const CUT_FOOT = ".pm-node .tt,.tile-t,.tile-b,.bk-name small,.ov .cv.open .cvn b,.ov .cv.team .cvn b";
   const CUT_EPS = 0.01;
   /* The desk's margin (cut-text.js): a tile this far outside its list is not on screen. */
   const CUT_BAND = 400;
@@ -480,7 +480,7 @@
 
   const S = {
     host: null, root: "", rootMissing: false, projects: [], tabs: [], open: null,
-    screen: "projects", home: "overview", section: "cards", pfilter: "all",
+    screen: "projects", home: "overview", section: "cards", pfilter: "all", lfilter: "all",
     lang: "en", q: "", sel: null, cover: null, plan: null, planDesks: null, leadOn: "", theme: "system", uiLang: "en",
     prefs: Object.assign({}, PREF_DEFAULTS),
     recentCleared: null, clearedMemory: false,
@@ -506,7 +506,7 @@
     /* THE LINT'S LIKELY COMMITMENTS BY KIND: the kinds' state for the project open ({dir, open, off, answered}). */
     bk: null,
     /* THE CHANGES SINCE THE LAST EDITION as last read ({rev, next, published, list}), the one open, the newest seen. */
-    chg: null,
+    chg: null, chgSel: null, chgSeen: 0,
     /* THE LAST DELETE, WHILE IT CAN STILL BE TAKEN BACK; its title is what the bar says. The
        card itself is kept by src/studio.mjs, and Undo is refused there once the draft has moved. */
     undo: null,
@@ -562,10 +562,7 @@
   const tags = () => (S.open && S.open.draft.tags) || [];
   const shelves = () => tags().filter((t) => t.kind === "shelf");
   const intents = () => tags().filter((t) => t.kind === "request");
-  /* A REPLY WITH ITS WINDOW OPEN IS THAT WINDOW'S COPY to everything that asks by its id (ceHeld): the window's own acts change it and
-     nothing reaches the file before Save. The page's own readers ask savedCard, the reply as the file holds it. */
-  const savedCard = (id) => cards().find((c) => c.id === id) || null;
-  const cardById = (id) => ceHeld(id) || savedCard(id);
+  const cardById = (id) => cards().find((c) => c.id === id) || null;
   const isCardPublished = (cOrId) => {
     const id = cOrId && typeof cOrId === "object" ? cOrId.id : cOrId;
     return !!(id && S.open && Array.isArray(S.open.publishedCards) && S.open.publishedCards.includes(String(id)));
@@ -780,11 +777,9 @@
   /* NEW CATALOG IS A SCREEN TAB TOO (board 1019 (12); one mechanic, felt as two): the
      chrome row's New catalog and the band's "+" both open it, it holds the name and the languages the cover held, and nothing
      is on disk until its New catalog is pressed with a name, when the tab becomes that catalog's tab (newMade). */
-  /* ADMINISTRATION IS A SCREEN TAB TOO: opened from the Menu or by its key, closed like the others; Repertoire alone is permanent.
-     Its page and its opening are ui/administration.js's (its act "to-admin"), and it is offered only while adminOn(). */
-  const SCREEN_TABS = ["settings", "maintenance", "new", "admin"]; /* plant:nco-tab */
-  const SCREEN_SAID = { settings: () => T("Settings"), maintenance: () => T("Maintenance"), new: () => T("New catalog"), admin: () => T("Administration") };
-  const SCREEN_GLYPH = { settings: "settings", maintenance: "maintenance", new: "new-project", admin: "administration" };
+  const SCREEN_TABS = ["settings", "maintenance", "new"]; /* plant:nco-tab */
+  const SCREEN_SAID = { settings: () => T("Settings"), maintenance: () => T("Maintenance"), new: () => T("New catalog") };
+  const SCREEN_GLYPH = { settings: "settings", maintenance: "maintenance", new: "new-project" };
   const onScreenTab = () => SCREEN_TABS.indexOf(S.screen) >= 0;
   /** The band in its order after the Library, as {kind, key, dir, name, rev}: the catalogs' tabs in S.tabs's order, and
    *  each screen tab where a drag left it (S.screenAt), else after them all.
@@ -799,7 +794,6 @@
     const out = [];
     for (let i = 0; i <= cats.length; i++) {
       S.screens.forEach((id) => {
-        if (id === "admin" && !adminOn()) return;
         if (slot(id) === i) out.push({ kind: "screen", key: "screen:" + id, id, name: SCREEN_SAID[id] ? SCREEN_SAID[id]() : id });
       });
       if (i < cats.length) out.push(cats[i]);
@@ -820,12 +814,9 @@
   const tabCls = (base, key) => base + (tabDrag && tabDrag.moved && tabDrag.key === key ? " dragging" : "");
   function screenTabHtml(id) {
     const name = SCREEN_SAID[id] ? SCREEN_SAID[id]() : id;
-    /* Administration's tab opens by its own act; while Who may take a seat waits for its one answer, a dot stands before its name. */
-    const adm = id === "admin";
-    return "<span" + saidOn("page", S.screen === id, tabCls("tab screen", "screen:" + id)) + (adm ? ' data-act="to-admin"' : ' data-act="to-screen"') + ' data-v="' + esc(id)
+    return "<span" + saidOn("page", S.screen === id, tabCls("tab screen", "screen:" + id)) + ' data-act="to-screen" data-v="' + esc(id)
       + '" data-band="screen:' + esc(id) + '" tabindex="0">'
-      + I(SCREEN_GLYPH[id] || "settings") + (adm && switchAsking() ? '<i class="adm-tab-dot" data-adm-tab-dot aria-hidden="true"></i>' : "")
-      + '<span class="nm">' + esc(name) + "</span>"
+      + I(SCREEN_GLYPH[id] || "settings") + '<span class="nm">' + esc(name) + "</span>"
       + '<span class="x" data-act="close-screen" data-v="' + esc(id) + '" tabindex="0" title="' + esc(T("Close"))
       + '" aria-label="' + esc(T("Close")) + '">' + I("tab-close") + "</span></span>";
   }
@@ -847,6 +838,11 @@
     const bits = [];
     bits.push("<span" + saidOn("page", S.screen === "projects", "tab ico")
       + ' data-act="to-projects" tabindex="0" title="' + esc(ovTabTitle()) + '">' + I("repertoire") + esc(T("Repertoire")) + "</span>"); /* plant:wf-home */ /* plant:sm30-name */
+    /* THE ADMINISTRATION TAB stands beside Repertoire for a signed-in owner of an ordinary licence, and like it has no cross (ui/administration.js).
+       While Who may take a seat waits for its one answer, a dot stands before its name. */
+    if (adminOn()) bits.push("<span" + saidOn("page", S.screen === "admin", "tab ico") + ' data-act="to-admin" tabindex="0">' + I("administration")
+      + (switchAsking() ? '<i class="adm-tab-dot" data-adm-tab-dot aria-hidden="true"></i>' : "")
+      + '<span class="nm">' + esc(T("Administration")) + "</span></span>"); /* plant:adm-tab */
     bits.push(nav("tabsPrev", -1, I("chevron-left"), T("Scroll tabs left")), '<div class="tabs-bar" id="tabsBar">');
     /* THE STRIP IN THE BAND'S ORDER, catalogs and screen tabs as the hand left them (board 982, finding 16) */
     for (const b of bandTabs()) {
@@ -938,7 +934,7 @@
     const brand = document.querySelector("#band .brand"), word = brand && brand.querySelector(".word");
     if (!wrap || !bar || !btn || !wrap.isConnected) return;
     const tabs = Array.from(bar.children);
-    const proj = wrap.querySelector('.tab[data-act="to-projects"]'), add = wrap.querySelector(".tab.add");
+    const proj = wrap.querySelector('.tab[data-act="to-projects"]'), add = wrap.querySelector(".tab.add"), adm = wrap.querySelector('.tab[data-act="to-admin"]');
     const cs = getComputedStyle(wrap), gap = parseFloat(cs.columnGap) || 0;
     const barGap = parseFloat(getComputedStyle(bar).columnGap) || 0;
     /* measured once from the plain band: no fold, no arrows, the list button out, every tab its own width */
@@ -953,7 +949,7 @@
     tabs.forEach((el) => { el.classList.remove("no-rev"); });
     const m = {
       raw, bare, gap: barGap, on: tabs.findIndex((el) => el.getAttribute("aria-current") === "page"),
-      room: Math.floor(wrap.clientWidth - W(proj) - W(add) - 2 * gap),
+      room: Math.floor(wrap.clientWidth - W(proj) - W(adm) - W(add) - (adm ? 3 : 2) * gap),
       listW: W(btn) + gap + (parseFloat(getComputedStyle(btn).marginLeft) || 0),
       wordW: word ? W(word) + (parseFloat(getComputedStyle(brand).columnGap) || 0) : 0,
     };
@@ -1427,17 +1423,7 @@
      tab it stands in. Each tab keeps its own words (a catalog's and the Repertoire's in their place, Settings', Maintenance's and
      Administration's in their own state); Escape clears them, a second Escape leaves the bar. Where it would find nothing it is
      greyed, takes no press and no focus, and says so; it is never removed. */
-  const BAR_ON = ["cards", "intents", "categories", "paths", "variables", "proposals", "archive", "stats"];
-  /* WHAT THE BAR SAYS ON EACH CATALOG PAGE: what that page's search reads, and nothing it does not (the designer's words). */
-  const BAR_SAYS = { cards: () => T("Search replies"), intents: () => T("Search scenarios"), categories: () => T("Search categories"),
-    paths: () => T("Search replies by title"), variables: () => T("Search variables"), proposals: () => T("Search what waits"),
-    archive: () => T("Search revisions"), stats: () => T("Search statistics") };
-  /** Whether a text holds the bar's words, folded as Settings folds them; no words hold everywhere. */
-  const barHit = (said) => { const w = searchFold(S.q); return !w || searchFold(said).indexOf(w) >= 0; };
-  /** Statistics' one line where the bar's words leave nothing to show. */
-  const statsNoneHtml = () => '<p class="lede" data-none style="margin:12px 14px">' + esc(T("Nothing in Statistics matches this search.")) + "</p>";
-  /** What a piece of markup says, for the bar to read: its tags gone and its spaces whole. */
-  const htmlSaid = (h) => String(h || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
+  const BAR_ON = ["cards", "intents", "categories", "paths"];
   /* EN | PL does something only where the page draws a language: elsewhere in a catalog it is greyed, never removed. */
   const LANG_ON = ["cards", "intents", "categories", "paths", "proposals"];
   /** The words in the bar of the tab in front. */
@@ -1456,11 +1442,13 @@
     if (S.screen === "new") return null;
     if (S.screen === "projects") return S.home === "team" ? T("Search team members") : T("Search catalogs");
     if (BAR_ON.indexOf(S.section) < 0) return null;
-    return S.find && S.find.scope ? T("Find in the ticked replies") : BAR_SAYS[S.section]();
+    return S.find && S.find.scope ? T("Find in the ticked replies") : T("Search replies, scenarios and categories");
   }
   function barHtml() {
     const said = barPlaceholder(), off = said == null, words = off ? "" : barWords(), shown = off ? T("No search on this page") : said;
-    return '<div class="qbar' + (off ? " off" : "") + (words ? " has" : "") + '" data-bar><input class="field grow" id="q" type="text" autocomplete="off" spellcheck="false" placeholder="'
+    /* Only the lint list's greyed bar gives up its floor, so its own filter keeps its place at 900px; elsewhere the segment wraps. */
+    const yields = off && S.screen === "project" && S.section === "lint";
+    return '<div class="qbar' + (off ? " off" : "") + (yields ? " yields" : "") + (words ? " has" : "") + '" data-bar><input class="field grow" id="q" type="text" autocomplete="off" spellcheck="false" placeholder="'
       + esc(shown) + '" aria-label="' + esc(shown) + '" value="' + esc(words) + '"' + (off ? ' disabled tabindex="-1"' : "") + ">"
       + '<button type="button" class="qclr" data-act="bar-clear" tabindex="-1" aria-label="' + esc(T("Clear search text")) + '"'
       + (off || !words ? " disabled" : "") + ">" + I("clear") + "</button></div>";
@@ -1511,6 +1499,15 @@
     const lang = all.length > 1
       ? seg("lang", all.map((c) => [c, c.toUpperCase()]), S.lang, "langs" + (LANG_ON.indexOf(S.section) < 0 ? " off" : "")) /* plant:sm23-both */
       : "";
+    /* A FOURTH ITEM SINCE BOARD 544, and on this segment rather than on a second control
+       because the list it narrows is one list. It is there whether or not anything is awaiting,
+       unlike the cards screen's strip, because the other three are too: a segment with a moving
+       number of items is a control that changes shape under the hand. A FIFTH SINCE S3e, Suggestions, on the same terms. */
+    const lint = S.section === "lint"
+      ? seg("lfilter", [["all", T("All")], ["errors", T("Errors")],
+                        ["warnings", T("Warnings")], ["awaiting", T("Awaiting")],
+                        ["suggestions", T("Suggestions")]], S.lfilter)
+      : "";
     $("#chrome").innerHTML = barHtml()
       /* FIND AND REPLACE, BESIDE THE SEARCH THAT HOLDS THE WORD (C09, 9a): a glyph and no word, as the table's order
          arrows are, so the row keeps the room the 900px minimum needs; Ctrl+H does the same. */
@@ -1520,7 +1517,7 @@
       /* TABLE OR SHELVES (board 862), before the languages, on the cards section while find and replace is not up. */
       + (S.section === "cards" && !S.find ? seg("cards-as", [["table", T("Table")], ["shelves", T("Shelves")]], S.cardsAs,
         "views", T("View")) : "")
-      + lang
+      + lang + lint
       /* IMPORT AND PUBLISH ARE ACTION BUTTONS, NOT THE ROW'S: two discs in the corner beside New card (paintDiscs), so the row ends in
          the account, theme and menu buttons that every screen keeps (#tbtns). */
       ;
@@ -1643,7 +1640,7 @@
         + homeRow("library", T("Catalogs"), kept.length, S.home === "library")
         + '<div class="grp wide-rail">' + esc(T("Start")) + "</div>"
         + railAct("open-catalog", T("Open a catalog file…"), I("open-project")) /* plant:oc-rail */
-        + railAct("bring", T("Import replies"), I("import"))
+        + railAct("bring", T("Bring in your replies"), I("import"))
         + railAct("pick-root", T("Change catalogs folder…"), I("folder"))
         + '<div class="grp wide-rail">' + esc(T("Studio")) + "</div>"
         + railAct("settings", T("Settings"), I("settings"), true)
@@ -1667,6 +1664,15 @@
       /* THE TEAM'S VARIABLES (board 845): the number is how many there are, Etiuda's own with the team's. */
       + railRow("variables", T("Variables"), vrOwnShown().length + vrTeam().length, S.section === "variables", I("placeholder"))
       + '<div class="grp">' + esc(T("Work on it")) + "</div>"
+      + railRow("import", T("Spreadsheet"), "", S.section === "import", I("csv"))
+      /* THE COUNT IS THE ROWS A PERSON CAN SEE, which it was not until board 548: the list
+         showed errors and warnings, the rail counted them, and eight cards awaiting a language
+         were in neither while the publish cover said so. A path's ends are the one exception:
+         listed and not counted (src/studio.mjs, findings' `ends`). */
+      + railRow("lint", T("Checks"), f.errors + f.warnings + (f.awaiting || 0) + (f.suggestions || 0), /* plant:cmr-rail */
+        S.section === "lint", I("lint"))
+      /* EVERY CHANGE SINCE THE LAST EDITION (board 862, Since the last edition): how many the draft keeps. */
+      + railRow("changes", T("Changes"), S.open.changes || "", S.section === "changes", I("diff"))
       /* REVIEW, THE ONE DOOR: everything that waits on the lead, the Review disc's own number (reviewCount). */
       + railRow("proposals", T("Review"), reviewCount(), S.section === "proposals", I("review")) /* plant:door-rail */
       /* WHERE THIS CATALOG GOES: one row leading to Team on the home tab, saying how many receive it. */
@@ -1972,7 +1978,7 @@
      was read from. Every edit on this screen replaces those maps rather than writing into them
      (the input handler, saveJob); one written into in place would be searched as it was. */
   const HAY = new WeakMap();
-  /* THE SEARCH BOX ON REPLIES READS CATEGORIES AND INTENTS TOO, so a card is also found by the
+  /* THE SEARCH BOX PROMISES CATEGORIES AND INTENTS ("Search replies, scenarios and categories"), so a card is also found by the
      name of the category it sits in and by the name of each intent it carries, in every declared language as its own text
      is: a category's `label`, an intent's `topic` and `clause` (board 1018, piece C). That text is NOT kept in HAY: a card's shelf and intents are written in
      place (the category select, the intent ticks, the save's answer) and a tag is renamed by replacing the tag list, so
@@ -2219,9 +2225,7 @@
   const NEXT_KEYS = 4, NEXT_FOUND = 8;
   const markOf = () => '<span class="cn-mark" role="img" aria-label="' + esc(T("Commitment")) + '" title="'
     + esc(T("Commitment: the firm is bound by this.")) + '">' + I("commitment") + "</span>";
-  /* A window holding "Not a commitment" for its reply answers the finding for that window's copy until its Save (ceSave). */
-  const likelyFor = (c) => (c && !c.commits && S.open && S.open.likely && S.open.likely[c.id]
-    && !(ceHeld(c.id) === c && (ceWinOf(c.id) || {}).hold && ceWinOf(c.id).hold.dismiss) && S.open.likely[c.id]) || null;
+  const likelyFor = (c) => (c && !c.commits && S.open && S.open.likely && S.open.likely[c.id]) || null;
   /** The short name of the rule group a suggestion fired by (src/commitment.mjs's `kind`), the copywriter's L4 names. */
   function ruleSaid(kind) {
     switch (kind) {
@@ -2236,6 +2240,16 @@
   }
   const nextIds = (c) => (Array.isArray(c && c.next) ? c.next : [])
     .map((e) => (e && typeof e.to === "string" ? e.to : "")).filter(Boolean);
+  /** The cards that link to `c`, a retired one among them, as src/studio.mjs's suggestionsOf counts them. */
+  const linkersOf = (c) => cards().filter((x) => x.id !== c.id && nextIds(x).indexOf(c.id) >= 0).map((x) => x.id);
+  /* A PATH'S END THE LEAD MEANT (S3e-2): src/studio.mjs's dismissEnd keeps, in project.json's `endsMeant`, the cards that
+     linked to the card when its end was dismissed, and the end stays quiet while every card linking to it now is one of
+     those. The editor's line, the map's mark and the Lint list's row all ask this, so the three keep naming the same cards. */
+  function endMeant(c, before) {
+    const m = S.open && S.open.project && S.open.project.endsMeant;
+    const kept = m && Array.isArray(m[c.id]) ? m[c.id] : null;
+    return !!kept && before.every((x) => kept.indexOf(x) >= 0);
+  }
   /** A card's title in the languages the screen shows first, then the catalog's (S3c carve C, the map's own rule). */
   const titleShown = (c) => (c ? firstText(c.title, shown().concat(langs())) || c.id : "");
 
@@ -2655,6 +2669,8 @@
       said: !left ? T("Every finding is answered.")
       : marked ? T("Marked as a commitment. Still to answer: {N}. F8: next", { N: left })
       : T("Noted: not a commitment. Still to answer: {N}. F8: next", { N: left }) });
+    const n = document.querySelector('#rail a[data-v="lint"] .num');
+    if (n && /^\d+$/.test(n.textContent)) roll(n, Math.max(0, +n.textContent - 1));
     const ws = mlQAll(c.id, ".mg-mirror .mg-w"), fold = tier("move", 180) + 20; /* plant:ml-scope-fold */
     ws.forEach((w, i) => glideAnim(w, marked ? [{ opacity: 1 }, { opacity: 0 }]
       : [{ clipPath: "inset(0 0 0 0)" }, { clipPath: "inset(0 0 0 100%)" }], 260,
@@ -2906,11 +2922,9 @@
   /** The window's note starts again from the card as it stands, as where the card's text was replaced from outside (a restored text,
    *  a bulk change and its undo): the base is the card now, and nothing said, answered or silenced before is kept. */
   function mlRebase(id) {
-    const w = id ? ceWinOf(id) : null;
-    if (w && w.hold) ceRebase(w);   /* the window takes the outside change first, where it left that text alone */
-    const c = w && w.id ? cardById(id) : null;
+    const w = id ? ceWinOf(id) : null, c = w && w.id ? cardById(id) : null;
     if (!c) return;
-    w.mlBase = mlBaseNow(savedCard(id) || c); /* plant:ml-rebase */   /* the base is the file's text; what the window holds is judged against it */
+    w.mlBase = mlBaseNow(c); /* plant:ml-rebase */
     w.ml = null;
     mlPaint(c);
   }
@@ -2930,13 +2944,12 @@
    *  cards whose text the answer changed and no other, so what is typed and unanswered in another window is not taken away. */
   function mlSnap() {
     const e = S.open ? edsHere() : null, out = {};
-    if (e) ceKeys().forEach((k) => { const c = e.win[k].id ? savedCard(e.win[k].id) : null; if (c) out[c.id] = JSON.stringify(c.body || {}); });
+    if (e) ceKeys().forEach((k) => { const c = e.win[k].id ? cardById(e.win[k].id) : null; if (c) out[c.id] = JSON.stringify(c.body || {}); });
     return out;
   }
-  /* the change is read on the saved reply, which the answer replaced; the window takes it in mlRebase */
   function mlRebaseChanged(snap) {
     Object.keys(snap || {}).forEach((id) => {
-      const c = savedCard(id);
+      const c = cardById(id);
       if (!c || JSON.stringify(c.body || {}) !== snap[id]) mlRebase(id); /* plant:ml-changed-only */
     });
   }
@@ -3265,6 +3278,10 @@
         + '<button class="x" data-act="next-remove" data-i="' + i + '" title="' + esc(T("Take it off this list"))
         + '" aria-label="' + esc(T("Take it off this list")) + '">' + I("close") + "</button></li>";
     }).join("");
+    /* THE PATH ENDS HERE only on a card another card leads to: a card nothing links to is on no path. Dismissed, it
+       says nothing until a new card links to it (endMeant). */
+    const before = ids.length ? [] : linkersOf(c);
+    const ends = before.length > 0 && !endMeant(c, before);
     const p = S.nextPick && S.open && S.nextPick.dir === S.open.dir && S.nextPick.id === c.id ? S.nextPick : null;
     /* THE DOOR TO THE PATHS MAP (S3c: something to click within the Next field that brings you to
        the Paths map): it opens the map at this card, and on the map's own panel it opens the chosen card's map. */
@@ -3275,6 +3292,9 @@
       + '<span class="n">' + esc(T("After this reply, every desk offers these in this order. Drag to reorder.")) + "</span>"
       + (rows ? '<ol class="cn-list">' + rows + "</ol>" : "")
       + teamHtml(c)
+      + (ends ? '<div class="cn-end"><span>' + esc(T("Terminus: nothing comes next on the path.")) + "</span>"
+        + '<button class="btn sm" data-act="end-dismiss" data-id="' + esc(c.id) + '">' + esc(T("Dismiss")) + "</button></div>"
+        : "")
       + (p
         ? '<div class="cn-pick"><div class="row2"><input class="field" id="nextFind" autocomplete="off" role="combobox"'
           + ' aria-expanded="true" aria-controls="nextFound" placeholder="' + esc(T("Find a reply by its title"))
@@ -3434,20 +3454,13 @@
       + "</span>").join("") + ckHeadHtml(c);
 
   /** The list as ids, written to the page's copy at once and to the file through the card's own save. */
-  /** `c` the reply's window holds is held to that window's Save; the saved reply (the map, the figures) is written at once and the
-   *  open window takes it in. */
   function setNext(c, ids) {
     const had = new Map((Array.isArray(c.next) ? c.next : []).filter((e) => e && e.to).map((e) => [e.to, e]));
     if (ids.length) c.next = ids.map((to) => had.get(to) || { to }); else delete c.next;
-    queueSave(c.id, { next: ids.slice() }, ceHeld(c.id) !== c); /* plant:es-next-page */
+    queueSave(c.id, { next: ids.slice() });
     pathsCanvasPaint();
   }
   /** Moves the entry at `from` to `to`; the place it lands is the place it is shown. */
-  /** The reply a Next field acts on: on the Paths map, outside a window, the panel's, which is the saved reply. */
-  function nextCardAt(el) {
-    if (!S.sel) return null;
-    return S.section === "paths" && !(el && el.closest && el.closest(".edw")) ? savedCard(S.sel) : cardById(S.sel);
-  }
   function nextMove(c, from, to) {
     const ids = nextIds(c);
     if (from < 0 || from >= ids.length || to < 0 || to >= ids.length || from === to) return false;
@@ -3462,7 +3475,7 @@
   function nextKey(e) {
     const ik = intentKey(e);
     if (ik) return ik;
-    const t = e.target, c = nextCardAt(t);
+    const t = e.target, c = S.sel ? cardById(S.sel) : null;
     if (t && t.id === "pathsNewFind" && S.pathsNew) {
       const hits = pathsNewFound(S.pathsNew.q), n = hits.length;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -3497,7 +3510,7 @@
         if (hit && e.shiftKey && S.section === "paths" && pm().root === c.id) { pathsStep(hit.id); return "walk-on"; }
         return hit ? "add" : "";
       }
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ACTS["next-pick-close"](t); return "close"; }
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ACTS["next-pick-close"](); return "close"; }
       return "";
     }
     const row = t.closest(".cn-row");
@@ -3568,7 +3581,7 @@
     nextDrag = null;
     if (!d.on) return;
     d.rows.forEach((r) => { r.style.transform = ""; r.classList.remove("shift", "drag"); });
-    const c = nextCardAt(d.rows && d.rows[0]);
+    const c = S.sel ? cardById(S.sel) : null;
     if (c && e && e.type === "pointerup") nextMove(c, d.from, d.to);
   }
 
@@ -3615,6 +3628,12 @@
     return S.paths;
   }
   const pmTitle = titleShown;
+  /** The rule of a path that ends, the editor's and the lint's: a live card linking nowhere that another card links to. */
+  function pmEnds(c) {
+    if (!c || c.retired || nextIds(c).length) return false;
+    const before = linkersOf(c);
+    return before.length > 0 && !endMeant(c, before);
+  }
 
   /** The team's totals as the statistics answered them, less the arrows the lead dismissed. */
   function pathsTeam() {
@@ -3717,7 +3736,7 @@
         const c = byId.get(id), drawn = arrows.filter((a) => a.from === id && !a.team).length;
         const out = nextIds(c).filter((t) => t !== id && byId.has(t)).length;
         nodes[id] = { id, col: k, row: i, x: PM.pad + (k - lo) * (PM.w + PM.gx), y: y0 + i * step,
-          retired: !!c.retired, commits: !!c.commits, hidden: Math.max(0, out - drawn) };
+          ends: pmEnds(c), retired: !!c.retired, commits: !!c.commits, hidden: Math.max(0, out - drawn) };
       });
     });
     const stubs = keys.filter((k) => more[k]).map((k) => {
@@ -3842,6 +3861,8 @@
         + '" style="left:' + n.x + "px;top:" + n.y + "px;width:" + PM.w + "px;height:" + PM.h + 'px">'
         + (naming("node", n.id) ? cardNameField(c) : '<span class="tt">' + esc(pmTitle(c)) + "</span>")
         + '<span class="n">' + esc(label(sh, shown().concat(langs()))) + (n.commits ? markOf() : "") + (n.retired ? retChip() : "") + "</span>"
+        + (n.ends ? '<span class="pm-ends" role="img" aria-label="' + esc(T("terminus")) + '" title="'
+          + esc(T("Terminus: nothing comes next on the path")) + '">' + I("lint") + "</span>" : "")
         + (n.hidden ? '<button class="pm-more" data-act="paths-show" data-id="' + esc(n.id) + '" tabindex="-1" title="'
           + esc(T("Show the paths from this reply")) + '">+' + n.hidden + "</button>" : "")
         + '<button class="pm-dot' + (p.link === n.id ? " armed" : "") + '" aria-pressed="' + (p.link === n.id ? "true" : "false")
@@ -3979,7 +4000,7 @@
     if (p.sel && p.sel.id && !m.nodes[p.sel.id]) p.sel = { id: m.root };
     if (p.sel && p.sel.from && !m.arrows.some((a) => pmSame(a, p.sel))) { p.sel = { id: m.root }; p.panel = false; }
     if (!p.sel || p.sel.id) S.sel = (p.sel && p.sel.id) || m.root;
-    const team = m.arrows.some((a) => a.team);
+    const team = m.arrows.some((a) => a.team), ends = Object.values(m.nodes).some((n) => n.ends);
     const win = m.team.win;
     $("#main").innerHTML = '<div class="pad pm-pad"><div class="pm-head">'
       + '<button class="btn sm icon" data-act="paths-index" title="' + esc(T("Paths")) + '" aria-label="' + esc(T("Paths"))
@@ -3987,7 +4008,9 @@
       + "<h1>" + esc(T("Paths from the reply: {TITLE}", { TITLE: pmTitle(cardById(m.root)) })) + "</h1>"
       + '<span class="pm-keys"><span><i></i>' + esc(T("link in the catalog")) + "</span>"
       + (team ? '<span><i class="team"></i>' + esc(T("the team's copies, not yet a link")) + "</span>" : "")
-      + "</span>"
+      + (ends ? "<span>" + I("lint") + esc(T("terminus")) + "</span>" : "") + "</span>"
+      + (ends ? '<button class="btn sm" data-act="paths-ends-meant">' + I("accept") + esc(T("Confirm these termini"))
+        + "</button>" : "")
       + '<button class="btn sm" data-act="paths-new">' + I("add") + esc(T("New path")) + "</button></div>"
       + pathsTrailHtml(m)
       + '<p class="lede" id="pmLede">' + esc(pathsLede(m, win)) + "</p>"
@@ -4187,6 +4210,23 @@
     const f = $("#nextFind"); if (f) f.focus({ preventScroll: true });
     return true;
   }
+  /** One press for every end the map shows: each is marked as meant, as its own Dismiss would, in turn. */
+  async function pathsEndsMeant() {
+    const m = pathsModel(pm().root), dir = S.open.dir;
+    if (!m) return 0;
+    const ids = Object.values(m.nodes).filter((n) => n.ends).map((n) => n.id);
+    let r = null;
+    for (const id of ids) {
+      r = await API.dismissEnd(dir, id);
+      if (!onDir(dir)) return 0;
+      if (!r || r.error) { S.err = errOf(r); paintMain(); return 0; }
+      S.open.project = Object.assign({}, S.open.project, { endsMeant: r.endsMeant });
+    }
+    S.err = null;
+    if (r && r.lint) { S.open.lint = r.lint; touchRail(); }
+    if (S.section === "paths") pathsPaintPanel();
+    return ids.length;
+  }
   /** Back to the crumb at `i`: the cards after it come off the trail. */
   function pathsBack(i) {
     const p = pm();
@@ -4230,7 +4270,7 @@
 
   /** Links `from` to `to` at the end of its list, as Add a card does; false where there is nothing to do. */
   function pathsLink(from, to) {
-    const c = savedCard(from), t = savedCard(to);
+    const c = cardById(from), t = cardById(to);
     if (!c || !t || t.retired || from === to || nextIds(c).indexOf(to) >= 0) return false;
     setNext(c, nextIds(c).concat([to]));
     nextPaint(c);
@@ -4239,7 +4279,7 @@
     return true;
   }
   function pathsUnlink(from, to) {
-    const c = savedCard(from), ids = nextIds(c), at = ids.indexOf(to);
+    const c = cardById(from), ids = nextIds(c), at = ids.indexOf(to);
     if (!c || at < 0) return false;
     ids.splice(at, 1);
     setNext(c, ids);
@@ -4818,7 +4858,8 @@
    * unknown token, a number still used), else under the box's label, the box as a whole; by a severity pill beside the label; and in
    * a bubble, one a window with the margin's (ckShown): the box in hand's or the pill's, else the first box's in view, which untouched
    * stands only where it covers no control (mgFloatOne) and otherwise leaves the pill to stand for it. A language not on screen carries the wave under its tab. Category and Intents findings stand
-   * on their fold's head in place of its summary. Content shut carries a mark for every finding inside it. A finding that names no field stands on the window's
+   * on their fold's head in place of its summary; the terminus on the Next cards head while that fold is shut, and on its own line
+   * inside it when open. Content shut carries a mark for every finding inside it. A finding that names no field stands on the window's
    * head beside the card's name. A likely commitment keeps the margin's wave and bubble (mgSug). */
   /** Each finding of card `c` and its place: {r, at, ls, i, find}, `at` one of title, body, margin, category, intents, next, head;
    *  `ls` the languages it is in; `i` the reply of a shaped card it names, else null; `find` the words it stands under, else "". */
@@ -4827,6 +4868,7 @@
   function ckPlaceOf(r) {
     const go = r.go || {}, lang = go.lang || "";
     if (r.severity === "suggestion" && r.kind === "commitment") return { r, at: "margin", ls: [r.lang || lang], i: null, find: "" };
+    if (r.kind === "ends") return { r, at: "next", ls: [], i: null, find: "" };
     if (r.kind === "changed-number") return { r, at: "body", ls: (r.langs || [lang]).filter(Boolean), i: null, find: String(r.number || "") };
     if (r.kind === "numbers") return { r, at: "body", ls: (r.languages || [lang]).filter(Boolean), i: null, find: "" };
     if (go.field === "title" || go.field === "body") {
@@ -5233,7 +5275,7 @@
    * any door (a row, a tile, a Jump, the map's Open in the editor) opens its own window, or brings it forward (ceSync).
    *
    * THE BODY IS editorHtml, in the sheet's order; the head is the host's, with the card's title and its marks; the foot carries
-   * Delete, Duplicate and Retire, the save line, Cancel and Save. The window is drawn again where the pane was (every paint of the
+   * Delete, Duplicate and Retire, the save line, and Done. The window is drawn again where the pane was (every paint of the
    * cards screen, ceRepaint) and where its card changed (edDraw), the field in hand and its caret held (edFocusHeld).
    *
    * NEW CARD IS THE SAME WINDOW IN NEW MODE (this builder's reading: staged until Create, so an abandoned + leaves no blank card):
@@ -5242,9 +5284,8 @@
    *
    * NOTHING ASSUMES TWO LANGUAGES: the tabs are winLangTabs, the one rule of the three windows; the toolbar's language is where
    * a window opens, and after that the window's own. */
-  /* The window editorHtml is drawing for (its card's own), and the card in hand the last ceSync saw; whether ceSync has just said a
-     window closed for its reply's delete, which the page's line shows once paintEds is done. */
-  let ceDrawing = null, ceSelWas = null, ceGoneSaid = false;
+  /* The window editorHtml is drawing for (its card's own), and the card in hand the last ceSync saw. */
+  let ceDrawing = null, ceSelWas = null;
   /** The card windows of the project on screen, by key, in the order opened. */
   function ceKeys() {
     const e = edsHere();
@@ -5306,153 +5347,7 @@
   /** A saved card's window opens with the card's text as it stands, every language of it: the live note's base (mlBase), so nothing is
    *  flagged for what the card already had. A reply's is taken when it is first drawn (mlBaseOf). */
   function ceOpenState(id, lang) {
-    const c = savedCard(id);
-    return { kind: "card", id, lang: langs().indexOf(lang) >= 0 ? lang : tagWinLang(), folds: {}, mlBase: mlBaseNow(c),
-      hold: c ? { card: ceCopy(c), base: ceSnap(c), patch: {} } : null };
-  }
-
-  /* ---- A SAVED REPLY'S WINDOW HOLDS WHAT IT SHOWS UNTIL SAVE, as the desk's card editor does (card-editor.js meSave) ----------------
-   *
-   * w.hold is the window's own copy of the reply (card), what the file held when the window last took it (base), and the patches the
-   * window's acts asked to save (patch), kept for the verbs whose patch is not a field of the reply (a shaped reply's blocks). Every
-   * field of CE_FIELDS the window changed is written at Save and no other; a field another writer changed meanwhile is taken into the
-   * window where the window left it alone (ceRebase), and Save asks which to keep where both changed it (ceClash). */
-  const CE_FIELDS = ["title", "body", "note", "shelf", "k", "requests", "next", "commits", "allIntents", "intentTop", "lockLang", "bodyShape"];
-  const CE_MAPS = ["title", "body", "note"];
-  const ceCopy = (c) => JSON.parse(JSON.stringify(c));
-  const ceSnap = (c) => { const o = {}; CE_FIELDS.forEach((f) => { if (c[f] !== undefined) o[f] = JSON.parse(JSON.stringify(c[f])); }); return o; };
-  const ceSame = (a, b) => JSON.stringify(a === undefined || a === false ? null : a) === JSON.stringify(b === undefined || b === false ? null : b);
-  /** The window's copy of a saved reply whose window stands in the catalog on screen, else null. */
-  function ceHeld(id) {
-    if (!id || !EDS || !S.eds || !S.open || S.eds.dir !== S.open.dir) return null;
-    const k = edKeyOf("card", id), w = k ? S.eds.win[k] : null;
-    return w && w.hold && w.id === id ? w.hold.card : null;
-  }
-  /** Each changed part of the window, as a field and a language ("" for a field with none), with the window's value and the base's. */
-  function ceChanges(w) {
-    const h = w && w.hold, out = [];
-    if (!h) return out;
-    CE_FIELDS.forEach((f) => {
-      if (CE_MAPS.indexOf(f) >= 0) {
-        const ls = Object.keys(Object.assign({}, h.card[f], h.base[f]));
-        ls.forEach((l) => { if (text(h.card[f], l) !== text(h.base[f], l)) out.push({ f, l }); });
-      } else if (!ceSame(h.card[f], h.base[f])) out.push({ f, l: "" });
-    });
-    if (h.patch.replies) out.push({ f: "replies", l: "" });   /* a shaped reply's blocks go as blocks, never as the text they make */
-    if (h.dismiss) out.push({ f: "dismiss", l: "" });   /* "Not a commitment", held: the project's own note, sent at Save */
-    return out;
-  }
-  const ceDirty = (w) => ceChanges(w).length > 0;
-  /** The patch Save sends: only what the window changed, field by field (and language by language), in the save verb's own shape. */
-  function cePatch(w, drop) {
-    const h = w.hold, out = {}, skip = (x) => !!drop && drop.some((d) => d.f === x.f && d.l === x.l);
-    ceChanges(w).forEach((x) => {
-      if (skip(x) || x.f === "dismiss") return;
-      if (CE_MAPS.indexOf(x.f) >= 0) out[x.f] = Object.assign({}, out[x.f], { [x.l]: text(h.card[x.f], x.l) });
-      else if (x.f === "replies" || x.f === "bodyShape") { if (h.patch.replies) out.replies = h.patch.replies; }
-      else if (x.f === "next") out.next = (Array.isArray(h.card.next) ? h.card.next : []).map((e) => e && e.to).filter(Boolean);
-      else if (x.f in h.patch) out[x.f] = h.patch[x.f];
-      else out[x.f] = h.card[x.f] === undefined ? (x.f === "lockLang" ? "" : x.f === "requests" ? [] : false) : h.card[x.f];
-    });
-    if (out.replies) { delete out.body; delete out.bodyShape; }
-    return out;
-  }
-  /** What the window changed that another writer changed too since the window took the reply, to something else. */
-  function ceClash(w) {
-    const h = w.hold, now = savedCard(w.id);
-    if (!now) return [];
-    return ceChanges(w).filter((x) => {
-      const f = x.f === "replies" ? "body" : x.f;
-      if (CE_MAPS.indexOf(f) >= 0 && x.l) return text(now[f], x.l) !== text(h.base[f], x.l) && text(now[f], x.l) !== text(h.card[f], x.l);
-      return !ceSame(now[f], h.base[f]) && !ceSame(now[f], h.card[f]);
-    });
-  }
-  /** Another writer's change taken into a window, field by field: where the window left a field alone it takes the file's, base and
-   *  copy; where the window changed it, the window's stays and its base does not move, so Save sees both changes (ceClash). The
-   *  reply's other parts (its marks, its retirement) always follow the file. True where the window's copy changed. */
-  function ceRebase(w) {
-    const h = w && w.hold, now = h ? savedCard(w.id) : null;
-    if (!now) return false;
-    let moved = false;
-    /* the edited stamp is the table's, never drawn in the window, so a save's new stamp does not draw it again */
-    Object.keys(now).forEach((k) => { if (CE_FIELDS.indexOf(k) < 0 && !ceSame(h.card[k], now[k])) { h.card[k] = ceCopy({ v: now[k] }).v; if (k !== "edited") moved = true; } });
-    Object.keys(h.card).forEach((k) => { if (CE_FIELDS.indexOf(k) < 0 && k !== "id" && !(k in now)) { delete h.card[k]; moved = true; } });
-    CE_FIELDS.forEach((f) => {
-      if (CE_MAPS.indexOf(f) >= 0) {
-        const ls = Object.keys(Object.assign({}, now[f], h.base[f]));
-        ls.forEach((l) => {
-          if (text(now[f], l) === text(h.base[f], l) || text(h.card[f], l) !== text(h.base[f], l)) return;
-          h.card[f] = Object.assign({}, h.card[f], { [l]: text(now[f], l) });
-          h.base[f] = Object.assign({}, h.base[f], { [l]: text(now[f], l) });
-          moved = true;
-        });
-        return;
-      }
-      if (ceSame(now[f], h.base[f]) || !ceSame(h.card[f], h.base[f]) || (f === "bodyShape" && h.patch.replies)) return;
-      if (now[f] === undefined) { delete h.card[f]; delete h.base[f]; }
-      else { h.card[f] = ceCopy({ v: now[f] }).v; h.base[f] = ceCopy({ v: now[f] }).v; }
-      moved = true;
-    });
-    /* the desk's line shows exactly while a field changed both here and there, so its coming or going draws the window */
-    const clashed = ceClash(w).length > 0;
-    if (clashed !== !!w.clashed) { w.clashed = clashed; moved = true; } /* plant:es-note */
-    return moved;
-  }
-  /** Every card window of the catalog on screen takes what the file now holds; one whose copy changed is drawn again. */
-  function ceRebaseAll() {
-    const e = edsHere();
-    if (!e) return;
-    ceKeys().forEach((k) => { const w = e.win[k]; if (w && w.id && ceRebase(w)) edDrawn[k] = null; });
-  }
-  /** A held change said where the window says it: the head's dot, and the foot's line, which goes quiet while something is held. */
-  function ceHeldMark(w) {
-    const e = edsHere(), k = e ? edKeyOfWin(e, w) : null, rec = k ? edRec(e, k) : null;
-    if (!rec) return;
-    const was = !!rec.dirty;
-    edDirtySync(e);
-    edSaidInPlace();
-    if (was !== !!rec.dirty) edPlace();
-  }
-  /** "Not a commitment" sent: the project's own note of the phrase, the page's finding and the rail's count following. False where refused. */
-  async function likelyDismiss(c, phrase) {
-    if (!c || !S.open) return false;
-    const dir = S.open.dir;
-    const r = await API.dismissLikely(dir, c.id, phrase);
-    if (!r || r.error) { S.err = errOf(r); paintMain(); return false; }
-    if (!S.open || S.open.dir !== dir) return false;
-    if (S.open.likely && S.open.likely[c.id] && S.open.likely[c.id].phrase === phrase) delete S.open.likely[c.id];
-    /* The lint list's row for it goes too, and the rail's count with it (S3e). */
-    if (r.lint) { S.open.lint = r.lint; touchRail(); }
-    return true;
-  }
-  /** SAVE (ce-save): what the window changed goes to the file, field by field, what is written here kept where another writer changed
-   *  the same field too, as the desk's line says (ceNoteHtml). The window stays open, as the desk's does; a refusal keeps everything it
-   *  holds, said where every refusal is. */
-  async function ceSave(key) {
-    const e = edsHere(), w = e && e.win[key];
-    if (!w || !w.id || !w.hold || !S.open || !savedCard(w.id)) return;
-    const h = w.hold, noted = !!w.clashed;
-    const patch = cePatch(w), was = h.patch;
-    if (h.dismiss) {
-      const ok = await likelyDismiss(savedCard(w.id), h.dismiss); /* plant:es-not-save */
-      if (!ok) { edDraw(key, true); edPlace(); return; }
-      h.dismiss = null;
-    }
-    if (Object.keys(patch).length) {
-      h.patch = {};
-      await flush();
-      queueSave(w.id, patch, true); /* plant:es-save-writes */
-      if (!(await flush())) { h.patch = mergePatch(was, h.patch); edDraw(key, true); edPlace(); return; }
-      const now = savedCard(w.id);
-      if (now) h.base = ceSnap(now);
-    }
-    S.err = null;
-    edDirtySync(e);
-    /* the window already shows what was saved, so only its marks follow, in place, and the caret stays in its box; the line about a
-       change made elsewhere goes with a draw */
-    w.clashed = ceClash(w).length > 0;
-    if (noted && !w.clashed) edDraw(key, true); else { edSaidInPlace(); ckPaint(); }
-    edPlace();
+    return { kind: "card", id, lang: langs().indexOf(lang) >= 0 ? lang : tagWinLang(), folds: {}, mlBase: mlBaseNow(cardById(id)) };
   }
   /** New mode: the category the cover opened on (the picked card's, else the first), everything else empty. */
   function ceNewState() {
@@ -5511,13 +5406,12 @@
     edDraw(edKeyOfWin(edsHere(), w), true);
   }
   /** The save line under the card: the card's own queue, as the intent and category windows say theirs. */
-  function ceSaveWord(w) {
-    if (w && w.hold && ceDirty(w)) return "";   /* what the window holds is said by the head's dot until Save */
+  function ceSaveWord() {
     return S.diskErr ? T("Not saved yet; Studio tries again") : pending || S.saving ? T("Saving") : T("Saved to the draft");
   }
   /** The window's head, body and foot: edit mode, or new mode (ceNewParts); `key` is the window's own. */
   function ceHtml(w, key) {
-    const c = w.id && savedCard(w.id) ? cardById(w.id) : null;
+    const c = w.id ? cardById(w.id) : null;
     if (w.id && !c) return null;
     onScreen(c ? "cards" : "card");
     let nav = "", body, foot;
@@ -5527,10 +5421,9 @@
         + (at < 0 || !list[at + d] ? " disabled" : "") + edStepSays(d, word) + ">" + I(icon) + "</button>";
       nav = step(-1, "chevron-up", T("Previous reply")) + step(1, "chevron-down", T("Next reply"));
       const said = S.err ? '<div class="kv"><span class="n" data-err>' + esc(errText()) + "</span></div>" : "";
-      body = edNoteHtml("reply", !!w.hold && ceClash(w).length > 0) + editorHtml(c) + said;
-      foot = cardActs(c) + '<span class="spacer"></span><span class="tw-saved" role="status">' + esc(ceSaveWord(w)) + "</span>"
-        + '<button class="btn" data-act="ce-cancel">' + esc(T("Cancel")) + '</button><button class="btn solid" data-act="ce-save">'
-        + esc(T("Save")) + "</button>"; /* plant:es-foot */
+      body = editorHtml(c) + said;
+      foot = cardActs(c) + '<span class="spacer"></span><span class="tw-saved" role="status">' + esc(ceSaveWord()) + "</span>"
+        + '<button class="btn solid" data-act="ce-done">' + esc(T("Done")) + "</button>";
     } else {
       const p = ceNewParts(w);
       body = p.body; foot = p.foot;
@@ -5538,7 +5431,7 @@
     return '<div class="edw-head"><span class="edw-i">' + I("card") + "</span>"
       + '<h2 class="edw-t" id="edwT-' + key + '">' + esc(c ? T("Edit reply") : T("New reply")) + "</h2>"
       + '<span class="edw-name ce-name">' + (c ? edHead(c) : "") + "</span>"
-      + '<span class="edw-dot" title="' + esc(c ? T("Unsaved changes") : T("Not created yet")) + '"></span>'
+      + '<span class="edw-dot" title="' + esc(T("Not created yet")) + '"></span>'
       + '<span class="edw-ch">' + esc(T("Changed ##card")) + "</span>"
       + '<span class="edw-sp"></span>' + nav
       + '<button type="button" class="edw-b" data-act="ed-min" data-k="' + key + '" title="' + esc(T("Minimise this editor"))
@@ -5559,8 +5452,6 @@
     if (!k) { /* plant:ckw-one */
       k = into && e.win[into] && e.win[into].id ? into : edSlot("card"); /* plant:ckw-held */
       const was = e.win[k];
-      /* stepping on from a window holding changes leaves them on the Undo bar, as the desk's arrows do */
-      if (was && was.id && edStaged(was)) edKeepUndo([{ kind: "card", w: was }]); /* plant:es-step-keeps */
       e.win[k] = ceOpenState(id, was ? was.lang : null);
       edDrawn[k] = null;
     }
@@ -5577,21 +5468,12 @@
    *  window opened, else "". */
   function ceSync() {
     if (!EDS || S.screen !== "project" || !S.open || S.wiz) return "";
-    /* A REPLY DELETED ELSEWHERE takes its window, and a line says so: nothing it held can be saved. */
-    ceKeys().forEach((k) => {
-      const w = edsHere().win[k];
-      if (!w.id || savedCard(w.id)) return;
-      const name = firstText(w.hold ? w.hold.base.title : null) || w.id;
-      edCloseWin(k, false); /* plant:ckw-gone */
-      S.err = T("“{TITLE}” was deleted elsewhere, so its editor was closed. ##reply", { TITLE: name }); /* plant:es-gone-said */
-      tell(S.err);
-      ceGoneSaid = true;
-    });
+    ceKeys().forEach((k) => { const w = edsHere().win[k]; if (w.id && !cardById(w.id)) edCloseWin(k, false); }); /* plant:ckw-gone */
     if (S.section !== "cards" || S.find) return "";
     const sel = S.sel && cardById(S.sel) ? S.sel : null, was = ceSelWas;
     ceSelWas = S.sel;
     if (sel && !ceKeyOf(sel)) { const k = ceInto(sel); ceSelWas = S.sel; edBind(); return k; }
-    if (!S.sel && was && ceKeyOf(was)) edLetGo(ceKeyOf(was));
+    if (!S.sel && was && ceKeyOf(was)) edCloseWin(ceKeyOf(was), false);
     return "";
   }
   /** Whether a part of the card's window has an Escape of its own now, which the host leaves to it. */
@@ -5644,7 +5526,7 @@
       const c = e.win[k].id ? cardById(e.win[k].id) : null;
       if (!c) return;
       const s = document.querySelector("#edw-" + k + " .tw-saved"), n = document.querySelector("#edw-" + k + " .ce-name");
-      if (s) s.textContent = ceSaveWord(e.win[k]);
+      if (s) s.textContent = ceSaveWord();
       if (n && n.innerHTML !== edHead(c)) n.innerHTML = edHead(c);
     });
   }
@@ -6550,7 +6432,7 @@
   }
   /** A card to another shelf: shown there at once, then written as one change with its own line on the undo bar. */
   async function shvMoveTo(id, shelf, keyed) {
-    const c = savedCard(id), dir = S.open && S.open.dir;
+    const c = cardById(id), dir = S.open && S.open.dir;
     if (!c || !dir || c.shelf === shelf) return;
     const was = c.shelf;
     c.shelf = shelf;
@@ -7037,6 +6919,17 @@
       + esc(T("Put into the draft ({CARDS})", { CARDS: C(n, "{N} reply", "{N} replies") })) + "</button></div></div>";
   }
 
+  function paintImportAffordance() {
+    onScreen("import");
+    $("#main").innerHTML = '<div class="pad"><h1>' + esc(T("Spreadsheet")) + "</h1>"
+      + '<div class="pane"><h3>' + esc(T("To a spreadsheet")) + '</h3><div class="row2" style="padding:12px 14px">'
+      + '<button class="btn" data-act="export-cards">' + I("export") + esc(T("Export replies")) + "</button>"
+      + '<span class="n">' + esc(T("The sheet carries an id column; while it stays, the same replies come back, even retitled.")) + "</span></div></div>"
+      + sentLine(S.sent)
+      + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "")
+      + "</div>";
+  }
+
   /* ---- the other sections ------------------------------------------------------------------- */
 
   /* ---- the intents and the categories ----------------------------------------------------
@@ -7284,103 +7177,14 @@
     return { kind: kind === "request" ? "request" : "shelf", id: null, lang: tagWinLang(), fold: true, use: null,
       staged: { text: {}, topic: {}, action: {}, icon: "", hue: null, supporting: false } };
   }
-  /** The window of a saved tag, for G's host: null where the draft has no such tag. It holds what it shows until Save, as a new one's
-   *  staged fields do (the desk's editors.js stages a category's icon, colour and supporting mark): `staged` is the window's, `base`
-   *  the tag as the window last took it. */
+  /** The window of a saved tag, for G's host: null where the draft has no such tag. */
   function tagWinOpen(id) {
     const t = tags().find((x) => x.id === id);
-    return t ? { kind: t.kind, id: t.id, lang: tagWinLang(), fold: true, use: null, staged: tagSnapOf(t), base: tagSnapOf(t) } : null;
+    return t ? { kind: t.kind, id: t.id, lang: tagWinLang(), fold: true, use: null } : null;
   }
-  /* ---- A SAVED SCENARIO'S OR CATEGORY'S WINDOW HOLDS WHAT IT SHOWS UNTIL SAVE, as a reply's does (ceSave): its forms or name per
-     language, and a category's icon, colour and supporting mark. */
-  const TW_MAPS = ["text", "topic", "action"], TW_LOOK = ["icon", "hue", "supporting"];
-  function tagSnapOf(t) {
-    const o = { icon: typeof t.icon === "string" ? t.icon : "", hue: Number.isInteger(t.hue) ? t.hue : null, supporting: !!t.supporting };
-    TW_MAPS.forEach((f) => { o[f] = {}; langs().forEach((l) => { o[f][l] = tagFieldShown(t, f, l); }); });
-    return o;
-  }
-  /** What a held window changed, as a field and a language ("" for the look). */
-  function tagWinChanges(w) {
-    const out = [];
-    if (!w || !w.staged || !w.base) return out;
-    TW_MAPS.forEach((f) => Object.keys(Object.assign({}, w.staged[f], w.base[f])).forEach((l) => {
-      if (text(w.staged[f], l) !== text(w.base[f], l)) out.push({ f, l });
-    }));
-    TW_LOOK.forEach((f) => { if (!ceSame(w.staged[f], w.base[f])) out.push({ f, l: "" }); });
-    return out;
-  }
-  const tagWinDirty = (w) => tagWinChanges(w).length > 0;
-  const twGet = (o, x) => (x.l ? text(o[x.f], x.l) : o[x.f]);
-  const twSet = (o, x, v) => { if (x.l) o[x.f] = Object.assign({}, o[x.f], { [x.l]: v }); else o[x.f] = v; };
-  /** Another writer's change taken into a held window where it left that field alone (ceRebase's rule). True where it moved. */
-  function tagWinRebase(w) {
-    const t = w && w.id && w.base ? tags().find((x) => x.id === w.id) : null;
-    if (!t) return false;
-    const now = tagSnapOf(t);
-    let moved = false;
-    const parts = [];
-    TW_MAPS.forEach((f) => Object.keys(Object.assign({}, now[f], w.base[f])).forEach((l) => parts.push({ f, l })));
-    TW_LOOK.forEach((f) => parts.push({ f, l: "" }));
-    parts.forEach((x) => {
-      if (ceSame(twGet(now, x), twGet(w.base, x)) || !ceSame(twGet(w.staged, x), twGet(w.base, x))) return;
-      twSet(w.staged, x, twGet(now, x)); twSet(w.base, x, twGet(now, x)); moved = true;
-    });
-    const clashed = tagWinClash(w).length > 0;
-    if (clashed !== !!w.clashed) { w.clashed = clashed; moved = true; }
-    return moved;
-  }
-  function tagWinRebaseAll() {
-    const e = edsHere();
-    if (!e) return;
-    Object.keys(e.win).filter((k) => edKindOf(k) !== "card").forEach((k) => { if (tagWinRebase(e.win[k])) edDrawn[k] = null; }); /* plant:edh-rebase-draw */
-  }
-  /** The fields a scenario's or category's window changed that another writer changed too, since the window took the entry. */
-  function tagWinClash(w) {
-    const t = w && w.id && w.base ? tags().find((x) => x.id === w.id) : null;
-    if (!t) return [];
-    const now = tagSnapOf(t);
-    return tagWinChanges(w).filter((x) => !ceSame(twGet(now, x), twGet(w.base, x)) && !ceSame(twGet(now, x), twGet(w.staged, x)));
-  }
-  /** THE DESK'S ONE LINE, under the head while a field the window changed was also changed elsewhere (src/modules/dialog.js ED_LINES):
-   *  Save keeps what is written here, Cancel leaves the other change. No question is asked. */
-  /* each line a literal T(), so the language scan reads it */
-  const edNoteText = (kind) => (kind === "reply"
-    ? T("This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.")
-    : kind === "scenario"
-    ? T("This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.")
-    : T("This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."));
-  const edNoteHtml = (kind, on) => (on ? '<div class="hint edw-note" role="status">' + I("info") + "<span>" + esc(edNoteText(kind)) + "</span></div>" : ""); /* plant:es-note-line */
-  /** Save for a scenario's or category's window: only what it changed, what is written here kept where another writer changed it too.
-   *  The window stays open; a refusal keeps what it holds. */
-  async function tagWinSave(key, how, held) {
-    const e = edsHere(), w = held || (e && e.win[key]);
-    if (!w || !w.id || !w.staged || !w.base || !S.open) return;
-    if (!tags().some((x) => x.id === w.id)) return;
-    /* The names and forms go by the tag's own save queue, so a disk's refusal is kept and tried again as it always was (the foot's
-       retry line); the look goes by the one save verb after them. */
-    const ch2 = tagWinChanges(w), dir = S.open.dir, look = {};
-    if (!(await flushTag())) { tagWinPaint(); edSaidInPlace(); return; }   /* another entry's waiting names go first, in their own write */
-    ch2.forEach((x) => { if (x.l) queueTagSave(w.id, x.l, text(w.staged[x.f], x.l), x.f); else look[x.f] = w.staged[x.f]; }); /* plant:es-tag-save */
-    /* one write for the Save: the look rides the names' job where there is one, else goes alone */
-    const rides = Object.keys(look).length && tagPending && tagPending.id === w.id && tagPending.dir === dir;
-    if (rides) tagPending.look = look;
-    let ok = await flushTag();
-    if (ok && Object.keys(look).length && !rides) ok = await tagLook(w.id, look);
-    if (!onDir(dir)) return;
-    /* the base is the tag as it now stands, a refused name kept for its retry included; what was refused outright stays held */
-    const saved = tags().find((x) => x.id === w.id);
-    if (saved) { const now2 = tagSnapOf(saved); TW_MAPS.forEach((f) => { w.base[f] = now2[f]; }); if (ok) TW_LOOK.forEach((f) => { w.base[f] = now2[f]; }); }
-    if (e) edDirtySync(e);
-    /* a refusal has painted and said itself, as the save queue does; a full paint now would say the page's line over it */
-    w.clashed = tagWinClash(w).length > 0;
-    if (!ok) { tagWinPaint(); edSaidInPlace(); return; }
-    S.err = null; S.tagUse = null;
-    paint();
-    tagWinPaint();
-  }
-  /** What the fields hold: a new or held tag's as staged, else a saved one's as the table's fields show them (a refused write kept). */
+  /** What the fields hold: a saved tag's as the table's fields show them (a refused write kept), a new one's as staged. */
   function tagWinVals(w, t) {
-    if (!t || w.staged) return { text: (l) => text(w.staged.text, l), topic: (l) => text(w.staged.topic, l), action: (l) => text(w.staged.action, l),
+    if (!t) return { text: (l) => text(w.staged.text, l), topic: (l) => text(w.staged.topic, l), action: (l) => text(w.staged.action, l),
       icon: w.staged.icon || "", hue: w.staged.hue == null ? null : w.staged.hue, supporting: !!w.staged.supporting };
     return { text: (l) => tagFieldShown(t, "text", l), topic: (l) => tagFieldShown(t, "topic", l), action: (l) => tagFieldShown(t, "action", l),
       icon: typeof t.icon === "string" ? t.icon : "", hue: Number.isInteger(t.hue) ? t.hue : null, supporting: !!t.supporting };
@@ -7552,14 +7356,13 @@
       title: isNew ? (req ? T("New scenario") : T("New category")) : (req ? T("Edit scenario") : T("Edit category")),
       name: t ? label(t, langs()) : "",
       tabs: winTabsHtml(lt),
-      body: edNoteHtml(req ? "scenario" : "category", !isNew && !!w.staged && tagWinClash(w).length > 0)
-        + '<div class="tw-panes">' + panes + "</div>" + look + answered + use + said,
+      body: '<div class="tw-panes">' + panes + "</div>"
+        + look + answered + use + said,
       foot: isNew
         ? '<span class="spacer"></span><button class="btn" data-act="tw-cancel">' + esc(T("Cancel")) + '</button><button class="btn solid" data-act="tw-create">'
           + I("add") + esc(T("Create")) + "</button>"
         : delBtn + '<span class="spacer"></span><span class="tw-saved" role="status">'
-          + esc(tagWinDirty(w) ? "" : tagWinSaveWord(w.id)) + '</span><button class="btn" data-act="tw-cancel">' + esc(T("Cancel")) + "</button>"
-          + '<button class="btn solid" data-act="tw-save">' + esc(T("Save")) + "</button>",
+          + esc(tagWinSaveWord(w.id)) + '</span><button class="btn solid" data-act="tw-done">' + esc(T("Done")) + "</button>",
     };
   }
   /** The window repainted where it stands, which is the editors' host (edDraw): what is typed in it is kept through the paint. */
@@ -7620,7 +7423,7 @@
   }
   /** Whether a staged or typed name leaves the primary language empty; a scenario's, whether neither of its forms is left there. */
   const tagWinNeeds = (text, topic) => !String((text || {})[langs()[0] || ""] || "").trim() && !String((topic || {})[langs()[0] || ""] || "").trim();
-  /** A key in a window's field: kept as staged, for Create in new mode and for Save in edit mode. */
+  /** A key in a window's field: kept as staged in new mode, saved as it is typed in edit mode. */
   function tagWinTyped(el) {
     const w = S.tagWin;
     if (!w) return;
@@ -7628,12 +7431,12 @@
     if (w.miss && f === "text" && l === langs()[0]) tagWinUnmark(w, el);
     /* Either form fills a scenario, so a nominative typed ends the mark the instrumental's field carries. */
     else if (w.miss && f === "topic" && l === langs()[0] && el.value.trim()) tagWinUnmark(w, $("#tw-text-" + l + edSfx(edKeyOfWin(edsHere(), w))));
-    if (w.id && !w.staged) queueTagSave(w.id, l, el.value, f);
+    if (w.id) queueTagSave(w.id, l, el.value, f);
     else w.staged[f] = Object.assign({}, w.staged[f], { [l]: el.value }); /* plant:twb-stage */
     tagWinNotePaint();
-    if (w.staged) { const e = edsHere(); if (e) edDirtySync(e); edSaidInPlace(); edPlace(); }   /* the head's amber dot follows what is held, in place */
+    if (!w.id) edPlace();   /* the head's amber dot follows a new entry's typing, in place */
   }
-  /** The window in hand ends (a new entry's Cancel, Create, Delete: the person's own leaving, so nothing is kept for Undo). */
+  /** The window in hand ends (Done, Cancel, Create, Delete: the person's own leaving, so nothing is kept for Undo). */
   function tagWinClose() {
     const e = edsHere(), k = e && S.tagWin ? edKeyOfWin(e, S.tagWin) : null;
     S.tagWin = null;
@@ -7701,7 +7504,7 @@
    *
    * WHAT "CHANGED" MEANS HERE: changed since the last published edition, which the changed-since read answers per entry (edChanged).
    * That is the head's Changed mark and the button's amber and "N changed" (edChangedMinimised). What a window holds unsaved is another
-   * thing: a new entry with something typed or picked, or a saved one with changes not yet saved (edStaged); that is what Esc keeps
+   * thing: only a new entry with something typed or picked, since everything else saves as it is typed; that is what Esc keeps
    * for the one Undo, and the button says it is kept. */
   const EDS = typeof window !== "undefined" && window.STUDIO_EDITOR_STACK ? window.STUDIO_EDITOR_STACK : null;
   const ED_KINDS = ["card", "intent", "category"];
@@ -7818,8 +7621,6 @@
   }
   /** A new entry with something typed or picked: the one thing in a window not yet on disk. */
   function edStaged(w) {
-    if (w && w.id && w.hold) return ceDirty(w);             /* a saved reply's window: what it changed since it took the reply */
-    if (w && w.id && w.staged && w.base) return tagWinDirty(w); /* a saved scenario's or category's */
     if (!w || w.id || !w.staged) return false;
     const typed = (m) => Object.keys(m || {}).some((l) => String(m[l] || "").trim());
     const s = w.staged;
@@ -7889,63 +7690,7 @@
     const el = field ? $("#tw-" + (w.kind === "request" ? "text" : "name") + "-" + cur.lang + edSfx(key)) : null;
     if (el && el.focus) el.focus({ preventScroll: true }); /* plant:ij-jump-focus */
   }
-  /** A closing nobody asked for: a window holding changes is minimised instead, everything in it kept; any other closes. */
-  function edLetGo(key) {
-    const e = edsHere(), rec = edRec(e, key);
-    if (!rec) return;
-    if (!edStaged(e.win[key])) { edCloseWin(key, false); return; }
-    if (rec.min || e.st.rest) return;
-    if (e.st.active !== rec) EDS.bringForward(e.st, key);
-    EDS.minimise(e.st); /* plant:es-let-go */
-    if (rec.kind === "card" && e.win[key].id === S.sel) S.sel = null;
-    edBind();
-  }
-  /* Studio's window may close over unsaved editors once the person has confirmed it (leaveWindow, studio-close-go); a window hidden to
-     the tray instead asks again (STUDIO_HOLD.hidden). `edCloseHow` is what the question was asked for: "quit", or "hide" to the tray. */
-  let edCloseOk = false, edCloseHow = "quit", edReported = false;
-  /** The shell told whether any editor holds changes, so a close that would hide to the tray asks first (shell/main.js closeHeld). */
-  function edReportUnsaved() {
-    const on = edUnsavedAll().length > 0;
-    if (on === edReported) return;
-    edReported = on;
-    if (API.editorsUnsaved) API.editorsUnsaved(on); /* plant:es-report */
-  }
-  /** Every editor holding changes, in every tab, closed with nothing kept: what the close's question said would be lost. */
-  function edDropUnsaved() {
-    const here = edsHere(), all = [here].concat(S.tabs.map((t) => t.place && t.place.eds)).filter((e, i, a) => e && a.indexOf(e) === i);
-    all.forEach((e) => e.st.wins.filter((r) => edStaged(e.win[r.key])).map((r) => r.key).forEach((k) => {
-      if (e === here) { edCloseWin(k, false); return; }
-      EDS.bringForward(e.st, k); EDS.close(e.st); delete e.win[k];
-    }));
-    edReportUnsaved();
-  }
-  /** The close's question put up, for a quit or a close (leaveWindow) or for the tray's hide (the shell's closeAsk). */
-  function edAskClose(how) {
-    edCloseHow = how;
-    S.cover = "studio-close"; paint();
-    /* the bubble is placed after this paint, so Cancel takes the focus once it stands */
-    const stay = () => { const b = $("#scStay"); if (b && b.focus) b.focus(); };
-    stay(); setTimeout(stay, 0); requestAnimationFrame(stay);
-  }
-  /** Every editor holding unsaved work, in every catalog's tab, with the name the close's question gives it. */
-  function edUnsavedAll() {
-    const here = edsHere(), all = [];
-    const add = (e) => { if (e && all.every((x) => x.e !== e)) all.push({ e }); };
-    add(here);
-    S.tabs.forEach((t) => add(t.place && t.place.eds));
-    const out = [];
-    all.forEach(({ e }) => e.st.wins.forEach((r) => {
-      const w = e.win[r.key];
-      if (!w || !edStaged(w)) return;
-      /* the entry by its saved name, the one the person knows it by; a new one by what was typed */
-      const src = w.kind === "card" ? null : w.id && w.base ? w.base.text : (w.staged || {}).text;
-      const name = w.kind === "card" ? (w.hold ? firstText(w.hold.base.title) : String((w.staged || {}).newCard || ""))
-        : Object.keys(src || {}).map((l) => String(src[l] || "")).find((x) => x.trim()) || "";
-      out.push({ key: r.key, title: name || (w.kind === "card" ? T("New reply") : w.kind === "request" ? T("New scenario") : T("New category")) });
-    }));
-    return out;
-  }
-  /** One window closes; `keep` offers what it holds (a new entry's typing, a saved one's changes) to the Undo bar, as Esc and the X do. */
+  /** One window closes; `keep` offers a new entry's typing to the Undo bar, as Esc and the X do. */
   function edCloseWin(key, keep) {
     const e = edsHere(), rec = edRec(e, key);
     if (!rec) return;
@@ -7960,22 +7705,29 @@
     if (rec.kind === "card" && w && w.id && S.sel === w.id) S.sel = null; /* plant:ckw-close */
     edBind(); /* plant:ce-close-stays */
   }
-  /** The X, and a short Esc: the window ends as Cancel ends it, nothing written, what it held kept for Undo. */
+  /** The X, and a short Esc: a saved entry ends as Done ends it (what is typed goes first, a refusal keeps the window); a new
+   *  entry ends with its typing kept for Undo. */
   function edX(key) {
     const e = edsHere();
     if (!e || !e.win[key]) return;
     edHand(key);
+    const w = e.win[key];
+    if (w.id) return edKindOf(key) === "card" ? ACTS["ce-done"]() : ACTS["tw-done"]();
     edCloseWin(key, true);
     S.err = null;
     paint();
     edFocusHand();
   }
-  /** The showcase's X: that window closes where it stands, the others staying as they stand, as its own X would close it (what it
-   *  held kept for Undo). The showcase ends when fewer than two are left in it. */
-  function edShowClose(key) {
+  /** The showcase's X: that window closes where it stands, the others staying as they stand, as its own X would close it (what a
+   *  saved entry's window holds goes to disk first, a refusal keeping it; a new entry's typing is kept for Undo). The showcase ends
+   *  when fewer than two are left in it. */
+  async function edShowClose(key) {
     const e = edsHere(), w = e && e.win[key];
     if (!w || !edRec(e, key)) return;
-    if (edStaged(w)) edKeepUndo([{ kind: edRec(e, key).kind, w }]);
+    if (w.id && !(await (edKindOf(key) === "card" ? flush() : flushTag()))) { paintEds(); return; }
+    const was = edsHere();
+    if (was !== e || !edRec(e, key)) return;
+    if (!w.id && edStaged(w)) edKeepUndo([{ kind: edRec(e, key).kind, w }]);
     /* the press put this window's card in hand (ceRebind); it goes with the window, and no other card window is closed for it (ceSync) */
     if (edKindOf(key) === "card" && w.id && S.sel === w.id) S.sel = null;
     ceSelWas = S.sel;
@@ -8030,9 +7782,7 @@
     if (!e || !edRec(e, key)) return;
     if (e.st.show) EDS.endShow(e.st);
     EDS.bringUp(e.st, key);
-    const w = e.win[key];
-    S.err = w && w.id ? T("An editor of this catalog has unsaved changes. Save or cancel them first.")
-      : T("This catalog stays open while an editor holds a new entry not yet created");
+    S.err = T("This catalog stays open while an editor holds a new entry not yet created");
     edMoved(key);
     tagWinPaint();
   }
@@ -8058,7 +7808,6 @@
   }
   function edDirtySync(e) {
     e.st.wins.forEach((r) => EDS.setDirty(e.st, r.key, edStaged(e.win[r.key]))); /* plant:zk-dirty */
-    edReportUnsaved();
   }
 
   /** THE SHOWCASE'S X (the owner's note): each window shown there carries a large X at its upper right that closes it from there. Drawn
@@ -8084,7 +7833,7 @@
     return '<div class="edw-head"><span class="edw-i">' + I(req ? "intent" : "categories") + "</span>"
       + '<h2 class="edw-t" id="edwT-' + key + '">' + esc(p.title) + "</h2>"
       + '<span class="edw-name">' + esc(p.name) + "</span>"
-      + '<span class="edw-dot" title="' + esc(w.id ? T("Unsaved changes") : T("Not created yet")) + '"></span>'
+      + '<span class="edw-dot" title="' + esc(T("Not created yet")) + '"></span>'
       + '<span class="edw-ch">' + esc(T("Changed ##card")) + "</span>" /* plant:edh-ch-word */
       + '<span class="edw-sp"></span>' + nav
       + '<button type="button" class="edw-b" data-act="ed-min" data-k="' + key + '" title="' + esc(T("Minimise this editor"))
@@ -8160,7 +7909,7 @@
       const w = e.win[k];
       if (!w || !w.id) return;
       const t = tags().find((x) => x.id === w.id), s = document.querySelector("#edw-" + k + " .tw-saved"), n = document.querySelector("#edw-" + k + " .edw-name");
-      if (s) s.textContent = tagWinDirty(w) ? "" : tagWinSaveWord(w.id);
+      if (s) s.textContent = tagWinSaveWord(w.id);
       if (n && t) n.textContent = label(t, langs());
     });
   }
@@ -8361,23 +8110,12 @@
   function paintEds() {
     const host = $("#eds");
     if (!host) return;
-    ceRebaseAll(); tagWinRebaseAll();
     const opened = ceSync();
-    edReportUnsaved();
-    if (ceGoneSaid) { ceGoneSaid = false; paintMain(); }
     const e = edsHere();
     /* A window whose entry left the draft (deleted elsewhere, an undo) closes; nothing of it is left to save. */
     if (e) Object.keys(e.win).filter((k) => edKindOf(k) !== "card").forEach((k) => {
       const w = e.win[k];
-      if (!w || !w.id || tags().some((t) => t.id === w.id)) return;
-      if (S.tagWin === w) S.tagWin = null;
-      edCloseWin(k, false);
-      if (w.deleting || !w.base) return;   /* its own Delete ended it */
-      const name = firstText(w.base.text) || firstText(w.base.topic) || w.id;
-      S.err = edKindOf(k) === "intent" ? T("“{TITLE}” was deleted elsewhere, so its editor was closed. ##scenario", { TITLE: name })
-        : T("“{TITLE}” was deleted elsewhere, so its editor was closed. ##category", { TITLE: name }); /* plant:es-tag-gone-said */
-      tell(S.err);
-      paintMain();
+      if (w && w.id && !tags().some((t) => t.id === w.id)) { if (S.tagWin === w) S.tagWin = null; edCloseWin(k, false); }
     });
     const up = edsUp();
     host.hidden = !up;
@@ -8397,7 +8135,7 @@
     const e = edsHere();
     return e && e.st.active && !e.st.active.min && !e.st.rest && !e.st.show ? edEl(e.st.active.key) : null;
   }
-  /** The keyboard into a window: where its first field is, else its own solid button. */
+  /** The keyboard into a window: where its first field is, else its own Done. */
   /* THE EDITOR'S CHORDS, the desk's own (src/modules/shortcuts.js): Alt with up and down walks the entries, with left and right the
      languages, in the window the keyboard is in, fields included (an Alt chord keeps clear of the caret). Each presses the button's own
      act, so the save that goes first, the redraw and the ends of the line are the button's. A part that owns the same arrows keeps
@@ -8581,12 +8319,11 @@
     onScreen("archive");
     const t = S.arch;
     if (!t) { $("#main").innerHTML = ""; return; }
-    /* THE BAR'S WORDS narrow the revisions to those whose rev, date or note holds them. */
-    const eds = t.editions.slice().reverse().filter((e) => barHit([e.rev == null ? "" : T("rev {REV}", { REV: e.rev }), e.edition, e.notes].join(" ")));
+    const eds = t.editions.slice().reverse();
     const rows = eds.map((e) => '<tr class="pick' + (S.pair.indexOf(e.edition) >= 0 ? " sel" : "")
       + '" data-ctx="edition" data-act="arch-pick" data-e="' + esc(e.edition) + '" tabindex="0">'
       /* The rev first and the dated edition after it (board 902, the test architect's condition 3). */
-      + '<td class="mono">' + (e.rev == null ? "" : esc(bindTo(T("rev {REV}", { REV: e.rev }), String(e.rev)))) + "</td>"
+      + '<td class="mono">' + (e.rev == null ? "" : "rev" + NB + e.rev) + "</td>"
       + '<td class="mono">' + esc(e.edition) + "</td>"
       + '<td class="mono">' + ((e.counts || {}).cards == null ? "" : e.counts.cards) + "</td>"
       + "<td>" + esc(String(e.notes || "").split("\n")[0]) + "</td>"
@@ -8607,11 +8344,10 @@
        than filled with a word: an added card's line says what it was of nothing. */
     const diff = diffPane(d);
     $("#main").innerHTML = '<div class="pad"><h1>' + esc(T("Archive")) + "</h1>"
-      + (t.editions.length
+      + (eds.length
         ? '<div class="pane"><table><tr><th>' + esc(T("Rev")) + "</th><th>" /* plant:txrd-rd13-2 */
           + esc(T("Revision")) + "</th><th>" + esc(T("Replies")) + "</th><th>"
           + esc(T("Notes")) + "</th><th></th></tr>" + rows + "</table></div>"
-          + (eds.length ? "" : '<p class="lede" data-none style="margin-top:12px">' + esc(T("No revision matches this search.")) + "</p>")
         : '<div class="dashed">' + esc(T("never published")) + "</div>")
       + diff
       + sentLine(S.sent)
@@ -9039,18 +8775,9 @@
       + '<span class="vr-ab">' + esc(vrAbout(n)) + "</span></a>";
   }
   function vrListHtml() {
-    /* THE BAR'S WORDS narrow the list by a variable's name and what it says it is; a group they leave empty is not drawn. */
-    const hit = (n) => barHit(vrShown(n) + " " + vrAbout(n));
-    const words = !!searchFold(S.q), own = vrOwnShown().filter(hit), team = vrTeam().filter((d) => hit(d.name));
-    if (words) {
-      return '<div class="pane vr-list"><h3>' + esc(T("Variables")) + '</h3><div class="sc">'
-        + (own.length ? '<div class="vr-grp">' + esc(T("Etiuda's own")) + "</div>" + own.map((n) => vrRow(n, true)).join("") : "")
-        + (team.length ? '<div class="vr-grp">' + esc(T("Your team's")) + "</div>" + team.map((d) => vrRow(d.name, false)).join("") : "")
-        + (own.length || team.length ? "" : '<p class="vr-none" data-none>' + esc(T("No variable matches this search.")) + "</p>")
-        + "</div></div>";
-    }
+    const team = vrTeam();
     return '<div class="pane vr-list"><h3>' + esc(T("Variables")) + '</h3><div class="sc">'
-      + '<div class="vr-grp">' + esc(T("Etiuda's own")) + "</div>" + own.map((n) => vrRow(n, true)).join("")
+      + '<div class="vr-grp">' + esc(T("Etiuda's own")) + "</div>" + vrOwnShown().map((n) => vrRow(n, true)).join("")
       + '<div class="vr-grp">' + esc(T("Your team's")) + "</div>"
       + (team.length || S.vr.fresh ? team.map((d) => vrRow(d.name, false)).join("")
         + (S.vr.fresh ? "<a" + saidOn("page", true, "vr-li") + ' data-act="vr-open" data-v="" tabindex="0"><span class="vr-tok mono">' + VR_UNNAMED + "</span>"
@@ -9403,16 +9130,6 @@
       (r.when && r.when.some((c) => c.fact || c.op || c.value)) ||
       (r.write && Object.values(r.write).some((w) => String(w || "").trim())));
   }
-  /* STUDIO'S WINDOW CLOSING OVER UNSAVED EDITORS, in the shape of the desk's "Close Etiuda Desk?" (src/modules/tabs.js askClose): the
-     designer's words, Cancel then Confirm as every bubble of Studio's, Cancel holding the focus. */
-  function studioCloseCoverHtml() {
-    const list = edUnsavedAll();
-    return "<h2>" + esc(T("Close Etiuda Studio?")) + "</h2>"
-      + '<div class="body"><p class="lede">' + esc(list.length === 1 ? T("Unsaved changes in “{TITLE}” will be lost.", { TITLE: list[0].title })
-        : T("Editors with unsaved changes that will be lost: {N}.", { N: list.length })) + "</p></div>"
-      + '<div class="foot"><span class="spacer"></span><button class="btn solid" data-act="cover-close" id="scStay">' + esc(T("Cancel")) + "</button>"
-      + '<button class="btn" data-act="studio-close-go">' + esc(T("Confirm")) + "</button></div>";
-  }
   function vrDiscardCoverHtml() {
     onScreen("variables");
     return "<h2>" + esc(T("Discard this new variable?")) + "</h2>"
@@ -9436,7 +9153,7 @@
       + [T("The draft takes this revision's replies, languages and other content. Its revision number, date, note and any unpublished category rename are kept."),
         T("The next Publish sends it out as revision {N}.", { N: next }),
         T("Nothing in the archive changes, and every revision already published stays as it is."),
-        T("The restore can be undone from the list of changes in the Publish window, even after a later edit: the draft comes back as it was just before the restore, its unpublished changes included.")]
+        T("The restore can be undone from Changes, even after a later edit: the draft comes back as it was just before the restore, its unpublished changes included.")]
         .map((l) => '<p class="lede">' + esc(l) + "</p>").join("")
       + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
       + "</div>"
@@ -9444,14 +9161,15 @@
       + '<button class="btn solid" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
       + '<button class="btn" data-act="arch-restore-go">' + esc(T("Confirm")) + "</button></div>";
   }
-  /* UNDOING A RESTORE THAT LATER EDITS SIT AFTER, asked under its row of the publish window's list. The count is the journal
-     entries after the rollback, which the undo drops. Nothing is written until the yes. With none, Undo acts at once. */
+  /* UNDOING A RESTORE THAT LATER EDITS SIT AFTER. The count is the journal entries after the
+     rollback, which the undo drops. Nothing is written until the yes. With none, Undo acts at once. */
   function undoRestoreCoverHtml() {
-    const later = S.prRoll ? S.prRoll.later : S.rollLater;
-    return '<div class="pwc-ask" role="group" aria-label="' + esc(T("Undo this restore?")) + '"><h3>' + esc(T("Undo this restore?")) + "</h3>"
-      + '<p class="n">' + esc(T("The changes made after it are dropped too: {N}.", { N: later | 0 })) + "</p>"
-      + '<span class="acts"><button type="button" class="btn sm" data-act="undo-restore-keep">' + esc(T("Cancel")) + "</button>"
-      + '<button type="button" class="btn sm" data-act="undo-restore-go">' + esc(T("Confirm")) + "</button></span></div>";
+    onScreen("changes");
+    return "<h2>" + esc(T("Undo this restore?")) + "</h2>"
+      + '<div class="body"><p class="lede">' + esc(T("The changes made after it are dropped too: {N}.", { N: S.rollLater | 0 })) + "</p></div>"
+      + '<div class="foot"><span class="spacer"></span>'
+      + '<button class="btn solid" data-act="undo-restore-keep">' + esc(T("Cancel")) + "</button>"
+      + '<button class="btn" data-act="undo-restore-go">' + esc(T("Confirm")) + "</button></div>";
   }
   const VR_ACTS = {
     "vr-open": (el) => {
@@ -9779,9 +9497,147 @@
       + "</div>";
   }
 
+  /* ---- BY KIND (board 862): the lint's likely commitments grouped by why they fired ----
+   * Each kind is answered at once: open it, untick what is not a commitment, mark the rest in one press (commitCards, one
+   * change the undo bar takes back), then turn the remainder down (dismissMany, the project's own, as Dismiss is). A kind
+   * answered closes and sinks to the foot; what this session answered is kept per project so the kind can say so. The
+   * other findings keep their table under the kinds. */
+  function bkState() {
+    const dir = S.open && S.open.dir;
+    if (!S.bk || S.bk.dir !== dir) S.bk = { dir, open: null, off: new Set(), answered: {} };
+    return S.bk;
+  }
+  const bkOn = () => (S.lfilter === "all" || S.lfilter === "suggestions")
+    && (mgRows().length > 0 || Object.keys(bkState().answered).length > 0);
+  const bkQuote = (p) => withHtml(T("“{PHRASE}”", { PHRASE: "{PHRASE}" }), "PHRASE", phraseHtml(p));
+  const bkName = (k) => { const s = ruleSaid(k) || k; return s.charAt(0).toUpperCase() + s.slice(1); };
+  /** The kinds with their findings left, by how many are left, then the kinds this session answered. */
+  function bkGroups() {
+    const b = bkState(), by = new Map();
+    mgRows().forEach((r) => { const k = r.ruleKind || r.rule || ""; if (!by.has(k)) by.set(k, []); by.get(k).push(r); });
+    Object.keys(b.answered).forEach((k) => { if (!by.has(k)) by.set(k, []); });
+    const gs = Array.from(by.keys()).map((k) => {
+      const a = b.answered[k] || { sealed: 0, not: 0 }, left = by.get(k);
+      return { k, left, sealed: a.sealed, not: a.not, all: left.length + a.sealed + a.not };
+    });
+    return gs.filter((g) => g.left.length).sort((x, y) => y.left.length - x.left.length)
+      .concat(gs.filter((g) => !g.left.length));
+  }
+  function bkSubHtml(g) {
+    if (!g.left.length) return '<span class="bk-done">' + I("accept") + esc(g.not
+      ? T("Answered: {SEALED} commitments, {NOT} not.", { SEALED: g.sealed, NOT: g.not })
+      : T("Answered: {SEALED} commitments.", { SEALED: g.sealed })) + "</span>";
+    return g.left.length > 1 ? withHtml(T("{PHRASE}, and {N} more", { PHRASE: "{PHRASE}", N: g.left.length - 1 }), "PHRASE",
+      bkQuote(g.left[0].phrase)) : bkQuote(g.left[0].phrase);
+  }
+  function bkFootHtml(g) {
+    const off = bkState().off, ticked = g.left.filter((r) => !off.has(r.card)).length, un = g.left.length - ticked;
+    return '<div class="bk-foot"><button class="btn solid sm" data-act="bk-mark"' + (ticked ? "" : " disabled") + ">"
+      + I("commitment") + esc(T("Mark the ticked as commitments")) + '<span class="count">' + ticked + "</span></button>"
+      + '<button class="btn sm" data-act="bk-none">' + esc(ticked ? T("None are commitments") : T("The rest are not commitments"))
+      + "</button>" + (un ? '<span class="n">' + esc(T("Unticked: {N}. They stay, to be answered one by one.", { N: un }))
+      + "</span>" : "") + "</div>";
+  }
+  function bkRowHtml(r) {
+    const on = !bkState().off.has(r.card), c = cardById(r.card);
+    return '<tr class="bk-row" data-ctx="finding" data-id="' + esc(r.card) + '"><td class="tk"><span class="cbx' + (on ? " on" : "") + '"' + ticked(on)
+      + ' data-act="bk-tick" data-id="' + esc(r.card) + '" tabindex="0" aria-label="'
+      + esc(T("Commitment: “{PHRASE}”", { PHRASE: mgPhrase(r.phrase) })) + '"></span></td>'
+      + '<td class="bk-q"><span class="chip">' + esc(langCode(r.lang)) + "</span> " + bkQuote(r.phrase) + "</td>"
+      + '<td class="bk-where">' + esc(c ? titleShown(c) : r.where) + "</td></tr>";
+  }
+  function bkGroupHtml(g) {
+    const open = bkState().open === g.k && g.left.length > 0, pct = g.all ? 100 * (g.all - g.left.length) / g.all : 0;
+    return '<section class="bk-g' + (g.left.length ? "" : " done") + (open ? " open" : "") + '" data-k="' + esc(g.k) + '">'
+      + '<button class="bk-gh" data-act="bk-open" data-k="' + esc(g.k) + '" aria-expanded="' + open + '"' + (g.left.length ? "" : " disabled")
+      + ">" + I("chevron-right") + '<span class="bk-name"><b>' + esc(bkName(g.k)) + "</b><small>" + bkSubHtml(g) + "</small></span>"
+      + '<span class="bk-meter" aria-hidden="true"><i style="width:' + pct.toFixed(1) + '%"></i></span><span class="bk-n">'
+      + withHtml(T("{LEFT} of {ALL}", { LEFT: "{LEFT}", ALL: g.all }), "LEFT", '<span class="bk-c">' + g.left.length + "</span>")
+      + "</span></button>" + (open ? '<div class="bk-body"><table>' + g.left.map(bkRowHtml).join("") + "</table>" + bkFootHtml(g)
+      + "</div>" : "") + "</section>";
+  }
+  const bkLede = (gs) => T("{FINDINGS} in {KINDS}.", { FINDINGS: C(gs.reduce((a, g) => a + g.left.length, 0), "{N} finding", "{N} findings"),
+    KINDS: C(gs.filter((g) => g.left.length).length, "{N} kind", "{N} kinds") }) + " " + T("Open a kind, untick what is not a commitment, and mark the rest in one press.");
+  /** The page's head and the kinds, painted above the table of every other finding. */
+  function bkHtml() {
+    const gs = bkGroups();
+    return '<div class="bk-head"><div><h1>' + esc(T("What the checks found")) + '</h1><p class="lede" id="bkLede">'
+      + esc(bkLede(gs)) + "</p></div>" /* plant:cmr-head */
+      + '</div><div class="bk-list">' + gs.map(bkGroupHtml).join("") + "</div>";
+  }
+  /** The kinds painted again in place, each change played: sections travel, counts roll, meters fill, an opened body
+   *  grows and its rows arrive. */
+  function bkRepaint(opened) {
+    const list = document.querySelector("#main .bk-list");
+    if (!list || !list.querySelectorAll) { paintMain(); return; }
+    const secs = Array.from(list.querySelectorAll(".bk-g")), before = new Map(), meters = new Map(), counts = new Map();
+    secs.forEach((s) => { const k = s.getAttribute("data-k"); before.set(k, s.getBoundingClientRect());
+      const m = s.querySelector(".bk-meter i"), c = s.querySelector(".bk-c");
+      if (m) meters.set(k, m.style.width); if (c) counts.set(k, c.textContent); });
+    const lede = document.getElementById ? document.getElementById("bkLede") : null;
+    list.outerHTML = '<div class="bk-list">' + bkGroups().map(bkGroupHtml).join("") + "</div>";
+    if (lede) lede.textContent = bkLede(bkGroups());
+    Array.from(document.querySelectorAll("#main .bk-list .bk-g")).forEach((s) => {
+      const k = s.getAttribute("data-k"), a = before.get(k), b = s.getBoundingClientRect();
+      if (a && Math.abs(a.top - b.top) > 0.5) glideAnim(s, [{ transform: "translateY(" + (a.top - b.top) + "px)" }, { transform: "none" }],
+        s.classList.contains("done") && opened !== k ? 460 : tier("resize", 200) + 40, { fade: false });
+      const m = s.querySelector(".bk-meter i"), c = s.querySelector(".bk-c");
+      if (m && meters.has(k) && meters.get(k) !== m.style.width) glideAnim(m, [{ width: meters.get(k) }, { width: m.style.width }], 360, { fade: false });
+      if (c && counts.has(k) && counts.get(k) !== c.textContent) { const to = c.textContent; c.textContent = counts.get(k); roll(c, to); }
+    });
+    const body = opened && document.querySelector('#main .bk-g[data-k="' + CSS.escape(opened) + '"] .bk-body');
+    if (body && body.offsetHeight) {
+      glideAnim(body, [{ height: "0px", overflow: "hidden" }, { height: body.offsetHeight + "px", overflow: "hidden" }], 280, { fade: false });
+      Array.from(body.querySelectorAll(".bk-row")).slice(0, 16).forEach((r, i) => glideAnim(r,
+        [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], 160, { delay: 60 + 18 * i, fill: "backwards" }));
+    }
+  }
+  /** The rail's Lint count brought up to the lint, rolling. */
+  function railRoll() {
+    const n = document.querySelector('#rail a[data-v="lint"] .num'), was = n ? n.textContent : "";
+    touchRail();
+    if (n && was !== n.textContent && /^\d+$/.test(was)) { const to = n.textContent; n.textContent = was; roll(n, to); }
+  }
+  /** A kind's ticked findings marked, or its remainder turned down: the rows leave first, then the answer is written. */
+  async function bkAnswer(mark) {
+    const b = bkState(), g = bkGroups().find((x) => x.k === b.open);
+    if (!g || !g.left.length) return;
+    const take = mark ? g.left.filter((r) => !b.off.has(r.card)) : g.left;
+    if (!take.length) return;
+    const dir = S.open.dir, k = g.k;
+    const rows = take.map((r) => document.querySelector('#main .bk-row[data-id="' + CSS.escape(r.card) + '"]')).filter(Boolean);
+    rows.forEach((tr, i) => {
+      const cell = tr.querySelector && tr.querySelector("td.tk");
+      if (mark && cell) { cell.innerHTML = '<span class="bk-seal">' + I("commitment") + "</span>";
+        glideAnim(cell.firstChild, [{ transform: "scale(1.8) rotate(-16deg)", opacity: 0 }, { transform: "scale(.9)", opacity: 1, offset: 0.7 },
+          { transform: "none", opacity: 1 }], 260, { delay: 45 * i, fill: "backwards", fade: false }); }
+      glideAnim(tr, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(" + (mark ? 14 : -14) + "px)" }], 170,
+        { delay: (mark ? 45 * rows.length + 200 : 0) + 22 * i, fill: "forwards", fade: false });
+    });
+    await flush();
+    const r = mark ? await API.commitCards(dir, take.map((x) => x.card))
+      : await API.dismissMany(dir, take.map((x) => ({ id: x.card, phrase: x.phrase })));
+    if (!onDir(dir)) return;
+    if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
+    S.err = null;
+    if (mark) {
+      tookBulk(r);
+    } else { S.open.lint = r.lint || S.open.lint; if (r.likely) S.open.likely = r.likely; } /* plant:cmr-bulk */
+    const a = b.answered[k] || (b.answered[k] = { sealed: 0, not: 0 });
+    if (mark) a.sealed += take.length; else a.not += take.length;
+    take.forEach((x) => b.off.delete(x.card));
+    const left = mgRows().length;
+    if (!mgRows().some((x) => (x.ruleKind || x.rule) === k)) b.open = null;
+    const wait = still() ? 0 : (mark ? 45 * rows.length + 380 : 200);
+    setTimeout(() => { if (S.section === "lint" && onDir(dir)) bkRepaint(null); paintUndo(); railRoll(); }, wait);
+    tell(mark ? T("Marked as commitments: {N}. Still to answer: {M}.", { N: take.length, M: left })
+      : T("Noted as not commitments: {N}. Still to answer: {M}.", { N: take.length, M: left }));
+  }
+
   /* ---- SINCE THE LAST EDITION (board 862): every change in the draft since the last publish ----
-   * Each readable and undoable on its own (src/studio.mjs changesSince and undoChange), which is also what the next publish
-   * carries. They open in place inside the publish window, under the count they belong to (prListHtml). */
+   * Newest first, each readable and undoable on its own (src/studio.mjs changesSince and undoChange), which is also what
+   * the next publish carries. A row says the change in a line and its size; picked, its detail stands beside the list, a
+   * replace place by place, each with its own Undo here. */
   const stable = (x) => JSON.stringify(x === undefined ? null : x, (k, v) => (v && typeof v === "object" && !Array.isArray(v)
     ? Object.keys(v).sort().reduce((o, key) => { o[key] = v[key]; return o; }, {}) : v));
   const chgMoved = (was, now) => Array.from(new Set(Object.keys(was || {}).concat(Object.keys(now || {}))))
@@ -9862,129 +9718,101 @@
     return { line: T("Changed the reply “{TITLE}”", { TITLE: title }), size: "" };
   }
   const hhmm = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+  function chgRowHtml(e) {
+    const l = chgLine(e);
+    return '<div class="chg-row' + (S.chgSel === e.n ? " sel" : "") + '" data-ctx="change" data-n="' + e.n + '"><button class="chg-pick" data-ctx-skip data-act="chg-pick" data-n="'
+      + e.n + '" aria-current="' + (S.chgSel === e.n) + '"><span class="chg-t mono">' + esc(e.elsewhere ? "" : hhmm(e.at)) + '</span><span class="chg-l"><b>' + esc(l.line) + "</b>"
+      + (l.size ? "<small>" + esc(l.size) + "</small>" : "") + '</span></button><button class="btn sm" data-act="chg-undo" data-n="' + e.n + '">'
+      + I("undo") + esc(T("Undo")) + "</button></div>";
+  }
   /** One run of changed words, faded where its context was cut, the old struck and the new underlined. */
   const chgRun = (pre, was, now, post) => '<div class="fl">' + cutHtml(String(pre).slice(-48), String(pre).length > 48, false)
     + (was ? "<del>" + esc(was) + "</del>" : "") + (now ? "<ins>" + esc(now) + "</ins>" : "")
     + cutHtml(String(post).slice(0, 48), false, String(post).length > 48) + "</div>";
-  /** A card's fields the text rows leave out (scenarios, next replies, keywords, Advanced), each as one row: {what, run}. */
-  function chgFieldRows(was, now, moved) {
-    const w = was || {}, n = now || {}, changed = (ks) => ks.some((k) => moved.indexOf(k) >= 0);
+  /** One field's before and after as the editor words it: a row headed by the field, the old struck and the new underlined. */
+  function chgPair(label, was, now) {
+    const p = chgWords(was, now);
+    return '<div class="chg-ed"><span class="k">' + esc(label) + "</span>" + chgRun(p.pre, p.was, p.now, p.post) + "</div>";
+  }
+  /** The fields of a card the text rows leave out (intents, next cards, keywords, and the Advanced fold's), changed or whole. */
+  function chgFieldsHtml(was, now, moved) {
+    const w = was || {}, n = now || {}, changed = (ks) => !moved || ks.some((k) => moved.indexOf(k) >= 0);
     const intents2 = (c) => (c.requests || []).map((id) => { const t = intents().find((x) => x.id === id); return t ? intentLabel(t) : id; }).join(", ");
     const nexts = (c) => nextIds(c).map((id) => titleShown(cardById(id)) || id).join(", ");
     const adv = (c) => (c.bodyShape && c.bodyShape !== "plain") || c.allIntents || c.intentTop || pinOf(c) ? advWords(c) : "";
-    const pair = (what, x, y) => { const p = chgWords(x, y); return { what, run: chgRun(p.pre, p.was, p.now, p.post) }; };
-    const out = [];
-    if (changed(["requests"]) && (intents2(w) || intents2(n))) out.push(pair(T("Scenarios"), intents2(w), intents2(n)));
-    if (changed(["next"]) && (nexts(w) || nexts(n))) out.push(pair(T("Next replies"), nexts(w), nexts(n)));
-    if (changed(["k"]) && (w.k || n.k)) out.push(pair(T("Keywords"), String(w.k || ""), String(n.k || "")));
-    if (changed(["bodyShape", "allIntents", "intentTop", "lockLang"]) && (adv(w) || adv(n))) out.push(pair(T("Advanced"), adv(w), adv(n)));
+    let out = "";
+    if (changed(["requests"]) && (intents2(w) || intents2(n))) out += chgPair(T("Scenarios"), intents2(w), intents2(n));
+    if (changed(["next"]) && (nexts(w) || nexts(n))) out += chgPair(T("Next replies"), nexts(w), nexts(n));
+    if (changed(["k"]) && (w.k || n.k)) out += chgPair(T("Keywords"), String(w.k || ""), String(n.k || ""));
+    if (changed(["bodyShape", "allIntents", "intentTop", "lockLang"]) && (adv(w) || adv(n))) out += chgPair(T("Advanced"), adv(w), adv(n));
     return out;
   }
-  /** One plain sentence in a row's place for words. */
-  const chgSaid = (s) => '<div class="fl">' + esc(s) + "</div>";
-  /** THE CHANGES BY THE PUBLISH WINDOW'S COUNTS: `n` new replies, `c` changed, `r` retired or deleted, `o` the rest of the catalog
-   *  (categories, scenarios, variables, quick facts, languages). A row is a reply and a language (or a field), {e, t, what, run}, and a
-   *  replace's place carries `spot`; a reply new in this draft keeps every change of it under `n`. Rows of one reply sit together. */
-  function prRows() {
-    const out = { n: [], c: [], r: [], o: [] }, keyed = { n: [], c: [], r: [], o: [] };
-    const list = S.chg && S.open && samePath(S.chg.dir, S.open.dir) ? (S.chg.list || []).filter((e) => !chgNote(e)) : [];
-    const born = new Set();
-    list.forEach((e) => (e.cards || []).forEach((c) => { if (c && !c.was && c.now) born.add(c.id); }));
-    const ls = (card) => Array.from(new Set(Object.keys((card && card.title) || {}).concat(Object.keys((card && card.body) || {}))));
-    list.forEach((e) => {
-      const d = e.did;
-      if (d && d.kind === "replace" && Array.isArray(d.spots) && d.spots.length) {
-        const first = d.spots[0], k = first.id ? (born.has(first.id) ? "n" : "c") : "o", key = "replace:" + e.n;
-        out[k].push({ e, t: "", what: "", run: chgSaid(chgLine(e).line), key });
-        d.spots.forEach((s, i) => {
-          const c = s.id ? cardById(s.id) : null;
-          out[k].push({ e, t: s.id ? (c ? titleShown(c) : s.id) : T("Quick facts"), what: s.lang ? langName(s.lang) : "",
-            run: s.undone ? chgRun(s.pre, "", "", s.was + s.post) : chgRun(s.pre, s.was, d.to, s.post), spot: i, off: !!s.undone, key });
-        });
-        return;
+  /** A card added or deleted, whole: its title, its text by language, and the fields beside them, all underlined or all struck. */
+  function chgWholeHtml(c) {
+    const card = c.now || c.was || {}, added = !!c.now;
+    const run = (t) => (added ? chgRun("", "", t, "") : chgRun("", t, "", ""));
+    const ls = Array.from(new Set(Object.keys(card.title || {}).concat(Object.keys(card.body || {}))));
+    const cat = tags().find((x) => x.id === card.shelf);
+    return '<div class="chg-sl"><b>' + esc(chgTitle(c)) + "</b></div>"
+      + (cat ? '<div class="chg-ed"><span class="k">' + esc(T("Category")) + "</span>" + run(label(cat)) + "</div>" : "")
+      + ls.map((l) => '<div class="chg-ed"><span class="k">' + esc(langName(l)) + "</span>" + run(text(card.title, l)) + run(text(card.body, l)) + "</div>").join("")
+      + chgFieldsHtml(added ? {} : card, added ? card : {}, null);
+  }
+  /** A change beyond the cards: the categories and intents that were added, taken away or renamed, and what else moved, key by key. */
+  function chgOtherHtml(o) {
+    const keys = o.keys || [], was = o.was || {}, now = o.now || {}, said = (v) => (Array.isArray(v) ? v.map((x) => (x && typeof x === "object" ? x.code || x.name || x.id || stable(x) : String(x))).join(", ")
+      : v && typeof v === "object" ? Object.keys(v).sort().map((k) => k + ": " /* few-forms: a name, not a count */ + (typeof v[k] === "string" ? v[k] : stable(v[k]))).join("; ") : v == null ? "" : String(v));
+    return keys.map((k) => {
+      if (k === "tags") {
+        const a = new Map((was.tags || []).map((t) => [t && t.id, t])), b = new Map((now.tags || []).map((t) => [t && t.id, t]));
+        return Array.from(new Set([...a.keys(), ...b.keys()])).filter((id) => stable(a.get(id)) !== stable(b.get(id))).map((id) => {
+          const t = a.get(id) || b.get(id) || {};
+          return chgPair(t.kind === "request" ? T("Scenarios") : T("Category"), a.has(id) ? label(a.get(id)) : "", b.has(id) ? label(b.get(id)) : "");
+        }).join("");
       }
-      (e.cards || []).forEach((c) => {
-        if (!c) return;
-        const t = chgTitle(c), into = (k, what, run) => out[k].push({ e, t, what, run, key: "card:" + c.id });
-        if (!c.was || !c.now || (!!c.now.retired && !c.was.retired)) {
-          const card = c.now && !c.now.retired ? c.now : c.was || c.now, added = !c.was;
-          ls(card).forEach((l) => into(added ? "n" : "r", langName(l), added ? chgRun("", "", text(card.body, l) || text(card.title, l), "")
-            : chgRun("", text(card.body, l) || text(card.title, l), "", "")));
-          return;
-        }
-        const k = born.has(c.id) ? "n" : "c", moved = chgMoved(c.was, c.now);
-        moved.filter((f) => f === "title" || f === "body" || f === "note").forEach((f) => chgMoved(c.was[f], c.now[f]).forEach((l) => {
-          const p = chgWords((c.was[f] || {})[l], (c.now[f] || {})[l]);
-          into(k, f === "body" ? langName(l) : langName(l) + " · " + (f === "title" ? T("Title") : T("Note")), chgRun(p.pre, p.was, p.now, p.post));
-        }));
-        if (moved.indexOf("shelf") >= 0) {
-          const from = tags().find((x) => x.id === c.was.shelf), to = tags().find((x) => x.id === c.now.shelf);
-          into(k, T("Category"), chgRun("", from ? label(from) : "", to ? label(to) : "", ""));
-        }
-        if (moved.indexOf("commits") >= 0) into(k, "", c.now.commits ? chgSaid(T("This reply commits the firm") + " · " + T("Desks then show it with a stamp."))
-          : chgRun("", T("This reply commits the firm"), "", ""));
-        if (moved.indexOf("retired") >= 0 && !c.now.retired) into(k, "", chgSaid(T("Restored the reply “{TITLE}”", { TITLE: t })));
-        chgFieldRows(c.was, c.now, moved).forEach((x) => into(k, x.what, x.run));
-      });
-      const o = e.other;
-      if (o) (o.keys || []).forEach((key) => {
-        const was = o.was || {}, now = o.now || {};
-        if (key === "tags") {
-          const x = new Map((was.tags || []).map((t) => [t && t.id, t])), y = new Map((now.tags || []).map((t) => [t && t.id, t]));
-          Array.from(new Set([...x.keys(), ...y.keys()])).filter((id) => stable(x.get(id)) !== stable(y.get(id))).forEach((id) => {
-            const t = x.get(id) || y.get(id) || {}, p = chgWords(x.has(id) ? label(x.get(id)) : "", y.has(id) ? label(y.get(id)) : "");
-            out.o.push({ e, t: t.kind === "request" ? T("Scenarios") : T("Category"), what: "", run: chgRun(p.pre, p.was, p.now, p.post), key: "tag:" + id });
-          });
-          return;
-        }
-        const said = (v) => (Array.isArray(v) ? v.map((z) => (z && typeof z === "object" ? z.code || z.name || z.id || stable(z) : String(z))).join(", ")
-          : v && typeof v === "object" ? Object.keys(v).sort().map((z) => z + ": " /* few-forms: a name, not a count */ + (typeof v[z] === "string" ? v[z] : stable(v[z]))).join("; ") : v == null ? "" : String(v));
-        const p = chgWords(said(was[key]), said(now[key]));
-        out.o.push({ e, t: key === "langs" || key === "commentLang" ? T("Languages") : key === "variables" ? T("Variables") : T("Catalog"), what: "",
-          run: chgRun(p.pre, p.was, p.now, p.post), key: "other:" + key });
-      });
-      if (e.facts) { const p = chgWords(e.facts.was, e.facts.now); out.o.push({ e, t: T("Quick facts"), what: "", run: chgRun(p.pre, p.was, p.now, p.post), key: "facts" }); }
-    });
-    /* Newest first, and every row of one reply (or one replace) beside the first of them: one pass, as a change may hold thousands. */
-    Object.keys(out).forEach((k) => {
-      const by = new Map();
-      out[k].forEach((x) => { const g = by.get(x.key); if (g) g.push(x); else by.set(x.key, [x]); });
-      by.forEach((g) => { for (const x of g) keyed[k].push(x); });
-    });
-    return keyed;
+      return chgPair(k === "langs" || k === "commentLang" ? T("Languages") : k === "variables" ? T("Variables") : T("Catalog"), said(was[k]), said(now[k]));
+    }).join("");
   }
-  /** How many each count says: the strip's replies for `n`, `c` and `r`, the changes listed for `o`. */
-  function prTally(p) {
-    const st = (p && p.strip) || { first: true, groups: [] }, tally = { u: 0, c: 0, n: 0, r: 0 };
-    st.groups.forEach((g) => g.cards.forEach((k) => { tally[k] = (tally[k] | 0) + 1; }));
-    if (st.first) { tally.n = tally.u + tally.c + tally.n; tally.c = 0; tally.r = 0; }
-    tally.o = new Set(prRows().o.map((x) => x.e)).size;
-    return tally;
-  }
-  /** The open count's changes, in place under the counts: a row a change, its reply named once, before and after, the time and one
-   *  Undo on its first row (a replace's places each their own Undo here); the list asks for nothing, open or shut. */
-  function prListHtml(said) {
-    const k = S.prList;
-    if (!k) return "";
-    const all = prRows(), first = !!(S.plan && S.plan.strip && S.plan.strip.first);
-    /* a first edition counts every reply as new, so its one count opens the replies changed too */
-    const rows = (k === "n" && first ? all.n.concat(all.c) : all[k]) || [], g = S.chg && S.open && samePath(S.chg.dir, S.open.dir) ? S.chg : null;
-    let last = null;
-    const seen = new Set();
-    return '<div class="pwc-list" id="pwcList" role="region" aria-label="' + esc(said || "") + '">' + chgNoteHtml(g) + rows.map((r) => {
-      const t = r.t === last ? "" : r.t, first = !seen.has(r.e) && r.spot == null;
-      last = r.t; seen.add(r.e);
-      const btn = r.spot != null ? (r.off ? '<span class="tm">' + esc(T("undone")) + "</span>"
-        : '<button type="button" class="btn sm" data-act="pr-spot" data-n="' + r.e.n + '" data-i="' + r.spot + '">' + esc(T("Undo here")) + "</button>")
-        : first ? '<button type="button" class="btn sm" data-act="pr-undo" data-n="' + r.e.n + '">' + I("undo") + esc(T("Undo")) + "</button>" : "<span></span>";
-      return '<div class="pwc-chg' + (t ? "" : " more") + (r.off ? " off" : "") + '" data-ctx="change" data-n="' + r.e.n + '"><b>' + esc(t) + '</b><span class="w">' + esc(r.what) + "</span>" + r.run
-        + '<span class="tm mono">' + (first && !r.e.elsewhere ? esc(hhmm(r.e.at)) : "") + "</span>" + btn + "</div>"
-        + (first && S.prRoll && S.prRoll.n === r.e.n ? undoRestoreCoverHtml() : "");
-    }).join("") + "</div><!--pwcList-->";
+  function chgDetailHtml(e) {
+    if (!e) return "";
+    const d = e.did, head = '<h3 class="t">' + esc(chgLine(e).line) + "</h3>";
+    if (d && d.kind === "replace") {
+      const spots = d.spots || [], shown2 = spots.slice(0, 40);
+      return head + '<div class="sc chg-spots">' + shown2.map((s, i) => {
+        const c = s.id ? cardById(s.id) : null;
+        return '<div class="chg-spot' + (s.undone ? " off" : "") + '"><div class="chg-sl"><b>' + esc(s.id ? (c ? titleShown(c) : s.id) : T("Quick facts"))
+          + "</b>" + chgRun(s.pre, s.undone ? "" : s.was, s.undone ? s.was : d.to, s.post) + "</div>"
+          + (s.undone ? '<span class="n">' + esc(T("undone")) + "</span>" : '<button class="btn sm" data-act="chg-spot" data-n="' + e.n
+            + '" data-i="' + i + '">' + esc(T("Undo here")) + "</button>") + "</div>";
+      }).join("") + (spots.length > shown2.length ? '<p class="n">' + esc(T("and {PLACES} more",
+        { PLACES: C(spots.length - shown2.length, "{N} place", "{N} places") })) + "</p>" : "") + "</div>";
+    }
+    const cut = (e.cards || []).length - 40;
+    const body = (e.cards || []).slice(0, 40).map((c) => {
+      if (!c.was || !c.now) return chgWholeHtml(c);
+      const moved = chgMoved(c.was, c.now);
+      if (moved.join() === "shelf") {
+        const from = tags().find((x) => x.id === c.was.shelf), to = tags().find((x) => x.id === c.now.shelf);
+        return '<div class="chg-mv" aria-label="' + esc(T("{TITLE}, from “{FROM}” to “{TO}”", { TITLE: chgTitle(c),
+          FROM: from ? label(from) : "", TO: to ? label(to) : "" })) + '"><b>' + esc(chgTitle(c)) + "</b>" + dotOf(c.was.shelf)
+          + '<span class="n">' + esc(from ? label(from) : "") + "</span>" + I("forward") + dotOf(c.now.shelf) + "<span>"
+          + esc(to ? label(to) : "") + "</span></div>";
+      }
+      if (moved.join() === "commits") return '<p>' + esc(T("This reply commits the firm")) + " · " + esc(T("Desks then show it with a stamp.")) + "</p>";
+      if (moved.join() === "retired") return c.now.retired ? "<p>" + esc(T("Retired in this draft. Once the draft is published, the desks keep it out of sight, together with its stars, own edits and counts, until it is restored.")) + "</p>" : "";
+      return moved.filter((k) => k === "title" || k === "body" || k === "note").map((k) =>
+        chgMoved(c.was[k], c.now[k]).map((l) => { const p = chgWords((c.was[k] || {})[l], (c.now[k] || {})[l]);
+          return '<div class="chg-ed"><span class="k">' + esc(langName(l)) + "</span>" + chgRun(p.pre, p.was, p.now, p.post) + "</div>"; }).join("")).join("")
+        + chgFieldsHtml(c.was, c.now, moved);
+    }).join("") + (cut > 0 ? '<p class="n">' + esc(T("Other changed replies: {N}", { N: cut })) + "</p>" : "")
+      + (e.other ? chgOtherHtml(e.other) : "");
+    const fw = e.facts ? chgWords(e.facts.was, e.facts.now) : null;
+    return head + '<div class="sc">' + body + (fw ? '<div class="chg-ed"><span class="k">' + esc(T("Quick facts")) + "</span>"
+      + chgRun(fw.pre, fw.was, fw.now, fw.post) + "</div>" : "") + "</div>";
   }
   /* ONE QUIET LINE ABOUT THE LIST ITSELF: a damaged list set aside as a copy, or one that cannot be read and
-     was left as it is, at the top of the opened list. No dialog. The clauses on undo are
-     true because only the list's own Undo reads it, and "The catalog itself saves as usual" because the draft and
+     was left as it is. No dialog. The clauses on undo are
+     true because only the Changes screen's own undo reads the list, and "The catalog itself saves as usual" because the draft and
      project.json never do. */
   function chgNoteHtml(g) {
     const n = g && g.note;
@@ -9994,43 +9822,66 @@
       : T("The list of changes could not be read, nor a copy of it written, so changes to this catalog are not being listed here and cannot be undone. The catalog itself saves as usual.");
     return '<p class="lede chg-note" data-note="' + esc(n.kind) + '">' + esc(said) + "</p>"; /* plant:chg-note */
   }
-  /** The list of changes since the last publish read into S.chg, nothing painted; an empty list where it cannot be read. */
-  async function chgRead(dir) {
-    if (!API || typeof API.changesSince !== "function") return null;
-    const r = await Promise.resolve(API.changesSince(dir)).catch((e) => ({ error: String((e && e.message) || e) }));
-    if (!onDir(dir)) return null;
-    S.chg = r && !r.error && Array.isArray(r.list) ? Object.assign(r, { dir }) : { dir, rev: S.open.project.rev | 0, list: [] };
-    S.open.changes = S.chg.list.filter((e) => e.n > 0 && !chgNote(e)).length;
-    return S.chg;
+  function paintChanges() {
+    onScreen("changes");
+    const g = S.chg && S.chg.dir === S.open.dir ? S.chg : null, rev = g ? g.rev : (S.open.project.rev | 0), list = g ? g.list : [];
+    if (S.chgSel != null && !list.some((e) => e.n === S.chgSel)) S.chgSel = null;
+    if (S.chgSel == null && list.length) S.chgSel = list[0].n;
+    const sel = list.find((e) => e.n === S.chgSel);
+    const since = revText(rev, rev === (S.open.project.rev | 0) ? S.open.project.edition : "");
+    $("#main").innerHTML = '<div class="pad"><div class="chg-head"><div><h1 id="chgH">' + esc(list.length
+      ? T("{CHANGES} since rev {REV}", { CHANGES: C(list.length, "{N} change", "{N} changes"), REV: since })
+      : T("The draft is the same as rev {REV}", { REV: since })) + '</h1><p class="lede">'
+      + esc((g && g.published ? T("The last publish was {when}.", { when: when(g.published) }) + " " : "")
+        + (list.length ? T("Each change can be undone on its own; together they make rev {NEXT}.", { NEXT: rev + 1 }) : "")) + "</p></div>"
+      + (list.length ? '<button class="btn solid" data-act="publish">' + I("publish") + esc(T("Publish rev {n}", { n: rev + 1 })) + "</button>" : "")
+      + "</div>" + chgNoteHtml(g) + (list.length ? '<div class="cols chg-cols"><div class="pane chg-list" id="chgList">' + list.map(chgRowHtml).join("")
+        + '</div><div class="pane chg-detail" id="chgDetail">' + chgDetailHtml(sel) + "</div></div>" : "")
+      + (S.err ? '<div class="dashed" style="margin-top:14px">' + esc(errText()) + "</div>" : "") + "</div>";
   }
-  /** A change, or one place of a replace, undone from the publish window's list: the draft taken as the answer has it, the list
-   *  and the window's counts, strip and checks read again (prReread), the note being written kept. Undoing a restore that later
-   *  changes sit after asks first, in the list under its row (S.prRoll), since those changes are dropped too. */
+  async function chgLoad() {
+    const dir = S.open.dir;
+    const r = await API.changesSince(dir);
+    if (!onDir(dir)) return false;
+    if (!r || r.error) { S.chg = { rev: S.open.project.rev | 0, list: [] }; S.err = errOf(r); paint(); return true; }
+    const newest = r.list.reduce((m, e) => Math.max(m, e.n), 0);
+    if (S.chg && S.chg.dir === dir && newest > S.chgSeen) { const e = r.list.find((x) => x.n === newest);
+      if (e) tell(T("A new change: {LINE}", { LINE: chgLine(e).line })); }
+    S.chg = Object.assign(r, { dir }); S.chgSeen = Math.max(S.chgSeen, newest); S.open.changes = r.list.filter((e) => e.n > 0 && !chgNote(e)).length;
+    S.err = null;
+    if (S.section === "changes") paint();
+    return true;
+  }
+  /** A change, or one place of a replace, undone: the draft taken as the answer has it, the list read again, the row
+   *  leaving and the rest closing up, the counts rolling. */
   async function chgUndo(n, spot) {
     const dir = S.open.dir, e = S.chg && S.chg.list.find((x) => x.n === n);
     if (!e) return;
     const line = chgLine(e).line;
     await flush(); await flushFacts();
+    /* A rollback with journal entries after it drops those entries. Say how many, and wait. */
     const sure = S.rollYes === n;
     if (sure) S.rollYes = null;
-    S.prRoll = null;
     if (!sure && spot == null && e.did && e.did.kind === "rollback") {
       const fresh = await API.changesSince(dir);
       if (!onDir(dir)) return;
-      if (!fresh || fresh.error) { S.err = errOf(fresh); paintCover(); return; }
+      if (!fresh || fresh.error) { S.err = errOf(fresh); paintMain(); return; }
       const row = fresh.list && fresh.list.find((x) => x.n === n);
       const later = row && row.later > 0 ? row.later | 0 : 0;
       if (later > 0) {
         S.chg = Object.assign(fresh, { dir });
-        S.prRoll = { n, later };
+        S.open.changes = fresh.list.filter((x) => x.n > 0 && !chgNote(x)).length;
+        S.rollLater = later;
+        S.rollHold = n;
+        S.cover = "undo-restore";
         S.err = null;
-        prRepaint();
+        paint();
         return;
       }
     }
     const r = await API.undoChange(dir, n, spot);
     if (!onDir(dir)) return;
-    if (!r || r.error) { S.err = errOf(r); paintCover(); return; }
+    if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
     if (r.refused) return;
     const stamp = new Map(cards().filter((c) => c.edited).map((c) => [c.id, c.edited])), snap = mlSnap();
     S.open.draft = r.draft; cards().forEach((c) => { if (stamp.has(c.id)) c.edited = stamp.get(c.id); });
@@ -10038,17 +9889,32 @@
     S.open.counts = r.counts || S.open.counts; S.open.lint = r.lint || S.open.lint; S.open.awaiting = r.awaiting || S.open.awaiting;
     if (r.likely) S.open.likely = r.likely;
     if (r.looks) S.open.looks = r.looks;
-    S.err = null; S.undo = null; paintUndo(); touchRail();
-    await chgRead(dir);
-    await prReread(dir);
+    S.err = null; S.undo = null; paintUndo();
+    const before = rectsOf(document.querySelectorAll("#chgList .chg-row"));
+    const row = spot == null ? document.querySelector('#chgList .chg-row[data-n="' + n + '"]') : null;
+    const h = $("#chgH"), was = h ? h.textContent : "";
+    const done = () => chgLoad().then(() => {
+      const old = new Map(); before.forEach((rect, el) => old.set(el.getAttribute("data-n"), rect));
+      Array.from(document.querySelectorAll("#chgList .chg-row")).forEach((el) => { const a = old.get(el.getAttribute("data-n"));
+        if (a && el.getBoundingClientRect) { const b = el.getBoundingClientRect();
+          if (Math.abs(a.top - b.top) > 0.5) glideAnim(el, [{ transform: "translateY(" + (a.top - b.top) + "px)" }, { transform: "none" }], 240); } });
+      const h2 = $("#chgH");
+      if (h2 && was && h2.textContent !== was) glideAnim(h2, [{ opacity: 0.4, transform: "translateY(-30%)" }, { opacity: 1, transform: "none" }], tier("roll", 300));
+      railRoll();
+    });
+    const a = row ? glideAnim(row, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(-14px)" }], 180, { fill: "forwards", fade: false }) : null;
+    if (a) a.finished.then(done, done); else await done();
     tell(T("Undone: {LINE}", { LINE: line }));
     statusEvent(T("Undone: {LINE}", { LINE: line }));
   }
 
-  /* THE FOURTH KIND, A SUGGESTION (board 814, S3e): a likely commitment or a number changed elsewhere, src/studio.mjs's,
-     worded here in the copywriter's words. Its pill is the plain `note` chip, which is neither a fault's fill nor the awaiting
-     state's dashes. */
-  const sugRow = (r) => (r.severity !== "suggestion" ? null : r.kind === "changed-number" ? {
+  /* THE FOURTH KIND, A SUGGESTION (board 814, S3e): a likely commitment and a path that ends, both src/studio.mjs's
+     (suggestionsOf), worded here in the copywriter's L1 to L6. Its pill is the plain `note` chip, which is neither a
+     fault's fill nor the awaiting state's dashes, and Jump lands on the tick or on Add a card, where the decision is. */
+  const sugRow = (r) => (r.severity !== "suggestion" ? null : r.kind === "ends" ? {
+    what: T("terminus: nothing comes next on the path"),
+    why: T("before it on the path: {FROM}", { FROM: (r.from || []).join(", ") }),
+  } : r.kind === "changed-number" ? {
     what: T("Still uses {NUMBER}", { NUMBER: r.number }),
     why: r.fromTitle ? T("Removed from {FROM}", { FROM: r.fromTitle }) : T("Removed from another reply"),
   } : {
@@ -10056,8 +9922,17 @@
     whatHtml: withHtml(T("“{PHRASE}” reads like a commitment", { PHRASE: "{PHRASE}" }), "PHRASE", phraseHtml(r.phrase)),
     why: T("recognised by: {RULE}", { RULE: ruleSaid(r.ruleKind) || r.rule || "" }),
   });
-  /* THE THIRD KIND, AWAITING: one finding however many replies it covers, so it names no reply; its own dashed pill is neither
-     Error nor Warning. */
+  /* THE THIRD KIND IS A ROW IN THIS TABLE, ruled by over the drawing that
+     kept the list to faults (board 544). The objection to it was that a row under "What is
+     wrong" calls the state a fault; the answers to that are the row's own dashed pill, which
+     is the one treatment on this screen that is neither Error nor Warning, and the sentence
+     under the table, which says in words that the draft publishes as it stands. What the list
+     must not do is count a thing it does not show, which is what it did while the cover said
+     eight and the rail said two.
+
+     AN AWAITING ROW NAMES NO CARD AND JUMPS NOWHERE, because it is one finding however many
+     cards it covers. Its act narrows the cards table to those cards instead, which is the
+     same act the strip above that table performs and lands in the same place. */
   const waitRow = (r) => (r.severity !== "awaiting" ? null : {
     pill: T("Awaiting"),
     what: r.cards == null
@@ -10072,8 +9947,9 @@
       WORDS: r.byLang && r.byLang[l] && r.byLang[l].length ? r.byLang[l].join(", ") : T("none") })).join("; "),
   });
 
-  /** One finding as Studio words it, for a card's own Checks fold and the publish window's checks: the pill's class and word, the
-   *  sentence (as text, and as markup where a phrase is drawn in it) and the reason. */
+  /** One finding as the Checks list words it, for the list's row and for a card's own Checks fold (board 1018, piece K): the pill's
+   *  class and word, the sentence (as text, and as markup where a phrase is drawn in it) and the reason. The two surfaces word a
+   *  finding by this one function, so a card's fold never says what the list does not. */
   function lintLine(r) {
     const a = waitRow(r), g = sugRow(r), n = numRow(r);
     return {
@@ -10087,6 +9963,85 @@
     };
   }
 
+  function paintLint() {
+    onScreen("lint");
+    const f = S.open.lint;
+    let rows = f.rows;
+    if (S.lfilter === "errors") rows = rows.filter((r) => r.severity === "error");
+    if (S.lfilter === "warnings") rows = rows.filter((r) => r.severity === "warning");
+    if (S.lfilter === "awaiting") rows = rows.filter((r) => r.severity === "awaiting");
+    if (S.lfilter === "suggestions") rows = rows.filter((r) => r.severity === "suggestion");
+    /* A LIKELY COMMITMENT IS NEVER A ROW OF THIS TABLE: it is answered under its kind (bkHtml), or in its card by the stamp and
+       the margin's bubble F8 walks to, and nowhere else. */
+    rows = rows.filter((r) => !(r.severity === "suggestion" && r.kind === "commitment")); /* plant:cmr-table */
+    const kinds = bkOn();
+    const body = rows.map((r) => {
+      const ln = lintLine(r), a = ln.a, g = ln.g;
+      /* A FINDING IS AN OBJECT (board 901): its sentence, the card it names, and its own buttons. */
+      const named = a ? "" : g ? r.card : r.go && r.go.section === "cards" ? r.go.id : "";
+      return '<tr data-ctx="finding"' + (named ? ' data-id="' + esc(named) + '"' : "") + ">"
+      /* NO GLYPH IN THESE TWO PILLS, and the set names one for each of them. Measured in the
+         window on 2026-09-18: a chip is an 11.5px word in a 20px pill, so the glyph comes in at
+         14px, and lint-error is three lines with a barred circle over them - magnified six times
+         it is the right drawing and at 14px it is a smudge beside the word. The pill's own
+         treatment already says which severity it is. */
+      + '<td><span class="chip ' + ln.cls + '">' + esc(ln.pill) + "</span></td>"
+      + '<td class="t-title">' + (ln.whatHtml || esc(ln.what)) + "</td>"
+      + "<td>" + esc(a ? a.where : r.where) + "</td>"
+      + '<td class="wide-only">' + esc(ln.why) + "</td>"
+      + '<td style="text-align:right">' + (a
+        ? (Array.isArray(r.ids) && r.ids.length
+          ? '<button class="btn sm" data-act="await-show">' + I("filter")
+            + esc(T("Show the replies")) + "</button>"
+          : "")
+        : r.go
+        ? '<button class="btn sm" data-act="jump" data-id="' + esc(r.go.id)
+          + '" data-sec="' + esc(r.go.section) + '" data-fld="' + esc(r.go.field)
+          + '" data-l="' + esc(r.go.lang) + '"' + (ckJumpReply(r) == null ? "" : ' data-rp="' + ckJumpReply(r) + '"') /* plant:ck-jump-rp */
+          + ">" + esc(T("Jump to it")) + "</button>"
+          /* A SUGGESTION IS ANSWERED FROM ITS ROW TOO (S3e-2): Dismiss, the editor's own answer, and for a path's end
+             the Paths map at that card (S3c carve B), where the way on is drawn. */
+          + (g && r.kind === "ends"
+            ? '<button class="btn sm" data-act="paths-show" data-id="' + esc(r.card) + '">' + I("paths")
+              + esc(T("Show on the Paths map")) + "</button>"
+              + '<button class="btn sm" data-act="end-dismiss" data-id="' + esc(r.card) + '">' + esc(T("Dismiss")) + "</button>"
+            : g && r.kind === "changed-number"
+            ? '<button class="btn sm" data-act="number-dismiss" data-id="' + esc(r.card) + '" data-num="'
+              + esc(r.numberKey || "") + '" data-from="' + esc(r.from || "") + '">' + esc(T("Dismiss")) + "</button>"
+            : "")
+        : "") + "</td></tr>";
+    });
+    const tail = (f.errors
+      ? '<div class="dashed" style="margin-top:14px">'
+        + esc(notelessSaid(f.rows) || T("Publishing with them needs a note saying why, and the note is kept in the"
+                + " archive.")) + "</div>"
+      : "")
+      /* THE ONE SENTENCE THAT SAYS THE THIRD KIND IS NOT A FAULT, said once under the list and
+         not on every row of it. What it reports is the ruling (board 510). */
+      + ((f.awaiting || 0)
+        ? '<div class="dashed" style="margin-top:14px">'
+          + esc(T("It is a state, not a fault: the draft publishes as it stands, and the count"
+                  + " travels with it.")) + "</div>"
+        : "")
+      /* AND THE ONE THAT SAYS A SUGGESTION IS NOT ONE EITHER (L7), on the same terms as the awaiting state's. */
+      + ((f.suggestions || 0)
+        ? '<div class="dashed" style="margin-top:14px">'
+          + esc(T("A suggestion waits for your decision and never holds up publishing.")) + "</div>"
+        : "")
+      + ((f.ends || 0)
+        ? '<div class="dashed" style="margin-top:14px">'
+          + esc(T("Termini are listed but not counted: most paths are meant to reach one.")) + "</div>"
+        : "");
+    $("#main").innerHTML = '<div class="pad">' + (kinds ? bkHtml() : "<h1>" + esc(T("What the checks found")) + "</h1>"
+      + '<p class="lede">'
+      + esc(T("Run on open, on import, and again before you publish. Jump goes to the reply with the finding still on screen.")) + "</p>")
+      /* "FINDING", NOT "WHAT IS WRONG" (S3e, the copywriter's note 9): one neutral heading over four kinds, two of which
+         are not faults; the pill says which kind a row is. "What is wrong" stays the import cover's, over faults alone. */
+      + (kinds && !rows.length ? "" : '<div class="pane"><table><tr><th></th><th>' + esc(T("Finding")) + "</th><th>"
+      + esc(T("Where")) + '</th><th class="wide-only">' + esc(T("Why it fired"))
+      + "</th><th></th></tr>" + body.join("") + "</table></div>")
+      + tail + "</div>";
+  }
   /* A linked copy this Studio already holds of `from`: a library copy has no team, a base copy names the followed team. */
   function heldLinked(from, team) {
     const id = String(from || "");
@@ -10290,7 +10245,7 @@
     const warn = going
       ? '<div class="dashed lsgo"><p class="lsh">' + esc(T("Remove {LANG} and its text?", { LANG: r.name })) + "</p>"
         + "<p>" + esc(r.held ? T("A published revision keeps a copy of it.") : T("This catalog has no other copy of it.")) + "</p>"
-        + "<p>" + esc(T("The removal can be undone from the list of changes in the Publish window.")) + "</p>"
+        + "<p>" + esc(T("The removal can be undone from Changes.")) + "</p>"
         + '<p class="row2 lsc">' + langCount(T("Replies"), r.cards, L.of.cards)
         + langCount(T("Scenarios"), r.intents, L.of.intents)
         + langCount(T("Categories"), r.cats, L.of.cats)
@@ -10525,6 +10480,8 @@
     if (S.section === "cards") return paintCards();
     if (S.section === "categories") return paintTags("shelf", T("Categories"));
     if (S.section === "intents") return paintTags("request", T("Scenarios"));
+    if (S.section === "lint") return paintLint();
+    if (S.section === "changes") return paintChanges();
     if (S.section === "archive") return paintArchive();
     if (S.section === "cardhist") return paintCardHist();
     if (S.section === "audit") return paintAudit();
@@ -10532,6 +10489,7 @@
     if (S.section === "facts") return paintFacts();
     if (S.section === "variables") return paintVariables();
     if (S.section === "paths") return paintPaths();
+    if (S.section === "import") return paintImportAffordance();
     if (S.section === "proposals") return paintProposals();
     if (S.section === "settings") return paintProjectSettings();
     return paintCards();
@@ -11298,7 +11256,7 @@
     "period (declared, not computed)": T("Period (declared, not computed)"), "since": T("Since"),
     "uses": T("Uses"), "intents": T("Scenarios"), "misses": T("Misses"), "langs": T("Langs"),
     "card": T("Reply"), "title": T("Title"), "desks": T("Team members"), "last used": T("Last used"),
-    "first published": T("First published"), "rev": T("Revision"),
+    "first published": T("First published"),
   });
   const headWord = (h) => HEAD_WORD()[h] || h;
 
@@ -11667,8 +11625,7 @@
     const foot = esc(T("Counted from the answers of {D} team members. A team member that has not answered is not a team member with no"
       + " use: nothing above counts it. How each figure is counted is under Every answer.", { D: v.answers.desks }));
     const every = esc(T("Every answer"));
-    const kept = monthRows(t).filter((r) => barHit(htmlSaid(r.s + " " + r.f)));
-    return '<div class="pane st-month" id="stBody">' + (kept.length || !searchFold(S.q) ? "" : statsNoneHtml()) + kept.map((r) => '<div class="sm-row' + (r.act ? " act" : "")
+    return '<div class="pane st-month" id="stBody">' + monthRows(t).map((r) => '<div class="sm-row' + (r.act ? " act" : "")
       + '" data-row="' + r.key + '"><p class="sm-s">' + r.s + '</p><div class="sm-f">' + r.f + "</div></div>").join("")
       + '<div class="sm-foot">' + foot.split(every).join('<button class="lnk" data-act="stats-view" data-v="every">' + every
         + "</button>") + "</div></div>";
@@ -11708,9 +11665,7 @@
       + '<span><i class="nobody"></i>' + esc(T("By nobody: {N}", { N: c.rotting || 0 })) + "</span>"
       + "<span>" + esc(T("Not judged: {N}", { N: c.notJudged || 0 })) + "</span></div></div>" : "";
     /* Most used */
-    /* THE BAR'S WORDS narrow each list to the replies whose title holds them, and its count says how many it shows. */
-    const hitCard = (id, said) => barHit(cardById(id) ? titleShown(cardById(id)) : said);
-    const topRows = ((S.statsAll.top && v.top.every) || v.top.rows || []).filter((r) => hitCard(r[0], r[1]));
+    const topRows = ((S.statsAll.top && v.top.every) || v.top.rows || []);
     const max = Math.max(1, ...topRows.map((r) => +r[2] || 0));
     const top = '<div class="pane fg-pane">' + fgHead("top", T("Most used replies"),
       esc(T("Only answers counted within the period rank the replies.")) + " "
@@ -11723,7 +11678,7 @@
        happens next with Undo where the row was (F15 to F17). */
     const beat = S.fgBeat && S.open && S.fgBeat.dir === S.open.dir ? S.fgBeat : null;
     const note = S.statsAdopted && S.open && S.statsAdopted.dir === S.open.dir && !beat ? S.statsAdopted : null;
-    const list = statsPaths().filter((p) => hitCard(p.from, "") || hitCard(p.to, "")).slice(0, 5);
+    const list = statsPaths().slice(0, 5);
     if (beat && !list.some((p) => pmSame(p, beat))) list.splice(Math.min(beat.at, list.length), 0, beat);
     const pathRow = (p) => {
       const on = beat && pmSame(p, beat);
@@ -11749,7 +11704,7 @@
       + '<div class="fg-foot"><button class="btn sm" data-act="' + (list.length ? "paths-show" : "section") + '" data-'
       + (list.length ? 'id="' + esc(list[0].from) + '"' : 'v="paths"') + ">" + I("paths") + esc(T("Open the Paths map")) + "</button></div></div>";
     /* Cards nobody used */
-    const rot = v.rotting, rotRows = ((S.statsAll.rotting && rot.every) || rot.rows || []).filter((r) => hitCard(r[0], r[1]));
+    const rot = v.rotting, rotRows = ((S.statsAll.rotting && rot.every) || rot.rows || []);
     const rotWhy = rot.why === "nothing published yet" ? esc(T("Nothing has been published yet, so no reply has a date to be judged by."))
       : rot.why === "no desk declared a period" ? esc(T("No team member declared a period, so there is no span to judge a reply against."))
       : esc(T("A reply is here when no team member that answered reports a use of it within the period and it was published before {FROM}. A reply published after that day is not judged.", { FROM: v.window.from }));
@@ -11759,8 +11714,7 @@
       + (rot.all ? '<div class="fg-foot">' + (rot.all > 10 ? moreBtn("rotting", rot.all) : "")
         + '<button class="btn sm solid" data-act="stats-show-cards">' + I("cards")
         + esc(rot.all === 1 ? T("Show it in Replies") : T("Show them in Replies")) + "</button></div>" : "") + "</div>";
-    const none = searchFold(S.q) && !topRows.length && !list.length && !rotRows.length ? statsNoneHtml() : "";
-    return '<div id="stBody" class="st-figures"><div class="pane fg-top">' + tiles + cover + "</div>" + none
+    return '<div id="stBody" class="st-figures"><div class="pane fg-top">' + tiles + cover + "</div>"
       + '<div class="fg-grid">' + top + paths + rotting + "</div></div>";
   }
   /** The answer landing In figures: the figures count, the bar fills used and then the unused slide in, the desks light
@@ -12260,8 +12214,7 @@
     const head = (t.head || []).map((h) => "<th>" + esc(headWord(h)) + "</th>").join("");
     /* A DESK SINCE REMOVED (board 900, F2): its row is counted as a record of what it said while trusted, and says so beside
        the desk, in the review queue's own words (the chief of staff's choice: the statistics row too). */
-    /* THE BAR'S WORDS narrow Every answer to the team members' rows that hold them. */
-    const rows = (t.rows || []).filter((r) => barHit((r.cells || []).join(" "))).map((r) => "<tr>"
+    const rows = (t.rows || []).map((r) => "<tr>"
       + r.cells.map((c, i) => '<td class="mono">' + esc(c) + (i === 0 && r.removed /* plant:f2-stats-words */
         ? ' <span class="chip">' + esc(T("From a team member since removed")) + "</span>" : "") + "</td>").join("") + "</tr>").join("");
     const body = !t.folder
@@ -12270,7 +12223,7 @@
         ? '<div class="dashed">' + esc(t.refusal) + "</div>"
         : '<div class="pane" style="margin-top:14px"><h3 class="t">'
           + esc(T("Every answer")) + '</h3><table class="desks"><tr>' + head + "</tr>"
-          + rows + "</table>" + (rows || !(t.rows || []).length ? "" : statsNoneHtml()) + "</div>";
+          + rows + "</table></div>";
     const refused = (t.refused || []).map((r) => '<div class="dashed refused" style="margin-top:14px">'
       + (Array.isArray(r.extra)
         ? "<div>" + esc(T("{FILE} is not counted: it carries {EXTRA}, which this Studio does not"
@@ -13496,7 +13449,7 @@
       bits = cancel()
         + btn("wiz-land", T("Next: land it as a draft"), 1, I("forward"));
     else bits = btn("wiz-cards", T("Go to the replies"), 0, I("cards"))
-      + btn("wiz-review", T("Review"), 1, I("review"));
+      + btn("wiz-lint", T("Open the checks"), 1, I("lint"));
     foot.innerHTML = (S.wiz.plan && S.wiz.step === 0 ? wizClosing() : "") + '<span class="spacer"></span>' + bits; /* plant:oc-line */
     foot.hidden = false;
   }
@@ -13704,8 +13657,7 @@
   const prLeaf = (f) => { const parts = String(f || "").split(/[\\/]+/).filter(Boolean); return parts.length ? parts[parts.length - 1] : ""; };
   /** A counted phrase with its leading figure in bold. */
   const prFig = (said) => esc(said).replace(/^(\d+)/, "<b>$1</b>");
-  /** The rev put into a counted line, bound to the word before it (bindTo), so a line never ends on "rev" (tests/polish.mjs 8). */
-  const prRev = (said, rev) => bindTo(String(said).split("{REV}").join(String(rev)), String(rev));
+  const prRev = (said, rev) => String(said).split("{REV}").join(String(rev));
   /** The use row the Desks screen already read for this roster row, by its id, else by its name. */
   function prUseOf(r) {
     const uses = S.planDesks && Array.isArray(S.planDesks.uses) ? S.planDesks.uses : [];
@@ -13750,64 +13702,27 @@
      edition. */
   function prStripHtml(p, after) {
     const st = p.strip || { first: true, groups: [] };
+    const tally = { u: 0, c: 0, n: 0, r: 0 };
+    st.groups.forEach((g) => g.cards.forEach((k) => { tally[k] = (tally[k] | 0) + 1; }));
+    const out = tally.u + tally.c + tally.n;
     const shade = (k) => (after ? "" : st.first ? " c" : k === "u" ? "" : " " + k);
     const bars = st.groups.map((g) => '<div class="pwc-cat">' + g.cards.filter((k) => !after || k !== "r")
       .map((k) => '<i class="pwc-bar' + shade(k) + '"></i>').join("") + "</div>").join("");
     const labels = st.groups.map((g, i) => '<span class="r' + (i % 2) + '"><span>'
       + esc(firstText(g.label, shown().concat(langs())) || "") + "</span></span>").join("");
-    const lg = prLegend(p, after);
-    return '<div class="pwc-bars" id="pwcBars">' + bars + '</div><div class="pwc-labels" aria-hidden="true">' + labels
-      + '</div><div class="pwc-legend" id="pwcLegend">' + lg.html + "</div>" + (after ? "" : prListHtml(lg.open));
-  }
-  /** The strip's counts, {html, open}: `open` the words of the count whose list is open, else "". */
-  function prLegend(p, after) {
-    const st = p.strip || { first: true, groups: [] };
-    const tally = { u: 0, c: 0, n: 0, r: 0 };
-    st.groups.forEach((g) => g.cards.forEach((k) => { tally[k] = (tally[k] | 0) + 1; }));
-    const out = tally.u + tally.c + tally.n, others = after ? 0 : prTally(p).o;
-    /* A COUNT IS A BUTTON where it has changes to show (none at nought, nor "as in rev"): pressed, its list opens under the counts
-       and pressed again it shuts (the designer's values). */
-    let open = "";
-    const key = (cls, said, k, n) => {
-      const dot = cls == null ? "" : "<i" + (cls ? ' class="' + cls + '"' : "") + "></i>";
-      if (!k || after || !n) return "<span" + (cls === "" ? ' class="pwc-as"' : "") + ">" + dot + prFig(said) + "</span>";
-      if (S.prList === k) open = said;
-      return '<button type="button" class="pwc-cnt' + (S.prList === k ? " on" : "") + '" aria-expanded="' + (S.prList === k) + '" data-act="pr-count" data-k="' + k + '">'
-        + dot + prFig(said) + I("chevron-down") + "</button>";
-    };
+    const key = (cls, said) => "<span><i" + (cls ? ' class="' + cls + '"' : "") + "></i>" + prFig(said) + "</span>";
     const far = (said) => '<span class="pwc-out">' + esc(said) + "</span>";
     const legend = after
       ? key("", prRev(C(out, "{N} reply as in rev {REV}", "{N} replies as in rev {REV}"), revText(p.next, p.edition)))
         + far(T("Since rev {REV}: nothing yet", { REV: revText(p.next, p.edition) }))
       : st.first
-        ? key("c", C(out, "{N} reply, new", "{N} replies, every one new"), "n", out) + (others ? key(null, C(others, "{N} other change", "{N} other changes"), "o", others) : "")
-          + far(T("The first revision of {name}", { name: p.name }))
-        : key("n", C(tally.n, "{N} new reply", "{N} new replies"), "n", tally.n) + key("c", C(tally.c, "{N} reply changed", "{N} replies changed"), "c", tally.c)
-          + key("r", C(tally.r, "{N} reply retired", "{N} replies retired"), "r", tally.r)
-          + (others ? key(null, C(others, "{N} other change", "{N} other changes"), "o", others) : "")
+        ? key("c", C(out, "{N} reply, new", "{N} replies, every one new")) + far(T("The first revision of {name}", { name: p.name }))
+        : key("n", C(tally.n, "{N} new reply", "{N} new replies")) + key("c", C(tally.c, "{N} reply changed", "{N} replies changed"))
+          + key("r", C(tally.r, "{N} reply retired", "{N} replies retired"))
           + key("", prRev(C(tally.u, "{N} reply as in rev {REV}", "{N} replies as in rev {REV}"), revText(p.rev, p.was)))
           + far(prRev(C(out, "{N} reply goes out in rev {REV}", "{N} replies go out in rev {REV}"), revText(p.next, p.edition))); /* plant:txrd-rd6 */
-    return { html: legend, open };
-  }
-  /** The window painted again where it stands, its notes kept: after a count is pressed, or a restore's undo is asked or put away. */
-  function prRepaint() {
-    if (S.cover !== "publish" && S.cover !== "pr-noteam") return;
-    const kept = {};
-    document.querySelectorAll("#dlg textarea[id]").forEach((b) => { kept[b.id] = b.value; });
-    paintCoverOnly();
-    Object.keys(kept).forEach((id) => { const b = document.getElementById(id); if (b) b.value = kept[id]; });
-    if (S.cover === "publish") prLayout();
-  }
-  /** After an Undo from the list: the plan read again, so the counts, the strip and the checks are the draft's as it is now and
-   *  Confirm sends that draft's print; the note being written is kept, and a count with nothing left to show shuts its list. */
-  async function prReread(dir) {
-    if (!API || typeof API.publishPlan !== "function" || (S.cover !== "publish" && S.cover !== "pr-noteam")) return;
-    const r = await API.publishPlan(dir);
-    if (!onDir(dir) || (S.cover !== "publish" && S.cover !== "pr-noteam")) return;
-    if (!r || r.error) { S.err = errOf(r); prRepaint(); return; }
-    S.plan = Object.assign({}, r, S.plan && S.plan.reopened ? { reopened: true } : {});
-    if (S.prList && !(prTally(S.plan)[S.prList] > 0)) S.prList = null;
-    prRepaint();
+    return '<div class="pwc-bars" id="pwcBars">' + bars + '</div><div class="pwc-labels" aria-hidden="true">' + labels
+      + '</div><div class="pwc-legend" id="pwcLegend">' + legend + "</div>";
   }
 
   /* THE EMPTY DISCS (board 976, item 8). Not in the icon set: the team is two people, the
@@ -13868,21 +13783,10 @@
         : T("Publishing sends a catalog to a team.")) + "</p>"
       + (rowsShown ? '<div class="kv pr-teams" data-team-add>' + rowsShown + "</div>" : "")
       + (S.err ? '<div class="kv" data-err><span class="n">' + esc(errText()) + signInBeside() + "</span></div>" : "")
-      + prDraftHtml(x)
       + "</div>"
       + '<div class="foot"><span class="spacer"></span>'
       + '<button class="btn" data-act="cover-close">' + esc(T("Cancel")) + "</button>"
       + '<button class="btn' + (mine.length ? "" : " solid") + '" data-act="pr-team-new">' + I("add") + esc(T("Make a team")) + "</button></div>"; /* plant:pr-noteam-make */
-  }
-  /** IN THE DRAFT: a catalog on no team still reaches its changes, under the same counts as the publish window's, opening the same
-   *  rows with the same Undo (the designer's values). Nothing while the plan is not this catalog's or nothing has changed. */
-  function prDraftHtml(x) {
-    if (!S.plan || !S.open || !samePath(S.plan.dir || S.open.dir, x.dir) || !samePath(S.open.dir, x.dir)) return "";
-    const t = prTally(S.plan);
-    if (!(t.n + t.c + t.r + t.o)) return "";
-    const lg = prLegend(S.plan, false);
-    return '<div class="pwc-nt" data-pr-draft><h3>' + esc(T("In the draft")) + '</h3><div class="pwc-legend" id="pwcLegend">' + lg.html + "</div>"
-      + prListHtml(lg.open) + "</div>";
   }
   /** The catalog at dir is on team now: the Library and the catalog read again, and Publish pressed once more, its step saying so. */
   async function prBackTo(dir, team) {
@@ -14760,6 +14664,7 @@
   const COVER_FROM = {
     "vr-discard": () => (S.vr && S.vr.askNew ? '[data-act="vr-new"]' : '[data-act="vr-open"][data-v=' + cssq(S.vr && S.vr.askOpen) + "]"),
     "restore-edition": () => '[data-act="arch-restore"][data-e=' + cssq(S.restoreEd) + "]",
+    "undo-restore": () => '[data-act="chg-undo"][data-n=' + cssq(S.rollHold) + "]",
     "team-leave": () => '[data-act="team-catalog-leave"][data-team=' + cssq(S.teamLeave && S.teamLeave.teamId)
       + "][data-cat=" + cssq(S.teamLeave && S.teamLeave.catId) + "]",
     "team-letgo": () => '[data-act="team-letgo-ask"]',
@@ -14774,8 +14679,6 @@
     /* Signing out hangs from Account's own button. */
     "signout": () => '[data-act="acct-signout"]',
     "reset-studio": () => '[data-act="reset-studio-ask"]',
-    /* Save's question hangs from that window's Save; the close's from the band's close button. */
-    "studio-close": () => "#winClose",
     /* The three no control opens: the reset's own button, then the Menu. Saved data from a newer
        Studio hung from Studio's name lay over the search box and the side list on every side it fits; from the Menu it
        leaves the side list clear (the product designer's second look). */
@@ -14814,7 +14717,7 @@
   }
   /* A PRESS ELSEWHERE PUTS A HUNG QUESTION AWAY, as its Cancel would: not one in the bubble or on the control it hangs from (that
      act decides), not a notice, and not while it holds typed text (an input or a textarea; a choice is not text), while its own
-     button's act is in flight, or when it has no Cancel to press. */
+     button's act is in flight, or when it has no Cancel to press (the undo-restore question's is its own Keep). */
   let coverFlight = 0;
   function coverAway(t) {
     if (!S.cover || !t || !t.closest || BUBBLE_STAYS.indexOf(S.cover) >= 0 || !coverHangs() || coverFlight > 0 || S.resetBusy) return false;
@@ -14885,8 +14788,8 @@
       : S.cover === "reset-unfinished" ? resetUnfinishedCoverHtml()
       : S.cover === "follow-leave" ? followLeaveCoverHtml()
       : S.cover === "vr-discard" ? vrDiscardCoverHtml()
-      : S.cover === "studio-close" ? studioCloseCoverHtml()
       : S.cover === "restore-edition" ? restoreCoverHtml()
+      : S.cover === "undo-restore" ? undoRestoreCoverHtml()
       : S.cover === "signout" ? signOutCoverHtml() : coverHtml());
     /* a question hung as the blue bubble binds its Polish one-letter words; a cover of another kind is a dialog, not a bubble */
     const dlgHtml = coverHangs() ? plBound(draw) : draw(); /* plant:pl-bind-cover */
@@ -14901,7 +14804,6 @@
     const back = had && typed[had] != null ? document.getElementById(had) : null;
     const first = back || $("#newName") || $("#upName") || $("#newLang")
       || (S.cover === "signout" ? $("#soDefault") : null)
-      || (S.cover === "studio-close" ? $("#scStay") : null)
       || $("#override") || (press ? $("#leadNote-" + prLeadOn()) : null) || $("#inviteName");
     if (first) first.focus();
     /* A REFUSAL IS SAID WHERE THE PRESS WAS: at the foot of a long cover it was painted below
@@ -14954,7 +14856,7 @@
 
   /* ---- the Menu's list (S1: the Menu becomes a list) ----
    *
-   * SETTINGS, ADMINISTRATION WHERE IT IS OFFERED, THE TOUR AND THE ABOUT, the last wearing the version so it
+   * THREE ROWS AND NO FOURTH: Settings, the tour and the About, the last wearing the version so it
    * is readable without opening anything. The tour's row says which step it would open on, as the
    * Settings row does, so nobody presses twice to find out. Static markup outside #main
    * (index.html #menuList), like the discs, so a paint of the work area never takes it down; it
@@ -14968,11 +14870,7 @@
     const v = S.host && S.host.version ? S.host.version : "";
     const row = (act, glyph, said, tail) => '<button type="button" role="menuitem" class="mi" data-act="'
       + act + '" tabindex="-1">' + glyph + "<span>" + esc(said) + "</span>" + (tail || "") + "</button>";
-    /* Administration, for one who may open it, with its key beside it. */
-    const admKey = keyLabel("administration", "");
     return row("settings", I("settings"), T("Settings…"))
-      + (adminOn() ? row("to-admin", I("administration"), T("Administration"), (switchAsking() ? '<i class="adm-tab-dot" data-adm-tab-dot aria-hidden="true"></i>' : "")
-        + (admKey ? '<small class="mono">' + esc(admKey) + "</small>" : "")) : "") /* plant:adm-tab */
       + row("tour-show", I("forward"), st.at > 0
           ? T("Continue the tour ({N} of {OF})", { N: String(st.at + 1), OF: String(TOUR.length) })
           : T("Show tour…"))
@@ -14984,8 +14882,6 @@
     const box = $("#menuList"), btn = $("#btnMenu");
     if (!box) return;
     if (btn) btn.setAttribute("aria-expanded", S.menu ? "true" : "false");
-    /* Who may take a seat waiting: its dot on the Menu's button too, as on the tab and the Menu's Administration line. */
-    if (btn) btn.classList.toggle("adm-ask-dot", adminOn() && switchAsking());
     if (!S.menu) { box.hidden = true; box.innerHTML = ""; return; }
     box.innerHTML = menuHtml();
     box.hidden = false;
@@ -15046,9 +14942,6 @@
       if (!here) acts.push(ctxRow(T("Open"), I("open-project"), () => openDir(dir), where === "row" ? "Enter" : ""));
       if (rename) acts.push(ctxRow(T("Rename"), I("rename"), rename, keyLabel("rename", "F2"))); /* plant:txom-rn4 */
       if (!(p && p.unreadable)) acts.push(ctxRow(T("Export catalog file…"), I("export"), () => catalogFileExport(dir))); /* plant:cf-menu */
-      /* THE SPREADSHEET PAGE'S TWO ACTS, side by side: the import lands in this catalog, the export writes every reply. */
-      if (!(p && p.unreadable)) acts.push(ctxRow(T("Import replies"), I("import"), () => repliesImport(dir)),
-        ctxRow(T("Export replies"), I("export"), () => repliesExport(dir)));
       if (tab) acts.push(ctxRow(T("Close catalog"), I("close"), () => closeTab(dir)));
       if (tab && where === "tab" && S.tabs.length > 1) acts.push(ctxRow(T("Close the other catalogs"), "", () => closeOthers(dir)));
       if (del) acts.push(ctxRow(T("Move to the Recycle Bin"), I("delete"), del, "Delete"));
@@ -15073,6 +14966,16 @@
       if (S.section !== "paths") acts.push(ctxRow(T("Show on the Paths map"), I("paths"), () => pathsOpen(id)));
       return { copy: [[T("Copy the title"), text(c.title, l)], [T("Copy the text"), text(c.body, l)], [T("Copy the id"), id]],
         acts, rename, own: where === "node" };
+    },
+    /* A LINT ROW, in the table or under its kind: its sentence, the card it names, and its own buttons; a row with no
+       Jump of its own opens its card. */
+    finding(el) {
+      const cell = el.querySelector ? el.querySelector(".t-title, .bk-q") : null;
+      const said = cell ? String(cell.textContent || "").replace(/\s+/g, " ").trim() : "";
+      const id = el.getAttribute("data-id") || "", c = cardById(id);
+      const jump = el.querySelector ? el.querySelector('[data-act="jump"]') : null;
+      return { copy: [[T("Copy the finding"), said]].concat(c ? [[T("Copy the reply's title"), text(c.title, cardTitleLang(c))]] : []),
+        acts: c && !jump ? [ctxRow(T("Open the reply"), I("edit"), () => cardOpen(id))] : [] };
     },
     /* AN EDITION IN THE ARCHIVE: the catalog file it keeps, and its row's own pick for the comparison. */
     edition(el) {
@@ -15107,19 +15010,13 @@
       else if (vrChanged(n)) acts.push(ctxRow(T("Back to Etiuda's own"), "", () => { open(); VR_ACTS["vr-back"](); }));
       return { copy: [[T("Copy the variable"), vrShown(n)]], acts, rename, own: false };
     },
-    /* A FINDING'S CARD IN REVIEW: its sentence and the reply it names; its answers are its own buttons. */
-    finding(el) {
-      const key = el.getAttribute("data-key") || "";
-      const x = S.stack && (S.stack.items || []).find((y) => y.key === key);
-      const c = cardById(el.getAttribute("data-id") || "");
-      return { copy: [[T("Copy the finding"), x && x.finding ? lintLine(x.finding).what : ""]]
-        .concat(c ? [[T("Copy the reply's title"), text(c.title, cardTitleLang(c))]] : []) };
-    },
-    /* A CHANGE IN THE PUBLISH WINDOW'S LIST: its line; its Undo is its own button. */
+    /* A CHANGE SINCE THE LAST EDITION: its line, shown, and undone by its own button. */
     change(el) {
       const n = +el.getAttribute("data-n");
-      const e = S.chg && (S.chg.list || []).find((y) => y.n === n);
-      return { copy: [[T("Copy the change"), e ? chgLine(e).line : ""]] };
+      const e = S.chg && (S.chg.list || []).find((x) => x.n === n);
+      const pick = el.querySelector ? el.querySelector('[data-act="chg-pick"]') : null;
+      return { copy: [[T("Copy the change"), e ? chgLine(e).line : ""]],
+        acts: pick ? [ctxRow(T("Show the change"), "", () => run(pick))] : [] };
     },
     /* A PATH THE SCREEN SHOWS AS TEXT: the published file, the inbox, the team's folder. */
     path(el) {
@@ -15367,11 +15264,11 @@
   /* A CARD'S TITLE, kept by Enter or by leaving the field: the language its row shows, saved as the editor saves it. An
      empty title or the same one sends nothing. */
   function cardNameKeep(t) {
-    const id = t.getAttribute("data-id"), l = t.getAttribute("data-l"), c = savedCard(id);
+    const id = t.getAttribute("data-id"), l = t.getAttribute("data-l"), c = cardById(id);
     const v = String(t.value == null ? "" : t.value);
     if (!c || !l || !v.trim() || v === text(c.title, l)) return "same";
     c.title = Object.assign({}, c.title, { [l]: v });
-    queueSave(id, { title: { [l]: v } }, true);
+    queueSave(id, { title: { [l]: v } });
     flush();
     return "keep";
   }
@@ -15452,25 +15349,6 @@
       : edited ? T("Saved the catalog as it stands, with the edits made since revision {REV} ({EDITION}), to {FILE}.", { EDITION: at.edition, REV: at.rev == null ? 0 : at.rev, FILE: r.file })
       : T("Saved the catalog, as in revision {REV} ({EDITION}), to {FILE}.", { EDITION: at.edition, REV: at.rev == null ? 0 : at.rev, FILE: r.file });
     S.err = null; S.sent = r.file; paint(); tell(S.fileToast);
-    return true;
-  }
-  /** Import replies from a catalog's menu: the catalog brought in front, then the Spreadsheet page's own import into it. */
-  async function repliesImport(dir) {
-    if (tabOn() !== dir) await openDir(dir);
-    if (tabOn() !== dir || S.screen !== "project") return false;
-    ACTS.import();
-    return true;
-  }
-  /** Export replies from a catalog's menu: every reply to a sheet, as the Spreadsheet page's Export replies writes it, and where it went said. */
-  async function repliesExport(dir) {
-    if (!API || !API.csvPick || !API.exportCards) return false;
-    S.fileToast = "";
-    const to = await API.csvPick(T("Export replies"));
-    if (!to || to.error || !to.folder) { if (to && to.error) { S.err = errOf(to); paint(); } return false; }
-    const r = await API.exportCards(dir, null, to.folder);
-    if (!r || r.error) { S.err = errOf(r); S.sent = ""; paint(); return false; }
-    S.fileToast = T("Replies exported to {FOLDER}.", { FOLDER: r.folder });
-    S.err = null; S.sent = r.folder; paint(); tell(S.fileToast);
     return true;
   }
   /* ---- A PROJECT TO THE RECYCLE BIN, WITH UNDO (board 901, the sense pass's finding 27) --------------------------
@@ -15567,9 +15445,6 @@
   const STX_MS = 6000;
   let stxKey = "", stxUntil = 0, stxTick = 0, stxOut = null, stxDir = null, stxPrev = null, stxPub = "", stxProb = "", stxClosed = false;
   let stxPx = -1, stxPy = -1;
-  /* THE SIGNATURE (board 1081): the credit, shown once at the opening in the event's place, a little dimmer, and given up to the
-     first news. stxSig says the line shows it; stxSigSpent that it has been shown, so it never returns in the session. */
-  let stxSig = false, stxSigSpent = false;
   const stxName = () => (S.open && (S.open.name || (S.tabs.find((t) => t.dir === S.open.dir) || {}).name)) || "";
   const stxDirHtml = () => '<span class="sb-dir" title="' + esc(T("Catalog folder: {FOLDER}", { FOLDER: S.open.dir })) + '">'
     + '<span class="sr">' + esc(T("Catalog folder: {FOLDER}", { FOLDER: S.open.dir })) + "</span>"
@@ -15611,15 +15486,13 @@
     stxTick = 0;
     if (stxOut) { try { stxOut.cancel(); } catch (e) { /* gone */ } stxOut = null; }
     if (!el || el.hidden) { stxKey = ""; return; }
-    const gone = () => { stxOut = null; stxKey = ""; stxSig = false; el.classList.remove("sig"); el.hidden = true; el.innerHTML = ""; };
+    const gone = () => { stxOut = null; stxKey = ""; el.hidden = true; el.innerHTML = ""; };
     if (now) gone(); else { stxOut = stxFade(el, false, gone); if (!stxOut) gone(); }
   }
   /** An event comes in. The same one again only restarts the clock; a different one replaces what shows, in place. */
-  function stxShow(html, sig) {
+  function stxShow(html) {
     const el = $("#sbEvent");
     if (!el) return;
-    stxSig = !!sig;
-    el.classList.toggle("sig", stxSig);
     stxUntil = Date.now() + STX_MS;
     const shown = !el.hidden;
     if (stxOut) { try { stxOut.cancel(); } catch (e) { /* gone */ } stxOut = null; }
@@ -15631,7 +15504,7 @@
     }
     stxFit();
     if (!stxTick) stxTick = setInterval(() => {
-      if (!stxOut && Date.now() >= stxUntil && (stxSig || !stxOver($("#sbEvent")))) stxEnd(false);
+      if (!stxOut && Date.now() >= stxUntil && !stxOver($("#sbEvent"))) stxEnd(false);
     }, 100);
   }
   /** The words run on to the action buttons and never under them; the folder's path is cut first. */
@@ -15648,14 +15521,6 @@
   document.addEventListener("pointermove", (e) => { stxPx = e.clientX; stxPy = e.clientY; }, { capture: true, passive: true });
   document.addEventListener("mouseout", (e) => { if (!e.relatedTarget) stxPx = stxPy = -1; }, { passive: true });
   addEventListener("resize", () => stxFit());
-  /** The credit at the opening: the maker's name is the two words before the © in either language, the year is the clock's, and the version is the About's. */
-  function signatureShow() {
-    if (stxSigSpent || !S.host || !S.host.version) return;
-    stxSigSpent = true;
-    const line = T("Created by Max Gwiazda © {YEAR}", { YEAR: String(new Date().getFullYear()) }), m = /^(.*?)(\S+ \S+)( ©.*)$/.exec(line) || [line, line, "", ""];
-    stxShow('<span class="sb-t">' + esc(m[1]) + "<b>" + esc(m[2]) + "</b>" + esc(m[3]) + " · Etiuda Studio <b>" /* few-forms: a name, not a count */ + esc(S.host.version)
-      + "</b> · <b>Etiuda Source-Available Licence 1.0</b></span>", true);
-  }
   /** A change that was said now shows as an event: the newest replaces the last. */
   function statusEvent(text) {
     stxShow('<span class="sb-t">' + esc(text) + "</span>");
@@ -15710,7 +15575,7 @@
     const pubKey = inProject && S.published && S.published.dir === dir ? dir + "|" + S.published.rev + "|" + (S.published.edition || "") : "";
     /* THE EVENTS: a save that landed after something waited, a publish that went out. Opening a project, or coming back to
        one, says nothing: nothing happened. */
-    if (dir !== stxDir) { stxDir = dir; stxPrev = dir ? st : null; stxPub = pubKey; if (!stxSig) stxEnd(true); }
+    if (dir !== stxDir) { stxDir = dir; stxPrev = dir ? st : null; stxPub = pubKey; stxEnd(true); }
     else if (dir) {
       if (pubKey && pubKey !== stxPub) stxShow(stxSavedHtml(true));
       else if (st === "saved" && stxPrev && stxPrev !== "saved") stxShow(stxSavedHtml(false));
@@ -15725,7 +15590,7 @@
       stxProb = prob;
       problem.innerHTML = prob;
       problem.hidden = !prob;
-      if (prob && !was) { if (stxSig) stxEnd(true); stxFade(problem, true); }
+      if (prob && !was) stxFade(problem, true);
     }
     stxFit();
     edSaidInPlace();   /* the editors' foot says Saving and Saved to the draft in place, the field under the hand left alone */
@@ -15748,13 +15613,10 @@
    * Everything behind the door, each with its kind: an inbox file's waiting rows ("team" for a teammate's file, "import"
    * for another catalog's or the importer's), a model's draft ("model"), a finding that waits ("check") and a flagged card ("flag"). The rail's Review row and the Review disc both read reviewCount(), and nothing
    * else counts what waits. A file stands for its `pending` rows until its own rows are read into `rows`. */
-  /** WHICH FINDINGS WAIT: errors and warnings not left as they are (the lint leaves those out, src/findings-left.mjs), a likely
-   *  commitment and a number changed in another reply, each a card of its own. An awaiting language is said where it shows
-   *  (the publish window, the strip over Replies). */
-  const doorCheck = (r) => !!r && (r.severity === "error" || r.severity === "warning" || r.kind === "commitment" || r.kind === "changed-number"); /* plant:door-numbers */
-  /** A finding's own card key: one reply may hold a commitment and a changed number at once, and two numbers from two replies. */
-  const doorKey = (r) => "check:" + (r.card || "") + ":" + (r.kind === "commitment" || r.kind === "changed-number"
-    ? r.kind + ":" + (r.kind === "changed-number" ? (r.numberKey || r.number) + ":" + (r.from || "") : r.phrase || "") : r.why);
+  /** WHICH FINDINGS WAIT: errors and warnings not left as they are (the lint leaves those out, src/findings-left.mjs); a
+   *  path's ends, a suggestion and an awaiting language stay on Checks only.
+   *  No ruling decided this: it is the build's choice, and this is its one place. */
+  const doorCheck = (r) => !!r && (r.severity === "error" || r.severity === "warning"); /* plant:door-numbers */
   function reviewWaiting() {
     if (!S.open) return [];
     const out = [];
@@ -15764,7 +15626,7 @@
     const drafts = aiSet() ? aiDrafts() : [];
     drafts.forEach((d) => out.push({ kind: "model", key: "draft:" + d.id, draft: d, n: 1 })); /* plant:door-model */
     const checks = ((S.open.lint && S.open.lint.rows) || []).filter(doorCheck);
-    checks.forEach((r) => out.push({ kind: "check", key: doorKey(r), row: r, n: 1 })); /* plant:door-check */
+    checks.forEach((r) => out.push({ kind: "check", key: "check:" + (r.card || "") + ":" + r.why, row: r, n: 1 })); /* plant:door-check */
     return out;
   }
   /** A finding left as it is, as Apply sends it: the project keeps it (src/studio.mjs leaveFinding) and the lint it answers
@@ -15888,45 +15750,6 @@
       + notes
       + (others > 0 ? '<p class="stk-was">' + esc(T("Other desks that flagged it too: {N}.", { N: others })) + "</p>" : "");
   }
-  /** A reply's words in one language as the reader sees them: a shaped reply's marks taken out. */
-  function stkWords(c, l) {
-    const raw = text(c.body, l);
-    return raw && shaped(c) && cv2Ready() ? cv2Ready().v2Unmark(raw) : raw;
-  }
-  /** The language a changed number is shown in: the one on screen where the reply holds it there, else the finding's own. */
-  const stkNumLang = (r) => ((r.langs || []).indexOf(shown()[0]) >= 0 ? shown()[0] : (r.go && r.go.lang) || (r.langs || [])[0] || langs()[0]);
-  /** A LIKELY COMMITMENT OR A NUMBER CHANGED ELSEWHERE, AS ITS REVIEW CARD SHOWS IT (the designer's values): the reply's words with
-   *  the promise marked to its sentence's end, or the number marked; then what recognised it, or the reply the number was changed in
-   *  and that change, from the list of changes, left out where that change is no longer listed. */
-  function stkFindingBody(r, c) {
-    const num = r.kind === "changed-number", l = num ? stkNumLang(r) : r.lang || langs()[0], words = stkWords(c, l);
-    const span = num ? (words.indexOf(String(r.number)) >= 0 ? [words.indexOf(String(r.number)), words.indexOf(String(r.number)) + String(r.number).length] : null)
-      : mgSpan(words, mgPhrase(r.phrase));
-    let end = span ? span[1] : 0;
-    if (span && !num) { const stop = /[.!?]/.exec(words.slice(end)); end = stop ? end + stop.index + 1 : words.length; }
-    const said = span ? esc(words.slice(0, span[0])) + '<mark class="stk-mk">' + esc(words.slice(span[0], end)) + "</mark>" + esc(words.slice(end)) : esc(words);
-    if (!num) {
-      return "<p>" + said + '</p><p class="stk-was">' + esc(langName(l) + ". "
-        + T("Recognised by: {RULE}. Once marked, desks show the reply with a stamp.", { RULE: ruleSaid(r.ruleKind) || r.rule || "" })) + "</p>"; /* plant:stk-rule */
-    }
-    const from = cardById(r.from), was = from ? stkNumChange(r.from, l) : "";
-    return "<p>" + said + '</p><p class="stk-was">' + esc(T("{NUMBER} was changed in “{FROM}”. This reply still has it.",
-      { NUMBER: r.number, FROM: from ? titleShown(from) : r.fromTitle || "" })) + "</p>"
-      + (was ? '<p class="stk-flag-note stk-num-was"><b>' + esc(titleShown(from)) + "</b><br>" + was + "</p>" : "");
-  }
-  /** The newest listed change to reply `id`'s words, as an edit read as one in language `l` where it moved there, else in the first
-   *  language it moved in; "" where no change to its words is listed (the catalog was published since, or the list cannot be read). */
-  function stkNumChange(id, l) {
-    const list = S.chg && S.open && S.chg.dir === S.open.dir ? S.chg.list || [] : [];
-    for (const e of list) {
-      const c = (e.cards || []).find((x) => x && x.id === id && x.was && x.now);
-      if (!c) continue;
-      const moved = chgMoved((c.was || {}).body, (c.now || {}).body);
-      const at = moved.indexOf(l) >= 0 ? l : moved[0];
-      if (at) return editHtml(text(c.was.body, at), text(c.now.body, at));
-    }
-    return "";
-  }
   const stkSig = (c) => JSON.stringify([c.op, c.path || "", c.was, c.becomes, c.also || null]);
   /** Every thing behind the door as a card, in the kinds' order; a card changed since the last read comes first. */
   /** A KEPT SHARED CARD'S `from` (board 1013): a teammate's added card that names the desk it was shared from and its id in that
@@ -15973,12 +15796,6 @@
       } else if (x.kind === "check") {
         const r = x.row, c = cardById(r.card), sh = c ? shelves().find((t) => t.id === c.shelf) : null;
         const what = r.said ? saidText(r.said) : r.what, why = r.whySaid ? saidText(r.whySaid) : r.why;
-        if (c && (r.kind === "commitment" || r.kind === "changed-number")) {
-          out.push({ key: x.key, kind: "check", finding: r, title: titleShown(c),
-            tag: r.kind === "commitment" ? T("Possible commitment") : T("Number changed elsewhere"), src: T("from the checks"),
-            where: sh ? label(sh) : "", body: stkFindingBody(r, c) });
-          return;
-        }
         out.push({ key: x.key, kind: "check", finding: r, title: c ? titleShown(c) : what, tag: T("Finding ##card"),
           src: T("from the checks"),
           where: sh ? label(sh) : "", body: "<p>" + esc(what) + "</p>" + (why ? '<p class="stk-was">' + esc(why) + "</p>" : "") });
@@ -16036,10 +15853,7 @@
   const stkOrder = (xs) => xs.filter((x) => !x.later).concat(xs.filter((x) => x.later).sort((a, b) => a.later - b.later));
   /** The cards still in the pile: not answered, and of the chosen kind where one is chosen. */
   const stkLeft = () => S.stack.items.filter((x) => !Object.prototype.hasOwnProperty.call(S.stack.answers, x.key));
-  /* THE BAR'S WORDS narrow what waits to the things whose title, kind, source, category or body holds them; the kinds' counts and
-     the lede count what they leave. */
-  const stkSeen = () => (searchFold(S.q) ? stkLeft().filter((x) => barHit([x.title, x.tag, x.src, x.where, htmlSaid(x.body)].join(" "))) : stkLeft());
-  const stkPile = () => stkSeen().filter((x) => !S.stack.filter || x.kind === S.stack.filter);
+  const stkPile = () => stkLeft().filter((x) => !S.stack.filter || x.kind === S.stack.filter);
   /** Gathers again, keeping the card in hand where it is still waiting. */
   function stkRegather() {
     const st = S.stack;
@@ -16070,7 +15884,7 @@
     if (rvWriting) await rvWriting;
     const [r] = await Promise.all([API.proposals(dir),
       API && typeof API.desks === "function" ? API.desks(dir).then((d) => { if (d && !d.error && onDir(dir)) S.desks = d; }, () => {}) : null,
-      aiPeek(dir), chgRead(dir)]);
+      aiPeek(dir)]);
     if (!onDir(dir)) return false;
     if (!r || r.error) { S.rv = rvState({}); S.err = errOf(r); S.stack.reading = false; paint(); return true; }
     inboxBase(dir, r);
@@ -16099,37 +15913,9 @@
     return read;
   }
   /** One card: its edge (tag, title, source, category) and the body and answers a card in hand shows. */
-  /** A likely commitment's card: A and R are answers written at Apply, E opens the reply at the promise. */
-  const stkCmt = (x) => !!(x && x.kind === "check" && x.finding && x.finding.kind === "commitment");
-  /** WHAT A FINDING'S OR FLAG'S FIRST ACT MENDS: the thing it names, said, and the jump its press makes (or, for a catalog with no
-   *  replies or no categories, the new one's editor it opens); null where nothing in Studio opens what the finding is about, and then
-   *  the card offers Leave as it is and Later only. */
-  function stkMendOf(x) {
-    if (x.kind === "flag") return { said: T("Mend the reply"), at: { "data-sec": "cards", "data-id": x.cardId || "", "data-fld": "body", "data-l": (x.langs && x.langs[0]) || "" } };
-    if (x.kind !== "check") return null;
-    const r = x.finding || {}, go = r.go;
-    if (r.kind === "changed-number") return cardById(r.card) ? { said: T("Mend the reply"), at: { "data-sec": "cards", "data-id": r.card, "data-fld": "body", "data-l": stkNumLang(r), "data-find": String(r.number || "") } } : null;
-    if (!go) return null; /* plant:stk-mend-none */
-    const at = { "data-sec": go.section, "data-id": go.id || null, "data-fld": go.field, "data-l": go.lang };
-    const tag = (id) => tags().some((t) => t.id === id);
-    if (go.section === "cards") {
-      if (!go.id) return { said: T("Add a reply"), run: () => ceNewOpen(null) };
-      if (!cardById(go.id)) return null;
-      at["data-rp"] = ckJumpReply(r) == null ? null : String(ckJumpReply(r)); /* plant:ck-jump-rp */
-      return { said: T("Mend the reply"), at };
-    }
-    if (go.section === "intents") return go.id && tag(go.id) ? { said: T("Mend the scenario"), at } : null;
-    if (go.section === "categories") return !go.id ? { said: T("Add a category"), run: () => { S.section = "categories"; edOpenTag(tagWinNew("shelf")); } }
-      : tag(go.id) ? { said: T("Mend the category"), at } : null;
-    if (go.section === "variables") return go.id && (VR_OWN.indexOf(go.id) >= 0 || vrListOf().some((d) => d && d.name === go.id)) ? { said: T("Mend the variable"), at } : null;
-    if (go.section === "settings") return { said: T("Mend in Catalog details"), at };
-    if (go.section === "facts") return { said: T("Mend in Quick facts"), at };
-    return null;
-  }
   function stkCardHtml(x) {
-    const cmt = stkCmt(x), own = (x.kind === "check" || x.kind === "flag") && !cmt, mend = own ? stkMendOf(x) : null;
-    const yes = cmt ? T("Mark as a commitment") : own ? (mend ? mend.said : T("Leave as it is")) : T("Accept ##door");
-    const no = cmt ? T("Not a commitment") : own ? T("Leave as it is") : T("Reject");
+    const yes = x.kind === "check" || x.kind === "flag" ? T("Mend the reply") : T("Accept ##door");
+    const no = x.kind === "check" || x.kind === "flag" ? T("Leave as it is") : T("Reject");
     const changed = x.changed;
     /* Who sent it again, and when, on every such card; her dropped clause only when an answer was dropped. */
     const sentVars = changed ? { DESK: changed.who || "", TIME: stkClock(changed.at) } : null;
@@ -16146,9 +15932,8 @@
       + '<div class="stk-body"><div class="stk-scroll">' + x.body
       + (sent ? '<p class="stk-was">' + esc(sent) + "</p>" : "")
       + '</div><div class="stk-keys">'
-      + '<button type="button" class="stk-k yes" data-act="stk-a" data-a="' + (own && !mend ? "no" : "yes") + '"><kbd>A</kbd>' + esc(yes) + "</button>"
-      + (own && !mend ? "" : '<button type="button" class="stk-k" data-act="stk-a" data-a="no"><kbd>R</kbd>' + esc(no) + "</button>")
-      + (cmt ? '<button type="button" class="stk-k" data-act="stk-a" data-a="edit"><kbd>E</kbd>' + esc(T("Mend the reply")) + "</button>" : "")
+      + '<button type="button" class="stk-k yes" data-act="stk-a" data-a="yes"><kbd>A</kbd>' + esc(yes) + "</button>"
+      + '<button type="button" class="stk-k" data-act="stk-a" data-a="no"><kbd>R</kbd>' + esc(no) + "</button>"
       + '<button type="button" class="stk-k q" data-act="stk-a" data-a="later"><kbd>S</kbd>' + esc(T("Later")) + "</button>"
       + '<span class="stk-sp"></span><span class="stk-rest"></span></div></div>';
   }
@@ -16216,11 +16001,11 @@
     return html + esc(s.slice(i));
   }
   function stkLedeHtml() {
-    return esc(T("Waiting on you: {N}. Nothing is written until you apply it.", { N: stkSeen().length }));
+    return esc(T("Waiting on you: {N}. Nothing is written until you apply it.", { N: stkLeft().length }));
   }
   function stkKindsHtml() {
     const st = S.stack, by = {};
-    stkSeen().forEach((x) => { by[x.kind] = (by[x.kind] || 0) + 1; });
+    stkLeft().forEach((x) => { by[x.kind] = (by[x.kind] || 0) + 1; });
     return STK_KINDS.map((k) => '<button type="button"' + saidOn("filter", st.filter === k, "stk-kc stk-" + k + (by[k] ? "" : " zero"))
       + ' data-act="stk-only" data-k="' + k + '"><i></i>' + esc(stkWord(k)) + " <b>" + (by[k] || 0) + "</b></button>").join("");
   }
@@ -16238,8 +16023,7 @@
     return rec;
   }
   /** What Decided calls an answer, in the copywriter's words for its kind. */
-  const stkSaid = (rec) => (stkCmt(rec.card) ? (rec.verdict === "yes" ? T("A commitment") : T("Not a commitment"))
-    : rec.kind === "check" || rec.kind === "flag" ? (rec.verdict === "yes" ? T("To mend") : T("Left as it is"))
+  const stkSaid = (rec) => (rec.kind === "check" || rec.kind === "flag" ? (rec.verdict === "yes" ? T("To mend") : T("Left as it is"))
     : (rec.verdict === "yes" ? T("Accepted") : T("Rejected")));
   /** Decided's records, newest first. */
   const stkRecords = () => Object.keys(S.stack.answers).map((k) => S.stack.answers[k]).sort((a, b) => b.seq - a.seq);
@@ -16356,10 +16140,7 @@
       stkSay(() => T("Moved to the end"), [x.title]);
       return;
     }
-    /* E: a commitment's reply opened at the promise; A on any other finding or flag opens it at the finding. Either leaves it waiting. */
-    if (a === "edit") { if (stkCmt(x)) stkMend(x); return; }
-    /* A with nothing to open leaves the finding as it is, the card's first key. */
-    if ((x.kind === "check" || x.kind === "flag") && a === "yes" && !stkCmt(x)) { if (stkMendOf(x)) { stkMend(x); return; } a = "no"; }
+    if ((x.kind === "check" || x.kind === "flag") && a === "yes") { stkMend(x); return; }
     let took = [x];
     if (a === "rest" && x.kind === "import") a = "clean";
     if (a === "clean") {
@@ -16379,13 +16160,15 @@
   }
   /** A finding's or flag's yes, "Mend the reply": its card opens at the finding's field (or body), and it stays waiting. */
   function stkMend(x) {
-    const r = x.finding || {}, go = r.go || {}, m = stkCmt(x) ? null : stkMendOf(x);
-    if (m && m.run) { S.stack.stale = true; m.run(); return; }
-    /* A likely commitment opens at its words, anything else where stkMendOf says, a changed number at the number. */
-    const at = stkCmt(x) ? { "data-sec": "cards", "data-id": r.card, "data-fld": "body", "data-l": r.lang || go.lang, "data-find": mgPhrase(r.phrase) } /* plant:stk-mend-find */
-      : (m || {}).at;
-    if (!at) return;
+    if (x.kind === "flag") {
+      S.stack.stale = true;
+      const at = { "data-sec": "cards", "data-id": x.cardId || "", "data-fld": "body", "data-l": (x.langs && x.langs[0]) || "" };
+      ACTS.jump({ getAttribute: (k) => (at[k] == null ? null : at[k]) });
+      return;
+    }
+    const r = x.finding || {}, go = r.go || { section: "cards", id: r.card || "", field: "", lang: "" };
     S.stack.stale = true;
+    const at = { "data-sec": go.section, "data-id": go.id, "data-fld": go.field, "data-l": go.lang };
     ACTS.jump({ getAttribute: (k) => (at[k] == null ? null : at[k]) });
   }
   /** Takes back the given answers (none while Apply writes them); the first returns to the hand. */
@@ -16514,28 +16297,7 @@
       if (mine.every((p) => written.has(p.key))) written.add(g.key);
       mine.forEach((p) => written.delete(p.key));
     });
-    /* A LIKELY COMMITMENT MARKED IS ONE CHANGE (commitCards, one line in the list of changes and one Undo); those turned down are
-       the project's memory of them in one write (dismissMany), and a changed number left as it is is its own (dismissChangedNumber). */
-    const marks = recs.filter((y) => y.kind === "check" && y.verdict === "yes" && y.finding && y.finding.kind === "commitment");
-    if (marks.length && onDir(dir)) {
-      const r = await call(() => API.commitCards(dir, marks.map((x) => x.finding.card)));
-      if (!r || r.error) marks.forEach((x) => refuse(x, r));
-      else { marks.forEach((x) => written.add(x.key)); catalog = true; }
-    }
-    const nots = recs.filter((y) => y.kind === "check" && y.verdict === "no" && y.finding && y.finding.kind === "commitment");
-    if (nots.length && onDir(dir)) {
-      const r = await call(() => API.dismissMany(dir, nots.map((x) => ({ id: x.finding.card, phrase: x.finding.phrase })))); /* plant:stk-not-many */
-      if (!r || r.error) nots.forEach((x) => refuse(x, r));
-      else { nots.forEach((x) => written.add(x.key)); if (r.lint) S.open.lint = r.lint; if (r.likely) S.open.likely = r.likely; }
-    }
-    for (const x of recs.filter((y) => y.kind === "check" && y.verdict === "no" && y.finding && y.finding.kind === "changed-number")) {
-      if (!onDir(dir)) { refuse(x, null, "moved"); continue; }
-      const f = x.finding;
-      const r = await call(() => API.dismissChangedNumber(dir, f.card, f.numberKey, f.from));
-      if (!r || r.error) refuse(x, r);
-      else { written.add(x.key); if (r.lint && onDir(dir)) S.open.lint = r.lint; }
-    }
-    for (const x of recs.filter((y) => y.kind === "check" && !(y.finding && (y.finding.kind === "commitment" || y.finding.kind === "changed-number")))) {
+    for (const x of recs.filter((y) => y.kind === "check")) {
       if (!onDir(dir)) { refuse(x, null, "moved"); continue; }
       const res = await reviewLeaveResult(x.finding);
       if (res.left) written.add(x.key);
@@ -16789,7 +16551,6 @@
         el = document.createElement("div");
         el.className = "stk-card stk-" + x.kind;
         el.setAttribute("data-act", "stk-go"); el.setAttribute("data-key", x.key);
-        if (x.kind === "check" && x.finding) { el.setAttribute("data-ctx", "finding"); el.setAttribute("data-id", x.finding.card || ""); }
         el.innerHTML = stkCardHtml(x);
         if (moving) {
           const d = stkWasAt(was, w, i), s = d == null ? null : stkSlot(was, d);
@@ -16874,11 +16635,9 @@
   }
   /** The three empties, each in its own words: nothing under the chosen kind, everything decided, nothing waits. */
   function stkEmptyHtml() {
-    const st = S.stack, left = stkLeft().length, seen = stkSeen().length, decided = st.items.length - left;
+    const st = S.stack, left = stkLeft().length, decided = st.items.length - left;
     const box = (h, p, b) => '<div class="stk-empty"><h2>' + esc(h) + "</h2>" + (p ? '<p class="lede">' + esc(p) + "</p>" : "") + (b || "") + "</div>";
-    /* Words that leave nothing: the one small line every page says, where the first thing would stand. */
-    if (left && !seen) return '<div class="stk-empty stk-none"><p class="lede" data-none>' + esc(T("Nothing that waits matches this search.")) + "</p></div>";
-    if (st.filter && seen) return box(T("Nothing waits under {KIND}.", { KIND: stkWord(st.filter) }), T("Waiting elsewhere: {N}.", { N: seen }),
+    if (st.filter && left) return box(T("Nothing waits under {KIND}.", { KIND: stkWord(st.filter) }), T("Waiting elsewhere: {N}.", { N: left }),
       '<button type="button" class="btn" data-act="stk-all">' + esc(T("Show everything")) + "</button>");
     if (decided) return box(T("Nothing left to decide."), T("Decided and not written yet: {N}. Apply them, or take any back.", { N: decided }));
     /* The plain state says what will arrive, the same line Apply's count prefixes. */
@@ -16928,7 +16687,7 @@
     if (t && t.closest && t.closest("input, textarea, select, [contenteditable]")) return; /* plant:stk-field */
     const k = String(e.key).toLowerCase(), plain = !e.ctrlKey && !e.shiftKey;
     const act = e.ctrlKey ? (k === "z" && !e.shiftKey ? "undo" : "")
-      : k === "a" ? (e.shiftKey ? "rest" : "yes") : k === "r" && plain ? "no" : k === "s" && plain ? "later" : k === "e" && plain ? "edit"
+      : k === "a" ? (e.shiftKey ? "rest" : "yes") : k === "r" && plain ? "no" : k === "s" && plain ? "later"
       : k === "arrowdown" || k === "j" ? "down" : k === "arrowup" || k === "k" ? "up" : k === "escape" && plain ? "leave" : "";
     if (!act) return;
     e.preventDefault();
@@ -16979,7 +16738,7 @@
     ["#discNew", "#discImport", "#discPublish"].forEach((s) => { if ($(s)) $(s).hidden = !cat; });
     discBtn($("#discNew"), I("add"), T("New reply"), true);
     /* THE ROW'S TWO BUTTONS, AS DISCS (board 938, condition U1, for Publish: it is the main act from the first edit, and on a catalog
-       with no team it opens that catalog's Team page). Publish stands first from the right, New reply and Import to its left, and they keep the words they had:
+       with no team it opens that catalog's Team page). They join from the left of New card, Publish first, and keep the words they had:
        Import into this catalog names where the file goes (board 539, frame B: this door lands the pile in THIS project as a
        proposal; the projects screen keeps "Import catalog" for the file that becomes a new one), and Publish says the rev it makes. */
     discBtn($("#discImport"), I("import"), T("Import into this catalog"), true);
@@ -17032,19 +16791,8 @@
     if (once) el.classList.add("once");
   }
 
-  /** Administration's tab put in the band, remembering the tab in front for its close; ui/administration.js's act opens it. */
-  function adminTabIn() {
-    if (S.screen === "admin") return;
-    if (S.screens.indexOf("admin") < 0) { S.screens.push("admin"); delete S.screenAt.admin; }
-    S.screenFrom.admin = bandOn();
-  }
   function paint() {
-    /* Administration's tab goes with the right to it. */
-    if (!adminOn() && S.screens.indexOf("admin") >= 0) { S.screens.splice(S.screens.indexOf("admin"), 1); delete S.screenAt.admin; delete S.screenFrom.admin; }
     if (S.screen === "admin" && !adminOn()) S.screen = "projects";
-    /* "import" is only the wizard's holding place, and the pages that went (Checks, Changes) are no place: outside the wizard they are
-       the replies. */
-    if (!S.wiz && (S.section === "import" || S.section === "lint" || S.section === "changes")) S.section = "cards";
     /* THE BAND'S TWO WORDS ARE PAINTED HERE AND NOT AT BOOT. They used to be written once, in
        boot(), before the language was decided; a word that is written once cannot follow a
        table that is read later, and these two are as much of the interface as any other. */
@@ -17068,7 +16816,7 @@
     onScreen("chrome");
     window.STUDIO_READY = {
       screen: S.wiz ? "import" + (S.wiz.plan ? S.wiz.step + 1 : 0)
-        : S.screen === "admin" ? "admin" : onScreenTab() ? S.screen + "-tab"
+        : onScreenTab() ? S.screen + "-tab" : S.screen === "admin" ? "admin"
         : (S.screen === "projects" || S.screen === "unopened" ? S.screen : S.section),
       rows: document.querySelectorAll("#main tr").length,
       /* The projects screen's block for a folder with no project, which paints in place of a table. */
@@ -17107,7 +16855,6 @@
 
   function touchRow(c) {
     onScreen("cards");
-    c = savedCard(c.id) || c;   /* the table shows the reply as saved, whatever its window holds */
     const tile = document.querySelector('#shv .tile[data-id="' + CSS.escape(c.id) + '"]');
     if (tile && tile.outerHTML != null) tile.outerHTML = tileHtml(c, S.q.trim().toLowerCase(), rowCtx());
     const tr = document.querySelector('#main tr[data-id="' + CSS.escape(c.id) + '"]');
@@ -17143,6 +16890,12 @@
 
   function touchRail() {
     onScreen("chrome");
+    const a = document.querySelector('#rail a[data-v="lint"]');
+    const f = S.open.lint;
+    if (a) a.querySelector(".num").textContent
+      = String(f.errors + f.warnings + (f.awaiting || 0) + (f.suggestions || 0));
+    const ch = document.querySelector('#rail a[data-v="changes"] .num');
+    if (ch) ch.textContent = String(S.open.changes || "");
     reviewCountPaint();
     /* the counts line under the cards table, by its own mark: an empty project's first line (P11) is also a .pad>.lede,
        and the first match was written over with the counts at the first save (the test architect's read) */
@@ -17170,11 +16923,8 @@
      the edit already typed was dropped without a word. Tab-then-type does that in well under a
      third of a second. `flush` takes the pending job synchronously before its first await, so
      calling it here and then replacing the slot cannot race with it. */
-  function queueSave(id, patch, page) {
+  function queueSave(id, patch) {
     const dir = S.open.dir;
-    /* A WINDOW'S OWN ACT ON ITS REPLY IS HELD BY THE WINDOW until Save (ceSave); the page's own writers (`page`) go to the file now. */
-    const held = !page ? ceHeld(id) : null, hw = held ? ceWinOf(id) : null;
-    if (hw && hw.hold) { hw.hold.patch = mergePatch(hw.hold.patch, patch); ceHeldMark(hw); return; } /* plant:es-held */
     unUndo();                              /* an edit is the next change */
     if (pending && (pending.id !== id || pending.dir !== dir)) flush();
     let was = pending && pending.id === id && pending.dir === dir ? pending.patch : null;
@@ -17217,7 +16967,7 @@
       return false;
     }
     diskMended();
-    const c = S.open && S.open.dir === job.dir ? savedCard(job.id) : null;
+    const c = S.open && S.open.dir === job.dir ? cardById(job.id) : null;
     if (c) {
       /* The answer is the card as it now stands on disk, so the copy on screen follows the file
          rather than the other way round: a field the shell refused is a field that snaps back. */
@@ -17237,9 +16987,6 @@
       if (r.changes != null) S.open.changes = r.changes;
       tookLinks(c, r, newer);
       touchRow(c); touchAwait(c); touchRail();
-      /* the reply's open window takes what this save wrote where it left that alone */
-      const hw = ceWinOf(job.id);
-      if (hw && hw.hold && ceRebase(hw)) { edDraw(edKeyOfWin(edsHere(), hw), true); edPlace(); }
     }
     return true;
   }
@@ -17333,12 +17080,6 @@
      sentence on screen, and the next close sends them once more and closes whatever the answer. */
   let closeSent = false, closeForced = false;
   function leaveWindow(e) {
-    /* EDITORS HOLDING UNSAVED CHANGES ASK FIRST, in the shape of the desk's own close (tabs.js askClose); Confirm closes after all. */
-    if (!closeSent && !edCloseOk && edUnsavedAll().length) { /* plant:es-close-asks */
-      e.preventDefault(); e.returnValue = false;
-      edAskClose("quit");
-      return;
-    }
     const presses = !closeSent && rvLeave(); /* plant:wy-close */
     const waiting = presses || rvSending > 0 || pending || unsaved.size || factsPending || factsKept.size || varsPending || varsKept.size || tagPending || tagsKept.size
       || projPending || namesKept.size || S.removing || S.saving > 0;
@@ -17382,9 +17123,6 @@
      holding it: the list is read once more, so it says which. */
   window.STUDIO_HOLD = {
     flush: async () => sendAll(), /* plant:esv-hold-flush */
-    /* the tray's hide asked first: "held" where editors hold changes and the question is up, else the shell hides */
-    closeAsk: (how) => { if (!edUnsavedAll().length) return "none"; edAskClose(how === "hide" ? "hide" : "quit"); return "held"; },
-    hidden: () => { edCloseOk = false; return true; }, /* plant:es-hidden */
     shown: async (r) => { await shownHold(r); }, /* plant:esv-hold-shown */
   };
   /* `r` is the refusal the shell met taking the folder, where another Studio has it: an open catalog is put out of reach as one that will
@@ -17690,11 +17428,10 @@
      beside it where that was typed too (board 1018, piece A; src/studio.mjs saveTag, which a rename is). */
   function tagCall(job) {
     const more = ["topic", "action"].filter((k) => job[k] && Object.keys(job[k]).length);
-    if (!more.length && !job.look) return API.renameTag(job.dir, job.id, job.text || {});
+    if (!more.length) return API.renameTag(job.dir, job.id, job.text || {});
     const patch = {};
     if (job.text && Object.keys(job.text).length) patch.text = job.text;
     more.forEach((k) => { patch[k] = job[k]; }); /* plant:a1018-tag-call */
-    if (job.look) Object.assign(patch, job.look);   /* a window's Save: its look goes in the same one write as its names */
     return API.saveTag(job.dir, job.id, patch);
   }
 
@@ -17727,9 +17464,7 @@
       /* A scenario's instrumental erased goes from the page too, so a preview borrows the nominative as the desk does (rename review 3). */
       if (r.tag.label) t.label = r.tag.label; if (r.tag.clause) t.clause = r.tag.clause; else if (t.kind === "request") delete t.clause; /* plant:tag-clause-follows */
       ["topic", "action"].forEach((k) => { if (r.tag[k]) t[k] = r.tag[k]; else delete t[k]; });
-      if (job.look) ["icon", "hue", "supporting"].forEach((k) => { if (k in r.tag) t[k] = r.tag[k]; else delete t[k]; });
     }
-    if (job.look && r.looks) S.open.looks = r.looks;
     S.open.lint = r.lint;
     touchRail();
     return true;
@@ -17800,14 +17535,12 @@
     return true;
   }
 
-  /** A look chosen in the intent or category window: staged, for Create or Save (tagWinSave); a window opened with nothing staged
-   *  writes it through tagLook, which sends the typing waiting on any tag first. The window is painted again, saying a refusal. */
+  /** A look chosen in the intent or category window: staged while the category is new, else the one save verb through
+   *  tagLook, which sends the typing waiting on any tag first. The window is painted again either way, saying a refusal. */
   async function tagWinLook(patch) {
     const w = S.tagWin;
     if (!w) return;
-    if (w.id && !w.staged) await tagLook(w.id, patch); else Object.assign(w.staged, patch); /* plant:es-tag-look */
-    const e = edsHere();
-    if (e) edDirtySync(e);
+    if (w.id) await tagLook(w.id, patch); else Object.assign(w.staged, patch);
     tagWinPaint();
   }
 
@@ -18134,6 +17867,7 @@
     /* Read on the way in, like the archive and the inbox: a desk answers while Studio is
        open, and a table that was right when the project was opened is the failure. */
     if (v === "stats") return statsLoad();
+    if (v === "changes") return chgLoad();
     /* The map's team arrows are the statistics answer's, read once a visit (pathsLoad); the map keeps its card. */
     if (v === "paths") return S.stats ? null : pathsLoad();
     return null;
@@ -18261,15 +17995,6 @@
      included, and Ctrl+W or Ctrl+F4 closes the project on screen; in a field too, as on the desk,
      and never under a cover or the tour. Handlers ask the registry (board 965, S4). Answers what it did, for the leg. */
   function tabKey(e) {
-    /* Administration's key opens its tab, as the Menu's row does, for one who may open it. */
-    const isAdmin = typeof StudioKeys !== "undefined" && StudioKeys.matchKey ? StudioKeys.matchKey(e, "administration") : false;
-    if (isAdmin && adminOn()) {
-      if (prBusy || S.cover || edsModal()) return "";
-      if (S.tour != null) tourClose(false);
-      e.preventDefault();
-      ACTS["to-admin"]();
-      return "administration";
-    }
     const isMaint = typeof StudioKeys !== "undefined" && StudioKeys.matchKey ? StudioKeys.matchKey(e, "maintenance") : (e.ctrlKey && e.shiftKey && (e.key === "M" || e.key === "m" || e.code === "KeyM"));
     if (isMaint) {
       if (prBusy) return "";
@@ -18310,7 +18035,6 @@
      it (leave), a catalog's own cover goes with it, and the tab remembers where it was opened from for its close. */
   function screenOpen(id) {
     if (SCREEN_TABS.indexOf(id) < 0) return false;
-    if (id === "admin") { ACTS["to-admin"](); return true; }
     nameDrop();
     if (S.screen !== id) {
       const from = bandOn();
@@ -18332,7 +18056,6 @@
     /* A tab closed takes the bar's words with it. */
     if (id === "settings") S.sx.q = "";
     if (id === "maintenance") S.mtQ = "";
-    if (id === "admin") { S.admFindQ = ""; S.admFound = null; }
     const from = S.screenFrom[id] || "";
     delete S.screenFrom[id];
     delete S.screenAt[id];
@@ -18483,7 +18206,7 @@
         + " It shows you what it made of every column and lets you correct the guesses before"
         + " anything is kept. Into an empty catalog the rows go straight in; once it has replies, they" /* plant:s1-proposals */
         + " land in <b>Proposals</b>, not in the catalog, so an import you dislike is discarded"
-        + " rather than undone.<br><br>Under Catalogs, <b>Import replies</b> turns any file into"
+        + " rather than undone.<br><br>Under Catalogs, <b>Bring in your replies</b> turns any file into"
         + " a new catalog, a whole catalog file included.",
     },
     {
@@ -18523,6 +18246,14 @@
       sel: () => document.querySelector('#cardEditor input[data-f="title"]') || document.querySelector("#cardEditor"),
       title: "Writing a reply",
       body: "Click a row and it opens here. What you type is kept as you type it, in the catalog's draft, so there is nothing to save; the desks see it once you publish.<br><br>A word in braces like <span class='mono'>{AGENT}</span> is filled in at the desk that uses the reply, so one reply serves everybody. The chip under the text says which ones this reply uses.",
+    },
+    {
+      key: "lint",
+      sec: "lint",
+      /* The findings' head: the list under it sits too low at the minimum for the panel to take a side. */
+      sel: () => document.querySelector("#main .bk-head") || document.querySelector("#main .pane") || document.querySelector("#main"),
+      title: "What the checks are for",
+      body: "Studio checks the catalog when you open it, after an import, and again before you publish. A finding names the reply it is about and <b>Jump to it</b> opens that reply with the finding still on screen. A row about a language still awaited names that language instead, and <b>Show the replies</b> opens the replies still waiting for its text.<br><br>A duplicate title, a variable no desk fills, a reply with nothing in it: the sort of thing nobody notices until an agent sends it to a customer.",
     },
     {
       key: "publish",
@@ -18850,11 +18581,19 @@
       }
       paint();
     },
+    lfilter: (el) => { S.lfilter = el.getAttribute("data-v"); paint(); },
     /* THE STRIP'S OWN ACT, AND THE ONE PLACE THE TABLE NARROWS. It toggles rather than turning
        on, because the strip is the only affordance that says the table is narrowed and a person
        who pressed it must be able to press it back. The search box is untouched: two filters
        that cleared each other would be a control undoing a thing the person had typed. */
     "await-filter": () => { S.awaitOnly = !S.awaitOnly; S.err = null; paint(); },
+    /* THE LINT ROW'S ACT, which is the strip's act arrived at from the other screen: the state
+       is one finding about the catalog and there is no card to jump to, so what it offers is
+       the cards it covers, shown where cards are shown. It turns the filter ON rather than
+       toggling it, because it is a going-to and not a switch. */
+    "await-show": () => {
+      S.awaitOnly = true; S.section = "cards"; S.q = ""; S.sel = null; S.err = null; paint();
+    },
     /* A PICK MOVES THE MARK AND OPENS THE CARD'S WINDOW OVER THE TABLE, OR BRINGS IT FORWARD, AND THE TABLE STAYS AS IT WAS
        (sense pass 3, item 31: rebuilding a team's table for a pick took over a tenth of a second). The table keeps its width
        with a card open (board 1018, piece H), so the first pick is patched in place as every other is. */
@@ -18907,9 +18646,6 @@
       paint();
       if (keepDraft) { S.cover = "vr-discard"; paintCover(); return; }
       focusFinding(sec, id, field, lang, rp == null || rp === "" ? null : +rp);
-      /* A Review card's finding names its words: the caret goes to them (the promise as the finder reads it, or the number). */
-      const find = el.getAttribute("data-find") || "", box = find ? document.activeElement : null;
-      if (box && typeof box.setSelectionRange === "function") { const at = mgSpan(String(box.value || ""), find); if (at) box.setSelectionRange(at[0], at[1]); }
     },
     intent: (el) => {
       const c = cardById(S.sel); if (!c) return;
@@ -18971,10 +18707,29 @@
     "commits-dismiss": async () => {
       const c = cardById(S.sel), sug = likelyFor(c);
       if (!c || !sug) return;
-      /* the reply's window holds it until its Save, as it holds Mark; Cancel leaves the finding as it was */
-      const hw = ceHeld(c.id) === c ? ceWinOf(c.id) : null;
-      if (hw && hw.hold) { hw.hold.dismiss = sug.phrase; ceHeldMark(hw); commitPaint(c); return; } /* plant:es-not-held */
-      if (await likelyDismiss(c, sug.phrase)) commitPaint(c);
+      const dir = S.open.dir;
+      const r = await API.dismissLikely(dir, c.id, sug.phrase);
+      if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
+      if (!S.open || S.open.dir !== dir) return;
+      if (S.open.likely && S.open.likely[c.id] === sug) delete S.open.likely[c.id];
+      /* The lint list's row for it goes too, and the rail's count with it (S3e). */
+      if (r.lint) { S.open.lint = r.lint; touchRail(); }
+      commitPaint(c);
+    },
+    /* A path's end the lead meant (S3e-2), from the editor's line or the Lint list's row. The project keeps it, never the
+       catalog. */
+    "end-dismiss": async (el) => {
+      const id = el.getAttribute("data-id"), dir = S.open.dir;
+      const r = await API.dismissEnd(dir, id);
+      if (!onDir(dir)) return;
+      if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
+      S.err = null;
+      S.open.project = Object.assign({}, S.open.project, { endsMeant: r.endsMeant });
+      if (r.lint) { S.open.lint = r.lint; touchRail(); }
+      const c = cardById(id);
+      if (S.section === "lint") paintLint();
+      else if (S.section === "paths") paintPaths();
+      else if (c) nextPaint(c);
     },
     "number-dismiss": async (el) => {
       const id = el.getAttribute("data-id"), key = el.getAttribute("data-num"), from = el.getAttribute("data-from");
@@ -18984,12 +18739,14 @@
       if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
       S.err = null;
       if (r.lint) { S.open.lint = r.lint; touchRail(); }
+      if (S.section === "lint") paintLint();
     },
     /* ---- the Paths map (board 814, step 11, S3c) ---- */
     /* a card's "+" on the map walks on to it, as a press of the card does; from anywhere else it opens the map there */
     "paths-show": (el) => (S.section === "paths" && pm().root && el.closest && el.closest("#pmCanvas")
       ? (pathsStep(el.getAttribute("data-id")), null) : pathsOpen(el.getAttribute("data-id"))),
     "paths-add-next": (el) => { pathsAddNext(el.getAttribute("data-id")); },
+    "paths-ends-meant": () => pathsEndsMeant(),
     "paths-new": () => {
       if (!S.open) return;
       const p = pm(); pmFinish(); p.root = null; p.sel = null; p.link = null; p.trail = []; p.panel = false;
@@ -19100,22 +18857,22 @@
       repliesPaint(c, '[data-act="rp-' + (d < 0 ? "up" : "down") + '"][data-i="' + j + '"]');
     },
     "next-remove": (el) => {
-      const c = nextCardAt(el); if (!c) return;
+      const c = cardById(S.sel); if (!c) return;
       nextRemove(c, Number(el.getAttribute("data-i")));
     },
-    "next-pick": (el) => {
-      const c = nextCardAt(el); if (!c) return;
+    "next-pick": () => {
+      const c = cardById(S.sel); if (!c) return;
       S.nextPick = { dir: S.open.dir, id: c.id, q: "", at: 0 };
       nextPaint(c);
       const f = ceQ("#nextFind"); if (f) f.focus({ preventScroll: true });
     },
-    "next-pick-close": (el) => {
-      const c = nextCardAt(el);
+    "next-pick-close": () => {
+      const c = cardById(S.sel);
       S.nextPick = null;
       if (c) { nextPaint(c); const b = ceQ('#cardNext [data-act="next-pick"]'); if (b) b.focus({ preventScroll: true }); }
     },
     "next-add": (el) => {
-      const c = nextCardAt(el); if (!c || !S.nextPick) return;
+      const c = cardById(S.sel); if (!c || !S.nextPick) return;
       nextAdd(c, el.getAttribute("data-id"));
     },
     /* NEW CARD IS THE CARD'S WINDOW IN NEW MODE (board 1018, piece H): one already open comes forward with what was typed in it;
@@ -19179,52 +18936,63 @@
          (ux triage, Studio 10); One reply stays one. */
       if (shape) ACTS["rp-add"](null, false, r.card.id);   /* the card made, not whatever a paint left in S.sel */
     },
-    /* DUPLICATE COPIES WHAT THE WINDOW HOLDS: the copy is made from the file, and what the window changed is written onto the copy,
-       never onto the reply it was pressed on, whose window keeps it. */
     "card-dup": async () => {
       const id = S.sel, dir = S.open && S.open.dir;   /* the press's card, before any await (cardFlag) */
       if (!id || !dir) return;
-      const hw = ceWinOf(id), patch = hw && hw.hold ? cePatch(hw) : null;
       await flush();
       const r = await API.duplicateCard(dir, id);
       if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
       S.err = null;
-      tookCard(r);
-      if (patch && Object.keys(patch).length) { queueSave(r.card.id, patch, true); await flush(); } /* plant:es-dup-held */
-      S.sel = r.card.id; paint();
+      tookCard(r); S.sel = r.card.id; paint();
     },
-    "card-del": async (el) => {
+    "card-del": async () => {
       const id = S.sel, dir = S.open && S.open.dir;   /* the press's card, before any await (cardFlag) */
       if (!id || !dir) return;
-      const own = !!(el && el.closest && el.closest(".edw"));   /* its own window's Delete, which says nothing more */
       await flush();
       const r = await API.deleteCard(dir, id);
       if (!r || r.error) { S.err = errOf(r); paintMain(); return; }
-      if (own && ceKeyOf(id)) edCloseWin(ceKeyOf(id), false);
       S.err = null; S.sel = null;
       tookCard(r); paint();
     },
     /* ---- retire, restore, undo and a card's history (board 834, step 6, C07) ----
        A pending save goes first in each, as in Duplicate and Delete: the verb reads the draft on disk. */
     "card-view": (el) => { S.cardView = el.getAttribute("data-v"); S.err = null; paint(); },
-    /* THE PUBLISH WINDOW'S COUNTS AND THEIR LIST: a count opens its changes in place and shuts them again, one open at a time; a
-       change undone, or one place of a replace (chgUndo); a restore's undo answered under its row. */
-    "pr-count": (el) => {
-      const k = el.getAttribute("data-k");
-      if (prBusy || ["n", "c", "r", "o"].indexOf(k) < 0) return;
-      S.prList = S.prList === k ? null : k;
-      S.prRoll = null;
-      prRepaint();
+    /* Since the last edition: a change picked, undone, or one place of a replace undone (chgUndo). */
+    "chg-pick": (el) => {
+      S.chgSel = +el.getAttribute("data-n");
+      document.querySelectorAll("#chgList .chg-row").forEach((r) => { const on = +r.getAttribute("data-n") === S.chgSel;
+        r.classList.toggle("sel", on); const b = r.querySelector(".chg-pick"); if (b) b.setAttribute("aria-current", on ? "true" : "false"); });
+      const box = $("#chgDetail"), e = S.chg && S.chg.list.find((x) => x.n === S.chgSel);
+      if (box && e) { onScreen("changes"); box.innerHTML = chgDetailHtml(e); glideAnim(box, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], 180); }
     },
-    "pr-undo": (el) => chgUndo(+el.getAttribute("data-n"), null),
-    "pr-spot": (el) => chgUndo(+el.getAttribute("data-n"), +el.getAttribute("data-i")),
-    "undo-restore-keep": () => { S.prRoll = null; S.rollYes = null; prRepaint(); },
+    "chg-undo": (el) => chgUndo(+el.getAttribute("data-n"), null),
+    "undo-restore-keep": () => {
+      S.rollHold = null; S.rollYes = null; S.rollLater = 0; S.cover = null; S.err = null; paint();
+    },
     "undo-restore-go": async () => {
-      const n = S.prRoll && S.prRoll.n;
+      const n = S.rollHold;
       if (n == null || !S.open) return;
       S.rollYes = n;
+      S.cover = null;
       await chgUndo(n, null);
     },
+    "chg-spot": (el) => chgUndo(+el.getAttribute("data-n"), +el.getAttribute("data-i")),
+    /* By kind: a kind opened or shut, a finding's tick, and the two answers (bkAnswer). */
+    "bk-open": (el) => {
+      const b = bkState(), k = el.getAttribute("data-k");
+      b.open = b.open === k ? null : k;
+      bkRepaint(b.open);
+    },
+    "bk-tick": (el) => {
+      const b = bkState(), id = el.getAttribute("data-id");
+      if (b.off.has(id)) b.off.delete(id); else b.off.add(id);
+      tick(el, !b.off.has(id));
+      glideAnim(el, [{ transform: "scale(.8)" }, { transform: "none" }], 160, { ease: "cubic-bezier(.3,1.35,.5,1)", fade: false });
+      const g = bkGroups().find((x) => x.k === b.open), foot = document.querySelector("#main .bk-g.open .bk-foot");
+      if (g && foot && foot.outerHTML != null) foot.outerHTML = bkFootHtml(g);
+    },
+    "bk-mark": () => bkAnswer(true), /* plant:cmr-acts */
+    "bk-none": () => bkAnswer(false),
     /* In the margin: the editor's own tick and its own Dismiss, said from the bubble, which then folds (mgFold). */
     "mg-mark": () => {
       const c = cardById(S.sel), box = c ? mlQ(c.id, '.ce-stamp[data-act="commits"]') : null; /* plant:zk-mg-mark */
@@ -19369,7 +19137,7 @@
       const to = await API.csvPick(T("Export replies"));
       if (!to || to.error || !to.folder) return;
       const r = await API.exportCards(S.open.dir, ids, to.folder);
-      /* the tray carries the answer on the cards table; elsewhere the page's own sent line carries it */
+      /* the tray carries the answer on the cards table; the Spreadsheet page carries its own line */
       const inTray = S.section === "cards";
       if (!r || r.error) { S.err = errOf(r); if (!inTray) S.sent = ""; paintMain(); return; }
       S.err = null;
@@ -19672,31 +19440,23 @@
     "eds-fab": () => (edsUp() ? edsFabPress() : edsAwayPress()),
     /* THE CARD'S WINDOW (board 1018, piece H): Done leaves once what was typed is on disk, a refused write keeping the window;
        Cancel leaves a new card with nothing kept; a tab draws the fields in its language; a fold opens or closes. */
-    "ce-save": (el) => {
+    "ce-done": async (el) => {
       const w = ceWinFrom(el), key = edKeyOfWin(edsHere(), w);
       if (!w || !w.id || !key) return;
       edHand(key);
-      return ceSave(key);
-    },
-    /* Cancel: the window ends and nothing it holds is written; a saved reply's changes wait on the Undo bar, as the X leaves them. */
-    "ce-cancel": (el) => {
-      const box = el && el.closest ? el.closest(".edw") : null, e = edsHere(), a = e && e.st.active;
-      /* the window it was pressed in; pressed from nowhere (a key), the card window in hand */
-      const k = box ? box.getAttribute("data-wk") : a && a.kind === "card" ? a.key : null;
-      const key = k && e && e.win[k] && edKindOf(k) === "card" ? k : ceNewKey();
-      if (!key) return;
-      S.aiShow = null; S.err = null;
-      edCloseWin(key, !!e.win[key].id); /* plant:es-cancel */
+      if (!(await flush())) { edDraw(key, true); return; }
+      edCloseWin(key, false);
+      S.err = null;
       paint();
       edFocusHand();
     },
-    /* Studio's window closing over unsaved editors, confirmed (leaveWindow asked). */
-    "studio-close-go": () => {
-      coverCancel();
-      /* hidden to the tray, Studio stays running, so what the editors held is dropped as the question said; a quit ends it */
-      if (edCloseHow === "hide") { edDropUnsaved(); paint(); if (API.closeHide) API.closeHide(); else API.close(); return; }
-      edCloseOk = true; paint();
-      if (API.closeQuit) API.closeQuit(); else API.close(); /* plant:es-confirm-quits */
+    "ce-cancel": () => {
+      const key = ceNewKey();
+      if (!key) return;
+      S.aiShow = null; S.err = null;
+      edCloseWin(key, false);
+      paint();
+      edFocusHand();
     },
     "ce-tab": (el) => {
       const w = ceWinFrom(el), v = el.getAttribute("data-v"), key = edKeyOfWin(edsHere(), w);
@@ -19752,29 +19512,23 @@
     "tw-hue": (el) => { const v = el.getAttribute("data-v"); return tagWinLook({ hue: v === "" || v == null ? null : +v }); }, /* plant:twb-hue-clear */
     "tw-sup": () => {
       const w = S.tagWin, t = w && w.id ? tags().find((x) => x.id === w.id) : null;
-      return tagWinLook({ supporting: w && (t && !w.staged ? !t.supporting : !w.staged.supporting) });
+      return tagWinLook({ supporting: w && (t ? !t.supporting : !w.staged.supporting) });
     },
     "tw-create": () => tagWinCreate(),
-    /* Cancel: a new entry's window ends with nothing kept, as it did; a saved one's ends with what it held on the Undo bar. */
-    "tw-cancel": () => {
-      const w = S.tagWin, e = edsHere(), k = w && e ? edKeyOfWin(e, w) : null;
-      if (!w || !w.id || !k) { tagWinClose(); return; }
-      S.tagWin = null;
-      edCloseWin(k, true); /* plant:es-tag-cancel */
-      S.err = null;
-      paint();
-      edFocusHand();
+    "tw-cancel": () => tagWinClose(),
+    /* Done leaves once everything typed is on disk; a refused write keeps the window, saying why. */
+    "tw-done": async () => {
+      if (!S.tagWin) return;
+      if (!(await flushTag())) { tagWinPaint(); return; }
+      tagWinClose();
     },
-    "tw-save": () => { const w = S.tagWin, e = edsHere(), k = w && e ? edKeyOfWin(e, w) : null; return w ? tagWinSave(k, null, w) : null; },
     "tw-del": async () => {
       const w = S.tagWin;
       if (!w || !w.id || !S.open) return;
-      w.deleting = true;   /* its own Delete: the window ends without the line for a deletion elsewhere */
       if (!(await flushTag())) { tagWinPaint(); return; }
       const dir = S.open.dir;
       const r = await API.deleteTags(dir, [w.id]);
       if (!onDir(dir)) return;
-      if (!r || r.error || r.refused) w.deleting = false;
       if (!r || r.error) { S.err = errOf(r); w.use = null; tagWinPaint(); return; }
       if (r.refused) { S.err = null; w.use = { said: r.said || r.message, cards: r.cards || [] }; tagWinPaint(); return; } /* plant:twb-del-refused */
       S.tagUse = null; tookBulk(r); if (S.tagTicks) S.tagTicks.delete(w.id); tagWinClose();
@@ -20154,7 +19908,7 @@
        already run, its counts and the changes it declared, and the button under them is the
        only thing that puts a folder on the disk. */
     bring: async () => {
-      const r = await API.bringPick(T("Import replies"), T("All files"));
+      const r = await API.bringPick(T("Bring in your replies"), T("All files"));
       if (!r || r.error || !r.file) { if (r && r.error) { S.err = errOf(r); paint(); } return; }
       if (r.kind === "catalog") {
         await openUpgradePlan(r.file);
@@ -20521,7 +20275,7 @@
       if (S.stack) S.stack.stale = true;
       await stkLoad();
     },
-    "wiz-review": () => { S.wiz = null; return openToSection(S.open && S.open.dir, "proposals"); },
+    "wiz-lint": () => { S.wiz = null; S.section = "lint"; paint(); },
     publish: async () => {
       if (S.screen === "projects" && S.home === "team") {
         const dir = teamTargetDir();
@@ -20537,17 +20291,13 @@
       /* PUBLISH EXPLAINS ITSELF WHEN A CATALOG HAS NO TEAM (the owner's ruling, first-hour finding 10): the step stays the
          publish step, names the catalog, and offers to put it on a team or make one; once it is on a team, publishing comes back here
          (prBackTo). Was: the press threw the team leader onto that catalog's Team page, which did not name it. */
-      S.prList = null; S.prRoll = null;
       if (!S.open.project.sealedTeam) { /* plant:u1-publish-place */
-        const dir = S.open.dir;
-        const [p] = await Promise.all([API.publishPlan ? API.publishPlan(dir) : null, chgRead(dir)]);
-        S.plan = p && !p.error ? Object.assign({ dir }, p) : null;
-        S.prNoTeam = { dir }; S.cover = "pr-noteam"; S.err = null; paint();
+        S.prNoTeam = { dir: S.open.dir }; S.cover = "pr-noteam"; S.err = null; paint();
         return;
       }
       const back = S.prBackNext && samePath(S.prBackNext.dir, S.open.dir) ? S.prBackNext : null;
       S.prBackNext = null;
-      const [r, desks] = await Promise.all([API.publishPlan(S.open.dir), prDesksRead(S.open.dir), chgRead(S.open.dir)]);
+      const [r, desks] = await Promise.all([API.publishPlan(S.open.dir), prDesksRead(S.open.dir)]);
       if (!r || r.error) { S.err = errOf(r); paint(); return; }
       S.plan = r; S.planDesks = desks; S.cover = "publish"; S.leadOn = ""; S.prBack = back;
       S.err = null; prLandedHide(); paint();
@@ -20612,7 +20362,7 @@
     /* LINK THEM (M10, F15): the pair goes into the draft as a link through the editor's own writer, and the sentence
        rewrites its own tail (M11) with Undo (M12); the desks have it at the next publish and not before. */
     "stats-link": (el) => {
-      const from = el.getAttribute("data-from"), to = el.getAttribute("data-to"), c = savedCard(from);
+      const from = el.getAttribute("data-from"), to = el.getAttribute("data-to"), c = cardById(from);
       const all = statsPaths(), at = all.findIndex((p) => p.from === from && p.to === to), pr = all[at];
       if (!c || !pr || !cardById(to) || nextIds(c).indexOf(to) >= 0) return;
       pmFinish();
@@ -20622,7 +20372,7 @@
       statsRowAgain("path", true);
     },
     "stats-unlink": (el) => {
-      const from = el.getAttribute("data-from"), to = el.getAttribute("data-to"), c = savedCard(from);
+      const from = el.getAttribute("data-from"), to = el.getAttribute("data-to"), c = cardById(from);
       if (!c) return;
       pmFinish();
       const ids = nextIds(c), at = ids.indexOf(to);
@@ -21113,10 +20863,7 @@
   /** The one control the finding is about, after the paint that put it on the screen. */
   function focusFinding(sec, id, field, lang, rp) {
     let sel = null;
-    /* A finding about the catalog as a whole lands on the control that mends it on its page. */
-    if (sec === "facts") sel = "textarea[data-facts]";
-    else if (sec === "settings") sel = lang && langs().indexOf(lang) >= 0 ? '[data-ctx="lang"][data-v="' + lang + '"] button' : '[data-act="lang-new"]';
-    else if (sec === "cards") {
+    if (sec === "cards") {
       const l = lang || langs()[0] || "en";
       const cw = ceWinOf(id);
       if (cw && langs().indexOf(l) >= 0 && cw.lang !== l && /^(title|body|note)$/.test(field)) { cw.lang = l; edDraw(ceKeyOf(id), true); }
@@ -21145,7 +20892,7 @@
       sel = '[data-act="vr-open"][data-v="' + CSS.escape(id) + '"]';
     }
     /* A finding on a scenario or a category opens its editor (jump, ij-jump-open); one whose entry has gone has nothing to focus. */
-    const el = !sel ? null : sec === "cards" && id ? ceQ(sel, id) : document.querySelector(sel);
+    const el = !sel ? null : sec === "cards" ? ceQ(sel, id) : document.querySelector(sel);
     if (el && el.focus) el.focus();
     return !!el;
   }
@@ -21401,15 +21148,13 @@
      27), as its cross closes it (closeTab). The mousedown is taken so that the press does not
      start the platform's scroll. */
   document.addEventListener("mousedown", (e) => {
-    if (e.button === 1 && e.target.closest('.tab[data-act="to-project"], .tab[data-band^="screen:"]')) e.preventDefault();
-    /* A mouse press on a publish count or on its list's buttons leaves the focus where it was, so Enter still publishes. */
-    if (e.button === 0 && e.target.closest && e.target.closest("#dlg .pwc-cnt, #dlg .pwc-list button")) e.preventDefault();
+    if (e.button === 1 && e.target.closest('.tab[data-act="to-project"], .tab[data-act="to-screen"]')) e.preventDefault();
   });
   document.addEventListener("auxclick", (e) => {
-    const el = e.button === 1 ? e.target.closest('.tab[data-act="to-project"], .tab[data-band^="screen:"]') : null;
+    const el = e.button === 1 ? e.target.closest('.tab[data-act="to-project"], .tab[data-act="to-screen"]') : null;
     if (!el) return;
     e.preventDefault();
-    if (el.getAttribute("data-act") !== "to-project") screenClose(el.getAttribute("data-v"));
+    if (el.getAttribute("data-act") === "to-screen") screenClose(el.getAttribute("data-v"));
     else closeTab(el.getAttribute("data-dir"));
   });
   /* THE OBJECT MENUS AND THE RENAME IN PLACE (board 901). The rename's keys are taken in the capture, so its Escape
@@ -21571,10 +21316,7 @@
   }
   document.addEventListener("keydown", confirmKey);
   document.addEventListener("keydown", (e) => {
-    /* The publish window's open list, and a restore's undo asked in it, shut before the window does. */
-    if (e.key === "Escape" && (S.cover === "publish" || S.cover === "pr-noteam") && (S.prRoll || S.prList)) {
-      if (S.prRoll) ACTS["undo-restore-keep"](); else { S.prList = null; prRepaint(); }
-    } else if (e.key === "Escape" && S.cover) ACTS["cover-close"]();
+    if (e.key === "Escape" && S.cover) ACTS["cover-close"]();
     else if (e.key === "Escape" && S.find && S.tour == null) ACTS["find-close"]();
     /* Last: a standing Undo is put away only where nothing above, and nothing else that took this press, wanted it. */
     else if (e.key === "Escape" && !e.defaultPrevented && S.tour == null && !S.wiz && !S.menu && !S.ctx && !S.acctPop && !S.mkOn
@@ -22057,7 +21799,6 @@
     if (!(await restoreTabs(h.tabs))) paint();
     if (S.screen === "projects") homeWaitStart();
     shown();
-    signatureShow();
     /* THE INVITE IS OFFERED AFTER THE FIRST PAINT AND NOT BEFORE IT: it is placed against the
        Menu button's rectangle, and that button has no rectangle worth reading until the band
        has been painted in the language the line above chose. paint() offers it on every paint
@@ -22076,8 +21817,8 @@
      The names it returns are bound here under their own and join CORE for the next file; its acts join ACTS. A let this closure
      writes as well is declared at the top of the screen's file instead, where both hold the one binding. */
   const CORE = {
-    $, ACTS, API, I, PREF_DEFAULTS, S, T, TOUR, adminTabIn, ago, aiHost, aiLoad, aiSet, announce, applyAnimations, applyDensity, applyTheme,
-    bubbleModule, choosePress, chooseTeams, chooseWarn, chordSaid, cutSoon, emptyIcon, errOf, errText, esc, faceBlank, faceScroll, firstNameOf, fullNamed, hasRev,
+    $, ACTS, API, I, PREF_DEFAULTS, S, T, TOUR, ago, aiHost, aiLoad, aiSet, announce, applyAnimations, applyDensity, applyTheme,
+    bubbleModule, choosePress, chooseTeams, chooseWarn, chordSaid, emptyIcon, errOf, errText, esc, faceBlank, faceScroll, firstNameOf, fullNamed, hasRev,
     heldLinked, landOn, leave, licenceSaid, listedProjects, loadProjects, localDay, localMinute, markHtml, monoSaid, monoVars,
     motionOff, nameField, namesKept, naming, newerNote, newerOut, newerStands, onRelay, onScreen, onTeamDir, openHomeTeam,
     openToSection, openUpgradePlan, paint, paintAcctPop, paintCover, paintDiscs, paintMain, paintNewPage, personShown, prBackTo, projectsMark, proxyAskHang,

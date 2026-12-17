@@ -11,7 +11,7 @@
  *   ar2 Account, a team leader the owner named: Your team says first that the owner assigns team leaders; English and Polish
  *   ar3 Administration's heading counts team members; the licence's card holds the seats over the count, Show everyone with a seat and Who may take a seat, a press
  *       acting at once; while the question waits the block is tinted with a dot and Keep this choice, its chip is first under Needs a
- *       decision, the dot is on the tab, on the Menu's button and on its Administration line, and not on the account button; a co-administrator is not offered the choice; English and Polish
+ *       decision, the dot is on the tab and not on the account button; a co-administrator is not offered the choice; English and Polish
  *   ar4 Everyone with a seat: the organisation's name as the way back, Seats and its count, the four columns, the owner, the team leaders,
  *       the people on no team, everyone else, and released seats last and dimmed, this account marked; Escape goes back; English and Polish
  *   ar5 at hundreds of seats: a hundred rows, the foot saying how many are shown, the next hundred as the scroll nears the end and as the
@@ -135,9 +135,7 @@ async function toAccount(page) {
   await W(150);
 }
 async function toAdmin(page) {
-  /* Administration opens from the Menu (finding 11 of 16 December), its tab pressed where it is already open. */
-  await page.evaluate(() => { const a = document.querySelector('#tabs [data-act="to-admin"]'); if (a) { a.click(); return; }
-    document.querySelector("#btnMenu").click(); const m = document.querySelector('#menuList [data-act="to-admin"]'); if (m) m.click(); });
+  await page.evaluate(() => { const a = document.querySelector('[data-act="to-admin"]'); if (a) a.click(); });
   await page.waitForFunction(() => document.querySelectorAll("#main .team-card, #main .ax-tile").length > 0, { timeout: 8000 }).catch(() => {});
   await W(250);
 }
@@ -235,17 +233,12 @@ const LEGS = {
         tabDot: !!document.querySelector('[data-act="to-admin"] [data-adm-tab-dot]'), btnDot: !!(document.querySelector("#btnAcct") && document.querySelector("#btnAcct").classList.contains("si-ask-dot")),
         whoInView: !!who && (() => { const r = who.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })() };
     });
-    /* The Menu's button and its Administration line carry the same dot while the choice waits. */
-    const menuDots = (page) => page.evaluate(() => { const b = document.querySelector("#btnMenu"), btn = !!b && b.classList.contains("adm-ask-dot")
-      && getComputedStyle(b, "::after").content !== "none";
-      b.click(); const row = !!document.querySelector('#menuList [data-act="to-admin"] [data-adm-tab-dot]'); b.click(); return { btn, row }; });
     const out = {};
     for (const pl of [false, true]) {
       const k = pl ? "pl" : "en";
       let b = await boot(browser, { pl });
       await toAdmin(b.page);
       out[k] = await look(b.page);
-      out[k + "Menu"] = await menuDots(b.page);
       await b.page.evaluate(() => document.querySelector('#admWho [role="radio"][data-v="on"]').click());
       await W(200);
       out[k + "Pressed"] = await b.page.evaluate(() => window.__switch);
@@ -254,7 +247,6 @@ const LEGS = {
       b = await boot(browser, { pl, ask: true, h: 520 });
       await toAdmin(b.page);
       out[k + "Ask"] = await look(b.page);
-      out[k + "AskMenu"] = await menuDots(b.page);
       await b.page.evaluate(() => document.querySelector('[data-act="adm-who-show"]').click());
       await W(200);
       out[k + "AskShown"] = (await look(b.page)).whoInView;
@@ -280,12 +272,11 @@ const LEGS = {
       plHead: /^członkowie zespołów: \d+ · zespoły: 2$/.test(p.lede) && p.show === "Pokaż wszystkie osoby z miejscem",
       plWho: /^Kto może zająć miejsce/.test(p.who) && p.radios.join("|") === "true:Osoby dodane przez lidera|false:Każdy, kto się zaloguje",
       plAsk: /Licencja już działa, więc to czeka na jedną odpowiedź\. Można ją tu zmienić w każdej chwili\./.test(pa.who) && pa.keep === "Zachowaj ten wybór" && pa.chips[0] === "Kto może zająć miejsce",
-      menuDot: ["en", "pl"].every((k) => !out[k + "Menu"].btn && !out[k + "Menu"].row && out[k + "AskMenu"].btn && out[k + "AskMenu"].row),
       coadmin: out.co.who === "" && out.co.show === "Show everyone with a seat",
       over: /^More seats are in use than the licence holds\./.test(out.over || ""),
       clean: [out.enErrors, out.plErrors, out.enAskErrors, out.plAskErrors].every((x) => x.length === 0),
     };
-    check(Object.values(f).every(Boolean), "ar3 Administration counts team members, and the licence's card holds Show everyone with a seat and Who may take a seat, tinted with its dot while it waits, its chip first and the dot on the tab, on the Menu's button and on its Administration line; English and Polish", { f, out });
+    check(Object.values(f).every(Boolean), "ar3 Administration counts team members, and the licence's card holds Show everyone with a seat and Who may take a seat, tinted with its dot while it waits, its chip first and the tab's dot; English and Polish", { f, out });
   },
   async ar4(browser) {
     const out = {};

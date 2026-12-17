@@ -472,11 +472,18 @@ async function inspectOtherScreens(browser) {
       lede: lede ? { text: lede.textContent, bg: getComputedStyle(lede.querySelector(".dg-hug") || lede).backgroundColor, matches: getComputedStyle(lede.querySelector(".dg-hug") || lede).backgroundColor === mainBg } : null,
     };
   }, "(" + WORN_IN_CARDS.toString() + ")");
-  /* MOVED (finding 25 of 16 December): no line stands above a Settings title any more, so none has a ground to judge; a
-     section's own page is opened to show it has none. */
-  await page.evaluate(() => { const a = document.querySelector('.sx-nav a[data-act="sx-sec"]'); if (a) a.click(); });
-  await page.waitForSelector(".sx-page h2", { timeout: 5000 });
-  settingsInfo.crumb = await page.evaluate(() => document.querySelectorAll(".sx-page .sx-crumb").length);
+  /* Settings opens on "All settings" where the tree has that page, and that page has no line above its heading:
+     the line's ground is then read on a single section, so c4 judges it as before. */
+  if (!settingsInfo.crumb) {
+    await page.evaluate(() => { const a = document.querySelector('.sx-nav a[data-act="sx-sec"]'); if (a) a.click(); });
+    await page.waitForSelector(".sx-page .sx-crumb", { timeout: 5000 });
+    await settleGrounds(page, [".sx-page .sx-crumb"]);
+    settingsInfo.crumb = await page.evaluate(() => {
+      const mainBg = getComputedStyle(document.querySelector("#main")).backgroundColor;
+      const crumb = document.querySelector(".sx-page .sx-crumb");
+      return crumb ? { text: crumb.textContent, matches: getComputedStyle(crumb.querySelector(".dg-hug") || crumb).backgroundColor === mainBg } : null;
+    });
+  }
 
   // Maintenance
   await page.evaluate(() => {
@@ -548,7 +555,7 @@ async function main() {
 
     // c4 (moved with the canvas) on the Overview, the head's title, lede, count and totals and the shelf's heading each stand on an opaque ground of #main's own colour; and on every other screen that sits on #main's dot field, its title and lede do the same
     const c4_ov_ok = at1280.textElements.length === OV_WORDS.length && at1280.textElements.every(t => t.alpha === 1 && t.matchesMainBg);
-    const c4_set_ok = !!otherScreens.settingsInfo.h2?.matches && !!otherScreens.settingsInfo.lede?.matches && otherScreens.settingsInfo.crumb === 0 && !!otherScreens.settingsInfo.groupHead?.matches;
+    const c4_set_ok = !!otherScreens.settingsInfo.h2?.matches && !!otherScreens.settingsInfo.lede?.matches && !!otherScreens.settingsInfo.crumb?.matches && !!otherScreens.settingsInfo.groupHead?.matches;
     const c4_maint_ok = !!otherScreens.maintInfo.h1?.matches && !!otherScreens.maintInfo.lede?.matches;
     check(c4_ov_ok && c4_set_ok && c4_maint_ok,
       "c4 on the Overview, the title, the lede, the head's count and totals and the shelf's heading each stand on an opaque ground of #main's own colour, the words' own hug where the dots give way only where the words are; and on every other screen that sits on #main's dot field, its title and lede do the same (MOVED. Was: every section heading and the line at the right of Connections)",

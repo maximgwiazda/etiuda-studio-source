@@ -560,7 +560,7 @@ async function main(argv) {
     await section("general");
     const screenPl = await page.evaluate("document.body.innerText");
     const TM_EN = /^Etiuda is a (registered )?trademark of (?:Max|Maxim) Gwiazda\.$/;
-    const TM_PL = /^Etiuda jest (zarejestrowanym )?znakiem towarowym (?:Maksa|Maxima) Gwiazdy\.$/;
+    const TM_PL = /^Etiuda jest (zarejestrowanym )?znakiem towarowym (?:Maxa|Maxima) Gwiazdy\.$/;
     check(opened.tm.length === 1 && TM_EN.test(opened.tm[0])
           && tmPl.length === 1 && TM_PL.test(tmPl[0]),
       "6a the About's foot carries the trademark notice once, after the copyright, in each language: "
