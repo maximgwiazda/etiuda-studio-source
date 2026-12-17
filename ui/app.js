@@ -5381,6 +5381,8 @@
       if (CE_MAPS.indexOf(f) >= 0) {
         const ls = Object.keys(Object.assign({}, now[f], h.base[f]));
         ls.forEach((l) => {
+          /* the window's copy is the file's (its refused text written by another Save): nothing is left to save there */
+          if (text(now[f], l) !== text(h.base[f], l) && text(h.card[f], l) === text(now[f], l)) { h.base[f] = Object.assign({}, h.base[f], { [l]: text(now[f], l) }); return; } /* plant:es-rebase-same */
           if (text(now[f], l) === text(h.base[f], l) || text(h.card[f], l) !== text(h.base[f], l)) return;
           h.card[f] = Object.assign({}, h.card[f], { [l]: text(now[f], l) });
           h.base[f] = Object.assign({}, h.base[f], { [l]: text(now[f], l) });
@@ -5388,7 +5390,9 @@
         });
         return;
       }
-      if (ceSame(now[f], h.base[f]) || !ceSame(h.card[f], h.base[f]) || (f === "bodyShape" && h.patch.replies)) return;
+      if (ceSame(now[f], h.base[f]) || (f === "bodyShape" && h.patch.replies)) return;
+      if (ceSame(h.card[f], now[f])) { if (now[f] === undefined) delete h.base[f]; else h.base[f] = ceCopy({ v: now[f] }).v; return; }
+      if (!ceSame(h.card[f], h.base[f])) return;
       if (now[f] === undefined) { delete h.card[f]; delete h.base[f]; }
       else { h.card[f] = ceCopy({ v: now[f] }).v; h.base[f] = ceCopy({ v: now[f] }).v; }
       moved = true;
@@ -5442,7 +5446,7 @@
       h.patch = {};
       await flush();
       queueSave(w.id, patch, true); /* plant:es-save-writes */
-      if (!(await flush())) { h.patch = mergePatch(was, h.patch); edDraw(key, true); edPlace(); return; }
+      if (!(await flush())) { h.patch = mergePatch(was, h.patch); edDraw(key, true); edPlace(); return; } /* plant:es-save-refused */
       const now = savedCard(w.id);
       if (now) h.base = ceSnap(now);
     }
@@ -13849,70 +13853,6 @@
     return lines.length ? '<span class="pwc-older" data-older role="note">' + I("info") + "<span>" + esc(lines.join(" ")) + "</span></span>" : "";
   }
 
-  /* A DAMAGED CATALOG FILE IS THE CATALOG'S STATE, NOT A FINDING (src/studio.mjs findings, `damaged`): in place of the publish
-     window, and on opening Review, the designer's one sentence and three buttons, Close holding the focus. No list, and nothing
-     here writes. */
-  const damagedNow = () => !!(S.open && S.open.lint && S.open.lint.damaged);
-  /** Opens the state's window where the catalog on screen is damaged, or the plan just read says so; answers whether it did.
-   *  `quiet` sets it for the next paint without painting (an entry to Review paints on its own). */
-  function damagedAsk(plan, quiet) {
-    if (plan && plan.damaged && S.open) S.open.lint = Object.assign({}, S.open.lint || {}, { damaged: true });
-    if (!damagedNow()) return false;
-    S.cover = "pr-damaged"; S.plan = null; S.err = null;
-    if (!quiet) paint();
-    return true;
-  }
-  function prDamagedCoverHtml() {
-    onScreen("publish");
-    const words = T("This catalog's file is damaged, so it cannot be published. Restore a revision from the Archive, or open the file again.");
-    const m = /^([^]*?[.?!])\s+(\S[^]*)$/.exec(words) || [null, words, ""];
-    return "<h2>" + esc(m[1]) + "</h2>" + '<div class="body" data-damaged>' + (m[2] ? '<p class="lede">' + esc(m[2]) + "</p>" : "") + "</div>"
-      + '<div class="foot"><span class="spacer"></span>'
-      + '<button class="btn" data-act="dmg-archive">' + esc(T("Open the Archive")) + "</button>"
-      + '<button class="btn" data-act="dmg-reopen">' + esc(T("Open the file again")) + "</button>"
-      + '<button class="btn solid" data-act="cover-close" id="dmgClose">' + esc(T("Close")) + "</button></div>";
-  }
-
-  /* STUDIO'S OWN FAULT STOPS THE PUBLISH, AND SAYS SO (src/studio.mjs findings `studioFault`): an error the publish refuses that Review
-     hides as Studio's own bug. In place of the publish window, the designer's sentence and Copy the details, Open the Archive and Close,
-     Close holding the focus; nothing here writes. The status text's line stays, by catalog, until a publish goes through. */
-  const faultSeen = {};
-  let faultSaid = null, faultSaidTimer = 0;
-  /** The fault of the catalog on screen: the one its lint names now, else the one a plan named since its last publish. */
-  function faultOf() {
-    if (!S.open) return null;
-    const now = S.open.lint && S.open.lint.studioFault;
-    if (now && now.length) faultSeen[S.open.dir] = { id: S.open.draft && S.open.draft.id, rev: S.open.draft && S.open.draft.rev, lines: now };
-    return faultSeen[S.open.dir] || null;
-  }
-  /** Opens the fault's window where the plan just read names one; answers whether it did. */
-  function faultAsk(plan) {
-    if (!plan || !plan.studioFault || !S.open) return false;
-    faultSeen[S.open.dir] = plan.studioFault;
-    faultSaid = null;
-    S.cover = "pr-fault"; S.plan = null; S.err = null;
-    paint();
-    return true;
-  }
-  /** What Copy the details puts on the clipboard: Studio's version, the catalog's id and rev, and each line as the plan cut it. */
-  function faultText(f) {
-    return ["Etiuda Studio " + ((S.host && S.host.version) || ""), "catalog: " + (f.id || ""), "rev: " + (f.rev == null ? "" : f.rev)]
-      .concat(f.lines || []).join("\n");
-  }
-  const faultCopiedHtml = (where) => (faultSaid && faultSaid.where === where && S.open && faultSaid.dir === S.open.dir
-    ? '<span class="' + (where === "cover" ? "ok-said" : "sb-ok") + '" role="status">' + esc(T("Details copied.")) + "</span>" : "");
-  function prFaultCoverHtml() {
-    onScreen("publish");
-    const words = T("Studio made a mistake in this catalog's draft, so it cannot be published. Nothing was changed. Copy the details to report the fault, or restore a revision from the Archive.");
-    const m = /^([^]*?[.?!])\s+(\S[^]*)$/.exec(words) || [null, words, ""];
-    return "<h2>" + esc(m[1]) + "</h2>" + '<div class="body" data-fault>' + (m[2] ? '<p class="lede">' + esc(m[2]) + "</p>" : "")
-      + (faultCopiedHtml("cover") ? "<p>" + faultCopiedHtml("cover") + "</p>" : "") + "</div>"
-      + '<div class="foot"><span class="spacer"></span>'
-      + '<button class="btn" data-act="fault-copy">' + esc(T("Copy the details")) + "</button>"
-      + '<button class="btn" data-act="dmg-archive">' + esc(T("Open the Archive")) + "</button>"
-      + '<button class="btn solid" data-act="cover-close" id="faultClose">' + esc(T("Close")) + "</button></div>";
-  }
-
   /* THE PUBLISH STEP OF A CATALOG ON NO TEAM: what publishing does, named for this catalog, and the ways onto a team; the copywriter's words
      of 2026-11-30. "Add to a team…" opens the teams this Studio leads in place, each with the press the Team page gives it. */
   function prNoTeamCoverHtml() {
@@ -14939,8 +14879,6 @@
       : S.cover === "upgrade" ? upgradeCoverHtml()
       : S.cover === "team" ? teamCoverHtml()
       : S.cover === "pr-noteam" ? prNoTeamCoverHtml()
-      : S.cover === "pr-damaged" ? prDamagedCoverHtml()
-      : S.cover === "pr-fault" ? prFaultCoverHtml()
       : S.cover === "team-move" ? teamMoveCoverHtml()
       : S.cover === "team-leave" ? teamLeaveCoverHtml()
       : S.cover === "team-letgo" ? teamLetGoCoverHtml()
@@ -14968,8 +14906,6 @@
     const first = back || $("#newName") || $("#upName") || $("#newLang")
       || (S.cover === "signout" ? $("#soDefault") : null)
       || (S.cover === "studio-close" ? $("#scStay") : null)
-      || (S.cover === "pr-damaged" ? $("#dmgClose") : null) /* plant:dmg-close-focus */
-      || (S.cover === "pr-fault" ? $("#faultClose") : null)
       || $("#override") || (press ? $("#leadNote-" + prLeadOn()) : null) || $("#inviteName");
     if (first) first.focus();
     /* A REFUSAL IS SAID WHERE THE PRESS WAS: at the foot of a long cover it was painted below
@@ -15654,18 +15590,6 @@
       + '<span class="sb-st" data-state="' + st + '">' + esc(SAVE_SAID[st]()) + "</span></span></span>"
       + '<button type="button" class="stx-go" data-act="' + (retry ? "stx-retry" : "stx-close") + '">' + esc(retry ? T("Try again") : T("Close")) + "</button>";
   }
-  /** A damaged file's line, for as long as the file does not read whole, with the Archive as its act. */
-  function stxDamagedHtml() {
-    return '<span class="bad sb-p">' + I("warning") + '<span class="sb-st" data-state="damaged">'
-      + esc(T("{CATALOG} · the file is damaged", { CATALOG: stxName() })) + "</span></span>"
-      + '<button type="button" class="stx-go" data-act="dmg-archive">' + esc(T("Open the Archive")) + "</button>";
-  }
-  /** Studio's own fault's line, until a publish goes through, with Copy the details as its act. */
-  function stxFaultHtml() {
-    return '<span class="bad sb-p">' + I("warning") + '<span class="sb-st" data-state="fault">'
-      + esc(T("{CATALOG} · Studio's own error stops publishing", { CATALOG: stxName() })) + "</span></span>"
-      + '<button type="button" class="stx-go" data-act="fault-copy">' + esc(T("Copy the details")) + "</button>" + faultCopiedHtml("status");
-  }
   /** The line in or out on the surface tier; none under reduced motion, where it comes and goes. THE HOST'S OWN OPACITY IS NEVER
    *  TOUCHED: an opacity below 1 on it makes it the backdrop root of its ::before, and the blur would be dead until the fade ends.
    *  The ::before's own opacity and each piece of the words fade instead (the desk's way). Answers a handle to cancel, or null. */
@@ -15799,8 +15723,7 @@
     }
     /* THE PROBLEM stays while it is true; a refusal can be put away, and comes again with the next one. */
     if (st !== "refused") stxClosed = false;
-    const prob = inProject && (st === "held" || (st === "refused" && !stxClosed)) ? stxProblemHtml(st)
-      : inProject && damagedNow() ? stxDamagedHtml() : inProject && faultOf() ? stxFaultHtml() : "";
+    const prob = inProject && (st === "held" || (st === "refused" && !stxClosed)) ? stxProblemHtml(st) : "";
     if (problem && prob !== stxProb) {
       const was = !!stxProb;
       stxProb = prob;
@@ -15833,17 +15756,6 @@
    *  commitment and a number changed in another reply, each a card of its own. An awaiting language is said where it shows
    *  (the publish window, the strip over Replies). */
   const doorCheck = (r) => !!r && (r.severity === "error" || r.severity === "warning" || r.kind === "commitment" || r.kind === "changed-number"); /* plant:door-numbers */
-  /** A STALE FINDING, about words no longer in the file: the reply, scenario, category or variable it names has left the draft. A
-   *  finding naming nothing (no `go`) is not stale. */
-  function findingGone(r) {
-    if (r.kind === "commitment" || r.kind === "changed-number") return !cardById(r.card);
-    const go = r.go;
-    if (!go || !go.id) return false; /* plant:finding-gone */
-    if (go.section === "cards") return !cardById(go.id);
-    if (go.section === "intents" || go.section === "categories") return !tags().some((t) => t.id === go.id);
-    if (go.section === "variables") return VR_OWN.indexOf(go.id) < 0 && !vrListOf().some((d) => d && d.name === go.id);
-    return false;
-  }
   /** A finding's own card key: one reply may hold a commitment and a changed number at once, and two numbers from two replies. */
   const doorKey = (r) => "check:" + (r.card || "") + ":" + (r.kind === "commitment" || r.kind === "changed-number"
     ? r.kind + ":" + (r.kind === "changed-number" ? (r.numberKey || r.number) + ":" + (r.from || "") : r.phrase || "") : r.why);
@@ -15855,7 +15767,7 @@
       name: p.name, desk: p.desk || null, n: p.pending | 0, rows: stkRows(p.file) }));
     const drafts = aiSet() ? aiDrafts() : [];
     drafts.forEach((d) => out.push({ kind: "model", key: "draft:" + d.id, draft: d, n: 1 })); /* plant:door-model */
-    const checks = ((S.open.lint && S.open.lint.rows) || []).filter((r) => doorCheck(r) && !findingGone(r));
+    const checks = ((S.open.lint && S.open.lint.rows) || []).filter(doorCheck);
     checks.forEach((r) => out.push({ kind: "check", key: doorKey(r), row: r, n: 1 })); /* plant:door-check */
     return out;
   }
@@ -17332,6 +17244,7 @@
       /* the reply's open window takes what this save wrote where it left that alone */
       const hw = ceWinOf(job.id);
       if (hw && hw.hold && ceRebase(hw)) { edDraw(edKeyOfWin(edsHere(), hw), true); edPlace(); }
+      else if (hw && hw.hold) ceHeldMark(hw);   /* a base that moved alone changes only the window's mark, said in place */
     }
     return true;
   }
@@ -18051,7 +17964,7 @@
     if (S.screen === "project" && S.open) {
       nameDrop();
       S.section = sec;
-      if (sec === "proposals") { S.arrived = false; arriveHide(); damagedAsk(null, true); }
+      if (sec === "proposals") { S.arrived = false; arriveHide(); }
       S.q = ""; S.tagUse = null; S.langPrimary = null; S.err = null; S.find = null;
       const reading = readOnEntry(sec);
       if (reading) {
@@ -18925,7 +18838,6 @@
       if (S.screen !== "projects" && v === "proposals" && S.section !== "proposals") S.stackFrom = S.section;
       if (S.screen === "projects") S.pfilter = v; else S.section = v;
       if (v === "proposals") { S.arrived = false; arriveHide(); }
-      if (v === "proposals" && S.screen !== "projects") damagedAsk(null, true);
       if (S.screen !== "projects") S.q = "";
       S.tagUse = null; S.langPrimary = null; S.err = null; S.find = null;
       const reading = S.screen !== "projects" ? readOnEntry(v) : null;
@@ -20631,12 +20543,9 @@
          publish step, names the catalog, and offers to put it on a team or make one; once it is on a team, publishing comes back here
          (prBackTo). Was: the press threw the team leader onto that catalog's Team page, which did not name it. */
       S.prList = null; S.prRoll = null;
-      if (damagedAsk()) return;
       if (!S.open.project.sealedTeam) { /* plant:u1-publish-place */
         const dir = S.open.dir;
         const [p] = await Promise.all([API.publishPlan ? API.publishPlan(dir) : null, chgRead(dir)]);
-        if (p && p.damaged) { damagedAsk(p); return; }
-        if (faultAsk(p)) return;
         S.plan = p && !p.error ? Object.assign({ dir }, p) : null;
         S.prNoTeam = { dir }; S.cover = "pr-noteam"; S.err = null; paint();
         return;
@@ -20645,8 +20554,6 @@
       S.prBackNext = null;
       const [r, desks] = await Promise.all([API.publishPlan(S.open.dir), prDesksRead(S.open.dir), chgRead(S.open.dir)]);
       if (!r || r.error) { S.err = errOf(r); paint(); return; }
-      if (r.damaged) { damagedAsk(r); return; }
-      if (faultAsk(r)) return;
       S.plan = r; S.planDesks = desks; S.cover = "publish"; S.leadOn = ""; S.prBack = back;
       S.err = null; prLandedHide(); paint();
     },
@@ -20680,28 +20587,6 @@
     "pressed-archive": () => {
       prLandedHide();
       ACTS.section({ getAttribute: () => "archive" });
-    },
-    /* A damaged file's two ways on, from its window and from the status text: the Archive, where a revision is restored; the
-       catalog read again from its folder, which lifts the state once the file reads whole. */
-    "dmg-archive": () => {
-      if (S.cover === "pr-damaged" || S.cover === "pr-fault") { S.cover = null; paintCover(); }
-      ACTS.section({ getAttribute: () => "archive" });
-    },
-    /* Studio's own fault's details to the clipboard, from its window or its status line, and "Details copied." in green where pressed. */
-    "fault-copy": async (el) => {
-      const f = faultOf();
-      if (!f || !API || !API.copy) return;
-      const r = await API.copy(faultText(f));
-      if (!r || r.error || !r.copied) { tell(T("Nothing was copied.")); return; }
-      const where = S.cover === "pr-fault" ? "cover" : "status";
-      faultSaid = { where, dir: S.open.dir };
-      clearTimeout(faultSaidTimer);
-      if (where === "cover") paintCover();
-      else { paintStatus(); faultSaidTimer = setTimeout(() => { faultSaid = null; paintStatus(); }, 4000); }
-    },
-    "dmg-reopen": async () => {
-      if (S.cover === "pr-damaged") { S.cover = null; paintCover(); }
-      if (S.open) await openDir(S.open.dir); else paint();
     },
     "stats-more": (el) => {
       const k = el.getAttribute("data-v");
@@ -20871,7 +20756,6 @@
       const again = await API.open(S.open.dir);
       if (again && !again.error) S.open = again;
       S.published = { dir: S.open.dir, rev: r.rev, edition: r.edition || "" };
-      delete faultSeen[S.open.dir];        /* Studio's own fault's line goes once a publish has gone through */
       const at = S.tabs.findIndex((t) => t.dir === S.open.dir);
       if (at >= 0) S.tabs[at].rev = S.open.project.rev | 0;
       await loadProjects();

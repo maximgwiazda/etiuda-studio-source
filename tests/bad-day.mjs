@@ -45,8 +45,20 @@ const parses = p => { try { readJson(p); return true; } catch { return false; } 
 const readOnly = (p, on) => spawnSync("attrib", [on ? "+R" : "-R", p], { encoding: "utf8" });
 /* A project's rename is its folder's, which the parent refuses while nobody may add a folder to it
    (measured: a write inside the project still goes through). */
-const noNewFolder = (p, on) => spawnSync("icacls", on ? [p, "/deny", process.env.USERNAME + ":(AD)"]
-  : [p, "/remove:d", process.env.USERNAME], { encoding: "utf8" });
+/* The deny alone does not hold for an elevated account (a hosted runner's administrator moved the folder through it), so
+   a file inside each project is also held open while the move is refused: Windows refuses to rename a folder with an
+   open file in it, whoever asks (measured: EPERM, an ordinary node handle). */
+let heldOpen = [];
+const noNewFolder = (p, on) => {
+  if (on) {
+    for (const d of fs.readdirSync(p, { withFileTypes: true }).filter(e => e.isDirectory())) {
+      const f = fs.readdirSync(path.join(p, d.name), { withFileTypes: true }).find(e => e.isFile());
+      if (f) heldOpen.push(fs.openSync(path.join(p, d.name, f.name), "r"));
+    }
+  } else { heldOpen.forEach(fd => { try { fs.closeSync(fd); } catch {} }); heldOpen = []; }
+  return spawnSync("icacls", on ? [p, "/deny", process.env.USERNAME + ":(AD)"]
+    : [p, "/remove:d", process.env.USERNAME], { encoding: "utf8" });
+};
 
 /** A drive letter nothing is mounted on, which is what an unmapped share looks like. */
 function freeDrive() {
@@ -451,32 +463,37 @@ async function windowHalf() {
     /* A card opens in its own window over the table (board 1018, H), and a window stays up beside the next, so a field is
        read in the window of the card it belongs to, and its language is the window's own tab. */
     const bodyOf = (cid, l) => '.edw[data-card="' + cid + '"] textarea[data-f="body"][data-l="' + l + '"]';
+    /* A reply's window holds its typing until its Save, so the write the disk refuses is the Save's (moved: was the typing's own). */
+    const saveIn = (cid, ms) => press('.edw[data-card="' + cid + '"] [data-act="ce-save"]', ms);
+    const heldIn = (cid) => page.evaluate((c) => { const w = document.querySelector('.edw[data-card="' + c + '"]');
+      return !!w && w.classList.contains("ed-dirty"); }, cid);
     await press('#main [data-act="card-edit"][data-id="' + ids[0] + '"]', 700);
     readOnly(draftAt, true);
     await append(bodyOf(ids[0], "en"), " ALPHA");
+    await saveIn(ids[0], 200);
     await settleOn(page, '((document.querySelector("#main .dashed") || {}).textContent || "").trim() !== ""', { bound: 30000 });
     const refused = await boxes();
-    const kept = await value(bodyOf(ids[0], "en"));
+    const kept = await value(bodyOf(ids[0], "en")), marked = await heldIn(ids[0]);
     check(refused.indexOf("Could not write to") === 0 && refused.indexOf(draftAt) > 0
-          && /ALPHA$/.test(kept || ""),
-      "4a a card save into a read-only draft says so, naming the draft, and the edit stays on the"
-      + " screen: " + JSON.stringify(refused));
+          && /ALPHA$/.test(kept || "") && marked,
+      "4a a card's Save into a read-only draft says so, naming the draft, and the edit stays in its window, marked unsaved: "
+      + JSON.stringify([refused, (kept || "").slice(-12), marked]));
     readOnly(draftAt, false);
     await press('#main [data-act="card-edit"][data-id="' + ids[1] + '"]', 700);
     await append(bodyOf(ids[1], "en"), " BETA");
-    await sleep(2000);
+    await saveIn(ids[1], 2000);
     const d = readJson(draftAt);
     const body = (cid) => (d.cards.find(c => c.id === cid).body || {}).en || "";
     const boxes4b = await boxes();
     check(/ALPHA$/.test(body(ids[0])) && /BETA$/.test(body(ids[1])) && !boxes4b,
-      "4b once the draft is writable the next edit saves the refused one with it, and the"
+      "4b once the draft is writable the next Save, another reply's, saves the refused one with it, and the"
       + " sentence goes: " + JSON.stringify([body(ids[0]).slice(-12), body(ids[1]).slice(-12), boxes4b.slice(0, 120)]));
 
     /* ---- 6. THE CARDS LEDE WITH A LANGUAGE AWAITING (finding 37) ----------------------------- */
     await press('.edw[data-card="' + ids[1] + '"] [data-act="ce-tab"][data-v="pl"]', 700);
     await settleOn(page, '!!document.querySelector(' + JSON.stringify(bodyOf(ids[1], "pl")) + ')', { bound: 30000 });
     await put(bodyOf(ids[1], "pl"), "");
-    await sleep(1500);
+    await saveIn(ids[1], 1500);
     const lede = await page.evaluate(() =>
       (document.querySelector("#main .pad>.lede") || {}).textContent || "");
     /* The draft's own reading of the checks, from the open a fresh read makes: its errors and warnings, a language awaiting
@@ -503,6 +520,8 @@ async function windowHalf() {
        row's own input[data-tag]). The row's pencil brings that category's editor forward, and the name's field is the one in the
        editor in front. */
     const tagSel = '.edw.ed-front input[data-tw="text"][data-l="en"]';
+    /* and a category's window holds its name until its Save, the one in front's */
+    const tagSave = (ms) => press('.edw.ed-front [data-act="tw-save"]', ms);
     const tagEdit = async (i) => {
       await press('#main [data-act="tw-open"][data-id="' + tagIds[i] + '"]', 500);
       await settleOn(page, '!!document.querySelector(' + JSON.stringify(tagSel) + ')', { bound: 30000 });
@@ -511,6 +530,7 @@ async function windowHalf() {
     readOnly(draftAt, true);
     await tagEdit(0);
     await put(tagSel, "Kept on a bad day");
+    await tagSave(200);
     await settleOn(page, '((document.querySelector("#main .dashed") || {}).textContent || "").trim() !== ""', { bound: 30000 });
     const tagSaid = await boxes();
     await press('[data-act="section"][data-v="cards"]', 700);
@@ -522,10 +542,11 @@ async function windowHalf() {
           && tagKept === "Kept on a bad day" && labelOf(0) !== tagKept,
       "8a a category renamed in its editor into a read-only draft says so, and the typed name is still in the editor's field after"
       + " leaving the section and coming back: " + JSON.stringify(tagKept));
-    /* 8a2 THE RACE THE SETTLE ABOVE NO LONGER REACHES: a lead who types and leaves at once, before the refusal has come
+    /* 8a2 THE RACE THE SETTLE ABOVE NO LONGER REACHES: a lead who saves and leaves at once, before the refusal has come
        (about 3.6 s of retries). The refusal runs keepTag whichever screen shows, so the name must be there on return. */
     await tagEdit(1);
     await put(tagSel, "Typed and left at once");
+    await pressWhen(page, '.edw.ed-front [data-act="tw-save"]', { who: "tests/bad-day.mjs" });
     await press('[data-act="section"][data-v="cards"]', 100);
     await press('[data-act="section"][data-v="categories"]', 700);
     await settleOn(page, '(window.STUDIO_READY || {}).screen === "categories"', { bound: 30000 });
@@ -534,13 +555,13 @@ async function windowHalf() {
     await settleOn(page, '/^Could not write to/.test((document.querySelector("#main .dashed") || {}).textContent || "")', { bound: 30000 });
     const leftKept = await value(tagSel), leftSaid = await boxes();
     check(leftKept === "Typed and left at once" && leftSaid.indexOf("Could not write to") === 0 && labelOf(1) !== leftKept,
-      "8a2 a category name typed in its editor into a read-only draft and left at once is still in the editor's field on return,"
+      "8a2 a category name saved in its editor into a read-only draft and left at once is still in the editor's field on return,"
       + " and the refusal is said: " + JSON.stringify([leftKept, leftSaid.slice(0, 40)]));
     readOnly(draftAt, false);
     await put(tagSel, "Saved with it");
-    await sleep(1500);
+    await tagSave(1500);
     check(labelOf(0) === "Kept on a bad day" && labelOf(1) === "Saved with it" && !(await boxes()),
-      "8b once the draft is writable the next rename saves the refused one with it, and the"
+      "8b once the draft is writable the next Save of a name saves the refused one with it, and the"
       + " sentence goes");
     /* the two editors go, so the Catalogs page below is pressed with nothing standing over it */
     await page.evaluate(() => document.querySelectorAll('.edw [data-act="ed-x"]').forEach((b) => b.click()));
@@ -607,8 +628,11 @@ async function windowHalf() {
     await press('[data-act="section"][data-v="categories"]', 700);
     await press('[data-act="lang"][data-v="en"]', 700);
     readOnly(draftAt, true);
-    await put(tagSel(0), "Held at the close");
-    await sleep(1500);
+    /* the rename is the window's Save, refused; the window then holds nothing unsaved, so the close is held by the refusal alone */
+    await tagEdit(0);
+    await put(tagSel, "Held at the close");
+    await tagSave(200);
+    await settleOn(page, '/^Could not write to/.test((document.querySelector("#main .dashed") || {}).textContent || "")', { bound: 30000 });
     await pressWhen(page, '[data-act="win-close"]', { who: "tests/bad-day.mjs" });
     /* The close sends the kept rename once more and the disk is asked again for seconds, so the hold is final only when
        the bar has said "held" and still says it after a beat. Lifting the read-only flag sooner lets that send land, and
@@ -625,8 +649,9 @@ async function windowHalf() {
       + JSON.stringify(labelOf(0))) + ")");
     if (!stayed) throw new Error("the window closed at 8e, so nothing after it can run");
     readOnly(draftAt, false);
-    await put(tagSel(1), "Saved after the held close");
-    await sleep(1500);
+    await tagEdit(1);
+    await put(tagSel, "Saved after the held close");
+    await tagSave(1500);
     check(labelOf(0) === "Held at the close" && labelOf(1) === "Saved after the held close"
           && !(await boxes()),
       "8f once the draft is writable the next rename saves the one the close held");
@@ -646,7 +671,16 @@ async function windowHalf() {
     await press('#main [data-act="card-edit"][data-id="' + ids[2] + '"]', 700);
     readOnly(draftAt, true);
     await append(bodyOf(ids[2], "en"), " DELTA");
+    await saveIn(ids[2], 200);
+    await settleOn(page, '/^Could not write to/.test((document.querySelector("#main .dashed") || {}).textContent || "")', { bound: 30000 });
+    /* The refused edit stays in its window, marked unsaved, so the close asks first (tests/editors-save.mjs es11); Confirm, and the
+       refusal still waiting holds the close. */
+    const confirmIfAsked = async () => {
+      await settleOn(page, '!!document.querySelector(\'[data-act="studio-close-go"]\')', { bound: 5000 });
+      await page.evaluate(() => { const b = document.querySelector('[data-act="studio-close-go"]'); if (b) b.click(); }).catch(() => {});
+    };
     await pressWhen(page, '[data-act="win-close"]', { who: "tests/bad-day.mjs" });
+    await confirmIfAsked();
     await settleOn(page, heldSaid, { bound: 15000 }).catch(() => null);
     await sleep(600);
     await settleOn(page, heldSaid, { bound: 15000 }).catch(() => null);
@@ -655,12 +689,15 @@ async function windowHalf() {
       "4d a close while the disk refuses the edit is held, with the sentence on screen");
     readOnly(draftAt, false);
     await append(bodyOf(ids[2], "en"), " GAMMA");
+    /* the new edit is the window's Save, and the close is pressed while that Save is on its way */
+    await pressWhen(page, '.edw[data-card="' + ids[2] + '"] [data-act="ce-save"]', { who: "tests/bad-day.mjs" });
     await page.evaluate(() => document.querySelector('[data-act="win-close"]').click()).catch(() => {});
+    await confirmIfAsked().catch(() => {});
     let gone = false;
     for (let i = 0; i < 40 && !gone; i++) { await sleep(250); gone = studio.child.exitCode !== null; }
     const closed = readJson(draftAt);
     check(gone && /DELTA GAMMA$/.test((closed.cards.find(c => c.id === ids[2]).body || {}).en || ""),
-      "4c once the disk takes it, a close pressed inside the save's debounce sends the held edit"
+      "4c once the disk takes it, a close pressed while a Save is on its way sends the held edit"
       + " and the new one first, then closes");
   } finally {
     await studio.shut();
