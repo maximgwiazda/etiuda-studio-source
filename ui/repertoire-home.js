@@ -33,11 +33,21 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
   function checksWords(p) {
     if (p.checks == null || p.checks === "") return "";
     const n = p.checks | 0;
-    return n > 0 ? T("to look at: {N}", { N: n }) : T("all clear");
+    return n > 1 ? T("{N} findings ##cell", { N: n }) : n === 1 ? T("{N} finding ##cell", { N: 1 }) : T("none");
   }
-  /* A DAMAGED FILE IS SAID IN CHECKS IN PLACE OF A COUNT, in the problem colour (src/studio.mjs findings, `damaged`). */
-  const checksCell = (p) => (p.damaged ? '<span class="st-cell bad"><i class="st-dot" aria-hidden="true"></i><span class="w">'
-    + esc(T("file damaged")) + "</span></span>" : stateHtml(checksWords(p), p.checks));
+  /* THE FINDINGS CELL: none in the dim ink and no link; a count is a button styled as a link that opens that catalog's Review at
+     its Findings category (lib-findings); a damaged file is said in place of a count, in the problem colour (src/studio.mjs
+     findings, `damaged`). The count's words and its number stay inside the button, so a narrow table (lib-tight) keeps the number
+     as the link. */
+  function checksCell(p) {
+    if (p.damaged) return '<span class="st-cell bad"><i class="st-dot" aria-hidden="true"></i><span class="w">' + esc(T("file damaged")) + "</span></span>";
+    const words = checksWords(p);
+    if (!words) return "";
+    const n = p.checks | 0;
+    if (n <= 0) return stateHtml(words, 0).replace('<span class="st-cell">', '<span class="st-cell none">');
+    return '<span class="st-cell"><i class="st-dot look" aria-hidden="true"></i><button type="button" class="st-link" data-act="lib-findings" data-dir="'
+      + esc(p.dir) + '"><span class="w">' + esc(words) + '</span><span class="num" aria-hidden="true">' + n + "</span></button></span>";
+  }
   const reachNames = (p) => (S.teams || []).filter((t) => teamCarries(t, p)).map(teamName).filter((n) => n);
   /* Up to three teams are named; from four, the first two and a count, the whole list being the tooltip of whatever shows it. */
   const reachShort = (names) => (names.length > 3 ? names.slice(0, 2).join(", ") + " +" + (names.length - 2) : names.join(", "));
@@ -789,7 +799,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       + actsCell(p) + "</tr>").join("");
     const head = "<tr><th>" + esc(T("Catalog")) + '</th><th class="col-lang">' + esc(T("Languages"))
       + "</th><th>" + esc(T("Replies")) + "</th><th>" + esc(T("Draft")) /* plant:txrw-rw1-3 */
-      + "</th><th>" + esc(T("Checks")) + '</th><th class="col-reach">' + esc(T("Reaches"))
+      + "</th><th>" + esc(T("Findings")) + '</th><th class="col-reach">' + esc(T("Reaches"))
       + '</th><th class="col-edited">' + esc(T("Last edited")) + '</th><th class="col-pub">'
       + esc(T("Published")) + '</th><th class="lib-acts"></th></tr>';
     $("#main").innerHTML = '<div class="pad projects"><h1>' + esc(T("Catalogs")) + "</h1>"
@@ -824,6 +834,8 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
   const HOME_ACTS = {
     /* THE CANVAS'S WAYS OUT (the Overview, handoff section 4): a chip opens its catalog at the section where that thing is done,
        "on no team yet" opens Team offering that catalog to each led team, and a team's card opens Team at that team. */
+    /* A count in the Library's Findings: that catalog's Review, its Findings category chosen. */
+    "lib-findings": (el) => openToSection(el.getAttribute("data-dir"), "proposals", "check"),
     "ov-sec": (el) => openToSection(el.getAttribute("data-dir"), el.getAttribute("data-v") || "cards"), /* plant:ov-chip-target */
     /* The edits not yet published are read where they go out: the catalog's publish window, its counts opening each change. */
     "ov-publish": async (el) => { await openToSection(el.getAttribute("data-dir"), "cards"); if (S.open && S.screen === "project") await ACTS.publish(); },

@@ -8610,7 +8610,7 @@
        first column and leaves the other two empty, which is why those cells are blank rather
        than filled with a word: an added card's line says what it was of nothing. */
     const diff = diffPane(d);
-    $("#main").innerHTML = '<div class="pad arch-page"><h1>' + esc(T("Archive")) + "</h1>"
+    $("#main").innerHTML = '<div class="pad"><h1>' + esc(T("Archive")) + "</h1>"
       + (t.editions.length
         ? '<div class="pane"><table><tr><th>' + esc(T("Rev")) + "</th><th>" /* plant:txrd-rd13-2 */
           + esc(T("Revision")) + "</th><th>" + esc(T("Replies")) + "</th><th>"
@@ -14101,7 +14101,7 @@
         + esc(last) + "</span></div></div></div>"
       + '<div class="pwc-strip' + ((p.strip || {}).first ? " first" : "") + '">' + prStripHtml(p, false) + "</div>"
       + '<div class="pwc-cols" id="prCols">'
-      + '<section class="pwc-pane gates"><h3>' + I("verified") + esc(T("Checks")) + '<span class="n">'
+      + '<section class="pwc-pane gates"><h3>' + I("verified") + esc(T("Before publishing")) + '<span class="n">'
         + esc(T("{A} of {B}", { A: passing, B: gates.length })) + '</span></h3><div class="in" id="prGates">'
         + (S.err ? '<div class="pw-refuse" data-err>' + I("error") + "<span>" + esc(errText()) + signInBeside() + "</span></div>" : "")
         + gates.join("") + "</div></section>"
@@ -15944,7 +15944,7 @@
   const STK = { top: 62, row: 38, edge: 44, foot: 110, slivers: [8, 6, 5, 4], above: [30, 8, 6, 4, 4], per: 2.5,
     narrow: 0.014, least: 0.86, wheel: 50, rest: 300, flight: 340, move: 260, fade: 100, ease: "cubic-bezier(.2,.8,.2,1)" };
   const stkWord = (k) => (k === "team" ? T("From team members") : k === "import" ? T("Imported") : k === "model" ? T("AI drafts")
-    : k === "check" ? T("Checks ##door") : T("Flagged by desks"));
+    : k === "check" ? T("Findings") : T("Flagged by desks"));
   /** The rows of an inbox file the stack has read, still waiting; null until it is read. */
   function stkRows(file) {
     const st = S.stack;
@@ -16097,12 +16097,12 @@
         const what = r.said ? saidText(r.said) : r.what, why = r.whySaid ? saidText(r.whySaid) : r.why;
         if (c && (r.kind === "commitment" || r.kind === "changed-number")) {
           out.push({ key: x.key, kind: "check", finding: r, title: titleShown(c),
-            tag: r.kind === "commitment" ? T("Possible commitment") : T("Number changed elsewhere"), src: T("from the checks"),
+            tag: r.kind === "commitment" ? T("Possible commitment") : T("Number changed elsewhere"), src: T("found by Studio"),
             where: sh ? label(sh) : "", body: stkFindingBody(r, c) });
           return;
         }
         out.push({ key: x.key, kind: "check", finding: r, title: c ? titleShown(c) : what, tag: T("Finding ##card"),
-          src: T("from the checks"),
+          src: T("found by Studio"),
           where: sh ? label(sh) : "", body: "<p>" + esc(what) + "</p>" + (why ? '<p class="stk-was">' + esc(why) + "</p>" : "") });
       }
     });
@@ -16189,6 +16189,8 @@
       seq: 0, applying: null, askingAbove: null, wholes: [], teamRefused: null, from: {}, quiet: 0 };
     if (was) Object.keys(sit).forEach((k) => { sit[k] = was[k]; });
     S.stack = Object.assign(sit, { dir, files: {}, fresh: new Set(), stale: false, reading: true, asking: false });
+    if (S.stkPick) { S.stack.filter = S.stkPick; S.stack.at = 0; S.stack.hand = null; }
+    S.stkPick = "";
     if (rvWriting) await rvWriting;
     const [r] = await Promise.all([API.proposals(dir),
       API && typeof API.desks === "function" ? API.desks(dir).then((d) => { if (d && !d.error && onDir(dir)) S.desks = d; }, () => {}) : null,
@@ -18075,14 +18077,15 @@
     landOn(r);
   }
 
-  async function openToSection(dir, sec) {
+  /* `pick`, for Review only, is the category it opens with chosen (a kind of the stack: "check" is Findings). */
+  async function openToSection(dir, sec, pick) {
     if (dir && (!S.open || S.open.dir !== dir || S.screen !== "project")) {
       await openDir(dir);
     }
     if (S.screen === "project" && S.open) {
       nameDrop();
       S.section = sec;
-      if (sec === "proposals") { S.arrived = false; arriveHide(); damagedAsk(null, true); }
+      if (sec === "proposals") { S.arrived = false; arriveHide(); damagedAsk(null, true); S.stkPick = pick || ""; }
       S.q = ""; S.tagUse = null; S.langPrimary = null; S.err = null; S.find = null;
       const reading = readOnEntry(sec);
       if (reading) {

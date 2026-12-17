@@ -18,7 +18,7 @@
  *   l15 the pane narrowed with no window resize sheds columns until the table fits, and widened gives them back
  *   l16 from 1700 down to 1000 the table drops Last edited, then Languages, then the buttons' words, each only when it does not fit, and fits its box at every width
  *   l17 at 900 px in English and Polish, with a twelve-team row and a damaged one: the name keeps 160 px and nothing runs past the box, each Open stays in
- *       its row, Draft and Checks show the dot and the number, Published and Reaches are one line under the name in each of its three
+ *       its row, Draft and Findings show the dot and the number, Published and Reaches are one line under the name in each of its three
  *       states, a damaged row's message is that line in its name cell, whole and wrapped, never faded, with the cells between empty,
  *       and the longest name fades at its end
  *   l17b the same at 900 px reached by narrowing a wider window, in English and Polish: the longest name fades at its end, with the
@@ -33,7 +33,7 @@
  *      cards are equal columns across the row")
  *   l11 in Polish the Published cell and a catalog's card on the Overview say "wersja 4" (Moved with the canvas. Was: "in Polish
  *       the Published cell and a recent card say "wersja 4"")
- *   l12 in Polish, light and dark, Draft and Checks carry the state dot before their words; Reaches and Published none
+ *   l12 in Polish, light and dark, Draft and Findings carry the state dot before their words; Reaches and Published none
  *   l13 the Menu key and Shift+F10, on the focused row and on its Open button, open its menu with the hand on its first item
  * l7 is tests/connections-field.mjs, run beside this file.
  *
@@ -298,7 +298,7 @@ async function main() {
           return cs.display !== "none" && th.getClientRects().length > 0;
         };
         const opens = Array.from(document.querySelectorAll("#main tr")).slice(1).map((tr) => {
-          const buttons = Array.from(tr.querySelectorAll("button"));
+          const buttons = Array.from(tr.querySelectorAll("td.lib-acts button"));
           const right = pane.getBoundingClientRect().right;
           return {
             open: buttons.length > 0 && buttons.every((b) => b.getClientRects().length > 0 && b.getBoundingClientRect().right <= right + 1),
@@ -388,12 +388,12 @@ async function main() {
       };
       return { heads, harbour: row("Harbour lamps"), quay: row("Quay ropes"), pier: row("Pier signs"), bollards: row("Bollards") };
     });
-    check(cells.harbour && cells.harbour.Draft === "as published" && cells.harbour.Checks === "all clear"
+    check(cells.harbour && cells.harbour.Draft === "as published" && cells.harbour.Findings === "none"
       && cells.harbour.Published === "rev 4" && cells.harbour.Reaches === "North quay"
       && cells.harbour.Languages === "EN, PL" && /ago|today|day/.test(cells.harbour["Last edited"] || "")
-      && cells.quay && cells.quay.Draft === "edits not published: 3" && cells.quay.Checks === "to look at: 2"
+      && cells.quay && cells.quay.Draft === "edits not published: 3" && cells.quay.Findings === "2 findings"
       && cells.pier && cells.pier.Published === "not yet" && cells.pier.Reaches === "nobody yet"
-      && cells.bollards && cells.bollards.Checks === "to look at: 5",
+      && cells.bollards && cells.bollards.Findings === "5 findings",
       "l6 each cell says what its catalog holds", cells);
 
     /* l8 and l9. l8, the Library at 1280 and 2000: each filter is one
@@ -616,13 +616,14 @@ async function main() {
         return { ok: !faded && !over && off === 0, faded, masked, over, off, lines: Math.round(er.height / (parseFloat(cs.fontSize) * 1.3)) };
       };
       const rows = Array.from(pane.querySelectorAll("tr[data-dir]")).map((tr) => {
-        const pn = tr.querySelector(".pn"), sub = tr.querySelector(".lib-sub"), b = Array.from(tr.querySelectorAll("button"));
+        const pn = tr.querySelector(".pn"), sub = tr.querySelector(".lib-sub"), b = Array.from(tr.querySelectorAll("td.lib-acts button"));
         const cell = (i) => tr.children[i];
         const flat = (t) => (t == null ? t : String(t).replace(/\u00a0/g, " "));
         /* seen: what is drawn wider than a pixel beside the dot; heard: the words, the number being aria-hidden */
+        const kids = (c) => Array.from(c.children).flatMap((e) => (e.tagName === "BUTTON" ? Array.from(e.children) : [e]));
         const st = (i) => { const c = cell(i).querySelector(".st-cell"); if (!c) return null;
-          const seen = Array.from(c.children).filter((e) => !e.classList.contains("st-dot") && e.getBoundingClientRect().width > 1).map((e) => e.textContent).join("");
-          const heard = Array.from(c.children).filter((e) => e.getAttribute("aria-hidden") !== "true").map((e) => e.textContent).join("");
+          const seen = kids(c).filter((e) => !e.classList.contains("st-dot") && e.getBoundingClientRect().width > 1).map((e) => e.textContent).join("");
+          const heard = kids(c).filter((e) => e.getAttribute("aria-hidden") !== "true").map((e) => e.textContent).join("");
           return { seen, title: flat(c.getAttribute("title") || ""), heard: flat(heard) }; };
         const trr = tr.getBoundingClientRect();
         const open = b.length === 2 && shown(b[0]) && b[0].getBoundingClientRect().right <= right + 1 && b[1].getBoundingClientRect().right <= right + 1
@@ -661,7 +662,7 @@ async function main() {
     };
 
     /* l17: Studio's narrowest window, 900 px, in both languages. The name keeps 160 px and nothing runs past the box; each row's
-       Open stays in its row; Draft and Checks show the dot and the number, the words their tooltip and what is heard; Published
+       Open stays in its row; Draft and Findings show the dot and the number, the words their tooltip and what is heard; Published
        and Reaches are one line under the name in each of its three states, a twelve-team catalog naming two teams and a count with
        every team in its tooltip; and the longest name fades at its end (Studio's cut, never dots) with the whole name its tooltip. */
     const SUB = {
@@ -670,7 +671,8 @@ async function main() {
       pl: { harbour: "wersja 12 · trafia do: Orders, Returns", quay: "wersja 4 · nie trafia jeszcze do nikogo", pier: "nieopublikowany · nie trafia jeszcze do nikogo",
         bollards: "wersja 2 · trafia do: Orders, Returns, Warranty", lanterns: "wersja 3 · trafia do: Orders, Returns +2", fenders: "wersja 7 · trafia do: Orders, Returns +10" },
     };
-    const WORDS = { en: { d17: "edits not published: 17", d0: "as published" }, pl: { d17: "nieopublikowane edycje: 17", d0: "bez zmian" } };
+    const WORDS = { en: { d17: "edits not published: 17", d0: "as published", f3: "3 findings", f1: "1 finding", f0: "none" },
+      pl: { d17: "nieopublikowane edycje: 17", d0: "bez zmian", f3: "Usterki: 3", f1: "Usterki: 1", f0: "brak" } };
     const l17 = [];
     for (const lang of ["en", "pl"]) {
       const lp = await libAt(900, lang);
@@ -687,6 +689,11 @@ async function main() {
       if (!(r.rows.every((x) => x.unread || (x.reach === null && x.pub === null)))) fails17.push("columns");
       if (!(h.draft && h.draft.seen === "17" && h.draft.title === WORDS[lang].d17 && h.draft.heard === WORDS[lang].d17
         && q.draft && q.draft.seen === "" && q.draft.title === WORDS[lang].d0 && q.draft.heard === WORDS[lang].d0)) fails17.push("compact");
+      /* Findings in the compact cells: a count shows its number as the link, its words the tooltip and what is heard; none shows none */
+      const bo = by.bollards || {};
+      if (!(h.checks && h.checks.seen === "3" && h.checks.title === WORDS[lang].f3 && h.checks.heard === WORDS[lang].f3
+        && bo.checks && bo.checks.seen === "1" && bo.checks.title === WORDS[lang].f1 && bo.checks.heard === WORDS[lang].f1
+        && q.checks && q.checks.seen === "" && q.checks.title === WORDS[lang].f0 && q.checks.heard === WORDS[lang].f0)) fails17.push("findings");
       if (!(h.faded && h.nameTitle === LONGEST)) fails17.push("fade");
       const wr = by.wreck || {}, DAMAGED = lang === "pl" ? /^Plik project\.json jest uszkodzony/ : /^project\.json is damaged/;
       if (!(DAMAGED.test(wr.err || "") && wr.inName && wr.middle === "" && wr.errFont === h.subFont && wr.errTitle === wr.err)) fails17.push("damaged");
@@ -694,7 +701,7 @@ async function main() {
       l17.push({ lang, fails17, name: r.name, client: r.client, scroll: r.scroll, sheds: r.sheds, rows: r.rows.map((x) => ({ id: x.id, sub: x.sub, open: x.open, draft: x.draft, faded: x.faded })), damaged: by.wreck, subFont: h.subFont });
     }
     check(l17.every((x) => !x.fails17.length),
-      "l17 at 900 px in English and Polish, with a twelve-team row and a damaged one: the name keeps 160 px and nothing runs past the box, each Open stays in its row, Draft and Checks show the dot and the number with the words as tooltip, Published and Reaches are one line under the name in each of its three states, the damaged row's message is that line in its name cell, whole and wrapped, never faded, with the cells between empty, and the longest name fades at its end", l17);
+      "l17 at 900 px in English and Polish, with a twelve-team row and a damaged one: the name keeps 160 px and nothing runs past the box, each Open stays in its row, Draft and Findings show the dot and the number with the words as tooltip, Published and Reaches are one line under the name in each of its three states, the damaged row's message is that line in its name cell, whole and wrapped, never faded, with the cells between empty, and the longest name fades at its end", l17);
 
     /* l17b: 900 px reached from 1500, as a person narrows the window: the sheds come after the resize's own cut pass. */
     const l17b = [];
@@ -753,13 +760,13 @@ async function main() {
     const l11cell = await pl.evaluate(() => {
       const heads = Array.from(document.querySelectorAll("#main th")).map((th) => th.textContent.trim());
       const tr = Array.from(document.querySelectorAll("#main tr")).find((r) => ((r.querySelector(".pn") || {}).textContent || "") === "Harbour lamps");
-      /* The columns stand in a fixed order: Catalog, Languages, Cards, Draft, Checks, Reaches, Last edited, Published. */
+      /* The columns stand in a fixed order: Catalog, Languages, Cards, Draft, Findings, Reaches, Last edited, Published. */
       return tr ? { cell: tr.children[7].innerText.replace(/\s+/g, " ").trim(), head: heads[7] } : { cell: "(no row)" };
     });
     check(/^wersja\s4$/.test(l11cell.cell) && /\bwersja\s4\b/.test(l11card),
       "l11 in Polish the Library's Published cell and the catalog's card on the Overview say \"wersja 4\", not a bare number (MOVED. Was: \"... and the Opened recently card say ...\")", { l11cell, l11card });
 
-    /* l12 (the designer's 3b): a 7 px round dot 8 px before the words of Draft and Checks, centred on the line, green where
+    /* l12 (the designer's 3b): a 7 px round dot 8 px before the words of Draft and Findings, centred on the line, green where
        all is published or clear and amber where something waits; the words keep the ink colour; no dot in Reaches or
        Published, nor in a cell still being filled. Light and dark. */
     const l12 = [];
@@ -803,7 +810,7 @@ async function main() {
       }, theme));
     }
     check(l12.every((x) => x.ok),
-      "l12 in Polish, light and dark, Draft and Checks carry a 7 px round dot 8 px before their words and centred on the line, green for as published and all clear, amber for waiting, the words in ink; Reaches and Published carry none", l12);
+      "l12 in Polish, light and dark, Draft and Findings carry a 7 px round dot 8 px before their words and centred on the line, green for as published and all clear, amber for waiting, the words in ink; Reaches and Published carry none", l12);
     await pl.close();
 
   } finally {

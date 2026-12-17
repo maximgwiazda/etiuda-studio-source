@@ -218,11 +218,11 @@ async function main(argv) {
     Object.assign(pl.page.S, { open: opened, screen: "project", section: "cards", lang: "en", uiLang: "pl", plan, planDesks: desks.value,
       cover: "publish" });
     const ph = said(pl.page.coverHtml());
-    const english = ["Publish", "Checks", "Note for this revision", "What it passes", "What you write", "Where it goes",
+    const english = ["Publish", "Before publishing", "Note for this revision", "What it passes", "What you write", "Where it goes",
       "Rev", "Revision", "Last published", "Second today", "reply", "go out", "Sealed", "admitted", "Change folder",
       "Enter publishes", "of 5", "Every desk that reads the folder is offered this revision",
       "rev "].filter(w => ph.indexOf(w) >= 0);
-    check(pl.sandbox.STUDIO_T.ready("publish") && english.length === 0 && /Kontrola/.test(ph) && !/Przez co przechodzi/.test(ph)
+    check(pl.sandbox.STUDIO_T.ready("publish") && english.length === 0 && /Przed publikacją/.test(ph) && !/Przez co przechodzi/.test(ph)
           && !/Opis wydania/.test(ph) && /5 z 5/.test(ph)
           && /3 odpowiedzi wycofane|2 odpowiedzi wycofane/.test(ph) && /Osoby z zespołu dopuszczone do tego folderu: 2\./.test(ph)
           && ph.indexOf("Notatka do tego wydania") >= 0
