@@ -7151,12 +7151,13 @@
   }
   /** THE DESK'S ONE LINE, under the head while a field the window changed was also changed elsewhere (src/modules/dialog.js ED_LINES):
    *  Save keeps what is written here, Cancel leaves the other change. No question is asked. */
-  const ED_NOTE = {
-    reply: "This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.",
-    scenario: "This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.",
-    category: "This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.",
-  };
-  const edNoteHtml = (kind, on) => (on ? '<div class="hint edw-note" role="status">' + I("info") + "<span>" + esc(T(ED_NOTE[kind])) + "</span></div>" : ""); /* plant:es-note-line */
+  /* each line a literal T(), so the language scan reads it */
+  const edNoteText = (kind) => (kind === "reply"
+    ? T("This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.")
+    : kind === "scenario"
+    ? T("This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.")
+    : T("This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there."));
+  const edNoteHtml = (kind, on) => (on ? '<div class="hint edw-note" role="status">' + I("info") + "<span>" + esc(edNoteText(kind)) + "</span></div>" : ""); /* plant:es-note-line */
   /** Save for a scenario's or category's window: only what it changed, what is written here kept where another writer changed it too.
    *  The window stays open; a refusal keeps what it holds. */
   async function tagWinSave(key, how, held) {
@@ -8166,8 +8167,8 @@
       edCloseWin(k, false);
       if (w.deleting || !w.base) return;   /* its own Delete ended it */
       const name = firstText(w.base.text) || firstText(w.base.topic) || w.id;
-      S.err = T(edKindOf(k) === "intent" ? "“{TITLE}” was deleted elsewhere, so its editor was closed. ##scenario"
-        : "“{TITLE}” was deleted elsewhere, so its editor was closed. ##category", { TITLE: name }); /* plant:es-tag-gone-said */
+      S.err = edKindOf(k) === "intent" ? T("“{TITLE}” was deleted elsewhere, so its editor was closed. ##scenario", { TITLE: name })
+        : T("“{TITLE}” was deleted elsewhere, so its editor was closed. ##category", { TITLE: name }); /* plant:es-tag-gone-said */
       tell(S.err);
       paintMain();
     });

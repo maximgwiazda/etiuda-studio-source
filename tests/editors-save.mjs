@@ -576,7 +576,7 @@ const PLANTS = [
   { mark: "es-tag-look", leg: "es12", line: "    if (w.id) await tagLook(w.id, patch); else Object.assign(w.staged, patch);" },
   { mark: "es-tag-save", leg: "es13", line: "    void ch2;" },
   { mark: "es-tag-cancel", leg: "es12", line: "      void k;" },
-  { mark: "es-tag-gone-said", leg: "es15", line: "        : \"x\", { TITLE: name });" },
+  { mark: "es-tag-gone-said", leg: "es15", line: "        : \"x\";" },
 ].map((p) => Object.assign({ rel: "ui/app.js" }, p));
 if (!ONLY) copyPlants({ root: ROOT, self: SELF, label: "editors-save", onlyVar: "EDITORS_SAVE_ONLY", check, skip, timeout: 240000, plants: PLANTS });
 const EXPECTED = 23 + PLANTS.length + 1;

@@ -8845,6 +8845,10 @@ function trayQuit() {
   quitting = true;
   try { app.quit(); } catch { /* already leaving */ }
 }
+/* A WINDOW LEG PRESSES THE TRAY'S QUIT (tests/tray-quit-window.mjs): each new write to the file STUDIO_TEST_TRAY_QUIT names is one
+   press. Never in a packaged Studio (testOnly). */
+const TRAY_QUIT_TEST = testOnly("STUDIO_TEST_TRAY_QUIT");
+if (TRAY_QUIT_TEST) fs.watchFile(TRAY_QUIT_TEST, { interval: 100 }, (now, was) => { if (now.size > 0 && now.mtimeMs !== was.mtimeMs) trayQuit(); });
 
 let lastWaiting = {
   proposalsWaiting: 0,
