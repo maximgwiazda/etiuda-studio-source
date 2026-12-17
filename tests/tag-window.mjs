@@ -19,7 +19,7 @@
  *   twb6   an intent's window holds what the file holds, and "Replies linked to it" lists them with Jump and their category's dot (the fold
  *          was headed "Answered by" until the copywriter's words)
  *   twb7   the category body at one, two and three languages: a name each (the others' example the primary), the icon grid and the
- *          colour swatches as the engine offers them, no pill of its name, and the supporting tick; no Both at any count
+ *          colour swatches as the engine offers them, the pill wearing the look, and the supporting tick; no Both at any count
  *          (was: Both at two only)
  *   twb8   edit saves as it is typed: a topic goes through the one save verb, a name alone as a rename, nothing but the table's name
  *          field answers `input[data-tag]`
@@ -68,7 +68,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "tag-window");
-const EXPECTED = 41 + 4 + 3 + 2 + 1 + 1 + 1 + 3 + 3 + 5 + 4 + 1 + 1 + 2 + 5 + 3 + 3 + 2 + 3 + 1 + 2 + 1 - 1;
+const EXPECTED = 41 + 4 + 3 + 2 + 1 + 1 + 1 + 3 + 3 + 5 + 4 + 1 + 1 + 2 + 5 + 3 + 3 + 2 + 3 + 1 + 2 + 1;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -305,18 +305,18 @@ async function main(argv) {
         && J(hueSlots) === J([""].concat(offered.hues.map((h) => String(h.slot)))) && J(hueNames) === J(offered.hues.map((h) => h.name))
         && (icons2.match(/<svg viewBox="0 0 20 20"/g) || []).length === offered.icons.length && !/<svg viewBox="0 0 20 20"[^>]*><\/svg>/.test(icons2)
         && Object.keys(PIN_ICON).length > 20 && offered.icons.every((k) => !PIN_ICON[k] || icons2.includes(PIN_ICON[k]))
-        && !/tw-pill|tw-prev/.test(bodies[2].body)
+        && new RegExp('<span class="tw-pill" data-ec="' + own2.hue + '"><svg class="tw-pill-i"[^>]*>').test(bodies[2].body)
         && /<span class="cbx" role="checkbox" aria-checked="false" data-act="tw-sup" tabindex="0" aria-label="Supporting category"><\/span><span data-act="tw-sup">Supporting category<\/span>/.test(bodies[2].body),
     "twb7b the icon grid is Automatic then every icon the engine offers, each drawn, the colours are Automatic then its swatches in its order"
-    + " and by its names, no pill of its name stands under the tabs (the owner's ruling; moved: the pill wore the look the desk works out),"
-    + " and the supporting tick is off: " + J([iconKeys.length, hueSlots, hueNames, own2.hue]));
+    + " and by its names, the pill wears the look the desk works out, and the supporting tick is off: " + J([iconKeys.length, hueSlots, hueNames, own2.hue]));
   await S.saveTag(w2.dir, w2.shelf, { icon: offered.icons[4], hue: offered.hues[3].slot, supporting: true });
   await w2.open();
   const p7 = w2.win(w2.shelf);
   check(new RegExp('class="tw-ic on" role="radio" aria-checked="true" data-act="tw-icon" data-v="' + offered.icons[4] + '"').test(p7.body) && !/class="tw-ic on" role="radio" aria-checked="true" data-act="tw-icon" data-v=""/.test(p7.body)
         && new RegExp('class="tw-sw on" role="radio" aria-checked="true" data-act="tw-hue" data-v="' + offered.hues[3].slot + '"').test(p7.body)
+        && new RegExp('<span class="tw-pill" data-ec="' + offered.hues[3].slot + '"><svg class="tw-pill-i"[^>]*>' + String(PIN_ICON[offered.icons[4]] || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(p7.body)
         && /<span class="cbx on" role="checkbox" aria-checked="true" data-act="tw-sup"/.test(p7.body),
-    "twb7c a category with a chosen icon, colour and mark shows each as chosen (moved: its pill wore that icon's drawing in that colour)");
+    "twb7c a category with a chosen icon, colour and mark shows each as chosen, and its pill wears that icon's drawing in that colour");
 
   /* ---- twb8: edit saves as it is typed ------------------------------------------------------------ */
   w2.win(w2.r2);
@@ -400,9 +400,9 @@ async function main(argv) {
   const staged = wn.h.node("#edw-category").innerHTML;
   check(Buffer.compare(beforeNew, wn.bytes()) === 0 && calls.length === calls0
         && wn.P.S.tagWin.staged.icon === catIcon && wn.P.S.tagWin.staged.hue === catHue && wn.P.S.tagWin.staged.supporting === true
-        && new RegExp('class="tw-ic on" role="radio" aria-checked="true" data-act="tw-icon" data-v="' + catIcon + '"').test(staged) && !/tw-pill/.test(staged)
-        && wn.P.S.tagWin.staged.text.en === "Crane hire" && />New category<\/h2>/.test(staged),
-    "twb10b a new category's icon, colour and mark are staged too, with the name typed, and nothing reaches the file (moved: a pill wore them): "
+        && new RegExp('class="tw-ic on" role="radio" aria-checked="true" data-act="tw-icon" data-v="' + catIcon + '"').test(staged) && new RegExp('<span class="tw-pill" data-ec="' + catHue + '">').test(staged)
+        && /<span class="tw-pill-l">Crane hire<\/span>/.test(staged) && />New category<\/h2>/.test(staged),
+    "twb10b a new category's icon, colour and mark are staged too, the pill wears them and the name typed, and nothing reaches the file: "
     + J(wn.P.S.tagWin.staged));
 
   /* ---- twb11: Create, in one go, byte for byte ------------------------------------------------------ */
@@ -611,13 +611,17 @@ async function main(argv) {
   check(onEmpty === "" && onFree === "",
     "twb19b a category with no card and an intent on none show Delete as it was, on and with no reason: " + J([onEmpty, onFree]));
 
-  /* ---- twb20: a category's window has no fold of its replies (the owner's ruling), saved or new ---------------------------------- */
+  /* ---- twb20: the category's own fold of the cards on its shelf ------------------------------------------------------------- */
   const wsf = await world(2, "Shelf fold");
-  const shelfHtml = (wsf.win(wsf.shelf), wsf.P.tagWinParts().body), emptyHtml = (wsf.win(wsf.empty), wsf.P.tagWinParts().body);
-  const newHtml = (() => { wsf.P.S.tagWin = wsf.P.tagWinNew("shelf"); return wsf.P.tagWinParts().body; })();
-  check([shelfHtml, emptyHtml, newHtml].every((h) => !!h && !/tw-fold|tw-chip/.test(h) && h.indexOf("Replies in this category") < 0),
-    "twb20 a category's window, with replies in it, with none and new, folds none of its replies (moved: a saved one's folded the cards on its"
-    + " shelf, the head and its count, a Jump chip each)");
+  const foldOf = (id, open) => { const p = wsf.win(id); wsf.P.S.tagWin.fold = open; return wsf.P.tagWinParts().body; };
+  const shelfHtml = foldOf(wsf.shelf, true), emptyHtml = foldOf(wsf.empty, true), shutHtml = foldOf(wsf.shelf, false);
+  const headOf = (h) => (/<button type="button" class="tw-fold-h"[^>]*><span class="tw-chev"[^>]*><\/span>([^<]*)<\/button><span class="tw-fold-n">([^<]*)<\/span>/.exec(h) || []).slice(1, 3).map(unesc);
+  const chipsOf = (h) => Array.from(h.matchAll(/<button type="button" class="tw-chip" data-act="jump" data-id="([^"]+)">([^<]*)<\/button>/g), (m) => m[1] + ":" + m[2]);
+  check(J(headOf(shelfHtml).map((x) => x.replace(/[\s\u00a0]+/g, " "))) === J(["Replies in this category", "1 reply"]) && J(chipsOf(shelfHtml)) === J([wsf.ca + ":Berths"])
+        && J(headOf(emptyHtml).map((x) => x.replace(/[\s\u00a0]+/g, " "))) === J(["Replies in this category", "0 replies"]) && chipsOf(emptyHtml).length === 0
+        && J(chipsOf(shutHtml)) === J([]) && /aria-expanded="false"/.test(shutHtml) && !/tw-fold/.test((() => { wsf.P.S.tagWin = wsf.P.tagWinNew("shelf"); return wsf.P.tagWinParts().body; })()),
+    "twb20 a saved category's window folds the cards on its shelf as an intent's folds the cards that answer it: the head and its count, a Jump chip"
+    + " each by the card's title, none while shut, and a new category has no fold: " + J([headOf(shelfHtml), chipsOf(shelfHtml), headOf(emptyHtml)]));
 
   /* ---- twb21: a refused save of another window does not take the caret ------------------------------------------------------ */
   const wtw = await world(2, "Two windows");
@@ -889,6 +893,7 @@ async function main(argv) {
       { mark: "rq-focus", leg: "twb18a", rel: "ui/app.js", line: "    if (false) void 0;" },
       { mark: "rq-tell", leg: "twb28a", rel: "ui/app.js", line: "    else void 0;" },
       { mark: "ndl-why", leg: "twb19a", rel: "ui/app.js", line: "    const why = \"\";" },
+      { mark: "shf-fold", leg: "twb20", rel: "ui/app.js", line: "    if (t && req) {" },
       { mark: "rq-front", leg: "twb21", rel: "ui/app.js", line: "    const front = true;" },
       { mark: "ndl-name", leg: "twb22", rel: "ui/app.js", line: "    const nameOf = t ? label(t, langs()) : \"\";" },
       { mark: "rq-filled", leg: "twb23", rel: "ui/app.js", line: "    void 0;" },

@@ -135,10 +135,11 @@ async function main(argv) {
     await put('textarea.ta[data-f="body"][data-l="pl"]', NEW_BODY_PL);
     await press('#edw-card [data-act="ce-tab"][data-v="en"]');
 
-    const chips = await page.evaluate(() => document.querySelectorAll("#edw-card [data-chips], #edw-card .chips .chip").length);
-    check(chips === 0,
-      "1a the window lists no placeholders beside the field (the owner's ruling; moved: it showed the ones the engine knows and"
-      + " marked the one it does not): " + chips);
+    const chips = await page.evaluate(() => Array.from(
+      document.querySelectorAll('[data-chips="en"] .chip')).map(c => c.textContent + (c.classList.contains("err") ? "!" : "")));
+    check(chips.join(" ") === "{AGENT} {NOTATOKEN}!",
+      "1a the field shows the placeholders the engine knows and marks the one it does not: "
+      + JSON.stringify(chips));
 
     /* A category and an intent, the two fields that are ids rather than text, so the leg covers
        the half of the patch that the screen refuses on the shell's side. */

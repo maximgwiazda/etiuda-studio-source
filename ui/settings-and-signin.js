@@ -403,7 +403,8 @@ let doorButtonsWere = false;
   function sxKeysRows() {
     if (typeof StudioKeys === "undefined" || !StudioKeys.SHORTCUTS) return [];
     const cap = StudioKeys.captureState ? StudioKeys.captureState() : { id: null, slot: 1 };
-    return StudioKeys.SHORTCUTS.map((d) => {
+    /* Administration's key is listed only for one who may open Administration. */
+    return StudioKeys.SHORTCUTS.filter((d) => d.id !== "administration" || (typeof core.adminOn === "function" && core.adminOn())).map((d) => {
       const isListening1 = cap.id === d.id && cap.slot === 1;
       const isListening2 = cap.id === d.id && cap.slot === 2;
       const c1 = StudioKeys.scChord ? StudioKeys.scChord(d.id) : d.def;
@@ -459,8 +460,8 @@ let doorButtonsWere = false;
       const want = searchFold(q); /* plant:sx-fold-query */
       /* A word matching a section's own name brings the whole section. */
       const found = want ? listed.map((x) => ({ x, rows: searchFold(x.name()).indexOf(want) >= 0 ? x.rows() : x.rows().filter((h) => sxWords(h).indexOf(want) >= 0) })).filter((f) => f.rows.length) : [];
-      /* THE FOUND PAGE (the designer's notes of 15 December): the tab's name as the crumb, the words typed as the heading. */
-      return '<div class="sx-crumb">' + esc(T("Settings")) + "</div><h2 data-found-words>" + esc(q) + "</h2>" + err
+      /* THE FOUND PAGE (the designer's notes of 15 December): the words typed as the heading, with no crumb above it. */
+      return "<h2 data-found-words>" + esc(q) + "</h2>" + err
         + (found.length ? found.map((f) => '<div class="sx-group"><h3>' + esc(f.x.name()) + '</h3><div class="sx-card">'
             + f.rows.join("") + "</div></div>").join("")
           : '<p class="sx-none">' + esc(T("No setting matches this search.")) + "</p>");
@@ -471,7 +472,8 @@ let doorButtonsWere = false;
     }
     const sec = listed.find((x) => x.id === S.sx.sec) || listed[0];
     if (!sec) return err;
-    return '<a class="sx-crumb sx-back" href="#settings" data-act="sx-all">' + esc(T("All settings")) + "</a><h2>" + esc(sec.name()) /* plant:sx-crumb-plain */
+    /* NOTHING STANDS ABOVE A SECTION'S TITLE: the way back to every section is the side list's All settings, there at every width. */
+    return "<h2>" + esc(sec.name()) /* plant:sx-crumb-gone */
       + '</h2><p class="lede">' + esc(sec.lede()) + "</p>"
       + err + sxGroupsHtml(sec)
       + (sec.note ? '<div class="sx-note">' + (typeof sec.noteHtml === "function" ? sec.noteHtml() : esc(sec.note())) + "</div>" : "");
@@ -673,7 +675,7 @@ let doorButtonsWere = false;
     const note = '<p class="mt-note">' + esc(T("Reset defaults is in Settings, under Data and defaults.")) + '</p>';
     const readingsHead = T("Readings");
 
-    /* THE FOUND PAGE (the designer's notes of 15 December): the tab's name as the crumb, the words typed as the heading, what matched
+    /* THE FOUND PAGE (the designer's notes of 15 December): the words typed as the heading with no crumb above it, what matched
        under its group, a group whose own name matches whole; with nothing matched, the one line. */
     const q = String(S.mtQ || "").trim();
     if (q) {
@@ -683,7 +685,7 @@ let doorButtonsWere = false;
       const actsHit = acts.filter(hit), noteHit = hit(note);
       const any = tilesHit.length || readHit.length || actsHit.length || noteHit;
       return '<div class="mt-page" data-mt-found>'
-        + '<div class="mt-head"><div class="mt-head-copy"><div class="sx-crumb">' + esc(T("Maintenance")) + '</div><h1 data-found-words>' + esc(q) + '</h1></div></div>'
+        + '<div class="mt-head"><div class="mt-head-copy"><h1 data-found-words>' + esc(q) + '</h1></div></div>'
         + (tilesHit.length ? '<div class="mt-strip">' + tilesHit.join("") + '</div>' : "")
         + (readHit.length ? '<div class="mt-group"><h3>' + esc(readingsHead) + '</h3><div class="mt-card">' + readHit.join("") + '</div></div>' : "")
         + (actsHit.length ? '<div class="mt-group"><div class="mt-card">' + actsHit.join("") + '</div></div>' : "")

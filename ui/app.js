@@ -775,9 +775,11 @@
   /* NEW CATALOG IS A SCREEN TAB TOO (board 1019 (12); one mechanic, felt as two): the
      chrome row's New catalog and the band's "+" both open it, it holds the name and the languages the cover held, and nothing
      is on disk until its New catalog is pressed with a name, when the tab becomes that catalog's tab (newMade). */
-  const SCREEN_TABS = ["settings", "maintenance", "new"]; /* plant:nco-tab */
-  const SCREEN_SAID = { settings: () => T("Settings"), maintenance: () => T("Maintenance"), new: () => T("New catalog") };
-  const SCREEN_GLYPH = { settings: "settings", maintenance: "maintenance", new: "new-project" };
+  /* ADMINISTRATION IS A SCREEN TAB TOO: opened from the Menu or by its key, closed like the others; Repertoire alone is permanent.
+     Its page and its opening are ui/administration.js's (its act "to-admin"), and it is offered only while adminOn(). */
+  const SCREEN_TABS = ["settings", "maintenance", "new", "admin"]; /* plant:nco-tab */
+  const SCREEN_SAID = { settings: () => T("Settings"), maintenance: () => T("Maintenance"), new: () => T("New catalog"), admin: () => T("Administration") };
+  const SCREEN_GLYPH = { settings: "settings", maintenance: "maintenance", new: "new-project", admin: "administration" };
   const onScreenTab = () => SCREEN_TABS.indexOf(S.screen) >= 0;
   /** The band in its order after the Library, as {kind, key, dir, name, rev}: the catalogs' tabs in S.tabs's order, and
    *  each screen tab where a drag left it (S.screenAt), else after them all.
@@ -792,6 +794,7 @@
     const out = [];
     for (let i = 0; i <= cats.length; i++) {
       S.screens.forEach((id) => {
+        if (id === "admin" && !adminOn()) return;
         if (slot(id) === i) out.push({ kind: "screen", key: "screen:" + id, id, name: SCREEN_SAID[id] ? SCREEN_SAID[id]() : id });
       });
       if (i < cats.length) out.push(cats[i]);
@@ -812,9 +815,12 @@
   const tabCls = (base, key) => base + (tabDrag && tabDrag.moved && tabDrag.key === key ? " dragging" : "");
   function screenTabHtml(id) {
     const name = SCREEN_SAID[id] ? SCREEN_SAID[id]() : id;
-    return "<span" + saidOn("page", S.screen === id, tabCls("tab screen", "screen:" + id)) + ' data-act="to-screen" data-v="' + esc(id)
+    /* Administration's tab opens by its own act; while Who may take a seat waits for its one answer, a dot stands before its name. */
+    const adm = id === "admin";
+    return "<span" + saidOn("page", S.screen === id, tabCls("tab screen", "screen:" + id)) + (adm ? ' data-act="to-admin"' : ' data-act="to-screen"') + ' data-v="' + esc(id)
       + '" data-band="screen:' + esc(id) + '" tabindex="0">'
-      + I(SCREEN_GLYPH[id] || "settings") + '<span class="nm">' + esc(name) + "</span>"
+      + I(SCREEN_GLYPH[id] || "settings") + (adm && switchAsking() ? '<i class="adm-tab-dot" data-adm-tab-dot aria-hidden="true"></i>' : "")
+      + '<span class="nm">' + esc(name) + "</span>"
       + '<span class="x" data-act="close-screen" data-v="' + esc(id) + '" tabindex="0" title="' + esc(T("Close"))
       + '" aria-label="' + esc(T("Close")) + '">' + I("tab-close") + "</span></span>";
   }
@@ -836,11 +842,6 @@
     const bits = [];
     bits.push("<span" + saidOn("page", S.screen === "projects", "tab ico")
       + ' data-act="to-projects" tabindex="0" title="' + esc(ovTabTitle()) + '">' + I("repertoire") + esc(T("Repertoire")) + "</span>"); /* plant:wf-home */ /* plant:sm30-name */
-    /* THE ADMINISTRATION TAB stands beside Repertoire for a signed-in owner of an ordinary licence, and like it has no cross (ui/administration.js).
-       While Who may take a seat waits for its one answer, a dot stands before its name. */
-    if (adminOn()) bits.push("<span" + saidOn("page", S.screen === "admin", "tab ico") + ' data-act="to-admin" tabindex="0">' + I("administration")
-      + (switchAsking() ? '<i class="adm-tab-dot" data-adm-tab-dot aria-hidden="true"></i>' : "")
-      + '<span class="nm">' + esc(T("Administration")) + "</span></span>"); /* plant:adm-tab */
     bits.push(nav("tabsPrev", -1, I("chevron-left"), T("Scroll tabs left")), '<div class="tabs-bar" id="tabsBar">');
     /* THE STRIP IN THE BAND'S ORDER, catalogs and screen tabs as the hand left them (board 982, finding 16) */
     for (const b of bandTabs()) {
@@ -932,7 +933,7 @@
     const brand = document.querySelector("#band .brand"), word = brand && brand.querySelector(".word");
     if (!wrap || !bar || !btn || !wrap.isConnected) return;
     const tabs = Array.from(bar.children);
-    const proj = wrap.querySelector('.tab[data-act="to-projects"]'), add = wrap.querySelector(".tab.add"), adm = wrap.querySelector('.tab[data-act="to-admin"]');
+    const proj = wrap.querySelector('.tab[data-act="to-projects"]'), add = wrap.querySelector(".tab.add");
     const cs = getComputedStyle(wrap), gap = parseFloat(cs.columnGap) || 0;
     const barGap = parseFloat(getComputedStyle(bar).columnGap) || 0;
     /* measured once from the plain band: no fold, no arrows, the list button out, every tab its own width */
@@ -947,7 +948,7 @@
     tabs.forEach((el) => { el.classList.remove("no-rev"); });
     const m = {
       raw, bare, gap: barGap, on: tabs.findIndex((el) => el.getAttribute("aria-current") === "page"),
-      room: Math.floor(wrap.clientWidth - W(proj) - W(adm) - W(add) - (adm ? 3 : 2) * gap),
+      room: Math.floor(wrap.clientWidth - W(proj) - W(add) - 2 * gap),
       listW: W(btn) + gap + (parseFloat(getComputedStyle(btn).marginLeft) || 0),
       wordW: word ? W(word) + (parseFloat(getComputedStyle(brand).columnGap) || 0) : 0,
     };
@@ -1421,7 +1422,17 @@
      tab it stands in. Each tab keeps its own words (a catalog's and the Repertoire's in their place, Settings', Maintenance's and
      Administration's in their own state); Escape clears them, a second Escape leaves the bar. Where it would find nothing it is
      greyed, takes no press and no focus, and says so; it is never removed. */
-  const BAR_ON = ["cards", "intents", "categories", "paths"];
+  const BAR_ON = ["cards", "intents", "categories", "paths", "variables", "proposals", "archive", "stats"];
+  /* WHAT THE BAR SAYS ON EACH CATALOG PAGE: what that page's search reads, and nothing it does not (the designer's words). */
+  const BAR_SAYS = { cards: () => T("Search replies"), intents: () => T("Search scenarios"), categories: () => T("Search categories"),
+    paths: () => T("Search replies by title"), variables: () => T("Search variables"), proposals: () => T("Search what waits"),
+    archive: () => T("Search revisions"), stats: () => T("Search statistics") };
+  /** Whether a text holds the bar's words, folded as Settings folds them; no words hold everywhere. */
+  const barHit = (said) => { const w = searchFold(S.q); return !w || searchFold(said).indexOf(w) >= 0; };
+  /** Statistics' one line where the bar's words leave nothing to show. */
+  const statsNoneHtml = () => '<p class="lede" data-none style="margin:12px 14px">' + esc(T("Nothing in Statistics matches this search.")) + "</p>";
+  /** What a piece of markup says, for the bar to read: its tags gone and its spaces whole. */
+  const htmlSaid = (h) => String(h || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
   /* EN | PL does something only where the page draws a language: elsewhere in a catalog it is greyed, never removed. */
   const LANG_ON = ["cards", "intents", "categories", "paths", "proposals"];
   /** The words in the bar of the tab in front. */
@@ -1440,7 +1451,7 @@
     if (S.screen === "new") return null;
     if (S.screen === "projects") return S.home === "team" ? T("Search team members") : T("Search catalogs");
     if (BAR_ON.indexOf(S.section) < 0) return null;
-    return S.find && S.find.scope ? T("Find in the ticked replies") : T("Search replies, scenarios and categories");
+    return S.find && S.find.scope ? T("Find in the ticked replies") : BAR_SAYS[S.section]();
   }
   function barHtml() {
     const said = barPlaceholder(), off = said == null, words = off ? "" : barWords(), shown = off ? T("No search on this page") : said;
@@ -1638,7 +1649,7 @@
         + homeRow("library", T("Catalogs"), kept.length, S.home === "library")
         + '<div class="grp wide-rail">' + esc(T("Start")) + "</div>"
         + railAct("open-catalog", T("Open a catalog file…"), I("open-project")) /* plant:oc-rail */
-        + railAct("bring", T("Bring in your replies"), I("import"))
+        + railAct("bring", T("Import replies"), I("import"))
         + railAct("pick-root", T("Change catalogs folder…"), I("folder"))
         + '<div class="grp wide-rail">' + esc(T("Studio")) + "</div>"
         + railAct("settings", T("Settings"), I("settings"), true)
@@ -1976,7 +1987,7 @@
      was read from. Every edit on this screen replaces those maps rather than writing into them
      (the input handler, saveJob); one written into in place would be searched as it was. */
   const HAY = new WeakMap();
-  /* THE SEARCH BOX PROMISES CATEGORIES AND INTENTS ("Search replies, scenarios and categories"), so a card is also found by the
+  /* THE SEARCH BOX ON REPLIES READS CATEGORIES AND INTENTS TOO, so a card is also found by the
      name of the category it sits in and by the name of each intent it carries, in every declared language as its own text
      is: a category's `label`, an intent's `topic` and `clause` (board 1018, piece C). That text is NOT kept in HAY: a card's shelf and intents are written in
      place (the category select, the intent ticks, the save's answer) and a tag is renamed by replacing the tag list, so
@@ -2187,6 +2198,34 @@
     const live = new Set(rowKeys(cards()));
     grid.rows.forEach((r, key) => { if (!live.has(key)) grid.rows.delete(key); });
     return table;
+  }
+
+  /* THE PLACEHOLDERS, SHOWN AS THE ENGINE SHOWS THEM. The vocabulary is the engine's own
+     TOKEN_CANARY, sliced at the pin by src/engine.mjs, so a token the engine grows appears here
+     at the next fetch rather than at the next time somebody remembers. A brace pair the
+     vocabulary does not know is shown too, marked, because dropping it silently is how a card
+     reaches a desk with a placeholder nothing will ever fill. */
+  /* A TOKEN THE CATALOG DEFINES IS KNOWN TOO, and beside each known one what it writes for the test
+     customer (the designer's E), the customer said above them and turned by Another customer. */
+  /* An inline form is a token though its words hold spaces; any other brace pair is up to 40 characters with no space. */
+  const VR_CHIPS = /\{[A-Z][A-Z0-9_]*:[^{}]*\}|\{[^}\s]{1,40}\}/g;
+  function chipsFor(body, l, c) {
+    const known = (S.open && S.open.tokens) || [];
+    const found = String(body || "").match(VR_CHIPS) || [];
+    const seen = [];
+    for (const raw of found) if (seen.indexOf(raw) < 0) seen.push(raw);
+    if (!seen.length) return "";
+    const L = l || langs()[0] || "en", v = V(), set = deskSet(c);
+    const chips = seen.map((raw) => {
+      const name = raw.replace(/^\{/, "").replace(/\}$/, "").split(":")[0];
+      const ok = known.indexOf(name) >= 0 || !!vrCat(name);
+      const chip = '<span class="chip' + (ok ? "" : " err") + '">' + esc(raw) + "</span>";
+      const said = set && ok ? deskSay(raw, L, set) : "";
+      const val = said && said !== raw ? said : null; /* plant:cwd-chip */
+      return val ? '<span class="vr-pair">' + chip + '<span class="vr-val">' + esc(val) + "</span></span>" : chip;
+    }).join("");
+    if (!v) return '<div class="chips" style="margin-top:6px">' + chips + "</div>";
+    return vrInlineHtml(body) + '<div class="chips" style="margin-top:6px">' + chips + "</div>";
   }
 
   /* A .cbx IS A CHECKBOX TO A SCREEN READER TOO (sense pass item 28): its state is said, and a
@@ -5207,9 +5246,10 @@
       + esc(text(c.title, l)) + '"' + ckDesc(c, l, null, true) + ">"
       + '<div class="mg-slot" data-mg="' + esc(ckKeyOf(l, null, true)) + '">' + ckBubbleHtml(c, l, null, true) + "</div>"
       + ckLabHtml(c, l, false)
-      + (rows ? (inPlace ? rows : "") : mgField(c, l) + aiLangAskHtml(c, l) + vrInsRow(l, null, c))
-      + '<span class="n ce-k">' + esc(T("Note")) + "</span>"
-      + '<textarea class="ta" data-f="note" data-l="' + esc(l) + '" rows="1">'
+      + (rows ? (inPlace ? rows : "") : mgField(c, l) + aiLangAskHtml(c, l) + vrInsRow(l, null, c)
+      + '<div data-chips="' + esc(l) + '">' + chipsFor(text(c.body, l), l, c) + "</div>")
+      + '<span class="n">' + esc(T("Note")) + "</span>"
+      + '<textarea class="ta" data-f="note" data-l="' + esc(l) + '">'
       + esc(text(c.note, l)) + "</textarea>"
       + "</div>").join("");
 
@@ -5246,8 +5286,8 @@
       content: fold("content", T("Content"), content),
       next: fold("next", T("Next replies"), nextHtml(c)),
       keywords: fold("keywords", T("Keywords"), bag),
-      category: fold("category", T("Parent category"), cat),
-      intents: fold("intents", T("Linked scenarios"), intentHtml(c)),
+      category: fold("category", T("Category"), cat),
+      intents: fold("intents", T("Scenarios"), intentHtml(c)),
       adv: fold("adv", T("Advanced"), cardOwnHtml(c)),
     };
     const order = ["content", "next", "keywords", "category", "intents", "adv"]; /* plant:ckw-order */
@@ -5432,9 +5472,9 @@
       + '<button type="button" class="edw-b" data-act="ed-min" data-k="' + key + '" title="' + esc(T("Minimise this editor"))
       + '" aria-label="' + esc(T("Minimise this editor")) + '"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'
       + '<path d="M5 10h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>'
-      + '<button type="button" class="edw-b" data-act="ed-x" data-k="' + key + '" title="' + esc(T("Close this editor"))
-      + '" aria-label="' + esc(T("Close this editor")) + '">' + I("close") + "</button></div>"
-      + '<div class="body ce-body">' + body + '</div><div class="foot">' + foot + "</div>" + edShowX(key);
+      + '<button type="button" class="edw-b" data-act="ed-x" data-k="' + key + '" title="' + esc(T("Close this screen"))
+      + '" aria-label="' + esc(T("Close this screen")) + '">' + I("close") + "</button></div>"
+      + '<div class="body ce-body">' + body + '</div><div class="foot">' + foot + "</div>";
   }
   /** A saved card's own window opened, or brought forward, and put in hand; nothing painted (the caller paints). `into`, a
    *  window that steps (Prev and Next, the next finding), takes the card in its place where no window shows it yet. A window in new
@@ -6929,6 +6969,19 @@
     return { text: (l) => tagFieldShown(t, "text", l), topic: (l) => tagFieldShown(t, "topic", l), action: (l) => tagFieldShown(t, "action", l),
       icon: typeof t.icon === "string" ? t.icon : "", hue: Number.isInteger(t.hue) ? t.hue : null, supporting: !!t.supporting };
   }
+  /** The look the pill wears: what is chosen, else (a saved category) the look the desk works out for it. */
+  function tagWinDress(t, v) {
+    const offered = (S.open && S.open.offered) || {}, own = t ? lookOf(t.id) : null;
+    return { hue: v.hue != null ? v.hue : own ? own.hue : null,
+      icon: v.icon ? (offered.drawn || {})[v.icon] || (own ? own.icon : "") : own ? own.icon : "" };
+  }
+  function tagWinPrevHtml(t, v, lt) {
+    const d = tagWinDress(t, v), primary = langs()[0] || "";
+    const name = v.text(lt.shown[0] || primary) || v.text(primary);
+    return '<span class="tw-pill"' + (d.hue != null ? ' data-ec="' + d.hue + '"' : "") + ">"
+      + (d.icon ? '<svg class="tw-pill-i" viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + d.icon + "</svg>" : "")
+      + '<span class="tw-pill-l">' + esc(name) + "</span></span>";
+  }
   /** The words under a save: the three the foot can say, read from the entry's own place in the tag save queue (queueTagSave,
    *  flushTag, saveTag): a refusal the disk gave it still waiting is the retry line, typing waiting or on its way to the file is
    *  Saving, and nothing waiting is Saved to the draft. Another entry's save, or a card's, says nothing in this foot. */
@@ -6984,23 +7037,6 @@
       box.hidden = !note;
     });
   }
-  /* THE ICONS' NAMES, the designer's words, by the engine's key (its CAT_ICON_KEYS): a category's icon is named by these in its
-     editor's tooltips and to a screen reader. A key the table does not know is named by itself. */
-  const ICON_NAMES = {
-    notehead: "Note ##icon", beam: "Two notes ##icon", sharp: "Sharp ##icon", flat: "Flat ##icon", natural: "Natural ##icon",
-    fermata: "Fermata ##icon", staff: "Staff ##icon", fork: "Tuning fork ##icon", bubble: "Speech bubble ##icon", shield: "Shield ##icon",
-    pause: "Pause ##icon", clock: "Clock ##icon", check: "Tick ##icon", idcard: "Identity card ##icon", link: "Link ##icon",
-    split: "Split ##icon", plane: "Plane ##icon", undo: "Back arrow ##icon", card: "Payment card ##icon", external: "Arrow out ##icon",
-    bolt: "Lightning ##icon", doc: "Document ##icon", bag: "Bag ##icon", seat: "Seat ##icon", person: "Person ##icon",
-    child: "Child ##icon", calendar: "Calendar ##icon", pass: "Ticket ##icon", access: "Wheelchair ##icon", circles: "Two circles ##icon",
-    gift: "Gift ##icon", lock: "Lock ##icon", key: "Key ##icon", car: "Car ##icon", heart: "Heart ##icon", note: "Sticky note ##icon",
-    star: "Star ##icon", cat: "Cat ##icon", paw: "Paw ##icon", fish: "Fish ##icon", parcel: "Parcel ##icon", truck: "Truck ##icon",
-    broken: "Broken ##icon", receipt: "Receipt ##icon", brush: "Brush ##icon", cup: "Cup ##icon"
-  };
-  const iconName = (key) => (!key ? T("Automatic") : ICON_NAMES[key] ? T(ICON_NAMES[key]) : key);
-  /* THE COLOURS' NAMES are the engine's own (its E_HUE_NAMES), said in the table's language where the table has them. */
-  const HUE_NAMES = ["Blue", "Orange", "Green", "Magenta", "Red", "Cyan", "Violet", "Pink"];
-  const hueName = (name) => (HUE_NAMES.indexOf(name) >= 0 ? T(name) : name);
   /** The window as parts, or null where there is none. See the seam above. */
   function tagWinParts() {
     const w = S.tagWin;
@@ -7048,10 +7084,10 @@
       /* One icon and one colour are chosen of a group, so each group is a radiogroup and each part says its state through saidOn (the
          chosen-said leg holds every class "on" to a door that tells a screen reader as well). */
       const ic = (key) => '<button type="button"' + saidOn("radio", key === v.icon, "tw-ic") + ' data-act="tw-icon" data-v="' + esc(key)
-        + '" title="' + esc(iconName(key)) + '" aria-label="' + esc(iconName(key)) + '">'
+        + '" title="' + esc(key || T("Automatic")) + '" aria-label="' + esc(key || T("Automatic")) + '">'
         + (key ? '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">' + ((offered.drawn || {})[key] || "") + "</svg>" : esc(T("Automatic"))) + "</button>";
       const sw = (slot, name) => '<button type="button"' + saidOn("radio", slot === v.hue, "tw-sw") + ' data-act="tw-hue" data-v="' + slot
-        + '" style="--sw:var(--e-c' + slot + ')" title="' + esc(hueName(name)) + '" aria-label="' + esc(hueName(name)) + '"><i></i></button>';
+        + '" style="--sw:var(--e-c' + slot + ')" title="' + esc(name) + '" aria-label="' + esc(name) + '"><i></i></button>';
       look = '<div class="tw-f"><span class="tw-k">' + esc(T("Icon")) + '</span><div class="tw-grid" id="twIcons' + sfx + '" role="radiogroup" aria-label="' + esc(T("Icon")) + '">'
         + ic("") + icons.map(ic).join("") + "</div></div>"
         + '<div class="tw-f"><span class="tw-k">' + esc(T("Colour")) + '</span><div class="tw-grid" id="twCols' + sfx + '" role="radiogroup" aria-label="' + esc(T("Colour")) + '">'
@@ -7060,13 +7096,13 @@
         + '<div class="tw-f tw-sup"><span class="cbx' + (v.supporting ? " on" : "") + '"' + ticked(!!v.supporting) + ' data-act="tw-sup" tabindex="0" aria-label="'
         + esc(T("Supporting category")) + '"></span><span data-act="tw-sup">' + esc(T("Supporting category")) + "</span></div>";
     }
-    /* THE CARDS A SCENARIO IS ON, as a fold: the cards that answer it, each with its category's dot; a press on a chip is the lint
-       list's own Jump. A category's window has none (the owner's ruling). */
-    if (t && req) {
+    /* THE CARDS THE ENTRY IS ON, as one fold for both: an intent's are the cards that answer it, each with its category's dot; a
+       category's are the cards on its shelf, which share the dot, so they have none. A press on a chip is the lint list's own Jump. */
+    if (t) { /* plant:shf-fold */
       answered = '<div class="tw-fold"><button type="button" class="tw-fold-h" data-act="tw-fold" aria-expanded="' + (w.fold ? "true" : "false") + '">'
-        + '<span class="tw-chev" aria-hidden="true"></span>' + esc(T("Replies linked to it")) + '</button><span class="tw-fold-n">'
+        + '<span class="tw-chev" aria-hidden="true"></span>' + esc(req ? T("Replies linked to it") : T("Replies in this category")) + '</button><span class="tw-fold-n">'
         + esc(C(used.length, "{N} reply", "{N} replies")) + "</span>"
-        + (w.fold ? '<div class="tw-chips">' + used.map((c) => '<button type="button" class="tw-chip" data-act="jump" data-id="' + esc(c.id) + '">' + dotOf(c.shelf)
+        + (w.fold ? '<div class="tw-chips">' + used.map((c) => '<button type="button" class="tw-chip" data-act="jump" data-id="' + esc(c.id) + '">' + (req ? dotOf(c.shelf) : "")
           + esc(firstText(c.title, langs()) || c.id) + "</button>").join("") + "</div>" : "") + "</div>";
     }
     /* A DELETE THE DRAFT REFUSED PRINTS THE CARDS, each with the lint list's own Jump: the person has to reach them for the delete to
@@ -7093,7 +7129,7 @@
       title: isNew ? (req ? T("New scenario") : T("New category")) : (req ? T("Edit scenario") : T("Edit category")),
       name: t ? label(t, langs()) : "",
       tabs: winTabsHtml(lt),
-      body: '<div class="tw-panes">' + panes + "</div>"
+      body: (req ? "" : '<div class="tw-prev" id="twPrev' + sfx + '">' + tagWinPrevHtml(t, v, lt) + "</div>") + '<div class="tw-panes">' + panes + "</div>"
         + look + answered + use + said,
       foot: isNew
         ? '<span class="spacer"></span><button class="btn" data-act="tw-cancel">' + esc(T("Cancel")) + '</button><button class="btn solid" data-act="tw-create">'
@@ -7160,6 +7196,13 @@
   }
   /** Whether a staged or typed name leaves the primary language empty; a scenario's, whether neither of its forms is left there. */
   const tagWinNeeds = (text, topic) => !String((text || {})[langs()[0] || ""] || "").trim() && !String((topic || {})[langs()[0] || ""] || "").trim();
+  /** The live pill follows the name typed and the look picked, in place, so the field keeps its caret. */
+  function tagWinPrevPaint() {
+    const w = S.tagWin, box = $("#twPrev" + edSfx(edKeyOfWin(edsHere(), w)));
+    if (!w || w.kind !== "shelf" || !box) return;
+    const t = w.id ? tags().find((x) => x.id === w.id) || null : null;
+    box.innerHTML = tagWinPrevHtml(t, tagWinVals(w, t), winLangTabs(langs(), w.lang));
+  }
   /** A key in a window's field: kept as staged in new mode, saved as it is typed in edit mode. */
   function tagWinTyped(el) {
     const w = S.tagWin;
@@ -7170,6 +7213,7 @@
     else if (w.miss && f === "topic" && l === langs()[0] && el.value.trim()) tagWinUnmark(w, $("#tw-text-" + l + edSfx(edKeyOfWin(edsHere(), w))));
     if (w.id) queueTagSave(w.id, l, el.value, f);
     else w.staged[f] = Object.assign({}, w.staged[f], { [l]: el.value }); /* plant:twb-stage */
+    tagWinPrevPaint();
     tagWinNotePaint();
     if (!w.id) edPlace();   /* the head's amber dot follows a new entry's typing, in place */
   }
@@ -7455,26 +7499,6 @@
     paint();
     edFocusHand();
   }
-  /** The showcase's X: that window closes where it stands, the others staying as they stand, as its own X would close it (what a
-   *  saved entry's window holds goes to disk first, a refusal keeping it; a new entry's typing is kept for Undo). The showcase ends
-   *  when fewer than two are left in it. */
-  async function edShowClose(key) {
-    const e = edsHere(), w = e && e.win[key];
-    if (!w || !edRec(e, key)) return;
-    if (w.id && !(await (edKindOf(key) === "card" ? flush() : flushTag()))) { paintEds(); return; }
-    const was = edsHere();
-    if (was !== e || !edRec(e, key)) return;
-    if (!w.id && edStaged(w)) edKeepUndo([{ kind: edRec(e, key).kind, w }]);
-    /* the press put this window's card in hand (ceRebind); it goes with the window, and no other card window is closed for it (ceSync) */
-    if (edKindOf(key) === "card" && w.id && S.sel === w.id) S.sel = null;
-    ceSelWas = S.sel;
-    edDrop(e, key); /* plant:ed-showx-drop */
-    edDrawn[key] = null;
-    edBind();
-    paintEds();
-    paintDiscs();
-    if (!e.st.show) edFocusDesk();
-  }
   /** Esc held: every editor closes at once, what is saved having gone to disk, a new entry's typing kept for the one Undo. */
   function edCloseAll() {
     const e = edsHere();
@@ -7547,10 +7571,6 @@
     e.st.wins.forEach((r) => EDS.setDirty(e.st, r.key, edStaged(e.win[r.key]))); /* plant:zk-dirty */
   }
 
-  /** THE SHOWCASE'S X (the owner's note): each window shown there carries a large X at its upper right that closes it from there. Drawn
-   *  in every window and shown only in the showcase, where it alone of the window's parts stays awake. */
-  const edShowX = (key) => '<button type="button" class="edw-showx" data-act="ed-show-x" data-k="' + key + '" title="' + esc(T("Close this editor"))
-    + '" aria-label="' + esc(T("Close this editor")) + '">' + I("close") + "</button>";
   /** A window's head, body and foot. The head carries the kind's mark, the title, the entry's name, the amber dot, the arrows to
    *  the previous and next entry, minimise and the X, as the desk's head does. */
   function edHtml(key, w) {
@@ -7576,9 +7596,9 @@
       + '<button type="button" class="edw-b" data-act="ed-min" data-k="' + key + '" title="' + esc(T("Minimise this editor"))
       + '" aria-label="' + esc(T("Minimise this editor")) + '"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false">'
       + '<path d="M5 10h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>'
-      + '<button type="button" class="edw-b" data-act="ed-x" data-k="' + key + '" title="' + esc(T("Close this editor"))
-      + '" aria-label="' + esc(T("Close this editor")) + '">' + I("close") + "</button></div>"
-      + '<div class="body tw">' + p.tabs + p.body + '</div><div class="foot">' + p.foot + "</div>" + edShowX(key);
+      + '<button type="button" class="edw-b" data-act="ed-x" data-k="' + key + '" title="' + esc(T("Close this screen"))
+      + '" aria-label="' + esc(T("Close this screen")) + '">' + I("close") + "</button></div>"
+      + '<div class="body tw">' + p.tabs + p.body + '</div><div class="foot">' + p.foot + "</div>";
   }
   /** What is typed in a window's fields, by id, to put back over a redraw of the same entry. */
   function edTypedIn(el) {
@@ -7651,100 +7671,11 @@
     });
   }
 
-  /* ---- THE EDITORS' MOTION, the desk's (src/modules/dialog.js edFlyOut and edFlyIn, motion.js animateModalHeightFrom): a minimised
-     window's copy flies into the editors' button on the fly tier, accelerating, and the button rings on arrival; a window brought back
-     flies out of it on the sheet's curve; the showcase's dim fades in on the scrim tier while its windows stand still; a
-     fold glides the window's height on the resize tier. Each is drawn over a state already changed, so nothing waits on it. Under
-     html.e-still or the system's reduced motion nothing travels: a copy or a window fades on the reveal tier, and a fold just changes. */
-  const ED_FLY = "cubic-bezier(.4,0,1,1)";   /* the desk's E_FLY, the one place its curve is not the sheet's */
-  const edMs = (name, ms) => { const v = tier(name, ms); return document.documentElement.classList.contains("e-still") ? 0 : v; };
-  const edRectOf = (key) => { const el = key ? edEl(key) : null;
-    return el && !el.hidden && el.getClientRects && el.getClientRects().length && el.getBoundingClientRect ? el.getBoundingClientRect() : null; };
-  function edFabRect() {
-    const fab = $("#discEds"), r = fab && fab.getClientRects && fab.getClientRects().length ? fab.getBoundingClientRect() : null;
-    return r && r.width > 0 ? r : null;
-  }
-  /** The pose that puts a box of rect b on target's centre, shrunk to fit it, from its top left. */
-  function edFlyPose(b, target) {
-    const s = Math.min(target.width / b.width, target.height / b.height);
-    return "translate(" + (target.left + (target.width - b.width * s) / 2 - b.left) + "px," + (target.top + (target.height - b.height * s) / 2 - b.top) + "px) scale(" + s + ")";
-  }
-  function edRing() {
-    const fab = $("#discEds");
-    if (!fab || typeof fab.animate !== "function") return;
-    fab.animate([{ boxShadow: "0 0 0 0 color-mix(in srgb,var(--mark) 55%,transparent)" }, { boxShadow: "0 0 0 6px color-mix(in srgb,var(--mark) 0%,transparent)" }],
-      { duration: edMs("celebrate", 420), easing: M_EASE });
-  }
-  /** A copy of a window standing where it stood, outside the host, inert and nameless, for the flight to the button. */
-  function edGhost(key, b) {
-    const el = edEl(key);
-    if (!el || !b || !(b.width > 0) || typeof el.cloneNode !== "function" || typeof el.animate !== "function") return null;
-    const g = el.cloneNode(true);
-    g.removeAttribute("id");
-    Array.prototype.forEach.call(g.querySelectorAll("[id]"), (n) => n.removeAttribute("id"));
-    g.classList.remove("ed-front", "ed-back", "ed-pick");
-    g.classList.add("ed-ghost");
-    g.setAttribute("aria-hidden", "true");
-    g.inert = true;
-    g.hidden = false;
-    Object.assign(g.style, { position: "fixed", margin: "0", left: b.left + "px", top: b.top + "px", width: b.width + "px", height: b.height + "px",
-      maxHeight: "none", transform: "none", transformOrigin: "0 0", pointerEvents: "none", zIndex: "8" });
-    return g;
-  }
-  function edFlyOut(ghosts) {
-    if (!ghosts.length) return;
-    /* the button is said after the stack is placed (paintDiscs), so the flight starts once this task has drawn it */
-    Promise.resolve().then(() => {
-      const to = edFabRect(), quiet = still();
-      if (!to) return;
-      ghosts.forEach(({ g, b }) => {
-        document.body.appendChild(g);
-        if (typeof g.animate !== "function") { g.remove(); return; }
-        const run = quiet ? g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: edMs("reveal", 120), easing: M_EASE, fill: "forwards" })
-          : g.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.55 }, { transform: edFlyPose(b, to), opacity: 0 }],
-            { duration: edMs("fly", 240), easing: ED_FLY, fill: "forwards" });
-        const done = () => g.remove();
-        run.onfinish = done; run.oncancel = done;
-        setTimeout(done, 1000);
-      });
-      setTimeout(edRing, quiet ? edMs("reveal", 120) : edMs("fly", 240)); /* plant:ed-fly-ring */
-    });
-  }
-  function edFlyIn(el) {
-    const from = edFabRect();
-    if (!el || !from || typeof el.animate !== "function") return;
-    const b = el.getBoundingClientRect();
-    if (!(b.width > 0)) return;
-    if (still()) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: edMs("reveal", 120), easing: M_EASE, fill: "backwards" }); return; }
-    const end = el.style.transform || "none";
-    el.animate([{ transform: edFlyPose(b, from), opacity: 0, transformOrigin: "0 0" }, { opacity: 1, offset: 0.45 }, { transform: end, opacity: 1, transformOrigin: "0 0" }],
-      { duration: edMs("fly", 240), easing: M_EASE, fill: "backwards" });
-  }
-  /** The showcase opening: only its dim fades in, the desk's eModalBgIn; its windows stand where they are at once, as the desk's
-   *  showcase cards carry no animation. */
-  function edShowIn() {
-    const dim = $("#edsDim");
-    if (dim && typeof dim.animate === "function") dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: still() ? edMs("reveal", 120) : edMs("scrim", 160), easing: "ease" });
-  }
-  /** A fold opened or shut: the window glides from the box it had to the one it has now, on the resize tier. */
-  function edGrow(key, was) {
-    const el = key ? edEl(key) : null, now = edRectOf(key);
-    if (!el || !was || !now || still() || typeof el.animate !== "function" || Math.abs(now.height - was.height) < 2) return;
-    const top = parseFloat(el.style.top) || 0;
-    el.animate([{ height: was.height + "px", top: top + (was.top - now.top) + "px" }, { height: now.height + "px", top: top + "px" }],
-      { duration: edMs("resize", 200), easing: M_EASE }); /* plant:ed-grow */
-  }
-  /* What stood on screen at the last placing, and which windows were minimised then: the flights are read from the difference. */
-  let edMinWas = new Set();
-
   /** Where every window stands, by the stack's layout() over the host's measured room. Moves nothing but styles and classes. */
   function edPlace() {
     const host = $("#eds"), e = edsHere();
-    if (!host || !e || !edsUp()) { edLast = { mode: "", items: [] }; edMinWas = new Set(); return; }
+    if (!host || !e || !edsUp()) { edLast = { mode: "", items: [] }; return; }
     edDirtySync(e);
-    /* the windows standing before this placing, as they stand: a minimised one's copy leaves from here */
-    const before = edLast.mode === "show" ? [] : edLast.items.map((i) => ({ key: i.key, b: edRectOf(i.key) })).filter((x) => x.b);
-    const wasShow = edLast.mode === "show";
     const st = e.st, hr = host.getBoundingClientRect ? host.getBoundingClientRect() : null;
     const W = (hr && Math.round(hr.width)) || innerWidth, H = (hr && Math.round(hr.height)) || innerHeight;
     /* THE BAND IS MEASURED (the desk's is 36, and so is Studio's tab strip, the band, by its token, more under the test service's
@@ -7802,19 +7733,10 @@
       el.setAttribute("aria-modal", front && edsModal() ? "true" : "false");
       /* In the showcase a window is one thing to press, its controls asleep (the desk's own rule); a window behind in a stack
          stays pressable by its head, which brings it forward. */
-      Array.prototype.forEach.call(el.children || [], (c) => { if ("inert" in c) c.inert = !!st.show && !c.classList.contains("edw-showx"); });
-      if (el.style.setProperty) el.style.setProperty("--eds-s", String(it.scale || 1));
+      Array.prototype.forEach.call(el.children || [], (c) => { if ("inert" in c) c.inert = !!st.show; });
     });
     edLast = { mode: st.rest && !st.show ? "rest" : lay.mode, W, H, band, w,
       items: items.filter((i) => !i.off).map((i) => ({ key: i.key, kind: i.kind, x: i.x, y: i.y, scale: i.scale || 1, back: !!i.back, pick: !!i.pick, changed: !!i.changed })) };
-    /* THE FLIGHTS: a window minimised since the last placing flies to the button, one brought back flies out of it, and the
-       showcase opening brings its windows in. */
-    const ghosts = before.filter((x) => { const r = edRec(e, x.key); return r && r.min && !edMinWas.has(x.key); })
-      .map((x) => ({ g: edGhost(x.key, x.b), b: x.b })).filter((x) => x.g);
-    edFlyOut(ghosts); /* plant:ed-fly-out */
-    if (st.show && !wasShow) edShowIn(); /* plant:ed-show-in */
-    else if (!st.show) edLast.items.forEach((i) => { const r = edRec(e, i.key); if (r && !r.min && edMinWas.has(i.key)) edFlyIn(edEl(i.key)); }); /* plant:ed-fly-in */
-    edMinWas = new Set(st.wins.filter((r) => r.min).map((r) => r.key));
     cutSoon();   /* a width written into a style: the cut pass measures the heads' names again (wireCut) */
     mgFloat();
   }
@@ -8005,11 +7927,7 @@
     if (!win) return;
     const key = win.getAttribute("data-wk") || win.getAttribute("data-kind"), rec = edRec(e, key);
     if (!rec) return;
-    if (e.st.show) {
-      if (ev.target.closest(".edw-showx")) return; /* plant:ed-showx-own */
-      if (rec.min && ev.type === "pointerdown") { EDS.pick(e.st, key); edMoved(key); }
-      return;
-    }
+    if (e.st.show) { if (rec.min && ev.type === "pointerdown") { EDS.pick(e.st, key); edMoved(key); } return; }
     if (rec !== e.st.active && !rec.min) edHand(key);
   }
   document.addEventListener("pointerdown", edPressIn, true);
@@ -8056,7 +7974,8 @@
     onScreen("archive");
     const t = S.arch;
     if (!t) { $("#main").innerHTML = ""; return; }
-    const eds = t.editions.slice().reverse();
+    /* THE BAR'S WORDS narrow the revisions to those whose rev, date or note holds them. */
+    const eds = t.editions.slice().reverse().filter((e) => barHit([e.rev == null ? "" : "rev " + e.rev, e.edition, e.notes].join(" ")));
     const rows = eds.map((e) => '<tr class="pick' + (S.pair.indexOf(e.edition) >= 0 ? " sel" : "")
       + '" data-ctx="edition" data-act="arch-pick" data-e="' + esc(e.edition) + '" tabindex="0">'
       /* The rev first and the dated edition after it (board 902, the test architect's condition 3). */
@@ -8081,10 +8000,11 @@
        than filled with a word: an added card's line says what it was of nothing. */
     const diff = diffPane(d);
     $("#main").innerHTML = '<div class="pad"><h1>' + esc(T("Archive")) + "</h1>"
-      + (eds.length
+      + (t.editions.length
         ? '<div class="pane"><table><tr><th>' + esc(T("Rev")) + "</th><th>" /* plant:txrd-rd13-2 */
           + esc(T("Revision")) + "</th><th>" + esc(T("Replies")) + "</th><th>"
           + esc(T("Notes")) + "</th><th></th></tr>" + rows + "</table></div>"
+          + (eds.length ? "" : '<p class="lede" data-none style="margin-top:12px">' + esc(T("No revision matches this search.")) + "</p>")
         : '<div class="dashed">' + esc(T("never published")) + "</div>")
       + diff
       + sentLine(S.sent)
@@ -8512,9 +8432,18 @@
       + '<span class="vr-ab">' + esc(vrAbout(n)) + "</span></a>";
   }
   function vrListHtml() {
-    const team = vrTeam();
+    /* THE BAR'S WORDS narrow the list by a variable's name and what it says it is; a group they leave empty is not drawn. */
+    const hit = (n) => barHit(vrShown(n) + " " + vrAbout(n));
+    const words = !!searchFold(S.q), own = vrOwnShown().filter(hit), team = vrTeam().filter((d) => hit(d.name));
+    if (words) {
+      return '<div class="pane vr-list"><h3>' + esc(T("Variables")) + '</h3><div class="sc">'
+        + (own.length ? '<div class="vr-grp">' + esc(T("Etiuda's own")) + "</div>" + own.map((n) => vrRow(n, true)).join("") : "")
+        + (team.length ? '<div class="vr-grp">' + esc(T("Your team's")) + "</div>" + team.map((d) => vrRow(d.name, false)).join("") : "")
+        + (own.length || team.length ? "" : '<p class="vr-none" data-none>' + esc(T("No variable matches this search.")) + "</p>")
+        + "</div></div>";
+    }
     return '<div class="pane vr-list"><h3>' + esc(T("Variables")) + '</h3><div class="sc">'
-      + '<div class="vr-grp">' + esc(T("Etiuda's own")) + "</div>" + vrOwnShown().map((n) => vrRow(n, true)).join("")
+      + '<div class="vr-grp">' + esc(T("Etiuda's own")) + "</div>" + own.map((n) => vrRow(n, true)).join("")
       + '<div class="vr-grp">' + esc(T("Your team's")) + "</div>"
       + (team.length || S.vr.fresh ? team.map((d) => vrRow(d.name, false)).join("")
         + (S.vr.fresh ? "<a" + saidOn("page", true, "vr-li") + ' data-act="vr-open" data-v="" tabindex="0"><span class="vr-tok mono">' + VR_UNNAMED + "</span>"
@@ -9212,6 +9141,29 @@
     return "walk";
   }
   document.addEventListener("keydown", vrInsKey, true);
+  /* Under an inline form, what each rule takes from it: the card's words, the first standing in, or,
+     for a nonbinary customer under {GENDER}, the place left to the agent. */
+  function vrInlineHtml(body) {
+    const v = V();
+    if (!v) return "";
+    const out = [];
+    v.varTokensIn(body).forEach((tk) => {
+      if (!tk.parts || tk.name === "DAYPART") return;
+      const def = vrDef(tk.name);
+      if (!def) return;
+      const lines = def.rules.map((r, i) => {
+        const name = vrRuleName(def, i);
+        if (tk.parts[i] != null) return esc(T("{RULE}: {WORDS}", { RULE: name, WORDS: tk.parts[i] }));
+        if (tk.name === "GENDER" && i === 2)
+          return esc(T("This reply gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent."));
+        return esc(T("{RULE}: the first words stand in", { RULE: name }));
+      });
+      out.push('<div class="vr-inl"><div>' + esc(T("{TOKEN} gives this reply's own words to each rule of {VAR}, in order:",
+        { TOKEN: tk.raw, VAR: "{" + tk.name + "}" })) + "</div>" + lines.map((x) => "<div>" + x + "</div>").join("") + "</div>");
+    });
+    return out.join("");
+  }
+
   /* ONE FIELD, AND A HINT ONLY WHILE IT IS EMPTY (board 976, item 8). The heading names the
      thing. The hint says what belongs in it, and it is gone once there are words. The face
      stays the field's own sans: quick facts were left in that face. The pane, the scroller
@@ -11359,7 +11311,8 @@
     const foot = esc(T("Counted from the answers of {D} team members. A team member that has not answered is not a team member with no"
       + " use: nothing above counts it. How each figure is counted is under Every answer.", { D: v.answers.desks }));
     const every = esc(T("Every answer"));
-    return '<div class="pane st-month" id="stBody">' + monthRows(t).map((r) => '<div class="sm-row' + (r.act ? " act" : "")
+    const kept = monthRows(t).filter((r) => barHit(htmlSaid(r.s + " " + r.f)));
+    return '<div class="pane st-month" id="stBody">' + (kept.length || !searchFold(S.q) ? "" : statsNoneHtml()) + kept.map((r) => '<div class="sm-row' + (r.act ? " act" : "")
       + '" data-row="' + r.key + '"><p class="sm-s">' + r.s + '</p><div class="sm-f">' + r.f + "</div></div>").join("")
       + '<div class="sm-foot">' + foot.split(every).join('<button class="lnk" data-act="stats-view" data-v="every">' + every
         + "</button>") + "</div></div>";
@@ -11399,7 +11352,9 @@
       + '<span><i class="nobody"></i>' + esc(T("By nobody: {N}", { N: c.rotting || 0 })) + "</span>"
       + "<span>" + esc(T("Not judged: {N}", { N: c.notJudged || 0 })) + "</span></div></div>" : "";
     /* Most used */
-    const topRows = ((S.statsAll.top && v.top.every) || v.top.rows || []);
+    /* THE BAR'S WORDS narrow each list to the replies whose title holds them, and its count says how many it shows. */
+    const hitCard = (id, said) => barHit(cardById(id) ? titleShown(cardById(id)) : said);
+    const topRows = ((S.statsAll.top && v.top.every) || v.top.rows || []).filter((r) => hitCard(r[0], r[1]));
     const max = Math.max(1, ...topRows.map((r) => +r[2] || 0));
     const top = '<div class="pane fg-pane">' + fgHead("top", T("Most used replies"),
       esc(T("Only answers counted within the period rank the replies.")) + " "
@@ -11412,7 +11367,7 @@
        happens next with Undo where the row was (F15 to F17). */
     const beat = S.fgBeat && S.open && S.fgBeat.dir === S.open.dir ? S.fgBeat : null;
     const note = S.statsAdopted && S.open && S.statsAdopted.dir === S.open.dir && !beat ? S.statsAdopted : null;
-    const list = statsPaths().slice(0, 5);
+    const list = statsPaths().filter((p) => hitCard(p.from, "") || hitCard(p.to, "")).slice(0, 5);
     if (beat && !list.some((p) => pmSame(p, beat))) list.splice(Math.min(beat.at, list.length), 0, beat);
     const pathRow = (p) => {
       const on = beat && pmSame(p, beat);
@@ -11438,7 +11393,7 @@
       + '<div class="fg-foot"><button class="btn sm" data-act="' + (list.length ? "paths-show" : "section") + '" data-'
       + (list.length ? 'id="' + esc(list[0].from) + '"' : 'v="paths"') + ">" + I("paths") + esc(T("Open the Paths map")) + "</button></div></div>";
     /* Cards nobody used */
-    const rot = v.rotting, rotRows = ((S.statsAll.rotting && rot.every) || rot.rows || []);
+    const rot = v.rotting, rotRows = ((S.statsAll.rotting && rot.every) || rot.rows || []).filter((r) => hitCard(r[0], r[1]));
     const rotWhy = rot.why === "nothing published yet" ? esc(T("Nothing has been published yet, so no reply has a date to be judged by."))
       : rot.why === "no desk declared a period" ? esc(T("No team member declared a period, so there is no span to judge a reply against."))
       : esc(T("A reply is here when no team member that answered reports a use of it within the period and it was published before {FROM}. A reply published after that day is not judged.", { FROM: v.window.from }));
@@ -11448,7 +11403,8 @@
       + (rot.all ? '<div class="fg-foot">' + (rot.all > 10 ? moreBtn("rotting", rot.all) : "")
         + '<button class="btn sm solid" data-act="stats-show-cards">' + I("cards")
         + esc(rot.all === 1 ? T("Show it in Replies") : T("Show them in Replies")) + "</button></div>" : "") + "</div>";
-    return '<div id="stBody" class="st-figures"><div class="pane fg-top">' + tiles + cover + "</div>"
+    const none = searchFold(S.q) && !topRows.length && !list.length && !rotRows.length ? statsNoneHtml() : "";
+    return '<div id="stBody" class="st-figures"><div class="pane fg-top">' + tiles + cover + "</div>" + none
       + '<div class="fg-grid">' + top + paths + rotting + "</div></div>";
   }
   /** The answer landing In figures: the figures count, the bar fills used and then the unused slide in, the desks light
@@ -11948,7 +11904,8 @@
     const head = (t.head || []).map((h) => "<th>" + esc(headWord(h)) + "</th>").join("");
     /* A DESK SINCE REMOVED (board 900, F2): its row is counted as a record of what it said while trusted, and says so beside
        the desk, in the review queue's own words (the chief of staff's choice: the statistics row too). */
-    const rows = (t.rows || []).map((r) => "<tr>"
+    /* THE BAR'S WORDS narrow Every answer to the team members' rows that hold them. */
+    const rows = (t.rows || []).filter((r) => barHit((r.cells || []).join(" "))).map((r) => "<tr>"
       + r.cells.map((c, i) => '<td class="mono">' + esc(c) + (i === 0 && r.removed /* plant:f2-stats-words */
         ? ' <span class="chip">' + esc(T("From a team member since removed")) + "</span>" : "") + "</td>").join("") + "</tr>").join("");
     const body = !t.folder
@@ -11957,7 +11914,7 @@
         ? '<div class="dashed">' + esc(t.refusal) + "</div>"
         : '<div class="pane" style="margin-top:14px"><h3 class="t">'
           + esc(T("Every answer")) + '</h3><table class="desks"><tr>' + head + "</tr>"
-          + rows + "</table></div>";
+          + rows + "</table>" + (rows || !(t.rows || []).length ? "" : statsNoneHtml()) + "</div>";
     const refused = (t.refused || []).map((r) => '<div class="dashed refused" style="margin-top:14px">'
       + (Array.isArray(r.extra)
         ? "<div>" + esc(T("{FILE} is not counted: it carries {EXTRA}, which this Studio does not"
@@ -14595,7 +14552,7 @@
 
   /* ---- the Menu's list (S1: the Menu becomes a list) ----
    *
-   * THREE ROWS AND NO FOURTH: Settings, the tour and the About, the last wearing the version so it
+   * SETTINGS, ADMINISTRATION WHERE IT IS OFFERED, THE TOUR AND THE ABOUT, the last wearing the version so it
    * is readable without opening anything. The tour's row says which step it would open on, as the
    * Settings row does, so nobody presses twice to find out. Static markup outside #main
    * (index.html #menuList), like the discs, so a paint of the work area never takes it down; it
@@ -14609,7 +14566,10 @@
     const v = S.host && S.host.version ? S.host.version : "";
     const row = (act, glyph, said, tail) => '<button type="button" role="menuitem" class="mi" data-act="'
       + act + '" tabindex="-1">' + glyph + "<span>" + esc(said) + "</span>" + (tail || "") + "</button>";
+    /* Administration, for one who may open it, with its key beside it. */
+    const admKey = keyLabel("administration", "");
     return row("settings", I("settings"), T("Settings…"))
+      + (adminOn() ? row("to-admin", I("administration"), T("Administration"), admKey ? '<small class="mono">' + esc(admKey) + "</small>" : "") : "") /* plant:adm-tab */
       + row("tour-show", I("forward"), st.at > 0
           ? T("Continue the tour ({N} of {OF})", { N: String(st.at + 1), OF: String(TOUR.length) })
           : T("Show tour…"))
@@ -14680,6 +14640,9 @@
       if (!here) acts.push(ctxRow(T("Open"), I("open-project"), () => openDir(dir), where === "row" ? "Enter" : ""));
       if (rename) acts.push(ctxRow(T("Rename"), I("rename"), rename, keyLabel("rename", "F2"))); /* plant:txom-rn4 */
       if (!(p && p.unreadable)) acts.push(ctxRow(T("Export catalog file…"), I("export"), () => catalogFileExport(dir))); /* plant:cf-menu */
+      /* THE SPREADSHEET PAGE'S TWO ACTS, side by side: the import lands in this catalog, the export writes every reply. */
+      if (!(p && p.unreadable)) acts.push(ctxRow(T("Import replies"), I("import"), () => repliesImport(dir)),
+        ctxRow(T("Export replies"), I("export"), () => repliesExport(dir)));
       if (tab) acts.push(ctxRow(T("Close catalog"), I("close"), () => closeTab(dir)));
       if (tab && where === "tab" && S.tabs.length > 1) acts.push(ctxRow(T("Close the other catalogs"), "", () => closeOthers(dir)));
       if (del) acts.push(ctxRow(T("Move to the Recycle Bin"), I("delete"), del, "Delete"));
@@ -15094,6 +15057,26 @@
     S.err = null; S.sent = r.file; paint(); tell(S.fileToast);
     return true;
   }
+  /** Import replies from a catalog's menu: the catalog brought in front, then the Spreadsheet page's own import into it. */
+  async function repliesImport(dir) {
+    if (tabOn() !== dir) await openDir(dir);
+    if (tabOn() !== dir || S.screen !== "project") return false;
+    ACTS.import();
+    return true;
+  }
+  /** Export replies from a catalog's menu: every reply to a sheet, as the Spreadsheet page's Export replies writes it, and where it went said. */
+  async function repliesExport(dir) {
+    if (!API || !API.csvPick || !API.exportCards) return false;
+    S.fileToast = "";
+    const to = await API.csvPick(T("Export replies"));
+    if (!to || to.error || !to.folder) { if (to && to.error) { S.err = errOf(to); paint(); } return false; }
+    const r = await API.exportCards(dir, null, to.folder);
+    if (!r || r.error) { S.err = errOf(r); S.sent = ""; paint(); return false; }
+    /* words: placeholder */
+    S.fileToast = T("Exported the replies to {FOLDER}.", { FOLDER: r.folder });
+    S.err = null; S.sent = r.folder; paint(); tell(S.fileToast);
+    return true;
+  }
   /* ---- A PROJECT TO THE RECYCLE BIN, WITH UNDO (board 901, the sense pass's finding 27) --------------------------
    * Remove takes the row out of the list at once and puts Undo at the foot, as a card's Delete does; the folder itself
    * goes to the Recycle Bin when the Undo goes: at the next act, when the list is left, or when Studio closes. The shell
@@ -15503,7 +15486,10 @@
   const stkOrder = (xs) => xs.filter((x) => !x.later).concat(xs.filter((x) => x.later).sort((a, b) => a.later - b.later));
   /** The cards still in the pile: not answered, and of the chosen kind where one is chosen. */
   const stkLeft = () => S.stack.items.filter((x) => !Object.prototype.hasOwnProperty.call(S.stack.answers, x.key));
-  const stkPile = () => stkLeft().filter((x) => !S.stack.filter || x.kind === S.stack.filter);
+  /* THE BAR'S WORDS narrow what waits to the things whose title, kind, source, category or body holds them; the kinds' counts and
+     the lede count what they leave. */
+  const stkSeen = () => (searchFold(S.q) ? stkLeft().filter((x) => barHit([x.title, x.tag, x.src, x.where, htmlSaid(x.body)].join(" "))) : stkLeft());
+  const stkPile = () => stkSeen().filter((x) => !S.stack.filter || x.kind === S.stack.filter);
   /** Gathers again, keeping the card in hand where it is still waiting. */
   function stkRegather() {
     const st = S.stack;
@@ -15651,11 +15637,11 @@
     return html + esc(s.slice(i));
   }
   function stkLedeHtml() {
-    return esc(T("Waiting on you: {N}. Nothing is written until you apply it.", { N: stkLeft().length }));
+    return esc(T("Waiting on you: {N}. Nothing is written until you apply it.", { N: stkSeen().length }));
   }
   function stkKindsHtml() {
     const st = S.stack, by = {};
-    stkLeft().forEach((x) => { by[x.kind] = (by[x.kind] || 0) + 1; });
+    stkSeen().forEach((x) => { by[x.kind] = (by[x.kind] || 0) + 1; });
     return STK_KINDS.map((k) => '<button type="button"' + saidOn("filter", st.filter === k, "stk-kc stk-" + k + (by[k] ? "" : " zero"))
       + ' data-act="stk-only" data-k="' + k + '"><i></i>' + esc(stkWord(k)) + " <b>" + (by[k] || 0) + "</b></button>").join("");
   }
@@ -16285,9 +16271,10 @@
   }
   /** The three empties, each in its own words: nothing under the chosen kind, everything decided, nothing waits. */
   function stkEmptyHtml() {
-    const st = S.stack, left = stkLeft().length, decided = st.items.length - left;
+    const st = S.stack, left = stkLeft().length, seen = stkSeen().length, decided = st.items.length - left;
     const box = (h, p, b) => '<div class="stk-empty"><h2>' + esc(h) + "</h2>" + (p ? '<p class="lede">' + esc(p) + "</p>" : "") + (b || "") + "</div>";
-    if (st.filter && left) return box(T("Nothing waits under {KIND}.", { KIND: stkWord(st.filter) }), T("Waiting elsewhere: {N}.", { N: left }),
+    if (left && !seen) return box(T("Nothing that waits matches this search."), "");
+    if (st.filter && seen) return box(T("Nothing waits under {KIND}.", { KIND: stkWord(st.filter) }), T("Waiting elsewhere: {N}.", { N: seen }),
       '<button type="button" class="btn" data-act="stk-all">' + esc(T("Show everything")) + "</button>");
     if (decided) return box(T("Nothing left to decide."), T("Decided and not written yet: {N}. Apply them, or take any back.", { N: decided }));
     /* The plain state says what will arrive, the same line Apply's count prefixes. */
@@ -16388,7 +16375,7 @@
     ["#discNew", "#discImport", "#discPublish"].forEach((s) => { if ($(s)) $(s).hidden = !cat; });
     discBtn($("#discNew"), I("add"), T("New reply"), true);
     /* THE ROW'S TWO BUTTONS, AS DISCS (board 938, condition U1, for Publish: it is the main act from the first edit, and on a catalog
-       with no team it opens that catalog's Team page). They join from the left of New card, Publish first, and keep the words they had:
+       with no team it opens that catalog's Team page). Publish stands first from the right, New reply and Import to its left, and they keep the words they had:
        Import into this catalog names where the file goes (board 539, frame B: this door lands the pile in THIS project as a
        proposal; the projects screen keeps "Import catalog" for the file that becomes a new one), and Publish says the rev it makes. */
     discBtn($("#discImport"), I("import"), T("Import into this catalog"), true);
@@ -16440,7 +16427,15 @@
     if (once) el.classList.add("once");
   }
 
+  /** Administration's tab put in the band, remembering the tab in front for its close; ui/administration.js's act opens it. */
+  function adminTabIn() {
+    if (S.screen === "admin") return;
+    if (S.screens.indexOf("admin") < 0) { S.screens.push("admin"); delete S.screenAt.admin; }
+    S.screenFrom.admin = bandOn();
+  }
   function paint() {
+    /* Administration's tab goes with the right to it. */
+    if (!adminOn() && S.screens.indexOf("admin") >= 0) { S.screens.splice(S.screens.indexOf("admin"), 1); delete S.screenAt.admin; delete S.screenFrom.admin; }
     if (S.screen === "admin" && !adminOn()) S.screen = "projects";
     /* THE BAND'S TWO WORDS ARE PAINTED HERE AND NOT AT BOOT. They used to be written once, in
        boot(), before the language was decided; a word that is written once cannot follow a
@@ -16465,7 +16460,7 @@
     onScreen("chrome");
     window.STUDIO_READY = {
       screen: S.wiz ? "import" + (S.wiz.plan ? S.wiz.step + 1 : 0)
-        : onScreenTab() ? S.screen + "-tab" : S.screen === "admin" ? "admin"
+        : S.screen === "admin" ? "admin" : onScreenTab() ? S.screen + "-tab"
         : (S.screen === "projects" || S.screen === "unopened" ? S.screen : S.section),
       rows: document.querySelectorAll("#main tr").length,
       /* The projects screen's block for a folder with no project, which paints in place of a table. */
@@ -17643,6 +17638,15 @@
      included, and Ctrl+W or Ctrl+F4 closes the project on screen; in a field too, as on the desk,
      and never under a cover or the tour. Handlers ask the registry (board 965, S4). Answers what it did, for the leg. */
   function tabKey(e) {
+    /* Administration's key opens its tab, as the Menu's row does, for one who may open it. */
+    const isAdmin = typeof StudioKeys !== "undefined" && StudioKeys.matchKey ? StudioKeys.matchKey(e, "administration") : false;
+    if (isAdmin && adminOn()) {
+      if (prBusy || S.cover || edsModal()) return "";
+      if (S.tour != null) tourClose(false);
+      e.preventDefault();
+      ACTS["to-admin"]();
+      return "administration";
+    }
     const isMaint = typeof StudioKeys !== "undefined" && StudioKeys.matchKey ? StudioKeys.matchKey(e, "maintenance") : (e.ctrlKey && e.shiftKey && (e.key === "M" || e.key === "m" || e.code === "KeyM"));
     if (isMaint) {
       if (prBusy) return "";
@@ -17683,6 +17687,7 @@
      it (leave), a catalog's own cover goes with it, and the tab remembers where it was opened from for its close. */
   function screenOpen(id) {
     if (SCREEN_TABS.indexOf(id) < 0) return false;
+    if (id === "admin") { ACTS["to-admin"](); return true; }
     nameDrop();
     if (S.screen !== id) {
       const from = bandOn();
@@ -17704,6 +17709,7 @@
     /* A tab closed takes the bar's words with it. */
     if (id === "settings") S.sx.q = "";
     if (id === "maintenance") S.mtQ = "";
+    if (id === "admin") { S.admFindQ = ""; S.admFound = null; }
     const from = S.screenFrom[id] || "";
     delete S.screenFrom[id];
     delete S.screenAt[id];
@@ -17854,7 +17860,7 @@
         + " It shows you what it made of every column and lets you correct the guesses before"
         + " anything is kept. Into an empty catalog the rows go straight in; once it has replies, they" /* plant:s1-proposals */
         + " land in <b>Proposals</b>, not in the catalog, so an import you dislike is discarded"
-        + " rather than undone.<br><br>Under Catalogs, <b>Bring in your replies</b> turns any file into"
+        + " rather than undone.<br><br>Under Catalogs, <b>Import replies</b> turns any file into"
         + " a new catalog, a whole catalog file included.",
     },
     {
@@ -19029,7 +19035,6 @@
       if (EDS.minimise(e.st)) edMoved();
     },
     "ed-x": (el) => edX(el.getAttribute("data-k")),
-    "ed-show-x": (el) => edShowClose(el.getAttribute("data-k")),
     /* Prev and Next: the entry before or after this one in its list takes the window, what was typed having gone first. */
     "ed-step": async (el) => {
       const e = edsHere(), key = el.getAttribute("data-k"), d = +el.getAttribute("data-d");
@@ -19123,14 +19128,12 @@
       if (b && b.focus) b.focus({ preventScroll: true }); /* plant:pv-lang-hand */
     },
     "ce-fold": (el) => {
-      const w = ceWinFrom(el), k = el.getAttribute("data-v"), key = edKeyOfWin(edsHere(), w);
+      const w = ceWinFrom(el), k = el.getAttribute("data-v");
       if (!w || !k) return;
       if (!w.folds) w.folds = {};
-      const was = edRectOf(key);
       w.folds[k] = !ceFoldIsOpen(w, k);
-      edDraw(key, true);
+      edDraw(edKeyOfWin(edsHere(), w), true);
       edPlace();
-      edGrow(key, was);
     },
     /* THE WINDOW'S OWN ACTS: the tabs and the fold, the look, Create, Done, Delete and Cancel. */
     "tw-tab": async (el) => {
@@ -19138,13 +19141,7 @@
       if (S.tagWin.id && !(await flushTag())) { tagWinPaint(); return; }
       S.tagWin.lang = el.getAttribute("data-v"); tagWinPaint();
     },
-    "tw-fold": () => {
-      if (!S.tagWin) return;
-      const key = edKeyOfWin(edsHere(), S.tagWin), was = edRectOf(key);
-      S.tagWin.fold = !S.tagWin.fold;
-      tagWinPaint();
-      edGrow(key, was);
-    },
+    "tw-fold": () => { if (S.tagWin) { S.tagWin.fold = !S.tagWin.fold; tagWinPaint(); } },
     "tw-icon": (el) => tagWinLook({ icon: el.getAttribute("data-v") || "" }), /* plant:twb-look */
     "tw-hue": (el) => { const v = el.getAttribute("data-v"); return tagWinLook({ hue: v === "" || v == null ? null : +v }); }, /* plant:twb-hue-clear */
     "tw-sup": () => {
@@ -19536,7 +19533,7 @@
        already run, its counts and the changes it declared, and the button under them is the
        only thing that puts a folder on the disk. */
     bring: async () => {
-      const r = await API.bringPick(T("Bring in your replies"), T("All files"));
+      const r = await API.bringPick(T("Import replies"), T("All files"));
       if (!r || r.error || !r.file) { if (r && r.error) { S.err = errOf(r); paint(); } return; }
       if (r.kind === "catalog") {
         await openUpgradePlan(r.file);
@@ -20773,13 +20770,13 @@
      27), as its cross closes it (closeTab). The mousedown is taken so that the press does not
      start the platform's scroll. */
   document.addEventListener("mousedown", (e) => {
-    if (e.button === 1 && e.target.closest('.tab[data-act="to-project"], .tab[data-act="to-screen"]')) e.preventDefault();
+    if (e.button === 1 && e.target.closest('.tab[data-act="to-project"], .tab[data-band^="screen:"]')) e.preventDefault();
   });
   document.addEventListener("auxclick", (e) => {
-    const el = e.button === 1 ? e.target.closest('.tab[data-act="to-project"], .tab[data-act="to-screen"]') : null;
+    const el = e.button === 1 ? e.target.closest('.tab[data-act="to-project"], .tab[data-band^="screen:"]') : null;
     if (!el) return;
     e.preventDefault();
-    if (el.getAttribute("data-act") === "to-screen") screenClose(el.getAttribute("data-v"));
+    if (el.getAttribute("data-act") !== "to-project") screenClose(el.getAttribute("data-v"));
     else closeTab(el.getAttribute("data-dir"));
   });
   /* THE OBJECT MENUS AND THE RENAME IN PLACE (board 901). The rename's keys are taken in the capture, so its Escape
@@ -21166,14 +21163,16 @@
     });
   }
 
-  /* TEXT IN A CARD'S BOX, typed or put there by Insert variable (vrInsTake): the body in one language, kept on the card
-     and saved as the body; or one reply of a shaped card (E3), kept in the Replies block, its
+  /* TEXT IN A CARD'S BOX, typed or put there by Insert variable (vrInsTake): the body in one language, kept on the card,
+     its chips brought up to it and saved as the body; or one reply of a shaped card (E3), kept in the Replies block, its
      notes said and saved through repliesSave. Either way the mirror follows the words. */
   function boxTyped(c, l, i, el) {
     const v = el.value, mirror = el.previousElementSibling;
     let b = null;
     if (i == null) {
       c.body = Object.assign({}, c.body, { [l]: v });
+      const holder = ceQ('[data-chips="' + CSS.escape(l) + '"]', c.id);
+      if (holder) holder.innerHTML = chipsFor(v, l, c);
     } else {
       b = S.rp && S.rp.id === c.id ? S.rp.blocks[i] : null;
       if (!b) return;
@@ -21442,7 +21441,7 @@
      The names it returns are bound here under their own and join CORE for the next file; its acts join ACTS. A let this closure
      writes as well is declared at the top of the screen's file instead, where both hold the one binding. */
   const CORE = {
-    $, ACTS, API, I, PREF_DEFAULTS, S, T, TOUR, ago, aiHost, aiLoad, aiSet, announce, applyAnimations, applyDensity, applyTheme,
+    $, ACTS, API, I, PREF_DEFAULTS, S, T, TOUR, adminTabIn, ago, aiHost, aiLoad, aiSet, announce, applyAnimations, applyDensity, applyTheme,
     bubbleModule, choosePress, chooseTeams, chooseWarn, chordSaid, emptyIcon, errOf, errText, esc, faceBlank, faceScroll, firstNameOf, fullNamed, hasRev,
     heldLinked, landOn, leave, licenceSaid, listedProjects, loadProjects, localDay, localMinute, markHtml, monoSaid, monoVars,
     motionOff, nameField, namesKept, naming, newerNote, newerOut, newerStands, onRelay, onScreen, onTeamDir, openHomeTeam,

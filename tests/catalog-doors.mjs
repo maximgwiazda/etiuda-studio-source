@@ -4,10 +4,10 @@
  *
  * Node only, no window: the page's code runs on tests/page-stand-in.mjs over Studio's own verbs, as tests/launch-mark.mjs does.
  * Claims, one section each:
- *   1  "Open a catalog file…" stands in the rail's Start group and in Library's bar beside "Bring in your replies", which stays
+ *   1  "Open a catalog file…" stands in the rail's Start group and in Library's bar beside "Import replies", which stays
  *      the importer, and the act that picks the catalogs folder is named for what it does, "Change catalogs folder…", in the
  *      rail, the bar and the dialog it opens; "Open a folder" is no label of either place any more
- *   2  the act opens a dialog over catalog files alone and goes straight to the landing road "Bring in your replies" gives a
+ *   2  the act opens a dialog over catalog files alone and goes straight to the landing road "Import replies" gives a
  *      catalog: the same cover, the same landed catalog; a file that is no catalog is refused there in a sentence and never
  *      reaches the import wizard
  *   3  Studio holds no hard-coded sample: the empty block, the act, the bridge, the shell's channel and the style carry none
@@ -98,7 +98,7 @@ function doorsHeld(source) {
   const r = screens(source);
   const start = startOf(r.rail), bar = barOf(r.bar);
   return acts(start).join() === "open-catalog,bring,pick-root"
-    && /Open a catalog file…/.test(start) && /Bring in your replies/.test(start) && /Change catalogs folder…/.test(start) && !/Open a folder/.test(start)
+    && /Open a catalog file…/.test(start) && /Import replies/.test(start) && /Change catalogs folder…/.test(start) && !/Open a folder/.test(start)
     && acts(bar).join() === "open-catalog,bring,pick-root"
     && /Open a catalog file…/.test(bar) && /Change catalogs folder…/.test(bar) && !/Open a folder/.test(bar);
 }
@@ -120,7 +120,7 @@ async function actDriven(source) {
     await G.page.ACTS["do-upgrade"]();
     out.landed = !!G.page.S.open && G.page.S.open.counts.cards === want && Studio.listProjects(root).projects.length === 1;
 
-    /* The same file through Bring in your replies lands the same cover (a second, fresh catalogs folder). */
+    /* The same file through Import replies lands the same cover (a second, fresh catalogs folder). */
     const root2 = tmp("bring"), heard2 = [];
     try {
       const B = stand(source, root2, [sample], heard2);
@@ -147,7 +147,7 @@ async function actDriven(source) {
 {
   const r = screens(APP);
   const start = startOf(r.rail), bar = barOf(r.bar);
-  check(acts(start).join() === "open-catalog,bring,pick-root", "1a the rail's Start group holds Open a catalog file…, Bring in your replies and Change catalogs folder…, in that order: " + acts(start).join());
+  check(acts(start).join() === "open-catalog,bring,pick-root", "1a the rail's Start group holds Open a catalog file…, Import replies and Change catalogs folder…, in that order: " + acts(start).join());
   check(acts(bar).join() === "open-catalog,bring,pick-root", "1b Library's bar holds the same three: " + acts(bar).join());
   check(!/Open a folder/.test(start) && !/Open a folder/.test(bar) && /Change catalogs folder…/.test(start) && /Change catalogs folder…/.test(bar),
     "1c CONTROL: the folder act is no longer named Open a folder in either place, and takes its new name there");
@@ -159,7 +159,7 @@ async function actDriven(source) {
   check(r.cover && r.asked === JSON.stringify(["upgradePick", "Open a catalog file", "Etiuda catalog file"]),
     "2a Open a catalog file… asks the dialog over Etiuda catalog files alone and shows the upgrade cover of the picked file: " + r.asked);
   check(r.landed, "2b the cover's press lands the file as one catalog holding its cards");
-  check(r.sameCover, "2c CONTROL: Bring in your replies, given the same file, shows the same cover through its own door, so the two doors share one landing");
+  check(r.sameCover, "2c CONTROL: Import replies, given the same file, shows the same cover through its own door, so the two doors share one landing");
   check(r.refused, "2d a file that is no catalog is refused in a sentence, with no cover, no import wizard and nothing landed: " + JSON.stringify(r.said));
 }
 
@@ -172,7 +172,7 @@ async function actDriven(source) {
   /* MOVED: the start block is the handoff's list, Open a catalog file between New catalog and Bring in your replies. Was:
      acts(...).join() === "new,bring", "3a the empty block offers New catalog and Bring in your replies and no sample" */
   check(acts(r.empty.slice(r.empty.indexOf('<div class="none">'))).join() === "new,open-catalog,bring" && !/sample/i.test(r.empty) && !r.hasSampleAct,
-    "3a the empty block offers New catalog, Open a catalog file and Bring in your replies, and no sample: " + acts(r.empty).join());
+    "3a the empty block offers New catalog, Open a catalog file and Import replies, and no sample: " + acts(r.empty).join());
   const page = uiCode(ROOT);
   check(!/sample-?pick|samplePick|sample-open/.test(preload + main + page) && !/none-sample|none-note/.test(html + page),
     "3b the bridge, the shell's channel, the act and the style carry no sample press");

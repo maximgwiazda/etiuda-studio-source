@@ -177,7 +177,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       + '<div class="row2">'
       + '<button type="button" class="btn solid" data-act="new">' + esc(T("New catalog")) + "</button>"
       + '<button type="button" class="btn" data-act="open-catalog">' + esc(T("Open a catalog file…")) + "</button>"
-      + '<button type="button" class="btn" data-act="bring">' + esc(T("Bring in your replies")) + "</button>"
+      + '<button type="button" class="btn" data-act="bring">' + esc(T("Import replies")) + "</button>"
       + "</div>"
       + '<div class="none-dir">' + esc(dirLine) + "</div>"
       + (S.rootMissing ? '<div class="row2"><button type="button" class="btn" data-act="pick-root">' + I("change")
@@ -751,7 +751,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       + pill("desks", T("Read by a team"), counted.filter(isReadByTeam).length, S.pfilter === "desks")
       + '</div><div class="lib-bar-acts">'
       + '<button type="button" class="btn sm" data-act="open-catalog">' + I("open-project") + esc(T("Open a catalog file…")) + "</button>" /* plant:oc-bar */
-      + '<button type="button" class="btn sm" data-act="bring">' + I("import") + esc(T("Bring in your replies")) + "</button>"
+      + '<button type="button" class="btn sm" data-act="bring">' + I("import") + esc(T("Import replies")) + "</button>"
       + '<button type="button" class="btn sm" data-act="pick-root">' + I("folder") + esc(T("Change catalogs folder…")) + "</button>"
       /* NO NEW CATALOG HERE (board 1019 (12)): the chrome row above carries the one, beside Search catalogs. plant:nco-one */
       + "</div></div>";
