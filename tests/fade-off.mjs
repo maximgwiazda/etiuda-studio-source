@@ -276,6 +276,9 @@ const KEPT = {
   "src/adapt.mjs": {
     "\\u2026":"the character the HTML entity &hellip; stands for, decoded from an imported file's own text (the import's faithfulness build): the person's ellipsis, not a cut",
   },
+  "src/studio.mjs": {
+    "\\u2026": "Studio's own fault's details (faultLines), copied for a report and never shown: it marks text taken out so a reply's words never leave, not a cut",
+  },
   "src/paste.mjs": {
     "\\u2026": "the character the HTML entity &hellip; stands for, decoded from a pasted document's own text (board 956, row 2): the person's ellipsis, not a cut",
   },
@@ -294,7 +297,7 @@ const SOURCES = ["ui/app.js"].concat(OWN_UI)
   .concat(fs.readdirSync(path.join(ROOT, "src")).filter((f) => /\.(mjs|cjs|js)$/.test(f)).map((f) => "src/" + f))
   .concat(fs.readdirSync(path.join(ROOT, "shell")).filter((f) => /\.(js|cjs|mjs|html)$/.test(f)).map((f) => "shell/" + f));
 /* Three dots kept for the screen's own handling of them are counted, so a new pair of dots is still found. */
-const TIMES = { "ui/app.js": { "...": 2, "…": 2 }, "src/diff.mjs": { "...": 3 }, "src/commitment.mjs": { "...": 1 } };
+const TIMES = { "src/studio.mjs": { "\\u2026": 2 }, "ui/app.js": { "...": 2, "…": 2 }, "src/diff.mjs": { "...": 3 }, "src/commitment.mjs": { "...": 1 } };
 function codeFaults(file, src) {
   const kept = KEPT[file] || {}, times = TIMES[file] || {}, seen = {};
   const code = uncommented(src);

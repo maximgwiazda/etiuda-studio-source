@@ -13898,7 +13898,8 @@
   }
   /** What Copy the details puts on the clipboard: Studio's version, the catalog's id and rev, and each line as the plan cut it. */
   function faultText(f) {
-    return ["Etiuda Studio " + ((S.host && S.host.version) || ""), "catalog: " + (f.id || ""), "rev: " + (f.rev == null ? "" : f.rev)]
+    return ["Etiuda Studio " /* few-forms: a name, not a count */ + ((S.host && S.host.version) || ""),
+      "catalog: " /* few-forms: a name, not a count */ + (f.id || ""), "rev: " /* few-forms: a name, not a count */ + (f.rev == null ? "" : f.rev)]
       .concat(f.lines || []).join("\n");
   }
   /** Copy the details, which reads "Details copied" a moment after a copy, at its own width (signInCopyBtn, copiedOn). */
