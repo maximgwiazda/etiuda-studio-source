@@ -1731,7 +1731,7 @@ let doorButtonsWere = false;
     S.licSeatsCounts = r && r.counts && typeof r.counts === "object" ? r.counts : null;
     /* What an administrator's seat/list adds (shell/main.js adminSeatsOf): how they were admitted, the co-administrators, the transfer, what lapsed. */
     S.licAdmin = r && !r.error && (r.as === "owner" || r.as === "coadmin" || r.as === "directory") ? { as: r.as, coadmins: Array.isArray(r.coadmins) ? r.coadmins : [],
-      transfer: r.transfer || null, lapsed: Array.isArray(r.lapsed) ? r.lapsed : [], notes: Array.isArray(r.notes) ? r.notes : [], noOwner: r.noOwner === true } : null;
+      transfer: r.transfer || null, lapsed: Array.isArray(r.lapsed) ? r.lapsed : [] } : null;
   }
   /** The owner's seats as the shell answered them after an act (studio:licence-switch). */
   function leadSeatsTook(r) {

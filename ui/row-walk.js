@@ -5,12 +5,10 @@
  *     name     the list's name, kept across paints so the row walked last is walked again
  *     rows     the selector of its rows, inside `list`
  *     key(row)        what tells a row from the next paint's same row
- *     menu(row)       {copy: [[label, text]], acts: [{label, run, danger, main, glyph}], rename} for the right-click list, or null;
- *                     `rename`, where given, is what F2 does on the row
+ *     menu(row)       {copy: [[label, text]], acts: [{label, run, danger, main}]} for the right-click list, or null
  *     main(row)       the row's one harmless main act, a function, or null: a double click and Enter both run it
  *     opens(row)      true where one click on the row already opens a bubble: a double click then adds nothing
- *     choose(row, why) walking ("walk") and a right click ("menu") choose the row, where a row can be chosen (it may paint the list
- *                     again); a list that holds several rows chosen keeps them on "menu" when the row is one of them
+ *     choose(row)     walking and a right click choose the row, where a row can be chosen (it may paint the list again)
  *     edge(key, row)  where a key leads out of the list (an element to focus), or what it does at the list's end
  *     axis     "y" (Up and Down, the default) or "x" (Left and Right)
  *
@@ -76,7 +74,7 @@
   function walkTo(list, spec, row) {
     const key = keyOf(spec, row);
     WALKED.set(spec.name, key);
-    if (spec.choose) spec.choose(row, "walk");
+    if (spec.choose) spec.choose(row);
     const now = row.isConnected ? row : findRow(spec.name, key);
     if (!now) return;
     const l = listOf(now);
@@ -174,7 +172,7 @@
     if (!at || !at.spec.choose) return;
     const key = keyOf(at.spec, at.row), spec = at.spec;
     WALKED.set(spec.name, key);
-    setTimeout(() => { const row = findRow(spec.name, key); if (row) spec.choose(row, "menu"); }, 0);
+    setTimeout(() => { const row = findRow(spec.name, key); if (row) spec.choose(row); }, 0);
   }, true);
 
   /** The object menu's rows for a row: {copy, acts} with the everyday acts first and a danger act last under its own line. */
@@ -187,10 +185,10 @@
     const copy = (m.copy || []).filter((c) => c && String(c[1] || "").trim());
     const acts = (m.acts || []).filter(Boolean);
     const day = acts.filter((a) => !a.danger), bad = acts.filter((a) => a.danger);
-    const list = day.map((a) => ({ label: a.label, run: a.run, key: a.main ? "Enter" : a.key || "", glyph: a.glyph || "" }));
+    const list = day.map((a) => ({ label: a.label, run: a.run, key: a.main ? "Enter" : "" }));
     if (day.length && bad.length) list.push("-");
-    bad.forEach((a) => list.push({ label: a.label, run: a.run, key: "", glyph: a.glyph || "" }));
-    return copy.length || list.length ? { copy, acts: list, rename: typeof m.rename === "function" ? m.rename : null } : null;
+    bad.forEach((a) => list.push({ label: a.label, run: a.run, key: "" }));
+    return copy.length || list.length ? { copy, acts: list } : null;
   }
 
   window.StudioRows = { wire, menu, findRow };

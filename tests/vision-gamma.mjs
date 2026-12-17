@@ -16,7 +16,7 @@ import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "vision-gamma");
-const EXPECTED = 65;
+const EXPECTED = 66;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -91,9 +91,8 @@ async function main(argv) {
         && order.every(([id, ec]) => ec === looks[id].hue) && count(sh, '<article class="tile') === 4,
     "g1e Shelves paints a shelf per category in the catalog's order, in each one's hue, with the 4 cards as tiles");
   check(/<section class="shelf folded" data-shelf="[^"]+" data-ec="\d" aria-label="Workshops">/.test(sh)
-        && /class="cat-dot" data-ec="0"/.test(sh) && /data-act="row-pick" data-list="cards" data-id="[^"]+" data-ec="1"/.test(sh),
-    /* moved: a tile is a row of Replies since the owner's notes of 16 December, chosen by a press (was data-act="pick") */
-    "g1f the empty category is folded to its spine, each head wears the desk's dot, and a tile is a row of Replies in its shelf's hue");
+        && /class="cat-dot" data-ec="0"/.test(sh) && /data-act="pick" data-id="[^"]+" data-ec="1"/.test(sh),
+    "g1f the empty category is folded to its spine, each head wears the desk's dot, and a tile is a pick in its shelf's hue");
 
   P.S.q = "refund"; P.paint();
   const found = mainHtml();
@@ -149,6 +148,11 @@ async function main(argv) {
   /* a card the walk reaches has a window of its own, the card in hand's window stays with its card */
   const winOf = (id) => { const w = P.__get("edsHere")().win, k = Object.keys(w).find((v) => w[v].id === id); return k ? home.node("#edw-" + k).innerHTML : ""; };
   const ed = winHtml();
+  /** A press in the window that shows card `id`, as its own foot's button is pressed (Save, Cancel). */
+  const pressIn = async (act, id) => {
+    const w = P.__get("edsHere")().win, k = Object.keys(w).find((v) => w[v].id === id);
+    await P.ACTS[act]({ getAttribute: () => null, closest: (sel) => (sel === ".edw" && k ? { getAttribute: (a) => (a === "data-wk" ? k : null) } : null) });
+  };
   check(!!sugE && sugE.lang === "en" && /<div class="mg-field"><div class="mg-mirror" aria-hidden="true">Thank you for waiting\. <span class="mg-w">We<\/span> <span class="mg-w">will<\/span>/.test(ed)
         && /<textarea class="ta tall" data-f="body" data-l="en" aria-description="Checks: “We will send you a replacement today” reads like a commitment\.">/.test(ed),
     "g2a the open card's English box carries the phrase under a wave in its mirror, and says it to the ear");
@@ -176,18 +180,47 @@ async function main(argv) {
         && /class="bub mg-bub"/.test(winOf(card.f)) && /<span class="mg-w">zwrócę<\/span>/.test(winOf(card.f)),
     "g2d F8 opens the next finding's card in its language, Polish, draws its wave and says where it is: " + home.node("#said").textContent);
   P.ACTS["mg-mark"]();
+  /* moved: the mark is the card window's, held until its Save, as the desk's editor holds its flags */
   await P.flush();
-  check(draftOf(dir2).cards.find(c => c.id === card.f).commits === true && /^Marked as a commitment\. Still to answer:\s1\. F8: next$/.test(P.S.mgDone.said)
+  const heldMark = draftOf(dir2).cards.find(c => c.id === card.f).commits;
+  await pressIn("ce-save", card.f);
+  await P.flush();
+  check(!heldMark && draftOf(dir2).cards.find(c => c.id === card.f).commits === true && /^Marked as a commitment\. Still to answer:\s1\. F8: next$/.test(P.S.mgDone.said)
         && /<p class="mg-said" id="mgBub">/.test(P.mgSlot(P.S.open.draft.cards.find(c => c.id === card.f), "pl")),
-    "g2e Mark as a commitment ticks the card's own commitment in the file, and the bubble folds to a line: " + P.S.mgDone.said);
+    "g2e Mark as a commitment, then the window's Save, ticks the card's own commitment in the file, and the bubble folds to a line: " + P.S.mgDone.said);
 
   P.S.sel = card.e; P.S.lang = "en"; P.paint();
   const draftBefore = bytes(dir2);
+  const notesOf = (d) => JSON.parse(fs.readFileSync(path.join(d, "project.json"), "utf8")).notPromises || {};
   await P.ACTS["mg-not"]();
-  const notes = JSON.parse(fs.readFileSync(path.join(dir2, "project.json"), "utf8")).notPromises || {};
-  check(notes[card.e] === sugE.phrase && Buffer.compare(bytes(dir2), draftBefore) === 0 && P.S.mgDone.said === "Every finding is answered."
-        && !P.S.open.likely[card.e],
-    "g2f Not a commitment is the project's own dismissal, the catalog untouched, and with none left the line says so: " + P.S.mgDone.said);
+  /* moved: held by the card window until its Save, as Mark is */
+  const heldNot = { note: notesOf(dir2)[card.e] || null, page: !!P.S.open.likely[card.e], said: P.S.mgDone.said };
+  await pressIn("ce-save", card.e);
+  await P.flush();
+  const notes = notesOf(dir2);
+  check(!heldNot.note && heldNot.page && notes[card.e] === sugE.phrase && Buffer.compare(bytes(dir2), draftBefore) === 0
+        && heldNot.said === "Every finding is answered." && !P.S.open.likely[card.e],
+    "g2f Not a commitment, held by the window until its Save, is then the project's own dismissal, the catalog untouched, and with none"
+    + " left the line says so: " + JSON.stringify(heldNot));
+
+  /* g2i: Cancel means Cancel for both answers: the window's Mark and its Not a commitment leave the file, the project and the page's
+     finding as they were */
+  const dir4 = (await S.newProject(root, "Margin cancelled", [{ code: "en", name: "English" }])).dir;
+  const del4 = (await S.addTag(dir4, "shelf", { en: "Delivery" })).tag.id;
+  const c4 = (await S.addCard(dir4, del4, "Replacement, today", "We will send you a replacement today.")).card.id;
+  Object.assign(P.S, { open: await wire(S.openProject(dir4)), section: "cards", lang: "en", cardsAs: "table", sel: c4, q: "" });
+  P.paint();
+  const sug4 = !!P.S.open.likely[c4];
+  P.ACTS["mg-mark"]();
+  await pressIn("ce-cancel", c4); await P.flush();
+  const afterMark = { commits: !!draftOf(dir4).cards.find(c => c.id === c4).commits, page: !!P.S.open.likely[c4] };
+  P.S.undo = null; P.S.sel = c4; P.paint();
+  await P.ACTS["mg-not"]();
+  await pressIn("ce-cancel", c4); await P.flush();
+  const afterNot = { note: notesOf(dir4)[c4] || null, page: !!P.S.open.likely[c4] };
+  check(sug4 && !afterMark.commits && afterMark.page && !afterNot.note && afterNot.page,
+    "g2i Cancel after Mark as a commitment, and after Not a commitment, leaves the file, the project and the finding as they were: "
+    + JSON.stringify({ sug4, afterMark, afterNot }));
 
   const QP = loadPage({ api, uiLang: "pl" }).page;
   await S.saveCard(dir2, card.f, { commits: false });

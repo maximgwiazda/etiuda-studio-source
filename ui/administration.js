@@ -84,9 +84,9 @@
     return adminsOf().length > 1 ? '<button type="button" class="adm-org" aria-expanded="' + !!S.admLics + '" data-act="adm-lic" data-adm-chooser>' + org + I("chevron-down") + "</button>" : org; /* plant:adm-chooser */
   }
   function headHtml(m) {
-    const ask = whoAsking(), take = noOwnerOn();
-    const needs = m.needs.length || ask || take ? '<div class="adm-flags" data-adm-needs><span class="pc-lbl">' + esc(T("Needs a decision")) + "</span>"
-      + takeHtml() + (ask ? '<button type="button" class="gapchip" data-act="adm-who-show" data-adm-who-chip><i class="adm-d8" aria-hidden="true"></i>' + esc(T("Who may take a seat")) + "</button>" : "")
+    const ask = whoAsking();
+    const needs = m.needs.length || ask ? '<div class="adm-flags" data-adm-needs><span class="pc-lbl">' + esc(T("Needs a decision")) + "</span>"
+      + (ask ? '<button type="button" class="gapchip" data-act="adm-who-show" data-adm-who-chip><i class="adm-d8" aria-hidden="true"></i>' + esc(T("Who may take a seat")) + "</button>" : "")
       + m.needs.map((t) => '<button type="button"' + saidOn("open", S.admOpen === t.team, "gapchip") + ' data-act="adm-open" data-v="' + esc(t.team) + '">'
         + '<span class="ax-ring sm"></span>' + esc(T("{TEAM} has no team leader", { TEAM: t.label })) + "</button>").join("") + "</div>" : "";
     return '<header class="adm-head"><div><h2>' + orgTitle() + "</h2>" + chooserHtml() + '<p class="lede">'
@@ -114,12 +114,6 @@
     return say(dayOf(d).replace(/ /g, "\u00a0")); /* plant:adm-day-bound */
   };
   const isOwner = () => !!(S.licAdmin && S.licAdmin.as === "owner");
-  /* A LICENCE WHOSE OWNER WAS ERASED, to a co-administrator (seat/list's noOwner): one row first under Needs a decision, with Take ownership,
-     and the owner's place reading No owner. */
-  const noOwnerOn = () => !!(S.licAdmin && S.licAdmin.as === "coadmin" && S.licAdmin.noOwner === true);
-  const takeHtml = () => (noOwnerOn() ? '<div class="adm-take" data-adm-take><span class="ax-tt"><b>' + esc(T("This licence has no owner")) + "</b><small>"
-    + esc(T("The owner's account was deleted. Any co-administrator can take ownership.")) + '</small></span><button type="button" class="btn sm"'
-    + pressable("take", "take", "") + (S.admActBusy ? " disabled" : "") + ">" + esc(T("Take ownership")) + "</button></div>" : ""); /* plant:adm-take-row */
   const link = (act, v, words) => '<button type="button" class="adm-link" data-act="' + act + '"' + (v ? ' data-v="' + esc(v) + '"' : "")
     + (S.admActBusy ? " disabled" : "") + ">" + esc(words) + "</button>";
   function lapsedHtml() {
@@ -132,14 +126,6 @@
           : x.coadmin && x.at ? T("A co-administrator address added on {DATE} lapsed: nobody signed in with it within 30 days.", { DATE: dayOf(x.at, -PENDING_DAYS) }) : "";
       return said ? '<div class="adm-note" data-adm-lapsed="' + esc(x.lapse) + '"><p>' + esc(said) + "</p>" + link("adm-lapse-dismiss", x.lapse, T("Dismiss")) + "</div>" : "";
     }).join(""); /* plant:adm-lapsed */
-  }
-  /* Who took the ownership after the owner's erasure, a line each co-administrator closes for themselves (Dismiss, on this account alone). */
-  function notesHtml() {
-    const a = S.licAdmin;
-    if (!a || !Array.isArray(a.notes)) return "";
-    return a.notes.map((x) => '<div class="adm-note" data-adm-note="' + esc(x.note) + '"><p>'
-      + esc(saidByDay((DATE) => T("{PERSON} took ownership of the licence on {DATE}, because the previous owner's account was deleted.", { PERSON: x.name || T("Co-administrator"), DATE }), x.at))
-      + "</p>" + link("adm-lapse-dismiss", x.note, T("Dismiss")) + "</div>").join(""); /* plant:adm-notes */
   }
   function coadminRows(m) {
     const a = S.licAdmin;
@@ -172,10 +158,9 @@
     /* The Seats heading stands only over what it heads: the bar (0 of 0 included), or the line saying the seats could not be read. */
     const seats = unread + bar; /* plant:adm-seats-head */
     return '<div class="ax-root" id="admRoot"><div class="rt-h"><b>' + esc(org) + "</b></div>"
-      + '<div class="pc-lbl">' + esc(T("Administrators")) + "</div>" + notesHtml() + lapsedHtml() + adminSaidHtml() + '<ul class="rt-people">'
+      + '<div class="pc-lbl">' + esc(T("Administrators")) + "</div>" + lapsedHtml() + adminSaidHtml() + '<ul class="rt-people">'
       + (owner ? '<li data-adm-owner data-name="' + esc(owner.name || "") + '"' + (isOwner() && coadminsOn().length ? pressable("transfer", "owner", "") : "") + '><span class="si-av s">' + esc(initials(owner.name)) /* plant:adm-owner-press */
-        + '</span><span class="ax-tt"><b>' + esc(leaderName(owner)) + "</b><small>" + esc(T("Owner")) + "</small></span></li>"
-        : noOwnerOn() ? '<li data-adm-owner data-adm-no-owner><span class="si-av s"></span><span class="ax-tt"><b>' + esc(T("No owner")) + "</b></span></li>" : "") /* plant:adm-no-owner */
+        + '</span><span class="ax-tt"><b>' + esc(leaderName(owner)) + "</b><small>" + esc(T("Owner")) + "</small></span></li>" : "")
       + coadminRows(m) + "</ul>" + addCoadminHtml()
       + (seats ? '<div class="pc-lbl">' + esc(T("Seats")) + "</div>" + seats : "")
       + (S.licSeatsOver ? '<p class="adm-over" data-adm-seats-over>' + esc(T("More seats are in use than the licence holds. At their next check, the people beyond it lose their seats; those the owner chose on the Team page keep theirs.")) + "</p>" : "")
@@ -346,7 +331,6 @@
     if (a.kind === "remove") return !!whoOf(a.person);
     if (a.kind === "release") return releasable(whoOf(a.person));
     if (a.kind === "signout") return !!outWho(model(), a);
-    if (a.kind === "take") return noOwnerOn();
     return a.kind === "co-add";
   }
   function addCoadminHtml() {
@@ -642,10 +626,6 @@
         + actButtons(true);
     }
     const on = shownLic(), org = on ? on.name || T("Organisation not named") : (S.lic && S.lic.licence && S.lic.licence.org) || T("Organisation");
-    /* Take ownership: the body for several co-administrators, or for the asker alone. */
-    if (a.kind === "take") return head(T("Take ownership of {ORG}", { ORG: org }), "")
-      + '<p class="vb-out">' + esc(coadminsOn().length > 1 ? T("This account becomes the licence's owner at once. The other co-administrators keep their role and see the change in Administration.")
-        : T("This account becomes the licence's owner at once.")) + "</p>" + actButtons(true); /* plant:adm-take-body */
     const field = a.kind === "co-add" ? '<label class="field vb-q">' + I("search") + '<input data-adm-act-q autocomplete="off" spellcheck="false" maxlength="254" placeholder="'
       + esc(T("Find a person")) + '" aria-label="' + esc(T("Find a person")) + '" value="' + esc(S.admActQ || "") + '"></label>' : "";
     return head(a.kind === "transfer" ? T("Transfer ownership of {ORG}", { ORG: org }) : T("Add a co-administrator"), a.kind === "co-add" ? T("takes effect at once · uses no seat") : "")
@@ -1070,7 +1050,6 @@
     const run = a.kind === "co-add" ? () => API.licenceCoadminAdd(pick.charAt(0) === "@" ? { address: pick.slice(1) } : { person: pick }, shown)
       : a.kind === "co-remove" ? () => API.licenceCoadminRemove(a.person, shown)
         : a.kind === "transfer" ? () => API.licenceTransfer(pick, shown)
-          : a.kind === "take" ? () => API.licenceTake(shown)
           : a.kind === "remove" ? () => API.licencePersonRemove(a.person, shown)
             : a.kind === "release" ? () => API.licenceSeatFree(a.person) : null; /* plant:adm-act-run */
     const out = a.kind === "signout" ? () => API.licencePersonSignout(a.person, shown) : null; /* plant:adm-signout-run */
@@ -1099,8 +1078,6 @@
       S.admFindPick = null;
       const q = String(S.admFindQ || "").trim();
       S.admFound = q.length >= FIND_MIN ? await findAsk(q) : null;
-      await admLoad();
-    } else if (a.kind === "take") {
       await admLoad();
     } else if (a.kind === "release") {
       const q = String(S.admFindQ || "").trim();

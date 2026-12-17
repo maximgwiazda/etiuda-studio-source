@@ -136,6 +136,7 @@ function check(cond, line) {
     ["end a team", "teamCoverHtml", "do-team-end", () => ({ teamWant: "end", teamEnding: "t-1", teams: [{ id: "t-1", name: "Night shift" }] })],
     ["end a team with no name to hand", "teamCoverHtml", "do-team-end", () => ({ teamWant: "end", teamEnding: "t-9", teams: [] })],
     ["archive a proposal", "stkAboveHtml", "stk-above-yes", () => ({}), [{ aboveEngine: false }]],
+    ["close Studio over unsaved editors", "studioCloseCoverHtml", "studio-close-go", () => ({})],
   ];
   const paint = (lang, fn, state, args) => {
     const P = loadPage({ api: {}, uiLang: lang }).page;
@@ -172,7 +173,7 @@ function check(cond, line) {
   }
   const asked = sourced.filter((a) => NOT_ASKED.indexOf(a) < 0).sort().join(" ");
   const listed = [...new Set(BUBBLES.map((b) => b[2]))].sort().join(" ");
-  check(BUBBLES.length === 14 && asked === listed,
+  check(BUBBLES.length === 15 && asked === listed,
     "wd6b the page's sources hold a Confirm for exactly the entries' acts, " + BUBBLES.length + " bubbles: " + JSON.stringify({ asked, listed }));
 }
 

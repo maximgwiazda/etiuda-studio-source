@@ -22,11 +22,12 @@ import { DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
+import { copyPlants } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "paths-map");
-const EXPECTED = 48;
+const EXPECTED = 52;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -380,6 +381,7 @@ async function main(argv) {
       + " leaves A whole (" + (unlinked ? "ok" : "FAIL") + " " + JSON.stringify(one) + "); after Cards, Z chosen and the"
       + " rail back, it takes B off A and leaves Z whole (" + (returned ? "ok" : "FAIL") + " " + JSON.stringify(two) + ")");
 
+
     /* ---- 6. WALK THE MAP (board 862) ------------------------------------------------------------------
        A press on a next card walks on to it; the card left goes into the trail, whose crumbs and Backspace step back;
        the first card's press opens and shuts its panel; Escape shuts it; a link being made still takes the press. Read
@@ -596,15 +598,57 @@ async function main(argv) {
     pl.page.pm().root = id.a; pl.page.pm().sel = { id: id.a }; pl.page.pm().panel = true; pl.page.pm().trail = [id.f];
     pl.page.paintPaths();
     const plMain = fold(pl.node("#main").innerHTML);
-    check(/Ścieżki od odpowiedzi: Card A/.test(plMain) && /Kolejne odpowiedzi/.test(plMain) && /Zespół kopiował też/.test(plMain)
+    check(/Ścieżki od odpowiedzi: Card A/.test(plMain) && /Następne odpowiedzi/.test(plMain) && /Zespół kopiował też/.test(plMain)
           && /Przebyta droga/.test(plMain) && /<kbd>Backspace<\/kbd> cofa o krok/.test(plMain)
           && !/Paths from|Next cards|The team also|Drag from|Walked so far|walk on/.test(plMain),
       "pm5c the map and its panel turn Polish whole with the screen");
+
+    /* THE MAP WRITES AT ONCE, AS THE PAGE'S OTHER WRITERS DO, while a window holds the card: its panel's Next list writes the saved
+       reply, and the card's open window takes the new list into what it holds, its own typing still held and not written. */
+    P.ACTS.section(el({ "data-v": "cards" }));
+    P.ACTS.pick(el({ "data-id": id.a }));
+    const titleWas = (onDisk(id.a).title || {}).en, hc = P.__get("ceHeld")(id.a);
+    /* a key in the window's title, as its input handler writes the window's copy and queues it */
+    if (hc) hc.title = Object.assign({}, hc.title, { en: "Typed in the window" });
+    P.__get("queueSave")(id.a, { title: { en: "Typed in the window" } });
+    P.pm().panel = true;
+    await P.ACTS["paths-show"](el({ "data-id": id.a }));
+    P.ACTS.section(el({ "data-v": "paths" }));
+    const a3 = ks(diskNext(id.a));
+    P.ACTS["next-remove"](el({ "data-i": "0" }));
+    await P.flush();
+    const held = P.__get("ceHeld")(id.a);
+    const three = { was: a3, disk: ks(diskNext(id.a)), held: held ? ks((held.next || []).map((e) => e.to)) : null,
+      typed: held && held.title ? held.title.en : null, title: (onDisk(id.a).title || {}).en };
+    check(!!three.was && three.disk === three.was.split(",").slice(1).join(",") && three.held === three.disk && three.typed === "Typed in the window" && three.title === titleWas,
+      "pm4n the map's Next list writes the saved reply at once while its window holds other typing, and the window takes the new list in,"
+      + " its typing still held: " + JSON.stringify(three));
+
+    /* INSIDE THE WINDOW the same Next list is the window's: a remove there is held until the window's Save, which writes it. */
+    P.pathsLink(id.a, id.e);
+    await P.flush();
+    const inWin = (attrs) => Object.assign(el(attrs), { closest: (sel) => {
+      const w = P.__get("edsHere")().win, k = Object.keys(w).find((v) => w[v].id === id.a);
+      return sel === ".edw" && k ? { getAttribute: (a) => (a === "data-wk" ? k : null) } : null; } });
+    const a4 = ks(diskNext(id.a));
+    P.ACTS["next-remove"](inWin({ "data-i": String(diskNext(id.a).length - 1) }));
+    await P.flush();
+    const heldNow = P.__get("ceHeld")(id.a), held4 = { disk: ks(diskNext(id.a)), held: heldNow ? ks((heldNow.next || []).map((e) => e.to)) : null };
+    await P.ACTS["ce-save"](inWin({}));
+    await P.flush();
+    const four = { was: a4, held4, saved: ks(diskNext(id.a)), title: (onDisk(id.a).title || {}).en };
+    check(/e$/.test(four.was) && four.held4.disk === four.was && four.held4.held === four.was.split(",").slice(0, -1).join(",")
+          && four.saved === four.held4.held && four.title === "Typed in the window",
+      "pm4o inside the reply's window its Next list is held until the window's Save, which writes it with the window's typing: " + JSON.stringify(four));
   } catch (e) {
     check(false, "the legs stopped after " + asserted + " checks: " + (e && e.stack || e));
   }
 
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "paths-map");
+  /* the map's write on Paths, made the window's in a scratch copy, turns pm4n red */
+  copyPlants({ root: ROOT, self: fileURLToPath(import.meta.url), label: "paths-map", onlyVar: "PATHS_MAP_ONLY", check,
+    skip: (line) => { asserted++; process.stdout.write("  skip " + line + "\n"); },
+    plants: [{ mark: "es-next-page", leg: "pm4n", rel: "ui/app.js", line: "    queueSave(c.id, { next: ids.slice() });" }] });
   const ok = failed === 0 && asserted === EXPECTED;
   console.log("RESULT: " + (ok ? "ok" : "FAIL") + " checks=" + asserted + " failed=" + failed + " expected=" + EXPECTED);
   process.exit(ok ? 0 : 1);

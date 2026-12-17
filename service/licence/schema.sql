@@ -791,15 +791,3 @@ CREATE TABLE IF NOT EXISTS directory_cards (
 );
 CREATE INDEX IF NOT EXISTS directory_cards_by_person ON directory_cards (person);
 CREATE INDEX IF NOT EXISTS directory_cards_by_licence ON directory_cards (licence);
--- The lines telling co-administrators who took the ownership of a licence whose owner was erased (migrations/0058_owner_notes.sql, whose
--- header says what each row holds).
-CREATE TABLE IF NOT EXISTS owner_notes (
-  id INTEGER PRIMARY KEY,
-  licence INTEGER NOT NULL,
-  person TEXT NOT NULL,
-  taker TEXT NOT NULL,
-  at INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS owner_notes_by_licence ON owner_notes (licence, person);
-CREATE INDEX IF NOT EXISTS owner_notes_by_person ON owner_notes (person);
-CREATE INDEX IF NOT EXISTS owner_notes_by_taker ON owner_notes (taker);

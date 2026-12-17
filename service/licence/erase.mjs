@@ -11,7 +11,7 @@
  * nothing else, so the leads' Studios take them off their relay teams); the people they admitted handed to the licence's owner, as
  * an owner's unnaming hands a lead's team (core.mjs unnamed), so nobody else's seat moves, or where the seats follow Entra kept on their team admitted by nobody; their admissions, their name as a lead and
  * the owner's mark on another's name; their place as a co-administrator, a pending one for their address, their administrator's proofs and any
- * move of ownership naming them (a co-administrator they added staying, its adder 'erased'), and a line telling of an ownership taken, to them or by them; their Studio keys' doors, proofs, ended member keys and bindings; their desks' places, their seats, their
+ * move of ownership naming them (a co-administrator they added staying, its adder 'erased'); their Studio keys' doors, proofs, ended member keys and bindings; their desks' places, their seats, their
  * staying choices (seat_stays: who stays when seats in force fall below the seated, the review's D5 of 2026-11-22), their
  * removal stamps and their held desks; the administrative acts that touched them (admin_acts), and their name on those they took; a team of theirs that still has members kept by its relay team and name alone (teams_left), and their name on a move order (move_orders, move_desks), what an order nobody took kept of them (move_kept) and such an order's end (move_ended); their seat's departures for a licence of their own (departures); their Studio keys on an Entra licence (entra_keys) and their desks and their bound Studio keys named as freed (freed_desks, public keys alone); their ownership of a licence, the licence staying live and counted with no owner until the
  * vendor names one; a payment binding of theirs that never paid, and the name typed on one that pays; their name on a held payment's
@@ -72,8 +72,6 @@ function eraseStatements(o) {
     statement(q => "DELETE FROM licence_exclusions WHERE person = " + P(q)), /* plant:erase-exclusions */
     statement(q => "UPDATE licence_exclusions SET by = 'erased' WHERE by = " + P(q)),
     statement(q => "DELETE FROM ownership_moves WHERE from_person = " + P(q) + " OR to_person = " + P(q)), /* plant:erase-moves-owner */
-    /* A line telling of an ownership taken, shown to them or naming them as who took it. */
-    statement(q => "DELETE FROM owner_notes WHERE person = " + P(q) + " OR taker = " + P(q)),
     statement(q => "DELETE FROM lead_names WHERE person = " + P(q)),
     statement(q => "DELETE FROM admits WHERE org = " + q(PERSON_PREFIX) + " || " + P(q)),
     /* A team of theirs that still has members is kept by its relay team and name alone, no key and no person, so the owner or administrator

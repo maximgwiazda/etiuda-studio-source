@@ -8,10 +8,11 @@
  *   cr1  the Checks table lists no likely commitment, whatever the filter, and offers no per-row Dismiss for one, no
  *        arrangement switch and no promise line; the page has no act for any of them; the code and the word table carry
  *        none of their words or state
- *   cr2  at the open and after each answer (Not from the bubble, Mark from the bubble, a kind's ticked marked, the rest
+ *   cr2  at the open and after each answer (Not from the bubble, Mark from the bubble and its window's Save, a kind's ticked marked, the rest
  *        turned down), the walk's commitments, the kinds' count and lede, and a fresh open of the project name the same
  *        number, and the rail's number is the table's rows plus the kinds' count and equals a fresh open's rail
  *   cr3  every likely commitment stands both on the walk and under its kind
+ *   cr4  Not a commitment and Mark as a commitment from the bubble are held by the card window: nothing written before its Save
  * THE PLANTS (tests/plant-copy.mjs pageLine, in memory): each marked line of ui/app.js replaced turns its leg red. Off
  * under ETIUDA_PLANTS=off, each then counted as skipped.
  *
@@ -30,7 +31,7 @@ import { uiCode, UI_TABLE } from "./ui-code.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "commitment-routes");
-const EXPECTED = 1 + 5 + 1 + 6;
+const EXPECTED = 1 + 5 + 1 + 1 + 8;
 
 let asserted = 0, failed = 0, skipped = 0;
 function check(cond, line) {
@@ -127,6 +128,11 @@ async function counts(P, R, dir) {
 }
 const said = (n) => JSON.stringify(n);
 
+/** A press in the window that shows card `id`, as its own foot's button is pressed. */
+async function pressIn(P, act, id) {
+  const w = P.__get("edsHere")().win, k = Object.keys(w).find((v) => w[v].id === id);
+  await P.ACTS[act]({ getAttribute: () => null, closest: (sel) => (sel === ".edw" && k ? { getAttribute: (a) => (a === "data-wk" ? k : null) } : null) });
+}
 async function cr2run(source) {
   const { dir, id } = await project();
   const { R, P } = await pageOn(dir, source);
@@ -137,10 +143,17 @@ async function cr2run(source) {
   Object.assign(P.S, { section: "cards", sel: id.l1 });
   P.paint();
   await P.ACTS["mg-not"]();
+  /* moved: Not a commitment is held by the card window until its Save, as Mark is */
+  const heldNot = await counts(P, R, dir);
+  await pressIn(P, "ce-save", id.l1);
   steps.push(["after Not from the bubble", await counts(P, R, dir)]);
   Object.assign(P.S, { section: "cards", sel: id.n1 });
   P.paint();
   P.ACTS["mg-mark"]();
+  /* moved: the mark from the margin is the card window's, held until that window's Save, as the desk's editor holds its flags */
+  await P.flush();
+  const heldMark = !!((await S.openProject(dir)).draft.cards.find((c) => c.id === id.n1) || {}).commits;
+  await pressIn(P, "ce-save", id.n1);
   await P.flush();
   steps.push(["after Mark from the bubble", await counts(P, R, dir)]);
   /* in bulk, under a kind: the ticked marked, then the rest turned down */
@@ -155,7 +168,16 @@ async function cr2run(source) {
   await P.ACTS["bk-none"]();
   steps.push(["after the rest are turned down", await counts(P, R, dir)]);
   const last = steps[steps.length - 1][1];
-  return { steps, ok: steps.every((s) => s[1].ok) && last.freshR === 0 && steps[0][1].freshR === 5 };
+  return { steps, held: { notWritten: heldNot.freshR === steps[0][1].freshR, markWritten: heldMark,
+    notSaved: steps[1][1].freshR === steps[0][1].freshR - 1 },
+    ok: steps.every((s) => s[1].ok) && last.freshR === 0 && steps[0][1].freshR === 5 };
+}
+
+const heldRight = (r) => r.held.notWritten && !r.held.markWritten && r.held.notSaved;
+/* cr2's run read as cr4: held until the window's Save, then written */
+async function cr4run(source) {
+  const r = await cr2run(source);
+  return { ok: heldRight(r), said: said(r.held) };
 }
 
 async function cr3run(source) {
@@ -180,6 +202,9 @@ async function main() {
     r2.steps.forEach(([what, n], i) => check(n.ok && (i ? true : n.freshR === 5) && (i < r2.steps.length - 1 || n.freshR === 0),
       "cr2" + "abcde"[i] + " " + what + ", the walk, the kinds and the project name the same commitments, and the rail is the table plus"
       + " the kinds: " + said(n)));
+    check(heldRight(r2),
+      "cr4 Not a commitment and Mark as a commitment from the bubble write nothing until the window's Save, and Save writes the Not: "
+      + said(r2.held));
     const r3 = await cr3run();
     check(r3.ok, "cr3 every likely commitment stands on the walk and under its kind: " + r3.said);
 
@@ -190,6 +215,8 @@ async function main() {
       { mark: "cmr-rail", leg: "cr2", run: cr2run, line: "      + railRow(\"lint\", T(\"Checks\"), f.errors + f.warnings + (f.awaiting || 0)," },
       { mark: "cmr-bulk", leg: "cr2", run: cr2run, line: "    } else { if (r.likely) S.open.likely = r.likely; }" },
       { mark: "cmr-walk", leg: "cr3", run: cr3run, line: "    void rows;" },
+      { mark: "es-not-held", leg: "cr4", run: cr4run, line: "      void hw;" },
+      { mark: "es-not-save", leg: "cr4", run: cr4run, line: "      const ok = true;" },
     ];
     for (const p of PLANTS) {
       if (process.env.ETIUDA_PLANTS === "off") { skip("plant:" + p.mark + " turns " + p.leg + " red (ETIUDA_PLANTS=off)"); continue; }

@@ -198,17 +198,19 @@ async function walkEverything(page, projectDir) {
 
   /* One card picked, which is the only way the editor's own labels are painted, and one edit
      typed, which is the only way the Last edit column has anything in it to read. */
-  await press('#main tr.pick [data-act="card-edit"]', 350);
-  await settleOn(page, '!!document.querySelector(\'.edw [data-f="title"]\')', { bound: 30000 });
+  await press("#main tr.pick", 350);
+  await settleOn(page, '!!document.querySelector("#main tr.pick.sel") || !!document.querySelector(\'[data-f="title"]\')', { bound: 30000 });
   await grab("editor");
   await page.evaluate(() => {
     const e = document.querySelector('[data-f="title"]');
     e.value = e.value + "x";
     e.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  /* moved: the window holds the typing until its Save, so the Last edit column has it after Save; Cancel then closes it */
+  await press('#eds [data-act="ce-save"]', 300);
   await sleep(900);
   await grab("cards-edited");
-  await press('#eds [data-act="ce-done"]', 300);
+  await press('#eds [data-act="ce-cancel"]', 300);
   await settleOn(page, '!!document.querySelector("#eds").hidden', { bound: 30000 });
 
   /* New card opens in the editors' host (ceNewOpen, not #scrim), which is the only way its
@@ -499,7 +501,7 @@ function screensHeld(plScreens, enScreens) {
   if ((plScreens || []).length < SCREEN_KEYS.length) missing.push("screens under " + SCREEN_KEYS.length);
   return { ok: missing.length === 0 && untranslated.length === 0, missing, untranslated };
 }
-const FEW_KEYS = ["{N} days ago","{N} weeks ago","{N} months ago","{N} years ago","{N} revs","{N} replies","{N} places","{N} replies ticked","{N} findings","{N} errors","{N} warnings","{N} suggestions","{N} rows","{N} columns","{N} uses","{N} categories","{N} scenarios","{N} changes","{N} problems","{N} unexpected differences","{N} pairs","{N} cells","{N} times","{N} more replies","{N} asks","{N} characters","{N} revisions kept","{N} new replies","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} more paths on the map","{N} findings","{N} kinds","{N} words","{N} replies changed","{N} replies retired","{N} replies as in rev {REV}","{N} replies go out in rev {REV}","{N} replies, every one new","{N} team members","{N} more are named and not admitted yet."];
+const FEW_KEYS = ["{N} days ago","{N} weeks ago","{N} months ago","{N} years ago","{N} revs","{N} files","{N} replies","{N} places","{N} replies ticked","{N} findings","{N} errors","{N} warnings","{N} suggestions","{N} rows","{N} columns","{N} uses","{N} categories","{N} scenarios","{N} changes","{N} problems","{N} unexpected differences","{N} pairs","{N} cells","{N} times","{N} more replies","{N} asks","{N} characters","{N} revisions kept","{N} new replies","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} more paths on the map","{N} findings","{N} kinds","{N} words","{N} replies changed","{N} replies retired","{N} replies as in rev {REV}","{N} replies go out in rev {REV}","{N} replies, every one new","{N} team members","{N} more are named and not admitted yet."];
 function fewFormsHeld(few, plainLen) {
   const missing = missingMembers(few, FEW_KEYS, false);
   if ((few || []).length < FEW_KEYS.length) missing.push("few-forms under " + FEW_KEYS.length);

@@ -26,6 +26,10 @@ contextBridge.exposeInMainWorld("STUDIO", {
   minimize: () => ipcRenderer.send("studio:window", "minimize"),
   maximize: () => ipcRenderer.send("studio:window", "maximize"),
   close: () => ipcRenderer.send("studio:window", "close"),
+  /* The editors' close question (ui/app.js leaveWindow, STUDIO_HOLD.closeAsk): whether they hold changes, and the question confirmed. */
+  editorsUnsaved: (on) => ipcRenderer.send("studio:window", on ? "unsaved" : "saved"),
+  closeQuit: () => ipcRenderer.send("studio:window", "close-quit"),
+  closeHide: () => ipcRenderer.send("studio:window", "close-hide"),
   zoom: (how) => ipcRenderer.send("studio:zoom", how),
   size: (how) => ipcRenderer.invoke("studio:size", how),
   onMaximized: (fn) => ipcRenderer.on("studio:maximized", (_e, v) => fn(v)),
@@ -139,7 +143,6 @@ contextBridge.exposeInMainWorld("STUDIO", {
   licenceChoose: (ref) => ipcRenderer.invoke("studio:licence-choose", ref),
   licenceTransferCancel: (to, shown) => ipcRenderer.invoke("studio:licence-transfer-cancel", to, shown),
   licenceLapseDismiss: (lapse, shown) => ipcRenderer.invoke("studio:licence-lapse-dismiss", lapse, shown),
-  licenceTake: (shown) => ipcRenderer.invoke("studio:licence-take", shown),
   licenceCoadminWithdraw: (coadmin, shown) => ipcRenderer.invoke("studio:licence-coadmin-withdraw", coadmin, shown),
   /* The acts on one person: found by name or address; a co-administrator added ({person} or {address}) or removed; ownership transferred; removed.
      Each administrative act carries `shown`, the licence the tab showed, which the shell refuses where it no longer acts on it. */
@@ -188,7 +191,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   renameTag: (dir, id, text) => ipcRenderer.invoke("studio:tag-rename", dir, id, text),
   saveTag: (dir, id, patch) => ipcRenderer.invoke("studio:tag-save", dir, id, patch),
   moveTag: (dir, id, delta) => ipcRenderer.invoke("studio:tag-move", dir, id, delta),
-  deleteTags: (dir, ids) => ipcRenderer.invoke("studio:tags-delete", dir, ids),
+  deleteTag: (dir, id) => ipcRenderer.invoke("studio:tag-delete", dir, id),
 
   addLang: (dir, code, label) => ipcRenderer.invoke("studio:lang-add", dir, code, label),
   moveLang: (dir, code, delta, confirm) => ipcRenderer.invoke("studio:lang-move", dir, code, delta, confirm),

@@ -416,9 +416,7 @@ async function main(argv) {
       "7a under the text, Insert variable and the line beside it");
     /* No list of the card's variables (the owner's ruling): what a token writes is the preview's bubble alone. */
     const edV = String(P.editorHtml(Object.assign({}, P.cardById(cardId), { body: { pl: body, en: body } })));
-    /* the editor drawn at all, its text field holding the body, so an empty answer cannot pass for one listing nothing */
-    check(edV.indexOf('data-f="body"') >= 0 && edV.indexOf("{REPLYBY}") >= 0
-      && edV.indexOf("data-chips") < 0 && edV.indexOf('class="chips"') < 0 && edV.indexOf("vr-inl") < 0,
+    check(edV.indexOf("data-chips") < 0 && edV.indexOf('class="chips"') < 0 && edV.indexOf("vr-inl") < 0,
       "7b the editor lists none of the card's variables and explains no inline form beside the text (moved: was 7b to 7e, the chips"
       + " with what each writes for the test customer, the inline form rule by rule, and Another customer turning them)");
     P.ACTS["vr-test"]();

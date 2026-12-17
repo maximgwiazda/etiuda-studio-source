@@ -185,6 +185,8 @@
     "{N} rev": "{N} wersja",
     "{N} revs": "{N} wersji",
     /* The status bar's arrival line counts FILES with a row still waiting. */
+    "{N} file": "{N} plik",
+    "{N} files": "{N} plików",
 
     /* THE REVIEW DISC'S TITLE IS A HEAD LABEL BEHIND A COLON, the count after it bare, as the review door counts. */
     "Review: {WAITING}": "Do przejrzenia: {WAITING}",
@@ -1241,7 +1243,7 @@
 
     /* The cards table's chip, and the reorder arrows' tooltips (board 479). Wyżej and niżej
        rather than w górę and w dół: the intent moves one place in an order, not a distance. */
-    "Duplicate": "Duplikuj",
+    "Duplicate": "Duplikat",
     "Move up": "Przenieś wyżej",
     "Move down": "Przenieś niżej",
 
@@ -1323,26 +1325,6 @@
          grep -o '"Edit reply":"[^"]*"' engine/pinned/src/modules/ui-lang.js and the same for each; the shape fold's head is a
          placeholder for the copywriter. */
     "Edit reply": "Edytuj odpowiedź",
-    /* The tables' Edit, in a row's menu and the ticked bar, and a menu's acts on several rows chosen: the designer's words. The Polish
-       puts the number after a colon, so it needs no case. */
-    "Edit": "Edytuj",
-    "Edit {N} replies": "Edytuj odpowiedzi: {N}",
-    "Edit {N} scenarios": "Edytuj sytuacje: {N}",
-    "Edit {N} categories": "Edytuj kategorie: {N}",
-    "Delete {N} replies": "Usuń odpowiedzi: {N}",
-    "Delete {N} scenarios": "Usuń sytuacje: {N}",
-    "Delete {N} categories": "Usuń kategorie: {N}",
-    "Retire {N} replies": "Wycofaj odpowiedzi: {N}",
-    "Restore {N} replies": "Przywróć odpowiedzi: {N}",
-    "Duplicate {N} replies": "Duplikuj odpowiedzi: {N}",
-    /* The bar of Scenarios and Categories, and several of them deleted as one change: the designer's words. */
-    "{N} scenario ticked": "Zaznaczone sytuacje:\u00a0{N}",
-    "{N} scenarios ticked": "Zaznaczone sytuacje:\u00a0{N}",
-    "{N} category ticked": "Zaznaczone kategorie:\u00a0{N}",
-    "{N} categories ticked": "Zaznaczone kategorie:\u00a0{N}",
-    "Scenarios deleted: {N}": "Usunięte sytuacje: {N}",
-    "Categories deleted: {N}": "Usunięte kategorie: {N}",
-    "Not deleted, because replies still use them: {NAMES}.": "Nie usunięto, bo używają ich odpowiedzi: {NAMES}.",
     "Previous reply": "Poprzednia odpowiedź",
     "Next reply": "Następna odpowiedź",
     "Text shape": "Kształt treści",
@@ -1370,69 +1352,30 @@
     "Editors closed": "Edytory zamknięte",
     /* A tab kept because one of its editors holds a new entry not yet created: a placeholder for the copywriter. */
     "This catalog stays open while an editor holds a new entry not yet created": "Katalog zostaje otwarty, bo w edytorze jest nowy, jeszcze nieutworzony wpis",
+    /* SAVE AND CANCEL: Cancel and Save, the head's dot, a window whose entry was deleted elsewhere, a tab kept for an editor's changes,
+       and Studio's own close over unsaved editors, are the designer's words. One English line per kind, as the Polish differs by kind. */
+    "Save": "Zapisz",
+    "Close Etiuda Studio?": "Zamknąć Etiudę Studio?",
+    "Unsaved changes in “{TITLE}” will be lost.": "Niezapisane zmiany w edytorze „{TITLE}” zostaną utracone.",
+    "Editors with unsaved changes that will be lost: {N}.": "Edytory z niezapisanymi zmianami, które zostaną utracone: {N}.",
+    "Unsaved changes": "Niezapisane zmiany",
+    "“{TITLE}” was deleted elsewhere, so its editor was closed. ##reply": "Odpowiedź „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty.",
+    "“{TITLE}” was deleted elsewhere, so its editor was closed. ##scenario": "Sytuację „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty.",
+    "“{TITLE}” was deleted elsewhere, so its editor was closed. ##category": "Kategorię „{TITLE}” usunięto gdzie indziej, więc jej edytor został zamknięty.",
+    "An editor of this catalog has unsaved changes. Save or cancel them first.": "Edytor tego katalogu ma niezapisane zmiany. Najpierw należy je zapisać albo anulować.",
+    /* The editor's one line where its entry and another writer changed the same field: the desk's own pairs (ui-lang.js), word for word. */
+    "This reply changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.":
+      "Ta odpowiedź zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
+    "This scenario changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.":
+      "Ta sytuacja zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
+    "This category changed elsewhere while it was open. Save keeps what is written here; Cancel leaves the change made there.":
+      "Ta kategoria zmieniła się gdzie indziej, gdy była otwarta. Zapisz zachowa to, co jest tutaj; Anuluj zostawi tamtą zmianę.",
     /* A card's own flags, address and language (board 1018, piece B): the desk's own pairs, checked the same way. */
     "Wears {INT} under every scenario": "Oznaczenie {INT} przy każdej sytuacji",
     "First among the replies marked {INT}": "Pierwsza wśród odpowiedzi oznaczonych {INT}",
     "Always one language": "Zawsze jeden język",
     /* An icon or a colour left to the look a desk works out; the copywriter's, the same brief. */
     "Automatic": "Automatycznie",
-    /* The category editor's icons, by name, in the order offered (ui/app.js ICON_NAMES): the designer's words. A key ends " ##icon"
-       because Note and Seat already say another Polish elsewhere. */
-    "Note ##icon": "Nuta",
-    "Two notes ##icon": "Dwie nuty",
-    "Sharp ##icon": "Krzyżyk",
-    "Flat ##icon": "Bemol",
-    "Natural ##icon": "Kasownik",
-    "Fermata ##icon": "Fermata",
-    "Staff ##icon": "Pięciolinia",
-    "Tuning fork ##icon": "Kamerton",
-    "Speech bubble ##icon": "Dymek",
-    "Shield ##icon": "Tarcza",
-    "Pause ##icon": "Pauza",
-    "Clock ##icon": "Zegar",
-    "Tick ##icon": "Znacznik",
-    "Identity card ##icon": "Dowód osobisty",
-    "Link ##icon": "Ogniwo",
-    "Split ##icon": "Rozwidlenie",
-    "Plane ##icon": "Samolot",
-    "Back arrow ##icon": "Strzałka wstecz",
-    "Payment card ##icon": "Karta płatnicza",
-    "Arrow out ##icon": "Strzałka na zewnątrz",
-    "Lightning ##icon": "Błyskawica",
-    "Document ##icon": "Dokument",
-    "Bag ##icon": "Torba",
-    "Seat ##icon": "Fotel",
-    "Person ##icon": "Osoba",
-    "Child ##icon": "Dziecko",
-    "Calendar ##icon": "Kalendarz",
-    "Ticket ##icon": "Bilet",
-    "Wheelchair ##icon": "Wózek inwalidzki",
-    "Two circles ##icon": "Dwa koła",
-    "Gift ##icon": "Prezent",
-    "Lock ##icon": "Kłódka",
-    "Key ##icon": "Klucz",
-    "Car ##icon": "Samochód",
-    "Heart ##icon": "Serce",
-    "Sticky note ##icon": "Karteczka",
-    "Star ##icon": "Gwiazdka",
-    "Cat ##icon": "Kot",
-    "Paw ##icon": "Łapa",
-    "Fish ##icon": "Ryba",
-    "Parcel ##icon": "Paczka",
-    "Truck ##icon": "Ciężarówka",
-    "Broken ##icon": "Stłuczone",
-    "Receipt ##icon": "Paragon",
-    "Brush ##icon": "Pędzel",
-    "Cup ##icon": "Filiżanka",
-    /* The colours a category is offered, the engine's own names (its E_HUE_NAMES), as the editor's dots name them: the designer's words. */
-    "Blue": "Niebieski",
-    "Orange": "Pomarańczowy",
-    "Green": "Zielony",
-    "Magenta": "Magenta",
-    "Red": "Czerwony",
-    "Cyan": "Cyjan",
-    "Violet": "Fioletowy",
-    "Pink": "Różowy",
     "Export": "Eksportuj",
     /* N14, a catalog's menu: the row, the dialog's title where the file holds edits the team has not received, and the line after the export,
        which says what was written. Placeholders for the copywriter. */
@@ -1772,12 +1715,15 @@
     /* The maker line; "Stardust" in it becomes the link, in either language. */
     "Made by Stardust.": "Etiuda Studio. Tworzy je Stardust.",
     "draft saved": "szkic zapisany",
+    "saving the draft…": "zapisywanie szkicu…",
     "changes waiting to be written to the folder": "zmiany czekają na zapis w folderze",
     "a change was not saved": "nie udało się zapisać zmiany",
     "published rev {REV}": "wersja\u00a0{REV} opublikowana",
     "Catalog folder: {FOLDER}": "Folder katalogu: {FOLDER}",
+    "Etiuda Studio {VERSION}": "Etiuda Studio {VERSION}",
     /* The maximise button's name, the desk's words; "Restore" is the card's own word, and the same. */
     "Maximise": "Maksymalizuj",
+    "Made by Stardust": "Tworzy je Stardust",
 
     /* ---- THE PROJECT'S OWN SETTINGS, AND THE LANGUAGES IT DECLARES (board 579) ---------------
      *
@@ -2892,7 +2838,7 @@
     "Dismiss": "Pomiń",
     "Terminus: nothing comes next on the path.": "Stacja końcowa: po tej odpowiedzi nie ma następnej.",
     "Commitment: the firm is bound by this.": "Zobowiązanie: firma jest do tego zobowiązana wobec klienta.",
-    "Next replies": "Kolejne odpowiedzi",
+    "Next replies": "Następne odpowiedzi",
     "After this reply, every desk offers these in this order. Drag to reorder.": "Po tej odpowiedzi każde stanowisko proponuje te odpowiedzi w tej kolejności. Kolejność zmienia się przeciągnięciem.",
     "Show on the Paths map": "Pokaż na mapie ścieżek",
     "Take it off this list": "Usuń z tej listy",
@@ -2942,7 +2888,6 @@
     "Scenarios, separated by ;": "Sytuacje, rozdzielone średnikiem",
     "This will make {CARDS}, {CATS} and {INTENTS}.": "Powstanie: {CARDS}, {CATS} i {INTENTS}.",
     "and {N} more": "i jeszcze {N}",
-    "+{N} more": "+{N} więcej",
     "{ROWS} have commas or slashes in the scenarios column; each such cell stays one scenario. To make separate scenarios, put a semicolon between them.": "Przecinki lub ukośniki w kolumnie sytuacji: {ROWS}. Taka komórka zostaje jedną sytuacją; osobne sytuacje rozdziela się średnikiem.",
     "One text": "Jeden tekst",
     "Alternatives": "Warianty",
@@ -3189,6 +3134,7 @@
     "Nothing is written until you land them.": "Nic nie trafia do katalogu przed zapisaniem.",
     "Later": "Później",
     "Review ##verb": "Przejrzyj",
+    "Proposals: {FILES}": "Propozycje: {FILES}",
     "Decided": "Rozstrzygnięte",
     /* ---- THE STACK, the Review door's screen: the copywriter's, as
      * written. A key ending " ##door", " ##card" or " ##tag" is her word where the same English already says another
@@ -4180,21 +4126,6 @@
     "{PERSON} loses access to this tab at once. Their teams and work are unchanged.": "{PERSON} od razu traci dostęp do tej karty. Zespoły i praca pozostają bez zmian.",
     "Remove co-administrator": "Usuń współadministratora",
     "Transfer ownership of {ORG}": "Przeniesienie własności licencji: {ORG}",
-    /* A licence whose owner was erased: the designer's words. */
-    "This licence has no owner": "Licencja nie ma właściciela",
-    "The owner's account was deleted. Any co-administrator can take ownership.": "Konto właściciela zostało usunięte. Własność może przejąć każdy współadministrator.",
-    "No owner": "Brak właściciela",
-    "Take ownership": "Przejmij własność",
-    "Take ownership of {ORG}": "Przejęcie własności licencji: {ORG}",
-    "This account becomes the licence's owner at once. The other co-administrators keep their role and see the change in Administration.":
-      "To konto od razu stanie się właścicielem licencji. Pozostali współadministratorzy zachowają swoją rolę i zobaczą zmianę w Administracji.",
-    "This account becomes the licence's owner at once.": "To konto od razu stanie się właścicielem licencji.",
-    "{PERSON} took ownership of the licence on {DATE}, because the previous owner's account was deleted.":
-      "{PERSON} ma własność licencji od {DATE}, ponieważ konto poprzedniego właściciela zostało usunięte.",
-    "{PERSON} has already taken ownership, so nothing was changed.":
-      "Własność ma już {PERSON}, więc nic nie zmieniono.",
-    "This licence has no owner, so nothing was changed. Take ownership in Administration first.":
-      "Licencja nie ma właściciela, więc nic nie zmieniono. Najpierw trzeba przejąć własność w Administracji.",
     "Co-administrator · teams led: {N}": "Współadministrator · lider zespołów: {N}",
     "Co-administrator · uses no seat": "Współadministrator · nie zajmuje miejsca",
     "{PERSON} becomes the owner when they next open Studio. Until then you remain the owner and can cancel; afterwards, a co-administrator.":
@@ -4387,13 +4318,11 @@
     "{N} months ago": "{N} miesiące temu",
     "{N} years ago": "{N} lata temu",
     "{N} revs": "{N} wersje",
+    "{N} files": "{N} pliki",
     "{N} replies": "{N} odpowiedzi",
     "{N} parts": "{N} części",
     "{N} places": "{N} miejsca",
     "{N} replies ticked": "{N} zaznaczone odpowiedzi",
-    /* The designer's words for Scenarios and Categories: the same in every form, the count last. */
-    "{N} scenarios ticked": "Zaznaczone sytuacje:\u00a0{N}",
-    "{N} categories ticked": "Zaznaczone kategorie:\u00a0{N}",
     "{N} errors": "{N} błędy",
     "{N} warnings": "{N} ostrzeżenia",
     "{N} suggestions": "{N} podpowiedzi",
