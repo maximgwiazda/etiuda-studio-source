@@ -172,7 +172,10 @@ async function main(argv) {
     check(afterFacts === table.rows,
       "4b a quick-facts save leaves the rail on the table's number: " + afterFacts);
     await press('[data-act="section"][data-v="categories"]', 500);
-    await type('#main input[data-tag][data-l="en"]', "Greeting, renamed");
+    /* a category is renamed in its editor, which the first row's pencil opens (the rows hold no field) */
+    await press('#main tr.tag-row[data-list="shelf"] [data-act="tw-open"]', 500);
+    await settleOn(page, '!!document.querySelector(\'.edw.ed-front input[data-tw="text"][data-l="en"]\')', { bound: 30000 });
+    await type('.edw.ed-front input[data-tw="text"][data-l="en"]', "Greeting, renamed");
     await sleep(900);
     const afterTag = await railNum();
     check(afterTag === table.rows,

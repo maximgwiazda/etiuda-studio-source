@@ -135,19 +135,7 @@
     "Change catalogs folder": "Zmień folder katalogów",
     "New catalog": "Nowy katalog",
     "Close catalog": "Zamknij katalog",
-    /* What the bar says on each catalog page, and what a page says when its words find nothing: the designer's words. */
-    "Search replies": "Szukaj odpowiedzi",
-    "Search scenarios": "Szukaj sytuacji",
-    "Search categories": "Szukaj kategorii",
-    "Search replies by title": "Szukaj odpowiedzi po tytule",
-    "Search variables": "Szukaj zmiennych",
-    "No variable matches this search.": "Żadna zmienna nie pasuje do tego wyszukiwania.",
-    "Search what waits": "Szukaj wśród oczekujących",
-    "Nothing that waits matches this search.": "Nic z\u00a0oczekujących nie pasuje do tego wyszukiwania.",
-    "Search revisions": "Szukaj wydań",
-    "No revision matches this search.": "Żadne wydanie nie pasuje do tego wyszukiwania.",
-    "Search statistics": "Szukaj w\u00a0Statystykach",
-    "Nothing in Statistics matches this search.": "Nic w\u00a0Statystykach nie pasuje do tego wyszukiwania.",
+    "Search replies, scenarios and categories": "Szukaj odpowiedzi, sytuacji i kategorii",
     "All": "Wszystkie",
     "Published": "Opublikowane",
     "Read by a team": "Czytane przez zespół",
@@ -1255,7 +1243,7 @@
 
     /* The cards table's chip, and the reorder arrows' tooltips (board 479). Wyżej and niżej
        rather than w górę and w dół: the intent moves one place in an order, not a distance. */
-    "Duplicate": "Duplikat",
+    "Duplicate": "Duplikuj",
     "Move up": "Przenieś wyżej",
     "Move down": "Przenieś niżej",
 
@@ -1270,6 +1258,10 @@
     "New scenario": "Nowa sytuacja",
     "New category": "Nowa kategoria",
     "New reply": "Nowa odpowiedź",
+    /* The reply window's fold, the owner's English; its Polish the engine's own pair, as the designer confirms. */
+    "Linked scenarios": "Powiązane sytuacje",
+    /* The reply window's other fold, the owner's English and the designer's Polish. */
+    "Parent category": "Kategoria nadrzędna",
     /* Studio's own: the desk says Load for opening a catalog and leaves Import to Studio. */
     "A catalog file": "Plik katalogu",
     "It becomes a catalog here, ready to edit and publish.": "Stanie się tu katalogiem, gotowym do edycji i publikacji.",
@@ -1306,7 +1298,6 @@
     "Edit category": "Edytuj kategorię",
     "Create": "Utwórz",
     "Replies linked to it": "Odpowiedzi powiązane z tą sytuacją",
-    "Replies in this category": "Odpowiedzi w tej kategorii",
     "Saved to the draft": "Zapisano w szkicu",
     "Saving": "Zapisywanie",
     "Not saved yet; Studio tries again": "Jeszcze nie zapisano; Studio spróbuje ponownie",
@@ -1319,7 +1310,8 @@
        says Changed of one intent, category or card, all three feminine in Polish, so it is "Changed ##card", „Zmieniona”; the
        list's chip keeps the plural. */
     "Minimise this editor": "Zminimalizuj ten edytor",
-    "Close this screen": "Zamknij ten ekran",
+    /* Every editor's X: the designer's words. */
+    "Close this editor": "Zamknij ten edytor",
     "Bring back the minimised editor": "Przywróć zminimalizowany edytor",
     "Choose a minimised editor": "Wybierz zminimalizowany edytor",
     "Its unsaved changes are kept": "Jego niezapisane zmiany są zachowane",
@@ -1333,6 +1325,26 @@
          grep -o '"Edit reply":"[^"]*"' engine/pinned/src/modules/ui-lang.js and the same for each; the shape fold's head is a
          placeholder for the copywriter. */
     "Edit reply": "Edytuj odpowiedź",
+    /* The tables' Edit, in a row's menu and the ticked bar, and a menu's acts on several rows chosen: the designer's words. The Polish
+       puts the number after a colon, so it needs no case. */
+    "Edit": "Edytuj",
+    "Edit {N} replies": "Edytuj odpowiedzi: {N}",
+    "Edit {N} scenarios": "Edytuj sytuacje: {N}",
+    "Edit {N} categories": "Edytuj kategorie: {N}",
+    "Delete {N} replies": "Usuń odpowiedzi: {N}",
+    "Delete {N} scenarios": "Usuń sytuacje: {N}",
+    "Delete {N} categories": "Usuń kategorie: {N}",
+    "Retire {N} replies": "Wycofaj odpowiedzi: {N}",
+    "Restore {N} replies": "Przywróć odpowiedzi: {N}",
+    "Duplicate {N} replies": "Duplikuj odpowiedzi: {N}",
+    /* The bar of Scenarios and Categories, and several of them deleted as one change: the designer's words. */
+    "{N} scenario ticked": "Zaznaczone sytuacje:\u00a0{N}",
+    "{N} scenarios ticked": "Zaznaczone sytuacje:\u00a0{N}",
+    "{N} category ticked": "Zaznaczone kategorie:\u00a0{N}",
+    "{N} categories ticked": "Zaznaczone kategorie:\u00a0{N}",
+    "Scenarios deleted: {N}": "Usunięte sytuacje: {N}",
+    "Categories deleted: {N}": "Usunięte kategorie: {N}",
+    "Not deleted, because replies still use them: {NAMES}.": "Nie usunięto, bo używają ich odpowiedzi: {NAMES}.",
     "Previous reply": "Poprzednia odpowiedź",
     "Next reply": "Następna odpowiedź",
     "Text shape": "Kształt treści",
@@ -1366,6 +1378,63 @@
     "Always one language": "Zawsze jeden język",
     /* An icon or a colour left to the look a desk works out; the copywriter's, the same brief. */
     "Automatic": "Automatycznie",
+    /* The category editor's icons, by name, in the order offered (ui/app.js ICON_NAMES): the designer's words. A key ends " ##icon"
+       because Note and Seat already say another Polish elsewhere. */
+    "Note ##icon": "Nuta",
+    "Two notes ##icon": "Dwie nuty",
+    "Sharp ##icon": "Krzyżyk",
+    "Flat ##icon": "Bemol",
+    "Natural ##icon": "Kasownik",
+    "Fermata ##icon": "Fermata",
+    "Staff ##icon": "Pięciolinia",
+    "Tuning fork ##icon": "Kamerton",
+    "Speech bubble ##icon": "Dymek",
+    "Shield ##icon": "Tarcza",
+    "Pause ##icon": "Pauza",
+    "Clock ##icon": "Zegar",
+    "Tick ##icon": "Znacznik",
+    "Identity card ##icon": "Dowód osobisty",
+    "Link ##icon": "Ogniwo",
+    "Split ##icon": "Rozwidlenie",
+    "Plane ##icon": "Samolot",
+    "Back arrow ##icon": "Strzałka wstecz",
+    "Payment card ##icon": "Karta płatnicza",
+    "Arrow out ##icon": "Strzałka na zewnątrz",
+    "Lightning ##icon": "Błyskawica",
+    "Document ##icon": "Dokument",
+    "Bag ##icon": "Torba",
+    "Seat ##icon": "Fotel",
+    "Person ##icon": "Osoba",
+    "Child ##icon": "Dziecko",
+    "Calendar ##icon": "Kalendarz",
+    "Ticket ##icon": "Bilet",
+    "Wheelchair ##icon": "Wózek inwalidzki",
+    "Two circles ##icon": "Dwa koła",
+    "Gift ##icon": "Prezent",
+    "Lock ##icon": "Kłódka",
+    "Key ##icon": "Klucz",
+    "Car ##icon": "Samochód",
+    "Heart ##icon": "Serce",
+    "Sticky note ##icon": "Karteczka",
+    "Star ##icon": "Gwiazdka",
+    "Cat ##icon": "Kot",
+    "Paw ##icon": "Łapa",
+    "Fish ##icon": "Ryba",
+    "Parcel ##icon": "Paczka",
+    "Truck ##icon": "Ciężarówka",
+    "Broken ##icon": "Stłuczone",
+    "Receipt ##icon": "Paragon",
+    "Brush ##icon": "Pędzel",
+    "Cup ##icon": "Filiżanka",
+    /* The colours a category is offered, the engine's own names (its E_HUE_NAMES), as the editor's dots name them: the designer's words. */
+    "Blue": "Niebieski",
+    "Orange": "Pomarańczowy",
+    "Green": "Zielony",
+    "Magenta": "Magenta",
+    "Red": "Czerwony",
+    "Cyan": "Cyjan",
+    "Violet": "Fioletowy",
+    "Pink": "Różowy",
     "Export": "Eksportuj",
     /* N14, a catalog's menu: the row, the dialog's title where the file holds edits the team has not received, and the line after the export,
        which says what was written. Placeholders for the copywriter. */
@@ -1413,7 +1482,7 @@
       "Każdy komputer w zespole to członek zespołu. Tutaj wyłącza się z zespołu tych, którzy nie powinni już w nim być.",
     "Bring in the replies you already have": "Odpowiedzi, które już istnieją",
     /* S1: tour does not promise Proposals for an empty catalog */
-    "Point this at a spreadsheet or an export and Studio reads it here, on this computer. It shows you what it made of every column and lets you correct the guesses before anything is kept. Into an empty catalog the rows go straight in; once it has replies, they land in <b>Proposals</b>, not in the catalog, so an import you dislike is discarded rather than undone.<br><br>Under Catalogs, <b>Import replies</b> turns any file into a new catalog, a whole catalog file included.":
+    "Point this at a spreadsheet or an export and Studio reads it here, on this computer. It shows you what it made of every column and lets you correct the guesses before anything is kept. Into an empty catalog the rows go straight in; once it has replies, they land in <b>Proposals</b>, not in the catalog, so an import you dislike is discarded rather than undone.<br><br>Under Catalogs, <b>Bring in your replies</b> turns any file into a new catalog, a whole catalog file included.":
       "Wystarczy wskazać arkusz albo eksport, a Studio odczyta go tutaj, na tym komputerze. Pokaże, co rozpoznało w każdej kolumnie, i pozwoli poprawić to przed zapisaniem czegokolwiek. Do pustego katalogu wiersze trafiają od razu; gdy katalog ma już odpowiedzi, trafiają do <b>Propozycji</b>, a nie do katalogu, więc nieudany import wystarczy odrzucić, bez cofania.<br><br>W części Katalogi przycisk <b>Importuj odpowiedzi</b> tworzy z każdego pliku nowy katalog, również z całego pliku katalogu.",
     "Every reply, in every language": "Każda odpowiedź w każdym języku",
     "One row a reply. A language gets a column, and the column says whether that reply has text in it yet, not what the text is. <b>empty</b> is a reply waiting for its translation, which is a state and not a fault: the catalog publishes as it stands and a desk set to that language shows the first language instead of a gap.<br><br>Add or remove a language under <b>Catalog details</b> in the list at the left, and a column appears here.":
@@ -1494,7 +1563,6 @@
     /* The copywriter's words for the shortcuts registry (board 965, S4), 2026-11-09 04:51 and 04:52, word for word. */
     "Rename what is focused, where it stands": "Zmienia nazwę zaznaczonego elementu w miejscu",
     "Open the Maintenance tab: readings about this computer, and its recovery tools": "Otwiera zakładkę Konserwacja: odczyty tego komputera i narzędzia naprawcze",
-    "Open the Administration tab: the licence, its teams and its seats": "Otwiera kartę Administracja: licencja, jej zespoły i miejsca",
     "Go to the Overview: this Studio at a glance": "Przechodzi do Przeglądu: to Studio w skrócie",
     "Find and replace text across the catalog": "Wyszukuje i zamienia tekst w całym katalogu",
     "Take back what was just done, while its Undo button is on screen": "Cofa to, co właśnie zrobiono, dopóki na ekranie jest przycisk Cofnij",
@@ -2829,7 +2897,7 @@
     "Dismiss": "Pomiń",
     "Terminus: nothing comes next on the path.": "Stacja końcowa: po tej odpowiedzi nie ma następnej.",
     "Commitment: the firm is bound by this.": "Zobowiązanie: firma jest do tego zobowiązana wobec klienta.",
-    "Next replies": "Następne odpowiedzi",
+    "Next replies": "Kolejne odpowiedzi",
     "After this reply, every desk offers these in this order. Drag to reorder.": "Po tej odpowiedzi każde stanowisko proponuje te odpowiedzi w tej kolejności. Kolejność zmienia się przeciągnięciem.",
     "Show on the Paths map": "Pokaż na mapie ścieżek",
     "Take it off this list": "Usuń z tej listy",
@@ -2874,13 +2942,12 @@
     "Confirm these termini": "Potwierdź stacje końcowe",
     "Termini are listed but not counted: most paths are meant to reach one.": "Stacje końcowe są na liście, ale nie liczą się jako uwagi: większość ścieżek ma do którejś dojechać.",
     "Shift+Enter adds the reply and carries the path on from it.": "Shift+Enter dodaje odpowiedź i od niej prowadzi ścieżkę dalej.",
-    "Import replies": "Importuj odpowiedzi",
-    /* Where Export replies from a catalog's menu wrote the sheet: the designer's words. */
-    "Replies exported to {FOLDER}.": "Odpowiedzi wyeksportowano do folderu {FOLDER}.",
+    "Bring in your replies": "Importuj odpowiedzi",
     "Spreadsheet": "Arkusz",
     "Scenarios, separated by ;": "Sytuacje, rozdzielone średnikiem",
     "This will make {CARDS}, {CATS} and {INTENTS}.": "Powstanie: {CARDS}, {CATS} i {INTENTS}.",
     "and {N} more": "i jeszcze {N}",
+    "+{N} more": "+{N} więcej",
     "{ROWS} have commas or slashes in the scenarios column; each such cell stays one scenario. To make separate scenarios, put a semicolon between them.": "Przecinki lub ukośniki w kolumnie sytuacji: {ROWS}. Taka komórka zostaje jedną sytuacją; osobne sytuacje rozdziela się średnikiem.",
     "One text": "Jeden tekst",
     "Alternatives": "Warianty",
@@ -3077,9 +3144,6 @@
     "words by the hour": "słowa według pory dnia",
     "As {NAME} would read them on {DAY} at {TIME}": "Tak przeczyta je {NAME}: {DAY}, {TIME}",
     "Another customer": "Inny klient",
-    "{TOKEN} gives this reply's own words to each rule of {VAR}, in order:": "{TOKEN} daje kolejnym regułom zmiennej {VAR} własne słowa tej odpowiedzi:",
-    "{RULE}: {WORDS}": "{RULE}: {WORDS}",
-    "{RULE}: the first words stand in": "{RULE}: wstawiane są pierwsze słowa",
     "This reply gives {VAR} fewer words than it has rules; the rest write the first.": "Ta odpowiedź podaje dla {VAR} mniej słów, niż zmienna ma reguł; w pozostałych wstawiane są pierwsze.",
     "This reply gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent.": "Ta odpowiedź nie podaje słów {GENDER} dla płci niebinarnej, więc przy płci niebinarnej stanowisko zostawi to miejsce agentowi.",
     /* ---- STUDIO'S LEFTOVERS (T3, W3, R2). The copywriter's words;
@@ -4319,6 +4383,9 @@
     "{N} parts": "{N} części",
     "{N} places": "{N} miejsca",
     "{N} replies ticked": "{N} zaznaczone odpowiedzi",
+    /* The designer's words for Scenarios and Categories: the same in every form, the count last. */
+    "{N} scenarios ticked": "Zaznaczone sytuacje:\u00a0{N}",
+    "{N} categories ticked": "Zaznaczone kategorie:\u00a0{N}",
     "{N} errors": "{N} błędy",
     "{N} warnings": "{N} ostrzeżenia",
     "{N} suggestions": "{N} podpowiedzi",

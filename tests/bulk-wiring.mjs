@@ -33,6 +33,7 @@ const WIRES = [
   ["moveCards", "studio:cards-move", "moveCards"],
   ["deleteCards", "studio:cards-delete", "deleteCards"],
   ["undoBulk", "studio:cards-undo", "undoBulk"],
+  ["deleteTags", "studio:tags-delete", "deleteTags"],
   ["exportCards", "studio:csv-export", "exportCards"],
   ["sheetPlan", "studio:sheet-plan", "sheetPlan"],
   ["sheetLand", "studio:sheet-land", "sheetLand"],

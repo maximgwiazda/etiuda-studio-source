@@ -257,8 +257,9 @@ async function boot(browser, w, h) {
 const shot = (page, name) => (SHOTS && !plant ? page.screenshot({ path: path.join(SHOTS, name + ".png") }) : null);
 const frames = (page, n) => page.evaluate((k) => window.__frames(k), n || 3);
 const measure = (page, q) => page.evaluate((x) => window.__bf(x), q);
+/** A card's editor opened from its row: a double click, since one press only chooses the row (moved: was one press). */
 async function pick(page, id) {
-  await page.click('#main tr.pick[data-id="' + id + '"]');
+  await page.click('#main tr.pick[data-id="' + id + '"] td.t-title', { count: 2 });
   await sleep(250); await frames(page);
 }
 /** The key of the window showing card `id`. */

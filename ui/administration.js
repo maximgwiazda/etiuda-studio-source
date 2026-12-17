@@ -7,7 +7,7 @@
    their names and seats (studio:licence-seats, seat/list). Confirm and Withdraw the change are one press of the shell's Change team leader
    (studio:licence-team-leader, team/leader). */
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).admin = function (core) {
-  const { $, API, I, S, T, adminTabIn, bubbleModule, errOf, esc, firstNameOf, leadSeatsLoad, onScreen, openHomeTeam, ownerOn, paint, saidOn, saidText, searchFold, signedIn,
+  const { $, API, I, S, T, bubbleModule, errOf, esc, firstNameOf, leadSeatsLoad, onScreen, openHomeTeam, ownerOn, paint, saidOn, saidText, searchFold, signedIn,
     switchAsking, teamDefaultName } = core;
 
   /** The licences this person administers, as the shell hands them ({licence, name, role, held, of}), and the one the tab shows. */
@@ -371,7 +371,7 @@
   const seatOf = (person) => (Array.isArray(S.licSeats) ? S.licSeats : []).find((x) => x && x.person === person) || null;
   const outable = (x) => (companyLic() || adminAs()) && !!x && !!x.person && !x.owner && !x.you; /* plant:adm-signout-who */
   /* THE BAR TAKES OVER FIND A PERSON (the designer's notes of 15 December): while words stand the tab is their found page, the
-     words as the heading with no crumb above them; the people first, asked of the service as the field asked (three letters
+     tab's name as the crumb and the words as the heading; the people first, asked of the service as the field asked (three letters
      at least, once the typing rests), the chosen row with its acts as on everyone with a seat; then the teams whose name, leader or
      listed members match, as the drawing draws them; with nothing found, the one line. */
   const peopleOn = () => adminAs() || directoryAs();
@@ -410,7 +410,7 @@
     const teamsHtml = teams.length ? '<h3 class="res-h">' + esc(T("Teams")) + '</h3><div class="tcards">' + teams.map(cardHtml).join("") + "</div>" : "";
     /* While the service is still being asked the page says nothing rather than that nothing matched. */
     const none = !peopleHtml && !teamsHtml && !(asked && !f) ? '<p class="adm-none" data-adm-none>' + esc(T("No person or team matches this search.")) + "</p>" : "";
-    return '<header class="adm-head adm-found-head"><div><h2 data-found-words>' + esc(q) + "</h2></div></header>"
+    return '<header class="adm-head adm-found-head"><div><div class="adm-crumb">' + esc(T("Administration")) + '</div><h2 data-found-words>' + esc(q) + "</h2></div></header>"
       + '<div class="adm-res" id="admRes" data-adm-results>' + peopleHtml + teamsHtml + none + "</div>";
   }
 
@@ -1206,7 +1206,6 @@
     "adm-co-withdraw": (el) => (API && API.licenceCoadminWithdraw ? adminPress(() => API.licenceCoadminWithdraw(el.getAttribute("data-v"), shownRef())) : null),
     "to-admin": async () => {
       if (!adminOn()) return;
-      adminTabIn();
       core.leave();
       S.screen = "admin"; S.err = null; S.admOpen = null; S.admPick = null; S.admQ = ""; S.admSaid = null;
       /* The tab keeps the bar's words while another is in front; its people are asked again for them. */

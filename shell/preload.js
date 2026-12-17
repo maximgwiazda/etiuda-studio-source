@@ -187,7 +187,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   renameTag: (dir, id, text) => ipcRenderer.invoke("studio:tag-rename", dir, id, text),
   saveTag: (dir, id, patch) => ipcRenderer.invoke("studio:tag-save", dir, id, patch),
   moveTag: (dir, id, delta) => ipcRenderer.invoke("studio:tag-move", dir, id, delta),
-  deleteTag: (dir, id) => ipcRenderer.invoke("studio:tag-delete", dir, id),
+  deleteTags: (dir, ids) => ipcRenderer.invoke("studio:tags-delete", dir, ids),
 
   addLang: (dir, code, label) => ipcRenderer.invoke("studio:lang-add", dir, code, label),
   moveLang: (dir, code, delta, confirm) => ipcRenderer.invoke("studio:lang-move", dir, code, delta, confirm),

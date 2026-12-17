@@ -596,7 +596,7 @@ async function main(argv) {
     pl.page.pm().root = id.a; pl.page.pm().sel = { id: id.a }; pl.page.pm().panel = true; pl.page.pm().trail = [id.f];
     pl.page.paintPaths();
     const plMain = fold(pl.node("#main").innerHTML);
-    check(/Ścieżki od odpowiedzi: Card A/.test(plMain) && /Następne odpowiedzi/.test(plMain) && /Zespół kopiował też/.test(plMain)
+    check(/Ścieżki od odpowiedzi: Card A/.test(plMain) && /Kolejne odpowiedzi/.test(plMain) && /Zespół kopiował też/.test(plMain)
           && /Przebyta droga/.test(plMain) && /<kbd>Backspace<\/kbd> cofa o krok/.test(plMain)
           && !/Paths from|Next cards|The team also|Drag from|Walked so far|walk on/.test(plMain),
       "pm5c the map and its panel turn Polish whole with the screen");
