@@ -1,15 +1,14 @@
 /* REVIEW IN PLACE (board 862): node tests/review-in-place.mjs [--keep].
  *
- * A file arriving in the inbox while Studio is open is noticed and said: the rail's count, a line in the status bar and,
- * for a desk's file, the blue bubble beside the Proposals row. Its review opens beside the list it came from and an edit
+ * A file arriving in the inbox while Studio is open is noticed and said: the rail's count and,
+ * for a desk's file, the blue bubble beside the Proposals row (the status bar's line for it went with the bar, board 1081). Its review opens beside the list it came from and an edit
  * reads as one. The page runs on tests/page-stand-in.mjs over the real verbs of src/studio.mjs.
  *
  *   rp1  opened, the review stands beside the list, and every first reading of #main (h1, table) is still the review's
  *   rp3  an edit reads as one: the words that went struck, the words that came in; a row with the marker pen's marks keeps them
- *   rp4  a desk's file waiting that was not waiting at the last reading raises the bubble, says so and puts a line in the
- *        status bar; the first reading of a project and a reading with nothing new raise nothing; a file no desk sent is
- *        counted and said in the status bar with no bubble
- *   rp5  the bubble's Review opens that file beside the list; Later takes the bubble down and leaves the line
+ *   rp4  a desk's file waiting that was not waiting at the last reading raises the bubble and says so; the first reading of a
+ *        project and a reading with nothing new raise nothing; a file no desk sent is counted with no bubble
+ *   rp5  the bubble's Review opens that file beside the list; Later takes the bubble down and leaves the file counted
  *   rp7  in Polish
  *
  * RETIRED WITH BOARD 1016 ITEM 7 (the stack is the one way to decide, and the proposal's table a view), old and then new:
@@ -149,15 +148,16 @@ async function main(argv) {
   const said4 = plain(home.node("#said").textContent);
   P.paint();
   check(said4 === "Anna proposes changes to North shop: 3 changes."
-        && /Proposals: \d+ files?/.test(textOf(home.node("#sbLeft").innerHTML)),
-    "rp4d it is said, and the status bar holds a line for it: " + JSON.stringify(textOf(home.node("#sbLeft").innerHTML).slice(-24)));
+        && home.node("#sbEvent").innerHTML === "" && home.node("#sbProblem").innerHTML === "",
+    "rp4d it is said, and the status text carries no line for it (MOVED: the status bar held \"Proposals: N files\" for it; the blue bubble, the Review row's"
+    + " count and the Review disc say it now): " + JSON.stringify(home.node("#sbEvent").innerHTML));
   const again = P.inboxTook(a.dir, { proposals: listed.concat([anna]), inbox: "x" });
   check(again.length === 0, "rp4e CONTROL: the same reading again raises nothing");
   P.arriveHide(); P.S.arrived = false;
   const agent = { ok: true, pending: 2, file: path.join(a.dir, "inbox", "agent.ec"), name: "agent.ec", desk: null };
   const plainFile = P.inboxTook(a.dir, { proposals: listed.concat([anna, agent]), inbox: "x" });
   check(plainFile.length === 1 && home.node("#arrive").hidden === true && P.S.arrived === true,
-    "rp4f a file no desk sent is counted and given the status bar's line, and no bubble");
+    "rp4f a file no desk sent is counted, and no bubble");
 
   /* ---- 5. THE BUBBLE'S ANSWERS ---------------------------------------------------------------------- */
 
@@ -165,7 +165,7 @@ async function main(argv) {
   const real = (await S.listProposals(a.dir)).proposals.map((p) => Object.assign({}, p, { desk: { name: "Anna" } }));
   P.inboxTook(a.dir, { proposals: real, inbox: "x" });
   await P.ACTS["arrive-later"](el({ "data-act": "arrive-later" }));
-  check(home.node("#arrive").hidden === true && P.S.arrived === true, "rp5a Later takes the bubble down and leaves the line");
+  check(home.node("#arrive").hidden === true && P.S.arrived === true, "rp5a Later takes the bubble down and leaves the file counted");
   P.arriveShow(real[0]);
   await P.ACTS["arrive-review"](el({ "data-act": "arrive-review", "data-file": landed.file }));
   await sleep(30);

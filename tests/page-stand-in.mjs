@@ -49,7 +49,7 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   "queueSave", "unUndo", "retChip", "cardTail", "tableHtml",
   /* bulk upkeep (board 834, step 10, C09) */
   "tickCell", "tickFrom", "visibleCards", "paintBulk", "bulkSaid", "tookBulk", "findCounts", "findSaid", "findStrip", "findTable",
-  "findBodyPaint", "paintFind", "sheetPane", "sheetTable", "headHtml",
+  "findBodyPaint", "paintFind", "sheetPane", "sheetTable", "paintImportAffordance", "headHtml",
   /* the review queue's desk rows (board 834, step 8) */
   "rvOpened", "rvState", "paintProposalList",
   /* the tabs as the open projects, and the edits a tab's leaving sends first */
@@ -72,23 +72,21 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   "cardOwnHtml", "pvHtml", "pvOf", "ckPlaces", "ckPaint", "ckBubbleHtml", "ceFoldSaid",
   /* assigned intents as chips and search picker (board 960) */
   "intentHtml", "intentFound", "intentFoundHtml", "intentKey", "intentAdd", "intentRemove", "focusFinding",
-  /* the team's candidates in the editor and titles in the shown language (S3c carves) */
-  "teamHtml", "teamRead", "titleShown",
+  /* a path's end dismissed, the team's candidates in the editor and titles in the shown language (S3e-2, S3c carves) */
+  "endMeant", "linkersOf", "teamHtml", "teamRead", "titleShown",
   /* (the unconnected Overview map's noneHtml, noneGeom, noneLay, fitNone, famGuess and famFit went with the map, board 994) */
   /* the Paths map (board 814, step 11, S3c) */
-  "PM", "pm", "pathsModel", "pathsStarts", "pathsReach", "pathsTeam", "pathsCanvasHtml", "pathsPanelHtml",
+  "PM", "pm", "pmEnds", "pathsModel", "pathsStarts", "pathsReach", "pathsTeam", "pathsCanvasHtml", "pathsPanelHtml",
   "paintPaths", "pathsWalk", "pathsKey", "pathsLink",
-  /* the publish cover that counts the suggestions (board 814, S3e) */
-  "coverHtml", "ruleSaid",
-  /* the card editor's placeholder chips */
-  "chipsFor",
+  /* the lint list's suggestions and the publish cover that counts them (board 814, S3e) */
+  "paintLint", "coverHtml", "ruleSaid",
   /* the Menu's list, the About and the status bar (2026-10-06, tests/studio-about.mjs) */
   "run", "menuHtml", "paintMenu", "menuShow", "saveState",
   "statusLeftHtml", "statusRightHtml", "paintStatus", "flushFacts",
   /* the maximise button and the tour as the desk's (tests/follow-desk.mjs) */
   "winMaxSay",
   /* the Variables page and a card using variables (board 845, tests/variables-page.mjs) */
-  "paintVariables", "vrInput", "vrValue", "vrFacts", "vrWordsOf", "vrWordsHtml", "vrInsHtml", "vrInsTake", "vrInlineHtml",
+  "paintVariables", "vrInput", "vrValue", "vrFacts", "vrWordsOf", "vrWordsHtml", "vrInsHtml", "vrInsTake",
   "vrMoveRule", "flushVars", "vrPut", "vrDef", "vrCat", "vrTest", "vrNameSaid", "vrNameLeave", "VR_OWN", "VR_TEST",
   /* a window kept as a still, and the travel to its card that replaced the places (board 862, tests/places.mjs) */
   "faceOf", "faceBlank", "travelOut", "travelIn", "travelStop",
@@ -105,8 +103,8 @@ const NAMES = ["S", "ACTS", "T", "C", "rowHtml", "viewBar", "editorHtml", "cardA
   "spanBandKey", "spanBandRelease", "statsSpanBand",
   /* The designer's vision ideas (board 862, tests/vision-gamma.mjs) */
   "paintChrome", "paintShelves", "shelvesHtml", "shelfRows", "tileHtml", "shvMoveTo", "touchRow",
-  "mgNext", "mgSlot", "mgField", "mgMirror", "mgPaint",
-  "onTicked", "trayChip", "chgLine", "chgUndo",
+  "mgNext", "mgSlot", "mgField", "mgMirror", "mgPaint", "bkGroups", "bkHtml", "bkRepaint",
+  "onTicked", "trayChip", "chgLoad", "chgLine", "paintChanges", "chgUndo",
   /* F8 under the places overlay (the night merge of vision-alpha and vision-gamma) */
   "mgKey",
   /* the object menus, the rename in place and a project to the Recycle Bin (board 901, tests/object-menus.mjs) */

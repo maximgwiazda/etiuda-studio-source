@@ -34,8 +34,8 @@
  *   bf15 the press that closes it does nothing else: a press on the theme button outside closes the bubble, and the theme is unchanged
  *        and not sent to the shell
  *   bf16 while its own Confirm's act is in flight (Sign out, awaiting the shell) a press elsewhere leaves it standing
- *   WHAT IS CHECKED: a bubble with a Cancel of the cover's own (cover-close). The undo-restore question is no bubble: it is asked under
- *   its row in the publish window's list. What was typed is read from inputs and textareas; a choice in a select or a radio is not text and is not held.
+ *   WHAT IS CHECKED: a bubble with a Cancel of the cover's own (cover-close). The undo-restore question never closes on a press elsewhere:
+ *   its Cancel is Keep. What was typed is read from inputs and textareas; a choice in a select or a radio is not text and is not held.
  *   The account's panel, the proxy's question and the administration's bubble are not here: the first two close by the handlers that were
  *   there (a press elsewhere shuts the panel; the proxy's question is answered, never put away) and the last on its own mousedown hook.
  *
@@ -257,8 +257,9 @@ async function boot(browser, w, h) {
 const shot = (page, name) => (SHOTS && !plant ? page.screenshot({ path: path.join(SHOTS, name + ".png") }) : null);
 const frames = (page, n) => page.evaluate((k) => window.__frames(k), n || 3);
 const measure = (page, q) => page.evaluate((x) => window.__bf(x), q);
+/** A card's editor opened from its row: a double click, since one press only chooses the row (moved: was one press). */
 async function pick(page, id) {
-  await page.click('#main tr.pick[data-id="' + id + '"]');
+  await page.click('#main tr.pick[data-id="' + id + '"] td.t-title', { count: 2 });
   await sleep(250); await frames(page);
 }
 /** The key of the window showing card `id`. */

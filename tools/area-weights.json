@@ -110,6 +110,7 @@
   "tests/all-settings-ui.mjs": 3,
   "tests/card-window-desk.mjs": 3,
   "tests/card-window.mjs": 3,
+  "tests/commitment-routes.mjs": 3,
   "tests/catalog-use.mjs": 3,
   "tests/fade-off.mjs": 3,
   "tests/import-oracle.mjs": 3,
