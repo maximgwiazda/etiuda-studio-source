@@ -44,6 +44,9 @@
  *          pending line beside it; Account, while the trial runs, shows the line and no second Buy (C6, and the test architect's F3)
  *   sbuy15 a paid licence that ended (the sign-in bug hunt, finding 3): kept from the service's answer, the door and Account's seat row
  *          saying the copywriter's line, never the bare status, with Buy or the portal, EN and PL
+ *   sbuy16 an owner who is not the subscription's payer (one who took or was given the licence): kept with the date it is paid to and no
+ *          portal, even one the answer carries; Buy goes nowhere; the page tells the date on the previous owner's account, the one line
+ *          in Account's Buy row and at the door, with no button, EN and PL
  *   sbuy9  plants: each deciding line, changed in a copy, turns its legs red; the real files are unchanged
  * The chief of staff's four conditions on the open: the two shapes (sbuy2, and tests/no-model.mjs 5z5 holds them in the gate),
  * the fragment only and never sent by Studio (sbuy2, sbuy7), the plain sentence where Buy is hidden (sbuy4); the fourth, the test
@@ -104,6 +107,8 @@ const WORDS = {
   portal: { en: "This account already pays for its licence, so this opens its subscription at {PROVIDER} instead of a second order; seats are added there.",
     pl: "To konto już płaci za licencję, więc ten przycisk otwiera jego subskrypcję w serwisie {PROVIDER} zamiast drugiego zamówienia; tam dodaje się miejsca." },
   addSeats: { en: "Add seats…", pl: "Dodaj miejsca…" },
+  /* The designer's line for an owner who is not the subscription's payer. */
+  previous: { en: "The licence is paid until {DATE}, on the previous owner's account.", pl: "Licencja jest opłacona do {DATE} z konta poprzedniego właściciela." },
   /* The copywriter's line for an ended paid licence (the sign-in bug hunt, finding 3). */
   ended: said("The licence for this account has ended"),
   /* The trial-over door where the organisation holds the licence (second addendum). */
@@ -138,6 +143,7 @@ const ANS = {
   noPortal: { ok: true, pays: { team: { provider: "stripe" } } },
   deskOnly: { ok: true, pays: { deskOnly: { provider: "stripe", portal: PORTAL } } },
   none: { ok: true },
+  previous: { ok: true, pays: { team: { provider: "stripe", previousOwner: true, until: AT, portal: PORTAL } } },
   badPortal: { ok: true, pays: { team: { provider: "stripe", portal: "https://evil.example/p/login/test_8wM5kE3xQ9rT" } } },
   held: (kind, provider) => ({ ok: true, held: [{ kind: "nonsense", provider: "stripe", at: AT + 1 }, { kind, provider: provider || "stripe", at: AT }] }),
 };
@@ -211,6 +217,7 @@ const VIEW = {
   noPortal: { offer: false, pays: { provider: "stripe", portal: false }, held: null },
   order: { offer: true, pays: null, held: null },
   build: { offer: false, pays: null, held: null },
+  previous: { offer: false, pays: { provider: "stripe", portal: false, previousOwner: true, until: AT }, held: null },
   held: (kind, provider) => ({ offer: false, pays: null, held: { kind, provider: provider || "stripe", at: AT } }),
 };
 const sub = (s, v) => Object.keys(v).reduce((a, k) => a.split("{" + k + "}").join(v[k]), s);
@@ -548,6 +555,27 @@ async function runSuite(o, ck) {
       + " the door says the copywriter's line, never the bare status, with Buy to the order page or Add seats to the portal, and Account's seat row the same line, EN and PL: "
       + JSON.stringify(parts));
   });
+
+  await leg("sbuy16", async () => {
+    const st = { by: "signin", me: CODE };
+    const kept = C.keepWho(Object.assign({}, st), ANS.previous).signinBuy;
+    const at = kept ? B.buyAddress(Object.assign({}, st, { signinBuy: kept }), ORIGIN, false, "en") : "unread";
+    const view = kept ? B.buyView(Object.assign({}, st, { signinBuy: kept }), ORIGIN, false) : null;
+    const pays = (kept && kept.pays) || {};
+    const parts = { kept: pays.provider === "stripe" && pays.previousOwner === true && pays.until === AT && !("portal" in pays), nowhere: at === "",
+      view: !!view && !!view.pays && view.pays.previousOwner === true && view.pays.until === AT && view.pays.portal === false };
+    for (const lang of ["en", "pl"]) {
+      const line = sub(WORDS.previous[lang], { DATE: dayOf(lang) });
+      const row = rowOf(pageFor(LIC_PAID, VIEW.previous, { lang, source: o.app }).rows(), "buy");
+      const door = pageFor(LIC_PAID_ENDED, VIEW.previous, { lang, source: o.app }).door();
+      parts[lang] = plain(row).indexOf(line) >= 0 && !buyBtn(row) && plain(row).indexOf(WORDS.noPortal[lang]) < 0
+        && plain(door).indexOf(line) >= 0 && !buyBtn(door);
+      if (!parts[lang]) parts[lang + "Seen"] = { row: plain(row), door: plain(door).slice(0, 400) };
+    }
+    ck(["kept", "nowhere", "view", "en", "pl"].every((k) => parts[k] === true), "sbuy16 an owner who is not the subscription's payer: kept with the paid date and no portal,"
+      + " even one the answer carries; Buy goes nowhere; Account's Buy row and the door tell the date on the previous owner's account with no button, EN and PL: "
+      + JSON.stringify(parts));
+  });
 }
 
 /* Each plant: the file it changes, the text and its replacement, and the legs it must turn red. */
@@ -644,6 +672,10 @@ const PLANTS = [
     to: "    /* plant:buy-pending-running */", reds: ["sbuy14"] },
   { mark: "lab-order", file: "lab", from: "  if (given(\"order\") && (typeof d.order !== \"string\" || !BUY_ORDER_ORIGIN.test(d.order))) return { refused: \"the order origin is not https on etiuda.dev with no path\" }; /* plant:lab-order */",
     to: "  /* plant:lab-order */", reds: ["sbuy8"] },
+  /* An owner who is not the subscription's payer (sbuy16): kept with the date and no portal, told to the page, and its line drawn. */
+  { mark: "buy-previous-owner", file: "buy", from: "if (p.previousOwner === true) return Object.assign({ provider: p.provider }, Number.isSafeInteger(p.until) && p.until > 0 ? { previousOwner: true, until: p.until } : {}); /* plant:buy-previous-owner */", to: "if (false) return null; /* plant:buy-previous-owner */", reds: ["sbuy16"] },
+  { mark: "buy-view-previous", file: "buy", from: "if (view.pays && pays.previousOwner) Object.assign(view.pays, { previousOwner: true, until: pays.until }); /* plant:buy-view-previous */", to: "void 0; /* plant:buy-view-previous */", reds: ["sbuy16"] },
+  { mark: "buy-previous-owner-line", file: "app", from: "if (b.pays && b.pays.previousOwner) return { line: T(\"The licence is paid until {DATE}, on the previous owner's account.\", { DATE: payDay(b.pays.until) }), btn: \"\" }; /* plant:buy-previous-owner-line */", to: "void 0; /* plant:buy-previous-owner-line */", reds: ["sbuy16"] },
 ];
 
 async function main() {
@@ -688,9 +720,8 @@ async function main() {
   }
   dropScratch(SCRATCH, "studio-buy-path");
   const skipped = off ? 1 : 0;
-  /* EXPECTED: the fourteen legs, one check per plant and the unchanged files. Moved 2026-11-22: old twelve legs, new thirteen (sbuy14);
-     moved 2026-11-30: fourteen (sbuy15). */
-  const EXPECTED = 14 + PLANTS.length + 1;
+  /* EXPECTED: the fifteen legs, one check per plant and the unchanged files. */
+  const EXPECTED = 15 + PLANTS.length + 1;
   if (asserted + skipped !== EXPECTED) check(false, "the count: " + (asserted + skipped) + " checks, " + EXPECTED + " expected");
   process.stdout.write("#counts checks=" + asserted + " skipped=" + skipped + " failed=" + failed + "\n");
   process.stdout.write("studio-buy-path  " + asserted + " assertion(s), " + skipped + " skipped, " + failed + " failure(s)\n");

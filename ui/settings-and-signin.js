@@ -1336,6 +1336,8 @@ let doorButtonsWere = false;
   /** Buy's line and button for the shell's view `b`, or null where Buy has nothing to offer or say. */
   function buyWords(b, trialOver) {
     if (!b) return null;
+    /* An owner who is not the subscription's payer: the date it is paid to, on the previous owner's account, the one line, with no button. */
+    if (b.pays && b.pays.previousOwner) return { line: T("The licence is paid until {DATE}, on the previous owner's account.", { DATE: payDay(b.pays.until) }), btn: "" }; /* plant:buy-previous-owner-line */
     if (b.pays) return b.pays.portal /* plant:buy-pays-first */
       ? { line: T("This account already pays for its licence, so this opens its subscription at {PROVIDER} instead of a second order; seats are added there.", { PROVIDER: payName(b.pays.provider) }), btn: T("Add seats…") } /* plant:buy-portal-btn */
       : { line: T("This account already pays for its licence, and a licence holds one subscription, so no second order is taken."), btn: "" };
@@ -1733,7 +1735,7 @@ let doorButtonsWere = false;
     S.licSeatsCounts = r && r.counts && typeof r.counts === "object" ? r.counts : null;
     /* What an administrator's seat/list adds (shell/main.js adminSeatsOf): how they were admitted, the co-administrators, the transfer, what lapsed. */
     S.licAdmin = r && !r.error && (r.as === "owner" || r.as === "coadmin" || r.as === "directory") ? { as: r.as, coadmins: Array.isArray(r.coadmins) ? r.coadmins : [],
-      transfer: r.transfer || null, lapsed: Array.isArray(r.lapsed) ? r.lapsed : [] } : null;
+      transfer: r.transfer || null, lapsed: Array.isArray(r.lapsed) ? r.lapsed : [], notes: Array.isArray(r.notes) ? r.notes : [], noOwner: r.noOwner === true } : null;
   }
   /** The owner's seats as the shell answered them after an act (studio:licence-switch). */
   function leadSeatsTook(r) {

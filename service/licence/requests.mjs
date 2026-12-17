@@ -127,6 +127,8 @@ const DOMAINS = Object.freeze({
   lapseDismiss: "etiuda-licence-lapse-dismiss",
   seatListFind: "etiuda-licence-seat-list-find",
   personRemove: "etiuda-licence-person-remove",
+  /* A co-administrator taking the ownership of a licence whose owner was erased. */
+  ownerTake: "etiuda-licence-owner-take",
 });
 
 const enc = new TextEncoder();
@@ -401,6 +403,8 @@ const lapseDismissBytes = ({ lapse, lead, t, licence }) => lines(DOMAINS.lapseDi
 const seatListFindBytes = ({ q, lead, t, licence }) => lines(DOMAINS.seatListFind, ([q, lead, t]).concat(licenceLine(licence)));
 /* The owner or a co-administrator removing a person from the licence, by the pseudonym seat/list gives. */
 const personRemoveBytes = ({ person, lead, t, licence }) => lines(DOMAINS.personRemove, ([person, lead, t]).concat(licenceLine(licence)));
+/* A co-administrator taking the ownership of a licence whose owner was erased (owner/take): the lead and t. */
+const ownerTakeBytes = ({ lead, t, licence }) => lines(DOMAINS.ownerTake, ([lead, t]).concat(licenceLine(licence)));
 /** The vendor asking for an organisation as admits keeps it, keyed (stage H): the provider's id, the organisation's own value
  *  in lower case, t. Signed by a root key, so nobody else can ask the service to hash a guess. */
 const adminOrgBytes = ({ provider, org, t }) => lines(DOMAINS.adminOrg, [provider, String(org).toLowerCase(), t]);
@@ -417,5 +421,5 @@ const signinNonce = (lead, seed) => hashLine(HASH_LINES.nonce, String(lead) + "\
 export { DOMAINS, HASH_LINES, CROCKFORD, checkBytes,
   grantFetchBytes, signinBytes, seatDeskBytes, signinDeskBytes, signoutDeskBytes, personListBytes, personSearchBytes, personSearchAdminBytes, personAdmitBytes, personWithdrawBytes, personWithdrawAdminBytes, doorSetBytes, leadMakeBytes, leadStopBytes, licenceSetBytes, licenceAdminBytes, signinManagedBytes, signinDeskManagedBytes, signinRenewManagedBytes, licenceAdminManagedBytes, signinDeskPooledBytes, signinDeskManagedPooledBytes, personEraseBytes, storeGrantBytes, storeEndBytes, storeStudioBytes, askBytes, askBackBytes, askRefuseBytes, inviteBytes, inviteWithdrawBytes, inviteWithdrawHandleBytes, personAdmitAskBytes, personAdmitPersonBytes, leadKeyId, seatCertBytes, seatDoorsBytes, seatFreeBytes, seatStayBytes, signinRenewBytes, keysListBytes, keysEndBytes, seatListBytes, adminOrgBytes, adminAddressBytes, signinNonce, tokenHash, orgHash,
   teamMoveBytes, teamMoveAdminBytes, teamLeaderBytes, teamLeaderAdminBytes, moveTeamBytes, moveTakenBytes, moveStateBytes, teamListBytes,
-  coadminAddBytes, coadminAddAddressBytes, coadminRemoveBytes, coadminRemoveHandleBytes, ownerTransferBytes, ownerTransferCancelBytes, lapseDismissBytes, seatListFindBytes, personRemoveBytes,
+  coadminAddBytes, coadminAddAddressBytes, coadminRemoveBytes, coadminRemoveHandleBytes, ownerTransferBytes, ownerTransferCancelBytes, lapseDismissBytes, seatListFindBytes, personRemoveBytes, ownerTakeBytes,
   licenceLine, sha256Hex, hashLine, toHex };

@@ -144,6 +144,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   licenceChoose: (ref) => ipcRenderer.invoke("studio:licence-choose", ref),
   licenceTransferCancel: (to, shown) => ipcRenderer.invoke("studio:licence-transfer-cancel", to, shown),
   licenceLapseDismiss: (lapse, shown) => ipcRenderer.invoke("studio:licence-lapse-dismiss", lapse, shown),
+  licenceTake: (shown) => ipcRenderer.invoke("studio:licence-take", shown),
   licenceCoadminWithdraw: (coadmin, shown) => ipcRenderer.invoke("studio:licence-coadmin-withdraw", coadmin, shown),
   /* The acts on one person: found by name or address; a co-administrator added ({person} or {address}) or removed; ownership transferred; removed.
      Each administrative act carries `shown`, the licence the tab showed, which the shell refuses where it no longer acts on it. */

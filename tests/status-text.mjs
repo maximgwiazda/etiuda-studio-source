@@ -91,6 +91,7 @@ const bridge = (o) => `(() => {
     seatNames: async () => [], lintProject: async () => [], shortcuts: async () => ({}),
     saveCard: async (dir, id, patch) => {
       window.__saves = (window.__saves || 0) + 1;
+      window.__saveAt = performance.now();
       if (window.__mode === "disk") return { error: "disk", disk: true };
       if (window.__mode === "no") return { error: "no" };
       const c = JSON.parse(JSON.stringify(CARDS.find((x) => x.id === id)));
@@ -132,7 +133,19 @@ async function boot(browser, o) {
   /* Every scene but the reduced-motion one says no-preference, so a runner that reports reduce (the hosted one does) cannot still the fades. */
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: opt.still ? "reduce" : "no-preference" }]);
   await page.evaluateOnNewDocument(bridge(opt));
+  /* THE OPENING IS OVER WHEN THE CREDIT HAS SHOWN: it is drawn once the start-up's reads are done, which a slow machine reaches
+     well after the band and the rail are there. The moment it first shows is kept, so a leg acts only after it. */
+  await page.evaluateOnNewDocument(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      const el = document.querySelector("#sbEvent");
+      if (!el) return;
+      const seen = () => { if (!window.__sigAt && el.classList.contains("sig") && !el.hidden) window.__sigAt = Date.now(); };
+      new MutationObserver(seen).observe(el, { attributes: true, attributeFilter: ["class", "hidden"] });
+      seen();
+    });
+  });
   await page.goto(URL_, { waitUntil: "load" });
+  await page.waitForFunction(() => !!window.__sigAt, { timeout: 20000 }).catch(() => {});
   await page.waitForFunction(() => document.documentElement.dataset.theme && document.querySelector("#btnMenu"), { timeout: 15000 });
   await waitSaying(page, 'a[data-act="home"][data-v="library"]', 10000);
   await page.click('a[data-act="home"][data-v="library"]');
@@ -174,7 +187,7 @@ const ev = (page) => page.evaluate(() => { const e = document.querySelector("#sb
 const pr = (page) => page.evaluate(() => { const e = document.querySelector("#sbProblem"); return !e || e.hidden ? null : e.textContent; });
 /* Every frame the page draws, from now: [ms, event hidden, the line's own opacity, text, its ::before's opacity, its ::before's backdrop filter]. */
 const sample = (page) => page.evaluate(() => {
-  window.__seen = []; const t0 = performance.now();
+  window.__seen = []; const t0 = performance.now(); window.__t0 = t0;
   (function f() {
     const e = document.querySelector("#sbEvent"), t = Math.round(performance.now() - t0);
     if (!e) window.__seen.push([t, true, 0, "", 0, ""]);
@@ -297,7 +310,8 @@ async function main() {
     await typeWord(page);
     await eventShown(page);
     const first = await ev(page);
-    await sleep(3600);
+    /* the second save comes 3.6 s after the first one's own moment, not after the leg noticed it, which a slow machine notices late */
+    await page.waitForFunction(() => performance.now() - window.__saveAt >= 3600, { polling: 50, timeout: 10000 });
     await page.evaluate(() => { window.__muts = []; new MutationObserver((l) => l.forEach((r) => window.__muts.push(r.type + ":" + (r.attributeName || "") + ":" + (r.target.className || r.target.id))))
       .observe(document.querySelector("#sbEvent"), { childList: true, attributes: true, characterData: true, subtree: true }); });
     await sample(page);
@@ -305,6 +319,8 @@ async function main() {
     await typeWord(page, " Again.");
     await sleep(900);
     const saves1 = await page.evaluate(() => window.__saves);
+    /* the second save's moment on the sampler's clock: the typing before it takes its own time on a slow machine */
+    const saveAt = await page.evaluate(() => Math.round(window.__saveAt - window.__t0));
     await sleep(3600);
     const mid = await ev(page), midMuts = await page.evaluate(() => window.__muts.slice());
     await sleep(2900);
@@ -312,8 +328,8 @@ async function main() {
     const seen = await seenOf(page), muts = midMuts;
     const wentAt = (seen.find((f) => f[1]) || [0])[0];
     const live = seen.filter((f) => f[0] > 900 && f[0] < wentAt - 400);
-    check("st5", saves1 > saves0 && mid === first && muts.length === 0 && live.every((f) => !f[1] && f[2] === 1 && f[4] === 1) && gone === null && wentAt > 6000 && wentAt < 7300,
-      "the same event again restarts the clock and does not blink: no write to the line, no dip, gone six seconds after the second", { saves0, saves1, muts, wentAt, mid, dips: live.filter((f) => f[1] || f[2] !== 1).length });
+    check("st5", saves1 > saves0 && mid === first && muts.length === 0 && live.every((f) => !f[1] && f[2] === 1 && f[4] === 1) && gone === null && wentAt - saveAt > 6000 && wentAt - saveAt < 7300,
+      "the same event again restarts the clock and does not blink: no write to the line, no dip, gone six seconds after the second", { saves0, saves1, muts, saveAt, wentAt, mid, first, dips: live.filter((f) => f[1] || f[2] !== 1).length });
 
     /* the newest replaces the last: a save, then an Undo, in one line */
     const p2 = await boot(browser);
@@ -600,12 +616,15 @@ async function main() {
     /* a problem replaces it too */
     const p2 = await boot(browser, { sig: true });
     const before = await ev(p2);
+    /* how long the credit had stood when it was read, and what the line held then: a red says whether it had run its six seconds */
+    const credit = await p2.evaluate(() => ({ age: window.__sigAt ? Date.now() - window.__sigAt : null,
+      line: ((document.querySelector("#sbEvent") || {}).className || "") }));
     await openEditor(p2);
     await p2.evaluate(() => { window.__mode = "disk"; });
     await typeWord(p2);
     await problemShown(p2);
     const after = await ev(p2);
-    check("st15", before === SIG.en && !!(await pr(p2)) && after === null, "a problem takes the credit's place at once", { before, after });
+    check("st15", before === SIG.en && !!(await pr(p2)) && after === null, "a problem takes the credit's place at once", { before, after, credit });
     await sleep(7000);
     check("st15", (await ev(p2)) === null, "and the credit does not come back when the problem stands", await ev(p2));
     await p2.close();

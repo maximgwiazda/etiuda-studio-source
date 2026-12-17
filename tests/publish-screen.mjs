@@ -242,10 +242,11 @@ async function main(argv) {
     await openNamed(broken.dir);
     /* The engine's errors wait in Review, each a card of its own; the note publishing over them needs is the cover's (2c on). */
     await press('[data-act="section"][data-v="proposals"]', 600);
-    await settleOn(page, 'document.querySelectorAll("#main #stk .stk-check").length > 0', { bound: 30000 });
+    /* The cards are .stk-card.stk-check; the stack's head carries a filter button of the same kind (.stk-kc.stk-check), not a card. */
+    await settleOn(page, 'document.querySelectorAll("#main #stk .stk-card.stk-check").length > 0', { bound: 30000 });
     const lint = await page.evaluate(() => ({
-      rows: document.querySelectorAll("#main #stk .stk-check").length,
-      tags: Array.from(document.querySelectorAll("#main #stk .stk-check .stk-tag")).map(c => c.textContent),
+      rows: document.querySelectorAll("#main #stk .stk-card.stk-check").length,
+      tags: Array.from(document.querySelectorAll("#main #stk .stk-card.stk-check .stk-tag")).map(c => c.textContent),
     }));
     check(lint.rows > 0 && lint.tags.length === lint.rows,
       "2a Review holds the pinned engine's errors, one card each (" + lint.rows + " card(s), tags "

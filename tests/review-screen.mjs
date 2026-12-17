@@ -1014,6 +1014,13 @@ async function main(argv) {
     /* moved: was hovered where the page drew it; in a window about 1024 by 768 the run's foot (about 690) leaves the 168px panel no
        room below, before tonight as well (measured headless: foot 688, panel above at 408), so the passage is brought to the top of
        the view first, where the panel has the room it opens into */
+    /* The fresh profile's invite ("New here?", as 10p answers it) hangs off the Menu over #main's top right, where the passage now
+       stands; it is answered first, as a person does before reading under it. */
+    await page.evaluate(() => {
+      const b = document.querySelector("#tourInvite:not([hidden]) #tourNotNow");
+      if (b) b.click();
+    });
+    await sleep(300);
     const spot = await page.evaluate(() => {
       const e = document.querySelectorAll("#main .mk")[0];
       e.scrollIntoView({ block: "start" });
