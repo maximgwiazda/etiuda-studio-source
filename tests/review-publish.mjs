@@ -3,7 +3,7 @@
  *     node tests/review-publish.mjs [--keep]
  *
  * The designer's notes and sheets (sections 1 and 2) with the owner's corrections: a likely commitment and a number changed in
- * another reply are ordinary Review cards in the Findings category, one finding a card; the commitment's answers are Mark as a
+ * another reply are ordinary Review cards in the Checks category, one finding a card; the commitment's answers are Mark as a
  * commitment (A), Not a commitment (R), Mend the reply (E) and Later (S), with no press that answers the rest; each change opens in
  * place inside the publish window from its counts, with its own Undo, and the window asks for nothing more; a path's end is no
  * longer a finding anywhere.
@@ -11,7 +11,7 @@
  * The page's own code runs on tests/page-stand-in.mjs over the real verbs of src/studio.mjs on a scratch catalog: markup, state and
  * files. The focus, the keys and the note kept across an Undo need a real document: headless Chrome on ui/index.html with a stand-in
  * window.STUDIO answering from the same catalog (no Electron window).
- *   rv1  a likely commitment is a card of its own in Findings: its tag, the reply's words in the finding's language with the promise
+ *   rv1  a likely commitment is a card of its own in Checks: its tag, the reply's words in the finding's language with the promise
  *        marked to its sentence's end, that language named first and then what recognised it; A Mark as a commitment, R Not a
  *        commitment, E Mend the reply, S Later, and no press that answers the other commitments
  *   rv2  a number changed in another reply is a card of its own: the number marked, the reply it was changed in named, and that
@@ -177,12 +177,12 @@ async function review(root) {
   const found1 = (await S.openProject(dir)).lint.rows.filter((r) => r.kind === "commitment").map((r) => r.card + "|" + r.phrase).sort();
   const rule1 = parcel ? get(P, "ruleSaid")(parcel.finding.ruleKind) : "";
   check(JSON.stringify(cm.map((x) => x.finding.card + "|" + x.finding.phrase).sort()) === JSON.stringify(found1) && found1.length >= 2
-      && !!parcel && parcel.tag === "Possible commitment" && /Findings/.test(said(get(P, "stkKindsHtml")()))
+      && !!parcel && parcel.tag === "Possible commitment" && /Checks/.test(said(get(P, "stkKindsHtml")()))
       && mark1 === "We will refund the delivery cost if it does not arrive by Friday." && /^The parcel is still with the courier\./.test(said((/<div class="stk-scroll">([\s\S]*)/.exec(h1) || [])[1]))
       && !!rule1 && was1 === "English. Recognised by: " + rule1 + ". Once marked, desks show the reply with a stamp."
       && keysOf(h1).join("|") === "A Mark as a commitment|R Not a commitment|E Mend the reply|S Later"
       && !/Shift R|rest are not/i.test(h1),
-    "rv1 a likely commitment is a Review card of its own in Findings, the promise marked to its sentence's end, its language named first,"
+    "rv1 a likely commitment is a Review card of its own in Checks, the promise marked to its sentence's end, its language named first,"
     + " and A, R, E and S its four answers; every commitment the catalog holds is a card, and the rule is named by its short name",
     { n: cm.length, found: found1.length, tag: parcel && parcel.tag, mark1, was1, rule1, keys: keysOf(h1) });
 
@@ -465,7 +465,7 @@ async function polish(root) {
   /* the words of the page, not the reply's: the strip, the lines under the words and the answers */
   const page = h.replace(/<div class="stk-scroll"><p>[\s\S]*?<\/p>/g, "").replace(/<mark[^>]*>[\s\S]*?<\/mark>/g, "");
   const ui = said(page);
-  const EN = ["Possible commitment", "Number changed elsewhere", "found by Studio", "Mark as a commitment", "Not a commitment",
+  const EN = ["Possible commitment", "Number changed elsewhere", "from the checks", "Mark as a commitment", "Not a commitment",
     "Mend the reply", "Leave as it is", "Later", "Recognised by", "Once marked", "was changed in", "still has it", "English"];
   const english = EN.filter((w) => ui.indexOf(w) >= 0);
   const T = P.T, PL = ["Possible commitment", "Number changed elsewhere", "Mark as a commitment", "Not a commitment", "Mend the reply",

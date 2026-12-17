@@ -184,7 +184,7 @@ async function main(argv) {
       "ls3j the cards lede counts the 2 errors and the 1 warning and neither the 4 awaiting nor the 8 suggestions, in the sentence "
       + "and on the counts line: " + JSON.stringify(ledeEn));
     const ledePl = ledeAt("pl");
-    check(ledePl[0] === "2 odpowiedzi. 3 usterki." && ledePl[1] === ledePl[0],
+    check(ledePl[0] === "2 odpowiedzi. 3 uwagi." && ledePl[1] === ledePl[0],
       "ls3k the same count, and the same three, in Polish: " + JSON.stringify(ledePl));
 
     /* ---- 6. A FINDING LEFT AS IT IS (the review door's "Leave as it is", src/findings-left.mjs) --------------------------

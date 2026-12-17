@@ -336,8 +336,7 @@
     "{N} replies, every one new": "{N} odpowiedzi, wszystkie nowe",
     "The first revision of {name}": "Pierwsze wydanie katalogu {name}",
     "Since rev {REV}: nothing yet": "Od wer. {REV}: jeszcze nic",
-    "Findings": "Usterki",
-    "Before publishing": "Przed publikacją",
+    "Checks": "Kontrola",
     "{A} of {B}": "{A} z {B}",
     "Every reply has its text in each language.": "Każda odpowiedź ma treść we wszystkich językach.",
     "The name every desk lists it under, fixed by the first publish.":
@@ -1591,8 +1590,8 @@
     "Switch to the previous tab, round to the last after the first": "Przełącza na poprzednią zakładkę, a po pierwszej wraca do ostatniej",
     "Close tab": "Zamknij zakładkę",
     "Close the tab in front": "Zamyka zakładkę na wierzchu",
-    "Next finding": "Następna usterka",
-    "Go to the next finding in the catalog": "Przechodzi do następnej usterki w katalogu",
+    "Next finding": "Następna uwaga",
+    "Go to the next finding in the catalog": "Przechodzi do następnej uwagi w katalogu",
     "Explain a variable": "Objaśnij zmienną",
     "Show what the variable at the caret fills, with an example": "Pokazuje, co wypełnia zmienna przy kursorze, wraz z przykładem",
     "Move next reply up": "Przesuń następną odpowiedź wyżej",
@@ -3214,10 +3213,11 @@
     "Waiting on you: {N}. Nothing is written until you apply it.": "Czeka na decyzję: {N}. Nic nie zostanie zapisane przed zastosowaniem.",
     "From team members": "Od zespołu",
     "Imported": "Zaimportowane",
+    "Checks ##door": "Kontrole",
     "Flagged by desks": "Zgłoszenia ze stanowisk",
     "Changed ##card": "Zmieniona",
     "Removed ##card": "Usunięta",
-    "Finding ##card": "Usterka",
+    "Finding ##card": "Uwaga",
     "Looks wrong to a desk": "Zgłoszone ze stanowiska",
     "Check first ##card": "Najpierw sprawdzić",
     "Later ##tag": "Na później",
@@ -3277,9 +3277,9 @@
     "AI drafts": "Szkice AI",
     "AI draft: new reply": "Szkic AI: nowa odpowiedź",
     "AI draft: {LANG} text": "Szkic AI: tekst w języku {LANG}",
-    "found by Studio": "wykryło Studio",
-    "New changes, drafts, findings and requests will show here.": "Tu pojawią się nowe zmiany, szkice, usterki i prośby.",
-    "Applied: {N}. New changes, drafts, findings and requests will show here.": "Zastosowano: {N}. Tu pojawią się nowe zmiany, szkice, usterki i prośby.",
+    "from the checks": "z kontroli",
+    "New changes, drafts, findings and requests will show here.": "Tu pojawią się nowe zmiany, szkice, uwagi i prośby.",
+    "Applied: {N}. New changes, drafts, findings and requests will show here.": "Zastosowano: {N}. Tu pojawią się nowe zmiany, szkice, uwagi i prośby.",
     "Nothing waits under {KIND}.": "Nic nie czeka w kategorii {KIND}.",
     "Waiting elsewhere: {N}.": "Czeka gdzie indziej: {N}.",
     "Show everything": "Pokaż wszystko",
@@ -3314,9 +3314,9 @@
     "{AT} of {ALL} · F8: next": "{AT} z {ALL} · F8: następna",
     "Marked as a commitment. Still to answer: {N}. F8: next": "Oznaczono jako zobowiązanie. Do rozstrzygnięcia: {N}. F8: następna",
     "Noted: not a commitment. Still to answer: {N}. F8: next": "Odnotowano: to nie zobowiązanie. Do rozstrzygnięcia: {N}. F8: następna",
-    "Every finding is answered.": "Wszystkie usterki są rozstrzygnięte.",
+    "Every finding is answered.": "Wszystkie uwagi są rozstrzygnięte.",
     /* The language is named in the interface's language, in the form that needs no case (a colon, then the name). */
-    "Finding {AT} of {ALL}: “{TITLE}”, {LANG} text.": "Usterka {AT} z {ALL}: „{TITLE}”, język: {LANG}.",
+    "Finding {AT} of {ALL}: “{TITLE}”, {LANG} text.": "Uwaga {AT} z {ALL}: „{TITLE}”, język: {LANG}.",
     /* THE LIVE NOTE (the field hints): a field or variable name the catalog does not fill, with the near name offered, and one language left
        untouched while the other was edited. */
     "the greeting for the time of day": "powitanie dobrane do pory dnia",
@@ -3351,13 +3351,13 @@
     "Changed to {SUGGESTED}. Still to answer: {N}. F8: next": "Zamieniono na {SUGGESTED}. Do rozstrzygnięcia: {N}. F8: następna",
     "Left as it is. Still to answer: {N}. F8: next": "Zostawiono bez zmian. Do rozstrzygnięcia: {N}. F8: następna",
     "Deleted. Still to answer: {N}. F8: next": "Usunięto. Do rozstrzygnięcia: {N}. F8: następna",
-    "Finding: {HEADING}": "Usterka: {HEADING}",
-    "Finding {AT} of {ALL}: {HEADING}": "Usterka {AT} z {ALL}: {HEADING}",
-    /* By kind, from K1 to K17; K1, K6 and K15 are already here. The counted forms of a finding (usterka) and of a kind in
+    "Finding: {HEADING}": "Uwaga: {HEADING}",
+    "Finding {AT} of {ALL}: {HEADING}": "Uwaga {AT} z {ALL}: {HEADING}",
+    /* By kind, from K1 to K17; K1, K6 and K15 are already here. The counted forms of a finding (uwaga) and of a kind in
      * the locative are this seat's, from her notes to N5 and K3; the quotation marks around a phrase and the undo bar's
      * line after a mark, which is K16's first sentence, likewise. */
-    "{N} finding": "{N} usterka",
-    "{N} findings": "{N} usterek",
+    "{N} finding": "{N} uwaga",
+    "{N} findings": "{N} uwag",
     "{PHRASE}, and {N} more": "{PHRASE} i jeszcze {N}",
     "Marked as commitments: {N}.": "Oznaczono jako zobowiązania: {N}.",
     /* The tray, Y1 to Y13; Y1, Y3's reused four, Y6, Y7, Y9 and Y12 are already here. */
@@ -3407,7 +3407,7 @@
     "Copy the title": "Kopiuj tytuł",
     "Copy the text": "Kopiuj treść",
     "Copy the id": "Kopiuj identyfikator",
-    "Copy the finding": "Kopiuj usterkę",
+    "Copy the finding": "Kopiuj uwagę",
     "Copy the reply's title": "Kopiuj tytuł odpowiedzi",
     "Copy the code": "Kopiuj kod",
     "Copy the variable": "Kopiuj zmienną",
@@ -4291,9 +4291,8 @@
     "Draft": "Szkic",
     "as published": "bez zmian",
     "edits not published: {N}": "nieopublikowane edycje: {N}",
-    /* The Library's Findings cell: none, or the count after the word in every form, the designer's words. */
-    "{N} finding ##cell": "Usterki: {N}",
-    "{N} findings ##cell": "Usterki: {N}",
+    "all clear": "wszystko w porządku",
+    "to look at: {N}": "do sprawdzenia: {N}",
     "Reaches": "Trafia do",
     "nobody yet": "jeszcze do nikogo",
     "not published": "nieopublikowany",
@@ -4449,7 +4448,7 @@
     /* The month, in sentences (board 862), the copywriter's few form of M13; M5's is a frame of its own (" ##few"). */
     "{N} more paths on the map": "{N} kolejne ścieżki na mapie",
     /* By kind (board 862). */
-    "{N} findings": "{N} usterki",
+    "{N} findings": "{N} uwagi",
     /* Since the last edition (board 862). */
     "{N} words": "{N} słowa",
     /* the press */
