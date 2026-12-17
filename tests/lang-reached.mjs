@@ -163,10 +163,10 @@ const OLD_WORD_ALLOWLIST = new Set([
   "{PERSON} loses access to this tab at once. Their teams and work are unchanged.",
   "intents.{K} length {A} != intents.{PRIMARY} length {N} (engine pads, but alignment is positional - check for a slipped row)",
   "scenario instrumentals declared in intents.csv that no row names: {N} ({LIST}{MORE})",
-  /* a category's icons by the designer's names: a picture of a card or a note, not the catalog's reply */
-  "Identity card",
-  "Payment card",
-  "Sticky note",
+  /* a category's icons, named for what they draw: a payment card, an identity card, a sticky note, none of them a reply */
+  "Identity card ##icon",
+  "Payment card ##icon",
+  "Sticky note ##icon",
 ]);
 /* Each sign-in message describes the browser tab that shows the result (survivors.tsv). */
 const SIGNIN_TAB_ALLOWLIST = new Set([
