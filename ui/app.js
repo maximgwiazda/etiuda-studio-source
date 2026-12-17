@@ -5856,8 +5856,8 @@
     const f = S.open.lint;
     const vars = {
       CARDS: C(cards().length, "{N} reply", "{N} replies"),
-      /* ERRORS AND WARNINGS ONLY: a language awaiting is a state, said by the strip above. */
-      FINDINGS: C(f.errors + f.warnings, "{N} finding", "{N} findings"),
+      /* THE FINDINGS REVIEW HOLDS, and the Library counts: errors, warnings and suggestions. A language awaiting is a state, said by the strip above. */
+      FINDINGS: C(f.errors + f.warnings + (f.suggestions | 0), "{N} finding", "{N} findings"),
     };
     return (S.open.editions || []).length
       ? T("{CARDS}. {FINDINGS}, unfixed since the last publish.", vars)
@@ -8586,7 +8586,7 @@
     const t = S.arch;
     if (!t) { $("#main").innerHTML = ""; return; }
     /* THE BAR'S WORDS narrow the revisions to those whose rev, date or note holds them. */
-    const eds = t.editions.slice().reverse().filter((e) => barHit([e.rev == null ? "" : T("rev {REV}", { REV: e.rev }), e.edition, e.notes].join(" "))); /* plant:cr-archive-rows */
+    const eds = t.editions.slice().reverse().filter((e) => barHit([e.rev == null ? "" : T("rev {REV}", { REV: e.rev }), e.edition, e.notes].join(" ")));
     const rows = eds.map((e) => '<tr class="pick' + (S.pair.indexOf(e.edition) >= 0 ? " sel" : "")
       + '" data-ctx="edition" data-act="arch-pick" data-e="' + esc(e.edition) + '" tabindex="0">'
       /* The rev first and the dated edition after it (board 902, the test architect's condition 3). */
@@ -8610,7 +8610,7 @@
        first column and leaves the other two empty, which is why those cells are blank rather
        than filled with a word: an added card's line says what it was of nothing. */
     const diff = diffPane(d);
-    $("#main").innerHTML = '<div class="pad arch-page"><h1>' + esc(T("Archive")) + "</h1>"
+    $("#main").innerHTML = '<div class="pad"><h1>' + esc(T("Archive")) + "</h1>"
       + (t.editions.length
         ? '<div class="pane"><table><tr><th>' + esc(T("Rev")) + "</th><th>" /* plant:txrd-rd13-2 */
           + esc(T("Revision")) + "</th><th>" + esc(T("Replies")) + "</th><th>"
@@ -13898,8 +13898,7 @@
   }
   /** What Copy the details puts on the clipboard: Studio's version, the catalog's id and rev, and each line as the plan cut it. */
   function faultText(f) {
-    return ["Etiuda Studio " /* few-forms: a name, not a count */ + ((S.host && S.host.version) || ""),
-      "catalog: " /* few-forms: a name, not a count */ + (f.id || ""), "rev: " /* few-forms: a name, not a count */ + (f.rev == null ? "" : f.rev)]
+    return ["Etiuda Studio " + ((S.host && S.host.version) || ""), "catalog: " + (f.id || ""), "rev: " + (f.rev == null ? "" : f.rev)]
       .concat(f.lines || []).join("\n");
   }
   /** Copy the details, which reads "Details copied" a moment after a copy, at its own width (signInCopyBtn, copiedOn). */
@@ -13990,6 +13989,34 @@
   function refuseLine(r) {
     return r.whySaid ? saidText(r.whySaid) : r.why;
   }
+  /** A FINDING AS A SENTENCE a person reads (the designer's ruling): it starts with a capital and ends with a full stop, the reply
+   *  is named by its title and the language by its name, never by an id, an index or a code. The engine's line carries each as a slot
+   *  of its frame (ID, LANG, and N where it points at another reply), filled here; the lead a frame opens with ("reply {ID}: ",
+   *  "reply {ID} ({LANG}): ") becomes "Title, Language: " with the title (`withTitle`; a card names its reply in its own head). */
+  function findingLine(r, withTitle) {
+    const l = lintLine(r);
+    const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+    const stop = (s) => (/[.!?…]["”)]?$/.test(s) ? s : s + ".");
+    if (l.a || l.g || l.n || !r.said) { const t = ckWhat(r) || refuseLine(r) || ""; return t ? stop(cap(String(t))) : ""; }
+    const c = r.card ? cardById(r.card) : null, title = c ? titleShown(c) : String(r.where || "");
+    const ID = "\u0001", LG = "\u0002", vars = Object.assign({}, r.said.vars || {});
+    const code = typeof vars.LANG === "string" && /^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/i.test(vars.LANG) ? vars.LANG : "";
+    if (vars.ID != null) vars.ID = ID;
+    if (code) vars.LANG = LG;
+    if (/^same title as reply \{N\}/.test(r.said.frame) && vars.N != null) {
+      const other = (((S.open && S.open.draft) || {}).cards || [])[(+vars.N) - 1];
+      if (other) vars.N = (window.STUDIO_T.lang() === "pl" ? "„" : "“") + titleShown(other) + "”";
+    }
+    let text = saidText({ frame: r.said.frame, vars }), lead = "";
+    const at = text.indexOf(": ");
+    if (at > 0 && text.slice(0, at).indexOf(ID) >= 0) {
+      const head = text.slice(0, at);
+      text = text.slice(at + 2);
+      lead = (withTitle ? title : "") + (head.indexOf(LG) >= 0 ? (withTitle && title ? ", " : "") + langSaid(code) : "");
+    } else if (withTitle) lead = title;
+    text = text.split(ID).join(title).split(LG).join(code ? langSaid(code) : "");
+    return cap(lead ? lead + ": " + stop(text) : stop(text));
+  }
   /* src/placeholders.mjs NOTELESS, the page's copy. */
   const PR_NOTELESS = /^(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+(?: rule \d+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\))?): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./;
   function coverHtml() {
@@ -14009,16 +14036,10 @@
        order them differently has one place to say so. */
     /* A SUGGESTION IS COUNTED AND ASKS NOTHING (S3e, the copywriter's builder's note 2): a third clause only when there
        is one, and the note below does not read it. A warning is counted and asks nothing either. */
-    const checked = (f.suggestions || 0)
-      ? T("{ERRORS}, {WARNINGS}, {SUGGESTIONS}", {
-        ERRORS: C(f.errors, "{N} error", "{N} errors"),
-        WARNINGS: C(f.warnings, "{N} warning", "{N} warnings"),
-        SUGGESTIONS: C(f.suggestions, "{N} suggestion", "{N} suggestions"),
-      })
-      : T("{ERRORS}, {WARNINGS}", {
-        ERRORS: C(f.errors, "{N} error", "{N} errors"),
-        WARNINGS: C(f.warnings, "{N} warning", "{N} warnings"),
-      });
+    /* ONE WORD FOR ONE THING: the findings Review holds, errors, warnings and suggestions together, in the Library's words. Where
+       none is an error, none stops the publish. */
+    const found = (f.errors | 0) + (f.warnings | 0) + (f.suggestions | 0);
+    const checked = !found ? T("No findings") : found === 1 ? T("{N} finding ##cell", { N: 1 }) : T("{N} findings ##cell", { N: found });
     /* WHAT THE DRAFT IS STILL WAITING FOR, COUNTED PER LANGUAGE (board 510: a one-language draft publishes, so this is a
        state the press reports and not a question it asks), by its code and not its name (boards 532 and 549). */
     const awaits = (p.awaiting || []).map((a) => esc(a.cards == null
@@ -14029,15 +14050,16 @@
     const team = prTeam();
     const lintGate = prGate("lint", "lint", errs ? "stop" : "ok", esc(checked),
       esc(T("The checks ran a moment ago, on the draft.")),
-      (p.reopened ? '<span class="n" data-pr-changed><b>' + esc(T("The catalog changed while this was open, so nothing was published."
+      (!errs && found ? '<span class="n">' + esc(T("None stops publishing.")) + "</span>" : "")
+      + (p.reopened ? '<span class="n" data-pr-changed><b>' + esc(T("The catalog changed while this was open, so nothing was published."
         + " The counts show it as it is now, and Confirm publishes it as it stands.")) + "</b></span>" : "")
       + (errs
-        /* WHAT THE NOTE IS BEING WRITTEN OVER, on the screen where it is written: the note goes into the archive and the
-           release notes beside these exact sentences (src/publish.mjs), the engine's own words, unedited. */
+        /* WHAT THE NOTE IS BEING WRITTEN OVER, on the screen where it is written: each error as a sentence a person reads
+           (findingLine, the designer's ruling); the archive keeps the engine's own lines beside the note (src/publish.mjs). */
         ? '<span class="n">' + esc(mendSaid || T("Publishing with them needs a note saying why, and the note is kept in the"
             + " archive.")) + "</span>"
           + (f.rows || []).filter((r) => r.severity === "error")
-            .map((r) => '<div class="pw-refuse">' + I("lint-error") + "<span>" + esc(refuseLine(r)) + "</span></div>").join("")
+            .map((r) => '<div class="pw-refuse">' + I("lint-error") + "<span>" + esc(findingLine(r, true)) + "</span></div>").join("")
           + (unnoted ? "" : '<textarea class="ta" id="override" placeholder="' + esc(T("Why these can go out as they are")) + '"></textarea>')
         : "")); /* plant:pw-no-tick */
     /* A MODEL'S DRAFTS WAITING ARE SAID AS INFORMATION, NEVER AS A STOP (board 992, stage 4): they are not in the catalog,
@@ -14102,7 +14124,7 @@
         + esc(last) + "</span></div></div></div>"
       + '<div class="pwc-strip' + ((p.strip || {}).first ? " first" : "") + '">' + prStripHtml(p, false) + "</div>"
       + '<div class="pwc-cols" id="prCols">'
-      + '<section class="pwc-pane gates"><h3>' + I("verified") + esc(T("Checks")) + '<span class="n">'
+      + '<section class="pwc-pane gates"><h3>' + I("verified") + esc(T("Before publishing")) + '<span class="n">'
         + esc(T("{A} of {B}", { A: passing, B: gates.length })) + '</span></h3><div class="in" id="prGates">'
         + (S.err ? '<div class="pw-refuse" data-err>' + I("error") + "<span>" + esc(errText()) + signInBeside() + "</span></div>" : "")
         + gates.join("") + "</div></section>"
@@ -15945,7 +15967,7 @@
   const STK = { top: 62, row: 38, edge: 44, foot: 110, slivers: [8, 6, 5, 4], above: [30, 8, 6, 4, 4], per: 2.5,
     narrow: 0.014, least: 0.86, wheel: 50, rest: 300, flight: 340, move: 260, fade: 100, ease: "cubic-bezier(.2,.8,.2,1)" };
   const stkWord = (k) => (k === "team" ? T("From team members") : k === "import" ? T("Imported") : k === "model" ? T("AI drafts")
-    : k === "check" ? T("Checks ##door") : T("Flagged by desks"));
+    : k === "check" ? T("Findings") : T("Flagged by desks"));
   /** The rows of an inbox file the stack has read, still waiting; null until it is read. */
   function stkRows(file) {
     const st = S.stack;
@@ -16098,13 +16120,15 @@
         const what = r.said ? saidText(r.said) : r.what, why = r.whySaid ? saidText(r.whySaid) : r.why;
         if (c && (r.kind === "commitment" || r.kind === "changed-number")) {
           out.push({ key: x.key, kind: "check", finding: r, title: titleShown(c),
-            tag: r.kind === "commitment" ? T("Possible commitment") : T("Number changed elsewhere"), src: T("from the checks"),
+            tag: r.kind === "commitment" ? T("Possible commitment") : T("Number changed elsewhere"), src: T("found by Studio"),
             where: sh ? label(sh) : "", body: stkFindingBody(r, c) });
           return;
         }
         out.push({ key: x.key, kind: "check", finding: r, title: c ? titleShown(c) : what, tag: T("Finding ##card"),
-          src: T("from the checks"),
-          where: sh ? label(sh) : "", body: "<p>" + esc(what) + "</p>" + (why ? '<p class="stk-was">' + esc(why) + "</p>" : "") });
+          src: T("found by Studio"),
+          /* The sentence without the lead that names the reply (the card is the reply), and a second line only where it says
+             more than the first. */
+          where: sh ? label(sh) : "", body: "<p>" + esc(findingLine(r, false)) + "</p>" + (ckWhy(r) && ckWhy(r).indexOf(ckWhat(r)) < 0 ? '<p class="stk-was">' + esc(ckWhy(r)) + "</p>" : "") });
       }
     });
     /* ONE ROW FOR A SHARED CARD, WHOEVER KEPT IT (board 1013): every keeper's copy of the same shared card, grouped by the desk it
@@ -16190,6 +16214,8 @@
       seq: 0, applying: null, askingAbove: null, wholes: [], teamRefused: null, from: {}, quiet: 0 };
     if (was) Object.keys(sit).forEach((k) => { sit[k] = was[k]; });
     S.stack = Object.assign(sit, { dir, files: {}, fresh: new Set(), stale: false, reading: true, asking: false });
+    if (S.stkPick) { S.stack.filter = S.stkPick; S.stack.at = 0; S.stack.hand = null; }
+    S.stkPick = "";
     if (rvWriting) await rvWriting;
     const [r] = await Promise.all([API.proposals(dir),
       API && typeof API.desks === "function" ? API.desks(dir).then((d) => { if (d && !d.error && onDir(dir)) S.desks = d; }, () => {}) : null,
@@ -18076,14 +18102,15 @@
     landOn(r);
   }
 
-  async function openToSection(dir, sec) {
+  /* `pick`, for Review only, is the category it opens with chosen (a kind of the stack: "check" is Findings). */
+  async function openToSection(dir, sec, pick) {
     if (dir && (!S.open || S.open.dir !== dir || S.screen !== "project")) {
       await openDir(dir);
     }
     if (S.screen === "project" && S.open) {
       nameDrop();
       S.section = sec;
-      if (sec === "proposals") { S.arrived = false; arriveHide(); damagedAsk(null, true); }
+      if (sec === "proposals") { S.arrived = false; arriveHide(); damagedAsk(null, true); S.stkPick = pick || ""; }
       S.q = ""; S.tagUse = null; S.langPrimary = null; S.err = null; S.find = null;
       const reading = readOnEntry(sec);
       if (reading) {

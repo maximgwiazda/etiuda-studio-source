@@ -151,25 +151,25 @@ async function main(argv) {
     P.S.plan = await wire(S.publishPlan(dir, lic));
     P.S.cover = "publish";
     const cover = P.coverHtml();
-    check(/1 suggestion/.test(cover.replace(NB, " ")) && cover.indexOf('id="override"') < 0,
-      "ls3f the publish cover counts the suggestions and asks for no note: "
+    check(/<span class="t">1 finding<\/span>/.test(cover.replace(NB, " ")) && /None stops publishing\./.test(cover) && cover.indexOf('id="override"') < 0,
+      "ls3f the publish cover counts the suggestion as a finding, says None stops publishing. and asks for no note: "
       + ((/<span class="t">([^<]*)</.exec(cover) || [])[1] || "").replace(NB, " "));
     const ticked = Object.assign({}, P.S.plan, { lint: Object.assign({}, P.S.plan.lint, { suggestions: 0 }) });
     P.S.plan = ticked;
     /* the press's lint gate: its title is the line */
-    check(/<span class="t">0 errors, 0 warnings<\/span>/.test(P.coverHtml().replace(NB, " ")),
-      "ls3g CONTROL: with none, the cover's line is the two counts it always was");
+    check(/<span class="t">No findings<\/span>/.test(P.coverHtml().replace(NB, " ")) && !/None stops publishing/.test(P.coverHtml()),
+      "ls3g CONTROL: with none, the cover's line says No findings and nothing about stopping");
     P.S.section = "cards"; P.S.sel = id.p;
     await P.ACTS["commits-dismiss"]();
     check(calls.some(x => x[0] === "dismissLikely") && !sugFor(P.S.open.lint, id.p, "commitment")
           && P.S.open.lint.suggestions === 0,
       "ls3i Dismiss in the editor takes the card's row out of the page's lint at once, not at the next save");
 
-    /* THE CARDS LEDE COUNTS ERRORS AND WARNINGS, NOT THE OTHER TWO (board 867): the
-       rail counts all four kinds, and the window's leg holds the lede to what it leaves out; a starter has no errors or
-       warnings, so only here, with 2 errors, 1 warning, 4 awaiting and 8 suggestions, does a lede that always says 0 differ
-       from the right 3, a lede that counts awaiting too from 7, and one that counts suggestions as well from 15; every subset
-       of the four kinds sums to its own number, so only errors and warnings make 3. The counts line is
+    /* THE CARDS LEDE COUNTS THE FINDINGS REVIEW HOLDS, which the Library counts: errors, warnings and suggestions, and not a language
+       awaiting (the designer's ruling; the rail counts all four kinds, and the window's leg holds the lede to what it leaves out).
+       Only here, with 2 errors, 1 warning, 4 awaiting and 8 suggestions, does a lede that always says 0 differ from the right 11, one
+       that counts awaiting too from 15, and one that leaves the suggestions out from 3; every subset of the four kinds sums to its own
+       number, so only errors, warnings and suggestions make 11. The counts line is
        read where the page puts it after a save (touchRail), by its own mark, as well as from the sentence. */
     const ledeAt = (uiLang) => {
       const h = loadPage({ api: {}, uiLang }), Q = h.page;
@@ -180,12 +180,12 @@ async function main(argv) {
       return [Q.ledeText().replace(NB, " "), h.node('#main .pad>.lede[data-lede="cards"]').textContent.replace(NB, " ")];
     };
     const ledeEn = ledeAt("en");
-    check(ledeEn[0] === "2 replies. 3 findings." && ledeEn[1] === ledeEn[0],
-      "ls3j the cards lede counts the 2 errors and the 1 warning and neither the 4 awaiting nor the 8 suggestions, in the sentence "
+    check(ledeEn[0] === "2 replies. 11 findings." && ledeEn[1] === ledeEn[0],
+      "ls3j the cards lede counts the 2 errors, the 1 warning and the 8 suggestions, and not the 4 awaiting, in the sentence "
       + "and on the counts line: " + JSON.stringify(ledeEn));
     const ledePl = ledeAt("pl");
-    check(ledePl[0] === "2 odpowiedzi. 3 uwagi." && ledePl[1] === ledePl[0],
-      "ls3k the same count, and the same three, in Polish: " + JSON.stringify(ledePl));
+    check(ledePl[0] === "2 odpowiedzi. 11 usterek." && ledePl[1] === ledePl[0],
+      "ls3k the same count, and the same eleven, in Polish: " + JSON.stringify(ledePl));
 
     /* ---- 6. A FINDING LEFT AS IT IS (the review door's "Leave as it is", src/findings-left.mjs) --------------------------
        Four cards: A; Q; T, whose second reply is empty (an error naming T by its place); and D, which repeats Q's title in

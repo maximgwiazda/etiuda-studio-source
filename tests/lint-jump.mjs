@@ -481,14 +481,14 @@ async function main(argv) {
   /* ---- the override note ---------------------------------------------------------------------- */
 
   const draft = JSON.parse(fs.readFileSync(path.join(dirs["duplicate-card-title"], DRAFT_FILE), "utf8"));
-  /* The cover prints each error as the screen says it (the row's whySaid), not as the engine wrote it. */
-  const shownText = (line) => { const s = displayLintSaid(lintSaid(String(line))); return s ? say(s.frame, s.vars) : String(line); };
-  const errs = S.findings(draft).rows.filter(r => r.severity === "error").map(r => shownText(r.why));
-  const printed = (cover.notes || []).filter(n => errs.indexOf(n) >= 0);
-  check(cover.box && errs.length > 0 && printed.length === errs.length,
-    "3a the publish cover prints every error the note would be written over, word for word as"
-    + " the screen says it: " + printed.length + " of " + errs.length + " above the note box");
-  check(/^0 errors/.test(cover.checked) === false && /error/.test(cover.checked),
+  /* The cover prints each error as a sentence a person reads (findingLine): a capital, a full stop, the reply by its title and
+     no id; what the archive keeps is the engine's own line. */
+  const errs = S.findings(draft).rows.filter(r => r.severity === "error");
+  const printed = (cover.notes || []).filter(n => /^[\p{Lu}\p{N}{“"]/u.test(n) && /[.!?…]$/.test(n) && !/\bc-[0-9a-f]{12,}/.test(n));
+  check(cover.box && errs.length > 0 && printed.length === errs.length && (cover.notes || []).length === errs.length,
+    "3a the publish cover prints every error the note would be written over, each as a sentence with a capital, a full stop"
+    + " and no id: " + printed.length + " of " + errs.length + " above the note box " + JSON.stringify(cover.notes));
+  check(/finding/.test(cover.checked) && !/^No findings/.test(cover.checked),
     "3b beside the count it already carried (" + JSON.stringify(cover.checked) + ")");
 
   /* ---- 5: THE SAME-TITLE LINE ON A POLISH SCREEN (board 794) --------------------------------

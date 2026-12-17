@@ -160,7 +160,7 @@ const COLLECT = `(() => {
 /* THE ROW IS OPENED FROM THE LIBRARY (board 982 E, 2026-11-11): Overview shows a catalog only once it has been opened, as one
    of its four recent cards, so a project this leg planted and never opened has its Open in the Library alone. The home tab
    first, from wherever the window stands, then the rail's Library, then the row by its folder. `seen`, where given, is handed
-   what the Library painted once its Draft and Checks cells have filled in, as the screen "library": the table that was the
+   what the Library painted once its Draft and Findings cells have filled in, as the screen "library": the table that was the
    projects screen's until board 982 E, with the built sentences 4f looks for. */
 async function openFromLibrary(page, projectDir, seen) {
   await pressWhen(page, '#tabs [data-act="to-projects"]', { who: "tests/polish.mjs" });
@@ -856,10 +856,10 @@ async function main(argv) {
     + " of them, so the check can see what it is looking for");
 
   /* The sentences a frame builds, which carry no key of their own and would pass 4d untouched. */
-  /* "lint findings" left the list on 2026-11-22: no frame in ui/app.js builds it any longer. The Library's Draft and Checks
+  /* "lint findings" left the list on 2026-11-22: no frame in ui/app.js builds it any longer. The Library's Draft and Findings
      sentences took its place (and one more), being the frames the walk now paints where the projects table painted its own. */
   /* "kept so far" left the list with the publish window's archive row, which no longer stands. */
-  const FRAGMENTS = ["unfixed since the last publish", "edits not published", "to look at",
+  const FRAGMENTS = ["unfixed since the last publish", "edits not published", "findings",
     " replies.", "days ago", "weeks ago", "a moment ago", "never published", "no folder chosen"];
   const frag = [];
   plFlat.forEach(([screen, v]) => FRAGMENTS.forEach(f => {

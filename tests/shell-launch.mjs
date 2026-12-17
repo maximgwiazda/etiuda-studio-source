@@ -115,9 +115,6 @@ async function main(argv) {
   await project(projects, "retail", csvA, "gate-retail", "Retail, EN and PL");
   await project(projects, "travel", csvB, "gate-travel", "Travel desk");
 
-  /* Counted before the launch, as the folders this gate planted: the shell may write into the projects folder as it runs,
-     and an entry of its own there is not a planted project. Whatever is new afterwards is named, so it is seen. */
-  const plantedNames = fs.readdirSync(projects, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name);
   const t0 = Date.now();
   const one = launch(projects);
   const ms = Date.now() - t0;
@@ -134,9 +131,7 @@ async function main(argv) {
      (data-total="catalogs", its first tile before the canvas), which the gate reads; the number is
      derived from what was planted rather than written down here: a gate holding a literal is a gate
      that stops noticing. */
-  const planted = plantedNames.length;
-  const after = fs.readdirSync(projects).filter(n => !plantedNames.includes(n));
-  if (after.length) process.stdout.write("       the projects folder holds, besides what was planted: " + after.join(", ") + "\n");
+  const planted = fs.readdirSync(projects).length;
   check(Number(one.out.catalogs) === planted,
     "1e the Overview names the " + planted + " projects that were planted in its head's catalogs total ("
     + one.out.catalogs + " catalogs, " + one.out.rows + " table rows)");

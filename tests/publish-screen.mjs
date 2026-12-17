@@ -189,7 +189,7 @@ async function main(argv) {
         rev: rev ? rev.getAttribute("aria-label").split(String.fromCharCode(160)).join(" ") : "" } : null;
     });
     /* The line under the title is the offer (board 873): every desk that reads the folder is offered this edition. */
-    check(cover && cover.up && /Checks/.test(cover.text) && /Where it goes/.test(cover.text)
+    check(cover && cover.up && /Before publishing/.test(cover.text) && /Where it goes/.test(cover.text)
           && /Every desk that reads the folder is offered this revision, and nothing changes for anyone until they accept it\./.test(cover.text),
       "1a the press comes up on Publish with its checks, where it goes, and the line under the title");
     check(cover && cover.rev === "rev 0 becomes rev 1",

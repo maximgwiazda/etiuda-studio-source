@@ -243,10 +243,8 @@ async function main(argv) {
      P2: the request ready for its code is no card of the Review stack now (a desk is let in by its invitation or by the lead's own adding, and
      no code is typed), so six wait, and the requests the Desks screen lists are still read on the way in.
      A likely commitment is a Review card of its own since the checks' findings became cards, so seven wait; a path's end, the
-     other suggestion here, is still nothing. A finding naming a reply no longer in the draft is no card (findingGone, board 1080),
-     so the two replies the rows name are in the draft the page holds. */
+     other suggestion here, is still nothing. */
   const doorOpen = JSON.parse(JSON.stringify(await S.openProject(proj)));
-  doorOpen.draft.cards = (doorOpen.draft.cards || []).concat(["c-one", "c-two"].map((id) => ({ id, shelf: "", title: { en: id }, body: { en: id } })));
   doorOpen.lint = { errors: 1, warnings: 1, awaiting: 1, suggestions: 1, ends: 1, rows: [
     { severity: "error", what: "e", where: "", card: "c-one", go: null, why: "card 1 (\"One\"): e" },
     { severity: "warning", what: "w", where: "", card: "c-two", go: null, why: "card 2 (\"Two\"): w" },
