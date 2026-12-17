@@ -3240,19 +3240,6 @@
     "To mend": "Do poprawy",
     "Leave as it is": "Zostaw bez zmian",
     "Left as it is": "Bez zmian",
-    /* A damaged catalog file, the catalog's state in place of the publish window, the status text and the Library's Checks: the designer's. */
-    "This catalog's file is damaged, so it cannot be published. Restore a revision from the Archive, or open the file again.":
-    "Plik tego katalogu jest uszkodzony, więc nie można go opublikować. Należy przywrócić wydanie z Archiwum albo ponownie otworzyć plik.",
-    "Open the Archive": "Otwórz Archiwum",
-    "Open the file again": "Otwórz plik ponownie",
-    "{CATALOG} · the file is damaged": "{CATALOG} · plik jest uszkodzony",
-    "file damaged": "plik uszkodzony",
-    /* Studio's own fault, which stops the publish, in place of the publish window and in the status text: the designer's. */
-    "Studio made a mistake in this catalog's draft, so it cannot be published. Nothing was changed. Copy the details to report the fault, or restore a revision from the Archive.":
-    "Studio popełniło błąd w szkicu tego katalogu, więc nie można go opublikować. Nic nie zmieniono. Należy skopiować szczegóły, żeby zgłosić błąd, albo przywrócić wydanie z Archiwum.",
-    "Copy the details": "Skopiuj szczegóły",
-    "Details copied": "Skopiowano szczegóły",
-    "{CATALOG} · Studio's own error stops publishing": "{CATALOG} · błąd Studia wstrzymuje publikację",
     /* A publish that could not read the flag settlement store: the designer's. */
     "The team leaders' answers could not be read, so this revision went out without them. They return with the next publish once {FILE} can be read again.":
     "Nie udało się odczytać odpowiedzi liderów zespołu, więc ta wersja wyszła bez nich. Wrócą przy następnej publikacji, gdy plik {FILE} znów da się odczytać.",
@@ -3418,7 +3405,6 @@
     "Nothing was copied.": "Nic nie skopiowano.",
     "Rename": "Zmień nazwę",
     "Close the other catalogs": "Zamknij pozostałe katalogi",
-    "Move to the Recycle Bin": "Przenieś do Kosza",
     "Pick for comparing": "Wybierz do porównania",
     "Leave out of the comparison": "Usuń z porównania",
     "Reply title": "Tytuł odpowiedzi",

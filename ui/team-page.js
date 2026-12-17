@@ -422,7 +422,8 @@
         : "")
       + '<div data-tp-hits-at>' + tpSignedInHtml(d, dir) + "</div>";
     const rows = shown.map((p) => '<div class="prow orow' + (S.tpOpen === p.key ? " open" : "") + '" data-act="tp-row" data-v="' + esc(p.key) + '" tabindex="0" role="button" aria-expanded="' + (S.tpOpen === p.key) + '"'
-        + ' data-ctx="desk" data-name="' + esc(p.name) + '">' + tpFace(p.name, p.state) + '<b class="pn">' + esc(p.name || "@") + "</b>" + tpState(p.state)
+        + ' data-ctx="desk" data-name="' + esc(p.name) + '" data-address="' + esc(p.address || "") + '"'
+        + (p.state === "waitrm" || asBare || !p.desks.length ? "" : ' data-desk="' + esc(p.desks[0].id) + '"') + ">" + tpFace(p.name, p.state) + '<b class="pn">' + esc(p.name || "@") + "</b>" + tpState(p.state)
         + "<span>" + tpChip(p.chip) + '</span><span class="chev">' + I("chevron-down") + "</span></div>"
         + '<div class="opart' + (S.tpOpen === p.key ? " shown" : "") + '" data-tp-part="' + esc(p.key) + '"><div>' + (S.tpOpen === p.key ? tpPartHtml(p, team, asBare) : "") + "</div></div>").join("");
     const waits = d && d.team ? tpWaitRows(d) : [];
