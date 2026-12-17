@@ -6062,9 +6062,6 @@
     if (root && root.style && root.style.setProperty) root.style.setProperty("--undo-lift", (bulk && !bulk.hidden ? Math.ceil(bulk.getBoundingClientRect().height) : 0) + "px");
     if (!liftWatch && bulk && typeof ResizeObserver === "function") { liftWatch = true; new ResizeObserver(undoLift).observe(bulk); }
   }
-  /* Studio's own fault's details just copied, by catalog folder, which the toast says for FAULT_SAID_MS ("fault-copy"). */
-  let faultSaid = null, faultSaidTimer = 0;
-  const FAULT_SAID_MS = 4000;
   function paintUndo() {
     onScreen("cards");
     const bar = $("#undo");
@@ -6072,14 +6069,6 @@
     const uKey = keyLabel("undo", "Ctrl+Z");
     const keySpan = (uKey ? '<span class="key">' + esc(uKey) + "</span>" : "")
       + '<button class="btn sm undo-x" data-act="undo-close" title="' + esc(T("Close")) + '" aria-label="' + esc(T("Close")) + '">' + I("close") + "</button>";
-    /* Studio's own fault's details copied: the toast says so for a moment, with its close control and no Undo. */
-    if (faultSaid && S.open && faultSaid.dir === S.open.dir) {
-      bar.innerHTML = I("copy") + "<span>" + esc(T("Details copied.")) + "</span>" + '<button class="btn sm undo-x" data-act="undo-close" title="'
-        + esc(T("Close")) + '" aria-label="' + esc(T("Close")) + '">' + I("close") + "</button>";
-      bar.hidden = false;
-      undoLift();
-      return;
-    }
     /* A PROJECT REMOVED FROM THE LIST, while its folder has not gone yet (board 901). */
     if (S.screen === "projects" && S.removing && !S.wiz) {
       bar.innerHTML = I("delete") + "<span>" + esc(T("Removed “{NAME}”. Its folder goes to the Recycle Bin.", { NAME: S.removing.name }))
@@ -6113,7 +6102,6 @@
   function undoDismiss() {
     const bar = $("#undo");
     if (!bar || bar.hidden) return false;
-    if (faultSaid) { faultSaid = null; clearTimeout(faultSaidTimer); paintUndo(); return true; }
     if (S.screen === "projects" && S.removing && !S.wiz) { removeCommit(); return true; }
     if ((S.screen === "projects" || onScreenTab()) && S.clearedMemory && !S.wiz) { S.clearedMemory = false; paintUndo(); return true; }
     if (S.undo && S.screen === "project" && !S.wiz && S.open && S.undo.dir === S.open.dir) { S.undo = null; paintUndo(); return true; }
@@ -13909,6 +13897,8 @@
     return ["Etiuda Studio " + ((S.host && S.host.version) || ""), "catalog: " + (f.id || ""), "rev: " + (f.rev == null ? "" : f.rev)]
       .concat(f.lines || []).join("\n");
   }
+  /** Copy the details, which reads "Details copied" a moment after a copy, at its own width (signInCopyBtn, copiedOn). */
+  const faultCopyBtn = (cls, type) => signInCopyBtn("fault-copy", { cls, type, icon: false, label: T("Copy the details"), done: T("Details copied") });
   function prFaultCoverHtml() {
     onScreen("publish");
     const words = T("Studio made a mistake in this catalog's draft, so it cannot be published. Nothing was changed. Copy the details to report the fault, or restore a revision from the Archive.");
@@ -13916,7 +13906,7 @@
     return "<h2>" + esc(m[1]) + "</h2>" + '<div class="body" data-fault>' + (m[2] ? '<p class="lede">' + esc(m[2]) + "</p>" : "")
       + "</div>"
       + '<div class="foot"><span class="spacer"></span>'
-      + '<button class="btn" data-act="fault-copy">' + esc(T("Copy the details")) + "</button>"
+      + faultCopyBtn("btn", false)
       + '<button class="btn" data-act="dmg-archive">' + esc(T("Open the Archive")) + "</button>"
       + '<button class="btn solid" data-act="cover-close" id="faultClose">' + esc(T("Close")) + "</button></div>";
   }
@@ -15672,7 +15662,7 @@
   function stxFaultHtml() {
     return '<span class="bad sb-p">' + I("warning") + '<span class="sb-st" data-state="fault">'
       + esc(T("{CATALOG} · Studio's own error stops publishing", { CATALOG: stxName() })) + "</span></span>"
-      + '<button type="button" class="stx-go" data-act="fault-copy">' + esc(T("Copy the details")) + "</button>";
+      + faultCopyBtn("stx-go", true);
   }
   /** The line in or out on the surface tier; none under reduced motion, where it comes and goes. THE HOST'S OWN OPACITY IS NEVER
    *  TOUCHED: an opacity below 1 on it makes it the backdrop root of its ::before, and the blur would be dead until the fade ends.
@@ -20695,18 +20685,13 @@
       if (S.cover === "pr-damaged" || S.cover === "pr-fault") { S.cover = null; paintCover(); }
       ACTS.section({ getAttribute: () => "archive" });
     },
-    /* Studio's own fault's details to the clipboard, from its window or its status line; "Details copied." is Studio's green toast at the
-       window's foot (paintUndo), which takes no room, so nothing in the window or the line moves. */
+    /* Studio's own fault's details to the clipboard, from its window or its status line; the pressed button reads "Details copied" a
+       moment, as every copy button does (copiedOn), so nothing in the window or the line moves. */
     "fault-copy": async (el) => {
       const f = faultOf();
       if (!f || !API || !API.copy) return;
       const r = await API.copy(faultText(f));
-      if (!r || r.error || !r.copied) { tell(T("Nothing was copied.")); return; }
-      faultSaid = { dir: S.open.dir };
-      tell(T("Details copied."));
-      clearTimeout(faultSaidTimer);
-      paintUndo();
-      faultSaidTimer = setTimeout(() => { faultSaid = null; paintUndo(); }, FAULT_SAID_MS);
+      if (!copiedOn(el, r)) tell(T("Nothing was copied."));
     },
     "dmg-reopen": async () => {
       if (S.cover === "pr-damaged") { S.cover = null; paintCover(); }
@@ -22224,7 +22209,7 @@
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, confirmSub, doorFocus, doorHtml,
     doorProvs, doorShown, followChanged, followedRowHtml, lapseBubbleHtml, lapseRowHtml, lapseSaid, lapseTitle, licenceChanged, licenceCoverHtml, licenceTook,
     loadMaintenance, makerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
-    relayLapseSeen, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
+    copiedOn, relayLapseSeen, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutCoverHtml, signedIn, studioDoorState, switchAsking,
     sxAiRows, sxKeysRows, sxListed, sxPageHtml, sxPagePaint
   } = Object.assign(CORE, window.STUDIO_SCREENS.settings(CORE));

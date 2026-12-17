@@ -36,9 +36,9 @@
  *        of the window: the designer's sentence, then Copy the details, Open the Archive and Close in that order, Close holding the
  *        focus; no list, no publish, nothing written
  *   df18 en: Copy the details puts the catalog's id and rev and the line's frame on the clipboard, none of the catalog's reply text,
- *        and says "Details copied." as Studio's green message, the toast at the window's foot
+ *        and the button reads "Details copied" a moment, then "Copy the details" again, with no toast
  *   df19 en: the status text holds "{CATALOG} · Studio's own error stops publishing" with Copy the details, which copies the same
- *   df20 pl: df17, df18 and df19 in the designer's Polish
+ *        details and reads "Details copied" a moment at the same place and size, then its own label again
  *   df23 en: the copy moves nothing: the window and its three buttons stand where they stood before it
  *   df21 en: the fault lifted, the status text's line stays until a publish goes through, and goes once it has
  *   df22 Studio's own edits through the page's acts (a category and a scenario renamed and deleted, a category a reply's role uses
@@ -327,26 +327,29 @@ async function openIt(page) {
 const look = (page) => page.evaluate(() => {
   const d = document.querySelector("#dlg"), a = document.activeElement, sb = document.querySelector("#sbProblem");
   const shown = !!d && !!d.closest && !document.querySelector("#scrim").hidden;
+  /* A button's label as it reads: a copy button holds its two labels in one cell, one of them hidden (ui/index.html .si-copy-l). */
+  const label = (b) => { const two = b.querySelector(".si-copy-l"); const on = two ? Array.from(two.children).find((x) => getComputedStyle(x).visibility === "visible") : null;
+    return (two ? (on ? on.textContent : "") : b.textContent).replace(/\s+/g, " ").trim(); };
+  const box = (n) => { const r = n.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(","); };
   return {
     shown,
     said: shown ? (d.textContent || "").replace(/\s+/g, " ").trim() : "",
-    buttons: shown ? Array.from(d.querySelectorAll(".foot button")).map((b) => b.textContent.replace(/\s+/g, " ").trim()) : [],
+    buttons: shown ? Array.from(d.querySelectorAll(".foot button")).map(label) : [],
     focus: a ? a.textContent.replace(/\s+/g, " ").trim() + "|" + (a.closest && a.closest("#dlg") ? "dlg" : "out") : "",
     publishes: !!document.querySelector('#dlg [data-act="do-publish"]'),
     list: !!document.querySelector("#dlg #pwcList, #dlg .pwc-cnt"),
     leave: /Leave as it is|Zostaw bez zmian/.test(shown ? d.textContent : ""),
-    /* The line's words, then its one button's, with what it does; a green word beside it is read apart. */
-    status: sb && !sb.hidden ? Array.from(sb.childNodes).filter((n) => n.tagName !== "BUTTON" && !(n.classList && n.classList.contains("sb-ok")))
-      .map((n) => n.textContent).join("").replace(/\s+/g, " ").trim()
-      + Array.from(sb.querySelectorAll("button")).map((b) => " [" + b.textContent.replace(/\s+/g, " ").trim() + "]").join("") : "",
+    /* The line's words, then its one button's, with what it does. */
+    status: sb && !sb.hidden ? Array.from(sb.childNodes).filter((n) => n.tagName !== "BUTTON").map((n) => n.textContent).join("").replace(/\s+/g, " ").trim()
+      + Array.from(sb.querySelectorAll("button")).map((b) => " [" + label(b) + "]").join("") : "",
+    statusBox: sb && !sb.hidden ? Array.from(sb.querySelectorAll("button")).map(box) : [],
     statusAct: sb && !sb.hidden ? Array.from(sb.querySelectorAll("button")).map((b) => b.getAttribute("data-act")) : [],
     page: (document.querySelector("#rail a[aria-current='page']") || {}).getAttribute ? document.querySelector("#rail a[aria-current='page']").getAttribute("data-v") : "",
     published: window.__published.length,
-    /* Studio's green message, the toast at the window's foot (#undo), which takes no room from the window or the line. */
-    green: (() => { const u = document.querySelector("#undo"); return u && !u.hidden ? Array.from(u.querySelectorAll("span")).map((n) => n.textContent.trim()).filter(Boolean).join("|") : ""; })(),
-    greenColour: (() => { const u = document.querySelector("#undo"); return u && !u.hidden ? getComputedStyle(u).backgroundColor : ""; })(),
+    /* No toast is drawn for a copy: the pressed button says it. */
+    toast: (() => { const u = document.querySelector("#undo"); return !!u && !u.hidden; })(),
     /* Where the window and each of its buttons stand. */
-    rects: shown ? [d].concat(Array.from(d.querySelectorAll(".foot button"))).map((n) => { const r = n.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(","); }) : [],
+    rects: shown ? [d].concat(Array.from(d.querySelectorAll(".foot button"))).map(box) : [],
     theme: document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light",
   };
 });
@@ -360,8 +363,9 @@ const bytes = (f) => (fs.existsSync(f) ? fs.readFileSync(f).toString("base64") :
 const listing = (d) => (fs.existsSync(d) ? fs.readdirSync(d).sort().join(",") : null);
 /* The status text's problem colour in each theme (ui/index.html .sbar .bad). */
 const PROBLEM = { light: "rgb(163, 74, 8)", dark: "rgb(245, 166, 35)" };
-/* The green toast's fill (ui/index.html #undo), the same in both themes. */
-const OK = { light: "rgb(10, 125, 74)", dark: "rgb(10, 125, 74)" };
+/* A copy button reads its second label for this long (ui/settings-and-signin.js COPIED_MS), then its own again. */
+const COPIED_WAIT_MS = 2000;
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const WORDS = {
   en: { s1: "This catalog's file is damaged, so it cannot be published.", s2: "Restore a revision from the Archive, or open the file again.",
     b: ["Open the Archive", "Open the file again", "Close"], line: " · the file is damaged", cell: "file damaged" },
@@ -450,10 +454,10 @@ async function windows(browser, root) {
 const FAULT = {
   en: { s: ["Studio made a mistake in this catalog's draft, so it cannot be published.", "Nothing was changed.",
     "Copy the details to report the fault, or restore a revision from the Archive."],
-  b: ["Copy the details", "Open the Archive", "Close"], line: " · Studio's own error stops publishing", copied: "Details copied." },
+  b: ["Copy the details", "Open the Archive", "Close"], line: " · Studio's own error stops publishing", copied: "Details copied" },
   pl: { s: ["Studio popełniło błąd w szkicu tego katalogu, więc nie można go opublikować.", "Nic nie zmieniono.",
     "Należy skopiować szczegóły, żeby zgłosić błąd, albo przywrócić wydanie z Archiwum."],
-  b: ["Skopiuj szczegóły", "Otwórz Archiwum", "Zamknij"], line: " · błąd Studia wstrzymuje publikację", copied: "Skopiowano szczegóły." },
+  b: ["Skopiuj szczegóły", "Otwórz Archiwum", "Zamknij"], line: " · błąd Studia wstrzymuje publikację", copied: "Skopiowano szczegóły" },
 };
 const faultHolds = (x, w) => x.shown && w.s.every((t) => x.said.indexOf(t) >= 0) && x.buttons.join("|") === w.b.join("|")
   && x.focus === w.b[2] + "|dlg" && !x.publishes && !x.list && !x.leave;
@@ -481,9 +485,12 @@ async function faults(browser, root) {
     + " Open the Archive and Close in that order, Close holding the focus; no list, no publish, nothing written", x);
   await press(page, '#dlg [data-act="fault-copy"]');
   const y = await look(page), clip = await copiedOf(page);
-  check(clip.length === 1 && detailsHold(clip[0], d) && y.shown && y.green === FAULT.en.copied && y.greenColour === OK[y.theme],
-    "df18 en: Copy the details puts the catalog's id and rev and the line's frame on the clipboard, none of its reply text, and says"
-    + " \"Details copied.\" as Studio's green message", { clip, green: y.green, colour: y.greenColour, theme: y.theme });
+  await pause(COPIED_WAIT_MS);
+  const y2 = await look(page);
+  check(clip.length === 1 && detailsHold(clip[0], d) && y.shown && y.buttons[0] === FAULT.en.copied && !y.toast
+      && y2.buttons[0] === FAULT.en.b[0],
+    "df18 en: Copy the details puts the catalog's id and rev and the line's frame on the clipboard, none of its reply text, and"
+    + " the button reads \"Details copied\" a moment, then \"Copy the details\" again; no toast", { clip, now: y.buttons, later: y2.buttons, toast: y.toast });
   check(x.rects.length === 4 && JSON.stringify(y.rects) === JSON.stringify(x.rects),
     "df23 en: the copy moves nothing: the window and its three buttons stand where they stood", { before: x.rects, after: y.rects });
   if (y.shown) await press(page, '#dlg [data-act="cover-close"]');
@@ -491,9 +498,13 @@ async function faults(browser, root) {
   const zOk = !z.shown && z.status === c.name + FAULT.en.line + " [" + FAULT.en.b[0] + "]" && z.statusAct.join() === "fault-copy";
   if (z.statusAct.length) await press(page, '#sbProblem [data-act="fault-copy"]');
   const z2 = await look(page), clip2 = await copiedOf(page);
-  check(zOk && clip2.length === 2 && clip2[1] === clip2[0] && z2.green === FAULT.en.copied,
-    "df19 en: the status text holds \"" + c.name + FAULT.en.line + "\" with Copy the details, which copies the same details",
-    { status: z.status, acts: z.statusAct, copies: clip2.length, green: z2.green });
+  await pause(COPIED_WAIT_MS);
+  const z3 = await look(page);
+  check(zOk && clip2.length === 2 && clip2[1] === clip2[0] && z2.status === c.name + FAULT.en.line + " [" + FAULT.en.copied + "]" && !z2.toast
+      && JSON.stringify(z2.statusBox) === JSON.stringify(z.statusBox) && z3.status === z.status,
+    "df19 en: the status text holds \"" + c.name + FAULT.en.line + "\" with Copy the details, which copies the same details and"
+    + " reads \"Details copied\" a moment at the same place and size, then its own label again",
+    { status: z.status, acts: z.statusAct, copies: clip2.length, now: z2.status, later: z3.status, box: [z.statusBox, z2.statusBox] });
 
   /* df21: the fault lifted; the line stays until a publish goes through */
   plantedFor = null;
@@ -524,9 +535,9 @@ async function faults(browser, root) {
   if (p2.shown) await press(page, '#dlg [data-act="cover-close"]');
   const p3 = await look(page);
   plantedFor = null;
-  check(faultHolds(p, FAULT.pl) && p2.green === FAULT.pl.copied && pclip.length === 1 && detailsHold(pclip[0], d2)
+  check(faultHolds(p, FAULT.pl) && p2.buttons[0] === FAULT.pl.copied && pclip.length === 1 && detailsHold(pclip[0], d2)
       && p3.status === c2.name + FAULT.pl.line + " [" + FAULT.pl.b[0] + "]",
-    "df20 pl: the state, the green word and the status text's line in the designer's Polish", { p, green: p2.green, status: p3.status });
+    "df20 pl: the state, the copied label and the status text's line in the designer's Polish", { p, now: p2.buttons, status: p3.status });
   await page.close();
 }
 

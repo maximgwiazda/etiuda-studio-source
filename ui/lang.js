@@ -3251,7 +3251,7 @@
     "Studio made a mistake in this catalog's draft, so it cannot be published. Nothing was changed. Copy the details to report the fault, or restore a revision from the Archive.":
     "Studio popełniło błąd w szkicu tego katalogu, więc nie można go opublikować. Nic nie zmieniono. Należy skopiować szczegóły, żeby zgłosić błąd, albo przywrócić wydanie z Archiwum.",
     "Copy the details": "Skopiuj szczegóły",
-    "Details copied.": "Skopiowano szczegóły.",
+    "Details copied": "Skopiowano szczegóły",
     "{CATALOG} · Studio's own error stops publishing": "{CATALOG} · błąd Studia wstrzymuje publikację",
     /* A publish that could not read the flag settlement store: the designer's. */
     "The team leaders' answers could not be read, so this revision went out without them. They return with the next publish once {FILE} can be read again.":
