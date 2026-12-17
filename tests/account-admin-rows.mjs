@@ -446,13 +446,13 @@ const LEGS = {
       out[k].errors = errors;
       await page.close();
     }
-    const want = ["Copy the name", "Copy the email address", "-", "Show the team", "Release seat", "Sign out everywhere", "-", "Remove from licence"];
-    const wantPl = ["Kopiuj imię i nazwisko", "Kopiuj adres e-mail", "-", "Pokaż zespół", "Zwolnij miejsce", "Wyloguj wszędzie", "-", "Usuń z licencji"];
+    const want = ["Show the team", "Release seat", "Sign out everywhere", "-", "Copy the name", "Copy the email address", "-", "Remove from licence"];
+    const wantPl = ["Pokaż zespół", "Zwolnij miejsce", "Wyloguj wszędzie", "-", "Kopiuj imię i nazwisko", "Kopiuj adres e-mail", "-", "Usuń z licencji"];
     const e = out.en, p = out.pl;
-    const f = { en: JSON.stringify(e.ada) === JSON.stringify(want) && e.chosen === ADA, own: JSON.stringify(e.own) === JSON.stringify(["Copy the name", "Copy the email address", "-", "Show the team"]),
+    const f = { en: JSON.stringify(e.ada) === JSON.stringify(want) && e.chosen === ADA, own: JSON.stringify(e.own) === JSON.stringify(["Show the team", "-", "Copy the name", "Copy the email address"]),
       keys: JSON.stringify(e.menuKey) === JSON.stringify(want) && e.menuFocus && JSON.stringify(e.shiftF10) === JSON.stringify(want),
       pl: JSON.stringify(p.ada) === JSON.stringify(wantPl), clean: e.errors.length === 0 && p.errors.length === 0 };
-    check(Object.values(f).every(Boolean), "ar8 the right-click list: the copies, a line, the everyday acts, a line, Remove from licence; the own row's copies and Show the team; the Menu key and Shift+F10 the same; English and Polish", { f, out });
+    check(Object.values(f).every(Boolean), "ar8 the right-click list: the everyday acts, a line, the copies, a line, Remove from licence; the own row's copies and Show the team; the Menu key and Shift+F10 the same; English and Polish", { f, out });
   },
   async ar9(browser) {
     const { page, errors } = await boot(browser, {});
@@ -553,7 +553,7 @@ const LEGS = {
     await W(300);
     out.opened = await page.evaluate(() => ({ sx: !!document.querySelector("#sxPage"), projects: window.__asked.filter((k) => k === "projects").length }));
     await page.close();
-    const f = { team: JSON.stringify(out.team) === JSON.stringify(["Copy the name", "-", "Open the Team page"]), mine: out.mine === null,
+    const f = { team: JSON.stringify(out.team) === JSON.stringify(["Open the Team page", "-", "Copy the name"]), mine: out.mine === null,
       other: JSON.stringify(out.other) === JSON.stringify(["Sign out"]), walk: out.stops === 1 && out.walked === "m".repeat(64), quiet: out.harm.length === 0,
       open: !out.opened.sx && out.opened.projects > out.before, clean: errors.length === 0 };
     check(Object.values(f).every(Boolean), "ar10 Account's rows: Your team opens the Team page on a double click and lists Copy the name and Open the Team page; a computer lists Sign out on another computer only, and nothing signs out by a double click or Enter", { f, out, errors });
@@ -588,8 +588,8 @@ const LEGS = {
     await page.close();
     const f = { stops: out.stops.root === 1 && out.stops.teams === 1, walk: out.right === team(1) && out.down === team(3) && out.inside === OWNER && out.inside2 === OSKAR,
       back: out.backToCard === team(3) && out.left, enter: out.bubble,
-      menus: JSON.stringify(out.night) === JSON.stringify(["Copy the name", "-", "Change team leader"])
-        && JSON.stringify(out.returns) === JSON.stringify(["Copy the name", "-", "Change team leader", "Open the Team page"]), clean: errors.length === 0 };
+      menus: JSON.stringify(out.night) === JSON.stringify(["Change team leader", "-", "Copy the name"])
+        && JSON.stringify(out.returns) === JSON.stringify(["Change team leader", "Open the Team page", "-", "Copy the name"]), clean: errors.length === 0 };
     check(Object.values(f).every(Boolean), "ar11 the drawing: one Tab stop each, Right to the teams and Left back, Up and Down through them, Right into a team's people, Enter opens its bubble, and its list adds Open the Team page where this Studio leads it", { f, out, errors });
   },
   async ar12(browser) {

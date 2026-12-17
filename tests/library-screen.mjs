@@ -14,7 +14,7 @@
  *   l4 at window widths 900, 1280, 1500, 1700, 2000 and 2560: the Library's table is exactly as wide as its box, every row's two buttons (Open, or Close, then Remove) end inside the box, Languages shows from 1280 up, the catalog's name keeping 160 px beside it, and Last edited only where Languages does; the Overview shows no horizontal scrollbar either
  *       (Moved with the Library changes: was "every row's Open, the only button in its row, ends inside the box, and Languages and Last edited are shown only where the table's box is 1500 px or wider")
  *   l14 a catalog open in a tab offers Close where the others offer Open, each with its glyph, and every row offers Remove with its glyph; Close closes that
- *       catalog's tab and the row offers Open again, and Remove takes the row out of the list with the Undo the menu's Move to the Recycle Bin gives
+ *       catalog's tab and the row offers Open again, and Remove takes the row out of the list with the Undo the menu's Remove gives
  *   l15 the pane narrowed with no window resize sheds columns until the table fits, and widened gives them back
  *   l16 from 1700 down to 1000 the table drops Last edited, then Languages, then the buttons' words, each only when it does not fit, and fits its box at every width
  *   l17 at 900 px in English and Polish, with a twelve-team row and a damaged one: the name keeps 160 px and nothing runs past the box, each Open stays in

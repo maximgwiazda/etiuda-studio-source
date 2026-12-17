@@ -5840,7 +5840,7 @@
   function aiDraftRow(d) {
     const c = d.job === "language" ? cardById(d.card) : null;
     const name = c ? titleShown(c) : String((((d.fields || {}).title) || {})[langs()[0]] || "");
-    return '<tr data-ai-draft="' + esc(d.id) + '"><td class="t-title">' + esc(name) + "</td>"
+    return '<tr data-ctx="draft" data-ai-draft="' + esc(d.id) + '"><td class="t-title">' + esc(name) + "</td>"
       + '<td><span class="chip model">' + esc(T("model")) + "</span> " + esc(d.job === "language" ? T("other language") : T("new reply"))
       + (d.job === "language" ? " " + esc(langCode(d.lang)) : "") + "</td>"
       + '<td class="n" colspan="4">' + esc(T("no source: written by the model")) + "</td><td></td>"
@@ -15088,7 +15088,14 @@
    * the Rename row both start, absent where the name is not Studio's to change; `del`, what the Delete key does, where
    * it does anything; and `own: false` where the kind lists every act itself, so none of its buttons is taken twice.
    */
-  const ctxRow = (said, glyph, go, key) => ({ said: String(said || ""), glyph: glyph || "", go, key: key || "" });
+  const ctxRow = (said, glyph, go, key, checked) => ({ said: String(said || ""), glyph: glyph || "", go, key: key || "",
+    checked: typeof checked === "boolean" ? checked : undefined });
+  /** An act that takes something away: in a menu it stands last, under a line. */
+  const ctxBad = (r) => Object.assign(r, { danger: true });
+  /** Acts of a row's own buttons that take something away: in a menu they stand last, under a line. */
+  const CTX_DANGER = new Set(["lang-rm", "arch-restore", "member-remove"]);
+  /** The glyph of a button that has none of its own, so the menu's glyph column holds: the Open of a Proposals row is the Library's. */
+  const CTX_GLYPH = { "rv-open": "open-project", "ai-open-draft": "open-project" };
   const CTX_FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
   const inField = (t) => !!(t && t.closest && t.closest(CTX_FIELD));
   /** The object a node belongs to, or null. */
@@ -15121,7 +15128,8 @@
         ctxRow(T("Export replies"), I("export"), () => repliesExport(dir)));
       if (tab) acts.push(ctxRow(T("Close catalog"), I("close"), () => closeTab(dir)));
       if (tab && where === "tab" && S.tabs.length > 1) acts.push(ctxRow(T("Close the other catalogs"), "", () => closeOthers(dir)));
-      if (del) acts.push(ctxRow(T("Move to the Recycle Bin"), I("delete"), del, "Delete"));
+      /* The button on the row says Remove, and the menu says the same word; the act moves the folder to the Recycle Bin with an Undo. */
+      if (del) acts.push(ctxBad(ctxRow(T("Remove"), I("delete"), del, "Delete")));
       return { copy: [[T("Copy the name"), name], [T("Copy the path"), dir]], place: dir, acts, rename, del, own: false };
     },
     /* A CARD, on its row, its tile or its node on the Paths map. Its acts are the editor's, done to this card. */
@@ -15135,10 +15143,10 @@
         ctxRow(T("Duplicate"), I("duplicate"), () => cardDo(id, "card-dup"))];
       if (isCardPublished(c)) {
         acts.push(c.retired ? ctxRow(T("Restore"), I("restore"), () => cardDo(id, "card-restore"))
-          : ctxRow(T("Retire"), "", () => cardDo(id, "card-retire")));
+          : ctxBad(ctxRow(T("Retire"), "", () => cardDo(id, "card-retire"))));
       } else {
         if (c.retired) acts.push(ctxRow(T("Restore"), I("restore"), () => cardDo(id, "card-restore")));
-        acts.push(ctxRow(T("Delete reply"), I("delete"), () => cardDo(id, "card-del")));
+        acts.push(ctxBad(ctxRow(T("Delete reply"), I("delete"), () => cardDo(id, "card-del"))));
       }
       if (S.section !== "paths") acts.push(ctxRow(T("Show on the Paths map"), I("paths"), () => pathsOpen(id)));
       return { copy: [[T("Copy the title"), text(c.title, l)], [T("Copy the text"), text(c.body, l)], [T("Copy the id"), id]],
@@ -15171,11 +15179,16 @@
       const team = VR_OWN.indexOf(n) < 0;
       const open = () => { VR_ACTS["vr-open"](ctxStub({ "data-v": n })); };
       const rename = team ? () => nameStart("variable", n) : null;
-      const acts = [ctxRow(T("Open"), "", open, "Enter")];
+      const acts = [ctxRow(T("Open"), I("open-project"), open, "Enter")];
       if (rename) acts.push(ctxRow(T("Rename"), I("rename"), rename, keyLabel("rename", "F2")));
-      if (team) acts.push(ctxRow(T("Delete"), I("delete"), () => { open(); VR_ACTS["vr-del"](); }));
+      if (team) acts.push(ctxBad(ctxRow(T("Delete"), I("delete"), () => { open(); VR_ACTS["vr-del"](); })));
       else if (vrChanged(n)) acts.push(ctxRow(T("Back to Etiuda's own"), "", () => { open(); VR_ACTS["vr-back"](); }));
       return { copy: [[T("Copy the variable"), vrShown(n)]], acts, rename, own: false };
+    },
+    /* A MODEL'S DRAFT in the Proposals table: its name; its Open is its own button. */
+    draft(el) {
+      const t = el.querySelector ? el.querySelector(".t-title") : null;
+      return { copy: [[T("Copy the name"), t ? t.textContent.trim() : ""]] };
     },
     /* A FINDING'S CARD IN REVIEW: its sentence and the reply it names; its answers are its own buttons. */
     finding(el) {
@@ -15200,7 +15213,7 @@
     row(el) {
       const m = window.StudioRows ? window.StudioRows.menu(el) : null;
       if (!m) return null;
-      return { copy: m.copy, acts: m.acts.map((a) => (a === "-" ? "-" : ctxRow(a.label, a.glyph || "", a.run, a.key))), rename: m.rename || null, own: false };
+      return { copy: m.copy, acts: m.acts.map((a) => { const r = ctxRow(a.label, a.glyph || "", a.run, a.key, a.checked); return a.danger ? ctxBad(r) : r; }), rename: m.rename || null, own: false };
     },
   };
 
@@ -15216,7 +15229,9 @@
         if (!name || said.has(name)) return null;
         said.add(name);
         const g = b.querySelector ? b.querySelector("svg.ic") : null;
-        return ctxRow(name, g && g.outerHTML ? g.outerHTML : "", () => ctxPress(b));
+        const r = ctxRow(name, g && g.outerHTML ? g.outerHTML : CTX_GLYPH[b.getAttribute("data-act")] ? I(CTX_GLYPH[b.getAttribute("data-act")]) : "", () => ctxPress(b));
+        r.danger = CTX_DANGER.has(b.getAttribute("data-act"));
+        return r;
       }).filter(Boolean);
   }
   /** A button of the object pressed as it stands; one a paint has replaced since is found again by what it is. */
@@ -15235,9 +15250,17 @@
     const first = (own.copy || []).filter((c) => c && String(c[1] || "").trim())
       .map((c) => ctxRow(c[0], I("copy"), () => ctxCopy(c[1]))) /* plant:txom-om7 */
       .concat(own.place ? [ctxRow(T("Show in folder"), I("folder"), () => ctxReveal(own.place))] : []); /* plant:txom-om8 */
-    const acts = (own.acts || []).filter(Boolean);
-    const all = own.own === false ? acts : acts.concat(ctxHarvest(el, acts)); /* plant:txom-om9 */
-    return first.length && all.length ? first.concat(["-"], all) : first.concat(all);
+    /* ONE ORDER, AS THE DESK'S: the row's main act first, its other acts, a line, the copies and Show in folder, then a line and what takes
+       something away. */
+    const acts = (own.acts || []).filter((r) => r && r !== "-");
+    const hv = own.own === false ? [] : ctxHarvest(el, acts); /* plant:txom-om9 */
+    const all = acts.concat(hv);
+    const day = all.filter((r) => !r.danger), bad = all.filter((r) => r.danger);
+    let out = day.slice();
+    if (out.length && first.length) out.push("-");
+    out = out.concat(first);
+    if (bad.length) { if (out.length) out.push("-"); out = out.concat(bad); }
+    return out;
   }
 
   /** The text on the clipboard, written by the shell; a screen reader hears that it went. */
@@ -15279,13 +15302,16 @@
     if (!box) return true;
     onScreen("chrome");
     box.setAttribute("aria-label", T("Actions"));
+    /* A switch is a checkable item: its tick stands where another item's glyph does. */
     box.innerHTML = items.map((it, i) => it === "-" ? '<hr role="separator">'
-      : '<button type="button" role="menuitem" class="mi" data-act="ctx-item" data-v="' + i + '" tabindex="-1">'
-        + (it.glyph || '<span class="ic"></span>') + "<span>" + esc(it.said) + "</span>"
+      : '<button type="button" role="' + (typeof it.checked === "boolean" ? "menuitemcheckbox" : "menuitem") + '"'
+        + (typeof it.checked === "boolean" ? ' aria-checked="' + it.checked + '"' : "") + ' class="mi" data-act="ctx-item" data-v="' + i + '" tabindex="-1">'
+        + (typeof it.checked === "boolean" ? (it.checked ? I("accept") : '<span class="ic"></span>') : it.glyph || '<span class="ic"></span>')
+        + "<span>" + esc(it.said) + "</span>"
         + (it.key ? "<small>" + esc(it.key) + "</small>" : "") + "</button>").join("");
     box.hidden = false;
     ctxPlace(box, at || ctxNear(el));
-    const first = keyed ? box.querySelector('[role="menuitem"]') : null;
+    const first = keyed ? box.querySelector('[role="menuitem"], [role="menuitemcheckbox"]') : null;
     if (first) first.focus();
     else if (box.focus) box.focus();
     return true;
@@ -15305,10 +15331,12 @@
   /* THE THREE WAYS IN. A right-click on an object opens its menu where the pointer is; the Menu key and Shift+F10 open
      the menu of the object the hand is on, under it. Either inside a field is the field's own edit menu, which the shell
      builds; inside the menu itself nothing opens again. Not under a cover or the tour, whose own keys hold. */
+  /** A cover holds the object menus back, but for a change in the publish window's open list. */
+  const ctxCovered = (t) => !!S.cover && !(S.cover === "publish" && t && t.closest && !!t.closest("#dlg .pwc-list"));
   function ctxMouse(e) {
     const t = e && e.target;
     if (t && t.closest && t.closest("#ctxMenu")) { if (e.preventDefault) e.preventDefault(); return "inside"; }
-    const el = S.cover || S.tour != null || inField(t) ? null : ctxAt(t); /* plant:txom-om5 */
+    const el = ctxCovered(t) || S.tour != null || inField(t) ? null : ctxAt(t); /* plant:txom-om5 */
     if (!el) { if (S.ctx) ctxShow(false); return ""; }
     if (e.preventDefault) e.preventDefault();
     return ctxOpen(el, { x: e.clientX | 0, y: e.clientY | 0 }, false) ? "open" : "";
@@ -15318,7 +15346,7 @@
     const menuKey = e && (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey)); /* plant:txom-om2 */
     if (!menuKey) return "";
     if (t && t.closest && t.closest("#ctxMenu")) { if (e.preventDefault) e.preventDefault(); return "inside"; }
-    if (S.cover || S.tour != null || inField(t)) return "";
+    if (ctxCovered(t) || S.tour != null || inField(t)) return "";
     const el = ctxAt(t);
     if (!el) return "";
     if (e.preventDefault) e.preventDefault();
@@ -16904,6 +16932,7 @@
     };
     const hand = card(st.at);
     hand.classList.add("hand");
+    if (window.StudioRows && window.StudioRows.stop) window.StudioRows.stop(hand);
     place(hand, STK.top, 0, true);
     /* A LONG CHANGE SCROLLS INSIDE THE HAND, capped so the hand, two edges and the foot always fit the stage. */
     const scroll = hand.querySelector(".stk-scroll");
@@ -19375,7 +19404,7 @@
       ctxShow(false, true);
       return it && it !== "-" && it.go ? it.go() : null;
     },
-    /* A LIBRARY ROW'S REMOVE: the menu's Move to the Recycle Bin, with its Undo. */
+    /* A LIBRARY ROW'S REMOVE: the menu's Remove too; the folder goes to the Recycle Bin, with its Undo. */
     "project-remove": (el) => projectRemove(el.getAttribute("data-dir")),
     /* THE REMOVED PROJECT BACK IN THE LIST, its folder never having moved; the hand on its row. */
     "project-undo": () => {
@@ -21489,7 +21518,8 @@
     /* AN OBJECT'S MENU HANDS THE HAND BACK ON TAB TOO: it hangs outside the page's order, so a Tab out of it would land
        nowhere the person was. */
     if (e.key === "Tab") { if (S.ctx) { e.preventDefault(); show(false, true); } else show(false); return; }
-    const rows = Array.from(document.querySelectorAll((S.ctx ? "#ctxMenu" : S.menu ? "#menuList" : "#tabList") + ' [role="menuitem"]'));
+    const rows = Array.from(document.querySelectorAll((S.ctx ? "#ctxMenu" : S.menu ? "#menuList" : "#tabList") + ' [role="menuitem"], '
+      + (S.ctx ? "#ctxMenu" : S.menu ? "#menuList" : "#tabList") + ' [role="menuitemcheckbox"]'));
     const at = rows.indexOf(document.activeElement);
     const to = e.key === "ArrowDown" ? at + 1 : e.key === "ArrowUp" ? (at < 0 ? rows.length - 1 : at - 1)
       : e.key === "Home" ? 0 : e.key === "End" ? rows.length - 1 : null;
@@ -21505,13 +21535,13 @@
   document.addEventListener("keydown", () => { if (document.documentElement.dataset.hand !== "keys") document.documentElement.dataset.hand = "keys"; }, true);
   document.addEventListener("pointermove", (e) => {
     if (document.documentElement.dataset.hand !== "pointer") document.documentElement.dataset.hand = "pointer";
-    const row = e.target && e.target.closest ? e.target.closest('.menu-list [role="menuitem"]') : null;
+    const row = e.target && e.target.closest ? e.target.closest('.menu-list [role^="menuitem"]') : null;
     if (row && row !== document.activeElement) row.focus({ preventScroll: true });
   });
   document.addEventListener("pointerout", (e) => {
-    const row = e.target && e.target.closest ? e.target.closest('.menu-list [role="menuitem"]') : null;
+    const row = e.target && e.target.closest ? e.target.closest('.menu-list [role^="menuitem"]') : null;
     if (!row || row !== document.activeElement) return;
-    const to = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('[role="menuitem"]') : null;
+    const to = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('[role^="menuitem"]') : null;
     if (to && row.parentNode && row.parentNode.contains(to)) return;
     const box = row.closest(".menu-list");
     if (box && !box.hidden) box.focus({ preventScroll: true });
@@ -21522,7 +21552,7 @@
   document.addEventListener("mousedown", (e) => {
     if (e.button === 1 && e.target.closest('.tab[data-act="to-project"], .tab[data-band^="screen:"]')) e.preventDefault();
     /* A mouse press on a publish count or on its list's buttons leaves the focus where it was, so Enter still publishes. */
-    if (e.button === 0 && e.target.closest && e.target.closest("#dlg .pwc-cnt, #dlg .pwc-list button")) e.preventDefault();
+    if (e.button === 0 && e.target.closest && e.target.closest("#dlg .pwc-cnt, #dlg .pwc-list button, #dlg .pwc-list .pwc-chg")) e.preventDefault();
   });
   document.addEventListener("auxclick", (e) => {
     const el = e.button === 1 ? e.target.closest('.tab[data-act="to-project"], .tab[data-band^="screen:"]') : null;
@@ -21535,6 +21565,65 @@
      leaves the name and never a cover, the find strip or the map's panel behind it. A scroll, a resize or the window
      losing the focus shuts an object's menu, which would otherwise hang beside a thing that has moved. */
   document.addEventListener("contextmenu", ctxMouse); /* plant:txom-om1 */
+  /* THE LISTS THAT ARE PAINTED WHOLE AND ANSWER THE KEYS AND THE POINTER BY ONE HELPER (ui/row-walk.js, wired as they appear): the
+     arrows, Home and End walk the rows, Enter and a double click do the row's main act, and the right click, the Menu key and Shift+F10
+     offer the acts the row already has. A row whose one click already does its act (`opens`) takes no second press of a double click.
+     The Library and the Archive keep their own object menus (CTX_KINDS), as Variables, Languages, the Team page's members and the
+     Proposals table do; Paths and the Team page's waiting rows gain one from their own words. */
+  const rowRun = (r) => () => run(r);
+  const rowIn = (sel) => (r) => r.closest(sel);
+  const WAITING_REMOVALS = '[data-act="person-decline"], [data-act="person-invite-withdraw"]';
+  if (window.StudioRows && window.StudioRows.auto) window.StudioRows.auto([
+    { rows: "#main .lib-pane tr.pick", box: rowIn("table"),
+      spec: { name: "library", rows: "#main .lib-pane tr.pick", key: (r) => r.getAttribute("data-dir"), opens: () => true, main: rowRun } },
+    { rows: '#main tr.pick[data-act="arch-pick"]', box: rowIn("table"),
+      spec: { name: "archive", rows: '#main tr.pick[data-act="arch-pick"]', key: (r) => r.getAttribute("data-e"), opens: () => true, main: rowRun } },
+    { rows: '#main tr[data-act="paths-show"]', box: rowIn("table"),
+      spec: { name: "paths", rows: '#main tr[data-act="paths-show"]', key: (r) => r.getAttribute("data-id"), opens: () => true, main: rowRun,
+        menu: (r) => {
+          const c = cardById(r.getAttribute("data-id") || "");
+          return c ? { copy: [[T("Copy the title"), text(c.title, cardTitleLang(c))]],
+            acts: [{ label: T("Show on the Paths map"), glyph: I("paths"), run: () => run(r), main: true }] } : null;
+        } } },
+    { rows: "#main .vr-list a.vr-li", box: rowIn(".vr-list"),
+      spec: { name: "variables", rows: "#main .vr-list a.vr-li", key: (r) => r.getAttribute("data-v"), opens: () => true, main: rowRun } },
+    { rows: '#main .ls > [data-ctx="lang"]', box: rowIn(".ls"),
+      spec: { name: "languages", rows: '#main .ls > [data-ctx="lang"]', key: (r) => r.getAttribute("data-v"), main: () => null } },
+    { rows: "#main [data-tp-members] .prow", box: rowIn("[data-tp-members]"),
+      spec: { name: "team-members", rows: "#main [data-tp-members] .prow", key: (r) => r.getAttribute("data-v"), opens: () => true, main: rowRun,
+        /* What the row's chevron opens, in its words: the row's own open and shut, the address, and the removal from the team under the line. */
+        menu: (r) => {
+          const desk = r.getAttribute("data-desk"), shut = r.getAttribute("aria-expanded") === "true";
+          const acts = [{ label: shut ? T("Close") : T("Open"), glyph: shut ? I("close") : I("open-project"), run: () => run(r), main: true }];
+          if (desk) acts.push({ label: T("Remove from team"), glyph: I("remove"), run: () => ACTS["member-remove"](ctxStub({ "data-id": desk })), danger: true });
+          return { copy: [[T("Copy the name"), r.getAttribute("data-name") || ""], [T("Copy the email address"), r.getAttribute("data-address") || ""]], acts };
+        } } },
+    { rows: "#main [data-tp-waiting] .wrow", box: rowIn("[data-tp-waiting]"),
+      spec: { name: "team-waiting", rows: "#main [data-tp-waiting] .wrow",
+        key: (r) => r.getAttribute("data-person-confirm") || r.getAttribute("data-person-invited") || r.getAttribute("data-person"), main: () => null,
+        menu: (r) => {
+          const b = r.querySelector(".t > b"), at = b && b.textContent.indexOf("@") > 0 ? b.textContent.trim() : "";
+          return { copy: [[T("Copy the email address"), at]], acts: window.StudioRows.buttons(r, WAITING_REMOVALS) };
+        } } },
+    { rows: "#main [data-people] .wrow", box: rowIn(".oin"),
+      spec: { name: "team-people", rows: "#main [data-people] .wrow", key: (r) => r.getAttribute("data-person"), main: () => null,
+        menu: (r) => ({ acts: window.StudioRows.buttons(r) }) } },
+    /* Review's stack keeps its own keys for the arrows; a click brings a card to the hand, so Enter does, and the card's own buttons are its menu. */
+    { rows: "#stkStage .stk-card", box: rowIn("#stkStage"),
+      spec: { name: "stack", rows: "#stkStage .stk-card", key: (r) => r.getAttribute("data-key"), arrows: false, opens: () => true, main: rowRun,
+        stop: (rows) => rows.find((r) => r.classList.contains("hand")) || null, choose: (r) => { ACTS["stk-go"](r); },
+        menu: (r) => {
+          const all = window.StudioRows.buttons(r, '[data-a="no"]'), src = (a) => (a.el.getAttribute("data-act") === "stk-src" ? 1 : 0);
+          return { copy: CTX_KINDS.finding(r).copy, acts: all.slice().sort((a, b) => src(a) - src(b)) };
+        } } },
+    /* The publish window's open list of changes: its rows are walked, and a row's own Undo is its menu. */
+    { rows: "#dlg .pwc-list .pwc-chg", box: rowIn(".pwc-list"),
+      spec: { name: "changes", rows: "#dlg .pwc-list .pwc-chg", key: (r) => r.getAttribute("data-n") + ":" + Array.prototype.indexOf.call(r.parentNode.children, r), main: () => null } },
+    { rows: '#main tr[data-ctx="proposal"], #main tr[data-ctx="draft"]', box: rowIn("table"),
+      spec: { name: "proposals", rows: '#main tr[data-ctx="proposal"], #main tr[data-ctx="draft"]',
+        key: (r) => r.getAttribute("data-file") || r.getAttribute("data-ai-draft"),
+        main: (r) => { const b = r.querySelector('[data-act="rv-open"], [data-act="ai-open-draft"]'); return b ? () => run(b) : null; } } },
+  ]);
   document.addEventListener("keydown", ctxKey);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && trayMoreAway()) e.stopPropagation(); }, true);
   window.addEventListener("resize", trayFan);

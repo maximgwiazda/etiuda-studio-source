@@ -3418,7 +3418,6 @@
     "Nothing was copied.": "Nic nie skopiowano.",
     "Rename": "Zmień nazwę",
     "Close the other catalogs": "Zamknij pozostałe katalogi",
-    "Move to the Recycle Bin": "Przenieś do Kosza",
     "Pick for comparing": "Wybierz do porównania",
     "Leave out of the comparison": "Usuń z porównania",
     "Reply title": "Tytuł odpowiedzi",

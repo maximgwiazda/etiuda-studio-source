@@ -768,7 +768,7 @@ try {
     f.tick = seen.tick.chosen.slice().sort().join() === [tiles[0], tiles[1]].sort().join() && seen.tick.ticked.join() === tiles[2];
     f.dbl = seen.dbl.cards.indexOf(tiles[0]) >= 0;
     f.enter = seen.enter.cards.indexOf(tiles[1]) >= 0;
-    f.menu = seen.menu.indexOf("Edit") >= 0 && seen.menu.indexOf("Open") < 0 && seen.menu.indexOf("Copy the title") === 0
+    f.menu = seen.menu.indexOf("Edit") >= 0 && seen.menu.indexOf("Open") < 0 && seen.menu[0] === "Edit"
       && seen.menu[seen.menu.length - 1] === "Delete reply" && seen.menu[seen.menu.length - 2] === "-";
     f.clean = page.__errs.length === 0;
     seen.errs = page.__errs;

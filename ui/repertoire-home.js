@@ -767,7 +767,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
         : '<span class="pn" data-proj="' + esc(p.dir) + '" title="' + esc(shown) + '">' + esc(shown) + "</span>")
         + (p.unreadable ? '<span class="lib-sub lib-err" title="' + esc(damagedWords(p)) + '">' + esc(damagedWords(p)) + "</span>" : libSubHtml(p)) + "</td>";
     };
-    /* Open, or Close while the catalog is open in a tab; then Remove, the menu's Move to the Recycle Bin. */
+    /* Open, or Close while the catalog is open in a tab; then Remove, which the menu says in the same word. */
     /* The word in its own span, which a narrow table drops (libFit), the glyph staying and the word its label and tooltip. */
     const libBtn = (act, p, glyph, word) => '<button type="button" class="btn sm" data-act="' + act + '" data-dir="' + esc(p.dir) + '" title="' + esc(word)
       + '" aria-label="' + esc(word) + '">' + I(glyph) + '<span class="w">' + esc(word) + "</span></button>";
