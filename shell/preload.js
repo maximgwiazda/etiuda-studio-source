@@ -187,7 +187,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   renameTag: (dir, id, text) => ipcRenderer.invoke("studio:tag-rename", dir, id, text),
   saveTag: (dir, id, patch) => ipcRenderer.invoke("studio:tag-save", dir, id, patch),
   moveTag: (dir, id, delta) => ipcRenderer.invoke("studio:tag-move", dir, id, delta),
-  deleteTags: (dir, ids) => ipcRenderer.invoke("studio:tags-delete", dir, ids),
+  deleteTag: (dir, id) => ipcRenderer.invoke("studio:tag-delete", dir, id),
 
   addLang: (dir, code, label) => ipcRenderer.invoke("studio:lang-add", dir, code, label),
   moveLang: (dir, code, delta, confirm) => ipcRenderer.invoke("studio:lang-move", dir, code, delta, confirm),
@@ -212,7 +212,6 @@ contextBridge.exposeInMainWorld("STUDIO", {
   undoDelete: (dir) => ipcRenderer.invoke("studio:card-undo", dir),
   dismissLikely: (dir, id, phrase) => ipcRenderer.invoke("studio:card-not-promise", dir, id, phrase),
   dismissPair: (dir, from, to) => ipcRenderer.invoke("studio:pair-not-path", dir, from, to),
-  dismissEnd: (dir, id) => ipcRenderer.invoke("studio:end-not-path", dir, id),
   leaveFinding: (dir, id, why, reason) => ipcRenderer.invoke("studio:finding-left", dir, id, why, reason),
   dismissChangedNumber: (dir, id, key, from) => ipcRenderer.invoke("studio:number-dismiss", dir, id, key, from),
   cardHistory: (dir, id) => ipcRenderer.invoke("studio:card-history", dir, id),

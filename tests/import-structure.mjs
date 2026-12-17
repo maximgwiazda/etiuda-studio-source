@@ -12,8 +12,7 @@
  *        names the separator in the intents field
  *   is4  Projects has one door, "Bring in your replies", in its chrome over the empty state too (whose block keeps no button,
  *        tests/launch-mark.mjs 1b), and Import catalog is gone from the chrome; the door sends a catalog to the upgrade and anything else to the wizard as a new project
- *   is5  the rail's row that holds the spreadsheet export is named for it
- *   is6  every leg ran
+ *   is6  every leg ran (is5, the Spreadsheet row, went with the page; tests/review-publish.mjs rv8 holds it gone)
  *
  * Invented words throughout. Node only, no window; how it looks is checked by eye.
  */
@@ -24,7 +23,7 @@ import * as S from "../src/studio.mjs";
 import * as Engine from "../src/engine.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 
-const EXPECTED = 8;
+const EXPECTED = 7;
 let asserted = 0, failed = 0;
 function check(cond, line) {
   asserted++;
@@ -134,13 +133,6 @@ async function main() {
         && !!pg.page.S.wiz && pg.page.S.wiz.into === false,
     "is4 Projects has one door for any file, in its panel, and it sends a catalog to the upgrade and a"
     + " sheet to the wizard as a new project: " + JSON.stringify(said));
-
-  const open = await S.openProject(made.dir);
-  Object.assign(P.S, { open, screen: "project", section: "cards", lang: "en" });
-  P.paintRail();
-  const rail = node("#rail").innerHTML;
-  check(/data-v="import"[^>]*>[^]*?Spreadsheet/.test(rail) && !/data-v="import"[^>]*>(?:(?!<\/a>)[^])*?>Import</.test(rail),
-    "is5 the rail's row for the spreadsheet export is named Spreadsheet");
 
   check(asserted === EXPECTED - 1, "is6 every leg ran: " + (asserted + 1) + " of " + EXPECTED);
 }

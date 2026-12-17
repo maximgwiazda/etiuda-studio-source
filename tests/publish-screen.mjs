@@ -237,18 +237,16 @@ async function main(argv) {
     /* ---- 2. THE BROKEN ONE, AND THE NOTE THE COVER ASKS FOR ---------------------------------- */
 
     await openNamed(broken.dir);
-    await press('[data-act="section"][data-v="lint"]', 500);
-    await settleOn(page, 'document.querySelectorAll("#main tbody tr").length > 0', { bound: 30000 });
+    /* The engine's errors wait in Review, each a card of its own; the note publishing over them needs is the cover's (2c on). */
+    await press('[data-act="section"][data-v="proposals"]', 600);
+    await settleOn(page, 'document.querySelectorAll("#main #stk .stk-check").length > 0', { bound: 30000 });
     const lint = await page.evaluate(() => ({
-      rows: document.querySelectorAll("#main tbody tr").length,
-      chips: Array.from(document.querySelectorAll("#main .chip")).map(c => c.textContent),
-      tail: (document.querySelector("#main .dashed") || {}).textContent || "",
+      rows: document.querySelectorAll("#main #stk .stk-check").length,
+      tags: Array.from(document.querySelectorAll("#main #stk .stk-check .stk-tag")).map(c => c.textContent),
     }));
-    check(lint.rows > 0 && lint.chips.indexOf("Error") >= 0,
-      "2a the lint list shows the pinned engine's errors (" + lint.rows + " row(s), chips "
-      + JSON.stringify(lint.chips.slice(0, 3)) + ")");
-    check(/needs a note saying why/.test(lint.tail),
-      "2b and says publishing over them needs a note");
+    check(lint.rows > 0 && lint.tags.length === lint.rows,
+      "2a Review holds the pinned engine's errors, one card each (" + lint.rows + " card(s), tags "
+      + JSON.stringify(lint.tags.slice(0, 3)) + ")");
 
     await press('[data-act="publish"]', 700);
     await settleOn(page, '!!document.querySelector("#override")', { bound: 30000 });
