@@ -150,7 +150,11 @@ async function boot(browser, o) {
     });
   });
   await page.goto(URL_, { waitUntil: "load" });
-  await page.waitForFunction(() => !!window.__sigAt, { timeout: 20000 }).catch(() => {});
+  /* the opening must end: a credit that never shows is a red that says so, not a leg run on a page still starting */
+  await page.waitForFunction(() => !!window.__sigAt, { timeout: 20000 }).catch(async () => {
+    const line = await page.evaluate(() => { const e = document.querySelector("#sbEvent"); return e ? { hidden: e.hidden, cls: e.className, text: e.textContent.slice(0, 60) } : null; }).catch(() => "unread");
+    throw new Error("the opening's credit never showed within 20 s, so the opening did not end; the line held " + JSON.stringify(line) + ", errors " + JSON.stringify((page.__errs || []).slice(0, 3)));
+  });
   await page.waitForFunction(() => document.documentElement.dataset.theme && document.querySelector("#btnMenu"), { timeout: 15000 });
   await waitSaying(page, 'a[data-act="home"][data-v="library"]', 10000);
   await page.click('a[data-act="home"][data-v="library"]');
@@ -159,7 +163,10 @@ async function boot(browser, o) {
   await waitSaying(page, 'a[data-act="section"][data-v="paths"]', 10000);
   await sleep(250);
   /* The credit shows for six seconds at each opening; a leg that is not about it waits for it to go, so its first event is its own. */
-  if (!opt.sig) await page.waitForFunction(() => { const e = document.querySelector("#sbEvent"); return !e || e.hidden; }, { timeout: 12000 }).catch(() => {});
+  if (!opt.sig) await page.waitForFunction(() => { const e = document.querySelector("#sbEvent"); return !e || e.hidden; }, { timeout: 12000 }).catch(async () => {
+    const line = await page.evaluate(() => { const e = document.querySelector("#sbEvent"); return e ? { cls: e.className, text: e.textContent.slice(0, 60) } : null; }).catch(() => "unread");
+    throw new Error("the opening's credit stood past 12 s, its six seconds over; the line held " + JSON.stringify(line));
+  });
   return page;
 }
 /* The first reply's editor opened, and a word typed into its text and saved by the window's Save. */

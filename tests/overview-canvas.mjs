@@ -153,6 +153,9 @@ async function boot(browser, w, h, o) {
       rowFacts: async (dir) => (o.facts[dir] ? Object.assign({ error: null }, o.facts[dir]) : { error: null, changes: 0, checks: 0, findings: 0 }),
       open: async (dir) => o.opens[dir] || { error: "no such catalog" },
       archive: async () => ({ error: null, editions: [] }),
+      /* the publish window's plan, for oc4's edits-not-published chip: a first revision, clean */
+      publishPlan: async () => ({ error: null, next: 1, rev: 0, edition: "", strip: { first: true, groups: [] },
+        lint: { errors: 0, warnings: 0, awaiting: 0, suggestions: 0, rows: [] } }),
       changesSince: async () => ({ error: null, rev: 0, list: [] }),
       desks: async (dir) => { (window.__desks = window.__desks || []).push(String(dir)); return { error: null }; },
       licence: async () => ({ error: null, licence: { status: "active" }, signIn: [] }),
@@ -288,6 +291,8 @@ async function main() {
       const B = await Studio.newProject(root, "Quay ropes", [{ code: "en", name: "English" }]);
       const opens = { [A.dir]: await wire(Studio.openProject(A.dir)), [B.dir]: await wire(Studio.openProject(B.dir)) };
       const cA = cat(0, { id: opens[A.dir].project && opens[A.dir].project.id || "a", dir: A.dir }), cB = cat(1, { id: opens[B.dir].project && opens[B.dir].project.id || "b", dir: B.dir });
+      /* cA is on team t1, and the catalog the press opens says so as a sealed catalog's record does */
+      if (opens[A.dir].project) opens[A.dir].project.sealedTeam = "t1";
       const o = { catalogs: [cA, cB], tabs: [cA.dir, cB.dir], teams: [team("t1", [cA])], opens, facts: { [cA.dir]: { changes: 2 }, [cB.dir]: { changes: 0 } }, reviews: { [cA.dir]: { findings: 1 } } };
       const page = await boot(browser, 1440, 900, o);
       const where = () => page.evaluate(() => ({
@@ -310,13 +315,13 @@ async function main() {
         seen[v].ok = pressed && w.screen === want && w.tab === cA.dir;
       }
       /* moved: edits not published open the publish window over that catalog's Cards, where its changes open in place, the Changes
-         page having gone (was: ov-sec to Changes); the window is "pr-noteam" where the opened catalog reads no team of its own */
+         page having gone (was: ov-sec to Changes); cA is on t1, so it is the publish window, not the no-team step */
       await back();
       const edits = await press(page, '#main [data-cv="cat"][data-dir="' + cA.dir.replace(/\\/g, "\\\\") + '"] [data-act="ov-publish"]');
       await sleep(1500);
       const we = await where();
       seen["edits not published"] = { pressed: edits, screen: we.screen, cover: we.cover, tab: we.tab,
-        ok: edits && we.screen === "cards" && (we.cover === "publish" || we.cover === "pr-noteam") && we.tab === cA.dir };
+        ok: edits && we.screen === "cards" && we.cover === "publish" && we.tab === cA.dir };
       await back();
       await page.evaluate(() => { window.__desksFrom = (window.__desks || []).length; });
       const noTeam = await press(page, '#main [data-cv="cat"][data-dir="' + cB.dir.replace(/\\/g, "\\\\") + '"] [data-act="ov-team-pick"]');

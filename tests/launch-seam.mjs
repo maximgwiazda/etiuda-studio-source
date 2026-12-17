@@ -451,7 +451,7 @@ async function main() {
     /* A key in the flight: the travelling mark goes with the veil; the corner's own mark, once at strength, keeps it. */
     /* By the opening's clock, not by a count of steps: the freeze lands on the first real frame at or past FREEZE_MS, which a slow
        machine reaches late (2213 ms on the hosted runner, its count's press then at 2805 ms, over the band), so the press is made at
-       the first frame from FLIGHT_AT (2795 ms on this desk, frozen at 2203, as the count of LEAD + 1 steps gave). */
+       the first frame at or past FLIGHT_AT, 2780 ms: within one 16 ms step of it, before the band (2795 ms on a desk frozen at 2203). */
     const flight = await scenario(browser, "light-flight-key", "light", { at: FLIGHT_AT, by: "key" }, true);
     keep(flight);
     const fin = flight.frames[flight.frames.length - 1].mark.strength;
