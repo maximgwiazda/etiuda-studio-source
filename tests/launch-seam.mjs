@@ -295,7 +295,19 @@ async function scenario(browser, name, theme, cut, hold) {
     if (hold && (cut && cut.at ? cutAt >= 0 && i === cutAt + 5 : i === CUT_STEP + 5)) await page.evaluate(() => window.__release());
     const png = await page.screenshot({ clip: CLIP, type: "png" });
     const mark = readMark(decodePng(png), box);
-    const seen = await seeFlying(page, box, s, frames.length ? [frames[0].seen.ground] : []);
+    let seen = await seeFlying(page, box, s, frames.length ? [frames[0].seen.ground] : []);
+    /* ONE MISREAD IS READ AGAIN. The page's clock stands still between steps, so the mark cannot move between two reads of
+       one frame: a frame whose centre leaves the figure's path by more than smooth()'s 1.5 px is read once more, and the
+       second read stands. A real displacement reads the same twice and stays red; a capture caught mid-composite (on a slow
+       runner, two adjacent frames exactly 13.55 or 15 px off and back, with the figure standing still) does not. */
+    const pv = frames[frames.length - 1];
+    const offPath = (v) => pv ? Math.hypot((v.cx - pv.seen.cx) - (s.cx - pv.cx), (v.cy - pv.seen.cy) - (s.cy - pv.cy)) : 0;
+    if (pv && offPath(seen) > 1.5) {
+      const again = await seeFlying(page, box, s, [frames[0].seen.ground]);
+      process.stdout.write("       read again at " + Math.round(s.clock) + " ms: " + offPath(seen).toFixed(2) + " px off, then "
+        + offPath(again).toFixed(2) + "\n");
+      seen = again;
+    }
     /* The window's rail and chrome, read for when the window stands usable after a cut. */
     const pane = cut && cut.at ? await page.screenshot({ clip: PANE, type: "png" }) : null;
     frames.push(Object.assign(s, { png, mark, seen, pane }));
