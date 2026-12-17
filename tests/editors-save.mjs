@@ -36,6 +36,11 @@
  *   es17 a window hidden to the tray asks again at the next close, though a close before it was confirmed
  *   es14 a category's name changed in its window and in the table: the window says the desk's category line, and Save keeps its name
  *   es15 a category deleted elsewhere closes its window, and the line says so
+ *   es19 a reply's Save the disk refuses says so on the page and keeps the window's text, marked unsaved, the disk untouched; once the
+ *        disk takes writes again, another reply's Save writes the refused text with its own, and the sentence goes
+ *   es19b that reply's window, its text now the file's, is no longer marked unsaved, and Studio's close does not ask for it
+ *   es19c a reply's window holding a title the table's Rename then writes too is clean when brought back, and the close does not ask;
+ *        holding text the file still lacks after the table's next Rename, it stays marked and the close asks
  *   es18 at Studio's narrowest window, 900 by 560, every button of a reply's window answers a press at its centre: the corner's row,
  *        its discs hidden while an editor stands, takes none of them
  *   esE  no page error
@@ -54,6 +59,7 @@ import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { copyPlants } from "./plant-copy.mjs";
+import { diskRefusal } from "../src/refusal.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SELF), "..");
@@ -111,6 +117,8 @@ const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(JSON.stringify(Obj
 const SENT = [];
 const sent = (verb) => SENT.filter((x) => x.verb === verb);
 let LANG = "en", CLOSED = 0, QUIT = 0, HID = 0;
+/* where set, a card's save is refused as the shell refuses one into a read-only draft: the system's fault, said by src/refusal.mjs */
+let CARD_REFUSED_AT = null;
 const UNSAVED = [];
 const handlers = {
   prefs: async () => ({ theme: "light", lang: LANG, tourSeen: true }),
@@ -127,7 +135,9 @@ const handlers = {
   proposals: async () => [], aiDrafts: async () => [], aiSettings: async () => ({}),
   tour: async () => ({ offered: true, taken: true }), seatNames: async () => [], lintProject: async () => [], shortcuts: async () => ({}),
   addTag: (...a) => wire(S.addTag(...a)), addCard: (...a) => wire(S.addCard(...a)), cardHistory: (d, i) => wire(S.cardHistory(d, i)),
-  saveCard: (d, id, patch) => { SENT.push({ verb: "saveCard", id, keys: Object.keys(patch || {}).sort() }); return wire(S.saveCard(d, id, patch)); },
+  saveCard: (d, id, patch) => { SENT.push({ verb: "saveCard", id, keys: Object.keys(patch || {}).sort() });
+    if (CARD_REFUSED_AT) return wire(Promise.reject(diskRefusal(Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM", path: CARD_REFUSED_AT }))));
+    return wire(S.saveCard(d, id, patch)); },
   saveTag: (d, id, patch) => { SENT.push({ verb: "saveTag", id, keys: Object.keys(patch || {}).sort() }); return wire(S.saveTag(d, id, patch)); },
   renameTag: (d, id, text) => { SENT.push({ verb: "renameTag", id }); return wire(S.renameTag(d, id, text)); },
   duplicateCard: (d, id) => { SENT.push({ verb: "duplicateCard", id }); return wire(S.duplicateCard(d, id)); },
@@ -586,6 +596,64 @@ try {
     errs.push(...page.__errs);
     await page.close();
   }
+  /* ---- es19: a Save the disk refuses ------------------------------------------------------------------------------------------- */
+  if (reach("es19")) {
+    const page = await boot(browser, "en");
+    const said = () => page.evaluate(() => Array.from(document.querySelectorAll("#main .dashed")).map((e) => e.textContent).join(" | "));
+    const was = (await diskCard(c3)).body.en, typed = was + " Kept through a refusal.";
+    const w = await openReply(page, c3), body = w + ' textarea[data-f="body"][data-l="en"]';
+    await typeIn(page, body, typed);
+    const at = path.join(dir, "draft.json");
+    CARD_REFUSED_AT = at;
+    await tap(page, w + ' [data-act="ce-save"]'); await settle(page, 900);
+    CARD_REFUSED_AT = null;
+    const refused = { said: await said(), field: await valueOf(page, body), held: await dirty(page, w), disk: (await diskCard(c3)).body.en };
+    const w2 = await openReply(page, c2), title2 = w2 + ' input.field[data-f="title"][data-l="en"]';
+    await typeIn(page, title2, "Open until ten");
+    await tap(page, w2 + ' [data-act="ce-save"]'); await settle(page, 900);
+    const mended = { said: await said(), disk: (await diskCard(c3)).body.en, other: (await diskCard(c2)).title.en };
+    check("es19", refused.said.indexOf("Could not write to " + at) >= 0 && refused.field === typed && refused.held && refused.disk === was
+      && mended.disk === typed && mended.other === "Open until ten" && mended.said.indexOf("Could not write to") < 0,
+      "a reply's Save the disk refuses says so and keeps the window's text, marked unsaved, the disk untouched; another reply's Save once the disk"
+      + " takes writes again writes the refused text with its own, and the sentence goes", { refused, mended });
+    const clean = !(await dirty(page, w));
+    const asks = await page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e);
+      return e.defaultPrevented || !!document.querySelector('#dlg [data-act="studio-close-go"]'); });
+    check("es19b", clean && !asks, "that reply's window, its text now the file's, is no longer marked unsaved, and Studio's close does not ask for it",
+      { clean, asks });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  /* ---- es19c: a write from the table reaching a reply whose window holds changes ---------------------------------------------- */
+  if (reach("es19c")) {
+    const page = await boot(browser, "en");
+    /* Studio's close as the shell meets it: true where it asks, the question then put away */
+    const asks = async () => {
+      const said = await page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e);
+        return e.defaultPrevented || !!document.querySelector('#dlg [data-act="studio-close-go"]'); });
+      if (said) { await tap(page, '#dlg [data-act="cover-close"]'); await settle(page, 300); }
+      return said;
+    };
+    const w = await openReply(page, c1), title = w + ' input.field[data-f="title"][data-l="en"]', body = w + ' textarea[data-f="body"][data-l="en"]';
+    await typeIn(page, title, "Berth held twice");
+    const before = await dirty(page, w);
+    /* the window stands over the row, so it is minimised for the table's Rename, as es6 does */
+    await minimise(page, w);
+    await renameRow(page, c1, "Berth held twice");
+    await bringBack(page);
+    const same = { before, held: await dirty(page, w), asks: await asks(), disk: (await diskCard(c1)).title.en, field: await valueOf(page, title) };
+    await typeIn(page, body, "Held in the window only.");
+    await minimise(page, w);
+    await renameRow(page, c1, "Berth from the table");
+    await bringBack(page);
+    const apart = { held: await dirty(page, w), asks: await asks(), disk: (await diskCard(c1)).body.en, field: await valueOf(page, body) };
+    check("es19c", same.before && !same.held && !same.asks && same.disk === "Berth held twice" && same.field === same.disk
+      && apart.held && apart.asks && apart.disk !== apart.field && apart.field === "Held in the window only.",
+      "a reply's window holding the title the table's Rename then writes is clean and the close does not ask; holding text the file still"
+      + " lacks after the next Rename, it stays marked unsaved and the close asks", { same, apart });
+    errs.push(...page.__errs);
+    await page.close();
+  }
   check("esE", !errs.length, "no page error", errs);
 } catch (e) {
   check("run", false, "crashed: " + String((e && e.stack) || e).split("\n").slice(0, 3).join(" | "));
@@ -609,9 +677,12 @@ const PLANTS = [
   { mark: "es-tag-save", leg: "es13", line: "    void ch2;" },
   { mark: "es-tag-cancel", leg: "es12", line: "      void k;" },
   { mark: "es-tag-gone-said", leg: "es15", line: "        : \"x\";" },
+  { mark: "es-rebase-same", leg: "es19b", line: "          void 0;" },
+  { mark: "es-rebase-same", leg: "es19c", line: "          void 0;" },
+  { mark: "es-save-refused", leg: "es19", line: "      if (!(await flush())) { h.card = ceCopy(savedCard(w.id)); h.patch = {}; edDraw(key, true); edPlace(); return; }" },
 ].map((p) => Object.assign({ rel: "ui/app.js" }, p));
 if (!ONLY) copyPlants({ root: ROOT, self: SELF, label: "editors-save", onlyVar: "EDITORS_SAVE_ONLY", check, skip, timeout: 240000, plants: PLANTS });
-const EXPECTED = 24 + PLANTS.length + 1;
+const EXPECTED = 27 + PLANTS.length + 1;
 check("es0", checks + skipped === EXPECTED, "every leg ran: " + (checks + skipped) + " of " + EXPECTED + (skipped ? ", " + skipped + " skipped" : ""));
 if (!process.argv.includes("--keep")) dropScratch(SCRATCH, "editors-save");
 process.stdout.write("#counts checks=" + checks + " skipped=" + skipped + " failed=" + fails + " expected=" + (EXPECTED + 1) + "\n");

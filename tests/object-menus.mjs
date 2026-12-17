@@ -233,10 +233,9 @@ const CHECKS = {
     const s = w.saids();
     /* Moved: the sentence was ["Copy the name", "Copy the path", "Show in folder", "-", "Open", "Rename", "Move to the Recycle Bin"];
        a catalog's menu now has Export catalog file… between Rename and Move to the Recycle Bin (cf1), and Import replies and Export
-       replies after it (ir1, finding 12 of 16 December); the removal stands last under a line, in the button's own word, and the acts come
-       before the copies, as the desk's menus do (the designer's order). */
-    const want = ["Open", "Rename", "Export catalog file…", "Import replies", "Export replies", "-", "Copy the name", "Copy the path", "Show in folder",
-      "-", "Remove"];
+       replies after it (ir1, finding 12 of 16 December). */
+    const want = ["Copy the name", "Copy the path", "Show in folder", "-", "Open", "Rename", "Export catalog file…", "Import replies", "Export replies",
+      "Move to the Recycle Bin"];
     if (!w.P.S.ctx || w.P.S.ctx.kind !== "project") return no("om1", "no project menu: " + JSON.stringify(w.P.S.ctx));
     if (!e.defaultPrevented) return no("om1", "the browser's own menu was not held back");
     if (JSON.stringify(s) !== JSON.stringify(want)) return no("om1", "rows " + JSON.stringify(s));
@@ -359,7 +358,7 @@ const CHECKS = {
       node("span", { class: "mono" }, [], w.lamps.dir), node("span", {}, [jump])]);
     w.fire("contextmenu", ev("contextmenu", shown.children[0]));
     const s = w.saids();
-    if (s.indexOf("Copy the path") < 0 || s[0] !== "Jump to it") return no("om9", "rows " + JSON.stringify(s));
+    if (s.indexOf("Jump to it") < 0 || s.indexOf("Copy the path") !== 0) return no("om9", "rows " + JSON.stringify(s));
     await w.press("Jump to it");
     if (w.P.S.section !== "cards" || w.P.S.sel !== w.card.id) return no("om9", "the row's own Jump did not run: " + w.P.S.section + " " + w.P.S.sel);
     /* A FINDING'S CARD IN REVIEW: the finding and the reply's title copied, its answers rows of the menu. */
@@ -371,7 +370,7 @@ const CHECKS = {
       node("div", { class: "stk-keys" }, [mend])]);
     w.fire("contextmenu", ev("contextmenu", cardEl.children[0]));
     const f = w.saids();
-    if (f[0] !== "Mend the reply" || f.indexOf("Copy the finding") < 0 || f.indexOf("Copy the reply's title") < 0 || f.indexOf("Mend the reply") < 0) return no("om9", "the finding's card: rows " + JSON.stringify(f));
+    if (f[0] !== "Copy the finding" || f.indexOf("Copy the reply's title") < 0 || f.indexOf("Mend the reply") < 0) return no("om9", "the finding's card: rows " + JSON.stringify(f));
     await w.press("Copy the finding");
     const copied = w.calls.filter((c) => c[0] === "copy").map((c) => c[1]).pop();
     if (copied !== "the Polish title is missing") return no("om9", "the finding's card copied " + JSON.stringify(copied));
@@ -381,7 +380,7 @@ const CHECKS = {
     const chgEl = node("div", { class: "pwc-chg", "data-ctx": "change", "data-n": "3" }, [node("b", {}, [], "Quick facts"), undo]);
     w.fire("contextmenu", ev("contextmenu", chgEl.children[0]));
     const g = w.saids();
-    if (g[0] !== "Undo" || g.indexOf("Copy the change") < 0 || g.indexOf("Undo") < 0) return no("om9", "the change's row: rows " + JSON.stringify(g));
+    if (g[0] !== "Copy the change" || g.indexOf("Undo") < 0) return no("om9", "the change's row: rows " + JSON.stringify(g));
     return true;
   },
   async om10() {

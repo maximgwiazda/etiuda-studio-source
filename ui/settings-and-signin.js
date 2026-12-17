@@ -958,9 +958,12 @@ let doorButtonsWere = false;
   /* THE SIGN-IN'S COPY, the code's and the link's alike: "Copy" and "Copied" stacked in one cell, so the button keeps the wider
      label's width and nothing moves when "Copied" stands in for COPIED_MS after a copy the shell took (copiedOn). */
   const COPIED_MS = 1500;
-  function signInCopyBtn(act) {
-    return '<button class="btn sm si-copy" data-act="' + esc(act) + '">' + I("copy") + '<span class="si-copy-l"><span>' + esc(T("Copy"))
-      + "</span><span>" + esc(T("Copied")) + "</span></span></button>";
+  /** A copy button, the sign-in's by default; `o` names another's class, its two labels and whether it carries the copy icon. */
+  function signInCopyBtn(act, o) {
+    const x = o || {};
+    return '<button' + (x.type ? ' type="button"' : "") + ' class="' + (x.cls || "btn sm") + ' si-copy" data-act="' + esc(act) + '">'
+      + (x.icon === false ? "" : I("copy")) + '<span class="si-copy-l"><span>' + esc(x.label || T("Copy"))
+      + "</span><span>" + esc(x.done || T("Copied")) + "</span></span></button>";
   }
   /** The pressed Copy `el` reads "Copied" for COPIED_MS where the shell's answer `r` says it copied; true then. */
   function copiedOn(el, r) {
@@ -2259,7 +2262,7 @@ let doorButtonsWere = false;
     acctRowsHtml, acctTopHtml, acctWhen, addressShaped, adminIn, adminTopHtml, confirmSub, doorFocus, doorHtml,
     doorProvs, doorShown, followChanged, followedRowHtml, lapseBubbleHtml, lapseRowHtml, lapseSaid, lapseTitle, licenceChanged, licenceCoverHtml, licenceTook,
     loadMaintenance, makerHtml, leftBubbleHtml, leftOffer, ownerOn, paintScreenTab, proxyAskWords, relayLapseAsk,
-    leadSeatsLoad, relayLapseSeen, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
+    copiedOn, leadSeatsLoad, relayLapseSeen, saveShortcuts, settingsPageHtml, signDay, signInBeside, signInButtons, signInCopyBtn, signInFact,
     signInFootHtml, signInLinkHtml, signInLinkTook, signInLoad, signOutCoverHtml, signedIn, studioDoorState, switchAsking,
     sxAiRows, sxKeysRows, sxListed, sxPageHtml, sxPagePaint
   };

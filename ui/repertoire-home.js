@@ -35,6 +35,9 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     const n = p.checks | 0;
     return n > 0 ? T("to look at: {N}", { N: n }) : T("all clear");
   }
+  /* A DAMAGED FILE IS SAID IN CHECKS IN PLACE OF A COUNT, in the problem colour (src/studio.mjs findings, `damaged`). */
+  const checksCell = (p) => (p.damaged ? '<span class="st-cell bad"><i class="st-dot" aria-hidden="true"></i><span class="w">'
+    + esc(T("file damaged")) + "</span></span>" : stateHtml(checksWords(p), p.checks));
   const reachNames = (p) => (S.teams || []).filter((t) => teamCarries(t, p)).map(teamName).filter((n) => n);
   /* Up to three teams are named; from four, the first two and a count, the whole list being the tooltip of whatever shows it. */
   const reachShort = (names) => (names.length > 3 ? names.slice(0, 2).join(", ") + " +" + (names.length - 2) : names.join(", "));
@@ -96,6 +99,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
         const was = p.changes;
         if (typeof r.changes === "number") p.changes = r.changes;
         if (typeof r.checks === "number") p.checks = r.checks;
+        p.damaged = !!r.damaged;
         const wasIn = was != null && (was | 0) > 0;
         const nowIn = (p.changes | 0) > 0;
         if (S.pfilter === "changes" && wasIn !== nowIn) {
@@ -112,7 +116,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
         const draft = tr.querySelector("[data-col='draft']");
         const checks = tr.querySelector("[data-col='checks']");
         if (draft && p.changes != null) draft.innerHTML = stateHtml(draftWords(p), p.changes);
-        if (checks && p.checks != null) checks.innerHTML = stateHtml(checksWords(p), p.checks);
+        if (checks && p.checks != null) checks.innerHTML = checksCell(p);
         libFit();
       }
     })();
@@ -763,7 +767,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
         : '<span class="pn" data-proj="' + esc(p.dir) + '" title="' + esc(shown) + '">' + esc(shown) + "</span>")
         + (p.unreadable ? '<span class="lib-sub lib-err" title="' + esc(damagedWords(p)) + '">' + esc(damagedWords(p)) + "</span>" : libSubHtml(p)) + "</td>";
     };
-    /* Open, or Close while the catalog is open in a tab; then Remove, which the menu says in the same word. */
+    /* Open, or Close while the catalog is open in a tab; then Remove, the menu's Move to the Recycle Bin. */
     /* The word in its own span, which a narrow table drops (libFit), the glyph staying and the word its label and tooltip. */
     const libBtn = (act, p, glyph, word) => '<button type="button" class="btn sm" data-act="' + act + '" data-dir="' + esc(p.dir) + '" title="' + esc(word)
       + '" aria-label="' + esc(word) + '">' + I(glyph) + '<span class="w">' + esc(word) + "</span></button>";
@@ -778,7 +782,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       + '<td class="col-lang">' + langsWords(p) + "</td>"
       + '<td class="mono">' + ((p.counts && p.counts.cards) | 0) + "</td>"
       + '<td data-col="draft">' + stateHtml(draftWords(p), p.changes) + "</td>"
-      + '<td data-col="checks">' + stateHtml(checksWords(p), p.checks) + "</td>"
+      + '<td data-col="checks">' + checksCell(p) + "</td>"
       + reachesCell(p)
       + '<td class="col-edited">' + esc(ago(p.edited)) + "</td>"
       + '<td class="col-pub">' + esc(publishedWords(p)) + publishedDated(p) + "</td>" /* plant:wf-dated */
