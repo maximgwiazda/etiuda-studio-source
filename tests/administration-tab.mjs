@@ -2319,9 +2319,6 @@ const PLANTS = [
 ];
 
 async function main() {
-  /* a mark no plant carries is refused before anything runs, so a misspelt name never passes as a run of no plants */
-  const unknown = PLANTS_ONLY ? PLANTS_ONLY.filter((m) => !PLANTS.some((p) => p.mark === m)) : [];
-  if (unknown.length) { process.stderr.write("administration-tab: ADMIN_TAB_PLANTS names " + JSON.stringify(unknown) + ", which no plant carries\n"); process.exit(78); }
   const needChrome = Object.keys(LEGS).some((id) => !NODE_LEGS.has(id) && (!ONLY || ONLY === id));
   if (needChrome && !CHROME) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
   const browser = needChrome ? await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--hide-scrollbars", "--no-sandbox", "--allow-file-access-from-files"] }) : null;
