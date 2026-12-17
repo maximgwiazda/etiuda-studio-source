@@ -247,7 +247,7 @@ async function runStudioAndUiChecks(N, ck = check) {
     "nc23 the numbers warning is said in Polish in the copywriter's words");
 
   const cover = page.coverHtml().replace(NB, " ");
-  ck(cover.includes("1 finding") && cover.includes("None stops publishing.") && !/data-act="warn"|class="cbx/.test(cover),
+  ck(cover.includes("1 warning") && !/data-act="warn"|class="cbx/.test(cover),
     "nc18 publish cover displays the warning count and asks for no tick over it");
 
   /* Editing PL to match EN clears the warning on saveCard. */

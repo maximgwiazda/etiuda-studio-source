@@ -405,7 +405,7 @@ const SERVICE = path.join(ROOT, "service", "licence");
 const SCRATCH = path.join(ROOT, "scratch", "licence-service-legs");
 const VECTOR = path.join(SERVICE, "request-vector.json");
 const NL = "\n";
-const EXPECTED = 2484; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
+const EXPECTED = 2491; /* every check a whole run makes: the legs' checks, one s27 line per plant, and s27z */
 
 /* The pin's catalog-v2.js is an ES module in a folder whose package.json says CommonJS; the bundler reads it by its
    syntax, and so does this hook, for that one file. */
@@ -11641,6 +11641,58 @@ async function legs(K, ck) {
     ck(refusals.every(r => r.status === 404 && r.text === NO_SEAT) && unsigned.status === 403 && unsigned.body.reason === "signature",
       "OA1d asked by nobody else, refused alike as a key with no seat: another organisation's person, a personal account, a desk never signed in, a lead"
       + " not of the licence, a team not that lead's; unsigned refused: " + refusals.map(r => r.status).join(" ") + " " + unsigned.status);
+  });
+
+  /* THE TEST SERVICE'S ASK (a Worker whose wrangler.toml names its own API_PREFIX): every licence there is a trial, so a colleague's running
+     Studio trial counts as the organisation's licence and the ask-lead screen can be reached; production answers exactly as before. */
+  await leg("TS1", async () => {
+    const STAGE = "/licence-staging/v1/";
+    const scene = async (w, tag) => {
+      const ko = newKey();
+      await signin(w, ko, MS, msToken(w, { sub: tag + "-o", claims: { name: "Olga Trial" } }));
+      const po = personHash(w, msIss(TENANT_A), tag + "-o");
+      const trial = w.db.raw.prepare("SELECT id FROM licences WHERE owner = ? AND trial_ends IS NOT NULL").get(po);
+      const m = await deskSignin(w, msToken(w, { sub: tag + "-m" }), { desk: tag + "-m", t: w.clock.now + 1 });
+      return { ko, po, trial: trial ? trial.id : null, m };
+    };
+    /* A world answering under `prefix`, every call sent there. */
+    const under = prefix => { const w = world(K, { env: { API_PREFIX: prefix } }), sent = w.call;
+      w.call = (route, body, c) => sent(route, body, Object.assign({ prefix }, c || {})); return w; };
+    /* The trial owner's door/set of one door at the staging relay: 200 where the Worker takes staging relays, 400 where it does not. */
+    const stagingDoor = async (w, ko, label) => { const t = w.clock.now + 5, doors = [doorFor(ko, label, { url: K.core.DOOR_RELAYS_STAGING[0] })];
+      return (await w.call("door/set", { lead: ko.pub, t, doors, sig: ko.sign(RQ.doorSetBytes({ lead: ko.pub, t, doors })) })).status; };
+    const ws = under(STAGE);
+    const S = await scene(ws, "TS1s"), L = S.m.body && S.m.body.leads, people = L && Array.isArray(L.people) ? L.people : [];
+    ck(S.trial !== null && S.m.status === 200 && S.m.body.ask === "lead" && !!L && L.ref === refFor(ws, S.trial) && people.length === 1
+      && people[0].admin === true && people[0].person === personOn(ws, S.trial, S.po) && people[0].name === "Olga Trial",
+      "TS1a on the Test Service a colleague's desk with no seat is told to ask, named the organisation's running Studio trial and its owner as"
+      + " the administrator: " + JSON.stringify([S.m.status, S.m.body && S.m.body.ask, L]));
+    const wp = world(K), P = await scene(wp, "TS1p");
+    ck(P.trial !== null && P.m.status === 200 && P.m.body.ask === undefined && P.m.body.leads === undefined,
+      "TS1b in production the same colleague is told nothing of a trial: only a paid licence is the organisation's: "
+      + JSON.stringify([P.m.status, P.m.body && P.m.body.ask, P.m.body && P.m.body.leads]));
+    const asked = L && people[0] ? await askFor(ws, "desk", "TS1s-m", { licence: L.ref, lead: people[0].person }) : { status: 0, body: {} };
+    ck(asked.status === 200 && asked.body.state === "waiting",
+      "TS1c on the Test Service the press asks that owner, as on a paid licence: " + JSON.stringify([asked.status, asked.body]));
+    const own = await deskSignin(ws, msToken(ws, { sub: "TS1s-o" }), { desk: "TS1s-od", t: ws.clock.now + 2 });
+    const other = await deskSignin(ws, msToken(ws, { tid: TENANT_B, sub: "TS1s-b" }), { desk: "TS1s-b", t: ws.clock.now + 3 });
+    ck(own.status === 200 && own.body.ask === undefined && other.status === 200 && other.body.ask === undefined && other.body.leads === undefined,
+      "TS1d there the owner's own trial never tells them to ask, and another organisation's person is told nothing of it: "
+      + JSON.stringify([own.status, own.body && own.body.ask, other.status, other.body && other.body.ask]));
+    /* The gate is the staging prefix exactly: a Worker under any other path it answers under (PREFIX_RE takes only a /v1/ path, so
+       production's second route, say) is not the Test Service. */
+    const OTHER = "/licence-next/v1/";
+    const wv = under(OTHER), V = await scene(wv, "TS1v");
+    const doorV = await stagingDoor(wv, V.ko, "TS1v-door"), doorS = await stagingDoor(ws, S.ko, "TS1s-door");
+    ck(V.trial !== null && V.m.status === 200 && V.m.body.ask === undefined && V.m.body.leads === undefined && doorV === 400 && doorS === 200,
+      "TS1e under a prefix neither production's nor staging's, a colleague is told nothing of a trial and a door at the staging relay is refused,"
+      + " which the Test Service takes: " + JSON.stringify([V.m.status, V.m.body && V.m.body.ask, V.m.body && V.m.body.leads, doorV, doorS]));
+    const pick = typeof K.core.relayOf === "function" ? K.core.relayOf : () => null;
+    const tomlPrefix = (fs.readFileSync(path.join(SERVICE, "wrangler.toml"), "utf8").match(/^API_PREFIX = "([^"]+)"$/m) || [])[1];
+    ck(K.core.API_STAGING === STAGE && tomlPrefix === STAGE && pick({ API_PREFIX: STAGE }) === K.core.DOOR_RELAYS_STAGING[0]
+      && pick({ API_PREFIX: OTHER }) === K.core.DOOR_RELAYS[0] && pick({}) === K.core.DOOR_RELAYS[0],
+      "TS1f the staging prefix is wrangler.toml's own, and a store's relay is staging's under it alone, production's under any other: "
+      + JSON.stringify([K.core.API_STAGING, tomlPrefix, pick({ API_PREFIX: STAGE }), pick({ API_PREFIX: OTHER }), pick({})]));
   });
 
   await leg("OA3", async () => {
@@ -24097,7 +24149,7 @@ const PLANTS = [
   { name: "lead-of-named", reds: ["s115c"], subs: [["core.mjs", "+ \"AND \" + leadsOn(\"b.person\", \"b.licence\")) /* plant:lead-of-named */", "+ \"AND 1\") /* plant:lead-of-named */"]] },
   { name: "ask-owner", reds: ["s111a"], subs: [["core.mjs", "&& seat.org.slice(0, PERSON.length) !== PERSON && await orgHolds(db, seat.provider, seat.org, now); /* plant:ask-owner */",
     "&& seat.org.slice(0, PERSON.length) !== PERSON && false;"]] },
-  { name: "ask-lead", reds: ["s118a", "s118c"], subs: [["core.mjs", "&& await orgHolds(c.db, s.provider, s.org, c.now); /* plant:ask-lead */", "&& false;"]] },
+  { name: "ask-lead", reds: ["s118a", "s118c"], subs: [["core.mjs", "&& await orgHolds(c.db, s.provider, s.org, c.now, onTestService(c.env) ? s.person : null); /* plant:ask-lead */", "&& false;"]] },
   { name: "desk-switch", reds: ["s118a"], subs: [["core.mjs", "org_desks = 1 AND id IN (SELECT licence FROM admits WHERE provider = ?2 AND org = ?4))\"; /* plant:desk-org */", "id IN (SELECT licence FROM admits WHERE provider = ?2 AND org = ?4))\";"]] },
   { name: "desk-named-first", reds: ["s118e"], subs: [["core.mjs", `+ "(trial_ends IS NULL) DESC, " + named + " DESC, paid_until DESC, id DESC LIMIT 1") /* plant:desk-named-first */`,
     `+ "(trial_ends IS NULL) DESC, " + named + " ASC, paid_until DESC, id DESC LIMIT 1")`]] },
@@ -24684,7 +24736,8 @@ const PLANTS = [
   { name: "ask-org", reds: ["OA1b"], subs: [["core.mjs", "(who.org ? \"l.id IN (SELECT licence FROM admits WHERE provider = \" + q(who.provider) + \" AND org = \" + q(who.org) + \")\" : \"0\") /* plant:ask-org */", "\"0\""]] },
   /* third review, finding 4 (the sign-in service): an unconfirmed invitation writes no ask at a quiet renewal, nor where the person's organisation holds a licence. */
   /* third review, finding 5 (the sign-in service): the invitation re-checked at the commit, in the seat and in every statement it rides. */
-  { name: "leads-desk", reds: ["OA1a"], subs: [["core.mjs", "const leads = ask ? await leadsFor(c.db, c.cfg, s, c.now) : null;", "const leads = null;"]] },
+  { name: "leads-desk", reds: ["OA1a"], subs: [["core.mjs", "const leads = ask ? await leadsFor(c.db, c.cfg, s, c.now, onTestService(c.env)) : null;", "const leads = null;"]] },
+  { name: "test-service-trial", reds: ["TS1b", "TS1e", "TS1f"], subs: [["core.mjs", "const onTestService = env => apiPrefixOf(env) === API_STAGING;", "const onTestService = env => true;"]] },
   { name: "leads-studio", reds: ["OA1e"], subs: [["core.mjs", "{ ask: \"owner\", leads: await leadsFor(c.db, c.cfg, s, c.now) } : {}), c.db, c.env); /* plant:leads-studio */", "{ ask: \"owner\" } : {}), c.db, c.env);"]] },
   { name: "check-asks", reds: ["OA1b"], subs: [["core.mjs", "const n = await db.prepare(\"SELECT COUNT(*) AS n FROM asks WHERE licence = ?1 AND state = 'open' AND at > ?2 AND (lead = ?3 OR ?4 = 1)\") /* plant:check-asks */", "const n = await db.prepare(\"SELECT 0 AS n WHERE ?1 IS NOT ?2 OR ?3 IS NOT ?4\")"]] },
   { name: "ask-who", reds: ["OA1d"], subs: [["core.mjs", "      if (!who) return noSeatHere(); /* plant:ask-who */\n", ""]] },

@@ -261,6 +261,8 @@ import { stripeProvider, stripePortal } from "./pay-stripe.mjs";
 import { eraseStatements, FREED_UNTIL_MERGED, MEMBER_CHANGE_DAYS, MEMBER_CHANGE_MS } from "./erase.mjs";
 
 const API = "/licence/v1/";
+/* The Test Service's path, wrangler.toml's API_PREFIX for the staging Worker: onTestService matches it exactly. */
+const API_STAGING = "/licence-staging/v1/";
 /* The path the Worker answers under: API_PREFIX where wrangler.toml sets one, else Studio's production path; a value of any
    other shape is a misconfigured Worker, which answers every route "unavailable". */
 const PREFIX_RE = /^\/[a-z][a-z0-9-]{0,40}\/v1\/$/;
@@ -271,6 +273,11 @@ function apiPrefixOf(env) {
   if (!PREFIX_RE.test(p)) return null;
   return p;
 }
+/* THE TEST SERVICE: the Worker whose wrangler.toml names API_STAGING exactly; any other path, production's or one to come, is not it.
+   Deployment config alone decides it; nothing a request carries does. */
+const onTestService = env => apiPrefixOf(env) === API_STAGING; /* plant:test-service-trial */
+/* The relay this Worker's stores live on: the staging relay on the Test Service, else production's. */
+const relayOf = env => (onTestService(env) ? DOOR_RELAYS_STAGING[0] : DOOR_RELAYS[0]);
 const LICENCE_KIND = "etiuda-studio-license", LICENCE_FORMAT = 3, LICENCE_SIG_ALG = "Ed25519";
 /* A trial's licence: src/licence.mjs TRIAL_KIND and TRIAL_FORMAT, held equal by tests/licence-service.mjs. */
 const TRIAL_KIND = "etiuda-studio-trial-license", TRIAL_FORMAT = 1;
@@ -592,7 +599,7 @@ const DESKS_PER_PERSON = 3;
    3; decision 31: "the desk keeps and knocks on a door only where its address is one of the relay
    addresses the build itself trusts (ours), the same list the service pins doors to when it stores them"): DOOR_RELAYS, the
    shipped relay, as src/relay.mjs RELAY_URL writes it into a team row (src/wire.cjs RELAY_ORIGIN without its last slash), taken
-   with or without that slash; and on a staging Worker (one answering under any API_PREFIX but production's) the staging relay
+   with or without that slash; and on the Test Service (onTestService, answering under API_STAGING) the staging relay
    too, DOOR_RELAYS_STAGING. These are the engine's samples' "installed" rows, and on staging its "unpackaged" rows besides (the
    engine's tests/door-relays.json, which the desk reads; its bytes are Studio's tests/fixtures/door-relays.json). doorRelayOk is
    the one judge of a door's address. A door carries no lead's signature over its address, so no lead key, a co-lead's or a stolen
@@ -1290,9 +1297,17 @@ function makeService(o) {
   const LEADS_ON = leadsOn;
   /* WHETHER A RUNNING PAID LICENCE ADMITS AN ORGANISATION: what a person that licence does not seat or lead is told beside their own
      trial, so they know whom to ask. */
-  const orgHolds = async (db, provider, org, now) => !!(await db.prepare("SELECT 1 AS h FROM licences WHERE refunded = 0 "
-    + "AND trial_ends IS NULL AND paid_until > ?1 "
-    + "AND id IN (SELECT licence FROM admits WHERE provider = ?2 AND org = ?3) LIMIT 1").bind(now, provider, org).first());
+  /* trialsBut: on the Test Service, the asking person, and ORG_TRIAL counts too; absent elsewhere, where only a paid licence does. */
+  const orgHolds = async (db, provider, org, now, trialsBut) => !!(await db.prepare("SELECT 1 AS h FROM licences l WHERE (l.refunded = 0 "
+    + "AND l.trial_ends IS NULL AND l.paid_until > ?1 "
+    + "AND l.id IN (SELECT licence FROM admits WHERE provider = ?2 AND org = ?3))" + (trialsBut ? " OR " + ORG_TRIAL("l", "?2", "?3", "?4", "?1") : "")
+    + " LIMIT 1").bind(...[now, provider, org].concat(trialsBut ? [trialsBut] : [])).first());
+  /* THE ORGANISATION'S TRIAL, ON THE TEST SERVICE ALONE (onTestService): every licence there is a trial, so a running Studio trial counts as
+     the organisation's licence where its owner's seat on it came from that organisation; never a desk trial, whose owner leads no team, and
+     never the asker's own. L is the licence's alias; the rest are SQL. */
+  const ORG_TRIAL = (L, provider, org, person, now) => "(" + L + ".refunded = 0 AND " + L + ".seat_source = 'admit' AND " + L + ".trial_ends > " + now
+    + " AND " + L + ".owner IS NOT NULL AND " + L + ".owner <> " + person + " AND substr(IFNULL(" + L + ".trial_unit, ''), 1, " + DESK_TRIAL.length + ") <> '" + DESK_TRIAL + "'"
+    + " AND EXISTS (SELECT 1 FROM seats ts WHERE ts.person = " + L + ".owner AND ts.licence = " + L + ".id AND ts.provider = " + provider + " AND ts.org = " + org + "))";
   /* THE LICENCE WHOSE SEATS FOLLOW ENTRA for a token's tenant (decision 49): one set to "entra" admitting the tenant, never through a
      "person:" row, and not refunded. Where there is one, it alone decides the person's seats by the token's roles. */
   const entraLicence = (db, s) => (s.personal ? null : db.prepare("SELECT " + LICENCE_COLUMNS + " FROM licences WHERE refunded = 0 "
@@ -2180,8 +2195,6 @@ function makeService(o) {
     if (why !== null) throw new Error("a store certificate the relay would refuse: " + why);
     return cert;
   }
-  /* The relay this Worker's stores live on: the staging relay on a staging Worker, else production's. */
-  const relayOf = env => (apiPrefixOf(env) !== API ? DOOR_RELAYS_STAGING[0] : DOOR_RELAYS[0]);
   /* THE STORE-END NOTICE, posted to the relay's notice route at once: true where the relay took it, or holds no such store any more. */
   async function postStoreEnd(cfg, env, row, now) {
     const n = { kind: "etiuda-service-notice", format: 1, what: "store-end", rt: row.rt, mark: await storeMarkOf(cfg, row.code), issued: now, via: cfg.delegation,
@@ -3466,11 +3479,12 @@ function makeService(o) {
   /* The licences `who` may ask, newest paid first, each with its public reference: one admitting their organisation (never through a person),
      one holding an open invitation for their address that no owner's bar refuses (a Join press: taken where the safeguard holds, inviteTakes,
      else a request the lead confirms, askOrTake; board 1017's rule 1), or one where a lead accepted them and it waits for their press
-     ("offered"). */
-  async function askable(db, cfg, who, now) {
+     ("offered"). On the Test Service alone (`staging`), the organisation's running Studio trial besides (ORG_TRIAL). */
+  async function askable(db, cfg, who, now, staging) {
     const q = params();
     const sql = "SELECT l.id AS id, l.owner AS owner, l.seat_source AS source FROM licences l WHERE ((" + JOINABLE(q, now) + " AND ("
       + (who.org ? "l.id IN (SELECT licence FROM admits WHERE provider = " + q(who.provider) + " AND org = " + q(who.org) + ")" : "0") /* plant:ask-org */
+      + (who.org && staging === true ? " OR " + ORG_TRIAL("l", q(who.provider), q(who.org), q(who.person), q(now)) : "")
       + " OR EXISTS (SELECT 1 FROM invites i WHERE i.licence = l.id AND " + inviteFor(q, who, "i") + " AND i.at > " + q(now - INVITE_MS)
         + " AND NOT " + ownerBars(q, who.person, "l.id", now) + ")" /* plant:ask-invited */
       + " OR EXISTS (SELECT 1 FROM asks a WHERE a.licence = l.id AND a.person = " + q(who.person) + " AND a.state = 'offered' AND a.at > " + q(now - ASK_MS) + ")"
@@ -3538,12 +3552,13 @@ function makeService(o) {
      leads to ask"; who sees what, its 2.2: a colleague sees "the leads' names and their teams' names, in the chooser; never an address"): the
      organisation's running paid licence, by its public reference, and its owner (marked the administrator, whom "I do not know" asks) and the
      leads it named, each by their pseudonym on it and the name the service keeps of them, with their teams by id and name. Null for a personal
-     account and where the organisation holds no such licence. */
-  async function leadsFor(db, cfg, s, now) {
+     account and where the organisation holds no such licence. `staging` true on the Test Service alone, where ORG_TRIAL counts too. */
+  async function leadsFor(db, cfg, s, now, staging) {
     if (s.personal) return null;
-    const lic = await db.prepare("SELECT id, owner FROM licences l WHERE l.refunded = 0 AND l.seat_source = 'admit' AND l.trial_ends IS NULL "
-      + "AND l.paid_until > ?1 AND l.id IN (SELECT licence FROM admits WHERE provider = ?2 AND org = ?3) ORDER BY l.paid_until DESC, l.id DESC LIMIT 1")
-      .bind(now, s.provider, s.org).first();
+    const lic = await db.prepare("SELECT id, owner FROM licences l WHERE (l.refunded = 0 AND l.seat_source = 'admit' AND l.trial_ends IS NULL "
+      + "AND l.paid_until > ?1 AND l.id IN (SELECT licence FROM admits WHERE provider = ?2 AND org = ?3))"
+      + (staging === true ? " OR " + ORG_TRIAL("l", "?2", "?3", "?4", "?1") : "") + " ORDER BY l.paid_until DESC, l.id DESC LIMIT 1")
+      .bind(...[now, s.provider, s.org].concat(staging === true ? [s.person] : [])).first();
     if (!lic) return null;
     const rows = await db.prepare("SELECT p.person AS person, p.name AS name, (p.person IS ?2) AS admin FROM persons p WHERE p.person IS ?2 "
       + "OR p.person IN (SELECT person FROM lead_names WHERE licence = ?1) ORDER BY admin DESC, p.name, p.person LIMIT ?3").bind(lic.id, lic.owner, LIST_MAX).all();
@@ -4342,9 +4357,9 @@ function makeService(o) {
          in its place; a lead's later admission moves them at their next sign-in (by name before anything else). With the switch on,
          such a person is seated by the organisation and never reaches the ask. */
       const ask = !s.personal && (!row || isTrial(row))
-        && await orgHolds(c.db, s.provider, s.org, c.now); /* plant:ask-lead */
+        && await orgHolds(c.db, s.provider, s.org, c.now, onTestService(c.env) ? s.person : null); /* plant:ask-lead */
       /* THE LEADS TO ASK beside it (the one act; leadsFor). */
-      const leads = ask ? await leadsFor(c.db, c.cfg, s, c.now) : null; /* plant:leads-desk */
+      const leads = ask ? await leadsFor(c.db, c.cfg, s, c.now, onTestService(c.env)) : null; /* plant:leads-desk */
       /* Signed in with no seat taken: the token spent, once, and the person and the desk key held only by the batch that spends it
          (each where it is still unspent, before the statement that spends it), and held again at a renewal on a licence whose seats
          follow Entra, so its administrator's card counts the desk waiting. False where another request spent it first. */
@@ -4831,7 +4846,7 @@ function makeService(o) {
     async "door/set"(c) {
       const b = c.body;
       if (!exactly(b, ["lead", "t", "doors", "sig"]) || !HEX64.test(String(b.lead)) || !isT(b.t) || !HEX128.test(String(b.sig))
-          || !doorsShape(b.doors, await Q.leadKeyId(b.lead), apiPrefixOf(c.env) !== API)) return malformed();
+          || !doorsShape(b.doors, await Q.leadKeyId(b.lead), onTestService(c.env))) return malformed();
       const no = await signedOk(c.db, c.cfg, Q.doorSetBytes({ lead: b.lead, t: b.t, doors: b.doors }), b.lead, b.sig, b.t, c.now);
       if (no) return unsigned(c, no);
       if (await keyOver(c, b.lead)) return slowDown();
@@ -5819,7 +5834,7 @@ function makeService(o) {
       if (await keyOver(c, b.key)) return slowDown();
       const who = await askerOf(c.db, c.cfg, b.kind, b.key, c.now);
       if (!who) return noSeatHere(); /* plant:ask-who */
-      const lic = (await askable(c.db, c.cfg, who, c.now)).find(x => x.ref === b.licence);
+      const lic = (await askable(c.db, c.cfg, who, c.now, onTestService(c.env))).find(x => x.ref === b.licence);
       if (!lic) return noSeatHere(); /* plant:ask-licence */
       const member = lic.source === "entra";
       const lead = member ? await inviterNamed(c, lic, who, b.lead) : await leadNamed(c.db, c.cfg, lic, b.lead);
@@ -6704,7 +6719,7 @@ async function purgeRetention(db, now) {
   ]));
 }
 
-export { makeService, purgeRetention, keyedHash, KEYED, API, LIMITS, NOTES, NOTE_MAX, LIST_PAGE, LIST_PAGES, SEAT_PAGE, DEVICES_PER_SEAT, TRIAL_DAYS,
+export { makeService, purgeRetention, keyedHash, KEYED, API, API_STAGING, relayOf, LIMITS, NOTES, NOTE_MAX, LIST_PAGE, LIST_PAGES, SEAT_PAGE, DEVICES_PER_SEAT, TRIAL_DAYS,
   LICENCE_KIND, LICENCE_FORMAT, TRIAL_KIND, TRIAL_FORMAT, PAID_ENDED,
   PROVIDER_DEFAULTS, CONSUMERS_TENANT, TRIAL_ONCE_PER, TRIAL_SEATS, TRIAL_PERSONAL_SEATS, RETENTION_DAYS, RETENTION_MS, KID_REFRESH_MS, KEYS_TTL_MIN,
   KEYS_TTL_MAX, NO_KEY, PERSON, PERSONAL, DESK_TRIAL, DESKS_PER_PERSON, PROOF_DAYS, PROOF_ASK_DAYS, RENEW_IAT_MS, CERT_KIND, CERT_FORMAT,

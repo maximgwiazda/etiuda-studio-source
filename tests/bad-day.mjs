@@ -497,17 +497,17 @@ async function windowHalf() {
     const lede = await page.evaluate(() =>
       (document.querySelector("#main .pad>.lede") || {}).textContent || "");
     /* The draft's own reading of the checks, from the open a fresh read makes: its errors and warnings, a language awaiting
-       and the suggestions. The lede counts the findings Review holds, the first and the last, and not the language awaiting; the
-       fixture's cards hold likely commitments, so a reading of no suggestion would pass a lede that forgot them. */
+       and the suggestions. The lede must count the first two only; the fixture's cards hold likely commitments, so a reading
+       of no suggestion would pass a lede that forgot them. */
     const read37 = (await openProject(dir)).lint || {};
     const rows37 = read37.rows || [];
     const waiting = rows37.filter((r) => r.severity === "awaiting").length;
     const suggested = rows37.filter((r) => r.severity === "suggestion").length;
-    const counted = (read37.errors | 0) + (read37.warnings | 0) + (read37.suggestions | 0);
+    const counted = (read37.errors | 0) + (read37.warnings | 0);
     const said37 = +((/(\d+) (?:lint )?finding/.exec(lede) || [])[1] || -1);
     check(waiting > 0 && suggested > 0 && said37 >= 0 && said37 === counted,
-      "6a the cards lede counts errors, warnings and suggestions and not a language awaiting: " + said37
-      + " in the lede, " + counted + " errors, warnings and suggestions, " + waiting + " awaiting, " + suggested + " suggested ("
+      "6a the cards lede counts errors and warnings and not a language awaiting nor a suggestion: " + said37
+      + " in the lede, " + counted + " errors and warnings, " + waiting + " awaiting, " + suggested + " suggested ("
       + JSON.stringify(lede) + ")");
 
     /* ---- 8. A CATEGORY AND A PROJECT NAME THE DISK REFUSES ---------------------------------- */

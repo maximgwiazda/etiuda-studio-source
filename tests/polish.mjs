@@ -160,7 +160,7 @@ const COLLECT = `(() => {
 /* THE ROW IS OPENED FROM THE LIBRARY (board 982 E, 2026-11-11): Overview shows a catalog only once it has been opened, as one
    of its four recent cards, so a project this leg planted and never opened has its Open in the Library alone. The home tab
    first, from wherever the window stands, then the rail's Library, then the row by its folder. `seen`, where given, is handed
-   what the Library painted once its Draft and Findings cells have filled in, as the screen "library": the table that was the
+   what the Library painted once its Draft and Checks cells have filled in, as the screen "library": the table that was the
    projects screen's until board 982 E, with the built sentences 4f looks for. */
 async function openFromLibrary(page, projectDir, seen) {
   await pressWhen(page, '#tabs [data-act="to-projects"]', { who: "tests/polish.mjs" });
@@ -501,7 +501,7 @@ function screensHeld(plScreens, enScreens) {
   if ((plScreens || []).length < SCREEN_KEYS.length) missing.push("screens under " + SCREEN_KEYS.length);
   return { ok: missing.length === 0 && untranslated.length === 0, missing, untranslated };
 }
-const FEW_KEYS = ["{N} days ago","{N} weeks ago","{N} months ago","{N} years ago","{N} revs","{N} replies","{N} places","{N} replies ticked","{N} findings","{N} errors","{N} warnings","{N} rows","{N} columns","{N} uses","{N} categories","{N} scenarios","{N} changes","{N} problems","{N} unexpected differences","{N} pairs","{N} cells","{N} times","{N} more replies","{N} asks","{N} characters","{N} revisions kept","{N} new replies","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} more paths on the map","{N} findings","{N} words","{N} replies changed","{N} replies retired","{N} replies as in rev {REV}","{N} replies go out in rev {REV}","{N} replies, every one new","{N} team members","{N} more are named and not admitted yet."];
+const FEW_KEYS = ["{N} days ago","{N} weeks ago","{N} months ago","{N} years ago","{N} revs","{N} replies","{N} places","{N} replies ticked","{N} findings","{N} errors","{N} warnings","{N} suggestions","{N} rows","{N} columns","{N} uses","{N} categories","{N} scenarios","{N} changes","{N} problems","{N} unexpected differences","{N} pairs","{N} cells","{N} times","{N} more replies","{N} asks","{N} characters","{N} revisions kept","{N} new replies","{N} labels","{N} removals","{N} catalog fields","{N} fields","{N} names","{N} more paths on the map","{N} findings","{N} words","{N} replies changed","{N} replies retired","{N} replies as in rev {REV}","{N} replies go out in rev {REV}","{N} replies, every one new","{N} team members","{N} more are named and not admitted yet."];
 function fewFormsHeld(few, plainLen) {
   const missing = missingMembers(few, FEW_KEYS, false);
   if ((few || []).length < FEW_KEYS.length) missing.push("few-forms under " + FEW_KEYS.length);
@@ -856,10 +856,10 @@ async function main(argv) {
     + " of them, so the check can see what it is looking for");
 
   /* The sentences a frame builds, which carry no key of their own and would pass 4d untouched. */
-  /* "lint findings" left the list on 2026-11-22: no frame in ui/app.js builds it any longer. The Library's Draft and Findings
+  /* "lint findings" left the list on 2026-11-22: no frame in ui/app.js builds it any longer. The Library's Draft and Checks
      sentences took its place (and one more), being the frames the walk now paints where the projects table painted its own. */
   /* "kept so far" left the list with the publish window's archive row, which no longer stands. */
-  const FRAGMENTS = ["unfixed since the last publish", "edits not published", "findings",
+  const FRAGMENTS = ["unfixed since the last publish", "edits not published", "to look at",
     " replies.", "days ago", "weeks ago", "a moment ago", "never published", "no folder chosen"];
   const frag = [];
   plFlat.forEach(([screen, v]) => FRAGMENTS.forEach(f => {

@@ -2569,15 +2569,14 @@ answer("studio:discard-untouched", async (e, dir) => guard(async () => {
 /* Draft and Checks for one Library row, after the table is on screen, and the same read for the Overview's cards. Only a catalog
    Studio lists is read. A row that names anything else is answered with nothing to fill, as a stray row was, and the path is not
    read. `findings` is the part of Checks that waits in the Review (its errors and warnings), which the Overview says by that name;
-   `checks` is what the Library's Findings counts, the findings the Review holds (errors, warnings and suggestions), never a language
-   still awaited; `damaged`, a file Studio cannot take for the catalog, which Findings says in place of a count. */
+   `damaged`, a file Studio cannot take for the catalog, which Checks says in place of a count. */
 answer("studio:row-facts", async (e, dir) => guard(async () => {
   const home = projectPlace(dir);
   if (!home) return { changes: null, checks: null, findings: null, damaged: false };
   const changes = await thread.call("changesCount", home);
   const lint = await thread.call("lintProject", home);
   const findings = (lint.errors | 0) + (lint.warnings | 0);
-  const checks = findings + (lint.suggestions | 0);
+  const checks = findings + (lint.awaiting | 0) + (lint.suggestions | 0);
   return { changes, checks, findings, damaged: !!lint.damaged };
 }));
 

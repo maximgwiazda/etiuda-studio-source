@@ -28,6 +28,11 @@
  *   st15 the signature once at opening (board 1081): the credit shows in the event's place for six seconds, a little dimmer than an
  *        event, in both languages and with no "v" before the version; any event or problem replaces it at once and it never returns
  *
+ * Every timed read is taken against the page's own clock, never after a wait of the leg's own: a log kept inside the page from its first
+ * frame (window.__ln, one record at each change of the line, stamped with performance.now) says what the line held at any moment of the
+ * page's time, and the leg reads it afterwards. An act that must land inside a window (the second save, an event while the credit stands)
+ * is pressed in the page at a mark on that same clock, and a red says whether the page was off its stated time or the leg was late.
+ *
  * Plants stay off; a guard here is a drawing's measure, not a floor. STATUS_TEXT_ONLY=<id> runs one leg.
  */
 import fs from "node:fs";
@@ -42,6 +47,8 @@ const URL_ = "file:///" + path.join(UI_DIR, "index.html").split(path.sep).join("
 const ONLY = process.env.STATUS_TEXT_ONLY || "";
 /* STATUS_TEXT_FORCE_REDUCED=1 launches Chrome as a runner that reports prefers-reduced-motion: reduce, as the hosted one does. */
 const FORCE_REDUCED = !!process.env.STATUS_TEXT_FORCE_REDUCED;
+/* STATUS_TEXT_CPU=<n> slows every page's CPU n times (the DevTools throttle): how a runner slower than this desk is stood in for. */
+const CPU = Math.max(1, Number(process.env.STATUS_TEXT_CPU) || 1);
 const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium",
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
@@ -55,6 +62,7 @@ function check(id, ok, line, detail) {
   if (!ok) { fails++; process.stdout.write("  FAIL " + id + " " + line + (detail !== undefined ? ": " + JSON.stringify(detail) : "") + "\n"); }
   else process.stdout.write("  ok   " + id + " " + line + "\n");
 }
+async function slowed(page) { if (CPU > 1) await (await page.target().createCDPSession()).send("Emulation.setCPUThrottlingRate", { rate: CPU }); return page; }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /* A leg that throws is one failure, named, and the others go on. */
 const guard = (name, p) => p.catch((e) => { checks++; fails++; process.stdout.write("  FAIL " + name + " threw: " + String((e && e.message) || e).split("\n")[0] + "\n"); });
@@ -83,7 +91,7 @@ const bridge = (o) => `(() => {
     projects: async () => ({ root: "C:/synth", made: true, projects: [{ dir: CATALOG.dir, name: CATALOG.name, counts: CATALOG.counts }] }),
     open: async () => JSON.parse(JSON.stringify(CATALOG)),
     tabs: async () => [],
-    host: async () => ({ version: "0.1.0", theme: O.theme, signIn: ["google"], providers: ["google"], tour: { offered: true, taken: true }, lang: O.lang }),
+    host: async () => ({ tabs: O.restore ? { open: [{ dir: O.dir, name: "Sample Catalog", rev: 1, id: "sample" }], on: O.dir } : undefined, version: "0.1.0", theme: O.theme, signIn: ["google"], providers: ["google"], tour: { offered: true, taken: true }, lang: O.lang }),
     licence: async () => ({ ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex" }),
     teams: async () => ({ ok: true, teams: [] }),
     proposals: async () => [], aiDrafts: async () => [], aiSettings: async () => ({}),
@@ -129,9 +137,58 @@ async function waitSaying(page, sel, timeout) {
     throw new Error("waiting for " + sel + " failed; the page held " + JSON.stringify(held) + ", errors " + JSON.stringify((page.__errs || []).slice(0, 3)));
   }
 }
+/* THE LINE'S LOG, kept in the page from its first frame: a record at each change of #sbEvent (shown or not, its words, whether it is the
+   credit, its ink; the credit's first record also its pointer, bold words and blur), stamped with the page's own performance.now. A change
+   of the line's hidden is stamped where the page makes it, not where the observer is told of it: a slow page runs on through the rest of
+   its task before the observer hears, and the six seconds are the page's own from that moment. */
+const lineLogScript = () => {
+  window.__ln = [];
+  let flipped = null, was = true;
+  const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "hidden");
+  Object.defineProperty(HTMLElement.prototype, "hidden", { configurable: true, enumerable: own.enumerable, get() { return own.get.call(this); },
+    set(v) { if (this.id === "sbEvent" && !!v !== !!own.get.call(this)) flipped = performance.now(); own.set.call(this, v); } });
+  document.addEventListener("DOMContentLoaded", () => {
+    const el = document.querySelector("#sbEvent");
+    if (!el) return;
+    const note = () => {
+      const hidden = !!el.hidden, t = hidden !== was && flipped !== null ? flipped : performance.now();
+      was = hidden; flipped = null;
+      const k = hidden ? null : el.querySelector(".sb-t, .sb-p");
+      const rec = { t, hidden, text: hidden ? "" : el.textContent, sig: el.classList.contains("sig"), ink: k ? getComputedStyle(k).color : "" };
+      if (!hidden && rec.sig && !window.__sigAt) {
+        window.__sigAt = Date.now(); window.__sigPerf = t;
+        rec.snap = { pe: getComputedStyle(document.querySelector("#sbar")).pointerEvents, bold: Array.from(el.querySelectorAll("b")).map((x) => x.textContent), blur: getComputedStyle(el, "::before").backdropFilter };
+      }
+      window.__ln.push(rec);
+    };
+    new MutationObserver(note).observe(el, { attributes: true, childList: true, characterData: true, subtree: true });
+    if (!el.hidden) note();
+  });
+};
+const lnOf = (page) => page.evaluate(() => window.__ln.slice());
+/* what the line held at page time t: the last record at or before it (null before the first) */
+const stateAt = (ln, t) => { let s = null; for (const r of ln) { if (r.t <= t) s = r; else break; } return s; };
+const textAt = (ln, t) => { const s = stateAt(ln, t); return s && !s.hidden ? s.text : null; };
+/* each stretch the line stood, split where the credit gives way to an event: { on, off (null while it stands), rec: its first record } */
+function spansOf(ln) {
+  const out = []; let cur = null;
+  for (const r of ln) {
+    if (r.hidden) { if (cur) { cur.off = r.t; cur = null; } continue; }
+    if (cur && cur.rec.sig !== r.sig) { cur.off = r.t; cur = null; }
+    if (!cur) { cur = { on: r.t, off: null, rec: r }; out.push(cur); }
+  }
+  return out;
+}
+/* the page's own time reaches t (a page time from its clock) */
+const untilPage = (page, t) => page.waitForFunction((x) => performance.now() >= x, { polling: 50, timeout: 30000 }, t);
+/* the span of the event the last save drew, by the stub's stamp of that save on the page's clock */
+async function eventSpan(page) {
+  const save = await page.evaluate(() => window.__saveAt), ln = await lnOf(page);
+  return { save, ln, sp: spansOf(ln).find((s) => !s.rec.sig && s.on >= save) || null };
+}
 async function boot(browser, o) {
-  const opt = Object.assign({ w: 1280, h: 820, theme: "light", lang: "en", dir: DIR, still: false, update: false, sig: false }, o || {});
-  const page = await browser.newPage();
+  const opt = Object.assign({ w: 1280, h: 820, theme: "light", lang: "en", dir: DIR, still: false, update: false, sig: false, restore: false, nav: true }, o || {});
+  const page = await slowed(await browser.newPage());
   page.__errs = [];
   page.on("pageerror", (e) => page.__errs.push(e.message));
   await page.setViewport({ width: opt.w, height: opt.h });
@@ -140,15 +197,7 @@ async function boot(browser, o) {
   await page.evaluateOnNewDocument(bridge(opt));
   /* THE OPENING IS OVER WHEN THE CREDIT HAS SHOWN: it is drawn once the start-up's reads are done, which a slow machine reaches
      well after the band and the rail are there. The moment it first shows is kept, so a leg acts only after it. */
-  await page.evaluateOnNewDocument(() => {
-    document.addEventListener("DOMContentLoaded", () => {
-      const el = document.querySelector("#sbEvent");
-      if (!el) return;
-      const seen = () => { if (!window.__sigAt && el.classList.contains("sig") && !el.hidden) window.__sigAt = Date.now(); };
-      new MutationObserver(seen).observe(el, { attributes: true, attributeFilter: ["class", "hidden"] });
-      seen();
-    });
-  });
+  await page.evaluateOnNewDocument(lineLogScript);
   await page.goto(URL_, { waitUntil: "load" });
   /* the opening must end: a credit that never shows is a red that says so, not a leg run on a page still starting */
   await page.waitForFunction(() => !!window.__sigAt, { timeout: 20000 }).catch(async () => {
@@ -156,12 +205,16 @@ async function boot(browser, o) {
     throw new Error("the opening's credit never showed within 20 s, so the opening did not end; the line held " + JSON.stringify(line) + ", errors " + JSON.stringify((page.__errs || []).slice(0, 3)));
   });
   await page.waitForFunction(() => document.documentElement.dataset.theme && document.querySelector("#btnMenu"), { timeout: 15000 });
-  await waitSaying(page, 'a[data-act="home"][data-v="library"]', 10000);
-  await page.click('a[data-act="home"][data-v="library"]');
-  await waitSaying(page, '[data-act="open"][data-dir], [data-act="to-project"][data-dir]', 10000);
-  await page.click('[data-act="open"][data-dir], [data-act="to-project"][data-dir]');
+  if (!opt.nav) return page;
+  /* a restored tab opens the catalog as the start-up ends, so a leg that has to act inside the credit's six seconds has no walk to make */
+  if (!opt.restore) {
+    await waitSaying(page, 'a[data-act="home"][data-v="library"]', 10000);
+    await page.click('a[data-act="home"][data-v="library"]');
+    await waitSaying(page, '[data-act="open"][data-dir], [data-act="to-project"][data-dir]', 10000);
+    await page.click('[data-act="open"][data-dir], [data-act="to-project"][data-dir]');
+  }
   await waitSaying(page, 'a[data-act="section"][data-v="paths"]', 10000);
-  await sleep(250);
+  if (!opt.sig) await sleep(250);
   /* The credit shows for six seconds at each opening; a leg that is not about it waits for it to go, so its first event is its own. */
   if (!opt.sig) await page.waitForFunction(() => { const e = document.querySelector("#sbEvent"); return !e || e.hidden; }, { timeout: 12000 }).catch(async () => {
     const line = await page.evaluate(() => { const e = document.querySelector("#sbEvent"); return e ? { cls: e.className, text: e.textContent.slice(0, 60) } : null; }).catch(() => "unread");
@@ -170,16 +223,34 @@ async function boot(browser, o) {
   return page;
 }
 /* The first reply's editor opened, and a word typed into its text and saved by the window's Save. */
-async function openEditor(page) {
+async function openEditor(page, settle) {
   await page.click('tr[data-id="c1"] [data-act="card-edit"]'); /* a click on a row now only chooses it; the edit glyph opens */
   await waitSaying(page, 'textarea[data-f="body"][data-l="en"]', 8000);
-  await sleep(300);
+  await sleep(settle === undefined ? 300 : settle);
 }
-/* moved: was typed alone, the save landing after the page's pause; the window holds its typing until its Save, so Save is pressed */
+/* The word goes in as one insertion (a key at a time is a round trip each, and a slow runner spends seconds on them); the window holds its
+   typing until its Save, so Save is pressed. Answers the page time of that press. */
 async function typeWord(page, word) {
+  await typeIn(page, word);
+  return page.evaluate(() => { const b = document.querySelector('.edw:not([hidden]) [data-act="ce-save"]'); if (b) b.click(); return performance.now(); });
+}
+/* For a leg that has seconds to spare and no more: the whole act (the edit glyph, the editor's field, the word, Save) is done in the page,
+   with no round trip between its steps. Answers the page time of the Save, or null when the field never came. */
+const pressInPage = (page, word, problemMode) => page.evaluate((w, mode) => new Promise((done) => {
+  const until = performance.now() + 9000;
+  if (mode) window.__mode = mode;
+  const g = document.querySelector('tr[data-id="c1"] [data-act="card-edit"]'); if (g) g.click();
+  (function go() {
+    const ta = document.querySelector('textarea[data-f="body"][data-l="en"]');
+    if (!ta) { if (performance.now() > until) done(null); else setTimeout(go, 10); return; }
+    ta.focus(); ta.value = ta.value + w; ta.dispatchEvent(new Event("input", { bubbles: true }));
+    const b = document.querySelector('.edw:not([hidden]) [data-act="ce-save"]'); if (b) b.click();
+    done(performance.now());
+  })();
+}), word || " More.", problemMode || "");
+async function typeIn(page, word) {
   await page.focus('textarea[data-f="body"][data-l="en"]');
-  await page.keyboard.type(word || " More.");
-  await page.evaluate(() => { const b = document.querySelector('.edw:not([hidden]) [data-act="ce-save"]'); if (b) b.click(); });
+  await page.keyboard.sendCharacter(word || " More.");
 }
 async function eventShown(page, within) {
   try { await page.waitForFunction(() => { const e = document.querySelector("#sbEvent"); return e && !e.hidden && e.textContent.length > 0; }, { timeout: within || 4000 }); return true; }
@@ -278,16 +349,17 @@ async function main() {
     await typeWord(page);
     await eventShown(page);
     await page.mouse.move(640, 300);
-    await sleep(5200);
-    const still = await ev(page);
-    await sleep(2000);
-    const gone = await ev(page);
+    /* read from the page's own log of the line: 5.2 s and 7.2 s after the event first showed, on the page's clock, whenever the leg looks */
+    const saved = await eventSpan(page);
+    if (saved.sp) await untilPage(page, saved.sp.on + 7400); else await sleep(8000);
+    const lg = await lnOf(page), sp = spansOf(lg).find((x) => saved.sp && x.on === saved.sp.on) || null;
+    const still = sp ? textAt(lg, sp.on + 5200) : null, gone = sp ? textAt(lg, sp.on + 7200) : "no event shown";
     const seen = await seenOf(page);
-    const on = seen.find((f) => !f[1]), off = seen.find((f) => on && f[0] > on[0] && f[1]);
+    const on = seen.find((f) => !f[1]);
     const dips = seen.filter((f) => !f[1] && f[4] < 1);
-    const stayed = on && off ? (off[0] - on[0]) / 1000 : 0;
+    const stayed = sp && sp.off !== null ? (sp.off - sp.on) / 1000 : 0;
     check("st3", !!still && gone === null && stayed > 5.8 && stayed < 6.6 && dips.length > 1,
-      "an event stays six seconds and fades in and out", { stayed, dips: dips.length, still, gone });
+      "an event stays six seconds and fades in and out", { stayed, dips: dips.length, still, gone, blame: sp ? "page: the event's own run, on the page's clock" : "page: no event shown after the save, which the stub took at " + saved.save });
     const inFirst = seen.find((f) => !f[1]);
     check("st3", inFirst && inFirst[4] < 1, "it comes in on a fade from nothing", inFirst);
     /* THE FADE IS NEVER THE HOST'S OPACITY: that would make the line the backdrop root of its ::before and kill the blur until the fade ends. */
@@ -322,26 +394,31 @@ async function main() {
     await typeWord(page);
     await eventShown(page);
     const first = await ev(page);
-    /* the second save comes 3.6 s after the first one's own moment, not after the leg noticed it, which a slow machine notices late */
-    await page.waitForFunction(() => performance.now() - window.__saveAt >= 3600, { polling: 50, timeout: 10000 });
-    await page.evaluate(() => { window.__muts = []; new MutationObserver((l) => l.forEach((r) => window.__muts.push(r.type + ":" + (r.attributeName || "") + ":" + (r.target.className || r.target.id))))
-      .observe(document.querySelector("#sbEvent"), { childList: true, attributes: true, characterData: true, subtree: true }); });
+    const save1 = await page.evaluate(() => window.__saveAt), saves0 = await page.evaluate(() => window.__saves);
+    /* the second body is typed once the first save has settled, and its Save is pressed in the page 3.6 s after the first save's own moment
+       on the page's clock; the leg's own speed decides only whether the typing was done by then */
+    await untilPage(page, save1 + 600);
+    await typeIn(page, " Again.");
+    const typedBy = await page.evaluate(() => performance.now());
     await sample(page);
-    const saves0 = await page.evaluate(() => window.__saves);
-    await typeWord(page, " Again.");
-    await sleep(900);
+    const press = await page.evaluate(() => new Promise((done) => { const at = window.__saveAt + 3600;
+      (function go() { if (performance.now() >= at) { const b = document.querySelector('.edw:not([hidden]) [data-act="ce-save"]'); if (b) b.click(); done({ at, now: performance.now() }); } else setTimeout(go, 10); })(); }));
+    await page.waitForFunction((n) => window.__saves > n, { timeout: 4000 }, saves0).catch(() => {});
     const saves1 = await page.evaluate(() => window.__saves);
-    /* the second save's moment on the sampler's clock: the typing before it takes its own time on a slow machine */
-    const saveAt = await page.evaluate(() => Math.round(window.__saveAt - window.__t0));
-    await sleep(3600);
-    const mid = await ev(page), midMuts = await page.evaluate(() => window.__muts.slice());
-    await sleep(2900);
-    const gone = await ev(page);
-    const seen = await seenOf(page), muts = midMuts;
-    const wentAt = (seen.find((f) => f[1]) || [0])[0];
-    const live = seen.filter((f) => f[0] > 900 && f[0] < wentAt - 400);
-    check("st5", saves1 > saves0 && mid === first && muts.length === 0 && live.every((f) => !f[1] && f[2] === 1 && f[4] === 1) && gone === null && wentAt - saveAt > 6000 && wentAt - saveAt < 7300,
-      "the same event again restarts the clock and does not blink: no write to the line, no dip, gone six seconds after the second", { saves0, saves1, muts, saveAt, wentAt, mid, first, dips: live.filter((f) => f[1] || f[2] !== 1).length });
+    const saveAt = await page.evaluate(() => window.__saveAt), t0 = await page.evaluate(() => window.__t0);
+    await untilPage(page, saveAt + 7500);
+    const lg = await lnOf(page), seen = await seenOf(page);
+    const sp = spansOf(lg).find((x) => !x.rec.sig && x.on >= save1) || null;
+    const wentAt = sp && sp.off !== null ? sp.off - saveAt : 0;
+    const muts = lg.filter((r) => r.t >= press.now && r.t <= saveAt + 4500);
+    const mid = textAt(lg, saveAt + 4500), gone = textAt(lg, saveAt + 7400);
+    const live = seen.filter((f) => t0 + f[0] > saveAt + 900 && t0 + f[0] < (sp && sp.off !== null ? sp.off : saveAt) - 400);
+    const lag = Math.round(press.now - press.at), ended = sp && sp.off !== null && sp.off <= saveAt;
+    const blame = ended ? (sp.off - save1 < 3600 + lag && lag < 500 ? "page: the first event ended " + Math.round(sp.off - save1) + " ms after its save, short of its six seconds"
+      : "leg: Save pressed " + lag + " ms past its mark, typed by " + Math.round(typedBy - save1) + " ms, after the first event had gone at " + Math.round(sp.off - save1) + " ms")
+      : lag >= 500 ? "leg: Save pressed " + lag + " ms past its mark" : "page: the restart, on the page's clock";
+    check("st5", saves1 > saves0 && !ended && mid === first && muts.length === 0 && live.every((f) => !f[1] && f[2] === 1 && f[4] === 1) && gone === null && wentAt > 6000 && wentAt < 7300,
+      "the same event again restarts the clock and does not blink: no write to the line, no dip, gone six seconds after the second", { saves0, saves1, muts: muts.length, wentAt: Math.round(wentAt), mid, first, dips: live.filter((f) => f[1] || f[2] !== 1).length, blame });
 
     /* the newest replaces the last: a save, then an Undo, in one line */
     const p2 = await boot(browser);
@@ -418,7 +495,8 @@ async function main() {
     await sample(page);
     await typeWord(page);
     await eventShown(page);
-    await sleep(7000);
+    const saved = await eventSpan(page);
+    if (saved.sp) await untilPage(page, saved.sp.on + 7000); else await sleep(7000);
     const seen = await seenOf(page);
     const on = seen.find((f) => !f[1]), after = seen.filter((f) => f[0] > on[0]);
     const off = after.find((f) => f[1]);
@@ -573,28 +651,39 @@ async function main() {
   /* A colour's alpha, from rgb(), rgba() or the color(srgb ... / a) a mixed colour computes to. */
   const alphaOf = (c) => { const s = String(c || ""), slash = /\/\s*([\d.]+)/.exec(s); if (slash) return parseFloat(slash[1]);
     const m = /rgba?\(([^)]*)\)/.exec(s); if (!m) return NaN; const p = m[1].split(",").map((x) => x.trim()); return p.length > 3 ? parseFloat(p[3]) : 1; };
+  /* The credit stood when the leg pressed Save: its own record from the log, the page's clock against the mark. A red says which was late. */
+  function creditHeld(spans, pressed) {
+    const c = spans.find((x) => x.rec.sig) || null;
+    if (pressed === null) return { ok: false, text: c ? c.rec.text : null, credit: null, blame: "leg: the editor's field never came within 9 s" };
+    if (!c) return { ok: false, text: null, credit: null, blame: "page: the credit never showed" };
+    const credit = { onToPress: Math.round(pressed - c.on), ranFor: c.off === null ? null : Math.round(c.off - c.on) };
+    if (c.off === null || c.off >= pressed) return { ok: true, text: c.rec.text, credit };
+    return { ok: false, text: c.rec.text, credit, blame: c.off - c.on < 5800 ? "page: the credit went after " + credit.ranFor + " ms, short of its six seconds"
+      : "leg: Save pressed " + credit.onToPress + " ms after the credit first showed, past its " + credit.ranFor + " ms" };
+  }
   legs.push(guard("st15 (the signature: six seconds, once)", withBrowser(async (browser) => {
     if (!want("st15")) return;
-    const page = await browser.newPage();
+    const page = await slowed(await browser.newPage());
     await page.setViewport({ width: 1280, height: 820 });
     await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
     await page.evaluateOnNewDocument(bridge({ w: 1280, h: 820, theme: "light", lang: "en", dir: DIR, update: false }));
+    await page.evaluateOnNewDocument(lineLogScript);
     /* the sampler runs from the document's first frame, so the line's whole life is seen */
     await page.evaluateOnNewDocument(`(() => { window.__seen = []; const t0 = performance.now();
       (function f() { const e = document.querySelector("#sbEvent");
         window.__seen.push([Math.round(performance.now() - t0), !e || e.hidden, e ? e.textContent : "", e ? e.classList.contains("sig") : false]); requestAnimationFrame(f); })(); })();`);
     await page.goto(URL_, { waitUntil: "load" });
-    await page.waitForFunction(() => window.__seen.some((f) => !f[1]), { timeout: 15000 }).catch(() => {});
-    await sleep(900);
-    const said = await ev(page), col = await textColor(page);
-    const look = await page.evaluate(() => { const b = document.querySelector("#sbar"), e = document.querySelector("#sbEvent");
-      return { pe: getComputedStyle(b).pointerEvents, bold: Array.from(e.querySelectorAll("b")).map((x) => x.textContent), blur: getComputedStyle(e, "::before").backdropFilter }; });
-    await sleep(7500);
-    const seen = await seenOf(page), on = seen.find((f) => !f[1]), off = on && seen.find((f) => f[0] > on[0] && f[1]);
-    const stayed = on && off ? (off[0] - on[0]) / 1000 : 0;
-    check("st15", said === SIG.en && !/\bv\d/.test(said || ""), "at opening the status text's place says the credit, the version without a v", said);
-    check("st15", stayed > 5.8 && stayed < 6.8, "it stays six seconds, fade included", { stayed });
-    check("st15", seen.filter((f) => !f[1]).every((f) => f[2] === SIG.en) && seen.filter((f) => f[0] > off[0] + 100).every((f) => f[1]),
+    await page.waitForFunction(() => !!window.__sigAt, { timeout: 15000 }).catch(() => {});
+    /* the credit's words, ink and look are the page's own record of its first showing, and its six seconds run from that moment on the page's clock */
+    const first = spansOf(await lnOf(page)).find((x) => x.rec.sig) || null;
+    if (first) await untilPage(page, first.on + 7500);
+    const lg = await lnOf(page), cs = first && spansOf(lg).find((x) => x.on === first.on), seen = await seenOf(page);
+    const said = first ? first.rec.text : null, col = first ? first.rec.ink : "", look = first ? first.rec.snap : {};
+    const on = seen.find((f) => !f[1]), off = on && seen.find((f) => f[0] > on[0] && f[1]);
+    const stayed = cs && cs.off !== null ? (cs.off - cs.on) / 1000 : 0;
+    check("st15", said === SIG.en && !/\bv\d/.test(said || ""), "at opening the status text's place says the credit, the version without a v", { said, blame: "page: the credit's first showing" });
+    check("st15", stayed > 5.8 && stayed < 6.8, "it stays six seconds, fade included", { stayed, blame: "page: the credit's own run, on the page's clock" });
+    check("st15", seen.filter((f) => !f[1]).every((f) => f[2] === SIG.en) && !!off && seen.filter((f) => f[0] > off[0] + 100).every((f) => f[1]),
       "nothing else shows before it or after it: it does not come back", { after: seen.filter((f) => off && f[0] > off[0] + 100 && !f[1]).length });
     check("st15", look.pe === "none" && look.bold.join("|") === "Max Gwiazda|0.1.0|Etiuda Source-Available Licence 1.0" && look.blur === "blur(2.5px)", "it takes no pointer, bolds the name before the ©, the version and the licence, and has the event's blur", look);
     /* slightly dimmer than an event: the same words in the same ink, less opaque */
@@ -609,15 +698,16 @@ async function main() {
   })));
   legs.push(guard("st15 (news replaces it and it never returns)", withBrowser(async (browser) => {
     if (!want("st15")) return;
-    const page = await boot(browser, { sig: true });
-    const first = await ev(page);
-    await openEditor(page);
-    await typeWord(page);
+    /* the catalog is open as the start-up ends, and the editor's word is pressed in the page at once, inside the credit's six seconds on the page's clock */
+    const page = await boot(browser, { sig: true, restore: true });
+    const pressed = await pressInPage(page);
     const gotEv = await page.waitForFunction(() => { const e = document.querySelector("#sbEvent"); return e && !e.hidden && /draft saved/.test(e.textContent); }, { timeout: 4000 }).then(() => true, () => false);
     const mid = await page.evaluate(() => { const e = document.querySelector("#sbEvent"); return { text: e.textContent, sig: e.classList.contains("sig"), lines: Array.from(document.querySelectorAll("#sbar .stx")).filter((x) => !x.hidden).length }; });
-    check("st15", first === SIG.en && gotEv && !mid.sig && mid.text.indexOf("Created by") < 0 && mid.lines === 1,
-      "an event replaces the credit at once, in place, and the credit is not under it", { first, mid });
-    await sleep(7500);
+    const held = creditHeld(spansOf(await lnOf(page)), pressed);
+    check("st15", held.ok && held.text === SIG.en && gotEv && !mid.sig && mid.text.indexOf("Created by") < 0 && mid.lines === 1,
+      "an event replaces the credit at once, in place, and the credit is not under it", { first: held.text, mid, blame: held.blame || "page: the replacement" });
+    const evOn = spansOf(await lnOf(page)).find((x) => !x.rec.sig && x.on >= pressed);
+    if (evOn) await untilPage(page, evOn.on + 7500); else await sleep(7500);
     await page.keyboard.press("Escape");
     await sleep(500);
     await page.click('a[data-act="section"][data-v="changes"]').catch(() => {});
@@ -626,26 +716,21 @@ async function main() {
     await page.close();
 
     /* a problem replaces it too */
-    const p2 = await boot(browser, { sig: true });
-    const before = await ev(p2);
-    /* how long the credit had stood when it was read, and what the line held then: a red says whether it had run its six seconds */
-    const credit = await p2.evaluate(() => ({ age: window.__sigAt ? Date.now() - window.__sigAt : null,
-      line: ((document.querySelector("#sbEvent") || {}).className || "") }));
-    await openEditor(p2);
-    await p2.evaluate(() => { window.__mode = "disk"; });
-    await typeWord(p2);
+    const p2 = await boot(browser, { sig: true, restore: true });
+    const pressed2 = await pressInPage(p2, " More.", "disk");
     await problemShown(p2);
     const after = await ev(p2);
-    check("st15", before === SIG.en && !!(await pr(p2)) && after === null, "a problem takes the credit's place at once", { before, after, credit });
-    await sleep(7000);
+    const held2 = creditHeld(spansOf(await lnOf(p2)), pressed2);
+    check("st15", held2.ok && held2.text === SIG.en && !!(await pr(p2)) && after === null, "a problem takes the credit's place at once", { before: held2.text, after, credit: held2.credit, blame: held2.blame || "page: the replacement" });
+    await untilPage(p2, pressed2 + 7000);
     check("st15", (await ev(p2)) === null, "and the credit does not come back when the problem stands", await ev(p2));
     await p2.close();
   })));
   legs.push(guard("st15 (Polish, dark)", withBrowser(async (browser) => {
     if (!want("st15")) return;
-    const page = await boot(browser, { lang: "pl", theme: "dark", sig: true });
-    const said = await ev(page);
-    const col = await textColor(page);
+    const page = await boot(browser, { lang: "pl", theme: "dark", sig: true, nav: false });
+    const first = spansOf(await lnOf(page)).find((x) => x.rec.sig) || null;
+    const said = first ? first.rec.text : null, col = first ? first.rec.ink : "";
     check("st15", said === SIG.pl && !/\bv\d/.test(said || "") && alphaOf(col) < 1, "in Polish and in the dark theme the credit is the Polish words, the version without a v, and dim", { said, col });
     await page.close();
   })));
