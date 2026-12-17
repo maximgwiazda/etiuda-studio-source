@@ -33,7 +33,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
   function checksWords(p) {
     if (p.checks == null || p.checks === "") return "";
     const n = p.checks | 0;
-    return n > 1 ? T("{N} findings ##cell", { N: n }) : n === 1 ? T("{N} finding ##cell", { N: 1 }) : T("none");
+    return n > 1 ? T("{COUNT} findings ##cell", { COUNT: n }) : n === 1 ? T("{COUNT} finding ##cell", { COUNT: 1 }) : T("none");
   }
   /* THE FINDINGS CELL: none in the dim ink and no link; a count is a button styled as a link that opens that catalog's Review at
      its Findings category (lib-findings); a damaged file is said in place of a count, in the problem colour (src/studio.mjs

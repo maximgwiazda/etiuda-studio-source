@@ -4290,8 +4290,8 @@
     "as published": "bez zmian",
     "edits not published: {N}": "nieopublikowane edycje: {N}",
     /* The Library's Findings cell: none, or the count after the word in every form, the designer's words. */
-    "{N} finding ##cell": "Usterki: {N}",
-    "{N} findings ##cell": "Usterki: {N}",
+    "{COUNT} finding ##cell": "Usterki: {COUNT}",
+    "{COUNT} findings ##cell": "Usterki: {COUNT}",
     "Reaches": "Trafia do",
     "nobody yet": "jeszcze do nikogo",
     "not published": "nieopublikowany",

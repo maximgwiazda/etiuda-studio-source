@@ -269,9 +269,9 @@ async function main() {
     const few = lang.slice(lang.indexOf("const PL_FEW = {"));
     const app = fs.readFileSync(path.join(ROOT, "ui", "app.js"), "utf8");
     const home = fs.readFileSync(path.join(ROOT, "ui", "repertoire-home.js"), "utf8");
-    const got = ["Findings", "Finding ##card", "Before publishing", "{N} finding", "{N} findings", "{N} findings ##cell", "{N} finding ##cell", "none"]
+    const got = ["Findings", "Finding ##card", "Before publishing", "{N} finding", "{N} findings", "{COUNT} findings ##cell", "{COUNT} finding ##cell", "none"]
       .map((k) => pairs.get(k));
-    check(got.join("|") === "Usterki|Usterka|Przed publikacją|{N} usterka|{N} usterek|Usterki: {N}|Usterki: {N}|brak"
+    check(got.join("|") === "Usterki|Usterka|Przed publikacją|{N} usterka|{N} usterek|Usterki: {COUNT}|Usterki: {COUNT}|brak"
       && /"\{N\} findings": "\{N\} usterki"/.test(few)
       && ["Checks", "Checks ##door", "all clear", "to look at: {N}"].every((k) => !pairs.has(k))
       && /esc\(T\("Before publishing"\)\)/.test(app) && !/T\("Checks/.test(app.replace(/T\("Checks: /g, ""))

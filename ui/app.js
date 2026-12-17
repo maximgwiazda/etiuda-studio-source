@@ -14016,7 +14016,8 @@
       lead = (withTitle ? title : "") + (head.indexOf(LG) >= 0 ? (withTitle && title ? ", " : "") + langSaid(code) : "");
     } else if (withTitle) lead = title;
     text = text.split(ID).join(title).split(LG).join(code ? langSaid(code) : "");
-    return cap(lead ? lead + ": " + stop(text) : stop(text));
+    /* the colon binds to the sentence after it with a no-break space, as the table's frames bind a value to its word */
+    return cap(lead ? lead + ":" + NB + stop(text) : stop(text));
   }
   /* src/placeholders.mjs NOTELESS, the page's copy. */
   const PR_NOTELESS = /^(?:card \S+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|tag \S+ (?:clause|topic|action) \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\)|variables [A-Za-z0-9_]+(?: rule \d+ \([a-z]{2,8}(?:-[a-z0-9]{1,8})*\))?): \{[A-Za-z][A-Za-z0-9_]*(?::[^{}]*)?\} is no longer a (?:token|variable)\./;
@@ -14040,7 +14041,7 @@
     /* ONE WORD FOR ONE THING: the findings Review holds, errors, warnings and suggestions together, in the Library's words. Where
        none is an error, none stops the publish. */
     const found = (f.errors | 0) + (f.warnings | 0) + (f.suggestions | 0);
-    const checked = !found ? T("No findings") : found === 1 ? T("{N} finding ##cell", { N: 1 }) : T("{N} findings ##cell", { N: found });
+    const checked = !found ? T("No findings") : found === 1 ? T("{COUNT} finding ##cell", { COUNT: 1 }) : T("{COUNT} findings ##cell", { COUNT: found });
     /* WHAT THE DRAFT IS STILL WAITING FOR, COUNTED PER LANGUAGE (board 510: a one-language draft publishes, so this is a
        state the press reports and not a question it asks), by its code and not its name (boards 532 and 549). */
     const awaits = (p.awaiting || []).map((a) => esc(a.cards == null
