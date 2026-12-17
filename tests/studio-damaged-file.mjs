@@ -22,7 +22,7 @@
  *   df7  en: Open the Archive shuts it and the Archive is the page on screen
  *   df8  en: opening Review on the damaged catalog shows the same state, Close holding the focus
  *   df9  en: the status text holds "{CATALOG} · the file is damaged" with Open the Archive, which opens the Archive
- *   df10 en: the Library's Checks says "file damaged" in the status text's problem colour
+ *   df10 en: the Library's Findings says "file damaged" in the status text's problem colour
  *   df11 pl: df5, df9 and df10 in the designer's Polish
  *   df12 a file damaged after it opened (the reader refuses its grew): Publish reads the plan and opens the state, the status text
  *        then holding its line
@@ -310,9 +310,9 @@ async function boot(browser, root, dir, lang) {
   await idle(page);
   return page;
 }
-/** The Library's Checks cell for the one catalog, once its facts are read. */
+/** The Library's Findings cell for the one catalog, once its facts are read. */
 async function checksCell(page) {
-  await until(page, () => { const c = document.querySelector("#main [data-col='checks']"); return !!c && c.textContent.trim() !== ""; }, "the Checks cell to fill");
+  await until(page, () => { const c = document.querySelector("#main [data-col='checks']"); return !!c && c.textContent.trim() !== ""; }, "the Findings cell to fill");
   return page.evaluate(() => {
     const c = document.querySelector("#main [data-col='checks']"), w = c.querySelector(".w") || c;
     return { said: c.textContent.replace(/\s+/g, " ").trim(), colour: getComputedStyle(w).color,
@@ -384,7 +384,7 @@ async function windows(browser, root) {
   let page = await boot(browser, rootA, c.dir, "en");
   const cell = await checksCell(page);
   check(cell.said === WORDS.en.cell && cell.colour === PROBLEM[cell.theme],
-    "df10 en: the Library's Checks says \"file damaged\" in the status text's problem colour", cell);
+    "df10 en: the Library's Findings says \"file damaged\" in the status text's problem colour", cell);
   await openIt(page);
   const was = { draft: bytes(c.draftAt), project: bytes(path.join(c.dir, "project.json")), share: listing(c.share), archive: listing(path.join(c.dir, "archive")) };
   await press(page, "#discPublish");
@@ -426,7 +426,7 @@ async function windows(browser, root) {
   const p9 = await look(page);
   check(stateHolds(p5, WORDS.pl) && p9.status === c.name + WORDS.pl.line + " [" + WORDS.pl.b[0] + "]" && pcell.said === WORDS.pl.cell
       && pcell.colour === PROBLEM[pcell.theme],
-    "df11 pl: the state, the status text's line and Checks in the designer's Polish", { p5, status: p9.status, cell: pcell });
+    "df11 pl: the state, the status text's line and Findings in the designer's Polish", { p5, status: p9.status, cell: pcell });
   await page.close();
 
   /* df12 and df13: a file damaged after it opened, then mended on disk */

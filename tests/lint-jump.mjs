@@ -363,14 +363,20 @@ async function main(argv) {
       /* THE FINDING IS A CARD IN REVIEW, its line under the finding; its first act, the Mend, is the jump. */
       await press('[data-act="section"][data-v="proposals"]', 700);
       await settleOn(page, '(window.STUDIO_READY || {}).screen === "proposals" && !!document.querySelector("#main #stk")', { bound: 30000 });
-      const cardsOf = (re) => page.evaluate((re) => {
-        const rx = new RegExp(re), line = (e) => (e.textContent || "").replace(/\u00a0/g, " ");
+      /* The card is found by the finding it is for (the door's own key: its reply and the engine's line), and what it says is a sentence
+         a person reads (a capital, a full stop, no id), not the engine's line, which findingLine rewrites. */
+      const row = said[w.key][0], wantKey = "check:" + (row.card || "") + ":" + row.why;
+      const cardsOf = (k) => page.evaluate((k) => {
+        const line = (e) => (e.textContent || "").replace(/\u00a0/g, " ").trim();
         return Array.from(document.querySelectorAll('#main [data-act="stk-go"]'))
-          .filter((c) => Array.from(c.querySelectorAll(".stk-scroll p")).some((p) => rx.test(line(p))))
-          .map((c) => c.getAttribute("data-key"));
-      }, re);
-      const mine = await cardsOf(w.says.source);
+          .filter((c) => c.getAttribute("data-key") === k)
+          .map((c) => ({ key: c.getAttribute("data-key"), says: Array.from(c.querySelectorAll(".stk-scroll p")).map(line) }));
+      }, k);
+      const found = await cardsOf(wantKey);
+      const mine = found.map((c) => c.key);
       if (mine.length !== 1) throw new Error(w.key + ": Review shows " + mine.length + " card(s) saying the finding");
+      if (!found[0].says.some((t) => /^[\p{Lu}\p{N}{“"„]/u.test(t) && /[.!?…]["”)]?$/.test(t) && !/\bc-[0-9a-f]{12,}/.test(t)))
+        throw new Error(w.key + ": the finding's card does not say it as a sentence: " + JSON.stringify(found[0].says));
       const key = mine[0];
       /* A finding that names nothing Studio opens has no Mend: its card's keys, as the card shows them. */
       if (!w.focus) {
@@ -481,14 +487,14 @@ async function main(argv) {
   /* ---- the override note ---------------------------------------------------------------------- */
 
   const draft = JSON.parse(fs.readFileSync(path.join(dirs["duplicate-card-title"], DRAFT_FILE), "utf8"));
-  /* The cover prints each error as the screen says it (the row's whySaid), not as the engine wrote it. */
-  const shownText = (line) => { const s = displayLintSaid(lintSaid(String(line))); return s ? say(s.frame, s.vars) : String(line); };
-  const errs = S.findings(draft).rows.filter(r => r.severity === "error").map(r => shownText(r.why));
-  const printed = (cover.notes || []).filter(n => errs.indexOf(n) >= 0);
-  check(cover.box && errs.length > 0 && printed.length === errs.length,
-    "3a the publish cover prints every error the note would be written over, word for word as"
-    + " the screen says it: " + printed.length + " of " + errs.length + " above the note box");
-  check(/^0 errors/.test(cover.checked) === false && /error/.test(cover.checked),
+  /* The cover prints each error as a sentence a person reads (findingLine): a capital, a full stop, the reply by its title and
+     no id; what the archive keeps is the engine's own line. */
+  const errs = S.findings(draft).rows.filter(r => r.severity === "error");
+  const printed = (cover.notes || []).filter(n => /^[\p{Lu}\p{N}{“"]/u.test(n) && /[.!?…]$/.test(n) && !/\bc-[0-9a-f]{12,}/.test(n));
+  check(cover.box && errs.length > 0 && printed.length === errs.length && (cover.notes || []).length === errs.length,
+    "3a the publish cover prints every error the note would be written over, each as a sentence with a capital, a full stop"
+    + " and no id: " + printed.length + " of " + errs.length + " above the note box " + JSON.stringify(cover.notes));
+  check(/finding/.test(cover.checked) && !/^No findings/.test(cover.checked),
     "3b beside the count it already carried (" + JSON.stringify(cover.checked) + ")");
 
   /* ---- 5: THE SAME-TITLE LINE ON A POLISH SCREEN (board 794) --------------------------------
@@ -513,8 +519,10 @@ async function main(argv) {
   const HEAD = "reply {N} (\"{TITLE}\"): {WHAT}";
   const put = (s, vars) => Object.keys(vars).reduce((t, k) => t.split("{" + k + "}").join(vars[k]),
     String(s || ""));
-  const wantTail = put(SAME_PL, { N: "1" });
-  const wantWhole = put(HEAD_PL, { N: "3", TITLE: "Tosan widil", WHAT: wantTail });
+  /* The designer's sentence: the other reply is named by its title (here the same as this one's, the two share it), the sentence has a
+     capital and a full stop, and no lead of "odpowiedź 3 (...)" stands before it: the card's heading is the reply. */
+  const sameRow = said["duplicate-card-title"][0], sameKey = "check:" + (sameRow.card || "") + ":" + sameRow.why;
+  const dressed = (title) => { const t = put(SAME_PL, { N: "„" + title + "”" }) + "."; return t.charAt(0).toUpperCase() + t.slice(1); };
   let plRow = null;
   const plStudio = await openStudio("tests/lint-jump.mjs", { words: true,
     projects, userDataDir: path.join(SCRATCH, "ud-pl"), env: { STUDIO_LANG: "pl" },
@@ -528,8 +536,9 @@ async function main(argv) {
       await sleep(600);
     }
     await settleOn(page, '!!document.querySelector("#main #stk .stk-check")', { bound: 30000 });
-    const pick = () => Array.from(document.querySelectorAll("#main #stk .stk-check"))
-      .find((c) => /Tosan widil/.test((c.querySelector(".stk-scroll p.stk-was") || {}).textContent || ""));
+    /* the card is found by its finding (the door's key), not by what it says */
+    const pick = new Function("return Array.from(document.querySelectorAll(\"#main #stk .stk-check\"))"
+      + ".find((c) => c.getAttribute(\"data-key\") === " + JSON.stringify(sameKey) + ");");
     await page.evaluate(`(${pick})()?.click()`);
     await sleep(700);
     plRow = await page.evaluate((src) => {
@@ -541,7 +550,8 @@ async function main(argv) {
         const r = e.getBoundingClientRect();
         return { text: e.textContent, shown: r.width > 0 && r.height > 0 };
       };
-      return { what: cell(".stk-scroll p:not(.stk-was)"), why: cell(".stk-scroll p.stk-was") };
+      return { what: cell(".stk-scroll p:not(.stk-was)"), why: cell(".stk-scroll p.stk-was"), title: cell(".stk-t").text,
+        lines: c.querySelectorAll(".stk-scroll p").length };
     }, String(pick));
   } finally {
     await plStudio.shut();
@@ -549,14 +559,14 @@ async function main(argv) {
   await sleep(400);
   const tableSays = "; ui/lang.js pairs the sentence with " + JSON.stringify(PLT[SAME] || null)
     + " and the head with " + JSON.stringify(PLT[HEAD] || null);
+  const wantTail = plRow ? dressed(plRow.title) : "";
   check(!!plRow && plRow.what.shown && plRow.what.text === wantTail,
     "5a on a Polish window the same-title finding's card in Review says the copywriter's Polish for the engine's"
-    + " sentence: " + JSON.stringify(plRow && plRow.what)
+    + " sentence, the other reply named by its title, with a capital and a full stop: " + JSON.stringify(plRow && plRow.what)
     + (plRow && plRow.what.text === wantTail ? "" : ", wanted " + JSON.stringify(wantTail) + tableSays));
-  check(!!plRow && plRow.why.text === wantWhole,
-    "5b and its line under it says the whole line in Polish, the card by its place and title: "
-    + JSON.stringify(plRow && plRow.why)
-    + (plRow && plRow.why.text === wantWhole ? "" : ", wanted " + JSON.stringify(wantWhole) + tableSays));
+  check(!!plRow && plRow.title === "Tosan widil" && plRow.lines === 1 && plRow.why.text === null,
+    "5b and the card is the reply by its title and says the finding once: no second line repeating it under a lead of the reply's place and title"
+    + " (the copywriter's head frame reaches the publish window's list, tests/library-findings.mjs lf11): " + JSON.stringify(plRow && { title: plRow.title, lines: plRow.lines, why: plRow.why }));
 
   if (!keep) dropScratch(SCRATCH, "lint-jump");
   process.stdout.write("lint-jump  " + asserted + " assertion(s), " + failed + " failure(s)\n");

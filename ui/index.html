@@ -964,6 +964,15 @@ body.e-band-in.e-launch-out #band>*{animation:e-launch-fade var(--e-launch-out,.
 #main .projects .lib-pane .st-cell > span{align-self:baseline;overflow:hidden}
 #main .projects .lib-pane .st-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;margin-right:8px;background:var(--state-ok)}
 #main .projects .lib-pane .st-dot.look{background:var(--state-look)}
+/* Findings: none in the dim ink; a count is a button drawn as a link in the warning colour, made legible on both grounds by mixing the
+   state colour toward the ink (the words are small), underlined, with a ring of that colour when focused. */
+#main .projects .lib-pane .st-cell.none .w{color:var(--dim)}
+#main .projects .lib-pane .st-link{all:unset;box-sizing:border-box;display:inline-flex;align-items:baseline;max-width:100%;cursor:pointer;
+  color:color-mix(in srgb,var(--state-look) 62%,var(--ink));text-decoration:underline;text-underline-offset:2px}
+#main .projects .lib-pane .st-link:hover{text-decoration-thickness:2px}
+#main .projects .lib-pane .st-link:focus-visible{outline:2px solid var(--state-look);outline-offset:2px;border-radius:3px}
+#main .projects .lib-pane .st-link .w{overflow:hidden}
+#main .projects .lib-pane .st-link .num{color:inherit}
 /* A damaged file in Checks: the status text's problem colour, its dot and words alike. */
 #main .projects .lib-pane .st-cell.bad{color:#a34a08;font-weight:600}
 :root[data-theme=dark] #main .projects .lib-pane .st-cell.bad{color:#f5a623}

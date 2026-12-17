@@ -189,7 +189,7 @@ async function main(argv) {
         rev: rev ? rev.getAttribute("aria-label").split(String.fromCharCode(160)).join(" ") : "" } : null;
     });
     /* The line under the title is the offer (board 873): every desk that reads the folder is offered this edition. */
-    check(cover && cover.up && /Checks/.test(cover.text) && /Where it goes/.test(cover.text)
+    check(cover && cover.up && /Before publishing/.test(cover.text) && /Where it goes/.test(cover.text)
           && /Every desk that reads the folder is offered this revision, and nothing changes for anyone until they accept it\./.test(cover.text),
       "1a the press comes up on Publish with its checks, where it goes, and the line under the title");
     check(cover && cover.rev === "rev 0 becomes rev 1",
@@ -317,10 +317,14 @@ async function main(argv) {
     check(!wait.asks && !wait.ticks.some(w => /waiting|awaiting|language/i.test(w)),
       "2i and it asks for nothing: no override box, and no tick on the cover is about the"
       + " awaiting state (" + JSON.stringify(wait.ticks) + ")");
-    const warnN = +((/(\d+) warnings?/.exec(wait.checked) || [])[1] || 0);
-    check(warnN > 0 && wait.ticks.length === 0,
-      "2k no tick is offered over warnings either, as warnings ask for nothing: " + warnN + " warning(s), ticks "
-      + JSON.stringify(wait.ticks));
+    /* The cover counts findings in one word ("{N} findings", "Usterki: {N}"): errors, warnings and suggestions together, so the
+       warnings are read from the catalog's own lint, and the cover must count them. */
+    const lintW = await (await import("../src/studio.mjs")).lintProject(waiting.dir);
+    const m2k = /(\d+) findings?|Usterki: (\d+)/.exec(wait.checked) || [];
+    const shownN = +(m2k[1] || m2k[2] || 0), warnN = lintW.warnings | 0;
+    check(warnN > 0 && shownN === (lintW.errors | 0) + warnN + (lintW.suggestions | 0) && wait.ticks.length === 0,
+      "2k no tick is offered over warnings either, as warnings ask for nothing: " + warnN + " warning(s) in the lint, " + shownN
+      + " findings on the cover, ticks " + JSON.stringify(wait.ticks));
 
     /* RETIRED: 2l and 2m, "a ticked box differs from an empty one at 4.5:1 or more in both themes" and "the box says its state
        as a checkbox", measured on the warnings tick, which is gone; warnings ask for nothing. */

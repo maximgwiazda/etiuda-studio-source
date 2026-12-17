@@ -20,6 +20,7 @@ const SCRATCH = path.join(ROOT, "scratch", "projects-screen");
 const LONG_PATH = "D:\\Shares\\Team catalogs\\onboarding-and-recovery\\published";
 const LONG_NAME = "Onboarding, account recovery and the first ninety days for new business customers";
 const SIZES = [[900, 560], [1280, 880], [1920, 1080]];
+const MID_NAME = "Obsługa klienta i reklamacje";
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -77,6 +78,11 @@ const TABLE = `(() => {
     sideways: pane.scrollWidth - pane.clientWidth,
     narrowest: Math.min.apply(null, cells.map(td => td.clientWidth)),
     cut: names.filter(n => n.scrollWidth > n.clientWidth).map(n => n.textContent),
+    over: names.filter(n => n.scrollWidth > n.clientWidth).map(n => {
+      const r = n.getBoundingClientRect(), acts = n.closest("tr").querySelector("td.lib-acts");
+      return { name: n.textContent, titled: n.getAttribute("title") === n.textContent, faded: n.classList.contains("is-cut") && n.classList.contains("cut-r"),
+        under: r.right > n.closest("td").getBoundingClientRect().right + 0.5 || (!!acts && r.right > acts.getBoundingClientRect().left + 0.5) };
+    }),
     rail: Math.round(document.querySelector("#rail").getBoundingClientRect().height),
   };
 })()`;
@@ -115,12 +121,17 @@ async function several(root, lang, theme) {
       + " scrolls the pane, or squeezes the names (" + ctl.out + " out, " + ctl.sideways
       + "px over, narrowest name " + ctl.narrowest + "px)");
 
-    /* A name is cut only where it overflows: the long one may stand whole where the column holds it (at 1920 it
-       does), so 2a asks that nothing BUT the long name is ever cut, and 2b that the cut measure bites where it must. */
-    check(all.every(t => t.narrowest >= 160 && t.cut.every(n => n === LONG_NAME)),
-      "2a " + lang + ": every name column is at least 160px (the shed trigger) at every size and no name but the long"
-      + " control is ever cut: narrowest " + JSON.stringify(Object.keys(seen).map(w => seen[w].narrowest))
-      + ", cut " + JSON.stringify(all[1].cut.map(n => n.slice(0, 20))));
+    /* THE DESIGN'S RULE FOR A NAME: every name cell is at least 160px (the shed trigger); a name wider than its cell fades at its end,
+       never a hard cut, and never sits under the control (the Open button's cell); the long control fades too. The mid-length Polish
+       name is the one the sheds can leave wider than the cell at 1280, so it is read there explicitly. */
+    const mid1280 = all[1].over.find(o => o.name === MID_NAME);
+    check(all.every(t => t.narrowest >= 160 && t.over.every(o => o.faded && o.titled && !o.under)),
+      "2a " + lang + ": every name column is at least 160px at every size, and a name wider than its cell fades at its end, keeps its whole name"
+      + " as its title and never sits under the control: narrowest " + JSON.stringify(Object.keys(seen).map(w => seen[w].narrowest))
+      + ", wider than the cell " + JSON.stringify(all.map(t => t.over.map(o => o.name.slice(0, 20) + (o.faded ? " fades" : " CUT") + (o.under ? " UNDER" : "") + (o.titled ? "" : " NO TITLE")))));
+    check((lang !== "pl" || !!mid1280) && (!mid1280 || (mid1280.faded && mid1280.titled && !mid1280.under)),
+      "2a " + lang + ": at 1280 \"" + MID_NAME + "\" fades at its end, carries its whole name as its title and is not under the control" + (lang === "pl" ? " (it is wider than its cell there)" : "")
+      + ": " + JSON.stringify(mid1280 || "fits its cell"));
     check(all[1].cut.indexOf(LONG_NAME) >= 0,
       "2b CONTROL " + lang + ": the " + LONG_NAME.length + "-character name reads as cut, so the"
       + " cut measure bites");

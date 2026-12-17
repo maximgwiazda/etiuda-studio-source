@@ -94,7 +94,7 @@
  *   rd48 the archive question asks once per aboveEngine or unknownHead file before archiving; Cancel keeps its rows in Decided
  *        with a reason without archiving while other files apply; Archive anyway applies it
  *   rd49 the screen reader line announces every answer, Later, Take back and the last item, in English and Polish
- *   rd50 a numbers warning is a Checks card; Leave as it is sends its own line of numbers to leaveFinding at Apply
+ *   rd50 a numbers warning is a Findings card; Leave as it is sends its own line of numbers to leaveFinding at Apply
  * THE PLANTS (tests/plant-copy.mjs), each in a scratch copy: stk-field (the field's silence) turns rd7 red, stk-cull (the
  * cards far from the hand taken out) rd6, stk-foot (the foot kept free) rd5, stk-wheel (the wheel's forgetting) rd8,
  * stk-held (Shift A's skipping a held row) rd18, stk-guard (the 340 ms rest) rd22, stk-code (a request's A waiting for its
@@ -489,7 +489,7 @@ async function main() {
         await idle(page);
         const dark = (await look(page)).chips.find((c) => c.k === "model").ink;
         await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
-        check(words === "team:From team members 3|import:Imported 2|model:AI drafts 1|check:Checks 1|flag:Flagged by desks 0"
+        check(words === "team:From team members 3|import:Imported 2|model:AI drafts 1|check:Findings 1|flag:Flagged by desks 0"
           && slate === "rgb(71, 85, 105)" && dark === "rgb(154, 164, 178)",
           "rd3 the kind chips count by kind in the kinds' order, the drafts in the neutral slate, #475569 light and #9aa4b2 dark (P2: the Asking to join chip is gone with the request card)", { words, slate, dark });
       }
@@ -938,15 +938,15 @@ async function main() {
       const teamPl = pick(pl, "team", "Row 1"), findPl = pick(pl, "check", "Courier costs");
       const ok = chips.indexOf("model:AI drafts 2") >= 0
         && draftEn.tag === "AI draft: new reply" && langEn.tag === "AI draft: Polish text"
-        && teamEn.src === "from Desk four" && findEn.src === "from the checks"
+        && teamEn.src === "from Desk four" && findEn.src === "found by Studio"
         && empty === "Nothing waits on you. New changes, drafts, findings and requests will show here."
         && applied === "Nothing waits on you. Applied: 1. New changes, drafts, findings and requests will show here."
         && plChips.indexOf("model:Szkice AI 2") >= 0
         && draftPl.tag === "Szkic AI: nowa odpowiedź" && langPl.tag === "Szkic AI: tekst w języku Polski"
-        && teamPl.src === "od stanowiska Desk four" && findPl.src === "z kontroli"
-        && plEmpty === "Nic nie czeka na decyzję. Tu pojawią się nowe zmiany, szkice, uwagi i prośby."
-        && plApplied === "Nic nie czeka na decyzję. Zastosowano: 1. Tu pojawią się nowe zmiany, szkice, uwagi i prośby.";
-      check(ok, "rd26 the copywriter's five words: the drafts' chip and tags, both nothing-waits lines, a desk as od stanowiska, a finding from the checks, in English and in Polish",
+        && teamPl.src === "od stanowiska Desk four" && findPl.src === "wykryło Studio"
+        && plEmpty === "Nic nie czeka na decyzję. Tu pojawią się nowe zmiany, szkice, usterki i prośby."
+        && plApplied === "Nic nie czeka na decyzję. Zastosowano: 1. Tu pojawią się nowe zmiany, szkice, usterki i prośby.";
+      check(ok, "rd26 the copywriter's five words: the drafts' chip and tags, both nothing-waits lines, a desk as od stanowiska, a finding found by Studio, in English and in Polish",
         { chips, draftEn, langEn, teamEn, findEn, empty, applied, plChips, draftPl, langPl, teamPl, findPl, plEmpty, plApplied });
     });
     if (wants("rd27")) await guard(["rd27"], async () => {
@@ -1980,7 +1980,7 @@ async function main() {
         { en, pl });
     });
     if (wants("rd50")) await guard(["rd50"], async () => {
-      /* a numbers warning (Studio's own kind of warning row, left as it is like any finding) is a Checks card, and R then Apply
+      /* a numbers warning (Studio's own kind of warning row, left as it is like any finding) is a Findings card, and R then Apply
          sends its own line to leaveFinding, after which it is gone from Decided */
       const numRow = { severity: "warning", kind: "numbers", what: "Numbers differ between languages", where: "Row 1", card: cardIds[0], go: null,
         why: "en: 14; pl: 30", languages: ["en", "pl"], byLang: { en: ["14"], pl: ["30"] } };
@@ -2002,7 +2002,7 @@ async function main() {
       check(hand && hand.kind === "check" && t1.rows.length === 1
         && calls.length === 1 && calls[0][1] === cardIds[0] && calls[0][2] === "en: 14; pl: 30"
         && t2.rows.length === 0,
-        "rd50 a numbers warning is a Checks card of the door, and Leave as it is sends its own line of numbers to leaveFinding at Apply and leaves Decided",
+        "rd50 a numbers warning is a Findings card of the door, and Leave as it is sends its own line of numbers to leaveFinding at Apply and leaves Decided",
         { hand: hand && [hand.kind, hand.title], decided: t1.rows.length, calls, after: t2.rows.length });
       await page.close();
     });
