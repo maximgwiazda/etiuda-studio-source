@@ -1,4 +1,4 @@
-/* THE MENU'S LIST, THE ABOUT AND THE STATUS BAR: node tests/studio-about.mjs [--keep].
+/* THE MENU'S LIST, THE ABOUT AND THE STATUS TEXT: node tests/studio-about.mjs [--keep].
  *
  * Agreed: S1, the Menu becomes a list; S2 for the Studio about screen, at least for
  * now, with the window size the same as in S3; F3 for the Studio footer. The design is the designer's sheet of
@@ -15,8 +15,9 @@
  *   3  every string the draft writes is painted where the draft puts it, in both languages
  *   4  the agreement's fold, opened, shows the agreement from a file the program ships, read once with no network, in the screen's
  *      language; pressed again it folds
- *   5  the status bar says each save state's words, and "draft saved" never while anything waits; a screen reader hears the
- *      two that need a person and not the traffic
+ *   5  the status text (the status bar's successor, board 1081) says a save that landed as an event and a held or refused change as
+ *      a problem, "draft saved" never while anything waits, and nothing while a save is on its way; a screen reader hears the two
+ *      that need a person and not the traffic
  *   6  the engine the About names is the one every new draft is stamped with
  *
  * WHAT IT CANNOT SEE, said rather than implied: layout, the list's place under the button, focus and the arrow keys, the
@@ -100,24 +101,22 @@ const DRAFT = [
     "Organizacja ma subskrypcję Etiudy ze Studiem dla każdego ze swoich autorów. Publikowanie jest otwarte, dopóki subskrypcja jest aktualna, a własne katalogi można zawsze otwierać, edytować i eksportować."],
   ["A11", "Read the licence", "Przeczytaj umowę"],
   ["A12", "Source", "Kod źródłowy"],
-  ["A13", "Etiuda Source-Available Licence 1.0", "Licencja Etiuda Source-Available 1.0"],
+  ["A13", "Etiuda Source-Available Licence 1.0", "Etiuda Source-Available Licence 1.0"],
   ["A14", "Governs the published source of Etiuda, on which Studio is built.",
     "Obejmuje opublikowany kod źródłowy Etiudy, na którym zbudowane jest Studio."],
   ["A15", "© 2026 Max Gwiazda. Etiuda is a trademark of Max Gwiazda.",
-    "© 2026 Max Gwiazda. Etiuda jest znakiem towarowym Maxa Gwiazdy."],
+    "© 2026 Max Gwiazda. Etiuda jest znakiem towarowym Maksa Gwiazdy."],
   ["A15b", "Licensor: Stardust Maxim Gwiazda, NIP\u00a05242711262, Poland.",
     "Licencjodawca: Stardust Maxim Gwiazda, NIP\u00a05242711262, Polska."],
   ["A16", "Made by Stardust.", "Etiuda Studio. Tworzy je Stardust."],
   ["A17", "Close", "Zamknij"],
   ["A18", "About Etiuda Studio", "O Etiudzie Studio"],
   ["B1", "{PROJECT}", "{PROJECT}"],
+  /* B3, B7 and B8 (the bar's "saving the draft…", its version line and its maker line) left with the bar, board 1081. */
   ["B2", "draft saved", "szkic zapisany"],
-  ["B3", "saving the draft…", "zapisywanie szkicu…"],
   ["B4", "changes waiting to be written to the folder", "zmiany czekają na zapis w folderze"],
   ["B5", "a change was not saved", "nie udało się zapisać zmiany"],
   ["B6", "Catalog folder: {FOLDER}", "Folder katalogu: {FOLDER}"],
-  ["B7", "Etiuda Studio {VERSION}", "Etiuda Studio {VERSION}"],
-  ["B8", "Made by Stardust", "Tworzy je Stardust"],
 ];
 
 const HOST = { version: "0.1.0", minEngine: S.MIN_ENGINE, tour: { offered: true }, langs: S.builtLangs() };
@@ -232,8 +231,7 @@ async function main(argv) {
       "2d the head is the mark and the name, and the credit three lines under the page, the licensor second, Stardust the link; no Close: "
       + JSON.stringify(cr));
     /* The page's masks, standing and turning, sit in an svg of their own (board 441); the band's mark holds none and reaches
-       url(#depth). The stand-in's band holds no markup, so the page's own is put there. Each copy (the About's head, the status
-       bar, and the sign-in door, which takes the same standing copy) holds no mask and no id, and reaches the standing mask. */
+       url(#depth). The stand-in's band holds no markup, so the page's own is put there. Each copy (the About's head and the sign-in door, which takes the same standing copy) holds no mask and no id, and reaches the standing mask. */
     const page = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8");
     const bandMark = (/<svg class="mark"[^>]*>[\s\S]*?<\/svg>/.exec(page) || [""])[0];
     const shape = h => [(h.match(/<mask\b/g) || []).length, (h.match(/\bid="/g) || []).length, (/mask="url\(#([^)]+)\)"/.exec(h) || [])[1] || "", (h.match(/<path\b/g) || []).length];
@@ -244,11 +242,11 @@ async function main(argv) {
       P.__set("bandStanding", bandMark);
       const mh = P.__get("markHtml");
       const door = (/<span class="mk">([\s\S]*?)<\/span>/.exec(P.__get("doorHtml")()) || [])[1] || "";
-      copies = [mh(), mh(), door].map(shape);
+      copies = [mh(), door].map(shape);
     } catch (e) { copies = [String(e)]; }
-    check(!/<mask\b/.test(bandMark) && /<svg class="mark-masks"[^>]*>[\s\S]*?<mask id="depth"/.test(page) && copies.length === 3
+    check(!/<mask\b/.test(bandMark) && /<svg class="mark-masks"[^>]*>[\s\S]*?<mask id="depth"/.test(page) && copies.length === 2
           && copies.every(c => Array.isArray(c) && c[0] === 0 && c[1] === 0 && c[2] === "depth" && c[3] === 1),
-      "2e the About's head, the status bar and the door copy the standing mark with no mask and no id, their path reaching url(#depth): " + JSON.stringify(copies));
+      "2e the About's head and the door copy the standing mark (MOVED: the status bar, which copied it too, went) with no mask and no id, their path reaching url(#depth): " + JSON.stringify(copies));
     P.S.host.released = "2026-10-05";
     aboutDated = aboutOf(P);
     const plp = pageIn("pl", { released: "2026-10-05" }).P;
@@ -277,7 +275,10 @@ async function main(argv) {
       + " Maintenance: screen " + JSON.stringify(P.S.screen) + ", section " + JSON.stringify(P.S.sx.sec) + ", cover " + JSON.stringify(P.S.cover));
   }
 
-  /* ---- 5. THE STATUS BAR (F3) ------------------------------------------------------------------------------------- */
+  /* ---- 5. THE STATUS TEXT (F3; MOVED: it was the status bar, which went, board 1081) ------------------------------------
+     The bar's left half is an event (a save that landed, with the folder) and a problem (held, or refused; kept until it is solved or
+     put away); its right half is gone (the version and the maker are the About's, the offer is the Menu's row). "saving the draft…" is
+     not said at all. What a screen reader hears is what it heard. Layout and time are tests/status-text.mjs's. */
   const states = {};
   let sbSaid = {};
   {
@@ -285,105 +286,104 @@ async function main(argv) {
     const open = await wire(S.openProject(dir));
     Object.assign(P.S, { open, screen: "project", section: "cards", lang: "en" });
     P.paint();
-    const left = () => text(home.node("#sbLeft").innerHTML);
+    const ev = () => text(home.node("#sbEvent").innerHTML), evHtml = () => home.node("#sbEvent").innerHTML;
+    const pr = () => text(home.node("#sbProblem").innerHTML), prHtml = () => home.node("#sbProblem").innerHTML;
     const said = () => home.node("#sbSaid").textContent;
-    states.saved = left();
-    check(states.saved.indexOf("About page · draft saved") === 0
-          && home.node("#sbLeft").innerHTML.indexOf('title="Catalog folder: ' + dir.split("&").join("&amp;") + '"') >= 0
-          && said() === "",
-      "5a open, nothing waiting: the project and \"draft saved\" (B1, B2), the folder named for a reader and as the tooltip (B6): "
-      + JSON.stringify(states.saved.slice(0, 40)));
-    const right = text(home.node("#sbRight").innerHTML);
-    check(right === "Etiuda Studio 0.1.0 · Made by Stardust" && /data-act="maker">Stardust<\/a>/.test(home.node("#sbRight").innerHTML),
-      "5b on the right the program, its version and the maker, Stardust the link (B7, B8): " + JSON.stringify(right));
+    check(ev() === "" && pr() === "" && said() === "",
+      "5a open, nothing waiting: nothing is said, the event is not a standing state");
+    const page = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8");
+    check(!/id="sbLeft"|id="sbRight"/.test(page) && /id="sbEvent" hidden>/.test(page) && !/id="sbEvent"[^>]*aria-live/.test(page) && /id="sbSaid" role="status" aria-live="polite"/.test(page)
+          && /Etiuda Studio\s*0\.1\.0/.test(text(P.menuHtml())) && /data-act="maker">Stardust<\/a>/.test(aboutEn),
+      "5b the bar's right half is gone: the version is the Menu's About row, the maker the About's credit with Stardust the link, and the lines are no live region"
+      + " (B7, B8 left the table with it)");
     /* typed: inside the debounce, then on its way, then landed */
     if (fn(P, "queueSave")) P.queueSave(cardId, { body: { en: "Parcels leave on Tuesday." } });
-    states.typed = left();
+    states.typed = ev();
     sbSaid.typed = said();
     mode = "slow";
     const going = fn(P, "flush") ? P.flush() : Promise.resolve();
     await sleep(5);
-    states.going = left();
+    states.going = ev();
+    const goingState = P.saveState();
     sbSaid.going = said();
     if (release) release();
     await going;
     await sleep(5);
-    states.landed = left();
-    check(/saving the draft…/.test(states.typed) && /saving the draft…/.test(states.going) && /draft saved/.test(states.landed)
-          && !/draft saved/.test(states.typed + states.going),
-      "5c typed, the bar says \"saving the draft…\" (B3) inside the debounce and while the save is on its way, and \"draft saved\""
-      + " only once it has landed: " + JSON.stringify([states.typed, states.going, states.landed].map(s => (s.split(" · ")[1] || "").split("Project folder")[0])));
+    states.landed = ev();
+    states.saved = states.landed;
+    check(states.typed === "" && states.going === "" && goingState === "saving" && /^About page · draft saved/.test(states.landed)
+          && evHtml().indexOf('title="Catalog folder: ' + dir.split("&").join("&amp;") + '"') >= 0 && !/saving/.test(states.typed + states.going + states.landed),
+      "5c typed, nothing is said inside the debounce or while the save is on its way (B3 is not carried); once it has landed the event is the project and"
+      + " \"draft saved\" (B1, B2) with the folder named for a reader and as the tooltip (B6): " + JSON.stringify([states.typed, states.going, states.landed.slice(0, 40)]));
     /* the disk refuses: the change is held and sent again */
     mode = "disk";
     if (fn(P, "queueSave")) P.queueSave(cardId, { body: { en: "Parcels leave on Wednesday." } });
     if (fn(P, "flush")) await P.flush();
-    states.held = left();
+    states.held = pr();
     sbSaid.held = said();
-    check(/changes waiting to be written to the folder/.test(states.held) && !/draft saved/.test(states.held)
+    check(/^About page · changes waiting to be written to the folderTry again$/.test(states.held) && /data-act="stx-retry"/.test(prHtml()) && !/draft saved/.test(states.held)
           && sbSaid.held === "changes waiting to be written to the folder",
-      "5d the disk refused: \"changes waiting to be written to the folder\" (B4), said once to a screen reader");
+      "5d the disk refused: the problem \"changes waiting to be written to the folder\" (B4) with Try again, said once to a screen reader");
     mode = "ok";
     if (fn(P, "flush")) await P.flush();
-    states.mended = left();
-    check(/draft saved/.test(states.mended) && said() === "",
-      "5e CONTROL: the held change sent again and landed, the bar says \"draft saved\" and the reader's line empties");
+    states.mended = ev();
+    check(pr() === "" && /draft saved/.test(states.mended) && said() === "",
+      "5e CONTROL: the held change sent again and landed, the problem goes, the save is the event and the reader's line empties");
     /* a refusal that is not the disk's: the change snapped back */
     mode = "no";
     if (fn(P, "queueSave")) P.queueSave(cardId, { body: { en: "Parcels leave on Friday." } });
     if (fn(P, "flush")) await P.flush();
-    states.refused = left();
+    states.refused = pr();
     sbSaid.refused = said();
-    check(/a change was not saved/.test(states.refused) && !/draft saved/.test(states.refused)
+    const refusedHtml = prHtml();
+    check(/^About page · a change was not savedClose$/.test(states.refused) && /data-act="stx-close"/.test(refusedHtml) && !/draft saved/.test(states.refused)
           && sbSaid.refused === "a change was not saved",
-      "5f a change refused for another reason snapped back: \"a change was not saved\" (B5), said once to a screen reader");
+      "5f a change refused for another reason snapped back: the problem \"a change was not saved\" (B5) with Close, said once to a screen reader");
     mode = "ok";
     if (fn(P, "queueSave")) P.queueSave(cardId, { body: { en: "Parcels leave on Saturday." } });
     if (fn(P, "flush")) await P.flush();
-    states.cleared = left();
-    check(/draft saved/.test(states.cleared) && said() === "",
+    states.cleared = ev();
+    check(pr() === "" && /draft saved/.test(states.cleared) && said() === "",
       "5g the next save that lands clears it, as a disk's sentence clears");
     /* the quick facts held by the disk are held, not merely typed */
     mode = "disk";
     if (fn(P, "queueFacts")) P.queueFacts("Poland: courier 18 zł.");
     if (fn(P, "flushFacts")) await P.flushFacts();
-    states.factsHeld = left();
+    states.factsHeld = pr();
     mode = "ok";
     if (fn(P, "flushFacts")) await P.flushFacts();
-    states.factsLanded = left();
+    states.factsLanded = ev();
     check(/changes waiting to be written to the folder/.test(states.factsHeld) && /draft saved/.test(states.factsLanded),
       "5h the quick facts the disk refused read as held (B4) and, sent again, as saved");
-    check(sbSaid.typed === "" && sbSaid.going === "" && said() === "" && /saving/.test(states.typed + states.going)
-          && /draft saved/.test(states.factsLanded),
-      "5i a screen reader is never told the traffic: \"saving the draft…\" and \"draft saved\" are not said");
+    check(sbSaid.typed === "" && sbSaid.going === "" && said() === "" && /draft saved/.test(states.factsLanded),
+      "5i a screen reader is never told the traffic: \"draft saved\" is not said, and nothing is said while a save is on its way");
     /* Polish, every state */
-    const plb = pageIn("pl").P, plHome = plb;
+    const plPage = pageIn("pl"), plb = plPage.P;
     const open2 = await wire(S.openProject(dir));
     Object.assign(plb.S, { open: open2, screen: "project", section: "cards", lang: "en" });
     const plStates = {};
-    if (fn(plb, "statusLeftHtml")) {
+    {
       plb.paint();
-      plStates.saved = text(plb.statusLeftHtml());
+      const plEv = () => text(plPage.home.node("#sbEvent").innerHTML), plPr = () => text(plPage.home.node("#sbProblem").innerHTML);
       plb.queueSave(cardId, { body: { en: "Parcels leave on Sunday." } });
-      plStates.saving = text(plb.statusLeftHtml());
-      mode = "disk"; await plb.flush(); plStates.held = text(plb.statusLeftHtml());
+      await plb.flush();
+      plStates.saved = plEv();
+      plStates.folder = (/title="([^"]*)"/.exec(plPage.home.node("#sbEvent").innerHTML) || [])[1] || "";
+      mode = "disk"; plb.queueSave(cardId, { body: { en: "Parcels leave on Monday." } }); await plb.flush(); plStates.held = plPr();
       mode = "ok"; await plb.flush();
-      mode = "no"; plb.queueSave(cardId, { body: { en: "Parcels leave on Monday." } }); await plb.flush();
-      plStates.refused = text(plb.statusLeftHtml());
+      mode = "no"; plb.queueSave(cardId, { body: { en: "Parcels leave on Tuesday." } }); await plb.flush();
+      plStates.refused = plPr();
       mode = "ok";
-      plStates.right = text(plb.statusRightHtml());
-      plStates.folder = (/title="([^"]*)"/.exec(plb.statusLeftHtml()) || [])[1] || "";
     }
     states.pl = plStates;
-    check(/· szkic zapisany/.test(plStates.saved || "") && /· zapisywanie szkicu…/.test(plStates.saving || "")
-          && /· zmiany czekają na zapis w folderze/.test(plStates.held || "") && /· nie udało się zapisać zmiany/.test(plStates.refused || "")
-          && plStates.right === "Etiuda Studio 0.1.0 · Tworzy je Stardust" && /^Folder katalogu: /.test(plStates.folder || ""),
-      "5j in Polish, each state and the right half: "
+    check(/· szkic zapisany/.test(plStates.saved || "") && /· zmiany czekają na zapis w folderzeSpróbuj ponownie$/.test(plStates.held || "")
+          && /· nie udało się zapisać zmianyZamknij$/.test(plStates.refused || "") && /^Folder katalogu: /.test(plStates.folder || ""),
+      "5j in Polish, each state: "
       + JSON.stringify(Object.values(plStates).map(s => s.replace("About page · ", "").split("Folder projektu")[0])));
-    void plHome;
     P.S.screen = "projects"; P.S.open = null;
     P.paint();
-    check(home.node("#sbLeft").innerHTML === "" && text(home.node("#sbRight").innerHTML) === "Etiuda Studio 0.1.0 · Made by Stardust",
-      "5k on Projects, with no project open, the left half has nothing to say and the right stays");
+    check(ev() === "" && pr() === "",
+      "5k on Projects, with no project open, the text has nothing to say");
   }
 
   /* 3b: every row is painted where the draft puts it, in each language (rendered above and in section 5) */
@@ -407,7 +407,7 @@ async function main(argv) {
     const missPl = DRAFT.filter(([id, , p]) => !PAINTED_ELSEWHERE.has(id) && paintedPl.indexOf(plFill(p)) < 0
       && !(id === "A4" && aboutDatedPl.indexOf("z\u00a05\u00a0października\u00a02026") >= 0));
     check(missEn.length === 0 && missPl.length === 0,
-      "3b and each is painted on the Menu, the About, Settings' About page or the bar, in English and in Polish"
+      "3b and each is painted on the Menu, the About, Settings' About page or the status text, in English and in Polish"
       + (missEn.length || missPl.length ? "; not found: EN " + missEn.map(r => r[0]).join(",") + " PL " + missPl.map(r => r[0]).join(",") : ""));
   }
 

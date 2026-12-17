@@ -313,7 +313,6 @@ async function main(argv) {
     const gatheredOn = page.__get("stkGather")();
     const discTitleOn = node("#discReview").title;
     const railHtmlOn = node("#rail").innerHTML;
-    const rvFilesOn = page.__get("rvFiles")();
 
     /* Also with 1 real edit + 1 flag on Bob while Ala already flagged c1: Bob pending is 2, Review count is 2 (1 edit + 1 grouped card) */
     const bob = newDesk("Bob");
@@ -352,7 +351,6 @@ async function main(argv) {
       decidedOn: listHtmlOn.indexOf("Decided") < 0,
       discOn: /^Review:\s*1$/.test(discTitleOn),
       railOn: /data-v="proposals"[\s\S]*?<span class="num">1<\/span>/.test(railHtmlOn),
-      rvFilesOn: /^1\s+file$/.test(rvFilesOn),
       editOn: !!(bobRowOn && bobRowOn.pending === 2 && rcEditOn === 2 && waitEditOn.proposalsWaiting === 2),
       rcOff: rcOff === 0,
       verbOn: verbOn.files + verbOn.flags === rcOn && verbOn.flags === 1 && verbOn.files === 0 && verbOn.drafts === 0,

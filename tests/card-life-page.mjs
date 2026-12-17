@@ -103,10 +103,10 @@ async function main(argv) {
   check(rowsOf().length === 3 && rowsOf().every(r => !/ ret"/.test(r)),
     "pg1c markup: on Active the table lists the three cards that are not retired, none of them marked");
   P.S.cardView = "retired"; P.paintCards();
-  check(rowsOf().length === 1 && / ret"[^>]* data-act="pick"/.test(rowsOf()[0]) && /class="chip ret">retired</.test(rowsOf()[0]),
+  check(rowsOf().length === 1 && / ret"[^>]* data-act="row-pick"/.test(rowsOf()[0]) && /class="chip ret">retired</.test(rowsOf()[0]),
     "pg1d markup: on Retired the one retired card, its row marked and wearing the dashed chip");
   P.S.cardView = "all"; P.paintCards();
-  check(rowsOf().length === 4 && rowsOf().filter(r => / ret"[^>]* data-act="pick"/.test(r)).length === 1,
+  check(rowsOf().length === 4 && rowsOf().filter(r => / ret"[^>]* data-act="row-pick"/.test(r)).length === 1,
     "pg1e markup: on All the four cards, the retired one in its place and the only one marked");
   P.S.cardView = "active";
 
@@ -433,7 +433,7 @@ async function main(argv) {
         /* the question and its lines, read from the table, then Cancel and Confirm */
         && dlg13 === [tableSaid("Restore rev {R} to the draft?", { R: 4 }), tableSaid("The draft takes this revision's"),
           tableSaid("The next Publish sends it out", { N: next13 }), tableSaid("Nothing in the archive changes, and every"),
-          tableSaid("The restore can be undone from Changes"), tableSaid("Cancel"), tableSaid("Confirm")]
+          tableSaid("The restore can be undone from the list of changes"), tableSaid("Cancel"), tableSaid("Confirm")]
           .map((t) => t.en.replace(/&/g, "&amp;").replace(/'/g, "&#39;")).join(" ")
         && /data-act="cover-close"/.test(home.node("#dlg").innerHTML) && /class="btn solid" data-act="cover-close"[^]*class="btn" data-act="arch-restore-go"/.test(home.node("#dlg").innerHTML),
     "pg13b markup: pressing it opens a cover saying what happens, the rev first and its edition after, and nothing is written"

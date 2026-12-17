@@ -678,12 +678,16 @@ async function main(argv) {
     "ckw31b Next from a window holding changes takes the next card and leaves the changes on the Undo bar, nothing written: " + J(r31b));
   P.S.undo = null;
   keyIn("card", "Berths, let go"); await get("flush")(); await sleep(0);
-  await press("await-show");
+  /* moved: was Show the replies (await-show), which went with the Checks page; Statistics' Show them in Replies lets the card in
+     hand go, over an answer naming one reply nobody used */
+  const idle31 = P.S.open.draft.cards.find((c) => !c.retired && c.id !== A.c2).id;
+  P.S.stats = { views: { rotting: { rows: [[idle31]] } } };
+  await press("stats-show-cards");
   const rec31c = E().st.wins.find((r) => r.key === "card");
   const r31c = { min: !!(rec31c && rec31c.min), id: (E().win.card || {}).id, held: !!(E().win.card && E().win.card.hold && Object.keys(get("ceChanges")(E().win.card)).length) };
   check(r31c.min && r31c.id === A.c2 && r31c.held,
-    "ckw31c a closing nobody asked for (Show the replies letting the card in hand go) minimises the window holding changes: " + J(r31c));
-  P.S.awaitOnly = false;
+    "ckw31c a closing nobody asked for (Statistics' Show them in Replies letting the card in hand go) minimises the window holding changes: " + J(r31c));
+  P.S.stats = null; P.S.ticks = new Set();
   await press("ed-x", { "data-k": "card" }); P.S.undo = null; P.S.err = null; P.paint();
 
   /* ---- ckw32: a reply typed in the first of two shaped cards' windows ------------------------------------------------------- */

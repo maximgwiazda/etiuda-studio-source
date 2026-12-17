@@ -241,33 +241,37 @@ async function publishOnce(o) {
   P.S.tabs = [{ dir: DIR, name: "Mirabelka", rev: 7 }];
   P.S.cover = "publish";
   P.S.plan = { dir: DIR, next: 8, lint: { errors: 0 }, langs: ["en"] };
-  const before = P.statusLeftHtml();
+  P.paintStatus();   /* the project is open and has been painted, as it is when the press is made */
+  const before = home.node("#sbEvent").innerHTML;
   try { await P.ACTS["do-publish"](); } catch (e) { thrown.push("do-publish: " + String(e && e.stack || e).slice(0, 300)); }
   await settle(30);
-  const after = P.statusLeftHtml();
+  const after = home.node("#sbEvent").innerHTML;
   const out = { before, after, P, home, DIR, OTHER };
   return out;
 }
 const stateOf = (html) => (/<span class="sb-st" data-state="(\w+)">([^<]*)<\/span>/.exec(html) || []).slice(1).join(" ");
 
+/* MOVED (the status bar went, board 1081): the bar said "draft saved" before the press and the rev after it; the status text says nothing
+   before the press and the rev that went out as an event after it. */
 const landed = await publishOnce({});
-check(/draft saved/.test(stateOf(landed.before)) && stateOf(landed.after) === "saved published rev 8 (2026-10-16a)",
-  "5a after the press lands the bar says the rev that went out: before " + JSON.stringify(stateOf(landed.before))
+check(landed.before === "" && stateOf(landed.after) === "saved published rev" + NB + "8 (2026-10-16a)",
+  "5a after the press lands the status text says the rev that went out: before " + JSON.stringify(stateOf(landed.before))
   + ", after " + JSON.stringify(stateOf(landed.after)));
 {
   const P = landed.P;
   const was = P.S.open;
   P.S.open = Object.assign({}, was, { dir: landed.OTHER });
-  const other = stateOf(P.statusLeftHtml());
+  P.paintStatus();
+  const other = landed.home.node("#sbEvent").innerHTML;
   P.S.open = was;
-  check(other === "saved draft saved", "5b another project's bar says what it said before: " + JSON.stringify(other));
+  check(other === "", "5b another project's text does not say the rev that went out: " + JSON.stringify(other));
   P.S.saving++; P.paintStatus(); P.S.saving--; P.paintStatus();
-  const edited = stateOf(P.statusLeftHtml());
+  const edited = stateOf(landed.home.node("#sbEvent").innerHTML);
   check(edited === "saved draft saved", "5c the next save makes it the draft's again: " + JSON.stringify(edited));
 }
 const refused = await publishOnce({ refuse: true });
-check(stateOf(refused.after) === "saved draft saved",
-  "5D CONTROL: a publish the folder refused leaves the bar as it was: " + JSON.stringify(stateOf(refused.after)));
+check(refused.after === "",
+  "5D CONTROL: a publish the folder refused says nothing: " + JSON.stringify(stateOf(refused.after)));
 const pl = await publishOnce({ lang: "pl" });
 check(stateOf(pl.after) === "saved wersja" + NB + "8 (2026-10-16a) opublikowana",
   "5e in Polish: " + JSON.stringify(stateOf(pl.after)));

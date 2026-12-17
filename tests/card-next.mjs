@@ -203,9 +203,9 @@ async function main(argv) {
           && door[1].indexOf('data-id="' + id.a + '"') >= 0 && /Show on the Paths map/.test(ed),
       "cn4d the door to the Paths map is drawn, open, and names the card it opens the map at");
     const C = P.cardById(id.c), Q = P.cardById(id.q), Pc = P.cardById(id.p);
-    check(/Terminus: nothing comes next on the path\./.test(P.nextHtml(C)) && !/cn-end/.test(P.nextHtml(Q))
-          && !/cn-row/.test(P.nextHtml(C)) && /data-act="next-pick"/.test(P.nextHtml(Q)),
-      "cn4e an empty list says the path ends only on a card another card leads to; both offer Add a card");
+    check(!/Terminus|cn-end/.test(P.nextHtml(C)) && !/cn-end/.test(P.nextHtml(Q))
+          && !/cn-row/.test(P.nextHtml(C)) && /data-act="next-pick"/.test(P.nextHtml(C)) && /data-act="next-pick"/.test(P.nextHtml(Q)),
+      "cn4e an empty list says nothing of a path's end, on a card another card leads to as on one none does; both offer Add a card");
     /* Since In the margin (board 862) the suggestion sits under the text box of its language when that box is on screen
        (tests/vision-gamma.mjs section 2), and under the tick, as before, when it is not. */
     /* With no Checks section, a suggestion whose box is off screen is marked on that language's tab (tests/card-window-marks.mjs); the
@@ -315,7 +315,7 @@ async function main(argv) {
       "cn7a the dismissal is exported, answered on one channel through the worker, offered by the preload and called by the page");
     const WORDS = ["Commitment", "This reply commits the firm", "Desks then show it with a stamp.",
       "For a reply that tells the customer what the firm will do, or has done: a refund, a parcel sent, a date kept.",
-      "Checks: “{PHRASE}” reads like a commitment.", "Dismiss", "Terminus: nothing comes next on the path.",
+      "Checks: “{PHRASE}” reads like a commitment.", "Dismiss",
       // MOVED (wording): "Commitment: the customer can hold the firm to this.", "Next cards",
       "Commitment: the firm is bound by this.", "Next replies",
       "After this reply, every desk offers these in this order. Drag to reorder.", "Show on the Paths map",
@@ -327,7 +327,7 @@ async function main(argv) {
     const pl = loadPage({ api, uiLang: "pl" }).page;
     Object.assign(pl.S, { open, screen: "project", section: "cards", lang: "en", sel: id.a, uiLang: "pl" });
     const plEd = pl.editorHtml(pl.cardById(id.a));
-    check(/Następne odpowiedzi/.test(plEd) && /Zobowiązuje firmę/.test(plEd) && !/Next replies|Commits the firm/.test(plEd),
+    check(/Kolejne odpowiedzi/.test(plEd) && /Zobowiązuje firmę/.test(plEd) && !/Next replies|Commits the firm/.test(plEd),
       "cn7c the editor's new parts turn Polish whole with the screen");
 
     /* ---- 8. THE TEAM'S CANDIDATES IN THE EDITOR (S3c carve A) -------------------------------------------- */

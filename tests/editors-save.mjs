@@ -25,7 +25,8 @@
  *   es7pl the line in Polish is the desk's own pair
  *   es8  Duplicate copies what the window holds, and the reply it was pressed on keeps its saved text on disk
  *   es9  a reply deleted elsewhere closes its window, and a line says so in the designer's words
- *   es10 a closing nobody asked for (another screen letting the reply in hand go) leaves a window holding changes minimised
+ *   es10 a closing nobody asked for (Statistics' Show them in Replies letting the reply in hand go) leaves a window holding changes
+ *        minimised
  *   es11 Studio's window closing over unsaved editors asks first, in the desk's shape: its title, one editor named or several counted,
  *        Cancel then Confirm, as every bubble of Studio's, with Cancel holding the focus; Cancel keeps Studio, Confirm closes it
  *   es12 a category's window holds its name, icon, colour and supporting mark until Save: Cancel leaves the disk as it was, Save writes
@@ -35,6 +36,8 @@
  *   es17 a window hidden to the tray asks again at the next close, though a close before it was confirmed
  *   es14 a category's name changed in its window and in the table: the window says the desk's category line, and Save keeps its name
  *   es15 a category deleted elsewhere closes its window, and the line says so
+ *   es18 at Studio's narrowest window, 900 by 560, every button of a reply's window answers a press at its centre: the corner's row,
+ *        its discs hidden while an editor stands, takes none of them
  *   esE  no page error
  *   es0  every leg ran
  *
@@ -130,11 +133,15 @@ const handlers = {
   duplicateCard: (d, id) => { SENT.push({ verb: "duplicateCard", id }); return wire(S.duplicateCard(d, id)); },
   deleteCard: (d, id) => { SENT.push({ verb: "deleteCard", id }); return wire(S.deleteCard(d, id)); },
   deleteTag: (d, id) => { SENT.push({ verb: "deleteTag", id }); return wire(S.deleteTag(d, id)); },
+  /* the tables delete through the many verb, one row or several */
+  deleteTags: (d, ids) => { SENT.push({ verb: "deleteTags", ids }); return wire(S.deleteTags(d, ids)); },
   moveCards: (d, ids, to) => { SENT.push({ verb: "moveCards", ids }); return wire(S.moveCards(d, ids, to)); },
   close: async () => { CLOSED++; return { ok: true }; },
   closeQuit: async () => { QUIT++; return { ok: true }; },
   closeHide: async () => { HID++; return { ok: true }; },
   editorsUnsaved: async (on) => { UNSAVED.push(!!on); return { ok: true }; },
+  /* the statistics answer names one reply nobody used, for es10's Show them in Replies */
+  stats: async () => ({ ok: true, views: { rotting: { rows: [[c2]] } } }),
 };
 const disk = async () => (await S.openProject(dir)).draft;
 const diskCard = async (id) => (await disk()).cards.find((c) => c.id === id) || null;
@@ -160,7 +167,8 @@ async function boot(browser, lang) {
     try { localStorage.setItem("studio.tourDone", "1"); } catch (e) { /* no storage */ }
     window.STUDIO = new Proxy({}, { get(_t, k) {
       if (typeof k !== "string") return undefined;
-      if (/^on[A-Z]/.test(k)) return () => {};
+      /* the shell's messages are kept, so a leg can send one as the shell would */
+      if (/^on[A-Z]/.test(k)) return (fn) => { (window.__heard = window.__heard || {})[k] = fn; };
       return (...a) => window.__studio(k, JSON.parse(JSON.stringify(a.map((x) => (x === undefined ? null : x)))));
     } });
   });
@@ -179,7 +187,8 @@ const tap = (page, sel) => page.evaluate((q) => { const e = document.querySelect
 const act = (page, name) => page.evaluate((a) => { const b = document.createElement("button"); b.setAttribute("data-act", a); b.hidden = true;
   document.body.appendChild(b); b.click(); b.remove(); }, name);
 async function openReply(page, id) {
-  await page.evaluate((x) => document.querySelector('#main tr.pick[data-id="' + x + '"]').click(), id);
+  /* moved: was a click on the row, which now only chooses it; the row's edit glyph opens its editor */
+  await page.evaluate((x) => document.querySelector('#main tr.pick[data-id="' + x + '"] [data-act="card-edit"]').click(), id);
   await page.waitForFunction((x) => { const w = document.querySelector('.edw[data-card="' + x + '"]'); return !!w && w.getClientRects().length > 0; }, { timeout: 8000 }, id);
   await settle(page, 250);
   return "#" + (await page.evaluate((x) => document.querySelector('.edw[data-card="' + x + '"]').id, id));
@@ -410,8 +419,11 @@ try {
 
     w = await openReply(p2, c1);
     await typeIn(p2, w + ' input.field[data-f="title"][data-l="en"]', "Berth for later");
-    await minimise(p2, w);
-    await act(p2, "await-show"); await settle(p2, 400);
+    /* moved: was Show the replies (await-show), which went with the Checks page, pressed over a window minimised by hand; Statistics'
+       Show them in Replies lets the reply in hand go, with its window showing */
+    /* the hand leaves the window, as the press on another screen takes it */
+    await p2.evaluate(() => document.activeElement.blur());
+    await act(p2, "stats-show-cards"); await settle(p2, 400);
     const left = await p2.evaluate(() => { const b = document.querySelector("#discEds"); return b && !b.hidden ? b.textContent.trim() : ""; });
     await bringBack(p2);
     w = await winOf(p2, c1);
@@ -530,8 +542,10 @@ try {
     w = await openTag(page, "categories", shelf2);
     await typeIn(page, w + ' input[data-tw="text"][data-l="en"]', "Fuel quay");
     await minimise(page, w);
-    await page.evaluate((x) => { const f = document.querySelector('#main input[data-tag="' + x + '"][data-l="en"]'); f.focus(); f.value = "Fuel dock";
-      f.dispatchEvent(new Event("input", { bubbles: true })); f.blur(); }, shelf2);
+    /* moved: was typed in the categories table's own name field, which the table no longer holds; another writer renames it on disk
+       and the shell's open of the catalog reads it again */
+    await S.renameTag(dir, shelf2, Object.assign({}, (await diskTag(shelf2)).label, { en: "Fuel dock" }));
+    await page.evaluate((d) => window.__heard.onOpenDir(d), dir);
     await sleep(900); await settle(page, 300);
     const table14 = (await diskTag(shelf2)).label.en;
     await bringBack(page);
@@ -551,6 +565,24 @@ try {
     const gone15 = !(await diskTag(shelf2)), win15 = await page.evaluate(() => { const x = document.querySelector("#edw-category"); return !!x && !x.hidden && x.getClientRects().length > 0; });
     check("es15", gone15 && !win15 && said15.indexOf(want15) >= 0,
       "a category deleted elsewhere closes its window, and the line says so", { want15, gone15, win15, said: said15.indexOf(want15) >= 0, main: said15.slice(-300) });
+    errs.push(...page.__errs);
+    await page.close();
+  }
+  /* ---- es18: the window's foot at Studio's narrowest window, against the corner's row -------------------------------------------- */
+  if (reach("es18")) {
+    const page = await boot(browser, "en");
+    await page.setViewport({ width: 900, height: 560, deviceScaleFactor: 1 });
+    await settle(page, 400);
+    const w = await openReply(page, c1);
+    const under = await page.evaluate((q) => Array.from(document.querySelectorAll(q + " button")).filter((e) => {
+      const r = e.getBoundingClientRect();
+      if (!r.width || !r.height) return false;
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !!at && !!at.closest("#discs");
+    }).map((e) => e.getAttribute("data-act")), w);
+    const foot = await page.evaluate((q) => document.querySelectorAll(q + " .foot [data-act]").length, w);
+    check("es18", foot >= 2 && !under.length, "at 900 by 560 every button of a reply's window answers a press at its centre, none under the corner's row",
+      { foot, under });
     errs.push(...page.__errs);
     await page.close();
   }
@@ -579,7 +611,7 @@ const PLANTS = [
   { mark: "es-tag-gone-said", leg: "es15", line: "        : \"x\";" },
 ].map((p) => Object.assign({ rel: "ui/app.js" }, p));
 if (!ONLY) copyPlants({ root: ROOT, self: SELF, label: "editors-save", onlyVar: "EDITORS_SAVE_ONLY", check, skip, timeout: 240000, plants: PLANTS });
-const EXPECTED = 23 + PLANTS.length + 1;
+const EXPECTED = 24 + PLANTS.length + 1;
 check("es0", checks + skipped === EXPECTED, "every leg ran: " + (checks + skipped) + " of " + EXPECTED + (skipped ? ", " + skipped + " skipped" : ""));
 if (!process.argv.includes("--keep")) dropScratch(SCRATCH, "editors-save");
 process.stdout.write("#counts checks=" + checks + " skipped=" + skipped + " failed=" + fails + " expected=" + (EXPECTED + 1) + "\n");

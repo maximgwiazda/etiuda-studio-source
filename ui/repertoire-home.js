@@ -12,7 +12,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
 
 (window.STUDIO_SCREENS = window.STUDIO_SCREENS || {}).home = function (core) {
   const {
-    $, ACTS, API, I, S, T, ago, aiLoad, aiSet, errText, esc, faceBlank, faceScroll, heldLinked, listedProjects, nameField,
+    $, ACTS, API, I, S, T, ago, aiLoad, aiSet, cutSoon, errText, esc, faceBlank, faceScroll, heldLinked, listedProjects, nameField,
     namesKept, naming, openHomeTeam, openToSection, paint, paintDiscs, projectsMark, revTitle, saidOn, samePath, searchFold, stateHtml,
     teamCarries, teamName, teamOwnName, travelIn, updateOffer, updateSeeHtml
   } = core;
@@ -147,6 +147,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       const w = c.querySelector(".w");
       if (tight && w) c.setAttribute("title", w.textContent); else c.removeAttribute("title");
     });
+    cutSoon();   /* a shed is a class, which the cut pass does not hear: the names' widths moved, so they are measured again */
   }
   let libSeen = null;
   function libLeave() { if (libSeen) libSeen.disconnect(); libSeen = null; }
@@ -177,7 +178,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       + '<div class="row2">'
       + '<button type="button" class="btn solid" data-act="new">' + esc(T("New catalog")) + "</button>"
       + '<button type="button" class="btn" data-act="open-catalog">' + esc(T("Open a catalog file…")) + "</button>"
-      + '<button type="button" class="btn" data-act="bring">' + esc(T("Bring in your replies")) + "</button>"
+      + '<button type="button" class="btn" data-act="bring">' + esc(T("Import replies")) + "</button>"
       + "</div>"
       + '<div class="none-dir">' + esc(dirLine) + "</div>"
       + (S.rootMissing ? '<div class="row2"><button type="button" class="btn" data-act="pick-root">' + I("change")
@@ -338,7 +339,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     }
     if (ovReviewFailed(p)) out.push({ ico: "review", words: T("Review: not counted"), act: 'data-act="ov-sec" data-v="proposals" data-dir="' + dir + '"', soft: 1 });
     else if (seen != null && seen > 0) out.push({ ico: "review", words: T("Review: {N}", { N: seen }), act: 'data-act="ov-sec" data-v="proposals" data-dir="' + dir + '"', look: 1 });
-    if ((f.changes | 0) > 0) out.push({ ico: "diff", words: T("edits not published: {N}", { N: f.changes }), act: 'data-act="ov-sec" data-v="changes" data-dir="' + dir + '"', look: 1 });
+    if ((f.changes | 0) > 0) out.push({ ico: "diff", words: T("edits not published: {N}", { N: f.changes }), act: 'data-act="ov-publish" data-dir="' + dir + '"', look: 1 });
     if (!team && (open || (f.changes | 0) > 0)) out.push({ ico: "desks", words: T("on no team yet"), act: 'data-act="ov-team-pick" data-dir="' + dir + '"', look: 1, go: 1, port: 1 });
     return out;
   }
@@ -751,7 +752,7 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       + pill("desks", T("Read by a team"), counted.filter(isReadByTeam).length, S.pfilter === "desks")
       + '</div><div class="lib-bar-acts">'
       + '<button type="button" class="btn sm" data-act="open-catalog">' + I("open-project") + esc(T("Open a catalog file…")) + "</button>" /* plant:oc-bar */
-      + '<button type="button" class="btn sm" data-act="bring">' + I("import") + esc(T("Bring in your replies")) + "</button>"
+      + '<button type="button" class="btn sm" data-act="bring">' + I("import") + esc(T("Import replies")) + "</button>"
       + '<button type="button" class="btn sm" data-act="pick-root">' + I("folder") + esc(T("Change catalogs folder…")) + "</button>"
       /* NO NEW CATALOG HERE (board 1019 (12)): the chrome row above carries the one, beside Search catalogs. plant:nco-one */
       + "</div></div>";
@@ -820,6 +821,8 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
     /* THE CANVAS'S WAYS OUT (the Overview, handoff section 4): a chip opens its catalog at the section where that thing is done,
        "on no team yet" opens Team offering that catalog to each led team, and a team's card opens Team at that team. */
     "ov-sec": (el) => openToSection(el.getAttribute("data-dir"), el.getAttribute("data-v") || "cards"), /* plant:ov-chip-target */
+    /* The edits not yet published are read where they go out: the catalog's publish window, its counts opening each change. */
+    "ov-publish": async (el) => { await openToSection(el.getAttribute("data-dir"), "cards"); if (S.open && S.screen === "project") await ACTS.publish(); },
     "ov-team-pick": (el) => openHomeTeam(el.getAttribute("data-dir"), { keepPick: true }),
     /* The followed team's place: Settings at Teams and keys, scrolled to the team's row (the second zone, a copy's outlined chip). */
     "ov-follow": async () => {
@@ -846,8 +849,8 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       const r = await API.updateLater();
       if (r && !r.error && typeof r.about === "string") S.update = r;
       paint();
-      /* The strip and its buttons are gone, so the keyboard's place goes to the status bar's mark, which stays while the offer does. */
-      try { const mark = document.querySelector(".sb-up"); if (mark) mark.focus({ preventScroll: true }); } catch { /* no mark: nothing to hold */ }
+      /* The strip and its buttons are gone, so the keyboard's place goes to the Menu's button, where the offer's row stays while the offer does. */
+      try { const menu = document.querySelector("#btnMenu"); if (menu) menu.focus({ preventScroll: true }); } catch { /* no button: nothing to hold */ }
     },
   };
 

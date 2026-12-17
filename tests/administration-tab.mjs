@@ -9,8 +9,10 @@
  * mouseover dispatched on the element. The licence is invented: the owner, four team leaders the owner named, one lead seat not yet
  * proved and one lead the owner did not name.
  *
- *   ad1 the tab stands beside Repertoire with its own glyph for a signed-in owner of an ordinary licence, and is absent for anyone else;
- *       Repertoire stays the first tab
+ *   ad1 Repertoire is the one tab at the start, and the first; the Menu offers Administration, with its key, to a signed-in owner of an
+ *       ordinary licence and to no one else, and Keyboard shortcuts lists that key only for them; the Menu's row and the key each open the
+ *       tab with its own glyph and a cross after the catalogs, and the cross closes it (MOVED with finding 11 of 16 December: the tab
+ *       stood beside Repertoire for good, with no cross); English and Polish
  *   ad2 the small organisation: the licence with its owner under Administrators and its one seat count as one bar, each team as a card with its team
  *       leader, its people by name and its count, a team with no team leader dashed with "No team leader", the heading's Needs a decision strip
  *       naming it, and the team leaders who lead no team on their own shelf
@@ -37,7 +39,7 @@
  *   ad12 the heading counts each person once, however many teams they are on, and marks both counts when more teams stand than are
  *       listed; a name's initials keep a joined emoji whole
  *   ad13 at 900 by 560 in the light theme every team's bubble hangs from a team inside #main's box, a team below the fold or under
- *       the status bar or the strip above brought into view first, and the picker's second line takes the bubble's dim ink
+ *       the status text's foot band or the strip above, and the picker's second line takes the bubble's dim ink
  *   ad14 a change the service says a team waits on: the card and the tile say "Changing leader", and the team's bubble says whom the team
  *       waits for, with Withdraw the change and no picker, a team with no former leader too
  *   ad15 Withdraw the change asks the shell's Change team leader once, for the team and its former leader, and the team then says the change
@@ -78,7 +80,7 @@
  *       the licence over requests.mjs's bytes with the licence named, and reads each answer as the service recorded it (no code kept); the
  *       shell answers each, keeping an address it added for its handle
  *   ad33 the bar takes over Find a person, saying it searches people and teams: asked of the shell once the typing rests, the words' found
- *       page with Administration as the crumb, the people first by name over team and role, the chosen row with its acts, Remove from licence never
+ *       page with no crumb above it (MOVED with finding 25: Administration stood as the crumb), the people first by name over team and role, the chosen row with its acts, Remove from licence never
  *       for a co-administrator nor on a licence of the directory's seats, Down from the bar to the first; then the teams whose name, leader
  *       or members match; nothing found is one line; English and Polish
  *   ad33b the found list's rows: Down and Up walk the people from the bar, Enter and a double click show the person's team with the words
@@ -261,7 +263,9 @@ async function boot(browser, o) {
   await page.waitForFunction(() => !!document.querySelector('#tabs [data-act="to-projects"]'), { timeout: 8000 }).catch(() => {});
   await W(150);
   if (o.go !== false) {
-    await page.evaluate(() => { const a = document.querySelector('[data-act="to-admin"]'); if (a) a.click(); });
+    /* Administration opens from the Menu (finding 11 of 16 December), its tab pressed where it is already open. */
+    await page.evaluate(() => { const a = document.querySelector('#tabs [data-act="to-admin"]'); if (a) { a.click(); return; }
+      document.querySelector("#btnMenu").click(); const m = document.querySelector('#menuList [data-act="to-admin"]'); if (m) m.click(); });
     await page.waitForFunction(() => document.querySelectorAll("#main .team-card, #main .ax-tile").length > 0, { timeout: 8000 }).catch(() => {});
     await W(250);
   }
@@ -284,17 +288,62 @@ async function pick(page, person) {
 
 const LEGS = {
   async ad1(browser) {
-    const own = await boot(browser, { go: false });
-    const tabs = await own.page.evaluate(() => Array.from(document.querySelectorAll("#tabs > .tab, #tabs > span.tab")).map((t) => ({ act: t.getAttribute("data-act"),
-      text: t.textContent.trim(), glyph: !!t.querySelector("svg") })));
-    await own.page.close();
-    const not = await boot(browser, { go: false, owner: false });
-    const tabsNot = await not.page.evaluate(() => Array.from(document.querySelectorAll("#tabs [data-act]")).map((t) => t.getAttribute("data-act")));
-    await not.page.close();
-    const f = { first: tabs[0] && tabs[0].act === "to-projects" && /Repertoire/.test(tabs[0].text),
-      beside: tabs[1] && tabs[1].act === "to-admin" && tabs[1].text === "Administration" && tabs[1].glyph,
-      absent: tabsNot.indexOf("to-admin") < 0 && tabsNot.indexOf("to-projects") >= 0, clean: own.errors.length === 0 && not.errors.length === 0 };
-    check(Object.values(f).every(Boolean), "ad1 the tab stands beside Repertoire with its glyph for a signed-in owner, and is absent for anyone else", { f, tabs, tabsNot, e: own.errors.concat(not.errors) });
+    const f = {}, seen = {};
+    const tabsOf = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#tabs .tab:not([data-act="new-tab"])')).map((t) => ({ act: t.getAttribute("data-act"),
+      text: t.textContent.trim(), glyph: !!t.querySelector("svg"), cross: !!t.querySelector('.x[data-act="close-screen"]') })));
+    const menuOf = (page) => page.evaluate(() => { document.querySelector("#btnMenu").click();
+      const rows = Array.from(document.querySelectorAll("#menuList [role=menuitem]")).map((r) => ({ act: r.getAttribute("data-act"), text: r.textContent.trim() }));
+      document.querySelector("#btnMenu").click(); return rows; });
+    /* Keyboard shortcuts, by the same press the Menu's Settings row makes */
+    const toKeys = async (page) => { await page.evaluate(() => { const r = document.createElement("button"); r.setAttribute("data-act", "to-screen");
+      r.setAttribute("data-v", "settings"); document.body.appendChild(r); r.click(); r.remove(); }); await W(300);
+      await page.evaluate(() => { const a = document.querySelector('.sx-nav a[data-act="sx-sec"][data-v="keys"]'); if (a) a.click(); }); await W(300); };
+    for (const pl of [false, true]) {
+      const L = pl ? "pl" : "en", name = pl ? "Administracja" : "Administration";
+      const own = await boot(browser, { go: false, pl });
+      const start = await tabsOf(own.page), menu = await menuOf(own.page);
+      /* by the Menu's row */
+      await own.page.evaluate(() => { document.querySelector("#btnMenu").click(); document.querySelector('#menuList [data-act="to-admin"]').click(); });
+      await W(400);
+      const opened = await tabsOf(own.page), onAdmin = await own.page.evaluate(() => !!document.querySelector("#admRoot"));
+      /* the cross closes it */
+      await own.page.evaluate(() => { const x = document.querySelector('#tabs [data-act="to-admin"] .x[data-act="close-screen"]'); if (x) x.click(); });
+      await W(400);
+      const closed = await tabsOf(own.page);
+      /* by its key */
+      await own.page.keyboard.down("Control"); await own.page.keyboard.down("Shift"); await own.page.keyboard.press("KeyA");
+      await own.page.keyboard.up("Shift"); await own.page.keyboard.up("Control");
+      await W(400);
+      const keyed = await tabsOf(own.page), keyedOn = await own.page.evaluate(() => !!document.querySelector("#admRoot"));
+      await toKeys(own.page);
+      const keysRow = await own.page.evaluate(() => !!document.querySelector('#sxPage [data-bind="administration"]'));
+      await own.page.close();
+      const not = await boot(browser, { go: false, owner: false, pl });
+      const tabsNot = await tabsOf(not.page), menuNot = await menuOf(not.page);
+      await not.page.keyboard.down("Control"); await not.page.keyboard.down("Shift"); await not.page.keyboard.press("KeyA");
+      await not.page.keyboard.up("Shift"); await not.page.keyboard.up("Control");
+      await W(300);
+      const tabsNotKeyed = await tabsOf(not.page);
+      await toKeys(not.page);
+      const keysRowNot = await not.page.evaluate(() => !!document.querySelector('#sxPage [data-bind="administration"]'));
+      const keysRowsNot = await not.page.evaluate(() => document.querySelectorAll('#sxPage [data-bind]').length);
+      await not.page.close();
+      const adm = (ts) => ts.filter((t) => t.act === "to-admin");
+      const row = menu.find((r) => r.act === "to-admin");
+      f[L + "Start"] = start.length === 1 && start[0].act === "to-projects" && adm(start).length === 0;
+      f[L + "Menu"] = !!row && row.text.indexOf(name) === 0 && /Ctrl\+Shift\+A/.test(row.text) && menu[0].act === "settings" && menu[1].act === "to-admin";
+      f[L + "Opened"] = onAdmin && opened[0].act === "to-projects" && adm(opened).length === 1 && adm(opened)[0].text === name && adm(opened)[0].glyph && adm(opened)[0].cross
+        && opened.indexOf(adm(opened)[0]) > 0;
+      f[L + "Closed"] = adm(closed).length === 0;
+      f[L + "Keyed"] = keyedOn && adm(keyed).length === 1;
+      f[L + "KeysRow"] = keysRow && !keysRowNot && keysRowsNot > 0;
+      f[L + "NotOffered"] = tabsNot.length === 1 && adm(tabsNot).length === 0 && !menuNot.some((r) => r.act === "to-admin") && adm(tabsNotKeyed).length === 0;
+      f[L + "Clean"] = own.errors.length === 0 && not.errors.length === 0;
+      seen[L] = { start, menu, opened, onAdmin, closed, keyed, keyedOn, keysRow, tabsNot, menuNot, tabsNotKeyed, keysRowNot, e: own.errors.concat(not.errors) };
+    }
+    check(Object.values(f).every(Boolean), "ad1 Repertoire is the one tab at the start; the Menu offers Administration with its key to an owner and to no one else, and"
+      + " Keyboard shortcuts lists the key only for them; the Menu's row and the key open the tab with its glyph and a cross, and the cross closes it;"
+      + " English and Polish", { f, seen });
   },
   async ad2(browser) {
     const { page, errors } = await boot(browser, {});
@@ -612,20 +661,25 @@ const LEGS = {
         return { onScreen: !!r && r.top >= m.top && r.bottom <= m.bottom, small: sm ? getComputedStyle(sm).color : null };
       }, t.team);
     }
-    /* #main is the scroller and ends above the status bar and below the strip above it: a team's press scrolled to sit mostly under
-       either, yet inside the window, is brought into #main's box before its bubble hangs. */
+    /* #main is the scroller and ends at the window's foot, where the status text lies (it takes no pointer), and below the strip above it:
+       a team's press scrolled to sit in the foot's 28px band, or mostly under the strip, is inside #main's box and its bubble hangs.
+       (MOVED: the status bar went, board 1081, and #main no longer ends above a strip the team could straddle, so the foot's case is
+       the band the text lies in; room is made under the page, as the tab with few teams has none to scroll a team to the head.) */
+
     const edges = {};
     for (const side of ["foot", "head"]) {
       for (const t of SMALL) {
         await page.evaluate(() => { const c = document.querySelector('#admBub [data-act="adm-close"]'); if (c) c.click(); });
         await W(100);
         const placed = await page.evaluate((id, side) => {
-          const main = document.querySelector("#main"), a = document.querySelector('#main [data-adm-anchor="' + id + '"]');
+          const main = document.querySelector("#main");
+          if (main && !main.querySelector("[data-room]")) { const room = document.createElement("div"); room.setAttribute("data-room", ""); room.style.cssText = "height:600px;flex:none"; main.appendChild(room); }   /* the page is painted again by each bubble, so the room is made each time */
+          const a = document.querySelector('#main [data-adm-anchor="' + id + '"]');
           if (!main || !a) return false;
           const m = main.getBoundingClientRect(), r = a.getBoundingClientRect();
           main.scrollTop += side === "foot" ? r.bottom - (innerHeight - 1) : r.top - (m.top - r.height + 3);
           const n = a.getBoundingClientRect();
-          return side === "foot" ? n.top < m.bottom && n.bottom > m.bottom && n.bottom <= innerHeight : n.top < m.top && n.bottom > m.top && n.top >= 0;
+          return side === "foot" ? n.top < m.bottom && n.bottom > innerHeight - 28 && n.bottom <= innerHeight : n.top < m.top && n.bottom > m.top && n.top >= 0;
         }, t.team, side);
         if (!placed) continue;
         await openTeam(page, t.team);
@@ -642,8 +696,8 @@ const LEGS = {
       foot: !!edges.foot && edges.foot.inMain && edges.foot.hung, head: !!edges.head && edges.head.inMain && edges.head.hung,
       ink: Object.values(seen).every((x) => x.small === null || x.small === "rgba(255, 255, 255, 0.92)") && Object.values(seen).some((x) => x.small !== null),
       clean: errors.length === 0 };
-    check(Object.values(f).every(Boolean), "ad13 at 900 by 560 every team's bubble hangs from a team inside #main's box, one under the status bar or the strip"
-      + " above brought into it first, and the picker's second line takes the bubble's dim ink in the light theme", { f, seen, edges, errors });
+    check(Object.values(f).every(Boolean), "ad13 at 900 by 560 every team's bubble hangs from a team inside #main's box, one in the foot's band under the status text or under the strip"
+      + " above it, and the picker's second line takes the bubble's dim ink in the light theme", { f, seen, edges, errors });
   },
   async ad14(browser) {
     const waits = SMALL.map((t) => (t.team === team(1) ? Object.assign({}, t, { waiting: { order: "cd".repeat(16), to: BEN, name: "Ben Moss", at: 1 } })
@@ -1198,7 +1252,8 @@ Object.assign(LEGS, {
       const shape = await page.evaluate(() => { const t = (e) => (e ? e.textContent.replace(/\s+/g, " ").trim() : "");
         const res = document.querySelector("#main [data-adm-results]");
         const at = (sel) => { const e = res && res.querySelector(sel); return e ? Array.from(res.querySelectorAll("*")).indexOf(e) : -1; };
-        return { crumb: t(document.querySelector("#main .adm-crumb")), words: t(document.querySelector("#main [data-found-words]")),
+        return { crumb: t(document.querySelector("#main .adm-crumb")), noCrumb: !!document.querySelector("#main [data-found-words]")
+          && !document.querySelector("#main [data-found-words]").previousElementSibling, words: t(document.querySelector("#main [data-found-words]")),
           heads: res ? Array.from(res.querySelectorAll(".res-h")).map(t) : [], peopleAt: at("#admFound"), teamsAt: at(".tcards"),
           teams: Array.from(document.querySelectorAll("#admRes .team-card")).map((c) => c.getAttribute("data-label")), drawing: !!document.querySelector("#admOrg"),
           actsUnchosen: document.querySelectorAll("#admFound .adm-acts").length }; });
@@ -1219,7 +1274,7 @@ Object.assign(LEGS, {
       await page.close();
       f[L + "Bar"] = !head.field && head.ph === (pl ? "Szukaj osób i zespołów" : "Search people and teams");
       f[L + "Asked"] = asked.join() === "colleague";
-      f[L + "Shape"] = shape.crumb === (pl ? "Administracja" : "Administration") && shape.words === "colleague" && !shape.drawing
+      f[L + "Shape"] = shape.crumb === "" && shape.noCrumb && shape.words === "colleague" && !shape.drawing
         && JSON.stringify(shape.heads) === JSON.stringify(pl ? ["Osoby", "Zespoły"] : ["People", "Teams"]) && JSON.stringify(shape.teams) === JSON.stringify(["Support north"]);
       f[L + "PeopleFirst"] = shape.peopleAt >= 0 && shape.teamsAt > shape.peopleAt;
       f[L + "Rows"] = rows.length === 3 && rows.some((r) => r.indexOf("CC Colleague ca14-ida " + (pl ? "Support north · członek zespołu" : "Support north · team member")) === 0)
@@ -1244,7 +1299,7 @@ Object.assign(LEGS, {
     f.companyNoRemove = coSeen.rows === DIRP.found.colleague.people.length && coSeen.acts.length >= 1 && coSeen.acts.every((v) => v === "signout");
     await co.page.close();
     check(Object.values(f).every((v) => v === true), "ad33 the bar takes over Find a person, saying it searches people and teams: typing asks the shell once the typing rests, and the"
-      + " page is the words' found page, Administration as the crumb, the people first by name over team and role, the chosen row with its acts, never Remove"
+      + " page is the words' found page with no crumb above it, the people first by name over team and role, the chosen row with its acts, never Remove"
       + " for a co-administrator nor on a licence of the directory's seats, the chosen row alone with its acts, Down from the bar to the first; then the teams whose name, leader or members"
       + " match, the others gone; nothing found is one line; English and Polish", { f, seen, coSeen });
   },
@@ -2021,7 +2076,7 @@ const PLANTS = [
   { mark: "adm-transfer", leg: "ad28", rel: "ui/app.js", line: "        + link(\"adm-transfer-cancel\", \"\", T(\"Cancel transfer\")) : \"\") + \"</span></li>\";" },
   { mark: "adm-pending", leg: "ad28", rel: "ui/app.js", line: "        + esc(T(\"Becomes a co-administrator on signing in before {DATE}\", { DATE: x.lapses })) + \"</small>\" + link(\"adm-co-withdraw\", x.coadmin, T(\"Withdraw\")) + \"</span></li>\";" },
   { mark: "adm-lapsed", leg: "ad29", rel: "ui/app.js", line: "    }).slice(1).join(\"\");" },
-  { mark: "adm-tab", leg: "ad1", rel: "ui/app.js", line: "      + '<span class=\"nm\">' + esc(T(\"Administration\")) + \"</span></span>\" && \"\");" },
+  { mark: "adm-tab", leg: "ad1", rel: "ui/app.js", line: "      + \"\"" },
   { mark: "adm-members", leg: "ad2", rel: "ui/app.js", line: "      return { team: t.team, label: t.label || T(\"Team\"), lead, size: t.size | 0, members: [] };" },
   { mark: "adm-wrap-line", leg: "ad3", rel: "ui/app.js", line: "      org.querySelectorAll(\".ax-tile\").forEach((k) => { const r = R(k, O), at = Math.round(r.t); if (!rows.size) rows.set(at, r); });" },
   { mark: "adm-candidates", leg: "ad4", rel: "ui/app.js", line: "    return m.leaders.filter((l) => !!l)" },

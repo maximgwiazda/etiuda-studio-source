@@ -18,6 +18,7 @@
  *   cfl11 a field given in a shape the format cannot hold is refused, never skipped
  *   cfl12 removing a language takes the pin off a card pinned to it
  *   cfl13 the removal's confirmation counts the cards whose language pin it will clear
+ *   cfl14 saving a title clears the four retired name fields and preserves the rest of the card
  *   cfl10 every leg ran
  *
  * WHAT IT CANNOT SEE, said rather than implied: how the block looks in the pane, which is judged by eye against the sheet.
@@ -46,7 +47,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "card-fields");
-const EXPECTED = 27;
+const EXPECTED = 28;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -189,7 +190,7 @@ async function main(argv) {
   await P.flush(); await settle();
   const c9 = pick(cardIn(cb));
   check(J(c9) === J(pick(Object.assign({}, was9, { allIntents: true, lockLang: "pl" }))) && calls.length === 1 && J(calls[0]) === J({ allIntents: true, lockLang: "pl" }),
-    "cfl9a a tick pressed and the pin's segment turned go as one save and land in the file, the retired fields left as they were: " + J([was9, c9, calls]));
+    "cfl9a a tick pressed and the pin's segment turned go as one save and land in the file: " + J([was9, c9, calls]));
   const pc = P.cardById(cb);
   calls.length = 0;
   press("card-pin", {});
@@ -242,6 +243,23 @@ async function main(argv) {
   check(!("lockLang" in cardIn(ca)) && cardIn(cb).lockLang === "de",
     "cfl12 removing Polish takes the pin off a card pinned to it, and a card pinned to another language keeps its pin: "
     + J([pick(cardIn(ca)), pick(cardIn(cb))]));
+
+  const legacyDraft = readJson(file);
+  const legacyCard = legacyDraft.cards.find((c) => c.id === cb);
+  const title = { en: "Updated title" };
+  const expectedCard = { ...legacyCard, title: { ...legacyCard.title, ...title } };
+  const retiredFields = { firstOnly: true, paxVoc: 1, paxOwn: 0, address: { en: "Example" } };
+  Object.assign(legacyCard, retiredFields);
+  const F = await Engine.format();
+  delete legacyDraft.hash;
+  legacyDraft.hash = F.contentHash(legacyDraft);
+  fs.writeFileSync(file, J(legacyDraft));
+  await S.saveCard(dir, cb, { title });
+  const savedCard = cardIn(cb);
+  const remaining = Object.keys(retiredFields).filter((k) => Object.hasOwn(savedCard, k));
+  check(J(savedCard) === J(expectedCard),
+    "cfl14 saving a title clears the four retired name fields and preserves the rest of the card (retired keys remaining: "
+    + J(remaining) + ")");
 
   copyPlants({
     root: ROOT, self: SELF, label: "card-fields", onlyVar: "CARD_FIELDS_ONLY", check, skip,

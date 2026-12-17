@@ -129,6 +129,8 @@ async function main(argv) {
     renameTag: (...a) => { calls.push(["renameTag"].concat(a.slice(1)));
       return diskRefuses ? wire(Promise.reject(Object.assign(new Error("the disk is full"), { disk: true }))) : wire(S.renameTag(...a)); },
     deleteTag: (...a) => { calls.push(["deleteTag"].concat(a.slice(1))); return wire(S.deleteTag(...a)); },
+    deleteTags: (...a) => { calls.push(["deleteTags"].concat(a.slice(1))); return wire(S.deleteTags(...a)); },
+    undoBulk: (...a) => { calls.push(["undoBulk"].concat(a.slice(1))); return wire(S.undoBulk(...a)); },
     cardHistory: (d, i) => wire(S.cardHistory(d, i)),
   };
   const langsOf = { 1: [{ code: "en", name: "English" }], 2: [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }],

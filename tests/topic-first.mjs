@@ -11,7 +11,7 @@
  *   tpf2  a card's intent chips and the picker's offers name an intent by its topic, and by its clause where it has none
  *   tpf3  the picker finds an intent by a word of its topic and by a word of its clause
  *   tpf4  the cards search finds a card by the topic of an intent it carries
- *   tpf5  the Intents table leads each row with the name, the clause fields stay as they were, and its search reads both
+ *   tpf5  the Intents table leads each row with the name, the clause cells show the clause, and its search reads both
  *   tpf6  with Polish shown, the Polish topic is the name; an intent with a topic in English alone still takes it before a clause
  *   tpf7  a delete refused because cards use the intent names it by its topic
  *   tpf8  reopened, the page names the intents as before; published, the edition carries every topic
@@ -140,21 +140,21 @@ async function main(argv) {
     const html = P.__get("$")("#main").innerHTML; P.S.q = ""; P.S.section = "cards"; return html;
   };
   const t0 = tableOf("");
-  const rows = t0.split('<tr data-ctx="tag"').slice(1);
+  const rows = t0.split('<tr class="tag-row').slice(1);
   const row1 = rows.find((r) => r.indexOf('data-id="' + r1 + '"') >= 0) || "";
   const row2 = rows.find((r) => r.indexOf('data-id="' + r2 + '"') >= 0) || "";
-  /* MOVED AT PIECE A. Was: "each row of the Intents table leads with the name, the topic or else the clause", read from a
-     cell of text. Now the name is a field per language: the row leads with the topic's field, which shows the clause as its
-     placeholder where the intent has no topic, so the row still reads by its name either way. */
+  /* MOVED AT THE OWNER'S NOTES OF 16 DECEMBER. Was, from piece A: the row leads with the topic's field, the clause as its
+     placeholder. The table is read now, not edited: the row leads with the topic as text after its tick, the clause dimmed in its
+     place where the intent has no topic, so the row still reads by its name either way. */
   const firstCell = (r) => {
-    const m = /<td[^>]*><input[^>]*data-tf="topic"[^>]*value="([^"]*)"(?: placeholder="([^"]*)")?/.exec(r);
-    return m ? (m[1] || m[2] || "") : "";
+    const m = /<td class="t-title">(?:<span class="n">)?([^<]*)/.exec(r);
+    return m ? m[1] : "";
   };
-  check(firstCell(row1) === "Berth change" && firstCell(row2) === "asking about the tide"
-        && /data-tag="[^"]*" data-l="en" value="changing your berth"/.test(row1),
-    "tpf5a each row of the Intents table leads with the name, the topic's field, the clause as its placeholder where it has"
-    + " none, and the clause's field keeps the clause: " + JSON.stringify([firstCell(row1), firstCell(row2)]));
-  const hit = (q) => tableOf(q).split('<tr data-ctx="tag"').slice(1).map((r) => (/data-id="([^"]*)"/.exec(r) || [])[1]).join(",");
+  check(firstCell(row1) === "Berth change" && firstCell(row2) === "asking about the tide" && /<td class="t-title"><span class="n">/.test(row2)
+        && /<td>changing your berth<\/td>/.test(row1),
+    "tpf5a each row of the Intents table leads with the name, the topic, the clause dimmed in its place where it has"
+    + " none, and the clause's cell shows the clause: " + JSON.stringify([firstCell(row1), firstCell(row2)]));
+  const hit = (q) => tableOf(q).split('<tr class="tag-row').slice(1).map((r) => (/data-id="([^"]*)"/.exec(r) || [])[1]).join(",");
   check(hit("berth change") === r1 && hit("changing your") === r1 && hit("fee") === r3,
     "tpf5b the table's search finds an intent by its topic and by its clause: " + JSON.stringify([hit("berth change"), hit("changing your"), hit("fee")]));
 

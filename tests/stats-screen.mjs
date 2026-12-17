@@ -78,9 +78,9 @@ function check(cond, line) {
   else { failed++; process.stderr.write("  FAIL " + line + "\n"); }
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-/* A table's head case-blind, with the screen's "team member" read as the command line's "desk": the screen
-   capitalises its words and the sheet upper-cases both. */
-const normHead = (s) => String(s).toLowerCase().replace(/\b(?:teammate|team member)(s?)\b/g, "desk$1");
+/* A table's head case-blind, with the screen's "team member" read as the command line's "desk" and its "revision" as "rev":
+   the screen capitalises its words and the sheet upper-cases both. */
+const normHead = (s) => String(s).toLowerCase().replace(/\b(?:teammate|team member)(s?)\b/g, "desk$1").replace(/\brevision\b/g, "rev");
 const same = (a, b, i) => i === 0 ? normHead(a) === normHead(b) : a === b;
 
 /* ---- THE TEAM AND ITS DESKS ----------------------------------------------------------------- */

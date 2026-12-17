@@ -19,8 +19,8 @@
  *   rn10 the saved name typed again is not sent
  *   rn13 with a project open, Enter in another row's name on the Projects screen renames that row's project, and
  *        the open project keeps its name and its folder
- *   rn14 the status bar says "draft saved" while a name waits for Enter, and "saving the draft…" only while it is on
- *        its way
+ *   rn14 the status text says nothing while a name waits for Enter or is on its way, and "draft saved" once the folder has
+ *        moved (MOVED: the status bar went, board 1081; it said "saving the draft…" in between, which is not carried)
  *   rn12 every leg ran
  *
  * PROVED BY MAKING IT FAIL: RENAME_ONCE_APP=<a copy of ui/app.js> reads that copy. The report of the build that
@@ -255,30 +255,30 @@ async function main() {
     + k13 + ", calls " + calls.slice(n13).join("|") + ", the open one " + JSON.stringify(named(openOne.dir))
     + " at " + JSON.stringify(P.S.open && path.basename(P.S.open.dir)));
 
-  /* ---- 14. THE BAR SAYS SAVING ONLY WHILE THE NAME IS ON ITS WAY (the test architect's read, passed on) ----
-     A name waiting for Enter, or for its field to be left, is not a write, and no timer will send it: the bar keeps
-     saying "draft saved". From Enter until the folder has moved it says "saving the draft…", then "draft saved". */
+  /* ---- 14. THE STATUS TEXT SAYS A SAVE ONLY ONCE THE NAME HAS LANDED (the test architect's read, passed on) ----
+     A name waiting for Enter, or for its field to be left, is not a write, and no timer will send it: nothing is said and the
+     state stays "saved". From Enter until the folder has moved the state is "saving" and still nothing is said; then the
+     event "draft saved" comes. (MOVED: the status bar said "draft saved" all the while and "saving the draft…" in between.) */
   P.S.screen = "project";
-  const bar = () => String(P.statusLeftHtml() || "");
+  const said = () => String(home.node("#sbEvent").innerHTML || "");
   const st0 = P.saveState();
   const f14 = typeName(openOne.dir, "Open renamed");
   await sleep(100);
-  const st1 = P.saveState(), bar1 = bar(), waiting = pending();
+  const st1 = P.saveState(), bar1 = said(), waiting = pending();
   delayNext = 200;
   const n14 = calls.length;
   fire("keydown", keyEvent("Enter", f14));
   const start14 = Date.now();
   while (calls.length === n14 && Date.now() - start14 < 800) await sleep(10);
-  const st2 = P.saveState(), bar2 = bar();
+  const st2 = P.saveState(), bar2 = said();
   await sleep(400);
-  const st3 = P.saveState(), bar3 = bar();
+  const st3 = P.saveState(), bar3 = said();
   delayNext = 0;
-  check(st0 === "saved" && st1 === "saved" && /draft saved/.test(bar1) && !/saving/.test(bar1)
-      && !!waiting && waiting.name === "Open renamed"
-      && st2 === "saving" && /saving the draft/.test(bar2) && st3 === "saved" && /draft saved/.test(bar3)
+  check(st0 === "saved" && st1 === "saved" && bar1 === "" && !!waiting && waiting.name === "Open renamed"
+      && st2 === "saving" && bar2 === "" && st3 === "saved" && /draft saved/.test(bar3)
       && named(path.join(root, "Open renamed")) === "Open renamed",
-    "rn14 the bar says \"draft saved\" while a name waits for Enter, \"saving the draft…\" while it is on its way, then"
-    + " \"draft saved\": " + JSON.stringify([st0, st1, st2, st3]));
+    "rn14 the status text says nothing while a name waits for Enter or is on its way, and \"draft saved\" once it has moved: "
+    + JSON.stringify([st0, st1, st2, st3]));
 
   check(asserted + 1 === EXPECTED, "rn12 every leg ran: " + (asserted + 1) + " of " + EXPECTED + " assertion(s)");
   process.stdout.write("rename-once: " + asserted + " assertion(s), " + failed + " failure(s)\n");

@@ -117,7 +117,7 @@ async function main(argv) {
 
     await press('#rail [data-act="home"][data-v="library"]', 500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await press('[data-act="open"]');
-    await press('#main tr[data-act="pick"]');
+    await press('#main [data-act="card-edit"]');
     /* MOVED (board 1018, H): the editor is the card's window over the table; its title is the window's head. Was: #main .cols .pane h3. */
     await settleOn(page, '((document.querySelector("#edw-card .ce-name") || {}).textContent || "").trim() !== ""', { bound: 30000 });
     typed = await page.evaluate(() => {
@@ -178,8 +178,11 @@ async function main(argv) {
     }
     check(landed, "1b the edit reached the file on disk within the debounce");
 
-    const shown = await page.evaluate(() =>
-      (document.querySelector("#main tr.sel td:last-child") || {}).textContent || "");
+    /* moved: was the chosen row's last cell; the edit glyph opens the window without choosing the row, and the row's last cell is
+       its edit glyph now, so the row is the window's card's and the cell its edited one */
+    const editedId = await page.evaluate(() => (document.querySelector("#edw-card") || { getAttribute: () => "" }).getAttribute("data-card") || "");
+    const shown = await page.evaluate((id) =>
+      (document.querySelector('#main tr[data-id="' + id + '"] td.mono') || {}).textContent || "", editedId);
     check(shown.trim() === "a moment ago",
       '1c the row says when it was edited, in the canvas\'s own words: "' + shown.trim() + '"');
 
@@ -214,8 +217,6 @@ async function main(argv) {
     check(await onDraft(c => c.k === NEW_KEYS),
       "1f and typing it back puts it back, which is what leaves it there for the oracle below");
 
-    const editedId = await page.evaluate(() =>
-      (document.querySelector("#main tr.sel") || { getAttribute: () => "" }).getAttribute("data-id"));
     const noted = before.cards.find(c => c.id !== editedId && c.note && c.note.en);
     /* MOVED: a card chosen opens its own window, which shows one language at a time by its tabs, so the note is read in the
        noted card's window, a language by its tab. Was: every note field of the page, both languages at once. */
@@ -226,7 +227,7 @@ async function main(argv) {
       await press(win + ' [data-act="ce-tab"][data-v="' + l + '"]');
       await settleOn(page, '!!document.querySelector(' + JSON.stringify(win + ' textarea.ta[data-f="note"][data-l="' + l + '"]') + ')', { bound: 30000 });
     };
-    await press('#main tr[data-act="pick"][data-id="' + noted.id + '"]');
+    await press('#main [data-act="card-edit"][data-id="' + noted.id + '"]');
     await settleOn(page, 'Array.from(document.querySelectorAll(' + JSON.stringify(winOf(noted.id) + ' textarea.ta[data-f="note"]') + ')).some(t => t.value === ' + JSON.stringify(noted.note.en) + ')', { bound: 30000 });
     const shownNote = await notesIn(winOf(noted.id));
     await tabTo(winOf(noted.id), "pl");
@@ -235,7 +236,7 @@ async function main(argv) {
     check(shownNote.join("|") === "en=" + noted.note.en + "|pl=",
       "1g a card's imported note is on the screen, one field per language, each by the window's own tab: "
       + JSON.stringify(shownNote).slice(0, 120));
-    await press('#main tr[data-act="pick"][data-id="' + editedId + '"]');
+    await press('#main [data-act="card-edit"][data-id="' + editedId + '"]');
     const ew = winOf(editedId);
     await tabTo(ew, "en");
     await put(ew + ' textarea.ta[data-f="note"][data-l="en"]', NEW_NOTE_EN);

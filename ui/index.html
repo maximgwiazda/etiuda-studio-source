@@ -128,6 +128,8 @@ body:not(.s-max) #winMax .win-g-restore,body.s-max #winMax .win-g-max{display:no
   background:color-mix(in srgb,var(--ink) 4%,transparent);color:var(--ink);font:13px var(--sans);
   display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;cursor:default}
 .tbtn .ic{width:16px;height:16px}
+.tbtn.up{position:relative}
+.tbtn.up::after{content:"";position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:var(--state-look)}
 .field{height:32px;border:1px solid var(--field-line);border-bottom-color:var(--line-strong);
   border-radius:var(--radius-sm);background:var(--field);padding:0 10px;display:flex;
   align-items:center;color:var(--dim);font-size:13.5px;min-width:0}
@@ -171,7 +173,10 @@ body:not(.s-max) #winMax .win-g-restore,body.s-max #winMax .win-g-max{display:no
 .pane>h3.t{text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink)}
 .pane.scroll{display:flex;flex-direction:column;min-height:0}
 .pane.scroll>.sc{overflow:auto;min-height:0}
-h1{font:350 26px/1.2 var(--sans-display);margin:0 0 4px}
+/* A PAGE'S TITLE IS SETTINGS' TITLE: one weight, size and line for every page (.sx-page h2, .mt-head h1). */
+h1{font:300 30px/1.15 var(--sans-display);margin:0 0 4px}
+/* A CATALOG PAGE'S TITLE stands 14px over what follows it (the designer's reading of the tables). */
+#main.in-cat .pad > h1{margin-bottom:14px}
 h2{font:600 17px var(--sans);margin:0 0 3px}
 .lede{color:var(--dim);font-size:13.5px;margin:0 0 14px}
 /* A catalog's rail is taller than Studio's 560px window, so it scrolls downwards rather than clip its foot (Archive,
@@ -436,38 +441,47 @@ input.field.naming{height:28px;padding:0 7px;font-weight:inherit}
 .ab-legal b{color:var(--ink);font-weight:600}
 .ab-credit{margin:14px 0 2px;font-size:12.5px;line-height:1.6;color:var(--dim)}
 .ab-credit a{color:inherit;text-decoration:underline;text-underline-offset:3px}
-/* F3: the window's last strip, under the work area and any bar above it; the corner discs stand
-   their 22px clear of it rather than of the window's edge. */
-.sbar{flex:0 0 auto;height:26px;display:flex;align-items:center;gap:14px;padding:0 var(--app-pad);
-  background:var(--chrome);border-top:1px solid var(--line);font-size:12px;color:var(--dim);
-  position:relative;z-index:2;white-space:nowrap;overflow:hidden}
-.sbar .sp{flex:1 1 auto}
-.sbar .sb-l{display:flex;align-items:center;gap:14px;min-width:0;overflow:hidden}
-.sbar .sb-dir{overflow:hidden;white-space:nowrap;min-width:0}
-.sbar i{font-style:normal;color:var(--ink)}
-.sbar .chip{margin-left:8px}
-.sbar .btn.sm{height:20px;padding:0 8px;font-size:11.5px}
-.t-title .chip,.cap .nm .chip{margin-left:8px}
+/* THE STATUS TEXT (board 1081): no bar. The words lie over the window from its left edge, over the rail and the page, 12.5px on 17px,
+   7px from the foot; the ticked replies' bar lifts them by its height (--undo-lift). They run on to the action buttons, never
+   under them (--stx-max, set by ui/app.js stxFit), and the folder's path is cut first. Behind the words alone a ::before reaches 8px
+   beyond them and 16px at the sides, blurs a little and tints with --bg, masked to nothing on all four sides: no edge, never a band.
+   It takes no pointer but its one button. An event stands in the lower line, and a problem under it takes that line. */
+.sbar{position:fixed;left:14px;bottom:calc(7px + var(--undo-lift,0px));z-index:3;display:flex;flex-direction:column-reverse;align-items:flex-start;
+  max-width:var(--stx-max,calc(100vw - 28px));margin:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none;
+  font-size:12.5px;line-height:17px;color:var(--ink);white-space:nowrap}
+.sbar .stx{position:relative;display:flex;align-items:center;gap:14px;max-width:100%;height:17px;
+  text-shadow:0 0 2px var(--bg),0 0 4px var(--bg)}
+.sbar .stx[hidden]{display:none}
+.sbar .stx::before{content:"";position:absolute;z-index:-1;inset:-8px -16px;background:color-mix(in srgb,var(--bg) 26%,transparent);
+  backdrop-filter:blur(2.5px);
+  mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.25) 5px,rgba(0,0,0,.75) 11px,#000 16px,#000 calc(100% - 16px),rgba(0,0,0,.75) calc(100% - 11px),rgba(0,0,0,.25) calc(100% - 5px),transparent),linear-gradient(transparent,rgba(0,0,0,.25) 3px,rgba(0,0,0,.75) 7px,#000 10px,#000 calc(100% - 10px),rgba(0,0,0,.75) calc(100% - 7px),rgba(0,0,0,.25) calc(100% - 3px),transparent);
+  mask-composite:intersect}
+.sbar .sb-p{flex:0 1 auto;min-width:0;white-space:nowrap}
+.sbar .sb-dir{flex:0 1000 auto;overflow:hidden;white-space:nowrap;min-width:0;color:color-mix(in srgb,var(--ink) 78%,transparent)}
+.sbar b,.sbar i{font-style:normal;font-weight:600;color:var(--ink)}
 .sbar .dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:1px;
   background:#16a34a}
-/* On its way, the dot dims; held or refused, it is an empty ring, which asks for a look without a red. */
-.sbar .dot.saving{background:var(--line-strong)}
-.sbar .dot.held,.sbar .dot.refused{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink)}
-.sbar .sb-st[data-state="held"],.sbar .sb-st[data-state="refused"]{color:var(--ink)}
-.sbar .sb-r{display:flex;align-items:center;gap:5px;flex:0 0 auto}
-.sbar svg{width:14px;height:14px;color:var(--mark);flex:0 0 auto}
-.sbar a{color:inherit;text-decoration:underline;text-underline-offset:3px}
-#discs{bottom:calc(22px + 26px)}
+.sbar .bad{display:inline-flex;align-items:center;gap:7px;color:#a34a08;font-weight:600}
+:root[data-theme=dark] .sbar .bad,:root[data-theme=dark] .sbar .bad .ic{color:#f5a623}
+.sbar svg{width:14px;height:14px;flex:0 0 auto}
+.sbar .bad .ic,.sbar .bad svg{width:15px;height:15px;color:inherit}
+/* The signature at the opening is a little dimmer than news; the host's own opacity is never touched (see stxFade). */
+.sbar .stx.sig .sb-t,.sbar .stx.sig b{color:color-mix(in srgb,var(--ink) 78%,transparent)}
+.sbar .stx-go{pointer-events:auto;border:0;background:none;padding:0;font:600 12.5px var(--sans);color:var(--ink);text-decoration:underline;
+  text-underline-offset:3px;cursor:pointer}
+/* On Review the words take the keys' line while they show. */
+body:has(#sbar .stx:not([hidden])) .stk-hint{visibility:hidden}
+/* The list of pages and the page end 28px lower than their last row, so what lies under a lasting problem can be scrolled clear. */
+.rail{padding-bottom:28px}
+.va .main{padding-bottom:12px} /* with the page's own 16px: 28px below the last row */
 /* THE UPDATE OFFER (board 991; the product designer's ruling): Overview's strip, one line across the page
    above the number cards, in the look of the Library card's strip (button.lw-rc.more under the cards) on a solid accent-soft
-   ground, the selected section's tint; and the status bar's quiet accent mark beside the version, an ordinary button. */
+   ground, the selected section's tint; and the Menu's row for it, an ordinary button. */
 .up-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 14px;margin:0 0 14px;border:1px solid var(--sx-sel-ring);
   border-radius:var(--radius);background:var(--sx-sel-bg);font-size:13.5px}
 /* The words are never cut: where the window is too narrow for one line, the two buttons go under them. */
 .up-strip b{font:600 14px var(--sans);color:var(--mark)}
 .up-strip .sp{flex:1 1 auto}
-.sbar .sb-up{height:auto;border:0;background:transparent;padding:0 0 0 4px;font:inherit;color:var(--mark)}
-.sbar .sb-up:hover{text-decoration:underline;text-underline-offset:3px}
 
 /* .miss CLEARS 4.5:1 ON A SELECTED ROW IN BOTH THEMES AND STAYS QUIETER THAN --dim: the canvas's
    #9aa4b2 is 2.52:1 on white, and louder than --dim on the dark panel. */
@@ -478,8 +492,15 @@ input.field.naming{height:28px;padding:0 7px;font-weight:inherit}
 /* Read by a screen reader and drawn nowhere: #said, the status line (ui/app.js announce). */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
   white-space:nowrap}
-/* The canvas's tick, its light colour unchanged; the dark block sets --tick. */
-.cbx.on{background:var(--tick,var(--solid));border-color:var(--tick,var(--solid))}
+/* A TICK IS A TICK GLYPH INSIDE ITS BOX, never the box filled (the owner's note): the box keeps its ground, and its edge and the
+   tick take the tick's ink, the canvas's light colour and the dark block's --tick. The glyph is the set's own accept drawing. */
+.cbx{position:relative}
+/* An empty inline box draws as a thin line: a box that stands alone, a table head's above all, is an inline block. */
+.cbx{display:inline-block;vertical-align:middle}
+.cbx.on{background:var(--field);border-color:var(--tick,var(--solid))}
+.cbx.on::after{content:"";position:absolute;inset:0;background:var(--tick,var(--solid));
+  -webkit-mask:var(--tick-glyph) center/13px 13px no-repeat;mask:var(--tick-glyph) center/13px 13px no-repeat}
+:root{--tick-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4.5 12.5l5 5 10-10' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 
 /* ONE RULE FOR `hidden`, FIRST BELOW THE LINE BECAUSE EVERY SCREEN DEPENDS ON IT. The user
    agent's own `[hidden]{display:none}` has the specificity of a bare attribute selector, so any
@@ -679,13 +700,27 @@ input.field:focus-visible,select.field:focus-visible,textarea.ta:focus-visible,i
    would otherwise outrank the field's own focus foot. The three buttons stay in the row
    at opacity 0, so Tab still reaches them, and the row reveals them under the pointer
    or when focus is inside it. */
-tr[data-ctx=tag] td .field{border-color:transparent;background:transparent;box-shadow:none;font-weight:600;padding-left:8px}
-tr[data-ctx=tag]:hover td .field{border-color:var(--edge);background:var(--field);box-shadow:inset 0 -1px 0 0 var(--field-edge)}
-tr[data-ctx=tag] td .field:focus,tr[data-ctx=tag] td .field:focus-visible{border-color:var(--edge);background:var(--field);outline:none;box-shadow:inset 0 -2px 0 0 var(--mark)}
-tr[data-ctx=tag] .row2 .btn.sm{border-color:transparent;background:transparent;color:var(--dim);opacity:0;transition:opacity .15s ease}
-tr[data-ctx=tag]:hover .row2 .btn.sm,tr[data-ctx=tag]:focus-within .row2 .btn.sm{opacity:1}
-tr[data-ctx=tag] .row2 .btn.sm:hover{border-color:var(--line-strong);background:var(--panel);color:var(--ink)}
-tr[data-ctx=tag] td{padding-top:5px;padding-bottom:5px}
+/* THE ROWS OF SCENARIOS AND CATEGORIES ARE READ, NOT EDITED, IN THE TABLE (the owner's notes, 2026-12-16): the name in the
+   weight the fields had, and the editor opened from the row. A row's own buttons, and a reply's edit glyph, stand at full strength
+   at rest in the dim ink, a hairline and the ink coming under the pointer. */
+tr.tag-row td.t-title{font-weight:600}
+tr.tag-row:hover td,tbody tr.tag-row:hover td{background:color-mix(in srgb,var(--ink) 3%,var(--panel))}
+tr.tag-row.sel:hover td{background:#eef1f6}
+:root[data-theme=dark] tr.tag-row.sel:hover td{background:#1b1f27}
+tr.tag-row .row2 .btn.sm,#main td.r-acts .btn.sm{border-color:transparent;background:transparent;color:var(--dim)}
+tr.tag-row .row2 .btn.sm:hover,#main td.r-acts .btn.sm:hover{border-color:var(--line-strong);background:var(--panel);color:var(--ink)}
+/* a row of Scenarios and Categories is as tall as a row of Replies, 43px, whatever its cells hold */
+#main tr.tag-row > td{height:43px;padding-top:0;padding-bottom:0;box-sizing:border-box}
+/* a clause standing for a missing name is read as a stand-in: regular and dim */
+#main tr.tag-row td.t-title .n{font-weight:400;color:var(--dim)}
+#main td.r-acts,#main th.r-acts{width:1%;white-space:nowrap;text-align:right;padding-top:2px;padding-bottom:2px}
+/* A category's look as the table shows it: the icon drawn beside its name, the colour's dot beside its name, and a supporting
+   category's blue tick (the desk's own blue, its first category hue); another's cell is empty. */
+.tg-look{display:inline-flex;align-items:center;gap:8px}
+.tg-ic{width:18px;height:18px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tg-dot{display:block;width:14px;height:14px;border-radius:50%;background:var(--ecat);flex:0 0 auto}
+.tg-sup{display:inline-flex;color:var(--e-c0)}
+:root[data-theme=dark] .tg-sup{color:#74a7ff}   /* the desk's dark accent */
 /* THE PANE THAT HOLDS THE CARDS TABLE SCROLLS SIDEWAYS (polish 02, fault 8): in Polish with a card open the table was wider than its
    half of the row, and .pane clips, so the last column was cut with no way to reach it. The table keeps the whole width since the
    card's editor became a window (board 1018, piece H), and a narrow window can still be narrower than a Polish table. */
@@ -1366,7 +1401,6 @@ table.map td.miss{overflow-wrap:anywhere}
 .qbar.off>#q{background:transparent;box-shadow:none}
 /* The lint list's greyed bar gives up its room before any control does, so EN | PL and the lint's filter keep theirs at 900px. Every
    other bar, greyed or live, keeps its 180px floor and the language segment wraps instead (tests/langs.mjs 5c). */
-.chrome>.qbar.yields,.qbar.yields>#q{min-width:0}
 .chrome .seg.langs{flex:0 1 auto;flex-wrap:wrap;row-gap:2px}
 
 /* THE BASIS ABOVE IS THE WHOLE OF WHY THE SEGMENT DOES NOT WRAP AT THREE LANGUAGES, and it cost
@@ -1402,8 +1436,10 @@ table.map td.miss{overflow-wrap:anywhere}
    in light, by arithmetic rather than by reference (see the token at the head of this sheet),
    and steps to #a78bfa at 6.76:1 in dark. So the light frame is what he chose to the byte and
    the dark one is the same decision made legible. */
-.discs{position:fixed;right:22px;bottom:22px;z-index:4;display:flex;align-items:center;gap:10px}
-.disc{width:44px;height:44px;padding:0;border:1px dashed var(--line-strong);border-radius:50%;
+/* The row takes no press of its own: over an editor's foot at a narrow window, its box with the discs hidden kept the foot's buttons
+   from the pointer. A disc shown takes its own. */
+.discs{position:fixed;right:22px;bottom:22px;z-index:4;display:flex;align-items:center;gap:10px;pointer-events:none}
+.disc{pointer-events:auto;width:44px;height:44px;padding:0;border:1px dashed var(--line-strong);border-radius:50%;
   background:var(--panel);color:var(--dim);display:flex;align-items:center;justify-content:center;
   transition:color .16s,background-color .16s,border-color .16s}
 /* The hover is .btn's own and invents no colour; :focus-visible rides it, as every hover rule
@@ -1495,7 +1531,8 @@ table.map td.miss{overflow-wrap:anywhere}
   background:#e4f4ea;border-radius:3px;padding:0 2px;margin-left:2px}
 :root[data-theme=dark] #main td.fp del{color:#f1a79d;background:#3a1f1c}
 :root[data-theme=dark] #main td.fp ins{color:#8fd6a8;background:#16301f}
-.bulk{gap:10px;padding-right:calc(var(--app-pad) + 120px)}   /* ends where the corner's discs begin, as .row2.acts does */
+/* THE BAR'S CONTENT ENDS BEFORE THE CORNER'S DISCS BEGIN, however many stand (body's data-discs, --disc-room below), 8px short of them. */
+.bulk{gap:10px;padding-right:max(calc(var(--app-pad) + 120px),calc(var(--disc-room,0px) + 8px))}
 .bulk>b{font-size:13.5px;margin-right:4px}
 .bulk select.btn{appearance:none;padding-right:10px}
 .bulk .n{font-size:12.5px;color:var(--dim)}
@@ -1528,12 +1565,8 @@ table.map td.miss{overflow-wrap:anywhere}
 .cn-row .x{width:26px;height:26px;padding:0;display:grid;place-items:center;border:0;background:transparent;
   color:var(--dim);border-radius:6px}
 .cn-row .x:hover,.cn-row .x:focus-visible{background:var(--line);color:var(--ink)}
-.cn-end{padding:9px 10px;border:1px dashed var(--line-strong);border-radius:var(--radius-sm);color:var(--dim);
-  font-size:13.5px;margin:6px 0 4px}
 .cn-foot{display:flex;gap:8px;align-items:center;margin-top:2px}
-/* A path's end carries its Dismiss (S3e-2); the team's candidates sit under the list (S3c carve A). */
-.cn-end:has(>.btn){display:flex;align-items:center;gap:8px}
-.cn-end>span{flex:1 1 auto;min-width:0}
+/* The team's candidates sit under the list (S3c carve A). */
 .cn-team{display:grid;gap:2px;margin:6px 0 4px}
 .cn-pick{display:grid;gap:4px;margin-top:2px}
 .cn-pick .row2 .field{flex:1 1 auto;min-width:0}
@@ -1582,7 +1615,6 @@ table.map td.miss{overflow-wrap:anywhere}
 .pm-node .tt{font-size:14.5px;line-height:1.3;max-height:2.6em;overflow:hidden}
 .pm-node .n{font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden}
 .pm-node .n .cn-mark{margin-left:6px}
-.pm-ends{position:absolute;right:9px;top:7px;color:var(--dim);display:grid}
 .pm-dot{position:absolute;right:-7px;top:50%;width:14px;height:14px;margin-top:-7px;padding:0;border-radius:50%;
   border:1.5px solid var(--dim);background:var(--panel)}
 .pm-dot:hover,.pm-dot:focus-visible,.pm-dot.armed{background:var(--mark);border-color:var(--mark)}
@@ -1970,6 +2002,12 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 .stk-body ins{text-decoration:underline 2px var(--mark);text-underline-offset:3px;background:color-mix(in srgb,var(--mark) 9%,transparent)}
 .stk-body .stk-was{color:var(--dim);font-size:13px;margin:-6px 0 12px}
 .stk-body .stk-flag-note{margin:0 0 10px;padding:8px 12px;border-left:3px solid var(--k);background:color-mix(in srgb,var(--k) 7%,transparent);border-radius:0 8px 8px 0;font-size:14.5px;max-width:74ch}
+/* A likely commitment's promise and a changed number, marked in the reply's own words; the other reply's change under it (the designer's values). */
+.stk-mk{background:color-mix(in srgb,var(--k) 13%,transparent);color:inherit;border-radius:3px;padding:1px 2px;margin:0 -2px;text-decoration:underline 2px var(--k);text-underline-offset:4px}
+.stk-body .stk-was{text-wrap:balance}
+.stk-flag-note b{font-weight:600}
+.stk-flag-note del{color:var(--dim)}
+.stk-flag-note ins{text-decoration:underline 2px var(--k);text-underline-offset:3px;background:none}
 .stk-keys{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 0 14px;border-top:1px solid var(--line);margin-top:6px}
 .stk-sp{flex:1}
 .stk-k{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 13px 0 8px;border:1px solid var(--line-strong);
@@ -1992,6 +2030,7 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
   justify-content:center;gap:8px;text-align:center}
 #main .stk-empty h2{font:350 26px/1.2 var(--sans-display);margin:0}
 #main .stk-empty .lede{margin:0}
+.stk-empty.stk-none{display:block;top:0;bottom:auto;padding-top:14px;text-align:left}
 .stk-tray{display:flex;flex-direction:column;min-height:0;padding-bottom:70px}
 .stk-th{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .stk-th h3{margin:0;font:600 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
@@ -2061,8 +2100,7 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 .stk-stage.stk-fresh .stk-card,.stk-stage.stk-fresh .stk-pile{transition:none}
 .roll{display:inline-grid;overflow:hidden;vertical-align:bottom}
 .roll>span{grid-area:1/1}
-/* ---- REVIEW IN PLACE (board 862): the blue bubble for a desk's file, the review beside its list, and
-   the status bar's line for a file that came in. ---- */
+/* ---- REVIEW IN PLACE (board 862): the blue bubble for a desk's file and the review beside its list. ---- */
 #arrive{top:0;left:0;z-index:241;width:min(300px,calc(100vw - 28px))}
 #arrive h3{margin:0 0 6px;font-size:15px;font-weight:700;letter-spacing:-.2px;font-family:var(--sans-display)}
 #arrive p{margin:0 0 8px;font-size:13px;line-height:1.45;color:var(--bub-dim);text-wrap:balance}
@@ -2092,7 +2130,6 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 .rv-in table.rvq .ed{margin:0;font-size:14px;line-height:1.6}
 .rv-in table.rvq .ed del{color:var(--dim);text-decoration-thickness:1.5px}
 .rv-in table.rvq .ed ins{text-decoration:underline 2px var(--mark);text-underline-offset:3px}
-.sbar .sb-in{white-space:nowrap;color:var(--ink)}
 
 /* ---- THE VISION IDEAS (board 862), the designer's three sheets in Studio's own type, panes and hairlines ----
    THE DESK'S CATEGORY HUES, one palette for both themes as the engine's own (src/template.html at the pin, --e-c0 to 7):
@@ -2111,18 +2148,16 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 .tw-pane[hidden]{display:none}
 .tw-f{display:grid;gap:3px;padding:6px 0}
 .tw-f label,.tw-k{font-size:12.5px;color:var(--dim)}
-.tw-prev{padding:2px 0 10px}
-.tw-pill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px 0 8px;border-radius:13px;border:1px solid var(--ecat);
-  background:color-mix(in srgb,var(--ecat) 12%,transparent);color:var(--ecat);font:600 13px var(--sans)}
-.tw-pill-i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.95;stroke-linecap:round;stroke-linejoin:round}
-.tw-pill-l{color:var(--ink)}
 .tw-grid{display:flex;flex-wrap:wrap;gap:6px}
 .tw-ic{min-width:34px;height:34px;padding:0 8px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--panel);color:var(--ink);
   font:inherit;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center}
 .tw-ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.tw-sw{width:28px;height:28px;padding:0;border:1px solid var(--line-strong);border-radius:50%;background:none;display:inline-flex;align-items:center;justify-content:center}
-.tw-sw i{display:block;width:18px;height:18px;border-radius:50%;background:var(--sw)}
-.tw-ic.on,.tw-sw.on{border-color:var(--mark);box-shadow:0 0 0 1px var(--mark)}
+/* The icons stand in a fixed grid of 13, Automatic spanning three, so the offered icons fill whole rows whatever Automatic's word. */
+.tw-grid[id^=twIcons]{display:grid;grid-template-columns:repeat(13,minmax(0,1fr))}
+.tw-grid[id^=twIcons]>.tw-ic{min-width:0;padding:0}
+.tw-grid[id^=twIcons]>.tw-ic[data-v=""]{grid-column:span 3;padding:0 4px}
+.tw-sw{width:30px;height:30px;padding:0;border:2px solid transparent;border-radius:50%;background:none;display:inline-flex;align-items:center;justify-content:center}
+.tw-sw i{display:block;width:17px;height:17px;border-radius:50%;background:var(--sw)}
 .tw-sup{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink)}
 .tw-fold{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 .tw-fold-h{background:none;border:0;padding:0;font:600 13.5px var(--sans);color:var(--ink);display:inline-flex;align-items:center;gap:8px}
@@ -2138,10 +2173,11 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 /* THE CARD'S WINDOW (board 1018, piece H; ui/app.js ceHtml): Title, Reply and Note in the tab's language, then the folds, each head
    saying on its right what it holds; the foot's left holds Delete, Duplicate and Retire, its right the save line and Done. */
 .ce .ce-lang{border-top:0;padding-top:0}
-.ce .ce-lang>.n{margin-top:6px}
+.ce .ce-lang>.n{margin-top:2px}
+.ce .ce-lang>.vr-insrow+.n{margin-top:4px}
 .ce-fold{border-top:1px solid var(--line)}
 .ce-fold[hidden]{display:none}
-.ce-fold-h{width:100%;display:flex;align-items:center;gap:8px;background:none;border:0;padding:10px 0;font:600 13.5px var(--sans);
+.ce-fold-h{width:100%;display:flex;align-items:center;gap:8px;background:none;border:0;padding:8.5px 0;font:600 13.5px var(--sans);
   color:var(--ink);text-align:left;min-width:0}
 .ce-fold-h:focus-visible{outline:2px solid var(--mark);outline-offset:2px;border-radius:var(--radius-xs)}
 .ce-fold-h[aria-expanded=true] .tw-chev{transform:rotate(45deg)}
@@ -2156,7 +2192,7 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 /* THE CARD WINDOW IN THE DESK EDITOR'S ARRANGEMENT (the card window's sheet; ui/app.js editorHtmlIn). Content is the first fold,
    no rule above it, "Editing" standing before its tabs, not a tab; the Title's row carries the commitment's stamp, as the desk's. */
 .ce-fold.ce-content{border-top:0}
-.ce-fold.ce-content>.ce-fold-h{padding-top:2px}
+.ce-fold.ce-content>.ce-fold-h{padding:2px 0 3.5px}
 .ce-fold.ce-content>.ce-fold-b{padding-bottom:14px}
 .tw-tabs>.tw-lab{align-self:center;padding:6px 12px 6px 0;font-size:13.5px;color:var(--dim)}
 .ce .ce-lang>.ce-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px;margin-top:6px}
@@ -2210,6 +2246,9 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
    its gap under the tabs, its field heights and its rhythm, its titles bold in full ink, and what answers the pointer, in violet. */
 .edw .tw-f{gap:4px;padding:0 0 10px}
 .edw .tw-f label,.edw .tw-k,.ce .ce-lang [data-ck-lab],.ce .ce-lang>.ce-k{font-weight:600;color:var(--ink)}
+/* a title's line is the desk's (its font shorthand leaves it normal), so the gaps around it measure as the desk's */
+.edw .tw-f label,.edw .tw-k,.ce .ce-lang .n,.ce .ce-lang [data-ck-lab]{line-height:normal}
+.ce-fold-h .tw-chev{color:var(--dim)}
 .ce .ce-lang{gap:4px}
 .ce .ce-lang>.ce-row{position:relative;min-height:0;margin-top:0}
 .ce .ce-lang>.ce-row>.ce-stamp{position:absolute;right:0;top:-5px;height:24px}
@@ -2219,8 +2258,13 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 .tw-tab:not(.on):hover{color:var(--ink)}
 .ce-fold-h:hover .ce-fold-k,.ce-fold-h:hover .tw-chev,.ce-fold-h:focus-visible .ce-fold-k,.ce-fold-h:focus-visible .tw-chev,
 .tw-fold-h:hover,.tw-fold-h:focus-visible{color:var(--mark)}
-.tw-ic:hover,.tw-ic:focus-visible{color:var(--mark);background:color-mix(in srgb,var(--mark) 12%,var(--panel))}
-.tw-sw:not(.on):hover,.tw-sw:not(.on):focus-visible{border-color:color-mix(in srgb,var(--sw) 55%,transparent)}
+/* One mark: only the chosen tile wears the violet fill, Automatic included, and a chosen colour is ringed in it; the pointer tints
+   the ground in ink and keyboard focus is a ring, so neither reads as a second choice. The desk's .ic-opt and .col-opt, in Studio's violet. */
+.tw-ic:hover{background:color-mix(in srgb,var(--ink) 6%,var(--panel));border-color:color-mix(in srgb,var(--ink) 35%,var(--line-strong))}
+.tw-sw:not(.on):hover{border-color:color-mix(in srgb,var(--sw) 55%,transparent)}
+.tw-ic:focus-visible,.tw-sw:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+.tw-ic.on{color:var(--mark);background:color-mix(in srgb,var(--mark) 12%,var(--panel));border-color:color-mix(in srgb,var(--mark) 45%,var(--line-strong))}
+.tw-sw.on{border-color:var(--mark)}
 /* In the dark the window is the desk's raised face and its fields take the page's ground, the darker of the two, as the desk's do. */
 :root[data-theme=dark] .edw{background:var(--win-raised);--field:var(--bg)}
 .edw .foot .ed-acts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}
@@ -2250,12 +2294,15 @@ body.s-test-service .eds{top:var(--s-tb-h)}
 .eds.show .edw{transform-origin:0 0}
 .eds.show .edw.ed-pick{outline:6px solid var(--mark);outline-offset:12px}
 .eds.show .edw:not(.ed-pick):hover{outline:6px solid color-mix(in srgb,var(--mark) 35%,transparent);outline-offset:12px}
-/* The showcase's X at each window's upper right, its own size on screen whatever the window's scale (--eds-s, ui/app.js edPlace). */
+/* The showcase's X, its own size on screen whatever the window's scale (--eds-s, ui/app.js edPlace), centred on the window's own X
+   (the head's right padding, 12px, and half its 28px button, from the corner), so it hides that X alone and stands a little out. */
 .edw-showx{display:none}
-.eds.show .edw-showx{display:flex;align-items:center;justify-content:center;position:absolute;top:calc(12px / var(--eds-s,1));right:calc(12px / var(--eds-s,1));
+.eds.show .edw-showx{display:flex;align-items:center;justify-content:center;position:absolute;top:calc(12px + 14px - 20px);right:calc(12px + 14px - 20px);
   z-index:3;width:40px;height:40px;padding:0;border:1px solid var(--line-strong);border-radius:50%;background:var(--panel);color:var(--ink);
-  box-shadow:0 4px 12px rgba(0,0,0,.18);scale:calc(1 / var(--eds-s,1));transform-origin:100% 0;pointer-events:auto}
+  box-shadow:0 4px 12px rgba(0,0,0,.18);scale:calc(1 / var(--eds-s,1));transform-origin:50% 50%;pointer-events:auto}
 .eds.show .edw-showx .ic{width:20px;height:20px}
+/* In the showcase the head's small controls step aside, their places kept, so the disc alone answers at the corner. */
+.eds.show .edw-head .edw-b{visibility:hidden}
 .eds.show .edw-showx:hover,.eds.show .edw-showx:focus-visible{color:var(--mark);border-color:var(--mark)}
 .edw-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-width:0;padding:12px 12px 11px 16px;border-bottom:1px solid var(--line)}
 .edw-i{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;flex:0 0 auto;
@@ -2397,7 +2444,7 @@ html.carrying,html.carrying *{cursor:default!important;user-select:none!importan
    Checks list's own pill and sentence on a fold's head in place of its summary, and on the window's head beside the card's name. */
 [data-ck-lab]>.mg-w{padding-bottom:2px}
 /* a box's findings while their bubble does not stand: a small pill beside the label, the bubble on the pointer or the focus */
-[data-ck-lab]>.ck-pill{margin-left:6px;padding:0 7px;font-size:10.5px;line-height:15px;vertical-align:1px}
+[data-ck-lab]>.ck-pill{margin:-2px 0 -2px 6px;padding:0 7px;font-size:10.5px;line-height:15px;vertical-align:1px}
 .ce-fold-v>.chip{margin-right:4px;vertical-align:1px}
 .kv .mg-bub p+p{margin-top:-3px}
 .kv .mg-bub p .chip{vertical-align:1px}
@@ -2421,42 +2468,9 @@ input.field[aria-invalid=true],input.field[aria-invalid=true]:focus,input.field[
 .tw-f .mg-bub p{margin:0;font-size:13.5px;line-height:1.45;color:var(--bub-ink)}
 .tw-f .mg-bub:not([data-side=right]):not([data-side=left])>.bub-tip,.kv .mg-bub:not([data-side=right]):not([data-side=left])>.bub-tip{left:22px} /* plant:ec-tip */
 
-/* BY KIND: the lint's likely commitments in a pane per kind, a violet meter of what is answered, the stamp as the seal. */
-.bk-head{display:flex;align-items:flex-end;gap:16px;margin:0 0 14px}
-.bk-head h1{margin-top:0}
-.bk-head .lede{margin:0}
-.bk-list{display:flex;flex-direction:column;gap:10px;margin:0 0 14px}
-.bk-g{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
-.bk-gh{width:100%;display:grid;grid-template-columns:18px minmax(0,1fr) minmax(90px,180px) auto;align-items:center;gap:12px;
-  padding:12px 16px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left}
-.bk-gh:hover:not(:disabled){background:color-mix(in srgb,var(--quiet) 60%,transparent)}
-.bk-gh>svg{width:16px;height:16px;color:var(--dim);transition:transform var(--m-move) var(--m-ease)}
-.bk-g.open .bk-gh>svg{transform:rotate(90deg)}
-.bk-g.done .bk-gh>svg{visibility:hidden}
-.bk-name{display:flex;flex-direction:column;min-width:0}
-.bk-name b{font:600 15px var(--sans)}
-.bk-name small{font-size:12.5px;color:var(--dim);overflow:hidden;max-height:1.5em}
-.bk-meter{height:4px;border-radius:2px;background:var(--quiet);overflow:hidden}
-.bk-meter i{display:block;height:100%;width:0;background:var(--mark);border-radius:2px}
-.bk-n{text-align:right;white-space:nowrap;min-width:64px;font:12px var(--mono);color:var(--dim)}
-.bk-n .bk-c{font:600 13px var(--mono);color:var(--ink);display:inline-block}
-.bk-g.done .bk-name b,.bk-g.done .bk-n .bk-c{color:var(--dim)}
-.bk-body{border-top:1px solid var(--line)}
-.bk-body table td{padding:8px 14px}
-.bk-body td.tk{width:1%}
-.bk-q{font-size:13.5px}
-.bk-q .chip{margin-right:6px}
-.bk-where{color:var(--dim);font-size:13px;text-align:right}
-.bk-row .bk-seal{display:inline-flex;width:16px;height:16px;color:var(--ink)}
-.bk-row .bk-seal svg{width:16px;height:16px}
-.bk-foot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--line);background:var(--chrome)}
-.bk-foot .n{font-size:12.5px;color:var(--dim);margin-left:6px}
-.bk-foot .btn:disabled{opacity:.45}
-.bk-done{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim)}
-.bk-done svg{width:15px;height:15px}
 
 /* THE TRAY: the ticked cards' bar shows what it holds, each card a chip in its category's dress, in two rows: the cards,
-   then the acts. More chips than the row holds overlap like a held hand (trayFan in ui/app.js), the newest on top. */
+   then the acts. More chips than the row holds are left to "+N more", which lists them all (trayFan in ui/app.js). */
 .bulk.tray{flex-direction:column;align-items:stretch;gap:8px;padding-top:10px;padding-bottom:10px}
 .tr-top{display:flex;align-items:center;gap:12px;min-width:0}
 .tr-top>b{font-size:13.5px;white-space:nowrap;flex:0 0 auto}
@@ -2472,45 +2486,25 @@ input.field[aria-invalid=true],input.field[aria-invalid=true]:focus,input.field[
 .tray-chip .x{flex:0 0 auto;display:inline-flex;border:0;background:transparent;color:var(--dim);padding:2px;border-radius:4px}
 .tray-chip .x svg{width:13px;height:13px}
 .tray-chip .x:hover,.tray-chip .x:focus-visible{background:var(--quiet);color:var(--ink);outline:none}
+.tr-more{flex:0 0 auto;margin-left:6px;height:28px;padding:0 10px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-sm);
+  font-size:12.5px;font-weight:600;color:var(--ink);white-space:nowrap}
+.tr-more[hidden]{display:none}
+.tr-more:hover,.tr-more:focus-visible,.tr-more[aria-expanded=true]{color:var(--mark);border-color:var(--mark);outline:none}
+/* The whole list of what is ticked, over the bar: a bubble above the row, as tall as the window allows, then scrolled. */
+.tr-list{position:absolute;left:0;bottom:calc(100% + 10px);z-index:80;width:300px;max-width:100%;max-height:min(50vh,360px);overflow-y:auto;padding:6px;
+  background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-sm);box-shadow:0 6px 24px rgba(15,23,42,.18)}
+:root[data-theme=dark] .tr-list{background:#1d1f24;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+.tray-li{display:flex;align-items:center;gap:7px;height:28px;padding:0 6px 0 7px;font-size:12.5px;color:var(--ink)}
+.tray-li .cat-dot{width:10px;height:10px;padding:2px;stroke-width:2.2;flex:0 0 auto}
+.tray-li .nm{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;font-weight:600}
+.tray-li .x{flex:0 0 auto;display:inline-flex;border:0;background:transparent;color:var(--dim);padding:2px;border-radius:4px}
+.tray-li .x svg{width:13px;height:13px}
+.tray-li .x:hover,.tray-li .x:focus-visible{background:var(--quiet);color:var(--ink);outline:none}
 .tr-acts{display:flex;align-items:center;gap:10px;min-width:0}
 .tr-acts .n{font-size:12.5px;color:var(--dim);white-space:nowrap}
 @media (max-width:1099px){ .tr-acts{flex-wrap:wrap} .tr-acts .n{display:none} }
 .fstrip .tr-scope{font-weight:600}
 
-/* SINCE THE LAST EDITION: the changes newest first beside the one picked, in the find preview's own strike and underline. */
-.chg-head{display:flex;align-items:flex-end;gap:16px;margin:0 0 14px}
-.chg-head h1{margin-top:0}
-.chg-head .lede{margin:0;max-width:760px}
-.chg-head>.btn{margin-left:auto;flex:0 0 auto}
-.chg-cols{align-items:start}
-.chg-list{padding:6px 0}
-.chg-row{display:flex;align-items:center;gap:10px;padding:4px 12px 4px 0;border-left:3px solid transparent}
-.chg-row.sel{background:var(--quiet);border-left-color:var(--mark)}
-.chg-pick{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;align-items:baseline;
-  padding:8px 0 8px 12px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left}
-.chg-t{font-size:12.5px;color:var(--dim)}
-.chg-l{display:flex;flex-direction:column;min-width:0}
-.chg-l b{font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
-.chg-l small{font-size:12.5px;color:var(--dim)}
-.chg-row>.btn{flex:0 0 auto}
-.chg-detail>.sc{padding:4px 14px 12px}
-.chg-spot{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
-.chg-spot:first-child{border-top:0}
-.chg-sl{flex:1 1 auto;min-width:0;font-size:13.5px}
-.chg-sl b{display:block;font-weight:600}
-.chg-spot.off .chg-sl{color:var(--dim)}
-.chg-detail .fl{display:block;padding:2px 0;font-size:13.5px}
-.chg-detail del{text-decoration:line-through;color:#a02a1c;background:#fbe9e6;border-radius:3px;padding:0 2px}
-.chg-detail ins{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px;color:#1b6b3a;
-  background:#e4f4ea;border-radius:3px;padding:0 2px;margin-left:2px}
-:root[data-theme=dark] .chg-detail del{color:#f1a79d;background:#3a1f1c}
-:root[data-theme=dark] .chg-detail ins{color:#8fd6a8;background:#16301f}
-.chg-ed{padding:8px 0;border-top:1px solid var(--line)}
-.chg-ed:first-child{border-top:0}
-.chg-ed .k{font:600 11.5px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
-.chg-mv{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13.5px}
-.chg-mv svg.ic{width:14px;height:14px;color:var(--dim)}
-.chg-mv .cat-dot{width:10px;height:10px;padding:2px}
 /* G1, THE KEY'S SIGN: a small disc before the four groups, violet with a key for Studio's key,
    cobalt with the desk glyph for a desk's, as the designer drew it on the 6 October sheet. The groups keep the mono face; the
    disc is painted, so a glyph that says whose does not rest on colour alone. */
@@ -2604,6 +2598,38 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .pwc-legend i.c{background:color-mix(in srgb,var(--mark) 60%,var(--panel))}
 .pwc-legend i.r{background:transparent;box-shadow:inset 0 0 0 1px var(--line-strong)}
 .pwc-legend .pwc-out{margin-left:auto;color:var(--ink)}
+/* THE COUNTS ARE BUTTONS; each opens its changes in place under them, on the surface tier, scrolling in its own box (the designer's values). */
+.pwc-legend{gap:22px}
+.pwc-cnt{display:inline-flex;align-items:center;margin:-4px -8px;padding:3px 6px 3px 8px;border:1px solid transparent;border-radius:999px;background:none;color:var(--dim);font:12.5px var(--sans);cursor:pointer;gap:3px}
+.pwc-cnt .ic{width:14px;height:14px;color:var(--dim);transition:transform var(--m-tone)}
+.pwc-cnt:hover,.pwc-cnt:focus-visible{color:var(--ink);border-color:var(--line-strong)}
+.pwc-cnt.on{color:var(--ink);border-color:var(--mark);background:color-mix(in srgb,var(--mark) 9%,var(--panel))}
+.pwc-cnt.on .ic{transform:rotate(180deg);color:var(--mark)}
+.pwc-list{margin-top:10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);max-height:max(172px,calc(100vh - 560px));overflow:auto;scrollbar-width:thin}
+.pwc-list .chg-note{margin:8px 14px;font-size:12.5px}
+.pwc-chg{display:grid;grid-template-columns:minmax(130px,190px) 72px minmax(0,1fr) 46px 78px;gap:0 14px;align-items:center;min-height:42px;padding:4px 10px 4px 14px;border-top:1px solid var(--line);font-size:13.5px}
+.pwc-chg:first-child,.pwc-chg.more{border-top:0}
+.pwc-chg b{font-weight:600;overflow-wrap:anywhere}
+.pwc-chg .w,.pwc-chg .tm{color:var(--dim);font-size:12.5px}
+.pwc-chg .fl{min-width:0;overflow-wrap:anywhere}
+.pwc-chg .btn{justify-self:end}
+.pwc-chg del{text-decoration:line-through;color:#a02a1c;background:#fbe9e6;border-radius:3px;padding:0 2px}
+.pwc-chg ins{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px;color:#1b6b3a;background:#e4f4ea;border-radius:3px;padding:0 2px}
+:root[data-theme=dark] .pwc-chg del{color:#f1a79d;background:#3a1f1c}
+:root[data-theme=dark] .pwc-chg ins{color:#8fd6a8;background:#16301f}
+.pwc-chg.off .fl{color:var(--dim)}
+.pwc-ask{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:8px 10px 10px 14px;border-top:1px dashed var(--line);background:color-mix(in srgb,var(--mark) 6%,var(--panel))}
+.pwc-ask h3{margin:0;font:600 13px var(--sans)}
+.pwc-ask .n{grid-column:1;margin:0}
+.pwc-ask .acts{grid-column:2;grid-row:1/3;display:flex;gap:8px}
+.pwc-nt{margin:16px 0 0;padding:12px 0 14px;border-top:1px solid var(--line)}
+.pwc-nt h3{margin:0 0 6px;font:600 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
+.pwc-nt .pwc-bars,.pwc-nt .pwc-labels,.pwc-nt .pwc-out{display:none}
+.pwc-nt .pwc-chg{grid-template-columns:120px minmax(0,1fr) 78px}
+.pwc-nt .pwc-chg .w,.pwc-nt .pwc-chg .tm{display:none}
+/* The no-team counts in a fixed grid of two columns, "as in rev" on its own line under them (the designer's values). */
+.pwc-nt .pwc-legend{display:grid;grid-template-columns:repeat(2,max-content);column-gap:28px;row-gap:10px;align-items:center;justify-items:start}
+.pwc-nt .pwc-as{grid-column:1/-1}
 .pwc-cols{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:14px 22px;min-height:0;overflow:hidden}
 .pwc-pane{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);min-width:0;display:flex;flex-direction:column;min-height:0;
   text-wrap:balance}
@@ -2985,7 +3011,7 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 :root[data-theme=dark]{--sx-sel-bg:color-mix(in srgb,var(--mark) 20%,transparent);--sx-sel-ring:color-mix(in srgb,var(--mark) 26%,transparent)}
 .sxp{display:flex;height:100%;min-height:0;color:var(--ink);font-size:14px;line-height:1.45}
 .sxp .ic{width:18px;height:18px;flex:0 0 auto}
-.sx-nav{flex:0 0 232px;background:var(--chrome);border-right:1px solid var(--line);padding:10px 8px;display:flex;
+.sx-nav{flex:0 0 232px;background:var(--chrome);border-right:1px solid var(--line);padding:10px 8px 28px;display:flex;
   flex-direction:column;gap:2px;overflow:auto;min-height:0}
 .sx-nav a{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--radius-sm);color:var(--ink);
   font-size:13.5px;text-decoration:none}
@@ -2999,10 +3025,6 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 :root[data-hand=pointer] :is(.rail,.sx-nav):hover a:focus-visible:not(:hover):not(.on){background:transparent}
 :root[data-hand=keys] :is(.rail,.sx-nav) a:hover:not(:focus-visible):not(.on){background:transparent}
 .sx-page{flex:1 1 auto;min-width:0;overflow:auto;padding:24px 32px 32px}
-.sx-crumb{color:var(--dim);font-size:13px;margin-bottom:2px}
-a.sx-crumb{position:relative;z-index:1;background:var(--bg);box-shadow:0 0 0 3px var(--bg);-webkit-box-decoration-break:clone;box-decoration-break:clone;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}
-a.sx-crumb:hover,a.sx-crumb:focus-visible{color:var(--ink);text-decoration-color:currentColor}
-.sx-crumb+h2{margin-top:10px}
 .sx-page h2{font:300 30px/1.15 var(--sans-display);margin:0 0 4px}
 .sx-page .lede{margin:0 0 20px;font-size:14px}
 /* ALL SETTINGS STANDS IN COLUMNS WHERE THE WINDOW IS WIDE, as the desk's does: one below 1100 px of window, two
@@ -3334,6 +3356,9 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 [data-rows] [data-rw].ac-me:hover{background-color:color-mix(in srgb,var(--si-ok) 8%,var(--panel))}
 .adm-tab-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--state-look);margin-right:2px}
 #btnAcct.si-ask-dot{position:relative}
+#btnMenu.adm-ask-dot{position:relative}
+#btnMenu.adm-ask-dot::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--state-look);box-shadow:0 0 0 2px var(--chrome)}
+#menuList .mi .adm-tab-dot{margin:0 0 0 6px}
 #btnAcct.si-ask-dot::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--mark);box-shadow:0 0 0 2px var(--chrome)}
 /* The way back to the door at the rail's foot, and the band's account panel. */
 .rail:has(> .si-rf){display:flex;flex-direction:column}
@@ -3446,7 +3471,8 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .dlg.bub input:focus-visible,.dlg.bub textarea:focus-visible{outline:2px solid #fff;outline-offset:2px}
 /* THE UNDO IS THE DESK'S TOAST (ui/app.js paintUndo): the green pill at the foot of the window, in the toast's own fill, ink, padding,
    width and place, with Undo and the close control inside it. It hangs from no control and takes no room from the work area; it
-   stands over the bulk bar's height (--undo-lift, undoLift) and, in a window too narrow to stand beside the corner's discs, over them. */
+   stands over the bulk bar's height (--undo-lift, undoLift) and, in a window too narrow to stand beside the corner's discs, over them.
+   Its 26px foot keeps it clear of the status text's line (7px and 17px tall). */
 :root{--ok:#0a7d4a;--toast-btn:#fff;--toast-btn-ink:#0a7d4a}
 :root[data-theme=dark]{--ok:#4ec98a;--toast-btn:#d1fae5;--toast-btn-ink:#065f46}
 #undo{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:calc(26px + var(--undo-lift,0px));z-index:300;gap:12px;
@@ -3503,14 +3529,13 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 :root:not([data-theme=dark]) .mt-card,
 :root:not([data-theme=dark]) .mt-tile{box-shadow:0 1px 2px rgba(15,23,42,.05)}
 /* THE SAME RIM ON THE OTHER GROUP SURFACES (dark): the panes wherever one stands (the cards table's frame, Team, Checks, Changes, Archive,
-   Statistics, Catalog details), the Statistics counting period, the team screen's box, the commitments' groups, the list of people who
+   Statistics, Catalog details), the Statistics counting period, the team screen's box, the list of people who
    signed in and the publish cover's panes, by the construction above. Each surface is its own selector line. Not here: the cards
    view's tiles and shelves, the Overview's cards and the stack's cards, which are items; rows, fields and a table's inner lines. */
 @supports (background-clip:border-area){
   :root[data-theme=dark] .pane,
   :root[data-theme=dark] section.sp,
   :root[data-theme=dark] .teams-screen .sec-box,
-  :root[data-theme=dark] .bk-g,
   :root[data-theme=dark] .si-people,
   :root[data-theme=dark] .pwc-pane{
     border-color:transparent;
@@ -3520,7 +3545,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 }
 /* IN LIGHT a pane keeps its drop shadow, which is the reply's (.pane, above), and the counting period its own; the rest gain the reply's. */
 :root:not([data-theme=dark]) .teams-screen .sec-box,
-:root:not([data-theme=dark]) .bk-g,
 :root:not([data-theme=dark]) .si-people,
 :root:not([data-theme=dark]) .pwc-pane{box-shadow:0 1px 2px rgba(15,23,42,.05)}
 /* BORDERED GROUPS THAT STACK keep one space, the Settings groups' own (--group-gap, the 20px of .sx-group): a pane that follows a pane,
@@ -3746,7 +3770,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 #main.adm .adm-note p{margin:0;font-size:13px;text-wrap:pretty}
 /* The acts on one person: the bar's found page (people, then teams), the panel's rows that open an act, and what was pressed, marked
    while its bubble hangs from it. */
-#main.adm .adm-crumb{color:var(--dim);font-size:13px;margin:0 0 2px}
 #main.adm .res-h{font:600 15px var(--sans);margin:22px 0 10px;color:var(--ink)}
 #main.adm .adm-found{list-style:none;margin:0;padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
 #main.adm .adm-none{margin:0;padding:10px 0;font-size:14px;color:var(--dim)}
@@ -3964,16 +3987,16 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
   <!-- THE DISCS IN THE CORNER (board 616). Static, like the band's two buttons and like
        the engine's own pair: ui/app.js gives each its glyph, its title and its state, and the
        element itself stays put so that a disc arriving can fade in rather than appear. Order
-       reads right to left, as the corner does: the making act nearest the corner, then the
-       review. -->
+       reads right to left, as the corner does: Publish nearest the corner, then the making act,
+       then the review. -->
   <div class="discs" id="discs" hidden>
     <button type="button" class="disc q" id="discReview" data-act="disc-review"
             tabindex="-1" aria-hidden="true"></button>
     <button type="button" class="disc q eds" id="discEds" data-act="eds-fab"
             tabindex="-1" aria-hidden="true"></button>
     <button type="button" class="disc" id="discImport" data-act="import"></button>
-    <button type="button" class="disc solid" id="discPublish" data-act="publish"></button>
     <button type="button" class="disc" id="discNew" data-act="card-new"></button>
+    <button type="button" class="disc solid" id="discPublish" data-act="publish"></button>
   </div>
   <!-- THE MARKER PEN'S PANEL (board 604). Static, like the corner's discs and for the same reason:
        an innerHTML container would re-create these elements on every paint. It sits outside
@@ -3988,11 +4011,12 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
     <i aria-hidden="true"></i>
   </div>
   <div class="foot" id="foot" hidden></div>
-  <!-- THE STATUS BAR (F3, 2026-10-06), the window's last strip. Static, like the discs: ui/app.js
-       paintStatus() fills its two halves and says only the save states that need a person into its
-       own polite region, so a keystroke's traffic is never spoken. -->
+  <!-- THE STATUS TEXT (board 1081), words over the page and no bar. Static, like the discs: ui/app.js paintStatus() fills
+       the event's line and the problem's, and says only the save states that need a person into its own polite region,
+       so a keystroke's traffic is never spoken. Neither line is a live region: what a reader hears is that region and #said. -->
   <footer class="sbar" id="sbar">
-    <span class="sb-l" id="sbLeft"></span><span class="sp"></span><span class="sb-r" id="sbRight"></span>
+    <span class="stx" id="sbProblem" hidden></span>
+    <span class="stx" id="sbEvent" hidden></span>
     <span class="sr" id="sbSaid" role="status" aria-live="polite"></span>
   </footer>
   <!-- THE STATUS LINE (sense pass 3, item 26). Static, outside #main, because a live region a

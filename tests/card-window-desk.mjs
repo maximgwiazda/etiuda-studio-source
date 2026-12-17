@@ -396,7 +396,8 @@ async function main(argv) {
     + (off.length ? ": " + J(off.slice(0, 3)) : ""));
   /* the Reply field carries no chips: what a token writes is the preview's alone (the owner's ruling on the list above the Note) */
   const edC = String(P.editorHtml(P.cardById(ROW.dp.id)));
-  check(edC.indexOf("data-chips") < 0 && edC.indexOf("vr-val") < 0 && edC.indexOf('class="chips"') < 0,
+  /* the editor drawn at all, its text field there, so an empty answer cannot pass for one listing nothing */
+  check(edC.indexOf('data-f="body"') >= 0 && edC.indexOf("data-chips") < 0 && edC.indexOf("vr-val") < 0 && edC.indexOf('class="chips"') < 0,
     "cwdc the Reply field lists no variables and says no value beside one: what a token writes is the preview's (moved: was the chips"
     + " writing each token by the same fill())");
 
