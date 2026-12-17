@@ -1091,12 +1091,13 @@ const OPEN_STOPPED = new Set([
   "studio:reset", "studio:reset-again", "studio:reset-stop", "studio:maintenance",
   /* The signing key's facts. */
   "studio:signing",
-  /* The licence, the sign-in and its door, the check, and the owner's seats and teams. */
+  /* The licence, the sign-in and its door, the check, and the owner's seats and teams; and a co-administrator taking the ownership of a
+     licence whose owner was erased, an act on the licence beside the transfer that shows and changes no project. */
   "studio:licence", "studio:licence-signin", "studio:licence-signin-stop", "studio:licence-signin-again", "studio:licence-signout",
   "studio:signin-door", "studio:licence-check", "studio:licence-team",
   "studio:licence-switch", "studio:licence-seats", "studio:licence-teams", "studio:licence-team-leader", "studio:licence-choose",
   "studio:licence-transfer-cancel", "studio:licence-lapse-dismiss", "studio:licence-coadmin-withdraw", "studio:licence-seat-free",
-  "studio:licence-coadmin-add", "studio:licence-coadmin-remove", "studio:licence-transfer", "studio:licence-person-remove", "studio:licence-person-signout", "studio:licence-seat-find",
+  "studio:licence-coadmin-add", "studio:licence-coadmin-remove", "studio:licence-transfer", "studio:licence-take", "studio:licence-person-remove", "studio:licence-person-signout", "studio:licence-seat-find",
   /* The computers this account is signed in on, and one of them signed out. */
   "studio:licence-keys", "studio:licence-key-end",
   /* Updates, the company proxy's question, and the clipboard the door's Copy writes through. */

@@ -54,7 +54,7 @@ const LEAD = Math.round((2780 - FREEZE_MS) / STEP);
 /* A colour difference of 10 (CIE76) is plainly seen; white on the light page's ground measures about 2. */
 const STRONG = 10;
 /* Steps after LEAD, from the frame before the landing: 16 is 256 ms on, inside the landing's 350 ms. */
-const CUT_STEP = LEAD + 16, FLIGHT_STEP = LEAD + 1;
+const CUT_STEP = LEAD + 16, FLIGHT_AT = 2780;
 const CLIP = { x: 0, y: 0, width: 200, height: 48 }, PANE = { x: 0, y: 40, width: 240, height: 200 };
 /* CUTS IN THE FLIGHT. In its last stretch, the mark wholly over the band, the window is usable within USABLE_MS of the press
    while the corner mark finishes its blend on the opening's own clock; earlier, the cut lands at once. */
@@ -449,7 +449,10 @@ async function main() {
     check(lightWeakest >= FLOOR, "ls12 light: the mark stands at least " + FLOOR + " from what lies under it in every frame of the flight and the landing (weakest "
       + lightWeakest.toFixed(1) + ")");
     /* A key in the flight: the travelling mark goes with the veil; the corner's own mark, once at strength, keeps it. */
-    const flight = await scenario(browser, "light-flight-key", "light", { step: FLIGHT_STEP, by: "key" }, true);
+    /* By the opening's clock, not by a count of steps: the freeze lands on the first real frame at or past FREEZE_MS, which a slow
+       machine reaches late (2213 ms on the hosted runner, its count's press then at 2805 ms, over the band), so the press is made at
+       the first frame from FLIGHT_AT (2795 ms on this desk, frozen at 2203, as the count of LEAD + 1 steps gave). */
+    const flight = await scenario(browser, "light-flight-key", "light", { at: FLIGHT_AT, by: "key" }, true);
     keep(flight);
     const fin = flight.frames[flight.frames.length - 1].mark.strength;
     /* The press is made after its frame's state is read: the next frame shows which way the opening went. */

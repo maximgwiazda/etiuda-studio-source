@@ -119,7 +119,12 @@ async function waitSaying(page, sel, timeout) {
       const r = t && t.getBoundingClientRect(), at = r ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
       return { screen: (window.STUDIO_READY || {}).screen || null, veil: !!document.querySelector(".e-launch-veil"),
         target: t ? t.tagName + "." + t.className : null, atTarget: at ? at.tagName + "#" + at.id + "." + at.className : null,
-        edw: document.querySelectorAll(".edw:not([hidden])").length, view: [innerWidth, innerHeight] };
+        edw: document.querySelectorAll(".edw:not([hidden])").length, view: [innerWidth, innerHeight],
+        /* the open window's kind, its fields by data-f and data-l, and whether it is still flying in */
+        win: Array.from(document.querySelectorAll(".edw:not([hidden])")).map((w) => (w.id || "?") + ":" + (w.getAttribute("data-kind") || "")
+          + ":" + Array.from(w.querySelectorAll("textarea, input")).map((f) => (f.getAttribute("data-f") || f.tagName) + "/" + (f.getAttribute("data-l") || "")).join(",")
+          + ":anims " + w.getAnimations({ subtree: true }).length),
+        since: window.__sigAt ? Date.now() - window.__sigAt : null };
     }).catch((x) => "unread: " + String((x && x.message) || x).split("\n")[0]), new Promise((r) => setTimeout(() => r("no answer in 3 s"), 3000))]);
     throw new Error("waiting for " + sel + " failed; the page held " + JSON.stringify(held) + ", errors " + JSON.stringify((page.__errs || []).slice(0, 3)));
   }
