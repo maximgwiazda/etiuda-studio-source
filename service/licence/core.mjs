@@ -271,6 +271,9 @@ function apiPrefixOf(env) {
   if (!PREFIX_RE.test(p)) return null;
   return p;
 }
+/* THE TEST SERVICE: a Worker whose wrangler.toml names an API_PREFIX of its own, never production's. Deployment config alone decides it;
+   nothing a request carries does. */
+const onTestService = env => { const p = apiPrefixOf(env); return !!p && p !== API; }; /* plant:test-service-trial */
 const LICENCE_KIND = "etiuda-studio-license", LICENCE_FORMAT = 3, LICENCE_SIG_ALG = "Ed25519";
 /* A trial's licence: src/licence.mjs TRIAL_KIND and TRIAL_FORMAT, held equal by tests/licence-service.mjs. */
 const TRIAL_KIND = "etiuda-studio-trial-license", TRIAL_FORMAT = 1;
@@ -1290,9 +1293,17 @@ function makeService(o) {
   const LEADS_ON = leadsOn;
   /* WHETHER A RUNNING PAID LICENCE ADMITS AN ORGANISATION: what a person that licence does not seat or lead is told beside their own
      trial, so they know whom to ask. */
-  const orgHolds = async (db, provider, org, now) => !!(await db.prepare("SELECT 1 AS h FROM licences WHERE refunded = 0 "
-    + "AND trial_ends IS NULL AND paid_until > ?1 "
-    + "AND id IN (SELECT licence FROM admits WHERE provider = ?2 AND org = ?3) LIMIT 1").bind(now, provider, org).first());
+  /* trialsBut: on the Test Service, the asking person, and ORG_TRIAL counts too; absent elsewhere, where only a paid licence does. */
+  const orgHolds = async (db, provider, org, now, trialsBut) => !!(await db.prepare("SELECT 1 AS h FROM licences l WHERE (l.refunded = 0 "
+    + "AND l.trial_ends IS NULL AND l.paid_until > ?1 "
+    + "AND l.id IN (SELECT licence FROM admits WHERE provider = ?2 AND org = ?3))" + (trialsBut ? " OR " + ORG_TRIAL("l", "?2", "?3", "?4", "?1") : "")
+    + " LIMIT 1").bind(...[now, provider, org].concat(trialsBut ? [trialsBut] : [])).first());
+  /* THE ORGANISATION'S TRIAL, ON THE TEST SERVICE ALONE (onTestService): every licence there is a trial, so a running Studio trial counts as
+     the organisation's licence where its owner's seat on it came from that organisation; never a desk trial, whose owner leads no team, and
+     never the asker's own. L is the licence's alias; the rest are SQL. */
+  const ORG_TRIAL = (L, provider, org, person, now) => "(" + L + ".refunded = 0 AND " + L + ".seat_source = 'admit' AND " + L + ".trial_ends > " + now
+    + " AND " + L + ".owner IS NOT NULL AND " + L + ".owner <> " + person + " AND substr(IFNULL(" + L + ".trial_unit, ''), 1, " + DESK_TRIAL.length + ") <> '" + DESK_TRIAL + "'"
+    + " AND EXISTS (SELECT 1 FROM seats ts WHERE ts.person = " + L + ".owner AND ts.licence = " + L + ".id AND ts.provider = " + provider + " AND ts.org = " + org + "))";
   /* THE LICENCE WHOSE SEATS FOLLOW ENTRA for a token's tenant (decision 49): one set to "entra" admitting the tenant, never through a
      "person:" row, and not refunded. Where there is one, it alone decides the person's seats by the token's roles. */
   const entraLicence = (db, s) => (s.personal ? null : db.prepare("SELECT " + LICENCE_COLUMNS + " FROM licences WHERE refunded = 0 "
@@ -3466,11 +3477,12 @@ function makeService(o) {
   /* The licences `who` may ask, newest paid first, each with its public reference: one admitting their organisation (never through a person),
      one holding an open invitation for their address that no owner's bar refuses (a Join press: taken where the safeguard holds, inviteTakes,
      else a request the lead confirms, askOrTake; board 1017's rule 1), or one where a lead accepted them and it waits for their press
-     ("offered"). */
-  async function askable(db, cfg, who, now) {
+     ("offered"). On the Test Service alone (`staging`), the organisation's running Studio trial besides (ORG_TRIAL). */
+  async function askable(db, cfg, who, now, staging) {
     const q = params();
     const sql = "SELECT l.id AS id, l.owner AS owner, l.seat_source AS source FROM licences l WHERE ((" + JOINABLE(q, now) + " AND ("
       + (who.org ? "l.id IN (SELECT licence FROM admits WHERE provider = " + q(who.provider) + " AND org = " + q(who.org) + ")" : "0") /* plant:ask-org */
+      + (who.org && staging === true ? " OR " + ORG_TRIAL("l", q(who.provider), q(who.org), q(who.person), q(now)) : "")
       + " OR EXISTS (SELECT 1 FROM invites i WHERE i.licence = l.id AND " + inviteFor(q, who, "i") + " AND i.at > " + q(now - INVITE_MS)
         + " AND NOT " + ownerBars(q, who.person, "l.id", now) + ")" /* plant:ask-invited */
       + " OR EXISTS (SELECT 1 FROM asks a WHERE a.licence = l.id AND a.person = " + q(who.person) + " AND a.state = 'offered' AND a.at > " + q(now - ASK_MS) + ")"
@@ -3538,12 +3550,13 @@ function makeService(o) {
      leads to ask"; who sees what, its 2.2: a colleague sees "the leads' names and their teams' names, in the chooser; never an address"): the
      organisation's running paid licence, by its public reference, and its owner (marked the administrator, whom "I do not know" asks) and the
      leads it named, each by their pseudonym on it and the name the service keeps of them, with their teams by id and name. Null for a personal
-     account and where the organisation holds no such licence. */
-  async function leadsFor(db, cfg, s, now) {
+     account and where the organisation holds no such licence. `staging` true on the Test Service alone, where ORG_TRIAL counts too. */
+  async function leadsFor(db, cfg, s, now, staging) {
     if (s.personal) return null;
-    const lic = await db.prepare("SELECT id, owner FROM licences l WHERE l.refunded = 0 AND l.seat_source = 'admit' AND l.trial_ends IS NULL "
-      + "AND l.paid_until > ?1 AND l.id IN (SELECT licence FROM admits WHERE provider = ?2 AND org = ?3) ORDER BY l.paid_until DESC, l.id DESC LIMIT 1")
-      .bind(now, s.provider, s.org).first();
+    const lic = await db.prepare("SELECT id, owner FROM licences l WHERE (l.refunded = 0 AND l.seat_source = 'admit' AND l.trial_ends IS NULL "
+      + "AND l.paid_until > ?1 AND l.id IN (SELECT licence FROM admits WHERE provider = ?2 AND org = ?3))"
+      + (staging === true ? " OR " + ORG_TRIAL("l", "?2", "?3", "?4", "?1") : "") + " ORDER BY l.paid_until DESC, l.id DESC LIMIT 1")
+      .bind(...[now, s.provider, s.org].concat(staging === true ? [s.person] : [])).first();
     if (!lic) return null;
     const rows = await db.prepare("SELECT p.person AS person, p.name AS name, (p.person IS ?2) AS admin FROM persons p WHERE p.person IS ?2 "
       + "OR p.person IN (SELECT person FROM lead_names WHERE licence = ?1) ORDER BY admin DESC, p.name, p.person LIMIT ?3").bind(lic.id, lic.owner, LIST_MAX).all();
@@ -4342,9 +4355,9 @@ function makeService(o) {
          in its place; a lead's later admission moves them at their next sign-in (by name before anything else). With the switch on,
          such a person is seated by the organisation and never reaches the ask. */
       const ask = !s.personal && (!row || isTrial(row))
-        && await orgHolds(c.db, s.provider, s.org, c.now); /* plant:ask-lead */
+        && await orgHolds(c.db, s.provider, s.org, c.now, onTestService(c.env) ? s.person : null); /* plant:ask-lead */
       /* THE LEADS TO ASK beside it (the one act; leadsFor). */
-      const leads = ask ? await leadsFor(c.db, c.cfg, s, c.now) : null; /* plant:leads-desk */
+      const leads = ask ? await leadsFor(c.db, c.cfg, s, c.now, onTestService(c.env)) : null; /* plant:leads-desk */
       /* Signed in with no seat taken: the token spent, once, and the person and the desk key held only by the batch that spends it
          (each where it is still unspent, before the statement that spends it), and held again at a renewal on a licence whose seats
          follow Entra, so its administrator's card counts the desk waiting. False where another request spent it first. */
@@ -5819,7 +5832,7 @@ function makeService(o) {
       if (await keyOver(c, b.key)) return slowDown();
       const who = await askerOf(c.db, c.cfg, b.kind, b.key, c.now);
       if (!who) return noSeatHere(); /* plant:ask-who */
-      const lic = (await askable(c.db, c.cfg, who, c.now)).find(x => x.ref === b.licence);
+      const lic = (await askable(c.db, c.cfg, who, c.now, onTestService(c.env))).find(x => x.ref === b.licence);
       if (!lic) return noSeatHere(); /* plant:ask-licence */
       const member = lic.source === "entra";
       const lead = member ? await inviterNamed(c, lic, who, b.lead) : await leadNamed(c.db, c.cfg, lic, b.lead);
