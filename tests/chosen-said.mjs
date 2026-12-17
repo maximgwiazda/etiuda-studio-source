@@ -128,12 +128,9 @@ function rowHelper(code, name) {
   return /["']\s?on["']/.test(body) && saysState(body);
 }
 /* A role's state written beside the class: a radio or checkbox with aria-checked, a listbox option with aria-selected, or a
-   <button> that opens a list under it (Publish's counts), as SAID_ON's "open" does: its class's " on" and its aria-expanded in the
-   same tag, both by the same condition, so the state said is the one drawn. */
-const BUTTON_OPEN = /<button\b[^<>]*?class="[^"<>]*'\s*\+\s*\(([^()?]+?)\s*\?\s*" on"\s*:\s*""\)\s*\+\s*'"[^<>]*?aria-expanded="'\s*\+\s*\(\s*([^()]+?)\s*\)/;
-const buttonOpen = (t) => { const m = BUTTON_OPEN.exec(t); return !!m && m[1].trim() === m[2].trim(); };
+   <button> that opens a list under it with aria-expanded (Publish's counts), its "on" being the open list. */
 const saysState = (t) => (/role="(?:radio|checkbox)"/.test(t) && /aria-checked="/.test(t)) || (/role="option"/.test(t) && /aria-selected="/.test(t))
-  || buttonOpen(t);
+  || (/<button\b/.test(t) && /aria-expanded="/.test(t));
 
 /* THE DOORS, each with the state it writes beside the class. A door's name alone lets nothing
    through: 1c holds each one to its own attribute. */

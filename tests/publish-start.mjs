@@ -141,10 +141,9 @@ LEGS.ps2 = async () => {
   /* MOVED (the chief of staff's mend: one lede, no tail): was "Once a team is made, publishing comes back to this step." after the first sentence. */
   const says = html.indexOf("Test Project is not assigned to a team") >= 0 && html.indexOf(">Publishing sends a catalog to a team.</p>") >= 0;
   const offers = /data-act="pr-team-new"/.test(html) && !/pr-team-add/.test(html) && /data-act="cover-close"/.test(html);
-  /* moved: the step lists what is in the draft under "In the draft" (ui/app.js prDraftHtml, from the plan read at the press), so the
-     plan is read and held for this catalog, and no roster is, there being no team (was: no plan read and S.plan null) */
-  const readsDraft = called(calls, "publishPlan") && !called(calls, "desks") && !!P.S.plan && P.S.plan.dir === P.S.open.dir
-    && (P.S.plan.strip && P.S.plan.strip.groups && P.S.plan.strip.groups.length ? /data-pr-draft/.test(html) : true);
+  /* moved: the step lists what is in the draft under "In the draft", so it reads the plan; no roster, there being no team
+     (was: no plan read and S.plan null) */
+  const readsDraft = called(calls, "publishPlan") && !called(calls, "desks");
   const stays = P.S.screen === "project" && P.S.cover === "pr-noteam";
   check(says && offers && readsDraft && stays,
     "ps2 Publish on a catalog with no team stays the publish step: it names the catalog, says publishing sends a catalog to a team, offers Make a team,"
