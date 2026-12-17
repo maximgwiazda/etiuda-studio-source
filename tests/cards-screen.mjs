@@ -341,7 +341,8 @@ async function main(argv) {
       ids: Array.from(document.querySelectorAll("#main tr[data-id]")).map(e => e.getAttribute("data-id")),
       head: !!document.querySelector("#main table thead, #main table tr:first-child th"),
       rail: (document.querySelector('#rail a[data-v="cards"] .num') || {}).textContent || "",
-      lint: (document.querySelector('#rail a[data-v="lint"] .num') || {}).textContent || "",
+      review: +((document.querySelector('#rail a[data-v="proposals"] .num') || {}).textContent || 0),
+      awaits: !!document.querySelector('#main [data-act="await-filter"]'),
       editor: (function () { const w = ${HAND}, n = w && w.querySelector(".ce-name"); return n && n.firstChild ? n.firstChild.textContent || "" : ""; })(),
       shelf: ((${HAND} || document).querySelector('[data-f="shelf"]') || {}).value || "",
       id: (document.querySelector("#main tr.sel") || { getAttribute: () => "" }).getAttribute("data-id") || "",
@@ -367,10 +368,10 @@ async function main(argv) {
     /* BORN WITH ITS TEXT: no error, and the one row is the Polish it is
        awaiting, which a card born without a body used to silence. */
     const bornLint = Engine.lint().lintCatalog(JSON.parse(fs.readFileSync(draftAt, "utf8")));
-    check(made.lint === "1" && bornLint.errors.length === 0
+    check(made.review === 0 && made.awaits && bornLint.errors.length === 0
       && (bornLint.awaiting || []).some(a => /^pl: 1 card/.test(a)),
-      "1e a card made with its text is no lint error, and the Polish it lacks is counted as"
-      + " awaiting: rail " + made.lint + ", " + JSON.stringify({ errors: bornLint.errors,
+      "1e a card made with its text is no finding in Review, and the Polish it lacks is said as"
+      + " awaiting on the cards strip: Review " + made.review + ", strip " + made.awaits + ", " + JSON.stringify({ errors: bornLint.errors,
         awaiting: bornLint.awaiting }));
 
     /* A3, THE FIRST DISC'S EFFECT, AND THE ONE PLACE IT FIRES (board 616). The card just made
@@ -463,16 +464,16 @@ async function main(argv) {
     await sleep(900);
 
     /* ---- one copied -------------------------------------------------------------------------- */
-    await press('#main [data-act="card-edit"][data-id="c-two"]', 500);
+    await press('[data-act="pick"][data-id="c-two"]', 500);
     await press(win("c-two") + ' [data-act="card-dup"]', 900);   /* c-two's own window (was: the page's first Duplicate, the new card's) */
     await settleOn(page, 'document.querySelectorAll("#main tr[data-id]").length > 4', { bound: 30000 });
     dup = await state(`{
       rows: Array.from(document.querySelectorAll("#main tr[data-id]")).map(e => e.getAttribute("data-id")),
       rail: (document.querySelector('#rail a[data-v="cards"] .num') || {}).textContent || "",
-      lint: (document.querySelector('#rail a[data-v="lint"] .num') || {}).textContent || "",
+      review: +((document.querySelector('#rail a[data-v="proposals"] .num') || {}).textContent || 0),
       intents: Array.from(((${HAND}) || document).querySelectorAll('#intentChips .chip')).map(e => e.getAttribute("data-id")),   /* the copy's own window, in hand */
     }`);
-    lintAfterDup = +dup.lint;
+    lintAfterDup = dup.review;
     dupId = dup.rows[2] || "";
     check(dup.rows.join("|") === "c-one|c-two|" + dupId + "|c-three|" + newId && RANDOM.test(dupId)
       && dup.rail === "5",
@@ -481,8 +482,8 @@ async function main(argv) {
     check(dup.intents.length === 2 && dup.intents.every(Boolean) && dup.intents[0] !== dup.intents[1],
       "2b carrying the same two intent links: " + JSON.stringify(dup.intents));
     check(lintAfterDup >= 1,
-      "2c and the lint says so - two cards sharing a category and a title is the pinned"
-      + " linter's own duplicate (" + lintAfterDup + " finding(s))");
+      "2c and Review counts it - two cards sharing a category and a title is the pinned"
+      + " linter's own duplicate (" + lintAfterDup + " waiting in Review)");
 
     /* ---- the linked copy, taken away in one press ------------------------------------------- */
     await press(win(dupId) + ' [data-act="card-del"]', 900);   /* the copy's own window (was: the page's first Delete card) */

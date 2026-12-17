@@ -519,7 +519,7 @@ async function passCost(browser, fx) {
   const take = () => page.evaluate(() => Object.assign({}, window.STUDIO_DOTS));
   const runs = [];
   for (let i = 0; i < 12; i++) {
-    await press(page, '#rail a[data-v="lint"]'); await sleep(350);
+    await press(page, '#rail a[data-v="intents"]'); await sleep(350);
     const a = await take();
     await press(page, '#rail a[data-v="cards"]'); await sleep(600);
     const b = await take();

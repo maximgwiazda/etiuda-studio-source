@@ -7,8 +7,8 @@
  * Headless Chrome on ui/index.html and ui/app.js with a stub window.STUDIO and one two-language catalog; what the eye sees
  * is read as computed styles and boxes, never as source text.
  *   sm16 Settings, All settings: one column below 1100 px of window, two from there, three from 1700, as the desk's does
- *   sm18 the status text's free width is empty: nothing in it paints a ground or an edge (a spacer wore the counting
- *        period's panel, a white rounded band across the bar; the bar itself went, board 1081, and the claim stands for what replaced it)
+ *   sm18 the status bar's free width is empty: nothing in the bar paints a ground or an edge (a spacer wore the counting
+ *        period's panel, a white rounded band across the bar)
  *   sm19 the account, theme and menu buttons stand in the row that holds the search, at its right end, and not in the title
  *        band; the row has no New catalog button (the tabs' plus makes one)
  *   sm22 those buttons are the desk's toolbar buttons: 8 px corners, a faint grey ground, and under the pointer the accent
@@ -129,14 +129,14 @@ async function main() {
     const page = await boot(browser, ["en", "pl"]);
     await openCatalog(page);
 
-    /* sm18: the status text's free width */
+    /* sm18: the status bar's free width */
     if (want("sm18")) {
       const bar = await page.evaluate(() => Array.from(document.querySelectorAll("#sbar > *")).map((e) => {
         const cs = getComputedStyle(e), r = e.getBoundingClientRect();
         return { cls: e.className, bg: cs.backgroundColor, edge: cs.borderTopWidth, radius: cs.borderTopLeftRadius, w: Math.round(r.width) };
       }));
       check("sm18", bar.length > 0 && bar.every((b) => b.bg === "rgba(0, 0, 0, 0)" && b.edge === "0px"),
-        "nothing in the status text paints a ground or an edge, so its free width is empty", bar);
+        "nothing in the status bar paints a ground or an edge, so its free width is empty", bar);
     }
 
     /* sm19, sm22: the buttons' row */

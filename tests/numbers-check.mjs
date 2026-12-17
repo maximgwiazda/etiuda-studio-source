@@ -3,7 +3,7 @@
  *     node tests/numbers-check.mjs
  *
  * Pure cardNumbers() / extractNumbers() rules over invented cards, Studio's findings() / lintProject() /
- * openProject() / saveCard() / publishPlan() / publishProject() integration, UI rendering in paintLint() and
+ * openProject() / saveCard() / publishPlan() / publishProject() integration, the page's words for the finding (lintLine) and
  * coverHtml(), and inline scratch-copy plant proofs (skipped with a NOT RUN line when ETIUDA_PLANTS=off).
  */
 import "./licensed-env.mjs";
@@ -234,20 +234,16 @@ async function runStudioAndUiChecks(N, ck = check) {
   ck(pub && pub.refused === null && !!pub.ec,
     "nc16 publishProject does not refuse publish over a numbers warning: " + JSON.stringify(pub));
 
-  /* UI rendering on lint screen + publish cover. */
-  const { page, node } = loadPage({ uiLang: "en" });
-  Object.assign(page.S, {
-    dir, open, screen: "project", section: "lint", lfilter: "all",
-    lang: "en", sel: null, stats: null, plan, planDesks: null,
-  });
-  page.paintLint();
-  const lintHtml = node("#main").innerHTML;
+  /* The page's words for the finding (lintLine: a card's Checks fold and its bubble) + publish cover. */
+  const { page } = loadPage({ uiLang: "en" });
+  Object.assign(page.S, { dir, open, screen: "project", section: "cards", lang: "en", sel: null, stats: null, plan, planDesks: null });
+  const worded = (p) => open.lint.rows.filter(r => r.kind === "numbers").map((r) => { const w = p.__get("lintLine")(r); return [w.pill, w.what, w.why].join(" | "); }).join(" / ");
+  const lintHtml = worded(page);
   ck(lintHtml.includes("Numbers differ between languages") && lintHtml.includes("Warning") && lintHtml.includes("14") && lintHtml.includes("30"),
-    "nc17 paintLint renders numbers mismatch warning with English label and per-language numbers");
+    "nc17 the page words the numbers mismatch as a warning in English, with each language's numbers: " + lintHtml);
   const pl = loadPage({ uiLang: "pl" });
-  Object.assign(pl.page.S, { dir, open, screen: "project", section: "lint", lfilter: "all", lang: "pl", sel: null, stats: null, plan, planDesks: null });
-  pl.page.paintLint();
-  ck(pl.node("#main").innerHTML.includes("Liczby r\u00f3\u017cni\u0105 si\u0119 w zale\u017cno\u015bci od j\u0119zyka"),
+  Object.assign(pl.page.S, { dir, open, screen: "project", section: "cards", lang: "pl", sel: null, stats: null, plan, planDesks: null });
+  ck(worded(pl.page).includes("Liczby r\u00f3\u017cni\u0105 si\u0119 w zale\u017cno\u015bci od j\u0119zyka"),
     "nc23 the numbers warning is said in Polish in the copywriter's words");
 
   const cover = page.coverHtml().replace(NB, " ");

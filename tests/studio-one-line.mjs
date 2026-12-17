@@ -436,42 +436,44 @@ function groupFails(reads, theme, dpr, fails) {
 }
 
 /* THE GROUP BORDERS, SECOND PIECE. The same rim lies over the hairline of the panes (.pane wherever it stands: the cards table's frame,
-   Checks, Changes, Archive, Catalog details, Team) and of the other group surfaces: the Statistics counting period
-   (section.sp), the team screen's box (.teams-screen .sec-box), the commitments' groups (.bk-g), the list of people who signed in
+   Archive, Catalog details, Team) and of the other group surfaces: the Statistics counting period
+   (section.sp), the team screen's box (.teams-screen .sec-box), the list of people who signed in
    (.si-people) and the publish cover's panes (.pwc-pane). The read is computed style, as above. The panes are read on the pages this
-   leg's stub reaches; the other five live on pages it cannot reach, so each is read on a node of its own class laid in the page.
+   leg's stub reaches; the other four live on pages it cannot reach, so each is read on a node of its own class laid in the page.
    Light: a pane keeps its drop shadow (the reply's, 0 1px 2px at .05, as a filter), the counting period keeps its own, the rest gain the
-   reply's box shadow. The controls are three plants (the pane's dark rule, the commitments group's dark rule and its light rule). */
+   reply's box shadow. The controls are three plants (the pane's dark rule, the people list's dark rule and its light rule). */
 const PANE_FILTER = /drop-shadow\(rgba\(15, 23, 42, 0\.05\) 0px 1px 2px\)/;
-const PROBES = [["sp", '<section class="sp"></section>'], ["sec-box", '<div class="teams-screen"><div class="sec-box"></div></div>'], ["bk-g", '<section class="bk-g"></section>'],
+const PROBES = [["sp", '<section class="sp"></section>'], ["sec-box", '<div class="teams-screen"><div class="sec-box"></div></div>'], 
   ["si-people", '<div class="si-people"></div>'], ["pwc-pane", '<section class="pwc-pane"></section>']];
 async function paneReads(browser, url, theme) {
   const page = await openCatalogPage(browser, url, theme, 1);
   try {
     const read = (probe) => page.evaluate((probe) => [...document.querySelectorAll(probe ? "[data-probe] *" : ".pane")].filter((e) => {
-      if (probe && !e.matches("section.sp,.sec-box,.bk-g,.si-people,.pwc-pane")) return false;
+      if (probe && !e.matches("section.sp,.sec-box,.si-people,.pwc-pane")) return false;
       const q = e.getBoundingClientRect();
       if (q.width < 4 || q.height < 4) return false;
       for (let p = e; p; p = p.parentElement) { const c = getComputedStyle(p); if (c.display === "none" || c.visibility === "hidden") return false; }
       return parseFloat(getComputedStyle(e).borderTopWidth) >= 1;
     }).map((e) => {
       const cs = getComputedStyle(e);
-      return { kind: e.matches(".pane") ? "pane" : e.matches("section.sp") ? "sp" : [...e.classList].find((c) => /^(sec-box|bk-g|si-people|pwc-pane)$/.test(c)),
+      return { kind: e.matches(".pane") ? "pane" : e.matches("section.sp") ? "sp" : [...e.classList].find((c) => /^(sec-box|si-people|pwc-pane)$/.test(c)),
         bg: cs.backgroundImage, shadow: cs.boxShadow, filter: cs.filter, btc: cs.borderTopColor };
     }), probe);
     const press = (sel) => page.evaluate((s) => { const e = document.querySelector(s); if (e) e.click(); return !!e; }, sel);
     const settle = () => page.evaluate(() => new Promise((r) => setTimeout(r, 700)));
     const seen = [];
     await press('a[data-act="section"][data-v="cards"]'); await settle(); await press('[data-act="cards-as"][data-v="table"]'); await settle();
-    for (const sec of ["cards", "lint", "changes", "archive", "stats", "settings"]) {
-      await press(`a[data-act="section"][data-v="${sec}"]`); await settle();
+    const missed = [];
+    for (const sec of ["cards", "proposals", "archive", "stats", "settings"]) {
+      if (!(await press(`a[data-act="section"][data-v="${sec}"]`))) missed.push(sec);
+      await settle();
       for (const r of await read(false)) seen.push({ ...r, sec });
     }
     await page.evaluate((probes) => { const h = document.createElement("div"); h.setAttribute("data-probe", ""); h.style.cssText = "position:fixed;left:8px;top:8px;width:240px;z-index:99";
       h.innerHTML = probes.map(([, html]) => html).join(""); document.body.appendChild(h);
-      for (const e of h.querySelectorAll("section.sp,.sec-box,.bk-g,.si-people,.pwc-pane")) e.style.cssText += ";width:200px;height:30px;display:block"; }, PROBES);
+      for (const e of h.querySelectorAll("section.sp,.sec-box,.si-people,.pwc-pane")) e.style.cssText += ";width:200px;height:30px;display:block"; }, PROBES);
     const probed = await read(true);
-    return { seen, probed };
+    return { seen, probed, missed };
   } finally {
     await page.close();
   }
@@ -480,6 +482,7 @@ function paneFails(reads, theme, dpr, fails) {
   const tag = `${theme} panes (${dpr}x)`;
   const panes = reads.seen.filter((x) => x.kind === "pane");
   if (panes.length < 3) fails.push(`${tag}: too few panes seen (${panes.length})`);
+  if ((reads.missed || []).length) fails.push(`${tag}: no section to press for ${reads.missed.join(", ")}`);
   const rows = [["pane", panes], ...PROBES.map(([k]) => [k, reads.probed.filter((x) => x.kind === k)])];
   for (const [kind, list] of rows) {
     if (kind !== "pane" && list.length !== 1) { fails.push(`${tag}: ${kind} probe not read`); continue; }
@@ -801,13 +804,13 @@ try {
       html.replace(":root[data-theme=dark] .mt-tile{", ":root[data-theme=dark] .never-mt-tile{"));
     await runPlant(browser, url, "group-shadow-removed", /light groups [(]1x[)]: \d+ of \d+ mt-tile lack the reply's soft shadow/, (h) => overrideHtml = h, (html) =>
       html.replace(":root:not([data-theme=dark]) .mt-tile{box-shadow", ":root:not([data-theme=dark]) .never-mt-tile{box-shadow"));
-    /* The panes and the other group surfaces: the pane's dark rule, the commitments group's dark rule and its light rule. */
+    /* The panes and the other group surfaces: the pane's dark rule, the people list's dark rule and its light rule. */
     await runPlant(browser, url, "pane-rim-removed", /dark panes [(]1x[)]: \d+ of \d+ pane do not carry the rim/, (h) => overrideHtml = h, (html) =>
       html.replace(":root[data-theme=dark] .pane,\n", ":root[data-theme=dark] .never-pane,\n"));
-    await runPlant(browser, url, "bk-g-rim-removed", /dark panes [(]1x[)]: 1 of 1 bk-g do not carry the rim/, (h) => overrideHtml = h, (html) =>
-      html.replace(":root[data-theme=dark] .bk-g,\n", ":root[data-theme=dark] .never-bk-g,\n"));
-    await runPlant(browser, url, "bk-g-shadow-removed", /light panes [(]1x[)]: 1 of 1 bk-g lack the reply's soft shadow/, (h) => overrideHtml = h, (html) =>
-      html.replace(":root:not([data-theme=dark]) .bk-g,\n", ":root:not([data-theme=dark]) .never-bk-g,\n"));
+    await runPlant(browser, url, "si-people-rim-removed", /dark panes [(]1x[)]: 1 of 1 si-people do not carry the rim/, (h) => overrideHtml = h, (html) =>
+      html.replace(":root[data-theme=dark] .si-people,\n", ":root[data-theme=dark] .never-si-people,\n"));
+    await runPlant(browser, url, "si-people-shadow-removed", /light panes [(]1x[)]: 1 of 1 si-people lack the reply's soft shadow/, (h) => overrideHtml = h, (html) =>
+      html.replace(":root:not([data-theme=dark]) .si-people,\n", ":root:not([data-theme=dark]) .never-si-people,\n"));
     /* The field style: the select's focus rule, and the bar's focus foot. */
     await runPlant(browser, url, "bar-focus-foot-thin", /dark fields [(]1x[)]: bar focus foot/, (h) => overrideHtml = h, (html) =>
       html.replace(".qbar>#q{height:41px;padding:0 40px 0 12px;font-size:16.5px}", ".qbar>#q{height:41px;padding:0 40px 0 12px;font-size:16.5px}.qbar>#q:focus{box-shadow:inset 0 -1px 0 0 var(--mark)}"));

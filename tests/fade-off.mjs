@@ -57,7 +57,7 @@ function clippers(css) {
 /* Boxes that clip a line and are not a line of text a reader is meant to finish. */
 const NOT_TEXT = {
   ".tab": "a tab is a row of boxes; its name is .tab .nm, which is measured, and Projects keeps its width",
-  ".sbar": "the status text is lines of boxes; the one that can be long, the folder, is .sbar .sb-dir",
+  ".sbar": "the status bar is a row of boxes; the one that can be long, the folder, is .sbar .sb-dir",
   ".sr": "the words a screen reader hears, one pixel square on purpose",
   ".cchip": "a catalog chip is a row of boxes; its name is .cchip>span, which is measured, and its mark wraps out of sight rather than squeezing the name (2026-12-02)",
 };
@@ -222,6 +222,7 @@ const KEPT = {
     /* The key's backup presses and their lines (Restore it from a backup copy…, Restore a backup…, Make a backup copy…, Make another…,
        Save the copy…, Choose…, Choose the backup copy…, Open the folder…) left this list with the key's backup copy (B1b). */
     /* Accept…, the button of a naming's row under Seat in Account, left this list with the naming (one seat per person). */
+    "saving the draft…": "the status bar while a save is on its way: in progress, not cut",
     "Press keys…": "a shortcut row while it waits for the keys to record: in progress, not cut (board 965, S4b)",
     "...": "the dots src/diff.mjs and src/commitment.mjs put in their text, which the screen takes off and fades (diffSide, phraseHtml)",
     "{GENDER:…|…|…}": "the inline form's places, as the copywriter writes the token on the Variables page (board 845, A14), not a cut",
@@ -252,6 +253,7 @@ const KEPT = {
     "Settings…": "the key", "Ustawienia…": "its Polish",
     "Add seats…": "the key (board 1020)", "Dodaj miejsca…": "its Polish",
     "Show tour…": "the key", "Pokaż przewodnik…": "its Polish",
+    "saving the draft…": "the key", "zapisywanie szkicu…": "its Polish",
     "Press keys…": "the key", "Naciśnij klawisze…": "its Polish",
     "Save the drafts as files…": "the key", "Zapisz szkice jako pliki…": "its Polish (the sign-in screens' words; was \"Zapisz wersje robocze jako pliki…\", S-3)",
     "Export to Excel…": "the key", "Eksportuj do Excela…": "its Polish",

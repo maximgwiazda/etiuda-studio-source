@@ -103,10 +103,10 @@ async function main(argv) {
   check(rowsOf().length === 3 && rowsOf().every(r => !/ ret"/.test(r)),
     "pg1c markup: on Active the table lists the three cards that are not retired, none of them marked");
   P.S.cardView = "retired"; P.paintCards();
-  check(rowsOf().length === 1 && / ret"[^>]* data-act="row-pick"/.test(rowsOf()[0]) && /class="chip ret">retired</.test(rowsOf()[0]),
+  check(rowsOf().length === 1 && / ret"[^>]* data-act="pick"/.test(rowsOf()[0]) && /class="chip ret">retired</.test(rowsOf()[0]),
     "pg1d markup: on Retired the one retired card, its row marked and wearing the dashed chip");
   P.S.cardView = "all"; P.paintCards();
-  check(rowsOf().length === 4 && rowsOf().filter(r => / ret"[^>]* data-act="row-pick"/.test(r)).length === 1,
+  check(rowsOf().length === 4 && rowsOf().filter(r => / ret"[^>]* data-act="pick"/.test(r)).length === 1,
     "pg1e markup: on All the four cards, the retired one in its place and the only one marked");
   P.S.cardView = "active";
 
@@ -402,15 +402,16 @@ async function main(argv) {
   fs.writeFileSync(draftAt(dir), bytes10);
   await wire(S.deleteCard(dir, fresh10del.card.id));
 
-  /* ---- 12. THE EDITOR LISTS NO VARIABLES (the owner's ruling: the list above the Note is not wanted) ---- */
+  /* ---- 12. THE EDITOR'S CHIPS ---- */
 
   P.S.open = await wire(S.openProject(dir));
-  const word = (P.S.open.tokens || [])[0], odd = "nic", card12 = (P.S.open.draft.cards || [])[0];
-  const body12 = card12 ? Object.keys(card12.title || { en: "" }).reduce((o, l) => Object.assign(o, { [l]: "{" + word + "} {" + odd + "}" }), {}) : {};
-  const ed12 = card12 ? String(P.editorHtml(Object.assign({}, card12, { body: body12 }))) : "";
-  check(!!word && !!ed12 && ed12.indexOf("data-chips") < 0 && ed12.indexOf('class="chips"') < 0 && ed12.indexOf('class="chip err"') < 0,
-    "pg12a the card editor lists no variables, known or not, for a reply that holds both (moved: was its chips showing a token the engine"
-    + " knows plain and a brace pair it does not know in the error class)");
+  const word = (P.S.open.tokens || [])[0], odd = "nic";
+  const chips12 = P.chipsFor("{" + word + "} {" + odd + "}");
+  check(!!word && (P.S.open.tokens || []).indexOf(odd) < 0
+        && chips12.includes('<span class="chip">{' + word + '}</span>') && chips12.includes('<span class="chip err">{' + odd + '}</span>')
+        && !chips12.includes('<span class="chip err">{' + word + '}</span>'),
+    "pg12a the card editor's chips show a token the engine knows plain and a brace pair it does not know in the error class: "
+    + chips12.replace(/<\/?div[^>]*>/g, ""));
 
   /* ---- 13. A WHOLE EDITION BACK INTO THE DRAFT, FROM THE ARCHIVE ---- */
 
@@ -433,7 +434,7 @@ async function main(argv) {
         /* the question and its lines, read from the table, then Cancel and Confirm */
         && dlg13 === [tableSaid("Restore rev {R} to the draft?", { R: 4 }), tableSaid("The draft takes this revision's"),
           tableSaid("The next Publish sends it out", { N: next13 }), tableSaid("Nothing in the archive changes, and every"),
-          tableSaid("The restore can be undone from Changes"), tableSaid("Cancel"), tableSaid("Confirm")]
+          tableSaid("The restore can be undone from the list of changes"), tableSaid("Cancel"), tableSaid("Confirm")]
           .map((t) => t.en.replace(/&/g, "&amp;").replace(/'/g, "&#39;")).join(" ")
         && /data-act="cover-close"/.test(home.node("#dlg").innerHTML) && /class="btn solid" data-act="cover-close"[^]*class="btn" data-act="arch-restore-go"/.test(home.node("#dlg").innerHTML),
     "pg13b markup: pressing it opens a cover saying what happens, the rev first and its edition after, and nothing is written"

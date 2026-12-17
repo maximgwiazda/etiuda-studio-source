@@ -112,7 +112,7 @@ export async function walkScreens(page, dir, visit) {
   if (!opened) throw new Error("no project row for " + dir);
   await sleep(800);
   await at("cards");
-  await press('#main tr.pick [data-act="card-edit"]', 350);
+  await press("#main tr.pick", 350);
   await at("editor");
   await press('[data-act="card-new"]', 350);
   await at("cover-card");
