@@ -2,7 +2,7 @@
  *
  *     node tests/paths-map.mjs [--keep]
  *
- * The map from one card as ui/app.js lays it out (pathsModel: columns, arrows, places, caps),
+ * The map from one card as ui/app.js lays it out (pathsModel: columns, arrows, places, caps, the cards that end a path),
  * where paths start (the index and the rail's number), the team's arrows read from a real statistics answer through
  * statsFor, and the acts: the editor's door, a link made from a card's dot, an arrow taken off, a team arrow adopted or
  * dismissed, the arrow keys. Every link change is read back from the draft on disk; a dismissal from project.json, with
@@ -26,7 +26,7 @@ import { uiCode, UI_TABLE } from "./ui-code.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "paths-map");
-const EXPECTED = 45;
+const EXPECTED = 48;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -71,7 +71,7 @@ async function main(argv) {
 
   const calls = [];
   const api = {};
-  for (const k of ["saveCard", "dismissPair", "statsFor"])
+  for (const k of ["saveCard", "dismissPair", "dismissEnd", "statsFor"])
     api[k] = (...a) => { calls.push([k, a.slice(1)]); return wire(S[k](...a)); };
   api.stats = (d) => api.statsFor(d);
   const home = loadPage({ api, uiLang: "en" });
@@ -95,6 +95,13 @@ async function main(argv) {
     check(arr === "a>b a>c a>d b>e c>e c>f f>a^" && Object.keys(m.nodes).length === 6,
       "pm1b each card is drawn once: two links to one card are two arrows to it, and a link back to the start is an"
       + " arrow back, which is how a loop shows: " + arr);
+    const endsMap = ks(Object.values(m.nodes).filter(x => x.ends).map(x => x.id));
+    const lint = await S.lintProject(dir);
+    const endsLint = lint.rows.filter(r => r.kind === "ends").map(r => r.card).sort().join(",");
+    const endsPage = P.S.open.draft.cards.filter(c => P.pmEnds(c)).map(c => c.id).sort().join(",");
+    check(endsMap === "d" && endsPage === endsLint && endsLint.split(",").length === 11,
+      "pm1c a card that ends a path wears the mark on the map, and the page's rule names the same cards as the Lint"
+      + " list's path-ends rows, over the whole catalog: map " + endsMap + ", " + endsLint.split(",").length + " in both");
     const mz = P.pathsModel(id.z);
     check(Object.values(mz.nodes).filter(x => x.col === 1).length === PM.col && mz.stubs.length === 1
           && mz.stubs[0].n === 9 - PM.col && mz.nodes[id.z].hidden === 9 - PM.col
@@ -506,7 +513,7 @@ async function main(argv) {
       Object.assign(P.S, keep);
     }
 
-    /* ---- 8. THE NEXT HOP (paths-next-hop) -------------------------------------------------------------------------------
+    /* ---- 8. THE NEXT HOP AND A PATH'S ENDS (paths-next-hop, paths-terminus-noise; the Studio batch of 2026-10-12) ------
        A third project: U links to V, and W and X link to nothing. Every link is read back from its draft on disk. */
     {
       const made3 = await S.newProject(root, "Hops", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
@@ -538,7 +545,19 @@ async function main(argv) {
             && P.pm().trail.slice(-1)[0] === n3.v && P.S.nextPick && P.S.nextPick.id === n3.w,
         "pm8c Shift+Enter in the finder adds the card it stands on and walks on to it, whose own finder then opens: "
         + JSON.stringify({ said, link: disk3("v") === n3.w, root: P.pm().root === n3.w }));
+      const lint3 = await S.lintProject(dir3);
+      check(lint3.suggestions === 0 && lint3.ends === 1 && lint3.rows.filter(r => r.kind === "ends").map(r => r.card).join(",") === n3.w,
+        "pm8d a path's end is listed and kept out of the count: suggestions " + lint3.suggestions + ", ends " + lint3.ends);
       P.ACTS["paths-back"](el({ "data-i": "0" }));
+      const headU = fold(home.node("#main").innerHTML);
+      const marked = await P.ACTS["paths-ends-meant"]();
+      await P.flush();
+      const meant = JSON.parse(fs.readFileSync(path.join(dir3, "project.json"), "utf8")).endsMeant || {};
+      const lint3b = await S.lintProject(dir3);
+      check(P.pm().root === n3.u && /data-act="paths-ends-meant"/.test(headU) && marked === 1 && Object.keys(meant).join(",") === n3.w
+            && lint3b.ends === 0 && !P.pmEnds(P.cardById(n3.w)),
+        "pm8e one press on the map marks every end it shows as meant, in project.json, and the end leaves the list: "
+        + JSON.stringify({ marked, meant: Object.keys(meant).length, ends: lint3b.ends }));
       const hadNew = /data-act="paths-new"/.test(fold(home.node("#main").innerHTML));
       await P.ACTS["paths-new"]();
       check(hadNew && P.pm().root === null && !!P.S.pathsNew && /id="pathsNewFind"/.test(fold(home.node("#main").innerHTML)),
@@ -554,16 +573,16 @@ async function main(argv) {
     check(typeof S.dismissPair === "function" && handler && offered && app.indexOf("API.dismissPair(") >= 0
           && main.split('answer("studio:pair-not-path"').length === 2,
       "pm5a the dismissal is exported, answered on one channel through the worker, offered by the preload and called by the page");
-    const WORDS = ["Paths", "Paths from the reply: {TITLE}", "the team's copies, not yet a link",
+    const WORDS = ["Paths", "Paths from the reply: {TITLE}", "the team's copies, not yet a link", "terminus",
       "Drag from a reply's dot onto another reply to link them.", "onto a reply to link", "Arrow", "The team also copied",
       "link in the catalog", "Link them", "The team: {TIMES}, {P}% of the copies after this reply.",
       "Walked so far", "Press a reply, or Enter, to walk on; Backspace steps back.", "The first reply opens its panel.",
-      "Linked in the draft; the desks have it from the next revision.",
+      "Linked in the draft; the desks have it from the next revision.", "Terminus: nothing comes next on the path.",
       "Thickness shows how often the team went this way.",
       "Thickness shows how often the team went this way, {FROM} to {TO}.", "Click the reply it should lead to. Esc cancels.",
       "Link this reply to another", "Show the paths from this reply", "Take the link off", "Open in the editor", "Starts at",
       "Leads to", "Paths appear here once a reply leads to another.", "{N} more reply", "{N} more replies", "New path",
-      "Find the reply the path starts from", "Add the next reply", "Shift+Enter adds the reply and carries the path on from it."];
+      "Find the reply the path starts from", "Add the next reply", "Confirm these termini", "Shift+Enter adds the reply and carries the path on from it."];
     const missing = WORDS.filter(x => lang.indexOf(JSON.stringify(x) + ":") < 0 || app.indexOf(JSON.stringify(x)) < 0);
     check(missing.length === 0 && /\n {4}paths: \[\],/.test(lang) && /function paintPaths\(\) \{\n {4}onScreen\("paths"\);/.test(app)
           && lang.indexOf('"The Paths map is still being built."') < 0,

@@ -266,11 +266,11 @@ function movedHeld(source, lang, id) {
 function noteHeld(source, lang, kind) {
   const G = loadPage({ uiLang: lang, source });
   const S = G.page.S;
-  S.screen = "project"; S.section = "cards"; S.prList = "c";
+  S.screen = "project"; S.section = "changes";
   S.open = { dir: "C:\\Cat\\Alpha", name: "Alpha", project: { rev: 0, edition: "" }, counts: { cards: 1 }, lint: {} };
   S.chg = { dir: S.open.dir, rev: 0, list: [], note: kind === "set-aside" ? { kind, file: "C:\\Cat\\Alpha\\changes.earlier-2026-01-01T09-00-00-000Z.json", at: "" } : { kind, file: "C:\\Cat\\Alpha\\changes.json" } };
-  let html = "";
-  try { html = String(G.page.__get("prListHtml")("")); } catch (e) { html = ""; }
+  G.page.paintChanges();
+  const html = G.node("#main").innerHTML;
   const FILE = "C:\\Cat\\Alpha\\changes.earlier-2026-01-01T09-00-00-000Z.json";
   const words = {
     en: { "set-aside": tableSaid("The earlier list of changes could not be read.", { FILE }).en,
@@ -286,7 +286,7 @@ function noteHeld(source, lang, kind) {
   check(movedHeld(APP, "en", "c-alpha") && movedHeld(APP, "pl", "c-alpha"),
     "6b where the tab remembers the catalog's id the screen offers Point to this catalog's folder… beside it, and its sentence names both, in English and in Polish");
   check(["en", "pl"].every((l) => ["set-aside", "unread"].every((k) => noteHeld(APP, l, k))),
-    "7 the publish window's list of changes says in one quiet line, in English and in Polish, that the earlier list was set aside as a copy (the copy's path) or could not be read, and that the catalog itself saves as usual");
+    "7 the Changes screen says in one quiet line, in English and in Polish, that the earlier list was set aside as a copy (the copy's path) or could not be read, and that the catalog itself saves as usual");
 }
 
 /* ---- the plants: each turns its check red on a copy of the page's text ---- */
@@ -304,7 +304,7 @@ else if (!ONLY) {
     ["oc-rail", "1a, rail loses the file door", () => doorsHeld(plant("oc-rail", 'railAct("open-catalog"', 'railAct("open-catalog-gone"'))],
     ["oc-bar", "1b, bar loses the file door", () => doorsHeld(plant("oc-bar", 'data-act="open-catalog"', 'data-act="open-catalog-gone"'))],
     ["moved-label", "6, the moved screen's button back to Open a folder", () => movedHeld(plant("moved-label", 'T("Change catalogs folder…")', 'T("Open a folder")'), "en")],
-    ["chg-note", "7, the list's line not painted", () => noteHeld(plant("chg-note", 'return \'<p class="lede chg-note"', 'return "" && \'<p class="lede chg-note"', "/* plant:chg-note */"), "en", "set-aside")],
+    ["chg-note", "7, the Changes line not painted", () => noteHeld(plant("chg-note", 'return \'<p class="lede chg-note"', 'return "" && \'<p class="lede chg-note"', "/* plant:chg-note */"), "en", "set-aside")],
     ["oc-pick", "2a, dialog not over catalog files", async () => { const r = await actDriven(plant("oc-pick", 'T("Etiuda catalog file")', 'T("All files")')); return r.cover && r.asked === JSON.stringify(["upgradePick", "Open a catalog file", "Etiuda catalog file"]); }],
   ];
   let red = 0;

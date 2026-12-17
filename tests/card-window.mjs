@@ -29,16 +29,18 @@
  *   ckw7   a short Esc on a new card with typing in it closes the window and keeps the typing for Undo, which brings it back;
  *          Cancel keeps nothing
  *   ckw8   Create writes the card from what was staged, and the window becomes that card's own, in hand
- *   ckw9   a key in the window's title saves to the draft as the pane's did (the window is the editor)
+ *   ckw9   a key in the window's title is held by the window, the draft untouched, and Save writes it (moved: it saved as typed,
+ *          before Cancel and Save replaced Done)
  *   ckw10  the keyboard goes to the window's first field on opening: the title in the tab's language, and in new mode the
  *          new card's title
- *   ckw11  Done closes the window, S.sel is cleared and the table's row loses its mark
+ *   ckw11  Cancel closes the window, S.sel is cleared and the table's row loses its mark (moved: was Done)
  *   ckw12  a tab switch hides the window and the tab coming back shows it, a new card's staged typing in place
  *   ckw13  Prev and Next step to the card before and after in the table's order
  *   ckw14  a Jump to a finding on a card's category opens the window with the Category fold open
  *   ckw15  a deleted card's window closes with it
  *   ckw15b a card that leaves the draft with S.sel still naming it (deleted behind the page) closes its window too
- *   ckw20  a key in the card window's title writes the card the window shows, though the Paths map set S.sel to another card
+ *   ckw20  a key in the card window's title is held for the card the window shows, and its Save writes that card, though the Paths
+ *          map set S.sel to another card
  *          (open A, minimise, the map picks B, bring A back, a paint leaves S.sel at B, a key in A's title)
  *   ckw20b the same with the save deferred: a key in A's title, then, inside the save's pause, a full paint with S.sel at B; the
  *          save that follows writes A, not B (the save carries the card of the key, never a later S.sel)
@@ -52,7 +54,7 @@
  *   ckw23  the tab's X over a minimised new card with typing keeps the tab and brings the window forward
  *   ckw24  a short Escape closes the card window though a model's job is drafting for another card
  *   ckw25  after Prev or Next, Done hands the keyboard back to the row of the card the arrows landed on
- *   ckw26  two card windows each write to their own card: a key in each window's title saves that window's card; a key in the
+ *   ckw26  two card windows each write to their own card: a key in each window's title, then its Save, saves that window's card; a key in the
  *          second, a full paint inside the save's pause leaving S.sel at the first's card, still saves the second's; Retire
  *          pressed in the second window retires its card, not the first's
  *   ckw27  two card windows stand side by side at 1280 and 1440 (the desk's row: 68 and 652, 148 and 732, one top) and stack at
@@ -70,7 +72,7 @@
  *          to an Undo")
  *   ckw31  Prev and Next step their own window, or bring forward the window already showing the card stepped to, the other
  *          card window left as it was; a short Esc closes the window in hand and leaves the other
- *   ckw32  a reply typed in the first window of two shaped cards, the second drawn after it, is saved to the first card
+ *   ckw32  a reply typed in the first window of two shaped cards, the second drawn after it, is saved to the first card at its Save
  *   ckw33  a card's window, a new intent and a new category typed in, then a saved category opened: the card's window goes to
  *          the button with its card, nothing is closed or reopened by the paint after, the typing in both new windows stays, and
  *          the window opened is in hand
@@ -198,6 +200,11 @@ async function main(argv) {
     await r; await sleep(0);
     probe(act);
   };
+  /** Save pressed in the card window `k`, as its own foot's button presses it: what the window holds goes to the draft. */
+  const saveIn = async (k) => {
+    await P.ACTS["ce-save"]({ getAttribute: () => null, closest: (sel) => (sel === ".edw" ? { getAttribute: (a) => (a === "data-wk" ? k : null) } : null) });
+    await sleep(0);
+  };
   function key(k, extra) {
     const ev = Object.assign({ key: k, repeat: false, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, isComposing: false,
       target: h.doc.body, defaultPrevented: false, stopped: false }, extra || {});
@@ -248,8 +255,9 @@ async function main(argv) {
   /* ---- ckw2: the order of the body ------------------------------------------------------------------------------------ */
   const order = at(html1, ['data-fold="content"', 'data-act="ce-tab"', 'data-f="title"', 'data-f="body"', 'data-f="note"', 'data-fold="next"',
     'data-fold="keywords"', 'data-fold="category"', 'data-fold="intents"', 'data-fold="adv"']);
-  const foot = (/<div class="foot">([\s\S]*)<\/div>\s*$/.exec(html1) || [])[1] || "";
-  const footOrder = at(foot, ['data-act="card-dup"', 'data-act="card-retire"', 'class="tw-saved"', 'data-act="ce-done"']);
+  /* the foot, then the showcase's X, which the window draws last */
+  const foot = (/<div class="foot">([\s\S]*)<\/div><button type="button" class="edw-showx"[^>]*>[\s\S]*<\/button>\s*$/.exec(html1) || [])[1] || "";
+  const footOrder = at(foot, ['data-act="card-dup"', 'data-act="card-retire"', 'class="tw-saved"', 'data-act="ce-cancel"', 'data-act="ce-save"']);
   const heads = {
     category: (/data-fold-v="category">([^<]*)</.exec(html1) || [])[1], keywords: /data-fold-v="keywords">/.test(html1),
     adv: (/data-fold-v="adv">([^<]*)</.exec(html1) || [])[1], next: (/data-fold-v="next">([^<]*)</.exec(html1) || [])[1],
@@ -258,7 +266,7 @@ async function main(argv) {
     "ckw2 the body runs Content (tabs, Title, Reply, Note), then Next cards, Keywords, Category, Intents and Advanced, each head saying"
     + " what it holds: " + J({ order, heads }));
   check(rising(footOrder),
-    "ckw2b the foot runs Duplicate, Retire, the save line and Done: " + J(footOrder));
+    "ckw2b the foot runs Duplicate, Retire, the save line, Cancel and Save (moved: was Done): " + J(footOrder));
 
   /* ---- ckw3: two languages ---------------------------------------------------------------------------------------------- */
   const tabs = (s) => (s.match(/data-act="ce-tab" data-v="([^"]+)"/g) || []).map((x) => /data-v="([^"]+)"/.exec(x)[1]);
@@ -293,8 +301,11 @@ async function main(argv) {
   /* ---- ckw9: a key saves -------------------------------------------------------------------------------------------------- */
   typeIn('[data-f="title"][data-l="en"]', { "data-f": "title", "data-l": "en" }, "Tide tables");
   await get("flush")(); await sleep(0);
+  const held9 = (readJson(A.file).cards.find((c) => c.id === A.c2) || {}).title;
+  await press("ce-save");
   const saved9 = (readJson(A.file).cards.find((c) => c.id === A.c2) || {}).title;
-  check(!!saved9 && saved9.en === "Tide tables", "ckw9 a key in the window's title saves to the draft as the pane's did: " + J(saved9));
+  check(!!held9 && held9.en === "Tides" && !!saved9 && saved9.en === "Tide tables",
+    "ckw9 a key in the window's title is held by the window, the draft untouched, and Save writes it: " + J({ held9, saved9 }));
   await press("ed-x", { "data-k": "card" });      /* the next pick opens in the first window again */
 
   /* ---- ckw10: the keyboard on opening ---------------------------------------------------------------------------------- */
@@ -320,11 +331,11 @@ async function main(argv) {
     "ckw19 an Escape with the card's intent picker open is the picker's and the window stays; the next Escape closes it: " + J(kept19));
   await press("pick", { "data-id": A.c1 });
 
-  /* ---- ckw11: Done ------------------------------------------------------------------------------------------------------ */
-  await press("ce-done");
+  /* ---- ckw11: Cancel --------------------------------------------------------------------------------------------------- */
+  await press("ce-cancel");
   P.paint();
   check(!win() && P.S.sel === null && !modal() && !/class="pick sel/.test((get("rowHtml") ? get("rowHtml")(P.cardById(A.c1)) : "x sel")),
-    "ckw11 Done closes the window, S.sel is cleared and the row loses its mark: " + J({ win: !!win(), sel: P.S.sel }));
+    "ckw11 Cancel closes the window, S.sel is cleared and the row loses its mark: " + J({ win: !!win(), sel: P.S.sel }));
 
   /* ---- ckw6: New card in new mode ----------------------------------------------------------------------------------- */
   const n6 = draftCards(A);
@@ -373,7 +384,7 @@ async function main(argv) {
         && E().st.active && E().st.active.kind === "card" && !E().st.active.min,
     "ckw8 Create writes the card from the window and the window becomes that card's own, in hand: "
     + J({ made: made && { id: made.id, shelf: made.shelf }, win: win() && W().id }));
-  await press("ce-done");
+  await press("ce-cancel");
   await press("card-new");
   typeIn("#newCard", {}, "Crane");
   await press("ce-cancel");
@@ -435,9 +446,11 @@ async function main(argv) {
   field20.attrs["data-f"] = "title"; field20.attrs["data-l"] = "en"; field20.value = "Berths at the quay";
   for (const capture of [true, false]) h.doc.heard.filter((x) => x.type === "input" && x.capture === capture).forEach((x) => x.fn({ target: field20 }));
   await get("flush")(); await sleep(0);
+  await saveIn("card");
   const r20 = { a: titleOf(A.c1), b: titleOf(A.c2), sel: P.S.sel === A.c1 };
   check(r20.a === "Berths at the quay" && r20.b === bBefore && r20.sel,
-    "ckw20 a key in the card window's title writes the card the window shows, though the map set S.sel to another: " + J(r20));
+    "ckw20 a key in the card window's title is held for the card the window shows, and Save writes that card, though the map set S.sel to"
+    + " another: " + J(r20));
 
   /* ---- ckw20b: a deferred save, a paint inside its pause ----------------------------------------------------------------- */
   field20.value = "Berths at the far quay";
@@ -446,6 +459,7 @@ async function main(argv) {
   try { P.paint(); } catch (e) { /* the stand-in's map may not paint; S.sel is what the map leaves */ }
   P.S.sel = A.c2;
   await sleep(450); await get("flush")(); await sleep(0);
+  await saveIn("card");
   const r20b = { a: titleOf(A.c1), b: titleOf(A.c2) };
   check(r20b.a === "Berths at the far quay" && r20b.b === bBefore,
     "ckw20b a key in A's title, a full paint inside the save's pause leaving S.sel at B: the save writes A, not B: " + J(r20b));
@@ -532,14 +546,14 @@ async function main(argv) {
   for (let i = 0; i < 6 && E().st.wins.length; i++) await press("ed-x", { "data-k": E().st.active.key });
   await press("pick", { "data-id": A.c2 }); await press("pick", { "data-id": A.c1 });
   const keys26 = E().st.wins.map((r) => r.key + ":" + r.id);
-  keyIn("card", "Tides, both windows"); await get("flush")(); await sleep(0);
-  keyIn("card-2", "Berths, both windows"); await get("flush")(); await sleep(0);
+  keyIn("card", "Tides, both windows"); await get("flush")(); await sleep(0); await saveIn("card");
+  keyIn("card-2", "Berths, both windows"); await get("flush")(); await sleep(0); await saveIn("card-2");
   const own26 = { c2: titleIn(A.c2), c1: titleIn(A.c1) };
   keyIn("card-2", "Berths, the second window");
   P.S.sel = A.c2;                                                       /* a paint inside the pause, the first window's card in hand */
   try { P.paint(); } catch (e) { /* what the paint leaves in S.sel is what this asks */ }
   P.S.sel = A.c2;
-  await sleep(450); await get("flush")(); await sleep(0);
+  await sleep(450); await get("flush")(); await sleep(0); await saveIn("card-2");
   const late26 = { c2: titleIn(A.c2), c1: titleIn(A.c1) };
   P.S.sel = A.c2;
   clickIn("card-2");                                                    /* Retire pressed in the second window */
@@ -654,7 +668,7 @@ async function main(argv) {
   rp.previousElementSibling = { classList: { contains: (k) => k === "mg-mirror" }, isConnected: true, innerHTML: "" };
   rp.value = "Then B one, kept.";
   for (const capture of [true, false]) h.doc.heard.filter((x) => x.type === "input" && x.capture === capture).forEach((x) => x.fn({ target: rp, data: ".", inputType: "insertText" }));
-  await get("flush")(); await sleep(10);
+  await get("flush")(); await sleep(10); await saveIn("card");
   const bodyOf = (id) => ((readJson(B.file).cards.find((c) => c.id === id) || {}).body || {}).en || "";
   const r32 = { one: bodyOf(B.c1), two: bodyOf(B.c2) };
   check(/Then B one, kept\./.test(r32.one) && /Then B two\./.test(r32.two) && !/kept/.test(r32.two),
@@ -893,7 +907,7 @@ async function main(argv) {
   lta.value = TXT; lta.selectionStart = 40; lta.selectionEnd = 40; lta.sels.length = 0;
   await lpress("ml-fix");
   const slot42 = sp(lcall("mgSlot", lc(), "en", null) || "");
-  await lflush();
+  await lflush(); await lpress("ce-save"); await lflush();
   const saved42 = (readJson(LV.file).cards.find((c) => c.id === LV.c1) || {}).body || {};
   check(lta.value === FIXED && lc().body.en === FIXED && saved42.en === FIXED && J(lta.sels[lta.sels.length - 1]) === J([40, 40]) && lta.focused > 0,
     "ckw42a Change it to {NAME} writes the near name over the word, the card keeps and saves it, and the caret stays where it was: "

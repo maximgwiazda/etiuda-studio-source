@@ -1366,6 +1366,7 @@ table.map td.miss{overflow-wrap:anywhere}
 .qbar.off>#q{background:transparent;box-shadow:none}
 /* The lint list's greyed bar gives up its room before any control does, so EN | PL and the lint's filter keep theirs at 900px. Every
    other bar, greyed or live, keeps its 180px floor and the language segment wraps instead (tests/langs.mjs 5c). */
+.chrome>.qbar.yields,.qbar.yields>#q{min-width:0}
 .chrome .seg.langs{flex:0 1 auto;flex-wrap:wrap;row-gap:2px}
 
 /* THE BASIS ABOVE IS THE WHOLE OF WHY THE SEGMENT DOES NOT WRAP AT THREE LANGUAGES, and it cost
@@ -1527,8 +1528,12 @@ table.map td.miss{overflow-wrap:anywhere}
 .cn-row .x{width:26px;height:26px;padding:0;display:grid;place-items:center;border:0;background:transparent;
   color:var(--dim);border-radius:6px}
 .cn-row .x:hover,.cn-row .x:focus-visible{background:var(--line);color:var(--ink)}
+.cn-end{padding:9px 10px;border:1px dashed var(--line-strong);border-radius:var(--radius-sm);color:var(--dim);
+  font-size:13.5px;margin:6px 0 4px}
 .cn-foot{display:flex;gap:8px;align-items:center;margin-top:2px}
-/* The team's candidates sit under the list (S3c carve A). */
+/* A path's end carries its Dismiss (S3e-2); the team's candidates sit under the list (S3c carve A). */
+.cn-end:has(>.btn){display:flex;align-items:center;gap:8px}
+.cn-end>span{flex:1 1 auto;min-width:0}
 .cn-team{display:grid;gap:2px;margin:6px 0 4px}
 .cn-pick{display:grid;gap:4px;margin-top:2px}
 .cn-pick .row2 .field{flex:1 1 auto;min-width:0}
@@ -1577,6 +1582,7 @@ table.map td.miss{overflow-wrap:anywhere}
 .pm-node .tt{font-size:14.5px;line-height:1.3;max-height:2.6em;overflow:hidden}
 .pm-node .n{font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden}
 .pm-node .n .cn-mark{margin-left:6px}
+.pm-ends{position:absolute;right:9px;top:7px;color:var(--dim);display:grid}
 .pm-dot{position:absolute;right:-7px;top:50%;width:14px;height:14px;margin-top:-7px;padding:0;border-radius:50%;
   border:1.5px solid var(--dim);background:var(--panel)}
 .pm-dot:hover,.pm-dot:focus-visible,.pm-dot.armed{background:var(--mark);border-color:var(--mark)}
@@ -1887,13 +1893,7 @@ input.vr-big{width:15em}
 .vr-n{font-size:12px}
 .vr-insrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 2px}
 .vr-or{font-size:12.5px;color:var(--dim)}
-.vr-pair{display:inline-flex;align-items:center;gap:0;border:1px solid var(--line-strong);border-radius:999px;overflow:hidden}
-.vr-pair .chip{border:0;border-radius:0;background:var(--quiet)}
-.vr-pair .vr-val{padding:1px 9px;font-size:12.5px;width:auto}
 .vr-for{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 0;font-size:13px;color:var(--dim)}
-.vr-inl{margin:8px 0 0;padding:8px 10px;border:1px dashed var(--line-strong);border-radius:var(--radius-sm);
-  font-size:13px;color:var(--dim);display:grid;gap:3px}
-.vr-inl>div:first-child{color:var(--ink)}
 /* ---- THE TRAVEL BETWEEN A CATALOG AND ITS CARD (the canvas's motion; board 862's places before it). The overlay lies over all
    that is under the band while a catalog's window travels to or from its card's face (ui/app.js travelOut, travelIn): the window is
    a copy at full size, scaled and clipped onto the face; under it the veil (the page fading in) or the Overview held as a still. Going
@@ -1970,12 +1970,6 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 .stk-body ins{text-decoration:underline 2px var(--mark);text-underline-offset:3px;background:color-mix(in srgb,var(--mark) 9%,transparent)}
 .stk-body .stk-was{color:var(--dim);font-size:13px;margin:-6px 0 12px}
 .stk-body .stk-flag-note{margin:0 0 10px;padding:8px 12px;border-left:3px solid var(--k);background:color-mix(in srgb,var(--k) 7%,transparent);border-radius:0 8px 8px 0;font-size:14.5px;max-width:74ch}
-/* A likely commitment's promise and a changed number, marked in the reply's own words; the other reply's change under it (the designer's values). */
-.stk-mk{background:color-mix(in srgb,var(--k) 13%,transparent);color:inherit;border-radius:3px;padding:1px 2px;margin:0 -2px;text-decoration:underline 2px var(--k);text-underline-offset:4px}
-.stk-body .stk-was{text-wrap:balance}
-.stk-flag-note b{font-weight:600}
-.stk-flag-note del{color:var(--dim)}
-.stk-flag-note ins{text-decoration:underline 2px var(--k);text-underline-offset:3px;background:none}
 .stk-keys{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 0 14px;border-top:1px solid var(--line);margin-top:6px}
 .stk-sp{flex:1}
 .stk-k{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 13px 0 8px;border:1px solid var(--line-strong);
@@ -2212,6 +2206,23 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 :root[data-theme=dark] .cbadge.hit{background:#132419;color:#4ec98a}
 /* a shaped card's replies in the Reply's place say their shape in a line; the choice of shape is Advanced's */
 .rp-inplace-k{display:block;margin:0 0 8px;font-size:12.5px;color:var(--dim)}
+/* THE EDITORS KEEP THE DESK EDITOR'S MEASURES AND ANSWERS (tests/editors-like-desk.mjs holds each against the pinned desk sheet):
+   its gap under the tabs, its field heights and its rhythm, its titles bold in full ink, and what answers the pointer, in violet. */
+.edw .tw-f{gap:4px;padding:0 0 10px}
+.edw .tw-f label,.edw .tw-k,.ce .ce-lang [data-ck-lab],.ce .ce-lang>.ce-k{font-weight:600;color:var(--ink)}
+.ce .ce-lang{gap:4px}
+.ce .ce-lang>.ce-row{position:relative;min-height:0;margin-top:0}
+.ce .ce-lang>.ce-row>.ce-stamp{position:absolute;right:0;top:-5px;height:24px}
+.edw .ce-lang input.field[data-f=title],.edw .tw-pane input.field{height:auto;padding:8px 10px;font-size:14px}
+.edw .mg-field>textarea.ta.tall{min-height:110px}
+.edw textarea.ta[data-f=note]{min-height:0;padding:8px 10px;font-size:14px;line-height:normal}
+.tw-tab:not(.on):hover{color:var(--ink)}
+.ce-fold-h:hover .ce-fold-k,.ce-fold-h:hover .tw-chev,.ce-fold-h:focus-visible .ce-fold-k,.ce-fold-h:focus-visible .tw-chev,
+.tw-fold-h:hover,.tw-fold-h:focus-visible{color:var(--mark)}
+.tw-ic:hover,.tw-ic:focus-visible{color:var(--mark);background:color-mix(in srgb,var(--mark) 12%,var(--panel))}
+.tw-sw:not(.on):hover,.tw-sw:not(.on):focus-visible{border-color:color-mix(in srgb,var(--sw) 55%,transparent)}
+/* In the dark the window is the desk's raised face and its fields take the page's ground, the darker of the two, as the desk's do. */
+:root[data-theme=dark] .edw{background:var(--win-raised);--field:var(--bg)}
 .edw .foot .ed-acts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}
 .edw .foot .ed-acts [data-act=card-del]{color:#c44;border-color:currentColor}
 .edw .ce-name .chip{margin-left:6px}
@@ -2239,6 +2250,13 @@ body.s-test-service .eds{top:var(--s-tb-h)}
 .eds.show .edw{transform-origin:0 0}
 .eds.show .edw.ed-pick{outline:6px solid var(--mark);outline-offset:12px}
 .eds.show .edw:not(.ed-pick):hover{outline:6px solid color-mix(in srgb,var(--mark) 35%,transparent);outline-offset:12px}
+/* The showcase's X at each window's upper right, its own size on screen whatever the window's scale (--eds-s, ui/app.js edPlace). */
+.edw-showx{display:none}
+.eds.show .edw-showx{display:flex;align-items:center;justify-content:center;position:absolute;top:calc(12px / var(--eds-s,1));right:calc(12px / var(--eds-s,1));
+  z-index:3;width:40px;height:40px;padding:0;border:1px solid var(--line-strong);border-radius:50%;background:var(--panel);color:var(--ink);
+  box-shadow:0 4px 12px rgba(0,0,0,.18);scale:calc(1 / var(--eds-s,1));transform-origin:100% 0;pointer-events:auto}
+.eds.show .edw-showx .ic{width:20px;height:20px}
+.eds.show .edw-showx:hover,.eds.show .edw-showx:focus-visible{color:var(--mark);border-color:var(--mark)}
 .edw-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-width:0;padding:12px 12px 11px 16px;border-bottom:1px solid var(--line)}
 .edw-i{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;flex:0 0 auto;
   background:color-mix(in srgb,var(--mark) 12%,var(--panel));color:var(--mark)}
@@ -2459,6 +2477,40 @@ input.field[aria-invalid=true],input.field[aria-invalid=true]:focus,input.field[
 @media (max-width:1099px){ .tr-acts{flex-wrap:wrap} .tr-acts .n{display:none} }
 .fstrip .tr-scope{font-weight:600}
 
+/* SINCE THE LAST EDITION: the changes newest first beside the one picked, in the find preview's own strike and underline. */
+.chg-head{display:flex;align-items:flex-end;gap:16px;margin:0 0 14px}
+.chg-head h1{margin-top:0}
+.chg-head .lede{margin:0;max-width:760px}
+.chg-head>.btn{margin-left:auto;flex:0 0 auto}
+.chg-cols{align-items:start}
+.chg-list{padding:6px 0}
+.chg-row{display:flex;align-items:center;gap:10px;padding:4px 12px 4px 0;border-left:3px solid transparent}
+.chg-row.sel{background:var(--quiet);border-left-color:var(--mark)}
+.chg-pick{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;align-items:baseline;
+  padding:8px 0 8px 12px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left}
+.chg-t{font-size:12.5px;color:var(--dim)}
+.chg-l{display:flex;flex-direction:column;min-width:0}
+.chg-l b{font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
+.chg-l small{font-size:12.5px;color:var(--dim)}
+.chg-row>.btn{flex:0 0 auto}
+.chg-detail>.sc{padding:4px 14px 12px}
+.chg-spot{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.chg-spot:first-child{border-top:0}
+.chg-sl{flex:1 1 auto;min-width:0;font-size:13.5px}
+.chg-sl b{display:block;font-weight:600}
+.chg-spot.off .chg-sl{color:var(--dim)}
+.chg-detail .fl{display:block;padding:2px 0;font-size:13.5px}
+.chg-detail del{text-decoration:line-through;color:#a02a1c;background:#fbe9e6;border-radius:3px;padding:0 2px}
+.chg-detail ins{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px;color:#1b6b3a;
+  background:#e4f4ea;border-radius:3px;padding:0 2px;margin-left:2px}
+:root[data-theme=dark] .chg-detail del{color:#f1a79d;background:#3a1f1c}
+:root[data-theme=dark] .chg-detail ins{color:#8fd6a8;background:#16301f}
+.chg-ed{padding:8px 0;border-top:1px solid var(--line)}
+.chg-ed:first-child{border-top:0}
+.chg-ed .k{font:600 11.5px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
+.chg-mv{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13.5px}
+.chg-mv svg.ic{width:14px;height:14px;color:var(--dim)}
+.chg-mv .cat-dot{width:10px;height:10px;padding:2px}
 /* G1, THE KEY'S SIGN: a small disc before the four groups, violet with a key for Studio's key,
    cobalt with the desk glyph for a desk's, as the designer drew it on the 6 October sheet. The groups keep the mono face; the
    disc is painted, so a glyph that says whose does not rest on colour alone. */
@@ -2552,35 +2604,6 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 .pwc-legend i.c{background:color-mix(in srgb,var(--mark) 60%,var(--panel))}
 .pwc-legend i.r{background:transparent;box-shadow:inset 0 0 0 1px var(--line-strong)}
 .pwc-legend .pwc-out{margin-left:auto;color:var(--ink)}
-/* THE COUNTS ARE BUTTONS; each opens its changes in place under them, on the surface tier, scrolling in its own box (the designer's values). */
-.pwc-legend{gap:22px}
-.pwc-cnt{display:inline-flex;align-items:center;margin:-4px -8px;padding:3px 6px 3px 8px;border:1px solid transparent;border-radius:999px;background:none;color:var(--dim);font:12.5px var(--sans);cursor:pointer;gap:3px}
-.pwc-cnt .ic{width:14px;height:14px;color:var(--dim);transition:transform var(--m-tone)}
-.pwc-cnt:hover,.pwc-cnt:focus-visible{color:var(--ink);border-color:var(--line-strong)}
-.pwc-cnt.on{color:var(--ink);border-color:var(--mark);background:color-mix(in srgb,var(--mark) 9%,var(--panel))}
-.pwc-cnt.on .ic{transform:rotate(180deg);color:var(--mark)}
-.pwc-list{margin-top:10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);max-height:max(172px,calc(100vh - 560px));overflow:auto;scrollbar-width:thin}
-.pwc-list .chg-note{margin:8px 14px;font-size:12.5px}
-.pwc-chg{display:grid;grid-template-columns:minmax(130px,190px) 72px minmax(0,1fr) 46px 78px;gap:0 14px;align-items:center;min-height:42px;padding:4px 10px 4px 14px;border-top:1px solid var(--line);font-size:13.5px}
-.pwc-chg:first-child,.pwc-chg.more{border-top:0}
-.pwc-chg b{font-weight:600;overflow-wrap:anywhere}
-.pwc-chg .w,.pwc-chg .tm{color:var(--dim);font-size:12.5px}
-.pwc-chg .fl{min-width:0;overflow-wrap:anywhere}
-.pwc-chg .btn{justify-self:end}
-.pwc-chg del{text-decoration:line-through;color:#a02a1c;background:#fbe9e6;border-radius:3px;padding:0 2px}
-.pwc-chg ins{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px;color:#1b6b3a;background:#e4f4ea;border-radius:3px;padding:0 2px}
-:root[data-theme=dark] .pwc-chg del{color:#f1a79d;background:#3a1f1c}
-:root[data-theme=dark] .pwc-chg ins{color:#8fd6a8;background:#16301f}
-.pwc-chg.off .fl{color:var(--dim)}
-.pwc-ask{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:8px 10px 10px 14px;border-top:1px dashed var(--line);background:color-mix(in srgb,var(--mark) 6%,var(--panel))}
-.pwc-ask h3{margin:0;font:600 13px var(--sans)}
-.pwc-ask .n{grid-column:1;margin:0}
-.pwc-ask .acts{grid-column:2;grid-row:1/3;display:flex;gap:8px}
-.pwc-nt{margin:16px 0 0;padding:12px 0 14px;border-top:1px solid var(--line)}
-.pwc-nt h3{margin:0 0 6px;font:600 11px var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--dim)}
-.pwc-nt .pwc-bars,.pwc-nt .pwc-labels,.pwc-nt .pwc-out{display:none}
-.pwc-nt .pwc-chg{grid-template-columns:120px minmax(0,1fr) 78px}
-.pwc-nt .pwc-chg .w,.pwc-nt .pwc-chg .tm{display:none}
 .pwc-cols{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:14px 22px;min-height:0;overflow:hidden}
 .pwc-pane{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);min-width:0;display:flex;flex-direction:column;min-height:0;
   text-wrap:balance}

@@ -206,9 +206,11 @@ async function walkEverything(page, projectDir) {
     e.value = e.value + "x";
     e.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  /* moved: the window holds the typing until its Save, so the Last edit column has it after Save; Cancel then closes it */
+  await press('#eds [data-act="ce-save"]', 300);
   await sleep(900);
   await grab("cards-edited");
-  await press('#eds [data-act="ce-done"]', 300);
+  await press('#eds [data-act="ce-cancel"]', 300);
   await settleOn(page, '!!document.querySelector("#eds").hidden', { bound: 30000 });
 
   /* New card opens in the editors' host (ceNewOpen, not #scrim), which is the only way its

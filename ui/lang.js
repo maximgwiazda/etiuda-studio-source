@@ -140,6 +140,8 @@
     "Published": "Opublikowane",
     "Read by a team": "Czytane przez zespół",
     "Start": "Na początek",
+    "Errors": "Błędy",
+    "Warnings": "Ostrzeżenia",
     "Import a file": "Importuj plik",
     /* THE CHROME ROW'S DOOR, REWORDED (board 539, frame B). The designer measured the faithful
        Polish, "Importuj do tego projektu", overflowing the row by 14px at the ruled 546px
@@ -242,7 +244,11 @@
 
     /* The lint list. */
     "What the checks found": "Co wykazała kontrola",
+    "Run on open, on import, and again before you publish. Jump goes to the reply with the finding still on screen.":
+      "Kontrola działa przy otwarciu katalogu, po imporcie i jeszcze raz przed publikacją. Przycisk Przejdź do odpowiedzi otwiera odpowiedź, a uwaga zostaje przy niej na ekranie.",
     "What is wrong": "Co jest nie tak",
+    "Where": "Gdzie",
+    "Why it fired": "Dlaczego się pojawiła",
     "Error": "Błąd",
     "Warning": "Ostrzeżenie",
     "Jump to it": "Przejdź do odpowiedzi",
@@ -255,6 +261,7 @@
        written yet is a state - and it is the same sentence the wizard's pane says. */
     "Awaiting": "Czeka",
     "the whole catalog": "cały katalog",
+    "Show the replies": "Pokaż te odpowiedzi",
     "It is a state, not a fault: the draft publishes as it stands, and the count travels with it.":
       "To stan, a nie błąd: szkic można opublikować w obecnej postaci, a ta liczba zostanie w nim"
       + " zapisana.",
@@ -286,6 +293,7 @@
     "Awaiting its {LANG} text.": "{LANG}: tekst jeszcze do uzupełnienia.",
     "Rev": "Wersja",
     "rev {a} becomes rev {b}": "wersja {a} zmieni się na {b}",
+    "The last publish was {when}.": "Ostatnia publikacja: {when}.",
     "Revision": "Wydanie",
     "Stamped for you. A second publish today would be {edition}.":
       "Nadawane automatycznie. Druga publikacja tego samego dnia dostanie {edition}.",
@@ -306,6 +314,7 @@
     "Each desk offers the file to the person at it; none loads it on its own.":
       "Każde stanowisko zaproponuje plik osobie, która przy nim pracuje; żadne nie wczyta go samo.",
     "Cancel": "Anuluj",
+    "Publish rev {n}": "Opublikuj wersję {n}",
     "{N} error": "{N} błąd",
     "{N} errors": "{N} błędów",
     "{N} warning": "{N} ostrzeżenie",
@@ -394,6 +403,7 @@
       "Przejście dalej będzie możliwe, gdy któraś kolumna będzie zawierać tekst.",
     "Next: land it as a draft": "Dalej: zapisz jako szkic",
     "Go to the replies": "Przejdź do odpowiedzi",
+    "Open the checks": "Otwórz wyniki kontroli",
 
     /* The wizard's first cover, the columns. */
     /* NO FINITE VERB AFTER THE COUNT: 3 kolumny nie należą against 5 kolumn nie należy, and
@@ -519,6 +529,7 @@
       "Plik, który agent wyeksportował i zostawił w tym folderze. O każdej zmianie decyduje się"
       + " tutaj.",
     "File": "Plik",
+    "Changes": "Zmiany",
     "Waiting": "Czeka",
     "Nothing is waiting.": "Nic nie czeka.",
     /* The empty Proposals screen names the folder it watches (board 976). */
@@ -1247,6 +1258,10 @@
     "New scenario": "Nowa sytuacja",
     "New category": "Nowa kategoria",
     "New reply": "Nowa odpowiedź",
+    /* The reply window's fold, the owner's English; its Polish the engine's own pair, as the designer confirms. */
+    "Linked scenarios": "Powiązane sytuacje",
+    /* The reply window's other fold, the owner's English and the designer's Polish. */
+    "Parent category": "Kategoria nadrzędna",
     /* Studio's own: the desk says Load for opening a catalog and leaves Import to Studio. */
     "A catalog file": "Plik katalogu",
     "It becomes a catalog here, ready to edit and publish.": "Stanie się tu katalogiem, gotowym do edycji i publikacji.",
@@ -1283,7 +1298,6 @@
     "Edit category": "Edytuj kategorię",
     "Create": "Utwórz",
     "Replies linked to it": "Odpowiedzi powiązane z tą sytuacją",
-    "Replies in this category": "Odpowiedzi w tej kategorii",
     "Saved to the draft": "Zapisano w szkicu",
     "Saving": "Zapisywanie",
     "Not saved yet; Studio tries again": "Jeszcze nie zapisano; Studio spróbuje ponownie",
@@ -1296,7 +1310,8 @@
        says Changed of one intent, category or card, all three feminine in Polish, so it is "Changed ##card", „Zmieniona”; the
        list's chip keeps the plural. */
     "Minimise this editor": "Zminimalizuj ten edytor",
-    "Close this screen": "Zamknij ten ekran",
+    /* Every editor's X: the designer's words. */
+    "Close this editor": "Zamknij ten edytor",
     "Bring back the minimised editor": "Przywróć zminimalizowany edytor",
     "Choose a minimised editor": "Wybierz zminimalizowany edytor",
     "Its unsaved changes are kept": "Jego niezapisane zmiany są zachowane",
@@ -1337,6 +1352,21 @@
     "Editors closed": "Edytory zamknięte",
     /* A tab kept because one of its editors holds a new entry not yet created: a placeholder for the copywriter. */
     "This catalog stays open while an editor holds a new entry not yet created": "Katalog zostaje otwarty, bo w edytorze jest nowy, jeszcze nieutworzony wpis",
+    /* SAVE AND CANCEL (the owner's note on Done): Cancel and Save, and Studio's own close over unsaved editors, are the designer's words. */
+    "Save": "Zapisz",
+    "Close Etiuda Studio?": "Zamknąć Etiudę Studio?",
+    "Unsaved changes in “{TITLE}” will be lost.": "Niezapisane zmiany w edytorze „{TITLE}” zostaną utracone.",
+    "Editors with unsaved changes that will be lost: {N}.": "Edytory z niezapisanymi zmianami, które zostaną utracone: {N}.",
+    /* Placeholder words, the designer's to write: the head's dot on a saved entry, a reply deleted elsewhere, a tab kept for a saved
+       entry's changes, and Save's question where another writer changed the same field. */
+    "Unsaved changes": "Niezapisane zmiany",
+    "“{TITLE}” was deleted elsewhere, so its editor closed.": "Wpis „{TITLE}” usunięto w innym miejscu, więc jego edytor został zamknięty.",
+    "This catalog stays open while an editor holds unsaved changes": "Katalog zostaje otwarty, bo w edytorze są niezapisane zmiany",
+    "Changed here and elsewhere": "Zmienione tu i w innym miejscu",
+    "Since this editor opened, something it changed was also changed elsewhere. Which changes are kept?":
+      "Od otwarcia tego edytora coś, co w nim zmieniono, zmieniono też w innym miejscu. Które zmiany zachować?",
+    "Keep the other changes": "Zachowaj tamte zmiany",
+    "Keep this editor's changes": "Zachowaj zmiany z tego edytora",
     /* A card's own flags, address and language (board 1018, piece B): the desk's own pairs, checked the same way. */
     "Wears {INT} under every scenario": "Oznaczenie {INT} przy każdej sytuacji",
     "First among the replies marked {INT}": "Pierwsza wśród odpowiedzi oznaczonych {INT}",
@@ -2584,6 +2614,10 @@
       "Eksportuj odpowiedzi",
     "Shift+click ticks a range":
       "Shift+klik zaznacza zakres",
+    "To a spreadsheet":
+      "Do arkusza",
+    "The sheet carries an id column; while it stays, the same replies come back, even retitled.":
+      "Arkusz ma kolumnę id; dopóki w nim zostaje, wracają te same odpowiedzi, nawet z nowym tytułem.",
     "How should this spreadsheet be imported?": "Jak zaimportować ten arkusz?",
     "Update matching replies and add the rest": "Zaktualizuj pasujące odpowiedzi i dodaj pozostałe",
     "Add every row as a new reply": "Dodaj każdy wiersz jako nową odpowiedź",
@@ -2799,6 +2833,7 @@
     "For a reply that tells the customer what the firm will do, or has done: a refund, a parcel sent, a date kept.": "Gdy odpowiedź mówi klientowi, co firma zrobi albo już zrobiła: zwrot pieniędzy, wysyłka, termin.",
     "Checks: “{PHRASE}” reads like a commitment.": "Kontrola: „{PHRASE}” brzmi jak zobowiązanie.",
     "Dismiss": "Pomiń",
+    "Terminus: nothing comes next on the path.": "Stacja końcowa: po tej odpowiedzi nie ma następnej.",
     "Commitment: the firm is bound by this.": "Zobowiązanie: firma jest do tego zobowiązana wobec klienta.",
     "Next replies": "Następne odpowiedzi",
     "After this reply, every desk offers these in this order. Drag to reorder.": "Po tej odpowiedzi każde stanowisko proponuje te odpowiedzi w tej kolejności. Kolejność zmienia się przeciągnięciem.",
@@ -2819,6 +2854,8 @@
     "Paths": "Ścieżki",
     "Paths from the reply: {TITLE}": "Ścieżki od odpowiedzi: {TITLE}",
     "the team's copies, not yet a link": "kopie zespołu, jeszcze bez połączenia",
+    "terminus": "stacja końcowa",
+    "Terminus: nothing comes next on the path": "Stacja końcowa: po tej odpowiedzi nie ma następnej",
     "Drag from a reply's dot onto another reply to link them.": "Przeciągnięcie kropki odpowiedzi na inną odpowiedź tworzy połączenie.",
     "onto a reply to link": "na odpowiedź, żeby połączyć",
     "Arrow": "Strzałka",
@@ -2840,8 +2877,11 @@
     "Paths appear here once a reply leads to another.": "Ścieżki pojawią się tutaj, gdy któraś odpowiedź poprowadzi do innej.",
     "New path": "Nowa ścieżka",
     "Add the next reply": "Dodaj kolejną odpowiedź",
+    "Confirm these termini": "Potwierdź stacje końcowe",
+    "Termini are listed but not counted: most paths are meant to reach one.": "Stacje końcowe są na liście, ale nie liczą się jako uwagi: większość ścieżek ma do którejś dojechać.",
     "Shift+Enter adds the reply and carries the path on from it.": "Shift+Enter dodaje odpowiedź i od niej prowadzi ścieżkę dalej.",
     "Bring in your replies": "Importuj odpowiedzi",
+    "Spreadsheet": "Arkusz",
     "Scenarios, separated by ;": "Sytuacje, rozdzielone średnikiem",
     "This will make {CARDS}, {CATS} and {INTENTS}.": "Powstanie: {CARDS}, {CATS} i {INTENTS}.",
     "and {N} more": "i jeszcze {N}",
@@ -2893,22 +2933,19 @@
        (L1, L2, L4 to L7, and the six rule names at the end of section 2.1);
        the five after them are the engineer seat's, written with the screen, for the copywriter to replace. */
     "“{PHRASE}” reads like a commitment": "„{PHRASE}” brzmi jak zobowiązanie",
+    "terminus: nothing comes next on the path": "stacja końcowa: po tej odpowiedzi nie ma następnej",
     "recognised by: {RULE}": "rozpoznano po: {RULE}",
+    "before it on the path: {FROM}": "wcześniej na ścieżce: {FROM}",
     "Suggestion": "Podpowiedź",
-    "Number changed elsewhere": "Liczba zmieniona gdzie indziej",
-    "Possible commitment": "Możliwe zobowiązanie",
-    "{NUMBER} was changed in “{FROM}”. This reply still has it.": "Liczbę {NUMBER} zmieniono w odpowiedzi „{FROM}”. Ta odpowiedź nadal ją zawiera.",
-    "Recognised by: {RULE}. Once marked, desks show the reply with a stamp.": "Rozpoznano po: {RULE}. Po oznaczeniu stanowiska pokazują tę odpowiedź z pieczątką.",
-    "A commitment": "Zobowiązanie",
-    "{N} other change": "inne zmiany: {N}",
-    "{N} other changes": "inne zmiany: {N}",
-    "In the draft": "W szkicu",
+    "A suggestion waits for your decision and never holds up publishing.": "Podpowiedź czeka na decyzję i nie wstrzymuje publikacji.",
     "a promise for later": "obietnica na przyszłość",
     "a thing promised by a date": "rzecz obiecana na termin",
     "a charge waived": "zwolnienie z kosztu",
     "a promise in so many words": "obietnica wprost",
     "a promise on a condition": "obietnica pod warunkiem",
     "an act reported as done": "czynność podana jako wykonana",
+    "Suggestions": "Podpowiedzi",
+    "Finding": "Uwagi",
     "{ERRORS}, {WARNINGS}, {SUGGESTIONS}": "{ERRORS}, {WARNINGS} i {SUGGESTIONS}",
     "{N} suggestion": "{N} podpowiedź",
     "{N} suggestions": "{N} podpowiedzi",
@@ -3044,9 +3081,6 @@
     "words by the hour": "słowa według pory dnia",
     "As {NAME} would read them on {DAY} at {TIME}": "Tak przeczyta je {NAME}: {DAY}, {TIME}",
     "Another customer": "Inny klient",
-    "{TOKEN} gives this reply's own words to each rule of {VAR}, in order:": "{TOKEN} daje kolejnym regułom zmiennej {VAR} własne słowa tej odpowiedzi:",
-    "{RULE}: {WORDS}": "{RULE}: {WORDS}",
-    "{RULE}: the first words stand in": "{RULE}: wstawiane są pierwsze słowa",
     "This reply gives {VAR} fewer words than it has rules; the rest write the first.": "Ta odpowiedź podaje dla {VAR} mniej słów, niż zmienna ma reguł; w pozostałych wstawiane są pierwsze.",
     "This reply gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent.": "Ta odpowiedź nie podaje słów {GENDER} dla płci niebinarnej, więc przy płci niebinarnej stanowisko zostawi to miejsce agentowi.",
     /* ---- STUDIO'S LEFTOVERS (T3, W3, R2). The copywriter's words;
@@ -3228,9 +3262,24 @@
     /* By kind, from K1 to K17; K1, K6 and K15 are already here. The counted forms of a finding (uwaga) and of a kind in
      * the locative are this seat's, from her notes to N5 and K3; the quotation marks around a phrase and the undo bar's
      * line after a mark, which is K16's first sentence, likewise. */
+    "{FINDINGS} in {KINDS}.": "{FINDINGS} w {KINDS}.",
     "{N} finding": "{N} uwaga",
     "{N} findings": "{N} uwag",
+    "{N} kind": "{N} rodzaju",
+    "{N} kinds": "{N} rodzajach",
+    "Open a kind, untick what is not a commitment, and mark the rest in one press.": "W każdym rodzaju wystarczy odznaczyć to, co nie jest zobowiązaniem, i oznaczyć resztę jednym kliknięciem.",
+    "“{PHRASE}”": "„{PHRASE}”",
     "{PHRASE}, and {N} more": "{PHRASE} i jeszcze {N}",
+    "{LEFT} of {ALL}": "{LEFT} z {ALL}",
+    "Answered: {SEALED} commitments, {NOT} not.": "Rozstrzygnięte. Zobowiązania: {SEALED}, inne: {NOT}.",
+    "Answered: {SEALED} commitments.": "Rozstrzygnięte. Zobowiązania: {SEALED}.",
+    "Mark the ticked as commitments": "Oznacz zaznaczone jako zobowiązania",
+    "None are commitments": "To nie są zobowiązania",
+    "The rest are not commitments": "Pozostałe to nie zobowiązania",
+    "Unticked: {N}. They stay, to be answered one by one.": "Odznaczone: {N}. Zostają do rozstrzygnięcia pojedynczo.",
+    "Commitment: “{PHRASE}”": "Zobowiązanie: „{PHRASE}”",
+    "Marked as commitments: {N}. Still to answer: {M}.": "Oznaczono jako zobowiązania: {N}. Do rozstrzygnięcia: {M}.",
+    "Noted as not commitments: {N}. Still to answer: {M}.": "Odnotowano, że to nie zobowiązania: {N}. Do rozstrzygnięcia: {M}.",
     "Marked as commitments: {N}.": "Oznaczono jako zobowiązania: {N}.",
     /* The tray, Y1 to Y13; Y1, Y3's reused four, Y6, Y7, Y9 and Y12 are already here. */
     "Replace in these": "Zamień w zaznaczonych",
@@ -3244,6 +3293,9 @@
     "Ticked “{TITLE}”. Ticked in all: {N}.": "Zaznaczono odpowiedź „{TITLE}”. Zaznaczone razem: {N}.",
     /* Since the last edition, C1 to C23; C1, C4, C6, C9, C14, C15, C20 and C21 are already here. Four lines of the list
      * are this seat's, for changes her rows do not name: a card added, restored or otherwise changed, and the quick facts. */
+    "{CHANGES} since rev {REV}": "{CHANGES} od wersji {REV}",
+    "The draft is the same as rev {REV}": "Szkic jest taki sam jak wersja {REV}",
+    "Each change can be undone on its own; together they make rev {NEXT}.": "Każdą zmianę można cofnąć osobno; razem złożą się na wersję {NEXT}.",
     "Edited the {LANG} of “{TITLE}”": "Zmieniono treść {CODE} odpowiedzi „{TITLE}”",
     "Replaced “{WAS}” with “{NOW}”": "Zamieniono „{WAS}” na „{NOW}”",
     "Deleted “{WAS}”": "Usunięto „{WAS}”",
@@ -3259,6 +3311,9 @@
     "Undo here": "Cofnij w tym miejscu",
     "undone": "cofnięte",
     "and {PLACES} more": "i jeszcze {PLACES}",
+    "Other changed replies: {N}": "Pozostałe zmienione odpowiedzi: {N}",
+    "{TITLE}, from “{FROM}” to “{TO}”": "{TITLE}, z kategorii „{FROM}” do „{TO}”",
+    "A new change: {LINE}": "Nowa zmiana: {LINE}",
     "Undone: {LINE}": "Cofnięto: {LINE}",
     "Added the reply “{TITLE}”": "Dodano odpowiedź „{TITLE}”",
     "Restored the reply “{TITLE}”": "Przywrócono odpowiedź „{TITLE}”",
@@ -3279,8 +3334,13 @@
     "Copy the title": "Kopiuj tytuł",
     "Copy the text": "Kopiuj treść",
     "Copy the id": "Kopiuj identyfikator",
+    "Copy the finding": "Kopiuj uwagę",
+    "Copy the reply's title": "Kopiuj tytuł odpowiedzi",
+    "Open the reply": "Otwórz odpowiedź",
     "Copy the code": "Kopiuj kod",
     "Copy the variable": "Kopiuj zmienną",
+    "Copy the change": "Kopiuj opis zmiany",
+    "Show the change": "Pokaż zmianę",
     "Copied.": "Skopiowano.",
     /* The sign-in's Copy button, for a moment after a copy (ui/app.js signInCopyBtn): a label, no full stop. */
     "Copied": "Skopiowano",
@@ -4250,7 +4310,6 @@
      whose few and many forms are the same word still has a row here, so that every counted noun
      is read the same way. */
   const PL_FEW = {
-    "{N} other changes": "inne zmiany: {N}",
     "{N} days ago": "{N} dni temu",
     "{N} weeks ago": "{N} tygodnie temu",
     "{N} months ago": "{N} miesiące temu",
@@ -4296,6 +4355,7 @@
     "{N} more paths on the map": "{N} kolejne ścieżki na mapie",
     /* By kind (board 862). */
     "{N} findings": "{N} uwagi",
+    "{N} kinds": "{N} rodzajach",
     /* Since the last edition (board 862). */
     "{N} words": "{N} słowa",
     /* the press */

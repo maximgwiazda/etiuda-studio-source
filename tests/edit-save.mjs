@@ -135,11 +135,10 @@ async function main(argv) {
     await put('textarea.ta[data-f="body"][data-l="pl"]', NEW_BODY_PL);
     await press('#edw-card [data-act="ce-tab"][data-v="en"]');
 
-    const chips = await page.evaluate(() => Array.from(
-      document.querySelectorAll('[data-chips="en"] .chip')).map(c => c.textContent + (c.classList.contains("err") ? "!" : "")));
-    check(chips.join(" ") === "{AGENT} {NOTATOKEN}!",
-      "1a the field shows the placeholders the engine knows and marks the one it does not: "
-      + JSON.stringify(chips));
+    const chips = await page.evaluate(() => document.querySelectorAll("#edw-card [data-chips], #edw-card .chips .chip").length);
+    check(chips === 0,
+      "1a the window lists no placeholders beside the field (the owner's ruling; moved: it showed the ones the engine knows and"
+      + " marked the one it does not): " + chips);
 
     /* A category and an intent, the two fields that are ids rather than text, so the leg covers
        the half of the patch that the screen refuses on the shell's side. */
@@ -159,6 +158,9 @@ async function main(argv) {
       await settleOn(page, '!!document.querySelector(\'[data-act="intent-add"]\')', { bound: 30000 });
       await press('[data-act="intent-add"]');
     }
+
+    /* moved: the window holds what is typed until its Save, as the desk's editor does; each step below is saved by it */
+    await press('#edw-card [data-act="ce-save"]');
 
     /* THE DEBOUNCE IS WAITED OUT BY WATCHING THE FILE, not by sleeping a number somebody chose:
        the screen saves 350 ms after the last keystroke, and a sleep long enough here today is a
@@ -191,13 +193,16 @@ async function main(argv) {
       return false;
     };
     await put('input.field[data-f="k"]', NEW_KEYS);
+    await press('#edw-card [data-act="ce-save"]');
     check(await onDraft(c => c.k === NEW_KEYS),
       "1d the keyword bag typed into the box reaches the file as the one string it was typed as");
     await put('input.field[data-f="k"]', "   ");
+    await press('#edw-card [data-act="ce-save"]');
     check(await onDraft(c => !("k" in c)),
       "1e and an emptied box takes the field OFF the card rather than writing an empty string,"
       + " so a bag nobody filled cannot move the content hash");
     await put('input.field[data-f="k"]', NEW_KEYS);
+    await press('#edw-card [data-act="ce-save"]');
     check(await onDraft(c => c.k === NEW_KEYS),
       "1f and typing it back puts it back, which is what leaves it there for the oracle below");
 
@@ -228,12 +233,15 @@ async function main(argv) {
     await put(ew + ' textarea.ta[data-f="note"][data-l="en"]', NEW_NOTE_EN);
     await tabTo(ew, "pl");
     await put(ew + ' textarea.ta[data-f="note"][data-l="pl"]', NEW_NOTE_PL);
+    await press(ew + ' [data-act="ce-save"]');
     check(await onDraft(c => c.note && c.note.en === NEW_NOTE_EN && c.note.pl === NEW_NOTE_PL),
       "1h the note typed in both languages reaches the file");
     await put(ew + ' textarea.ta[data-f="note"][data-l="pl"]', " ");
+    await press(ew + ' [data-act="ce-save"]');
     check(await onDraft(c => c.note && c.note.en === NEW_NOTE_EN && !("pl" in c.note)),
       "1i and a note emptied in one language comes off in that language alone");
     await put(ew + ' textarea.ta[data-f="note"][data-l="pl"]', NEW_NOTE_PL);
+    await press(ew + ' [data-act="ce-save"]');
     check(await onDraft(c => c.note && c.note.pl === NEW_NOTE_PL),
       "1j and typing it back puts it back, for the oracle below");
     await studio.shut();

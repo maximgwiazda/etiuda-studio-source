@@ -1120,7 +1120,7 @@ const CLOSED_STOPPED = new Set([
   "studio:save-card", "studio:tag-add", "studio:tag-rename", "studio:tag-save", "studio:tag-move", "studio:tag-delete",
   "studio:lang-add", "studio:lang-move", "studio:lang-remove", "studio:comment-lang", "studio:facts", "studio:variables",
   "studio:card-add", "studio:card-duplicate", "studio:card-delete", "studio:card-retire", "studio:card-restore", "studio:card-undo",
-  "studio:card-not-promise", "studio:pair-not-path", "studio:finding-left", "studio:number-dismiss",
+  "studio:card-not-promise", "studio:pair-not-path", "studio:finding-left", "studio:end-not-path", "studio:number-dismiss",
   "studio:card-history", "studio:card-restore-text", "studio:card-diff", "studio:find-places", "studio:replace-places",
   "studio:cards-retire", "studio:cards-move", "studio:cards-delete", "studio:cards-undo", "studio:cards-commit", "studio:changes", "studio:changed-since",
   "studio:change-undo", "studio:cards-not-promise", "studio:rename", "studio:file-name", "studio:linked-copy", "studio:bring-up",
@@ -7974,6 +7974,10 @@ answer("studio:finding-left", async (e, dir, id, why, reason) => guard(async () 
   return thread.call("leaveFinding", projectDir(dir), String(id || ""), String(why || ""), reason == null ? null : String(reason)); /* plant:hold-direct */
 }));
 
+/* A path's end the lead meant: the project keeps it (src/studio.mjs, dismissEnd), never the catalog. */
+answer("studio:end-not-path", async (e, dir, id) => guard(async () => {
+  return thread.call("dismissEnd", projectDir(dir), String(id || ""));
+}));
 answer("studio:number-dismiss", async (e, dir, id, key, from) => guard(async () => {
   return thread.call("dismissChangedNumber", projectDir(dir), String(id || ""), String(key || ""), String(from || ""));
 }));

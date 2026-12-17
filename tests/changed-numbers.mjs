@@ -3,8 +3,8 @@
  *     node tests/changed-numbers.mjs
  *
  * Covers diffCardNumbers(), cardHoldsNumberKey(), changedNumberRows(), Studio's saveCard()/openProject()/
- * lintProject()/dismissChangedNumber() lifecycle (with zero auto-edits and zero publish refusal), the words the page says a
- * finding in and its Dismiss act in page-stand-in.mjs, and inline scratch-copy plant proofs (skipped when ETIUDA_PLANTS=off).
+ * lintProject()/dismissChangedNumber() lifecycle (with zero auto-edits and zero publish refusal), UI rendering
+ * and Dismiss action in page-stand-in.mjs, and inline scratch-copy plant proofs (skipped when ETIUDA_PLANTS=off).
  */
 import { licensedOpts } from "./licensed.mjs";
 import crypto from "node:crypto";
@@ -169,20 +169,21 @@ async function runStudioAndUiChecks(ck = check) {
   ck(rowsAfterB.length === 1 && rowsAfterB[0].card === id.c,
     "cn10 updating one listed card removes it from the list while remaining card stays: " + JSON.stringify(rowsAfterB));
 
-  /* The page words the changed-number suggestion (lintLine, its fold's and its bubble's words) and Dismiss removes the row and
-     persists in project.json only. */
+  /* UI renders the changed-number suggestion and Dismiss removes the row & persists in project.json only. */
   const openNow = await S.openProject(dir);
   const calls = [];
   const api = {
     dismissChangedNumber: (...a) => { calls.push(a); return wire(S.dismissChangedNumber(...a)); },
   };
   const { page, node } = loadPage({ api, uiLang: "en" });
-  Object.assign(page.S, { dir, open: openNow, screen: "project", section: "cards", lang: "en", sel: null, stats: null });
-  const worded = (p, open) => open.lint.rows.filter(r => r.kind === "changed-number").map((r) => { const w = p.__get("lintLine")(r); return w.what + " | " + w.why; })
-    .join(" / ").replace(NB, " ");
-  const html = worded(page, openNow);
-  ck(html.includes("Still uses 14") && html.includes("Removed from Main policy") && typeof page.ACTS["number-dismiss"] === "function",
-    "cn11 the page words a changed-number suggestion in English and keeps its Dismiss act: " + html);
+  Object.assign(page.S, {
+    dir, open: openNow, screen: "project", section: "lint", lfilter: "all",
+    lang: "en", sel: null, stats: null,
+  });
+  page.paintLint();
+  const html = node("#main").innerHTML.replace(NB, " ");
+  ck(html.includes("Still uses 14") && html.includes("Removed from Main policy") && html.includes('data-act="number-dismiss"'),
+    "cn11 paintLint renders changed-number suggestion row with English labels and Dismiss button");
 
   /* The copywriter's words (section 2): the row in both languages, with the
      card's title and, where none is known, the whole sentence for another card, never a piece set into the first. */
@@ -190,8 +191,9 @@ async function runStudioAndUiChecks(ck = check) {
   for (const r of untitled.lint.rows) if (r.kind === "changed-number") delete r.fromTitle;
   const painted = (uiLang, open) => {
     const p = loadPage({ api, uiLang });
-    Object.assign(p.page.S, { dir, open, screen: "project", section: "cards", lang: uiLang, sel: null, stats: null });
-    return worded(p.page, open);
+    Object.assign(p.page.S, { dir, open, screen: "project", section: "lint", lfilter: "all", lang: uiLang, sel: null, stats: null });
+    p.page.paintLint();
+    return p.node("#main").innerHTML.replace(NB, " ");
   };
   const enTitled = painted("en", openNow), plTitled = painted("pl", openNow), enBare = painted("en", untitled), plBare = painted("pl", untitled);
   const said = {
@@ -214,7 +216,8 @@ async function runStudioAndUiChecks(ck = check) {
     ? await S.dismissChangedNumber(dir, id.c, "num:14", id.b) : null;
   const afterRows = cleared ? cleared.lint.rows.filter(r => r.kind === "changed-number") : fromB;
   page.S.open = await S.openProject(dir);
-  const htmlAfter = worded(page, page.S.open);
+  page.paintLint();
+  const htmlAfter = node("#main").innerHTML.replace(NB, " ");
   ck(calls.length === 1 && sha(draftAt) === draftSha
     && !!cleared && afterRows.length === 0
     && !htmlAfter.includes("Still uses 14"),

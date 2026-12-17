@@ -212,6 +212,7 @@ contextBridge.exposeInMainWorld("STUDIO", {
   undoDelete: (dir) => ipcRenderer.invoke("studio:card-undo", dir),
   dismissLikely: (dir, id, phrase) => ipcRenderer.invoke("studio:card-not-promise", dir, id, phrase),
   dismissPair: (dir, from, to) => ipcRenderer.invoke("studio:pair-not-path", dir, from, to),
+  dismissEnd: (dir, id) => ipcRenderer.invoke("studio:end-not-path", dir, id),
   leaveFinding: (dir, id, why, reason) => ipcRenderer.invoke("studio:finding-left", dir, id, why, reason),
   dismissChangedNumber: (dir, id, key, from) => ipcRenderer.invoke("studio:number-dismiss", dir, id, key, from),
   cardHistory: (dir, id) => ipcRenderer.invoke("studio:card-history", dir, id),

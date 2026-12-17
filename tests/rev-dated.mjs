@@ -73,9 +73,16 @@ function page(lang) {
 
 async function checkRd1() {
   const en = page("en"), pl = page("pl");
-  const heading = (pg, rev, edition) => flat(pg.P.__get("edPlain")(rev, edition));
+  /* edPlain is not on the stand-in's list; it is read through the Changes screen's heading, which says the published rev. */
+  const heading = (pg, rev, edition) => {
+    pg.P.S.open = { dir: "C:\\harbour", project: { rev, edition }, editions: [], name: "Harbour tide", draft: { cards: [] } };
+    pg.P.S.screen = "project"; pg.P.S.section = "changes"; pg.P.S.chg = { dir: "C:\\harbour", rev, list: [] };
+    pg.P.paintMain();
+    return textOf(pg.home.node("#main").innerHTML);
+  };
   const a = heading(en, 15, "2026-10-15a"), b = heading(en, 15, ""), c = heading(pl, 15, "2026-10-15a");
-  const ok = a === "rev 15 (2026-10-15a)" && b === "rev 15" && c === flat(pl.T("rev {REV}", { REV: 15 })) + " (2026-10-15a)" && c !== a;
+  const ok = a.includes("The draft is the same as rev 15 (2026-10-15a)") && b.includes("The draft is the same as rev 15")
+    && !b.includes("(") && c.includes("wersja 15 (2026-10-15a)");
   if (!ok) return no("rd1", JSON.stringify({ a: a.slice(0, 120), b: b.slice(0, 120), c: c.slice(0, 120) }));
   return true;
 }

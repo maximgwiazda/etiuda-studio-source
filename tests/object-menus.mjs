@@ -18,8 +18,8 @@
  *   om7  the clipboard rows copy from the object they were opened on: a project's path, a card's title, text and id
  *   om8  Show in folder shows the object's own file or folder: a project's folder, an edition's catalog file
  *   om9  a button the object shows is a row of its menu, pressed where it stands
- *   om10 the objects are marked in the screens' own markup: project rows, tabs, card rows, tiles, map nodes,
- *        editions, categories and intents, languages, proposals, desks, variables and paths shown as text
+ *   om10 the objects are marked in the screens' own markup: project rows, tabs, card rows, tiles, map nodes, lint rows,
+ *        editions, categories and intents, languages, proposals, desks, variables, changes and paths shown as text
  *   om11 a catalog's row, in the Overview and the Library, holds no button that only opens its menu (the three dots were
  *        dropped as redundant with right-click): its actions cell holds Open and Remove and
  *        nothing else, and no act "row-more" is left (Moved: was "holds Open and nothing else"; Remove stands in the row too)
@@ -340,13 +340,13 @@ const CHECKS = {
   async om9() {
     const w = await world("om9");
     await w.P.openDir(w.lamps.dir);
-    w.P.S.section = "archive";
+    w.P.S.section = "lint";
     const jump = node("button", { class: "btn sm", "data-act": "jump", "data-id": w.card.id, "data-sec": "cards", "data-fld": "title", "data-l": "pl" }, [], "Jump to it");
-    const shown = node("p", { "data-ctx": "path", "data-path": w.lamps.dir }, [
-      node("span", { class: "mono" }, [], w.lamps.dir), node("span", {}, [jump])]);
-    w.fire("contextmenu", ev("contextmenu", shown.children[0]));
+    const lint = node("tr", { "data-ctx": "finding", "data-id": w.card.id }, [
+      node("td", { class: "t-title" }, [], "the Polish title is missing"), node("td", {}, [jump])]);
+    w.fire("contextmenu", ev("contextmenu", lint.children[0]));
     const s = w.saids();
-    if (s.indexOf("Jump to it") < 0 || s.indexOf("Copy the path") !== 0) return no("om9", "rows " + JSON.stringify(s));
+    if (s.indexOf("Jump to it") < 0 || s.indexOf("Copy the finding") !== 0) return no("om9", "rows " + JSON.stringify(s));
     await w.press("Jump to it");
     if (w.P.S.section !== "cards" || w.P.S.sel !== w.card.id) return no("om9", "the row's own Jump did not run: " + w.P.S.section + " " + w.P.S.sel);
     return true;
@@ -365,6 +365,11 @@ const CHECKS = {
     const tile = P.tileHtml(c, "", { langs: ["en", "pl"] });
     let nodeHtml = "";
     try { nodeHtml = P.pathsCanvasHtml(P.pathsModel(w.card.id)); } catch (e) { nodeHtml = "threw " + e.message; }
+    P.S.lfilter = "all";
+    P.S.open.lint = { rows: [{ severity: "warning", what: "a line", where: "Wharf lantern", why: "", go: { id: w.card.id, section: "cards", field: "title", lang: "pl" } }],
+      errors: 0, warnings: 1, awaiting: 0, suggestions: 0 };
+    P.paintLint();
+    const lint = w.pg.node("#main").innerHTML;
     P.S.arch = { editions: [{ edition: "2026-10-15-quay", rev: 1, counts: { cards: 1 }, notes: "" }] };
     P.paintArchive();
     const arch = w.pg.node("#main").innerHTML;
@@ -376,18 +381,22 @@ const CHECKS = {
     P.paintProposalList();
     const props = w.pg.node("#main").innerHTML;
     const vr = P.__get("vrRow")("NAME_VOCATIVE", true);
+    const chg = P.__get("chgRowHtml")({ n: 1, at: "2026-10-15T09:00:00.000Z", facts: true, cards: [] });
     const marks = {
       "project rows": (projects.match(/<tr[^>]*data-ctx="project"[^>]*data-where="row"[^>]*data-act="open"/g) || []).length === 2,
       "tabs": /data-ctx="project" data-where="tab"/.test(tabs),
       "card rows": /data-ctx="card" data-where="card"/.test(row),
       "tiles": /data-ctx="card" data-where="tile"/.test(tile),
       "map nodes": /data-ctx="card" data-where="node"/.test(nodeHtml),
+      "lint rows": /<tr data-ctx="finding" data-id="/.test(lint),
+      "lint rows by kind": /<tr class="bk-row" data-ctx="finding" data-id="/.test(P.__get("bkRowHtml")({ card: w.card.id, lang: "en", phrase: "by Friday", where: "" })),
       "editions": /data-ctx="edition" data-act="arch-pick"/.test(arch),
       "categories": /<tr data-ctx="tag" data-id="/.test(tagsHtml),
       "languages": /data-ctx="lang" data-v="pl"/.test(langRow),
       "proposals": /data-ctx="proposal" data-file="/.test(props),
       "the inbox path": /data-ctx="path" data-path="/.test(props),
       "variables": /data-ctx="variable"/.test(vr),
+      "changes": /data-ctx="change"/.test(chg),
       "the catalog's path": (() => {
         const menu = P.ctxItems({
           getAttribute(k) {

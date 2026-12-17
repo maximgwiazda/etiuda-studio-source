@@ -15,7 +15,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "bulk-page");
-const EXPECTED = 69;
+const EXPECTED = 71;
 const NB = String.fromCharCode(160);
 
 let asserted = 0, skipped = 0, failed = 0;
@@ -245,12 +245,21 @@ async function main(argv) {
   plp.S.find = { whole: true, matchCase: false, to: "Pozycja", rows: (await S.findPlaces(dir, { find: "Card" })).rows, places: 0, off: new Set(), asked: null };
   check(count(plp.findTable(), '<span class="chip">tytuł</span>') === 6, "bp5l in Polish the mark is tytuł");
 
-  /* ---- 6. A SHEET BROUGHT IN ------------------------------------------------------------------ */
+  /* ---- 6. THE IMPORT SCREEN ------------------------------------------------------------------ */
 
-  P.S.section = "cards";
+  P.S.section = "import";
+  P.paintImportAffordance();
+  const imp = mainHtml();
+  check(/<h1>Spreadsheet<\/h1>/.test(imp) && /To a spreadsheet/.test(imp) && /data-act="export-cards">[^]*Export replies/.test(imp)
+        && !/From a spreadsheet|sheet-pick/.test(imp),
+    "bp6a the Spreadsheet page offers export and leaves import to the common entry");
   const ui = ["app.js", "team-page.js", "index.html"].map(f => fs.readFileSync(path.join(ROOT, "ui", f), "utf8")).join("\n");
   check(!/\b(?:sheet-pick|sheet-cancel|sheet-land|catalog-import|copy-import)\b/.test(ui),
     "bp6a2 the old spreadsheet and desk import acts are gone from the UI");
+  calls.length = 0;
+  P.ACTS.section(el({ "data-v": "import" }));
+  check(!calls.includes("importPick") && P.S.section === "import",
+    "bp6b the Spreadsheet row opens the export page");
 
   await S.exportCards(dir, null, path.join(SCRATCH, "x"));
   const grid = csvRows(fs.readFileSync(path.join(SCRATCH, "x", "macros.csv"), "utf8"), ",");
@@ -430,7 +439,7 @@ async function main(argv) {
   await pickSheet();
   const atChoice = count(mainHtml(), choice) === 2 && P.S.wiz?.sheetChoice === true;
   P.ACTS["wiz-cancel"]();
-  check(atChoice && !P.S.wiz && P.S.section === "cards" && !calls.includes("importPlan") && !calls.includes("sheetLand")
+  check(atChoice && !P.S.wiz && P.S.section === "import" && !calls.includes("importPlan") && !calls.includes("sheetLand")
         && Buffer.compare(bytes(dir), before) === 0 && !mainHtml().includes(choice),
     "bp7h Cancel on the choice screen closes the wizard and leaves the draft and the page unchanged");
 
@@ -465,7 +474,7 @@ async function main(argv) {
 
   /* ---- 9. ONE EXPORT BUTTON ------------------------------------------------------------------ */
 
-  /* The tray's button and the same act pressed elsewhere: the ticked cards, or every card where none is ticked. It runs on the
+  /* The tray and the Spreadsheet page carry the same button: the ticked cards, or every card where none is ticked. It runs on the
      page as it is, or on a copy of ui/app.js with one line replaced (the plants below). */
   let expN = 0;
   const gridOf = (d) => csvRows(fs.readFileSync(path.join(d, "macros.csv"), "utf8"), ",");
@@ -483,11 +492,13 @@ async function main(argv) {
     f.ticked = Array.isArray(got) && got.slice().sort().join() === two && fs.existsSync(path.join(pickTo, "macros.csv"))
       && gridOf(pickTo).slice(1).map(r => r[0]).sort().join() === two && Pg.S.bulkSent === pickTo;
     /* the ticks outlive the tray: leaving the cards table does not clear them */
-    Pg.S.bulkSent = ""; Pg.S.section = "intents"; Pg.paint();
+    Pg.S.bulkSent = ""; Pg.S.section = "import"; Pg.paintImportAffordance();
     pickTo = path.join(SCRATCH, "exp-" + (++expN)); delete lastArgs.exportCards;
     await Pg.ACTS["export-cards"]();
     f.left = Pg.S.ticks.size === 2 && !!lastArgs.exportCards && lastArgs.exportCards[1] === null && Pg.S.sent === pickTo && gridOf(pickTo).length === 7;
     Pg.S.ticks = new Set(); Pg.S.sent = "";
+    const page = h.node("#main").innerHTML;
+    f.page = count(page, 'data-act="export-cards"') === 1 && !/bulk-export|csv-export-all/.test(page);
     pickTo = path.join(SCRATCH, "exp-" + (++expN)); delete lastArgs.exportCards;
     await Pg.ACTS["export-cards"]();
     f.all = !!lastArgs.exportCards && lastArgs.exportCards[1] === null && Pg.S.sent === pickTo && fs.existsSync(path.join(pickTo, "macros.csv"));
@@ -502,10 +513,10 @@ async function main(argv) {
     return f;
   }
   const ex0 = await exportRun();
-  check(ex0.tray && ex0.gone, "bp9a the tray carries one export button, and neither old act is left: " + JSON.stringify(ex0));
+  check(ex0.tray && ex0.page && ex0.gone, "bp9a the tray and the Spreadsheet page each carry one export button, the same act, and neither old act is left: " + JSON.stringify(ex0));
   check(ex0.ticked, "bp9b with cards ticked the button exports those cards alone, and the tray carries where they went: " + JSON.stringify(ex0));
   check(ex0.all && ex0.same, "bp9c with none ticked it exports every card, as the same file as the whole export, and the page carries where it went: " + JSON.stringify(ex0));
-  check(ex0.left, "bp9f ticks left from the tray, then Export pressed on another page (Scenarios) sends every card, not the ticked ones: " + JSON.stringify(ex0));
+  check(ex0.left, "bp9f ticks left from the tray, then the Spreadsheet page: its Export sends every card, not the ticked ones: " + JSON.stringify(ex0));
   for (const [what, line, leg] of [
     ["bp9d plant:export-ids as every card whatever is ticked turns bp9b red", "      const ids = null;", "ticked"],
     ["bp9e plant:export-ids as the ticked cards only turns bp9c red", "      const ids = Array.from(S.ticks);", "all"],
