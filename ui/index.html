@@ -1442,8 +1442,10 @@ table.map td.miss{overflow-wrap:anywhere}
    the dark one is the same decision made legible. */
 /* The row takes no press of its own: over an editor's foot at a narrow window, its box with the discs hidden kept the foot's buttons
    from the pointer. A disc shown takes its own. */
-.discs{position:fixed;right:22px;bottom:22px;z-index:4;display:flex;align-items:center;gap:10px;pointer-events:none}
-.disc{pointer-events:auto;width:44px;height:44px;padding:0;border:1px dashed var(--line-strong);border-radius:50%;
+/* The corner's disc and its inset from the window's right and foot: a page whose last rows scroll under the corner ends their sum lower. */
+:root{--disc:44px;--disc-inset:22px}
+.discs{position:fixed;right:var(--disc-inset);bottom:var(--disc-inset);z-index:4;display:flex;align-items:center;gap:10px;pointer-events:none}
+.disc{pointer-events:auto;width:var(--disc);height:var(--disc);padding:0;border:1px dashed var(--line-strong);border-radius:50%;
   background:var(--panel);color:var(--dim);display:flex;align-items:center;justify-content:center;
   transition:color .16s,background-color .16s,border-color .16s}
 /* The hover is .btn's own and invents no colour; :focus-visible rides it, as every hover rule
@@ -2548,6 +2550,9 @@ body[data-discs="6"]{--disc-room:348px}
 /* Off a catalog's tab the corner holds the editors' button and Home's Review: Home, Settings, Maintenance and New catalog take
    the same gutter while one stands, so no act of theirs lies under it. */
 #main > .pad.projects{padding-right:max(var(--app-pad),var(--disc-room,0px))} body[data-discs] #main :is(.sx-page,.mt-page,.newcat){padding-right:var(--disc-room)} /* plant:ce-gutter */
+/* The Archive's revisions end in their buttons, under the corner at a narrow window: its page ends the corner's height lower, so
+   the last row scrolls clear of it and nothing is made narrower. */
+body[data-discs] #main > .pad.arch-page{padding-bottom:calc(var(--disc-inset) + var(--disc))}
 /* ---- THE PUBLISHING WINDOW: the press (the designer's sheet and the designer's
    map, ui/app.js coverHtml and deskMap). A mode of the whole window under the band, carried by the cover's host: violet is
    the edition, the cobalt square a desk's, every neutral the sheet's, every length a tier. ---- */

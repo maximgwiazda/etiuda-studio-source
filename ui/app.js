@@ -8610,7 +8610,7 @@
        first column and leaves the other two empty, which is why those cells are blank rather
        than filled with a word: an added card's line says what it was of nothing. */
     const diff = diffPane(d);
-    $("#main").innerHTML = '<div class="pad"><h1>' + esc(T("Archive")) + "</h1>"
+    $("#main").innerHTML = '<div class="pad arch-page"><h1>' + esc(T("Archive")) + "</h1>"
       + (t.editions.length
         ? '<div class="pane"><table><tr><th>' + esc(T("Rev")) + "</th><th>" /* plant:txrd-rd13-2 */
           + esc(T("Revision")) + "</th><th>" + esc(T("Replies")) + "</th><th>"
