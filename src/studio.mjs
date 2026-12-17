@@ -1210,11 +1210,6 @@ async function saveCardOnce(dir, id, patch) {
     else throw refuse("this catalog has no language {CODE}", { CODE: l });
   }
 
-  delete card.firstOnly;
-  delete card.paxVoc;
-  delete card.paxOwn;
-  delete card.address;
-
   const F = await Engine.format();
   delete draft.hash; delete draft.sig;
   draft.hash = F.contentHash(draft);

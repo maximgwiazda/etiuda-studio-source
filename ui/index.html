@@ -464,8 +464,6 @@ input.field.naming{height:28px;padding:0 7px;font-weight:inherit}
 :root[data-theme=dark] .sbar .bad,:root[data-theme=dark] .sbar .bad .ic{color:#f5a623}
 .sbar svg{width:14px;height:14px;flex:0 0 auto}
 .sbar .bad .ic,.sbar .bad svg{width:15px;height:15px;color:inherit}
-/* The signature at the opening is a little dimmer than news; the host's own opacity is never touched (see stxFade). */
-.sbar .stx.sig .sb-t,.sbar .stx.sig b{color:color-mix(in srgb,var(--ink) 78%,transparent)}
 .sbar .stx-go{pointer-events:auto;border:0;background:none;padding:0;font:600 12.5px var(--sans);color:var(--ink);text-decoration:underline;
   text-underline-offset:3px;cursor:pointer}
 /* On Review the words take the keys' line while they show. */
@@ -3042,7 +3040,7 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 :root[data-theme=dark]{--sx-sel-bg:color-mix(in srgb,var(--mark) 20%,transparent);--sx-sel-ring:color-mix(in srgb,var(--mark) 26%,transparent)}
 .sxp{display:flex;height:100%;min-height:0;color:var(--ink);font-size:14px;line-height:1.45}
 .sxp .ic{width:18px;height:18px;flex:0 0 auto}
-.sx-nav{flex:0 0 232px;background:var(--chrome);border-right:1px solid var(--line);padding:10px 8px 28px;display:flex;
+.sx-nav{flex:0 0 232px;background:var(--chrome);border-right:1px solid var(--line);padding:10px 8px;display:flex;
   flex-direction:column;gap:2px;overflow:auto;min-height:0}
 .sx-nav a{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--radius-sm);color:var(--ink);
   font-size:13.5px;text-decoration:none}
@@ -3759,6 +3757,11 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 #main.adm .adm-head .lede{margin:0;font-size:14px;font-family:var(--mono);color:var(--dim)}
 #main.adm .adm-flags{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 #main.adm .adm-flags .pc-lbl{margin:0 4px 0 0}
+/* A licence whose owner was erased: its row, first under Needs a decision, its two lines and Take ownership. */
+#main.adm .adm-take{display:flex;align-items:center;gap:12px;padding:8px 10px 8px 14px;border-radius:var(--radius);
+  border:1px solid color-mix(in srgb,var(--state-look) 50%,transparent);background:color-mix(in srgb,var(--state-look) 14%,var(--panel))}
+#main.adm .adm-take .ax-tt b{display:block;font:600 13.5px var(--sans)}
+#main.adm .adm-take .ax-tt small{display:block;font-size:12.5px;color:var(--dim);text-wrap:pretty}
 #main.adm .gapchip{display:inline-flex;align-items:center;gap:9px;height:32px;padding:0 14px 0 11px;border-radius:999px;
   border:1px solid color-mix(in srgb,var(--state-look) 50%,transparent);
   background:color-mix(in srgb,var(--state-look) 14%,var(--panel));color:var(--ink);font:600 13.5px var(--sans)}

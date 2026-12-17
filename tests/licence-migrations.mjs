@@ -31,6 +31,8 @@
  *        via, makes its two indexes again, and its undo drops the five new tables and keeps every act
  *   m19  0056 keeps every co-administrator's row whole and makes the removals' table with its key and index; its undo drops both
  *   m20  0057 keeps every administrator's proof whole and makes the cards' table, one row per key, with its two indexes; its undo drops them
+ *   m21  0058 keeps every co-administrator's row whole and makes the table of lines telling who took an erased owner's licence, with its
+ *        three indexes; its undo drops them
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -53,7 +55,7 @@ const SCRATCH = path.join(ROOT, "scratch", "licence-migrations-legs");
 const NL = "\n";
 const DAY = 24 * 3600000;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
-const EXPECTED = 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2 + 2;
+const EXPECTED = 12 + 19 + 6 + 6 + 2 + 2 + 2 + 2 + 2 + 2;
 /* The last migration applied on the test service (0010 to 0020 were, 2026-11-17): what m12 calls yesterday's database. */
 const APPLIED = "0020";
 /* The one-seat fold, which changes rows by design: m15 holds what it changes, and the legs before it run up to it. */
@@ -272,6 +274,7 @@ async function runLegs(migDir, checkFn, mods) {
   await noSeatLegs(migDir, checkFn, migs, now);
   await revokesLegs(migDir, checkFn, migs, now);
   await cardsLegs(migDir, checkFn, migs, now);
+  await notesLegs(migDir, checkFn, migs, now);
 
   /* ---- Main 0009 -> 0020 database ---- */
   const db = standInD1("");
@@ -768,6 +771,26 @@ async function cardsLegs(migDir, checkFn, migs, now) {
     + " and keeps every proof: " + JSON.stringify({ kept, one, twice, idx, gone }));
 }
 
+/* m21: WHO TOOK AN ERASED OWNER'S LICENCE, TOLD (0058_owner_notes.sql) over a database just before it: every co-administrator's row kept
+   whole, the table made with its three indexes; its undo drops them and keeps every row. */
+async function notesLegs(migDir, checkFn, migs, now) {
+  const db = standInD1("");
+  for (const f of migs.filter(x => x < "0058")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  db.raw.prepare("INSERT INTO co_admins (licence, person, added_by, added_at, became_at) VALUES (1, 'pA', 'pO', ?, ?)").run(now, now);
+  const rows = () => JSON.stringify(db.raw.prepare("SELECT licence, person, added_by, added_at, became_at FROM co_admins ORDER BY rowid").all());
+  const before = rows();
+  for (const f of migs.filter(x => x >= "0058")) db.raw.exec(fs.readFileSync(path.join(migDir, f), "utf8"));
+  const kept = rows() === before;
+  let one = false;
+  try { db.raw.prepare("INSERT INTO owner_notes (licence, person, taker, at) VALUES (1, 'pA', 'pB', ?)").run(now); one = true; } catch { one = false; }
+  const idx = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'owner_notes' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(r => r.name).join();
+  db.raw.exec(fs.readFileSync(path.join(SERVICE, "undo", "0058_owner_notes.sql"), "utf8"));
+  const gone = db.raw.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name LIKE 'owner_notes%'").get().n === 0;
+  checkFn(migs.includes("0058_owner_notes.sql") && kept && one && idx === "owner_notes_by_licence,owner_notes_by_person,owner_notes_by_taker" && gone && rows() === before,
+    "m21 0058 keeps every co-administrator's row whole and makes the table of lines telling who took an erased owner's licence, with its three"
+    + " indexes; its undo drops them and keeps every row: " + JSON.stringify({ kept, one, idx, gone }));
+}
+
 const PLANTS = [
   { name: "invoiced-backfill", reds: ["m2"], file: "0010_paddle.sql",
     from: "UPDATE licences SET invoiced_until = paid_until, invoiced_updates_until = updates_until WHERE trial_ends IS NULL;", to: "" },
@@ -840,6 +863,8 @@ const PLANTS = [
   /* The administrator's card kept (0057): with no index on the person, an erasure reads the whole table. */
   { name: "cards-index", reds: ["m20"], file: "0057_directory_cards.sql",
     from: "CREATE INDEX IF NOT EXISTS directory_cards_by_person ON directory_cards (person);", to: "" },
+  { name: "notes-index", reds: ["m21"], file: "0058_owner_notes.sql",
+    from: "CREATE INDEX IF NOT EXISTS owner_notes_by_taker ON owner_notes (taker);", to: "" },
   { name: "key-proof-seed", reds: ["m14"], file: "0039_key_proof.sql",
     from: "UPDATE bindings SET proved_at = COALESCE((SELECT s.proved_at FROM seats s WHERE s.kind = 'lead' AND s.person = bindings.person), 0) WHERE person IS NOT NULL;", to: "" },
 ];

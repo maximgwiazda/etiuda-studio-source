@@ -37,7 +37,7 @@
  *   ad12 the heading counts each person once, however many teams they are on, and marks both counts when more teams stand than are
  *       listed; a name's initials keep a joined emoji whole
  *   ad13 at 900 by 560 in the light theme every team's bubble hangs from a team inside #main's box, a team below the fold or under
- *       the status text's foot band or the strip above, and the picker's second line takes the bubble's dim ink
+ *       the status bar or the strip above brought into view first, and the picker's second line takes the bubble's dim ink
  *   ad14 a change the service says a team waits on: the card and the tile say "Changing leader", and the team's bubble says whom the team
  *       waits for, with Withdraw the change and no picker, a team with no former leader too
  *   ad15 Withdraw the change asks the shell's Change team leader once, for the team and its former leader, and the team then says the change
@@ -120,6 +120,14 @@
  *   ad47 the directory's administrator who came in by the administrator's card is offered the Administration tab, and finds a person there
  *       (ad33's directory case, ad42, ad42b and ad47 are drawn from tests/fixtures/directory-admin-answers.json, the service's own answers to
  *       a directory administrator, read through Studio's own client)
+ *   ad48 a licence whose owner was erased, to a co-administrator: first under Needs a decision one row saying so with Take ownership, the
+ *       owner's place reading No owner; the press hangs one bubble from it, titled with the organisation, its body the one for several
+ *       co-administrators or for the sole one, ending in Cancel and Confirm; Confirm asks the shell once; the refusal of the second to
+ *       confirm said in the bubble with who took it; the others' line, by who took it and the day, with Dismiss asked once by its handle;
+ *       English and Polish
+ *   ad49 the client signs Take ownership (owner/take) over requests.mjs's bytes with the licence named, and keeps seat/list's notes and
+ *       noOwner only whole; the shell answers it through the administrator's one act, saying "owned" with the owner's name and "no-owner"
+ *       in the designer's words, English and Polish
  *
  * WHAT IT CANNOT SEE: the real window, the real pointer over the curve or leaving the window, how the blur and the bubble look to the eye,
  * and the real service's answers to the press (tests/licence-service.mjs TL4 holds team/list's waiting team and its put-back). ad43 stands in
@@ -152,7 +160,7 @@ function check(ok, line, detail) {
 }
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 /* The legs that run in node alone, with no browser. */
-const NODE_LEGS = new Set(["ad10", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41", "ad43", "ad44", "ad46"]);
+const NODE_LEGS = new Set(["ad10", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41", "ad43", "ad44", "ad46", "ad49"]);
 
 /* THE LICENCE: Olga owns it and leads a team herself; Ada and Ben lead teams; Cleo and Dan lead none; Eve's seat is not proved and Finn was
    not named by the owner, so neither may be given a team. Each seat in the shape src/licence-client.mjs seatList hands the page. */
@@ -233,7 +241,7 @@ async function boot(browser, o) {
     window.__shown = [];
     const adm = (k) => async (v, shown) => { window.__adm.push([k, v === undefined ? null : v && typeof v === "object" ? JSON.stringify(v) : v]);
       if (k !== "choose") window.__shown.push([k, shown === undefined ? null : shown]);
-      if (window.__admRefuse && k !== "choose") return window.__admRefuse === true ? { error: "The licence service did not accept this, so nothing was changed." } : { error: window.__admRefuse, said: { frame: window.__admRefuse, vars: {} } };
+      if (window.__admRefuse && k !== "choose") return window.__admRefuse === true ? { error: "The licence service did not accept this, so nothing was changed." } : { error: window.__admRefuse, said: { frame: window.__admRefuse, vars: window.__admRefuseVars || {} } };
       return k === "choose" ? { administers: lic.administers, adminLicence: v } : JSON.parse(JSON.stringify(seats)); };
     window.__finds = [];
     const find = async (q) => { window.__finds.push(q); return JSON.parse(JSON.stringify(found[String(q).toLowerCase()] || found.nobody || { people: [], more: false })); };
@@ -241,6 +249,7 @@ async function boot(browser, o) {
       host: async () => Object.assign({ version: "0.1.0", tour: { offered: true, taken: true, at: 0 }, signIn: ["microsoft", "google"] }, lic.__pl ? { lang: "pl" } : {}),
       licenceChoose: adm("choose"), licenceTransferCancel: adm("cancel"), licenceLapseDismiss: adm("dismiss"), licenceCoadminWithdraw: adm("withdraw"),
       licenceSeatFind: find, licenceCoadminAdd: adm("co-add"), licenceCoadminRemove: adm("co-remove"), licenceTransfer: adm("transfer"), licencePersonRemove: adm("remove"),
+      licenceTake: adm("take"),
       /* `window.__signout` holds the shell's own answers to Sign out everywhere, handed back one per press (ad42). */
       licencePersonSignout: (v) => (Array.isArray(window.__signout) && window.__signout.length
         ? (window.__adm.push(["signout", v]), Promise.resolve(window.__signout.shift())) : adm("signout")(v)),
@@ -612,25 +621,20 @@ const LEGS = {
         return { onScreen: !!r && r.top >= m.top && r.bottom <= m.bottom, small: sm ? getComputedStyle(sm).color : null };
       }, t.team);
     }
-    /* #main is the scroller and ends at the window's foot, where the status text lies (it takes no pointer), and below the strip above it:
-       a team's press scrolled to sit in the foot's 28px band, or mostly under the strip, is inside #main's box and its bubble hangs.
-       (MOVED: the status bar went, board 1081, and #main no longer ends above a strip the team could straddle, so the foot's case is
-       the band the text lies in; room is made under the page, as the tab with few teams has none to scroll a team to the head.) */
-
+    /* #main is the scroller and ends above the status bar and below the strip above it: a team's press scrolled to sit mostly under
+       either, yet inside the window, is brought into #main's box before its bubble hangs. */
     const edges = {};
     for (const side of ["foot", "head"]) {
       for (const t of SMALL) {
         await page.evaluate(() => { const c = document.querySelector('#admBub [data-act="adm-close"]'); if (c) c.click(); });
         await W(100);
         const placed = await page.evaluate((id, side) => {
-          const main = document.querySelector("#main");
-          if (main && !main.querySelector("[data-room]")) { const room = document.createElement("div"); room.setAttribute("data-room", ""); room.style.cssText = "height:600px;flex:none"; main.appendChild(room); }   /* the page is painted again by each bubble, so the room is made each time */
-          const a = document.querySelector('#main [data-adm-anchor="' + id + '"]');
+          const main = document.querySelector("#main"), a = document.querySelector('#main [data-adm-anchor="' + id + '"]');
           if (!main || !a) return false;
           const m = main.getBoundingClientRect(), r = a.getBoundingClientRect();
           main.scrollTop += side === "foot" ? r.bottom - (innerHeight - 1) : r.top - (m.top - r.height + 3);
           const n = a.getBoundingClientRect();
-          return side === "foot" ? n.top < m.bottom && n.bottom > innerHeight - 28 && n.bottom <= innerHeight : n.top < m.top && n.bottom > m.top && n.top >= 0;
+          return side === "foot" ? n.top < m.bottom && n.bottom > m.bottom && n.bottom <= innerHeight : n.top < m.top && n.bottom > m.top && n.top >= 0;
         }, t.team, side);
         if (!placed) continue;
         await openTeam(page, t.team);
@@ -647,8 +651,8 @@ const LEGS = {
       foot: !!edges.foot && edges.foot.inMain && edges.foot.hung, head: !!edges.head && edges.head.inMain && edges.head.hung,
       ink: Object.values(seen).every((x) => x.small === null || x.small === "rgba(255, 255, 255, 0.92)") && Object.values(seen).some((x) => x.small !== null),
       clean: errors.length === 0 };
-    check(Object.values(f).every(Boolean), "ad13 at 900 by 560 every team's bubble hangs from a team inside #main's box, one in the foot's band under the status text or under the strip"
-      + " above it, and the picker's second line takes the bubble's dim ink in the light theme", { f, seen, edges, errors });
+    check(Object.values(f).every(Boolean), "ad13 at 900 by 560 every team's bubble hangs from a team inside #main's box, one under the status bar or the strip"
+      + " above brought into it first, and the picker's second line takes the bubble's dim ink in the light theme", { f, seen, edges, errors });
   },
   async ad14(browser) {
     const waits = SMALL.map((t) => (t.team === team(1) ? Object.assign({}, t, { waiting: { order: "cd".repeat(16), to: BEN, name: "Ben Moss", at: 1 } })
@@ -1808,6 +1812,124 @@ Object.assign(LEGS, {
     const { enSeen, plSeen, ...held } = f;
     check(Object.values(held).every(Boolean), "ad47 the directory's administrator who came in by the administrator's card is offered the Administration tab, its seats read,"
       + " and finds a person there with Sign out everywhere alone; English and Polish", f);
+  },
+  async ad48(browser) {
+    /* Ola co-administers Harbour Ltd, whose owner was erased; Ada Lark is the other co-administrator, or Ola is the sole one. */
+    const ADA_CO = { person: ADA, name: "Ada Lark", address: "ada@example.test", since: "2026-10-01" };
+    const became = PEOPLE.seats.coadmins.filter((x) => x.person);
+    const coLic = [Object.assign({}, OWNED[0], { role: "coadmin" })];
+    const ownerless = (coadmins) => Object.assign({}, PEOPLE.seats, { as: "coadmin", noOwner: true, transfer: null, lapsed: [], coadmins,
+      seats: PEOPLE.seats.seats.filter((x) => !x.owner).map((x) => Object.assign({}, x, { you: x.person === PEOPLE.ola.person })) });
+    const W_ = {
+      en: { row: "This licence has no owner", why: "The owner's account was deleted. Any co-administrator can take ownership.", none: "No owner", go: "Take ownership",
+        title: "Take ownership of Harbour Ltd", many: "This account becomes the licence's owner at once. The other co-administrators keep their role and see the change in Administration.",
+        sole: "This account becomes the licence's owner at once.", cancel: "Cancel", confirm: "Confirm",
+        owned: "Ada Lark has already taken ownership, so nothing was changed.",
+        line: "Ada Lark took ownership of the licence on 14 December, because the previous owner's account was deleted.", dismiss: "Dismiss" },
+      pl: { row: "Licencja nie ma właściciela", why: "Konto właściciela zostało usunięte. Własność może przejąć każdy współadministrator.", none: "Brak właściciela", go: "Przejmij własność",
+        title: "Przejęcie własności licencji: Harbour Ltd", many: "To konto od razu stanie się właścicielem licencji. Pozostali współadministratorzy zachowają swoją rolę i zobaczą zmianę w Administracji.",
+        sole: "To konto od razu stanie się właścicielem licencji.", cancel: "Anuluj", confirm: "Potwierdź",
+        owned: "Własność ma już Ada Lark, więc nic nie zmieniono.",
+        line: "Ada Lark ma własność licencji od 14 grudnia, ponieważ konto poprzedniego właściciela zostało usunięte.", dismiss: "Pomiń" },
+    };
+    const flat = (v) => String(v || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+    const f = {};
+    for (const pl of [false, true]) {
+      const L = pl ? "pl" : "en", w = W_[L];
+      const { page, errors } = await bootPeople(browser, { pl, owner: false, administers: coLic, seats: ownerless(became.concat([ADA_CO])) });
+      const seen = await page.evaluate(() => {
+        const needs = document.querySelector("#main [data-adm-needs]"), row = needs && needs.querySelector("[data-adm-take]");
+        const first = needs ? Array.from(needs.children).find((x) => !x.classList.contains("pc-lbl")) : null;
+        return { row: row ? row.innerText : "", first: !!row && first === row, go: row ? Array.from(row.querySelectorAll('[data-act="adm-act-open"][data-v="take"]')).map((b) => b.textContent.trim()) : [],
+          owner: ((document.querySelector("#admRoot [data-adm-owner]") || {}).innerText || ""), ownerPress: !!document.querySelector("#admRoot [data-adm-owner][data-act]") };
+      });
+      await press(page, '#main [data-adm-take] [data-act="adm-act-open"]');
+      await hung(page);
+      const b = await actBub(page);
+      await press(page, '#admActBub [data-act="adm-act-go"]');
+      await W(400);
+      const asked = await page.evaluate(() => window.__adm.map((x) => x[0]));
+      const gone = await page.evaluate(() => !document.querySelector("#admActBub"));
+      /* The second to confirm: refused with who took it, said in the bubble, which stays. */
+      await page.evaluate((w) => { window.__admRefuse = w; window.__admRefuseVars = { PERSON: "Ada Lark" }; }, "{PERSON} has already taken ownership, so nothing was changed.");
+      await press(page, '#main [data-adm-take] [data-act="adm-act-open"]');
+      await hung(page);
+      await press(page, '#admActBub [data-act="adm-act-go"]');
+      await W(400);
+      const refused = await actBub(page);
+      await page.close();
+      f[L + "Row"] = seen.first && flat(seen.row).startsWith(w.row) && flat(seen.row).includes(w.why) && seen.go.length === 1 && seen.go[0] === w.go;
+      f[L + "None"] = flat(seen.owner).includes(w.none) && !seen.ownerPress;
+      f[L + "Bubble"] = doneAct(b, "take") && b.title === w.title && b.out.length === 1 && flat(b.out[0]) === w.many
+        && b.presses.length === 2 && b.presses[0][0] === w.cancel && b.presses[1][0] === w.confirm && b.presses[1][2] === false;
+      f[L + "Asked"] = asked.join() === "take" && gone;
+      f[L + "Owned"] = !!refused && flat(refused.said) === w.owned;
+      f[L + "Clean"] = errors.length === 0;
+      if (!f[L + "Bubble"] || !f[L + "Row"] || !f[L + "Owned"]) f[L + "Seen"] = { seen, b, refused };
+      /* The sole co-administrator's body. */
+      const sole = await bootPeople(browser, { pl, owner: false, administers: coLic, seats: ownerless(became) });
+      await press(sole.page, '#main [data-adm-take] [data-act="adm-act-open"]');
+      await hung(sole.page);
+      const sb = await actBub(sole.page);
+      await sole.page.close();
+      f[L + "Sole"] = !!sb && sb.out.length === 1 && flat(sb.out[0]) === w.sole;
+      /* The others' line, on a licence with its owner again: who took it and the day, with Dismiss asked once by its handle. */
+      const told = await bootPeople(browser, { pl, owner: false, administers: coLic,
+        seats: Object.assign({}, PEOPLE.asCo, { notes: [{ note: REF("8a"), by: ADA, name: "Ada Lark", at: "2026-12-14" }] }) });
+      const line = await text(told.page, "#admRoot [data-adm-note] p");
+      const words = await text(told.page, '#admRoot [data-adm-note] [data-act="adm-lapse-dismiss"]');
+      const noRow = await told.page.evaluate(() => !document.querySelector("#main [data-adm-take]"));
+      await press(told.page, '#admRoot [data-adm-note] [data-act="adm-lapse-dismiss"]');
+      await W(300);
+      const closed = await told.page.evaluate(() => window.__adm.map((x) => x.join(":")));
+      await told.page.close();
+      f[L + "Line"] = line.length === 1 && flat(line[0]) === w.line && words.join() === w.dismiss && noRow && closed.join() === "dismiss:" + REF("8a");
+      if (!f[L + "Line"]) f[L + "LineSeen"] = { line, words, noRow, closed };
+    }
+    const { enSeen, plSeen, enLineSeen, plLineSeen, ...held } = f;
+    check(Object.values(held).every(Boolean), "ad48 a licence whose owner was erased: one row first under Needs a decision with Take ownership, the owner's place"
+      + " No owner; one bubble hung from the press, the body for several co-administrators or the sole one, Cancel and Confirm; Confirm asked once;"
+      + " the second's refusal said with who took it; the others' line with Dismiss asked once; English and Polish", f);
+  },
+  async ad49() {
+    const C = await import(pathToFileURL(path.join(ROOT, "src", "licence-client.mjs")).href);
+    const Q = await import(pathToFileURL(path.join(ROOT, "service", "licence", "requests.mjs")).href);
+    const keys = crypto.generateKeyPairSync("ed25519"), REF1 = REF("1a");
+    const open = { privateKey: keys.privateKey, public: keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex"), licence: REF1 };
+    const sent = [];
+    let reply = { ok: true };
+    const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) });
+      return { status: reply.ok ? 200 : 409, bytes: Buffer.from(JSON.stringify(reply)) }; };
+    const took = C.takeOwnership ? await C.takeOwnership(ask, open, 1_800_000_000_000) : null;
+    const b = sent[0] ? sent[0].body : {};
+    reply = { ok: false, reason: "owned", owner: ADA, name: "Ada Lark" };
+    const owned = C.takeOwnership ? await C.takeOwnership(ask, open, 1_800_000_000_001) : null;
+    /* seat/list's notes and noOwner, each kept only whole. */
+    reply = { ok: true, seats: [], counts: { held: 1, of: 5 }, as: "coadmin", coadmins: [], lapsed: [], noOwner: true,
+      notes: [{ note: REF("8a"), by: ADA, name: "Ada Lark", at: "2026-12-14" }, { note: "short", by: ADA, name: "x", at: "2026-12-14" },
+        { note: REF("8b"), by: "nobody", name: "y", at: "2026-12-14" }, { note: REF("8c"), by: ADA, name: null, at: "never" }] };
+    const list = await C.seatList(ask, open, 1_800_000_000_002);
+    const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"), lang = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
+    const pre = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
+    const said = (k) => { const m = shell.match(new RegExp("\\n  \"" + k + "\": \"([^\"]+)\",")); return m ? m[1] : null; };
+    const pair = (en, pl) => lang.includes(JSON.stringify(en) + ":\n      " + JSON.stringify(pl));
+    const OWNED_EN = "{PERSON} has already taken ownership, so nothing was changed.", OWNED_PL = "Własność ma już {PERSON}, więc nic nie zmieniono.";
+    const NONE_EN = "This licence has no owner, so nothing was changed. Take ownership in Administration first.";
+    const NONE_PL = "Licencja nie ma właściciela, więc nic nie zmieniono. Najpierw trzeba przejąć własność w Administracji.";
+    const f = {
+      sent: sent[0] && sent[0].route === "owner/take" && JSON.stringify(Object.keys(b).sort()) === '["lead","licence","sig","t"]' && b.licence === REF1
+        && crypto.verify(null, Buffer.from(Q.ownerTakeBytes(b)), keys.publicKey, Buffer.from(String(b.sig), "hex")),
+      answered: !!took && took.ok === true && !!owned && owned.ok === false && owned.reason === "owned" && owned.name === "Ada Lark",
+      kept: list.ok === true && list.noOwner === true && Array.isArray(list.notes) && list.notes.length === 1 && list.notes[0].note === REF("8a")
+        && list.notes[0].by === ADA && list.notes[0].name === "Ada Lark" && list.notes[0].at === "2026-12-14",
+      shell: shell.includes('"studio:licence-take"') && /C\.takeOwnership\(wire\.licenceRequest, open, /.test(shell)
+        && pre.includes('licenceTake: (shown) => ipcRenderer.invoke("studio:licence-take", shown)'),
+      owned: said("owned") === OWNED_EN && pair(OWNED_EN, OWNED_PL) && /a\.reason === "owned"[^\n]*R\.refuse\(licenceSaid\("owned"\), \{ PERSON: /.test(shell),
+      none: said("no-owner") === NONE_EN && pair(NONE_EN, NONE_PL),
+    };
+    check(Object.values(f).every(Boolean), "ad49 the client signs Take ownership over requests.mjs's bytes with the licence named and keeps seat/list's notes and"
+      + " noOwner only whole; the shell answers it through the administrator's one act, \"owned\" said with the owner's name and \"no-owner\" in the"
+      + " designer's words; English and Polish", { f, b, list: { noOwner: list.noOwner, notes: list.notes } });
   },
 });
 

@@ -1759,15 +1759,13 @@
       + " otwarte, dopóki subskrypcja jest aktualna, a własne katalogi można zawsze otwierać, edytować"
       + " i eksportować.",
     "Source": "Kod źródłowy",
-    "Etiuda Source-Available Licence 1.0": "Etiuda Source-Available Licence 1.0",
+    "Etiuda Source-Available Licence 1.0": "Licencja Etiuda Source-Available 1.0",
     "Governs the published source of Etiuda, on which Studio is built.":
       "Obejmuje opublikowany kod źródłowy Etiudy, na którym zbudowane jest Studio.",
     /* The trademark notice, the About's credit after the copyright, in the words: registration
        changes this pair and its one call in ui/app.js, and tests/licence.mjs holds the installer's
        texts to it. */
-    "Etiuda is a trademark of Max Gwiazda.": "Etiuda jest znakiem towarowym Maksa Gwiazdy.",
-    /* The signature at the opening: the two words before the © are bolded, the year is the clock's, and the licence keeps its English name. */
-    "Created by Max Gwiazda © {YEAR}": "Autorstwa Maksa Gwiazdy © {YEAR}",
+    "Etiuda is a trademark of Max Gwiazda.": "Etiuda jest znakiem towarowym Maxa Gwiazdy.",
     /* The licensor line, between the notice and the maker; a no-break space holds NIP to its number. */
     "Licensor: Stardust Maxim Gwiazda, NIP\u00a05242711262, Poland.":
       "Licencjodawca: Stardust Maxim Gwiazda, NIP\u00a05242711262, Polska.",
@@ -4182,6 +4180,21 @@
     "{PERSON} loses access to this tab at once. Their teams and work are unchanged.": "{PERSON} od razu traci dostęp do tej karty. Zespoły i praca pozostają bez zmian.",
     "Remove co-administrator": "Usuń współadministratora",
     "Transfer ownership of {ORG}": "Przeniesienie własności licencji: {ORG}",
+    /* A licence whose owner was erased: the designer's words. */
+    "This licence has no owner": "Licencja nie ma właściciela",
+    "The owner's account was deleted. Any co-administrator can take ownership.": "Konto właściciela zostało usunięte. Własność może przejąć każdy współadministrator.",
+    "No owner": "Brak właściciela",
+    "Take ownership": "Przejmij własność",
+    "Take ownership of {ORG}": "Przejęcie własności licencji: {ORG}",
+    "This account becomes the licence's owner at once. The other co-administrators keep their role and see the change in Administration.":
+      "To konto od razu stanie się właścicielem licencji. Pozostali współadministratorzy zachowają swoją rolę i zobaczą zmianę w Administracji.",
+    "This account becomes the licence's owner at once.": "To konto od razu stanie się właścicielem licencji.",
+    "{PERSON} took ownership of the licence on {DATE}, because the previous owner's account was deleted.":
+      "{PERSON} ma własność licencji od {DATE}, ponieważ konto poprzedniego właściciela zostało usunięte.",
+    "{PERSON} has already taken ownership, so nothing was changed.":
+      "Własność ma już {PERSON}, więc nic nie zmieniono.",
+    "This licence has no owner, so nothing was changed. Take ownership in Administration first.":
+      "Licencja nie ma właściciela, więc nic nie zmieniono. Najpierw trzeba przejąć własność w Administracji.",
     "Co-administrator · teams led: {N}": "Współadministrator · lider zespołów: {N}",
     "Co-administrator · uses no seat": "Współadministrator · nie zajmuje miejsca",
     "{PERSON} becomes the owner when they next open Studio. Until then you remain the owner and can cancel; afterwards, a co-administrator.":

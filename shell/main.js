@@ -4994,6 +4994,10 @@ const LICENCE_SAID = {
   refused: "The licence service did not accept this, so nothing was changed. Try again; if it happens again, write to us through etiuda.dev.",
   /* A Remove from the licence of a person who became a co-administrator meanwhile (the service's "coadmin", ownership 9). */
   coadmin: "This person has become a co-administrator, so they were not removed. Take away their co-administrator role first; the owner or any co-administrator can.", /* plant:said-coadmin */
+  /* A licence whose owner was erased: the second co-administrator to take the ownership, {PERSON} the one who took it first; and an act that
+     needs an owner, asked meanwhile. The designer's words. */
+  "owned": "{PERSON} has already taken ownership, so nothing was changed.",
+  "no-owner": "This licence has no owner, so nothing was changed. Take ownership in Administration first.",
   /* An act asked from a sheet of a licence this Studio no longer acts on (ownership 7). */
   "shown-moved": "The licence shown changed while this was open, so nothing was sent. Start again.",
   /* "Nothing changed." added by the copywriter for the sign-in bug hunt, finding 5, so the desk's sentence and Studio's read alike. */
@@ -6209,7 +6213,8 @@ function adminSeatsOf(a) {
   const typed = readTyped().coadmin || {};
   const addr = (h) => (typed[h] && typeof typed[h].address === "string" ? typed[h].address : null);
   return { as: a.as, coadmins: (a.coadmins || []).map((x) => (x.coadmin ? Object.assign({ address: addr(x.coadmin) }, x) : x)),
-    lapsed: (a.lapsed || []).map((x) => (x.coadmin ? Object.assign({ address: addr(x.coadmin) }, x) : x)), transfer: a.transfer || null };
+    lapsed: (a.lapsed || []).map((x) => (x.coadmin ? Object.assign({ address: addr(x.coadmin) }, x) : x)), transfer: a.transfer || null,
+    notes: a.notes || [], noOwner: a.noOwner === true };
 }
 /* AN ACT ASKED FROM A SHEET OF ANOTHER LICENCE (ownership 7): the page hands the licence its tab showed; where this Studio no longer acts on
    it (chosen elsewhere, or authority over it lost and the next check keeping another), the act is refused and nothing is sent. A call
@@ -6252,6 +6257,15 @@ answer("studio:licence-coadmin-add", async (e, who, shown) => guard(async () => 
 }));
 answer("studio:licence-coadmin-remove", async (e, person, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.removeCoadmin(wire.licenceRequest, open, PERSON_ARG(typeof person === "string" ? person : ""), Date.now()), String(shown == null ? "" : shown))));
 answer("studio:licence-transfer", async (e, to, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.transferOwner(wire.licenceRequest, open, PERSON_ARG(typeof to === "string" ? to : ""), Date.now()), String(shown == null ? "" : shown))));
+/* Take ownership of a licence whose owner was erased: refused "owned", the sentence names who took it first. */
+answer("studio:licence-take", async (e, shown) => guard(async () => {
+  const R = await refusal();
+  return adminAct(R, async (C, open) => {
+    const a = await C.takeOwnership(wire.licenceRequest, open, Date.now());
+    if (a && a.ok !== true && a.reason === "owned") throw R.refuse(licenceSaid("owned"), { PERSON: a.name || "" }); /* plant:take-owned-said */
+    return a;
+  }, String(shown == null ? "" : shown));
+}));
 answer("studio:licence-person-remove", async (e, person, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.removePerson(wire.licenceRequest, open, PERSON_ARG(typeof person === "string" ? person : ""), Date.now()), String(shown == null ? "" : shown))));
 /* Sign out everywhere: one person, on the licence the tab shows; this computer's own sign-in is untouched. On a licence of the directory's
    seats, by its directory administrator's tokens (directorySignOut); on any other, by this Studio's key. */

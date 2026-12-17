@@ -11140,7 +11140,7 @@
     /* THE ROW WHEN IT IS IN SIGHT, ELSE THE REVIEW DISC (the drawing's two anchors): a narrow window scrolls the rail. */
     const rail = $("#rail"), rr = rail && rail.getBoundingClientRect ? rail.getBoundingClientRect() : null;
     const seen = !!(at && rr && at.width && at.top >= rr.top && at.bottom <= rr.bottom);
-    const disc = $("#discReview"), line = disc && disc.getAttribute("aria-hidden") === "false" && !$("#discs").hidden ? disc : null, lr = !seen && line && line.getBoundingClientRect ? line.getBoundingClientRect() : null;
+    const disc = $("#discReview"), line = disc && disc.classList.contains("on") && !$("#discs").hidden ? disc : null, lr = !seen && line && line.getBoundingClientRect ? line.getBoundingClientRect() : null;
     const aim = seen ? at : lr;
     const place = aim && aim.width ? tourPlace(box, { top: aim.top, left: aim.left, width: aim.width, height: aim.height },
       { width: 300, prefer: seen ? "right" : "above" }) : null;
@@ -15445,9 +15445,6 @@
   const STX_MS = 6000;
   let stxKey = "", stxUntil = 0, stxTick = 0, stxOut = null, stxDir = null, stxPrev = null, stxPub = "", stxProb = "", stxClosed = false;
   let stxPx = -1, stxPy = -1;
-  /* THE SIGNATURE (board 1081): the credit, shown once at the opening in the event's place, a little dimmer, and given up to the
-     first news. stxSig says the line shows it; stxSigSpent that it has been shown, so it never returns in the session. */
-  let stxSig = false, stxSigSpent = false;
   const stxName = () => (S.open && (S.open.name || (S.tabs.find((t) => t.dir === S.open.dir) || {}).name)) || "";
   const stxDirHtml = () => '<span class="sb-dir" title="' + esc(T("Catalog folder: {FOLDER}", { FOLDER: S.open.dir })) + '">'
     + '<span class="sr">' + esc(T("Catalog folder: {FOLDER}", { FOLDER: S.open.dir })) + "</span>"
@@ -15489,15 +15486,13 @@
     stxTick = 0;
     if (stxOut) { try { stxOut.cancel(); } catch (e) { /* gone */ } stxOut = null; }
     if (!el || el.hidden) { stxKey = ""; return; }
-    const gone = () => { stxOut = null; stxKey = ""; stxSig = false; el.classList.remove("sig"); el.hidden = true; el.innerHTML = ""; };
+    const gone = () => { stxOut = null; stxKey = ""; el.hidden = true; el.innerHTML = ""; };
     if (now) gone(); else { stxOut = stxFade(el, false, gone); if (!stxOut) gone(); }
   }
   /** An event comes in. The same one again only restarts the clock; a different one replaces what shows, in place. */
-  function stxShow(html, sig) {
+  function stxShow(html) {
     const el = $("#sbEvent");
     if (!el) return;
-    stxSig = !!sig;
-    el.classList.toggle("sig", stxSig);
     stxUntil = Date.now() + STX_MS;
     const shown = !el.hidden;
     if (stxOut) { try { stxOut.cancel(); } catch (e) { /* gone */ } stxOut = null; }
@@ -15509,7 +15504,7 @@
     }
     stxFit();
     if (!stxTick) stxTick = setInterval(() => {
-      if (!stxOut && Date.now() >= stxUntil && (stxSig || !stxOver($("#sbEvent")))) stxEnd(false);
+      if (!stxOut && Date.now() >= stxUntil && !stxOver($("#sbEvent"))) stxEnd(false);
     }, 100);
   }
   /** The words run on to the action buttons and never under them; the folder's path is cut first. */
@@ -15517,7 +15512,7 @@
     const bar = $("#sbar");
     if (!bar || !bar.style || typeof bar.style.setProperty !== "function") return;
     const d = $("#discs"), shown = d && !d.hidden && typeof d.querySelectorAll === "function"
-      ? Array.from(d.querySelectorAll(".disc")).filter((b) => !b.hidden && (!b.classList.contains("q") || b.getAttribute("aria-hidden") === "false")) : [];
+      ? Array.from(d.querySelectorAll(".disc")).filter((b) => !b.hidden && (!b.classList.contains("q") || b.classList.contains("on"))) : [];
     const left = shown.reduce((m, b) => Math.min(m, b.getBoundingClientRect().left), Infinity);
     const wide = typeof innerWidth === "number" ? innerWidth : 0;
     const room = (isFinite(left) && left > 0 ? left - 16 : wide - 14) - 14;
@@ -15526,14 +15521,6 @@
   document.addEventListener("pointermove", (e) => { stxPx = e.clientX; stxPy = e.clientY; }, { capture: true, passive: true });
   document.addEventListener("mouseout", (e) => { if (!e.relatedTarget) stxPx = stxPy = -1; }, { passive: true });
   addEventListener("resize", () => stxFit());
-  /** The credit at the opening: the maker's name is the two words before the © in either language, the year is the clock's, and the version is the About's. */
-  function signatureShow() {
-    if (stxSigSpent || !S.host || !S.host.version) return;
-    stxSigSpent = true;
-    const line = T("Created by Max Gwiazda © {YEAR}", { YEAR: String(new Date().getFullYear()) }), m = /^(.*?)(\S+ \S+)( ©.*)$/.exec(line) || [line, line, "", ""];
-    stxShow('<span class="sb-t">' + esc(m[1]) + "<b>" + esc(m[2]) + "</b>" + esc(m[3]) + " · Etiuda Studio <b>" /* few-forms: a name, not a count */ + esc(S.host.version)
-      + "</b> · <b>Etiuda Source-Available Licence 1.0</b></span>", true);
-  }
   /** A change that was said now shows as an event: the newest replaces the last. */
   function statusEvent(text) {
     stxShow('<span class="sb-t">' + esc(text) + "</span>");
@@ -15588,7 +15575,7 @@
     const pubKey = inProject && S.published && S.published.dir === dir ? dir + "|" + S.published.rev + "|" + (S.published.edition || "") : "";
     /* THE EVENTS: a save that landed after something waited, a publish that went out. Opening a project, or coming back to
        one, says nothing: nothing happened. */
-    if (dir !== stxDir) { stxDir = dir; stxPrev = dir ? st : null; stxPub = pubKey; if (!stxSig) stxEnd(true); }
+    if (dir !== stxDir) { stxDir = dir; stxPrev = dir ? st : null; stxPub = pubKey; stxEnd(true); }
     else if (dir) {
       if (pubKey && pubKey !== stxPub) stxShow(stxSavedHtml(true));
       else if (st === "saved" && stxPrev && stxPrev !== "saved") stxShow(stxSavedHtml(false));
@@ -15603,7 +15590,7 @@
       stxProb = prob;
       problem.innerHTML = prob;
       problem.hidden = !prob;
-      if (prob && !was) { if (stxSig) stxEnd(true); stxFade(problem, true); }
+      if (prob && !was) stxFade(problem, true);
     }
     stxFit();
     edSaidInPlace();   /* the editors' foot says Saving and Saved to the draft in place, the field under the hand left alone */
@@ -16925,7 +16912,7 @@
      breath and reads the file back through the pinned engine. */
   function mergePatch(was, patch) {
     const next = Object.assign({}, was || {}, patch);
-    ["title", "body", "note"].forEach((k) => {
+    ["title", "body", "note", "address"].forEach((k) => {
       if (was && was[k] && patch[k]) next[k] = Object.assign({}, was[k], patch[k]);
     });
     return next;
@@ -21812,7 +21799,6 @@
     if (!(await restoreTabs(h.tabs))) paint();
     if (S.screen === "projects") homeWaitStart();
     shown();
-    signatureShow();
     /* THE INVITE IS OFFERED AFTER THE FIRST PAINT AND NOT BEFORE IT: it is placed against the
        Menu button's rectangle, and that button has no rectangle worth reading until the band
        has been painted in the language the line above chose. paint() offers it on every paint

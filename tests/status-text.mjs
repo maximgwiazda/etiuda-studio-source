@@ -24,8 +24,6 @@
  *        lines are no live region
  *   st14 while an update waits the Menu button carries the amber dot of the Administration tab, and the Menu has the offer's row; with none, neither
  *   st13 in Polish and in the dark theme the same lines, with the colours of the dark
- *   st15 the signature once at opening (board 1081): the credit shows in the event's place for six seconds, a little dimmer than an
- *        event, in both languages and with no "v" before the version; any event or problem replaces it at once and it never returns
  *
  * Plants stay off; a guard here is a drawing's measure, not a floor. STATUS_TEXT_ONLY=<id> runs one leg.
  */
@@ -39,8 +37,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const UI_DIR = process.env.STATUS_TEXT_UI ? path.resolve(process.env.STATUS_TEXT_UI) : path.join(ROOT, "ui");
 const URL_ = "file:///" + path.join(UI_DIR, "index.html").split(path.sep).join("/");
 const ONLY = process.env.STATUS_TEXT_ONLY || "";
-/* STATUS_TEXT_FORCE_REDUCED=1 launches Chrome as a runner that reports prefers-reduced-motion: reduce, as the hosted one does. */
-const FORCE_REDUCED = !!process.env.STATUS_TEXT_FORCE_REDUCED;
 const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium",
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
@@ -105,13 +101,12 @@ const bridge = (o) => `(() => {
 
 const DIR = "C:/synth/sample-cat";
 async function boot(browser, o) {
-  const opt = Object.assign({ w: 1280, h: 820, theme: "light", lang: "en", dir: DIR, still: false, update: false, sig: false }, o || {});
+  const opt = Object.assign({ w: 1280, h: 820, theme: "light", lang: "en", dir: DIR, still: false, update: false }, o || {});
   const page = await browser.newPage();
   page.__errs = [];
   page.on("pageerror", (e) => page.__errs.push(e.message));
   await page.setViewport({ width: opt.w, height: opt.h });
-  /* Every scene but the reduced-motion one says no-preference, so a runner that reports reduce (the hosted one does) cannot still the fades. */
-  await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: opt.still ? "reduce" : "no-preference" }]);
+  if (opt.still) await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
   await page.evaluateOnNewDocument(bridge(opt));
   await page.goto(URL_, { waitUntil: "load" });
   await page.waitForFunction(() => document.documentElement.dataset.theme && document.querySelector("#btnMenu"), { timeout: 15000 });
@@ -121,8 +116,6 @@ async function boot(browser, o) {
   await page.click('[data-act="open"][data-dir], [data-act="to-project"][data-dir]');
   await page.waitForSelector('a[data-act="section"][data-v="paths"]', { timeout: 10000 });
   await sleep(250);
-  /* The credit shows for six seconds at each opening; a leg that is not about it waits for it to go, so its first event is its own. */
-  if (!opt.sig) await page.waitForFunction(() => { const e = document.querySelector("#sbEvent"); return !e || e.hidden; }, { timeout: 12000 }).catch(() => {});
   return page;
 }
 /* The first reply's editor opened, and a word typed into its text: the save lands after the page's own pause. */
@@ -158,7 +151,7 @@ const seenOf = (page) => page.evaluate(() => window.__seen);
 const rectOf = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }, sel);
 
 /* One browser a leg: a page that is not in front gets no frames, so its presses and its clock would stall beside others. */
-const launch = () => puppeteer.launch({ executablePath, headless: true, protocolTimeout: 30000, args: ["--hide-scrollbars", "--no-sandbox", "--allow-file-access-from-files"].concat(FORCE_REDUCED ? ["--force-prefers-reduced-motion"] : []) });
+const launch = () => puppeteer.launch({ executablePath, headless: true, protocolTimeout: 30000, args: ["--hide-scrollbars", "--no-sandbox", "--allow-file-access-from-files"] });
 async function withBrowser(fn) {
   const browser = await launch();
   try { return await fn(browser); }
@@ -506,88 +499,6 @@ async function main() {
     check("st14", on.content !== "none" && on.w === "8px" && on.h === "8px" && on.bg === on.amber && /^(50%|4px)$/.test(on.radius) && /0\.2\.0 available/.test(row)
       && (off.content === "none" || off.content === "normal"),
       "while an update waits the Menu button carries an 8px amber dot like the Administration tab's, and the Menu has the offer's row; with none, no dot", { on, row, off });
-  })));
-
-  /* st15: the signature once at opening, in the event's place. */
-  const YEAR = new Date().getFullYear();
-  const SIG = { en: "Created by Max Gwiazda © " + YEAR + " · Etiuda Studio 0.1.0 · Etiuda Source-Available Licence 1.0",
-    pl: "Autorstwa Maksa Gwiazdy © " + YEAR + " · Etiuda Studio 0.1.0 · Etiuda Source-Available Licence 1.0" };
-  const textColor = (page) => page.evaluate(() => { const t = document.querySelector("#sbEvent .sb-t, #sbEvent .sb-p"); return t ? getComputedStyle(t).color : ""; });
-  /* A colour's alpha, from rgb(), rgba() or the color(srgb ... / a) a mixed colour computes to. */
-  const alphaOf = (c) => { const s = String(c || ""), slash = /\/\s*([\d.]+)/.exec(s); if (slash) return parseFloat(slash[1]);
-    const m = /rgba?\(([^)]*)\)/.exec(s); if (!m) return NaN; const p = m[1].split(",").map((x) => x.trim()); return p.length > 3 ? parseFloat(p[3]) : 1; };
-  legs.push(guard("st15 (the signature: six seconds, once)", withBrowser(async (browser) => {
-    if (!want("st15")) return;
-    const page = await browser.newPage();
-    await page.setViewport({ width: 1280, height: 820 });
-    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
-    await page.evaluateOnNewDocument(bridge({ w: 1280, h: 820, theme: "light", lang: "en", dir: DIR, update: false }));
-    /* the sampler runs from the document's first frame, so the line's whole life is seen */
-    await page.evaluateOnNewDocument(`(() => { window.__seen = []; const t0 = performance.now();
-      (function f() { const e = document.querySelector("#sbEvent");
-        window.__seen.push([Math.round(performance.now() - t0), !e || e.hidden, e ? e.textContent : "", e ? e.classList.contains("sig") : false]); requestAnimationFrame(f); })(); })();`);
-    await page.goto(URL_, { waitUntil: "load" });
-    await page.waitForFunction(() => window.__seen.some((f) => !f[1]), { timeout: 15000 }).catch(() => {});
-    await sleep(900);
-    const said = await ev(page), col = await textColor(page);
-    const look = await page.evaluate(() => { const b = document.querySelector("#sbar"), e = document.querySelector("#sbEvent");
-      return { pe: getComputedStyle(b).pointerEvents, bold: Array.from(e.querySelectorAll("b")).map((x) => x.textContent), blur: getComputedStyle(e, "::before").backdropFilter }; });
-    await sleep(7500);
-    const seen = await seenOf(page), on = seen.find((f) => !f[1]), off = on && seen.find((f) => f[0] > on[0] && f[1]);
-    const stayed = on && off ? (off[0] - on[0]) / 1000 : 0;
-    check("st15", said === SIG.en && !/\bv\d/.test(said || ""), "at opening the status text's place says the credit, the version without a v", said);
-    check("st15", stayed > 5.8 && stayed < 6.8, "it stays six seconds, fade included", { stayed });
-    check("st15", seen.filter((f) => !f[1]).every((f) => f[2] === SIG.en) && seen.filter((f) => f[0] > off[0] + 100).every((f) => f[1]),
-      "nothing else shows before it or after it: it does not come back", { after: seen.filter((f) => off && f[0] > off[0] + 100 && !f[1]).length });
-    check("st15", look.pe === "none" && look.bold.join("|") === "Max Gwiazda|0.1.0|Etiuda Source-Available Licence 1.0" && look.blur === "blur(2.5px)", "it takes no pointer, bolds the name before the ©, the version and the licence, and has the event's blur", look);
-    /* slightly dimmer than an event: the same words in the same ink, less opaque */
-    const p2 = await boot(browser);
-    await openEditor(p2);
-    await typeWord(p2);
-    await eventShown(p2);
-    const evCol = await textColor(p2), evSaid = await ev(p2);
-    check("st15", alphaOf(col) > 0.5 && alphaOf(col) < alphaOf(evCol) && alphaOf(evCol) === 1, "the credit's ink is dimmer than an event's", { credit: col, event: evCol });
-    await p2.close();
-    await page.close();
-  })));
-  legs.push(guard("st15 (news replaces it and it never returns)", withBrowser(async (browser) => {
-    if (!want("st15")) return;
-    const page = await boot(browser, { sig: true });
-    const first = await ev(page);
-    await openEditor(page);
-    await typeWord(page);
-    const gotEv = await page.waitForFunction(() => { const e = document.querySelector("#sbEvent"); return e && !e.hidden && /draft saved/.test(e.textContent); }, { timeout: 4000 }).then(() => true, () => false);
-    const mid = await page.evaluate(() => { const e = document.querySelector("#sbEvent"); return { text: e.textContent, sig: e.classList.contains("sig"), lines: Array.from(document.querySelectorAll("#sbar .stx")).filter((x) => !x.hidden).length }; });
-    check("st15", first === SIG.en && gotEv && !mid.sig && mid.text.indexOf("Created by") < 0 && mid.lines === 1,
-      "an event replaces the credit at once, in place, and the credit is not under it", { first, mid });
-    await sleep(7500);
-    await page.keyboard.press("Escape");
-    await sleep(500);
-    await page.click('a[data-act="section"][data-v="changes"]').catch(() => {});
-    await sleep(600);
-    check("st15", (await ev(page)) === null, "once the event has gone the place stays empty: the credit does not return", await ev(page));
-    await page.close();
-
-    /* a problem replaces it too */
-    const p2 = await boot(browser, { sig: true });
-    const before = await ev(p2);
-    await openEditor(p2);
-    await p2.evaluate(() => { window.__mode = "disk"; });
-    await typeWord(p2);
-    await problemShown(p2);
-    const after = await ev(p2);
-    check("st15", before === SIG.en && !!(await pr(p2)) && after === null, "a problem takes the credit's place at once", { before, after });
-    await sleep(7000);
-    check("st15", (await ev(p2)) === null, "and the credit does not come back when the problem stands", await ev(p2));
-    await p2.close();
-  })));
-  legs.push(guard("st15 (Polish, dark)", withBrowser(async (browser) => {
-    if (!want("st15")) return;
-    const page = await boot(browser, { lang: "pl", theme: "dark", sig: true });
-    const said = await ev(page);
-    const col = await textColor(page);
-    check("st15", said === SIG.pl && !/\bv\d/.test(said || "") && alphaOf(col) < 1, "in Polish and in the dark theme the credit is the Polish words, the version without a v, and dim", { said, col });
-    await page.close();
   })));
 
   await Promise.all(legs);
