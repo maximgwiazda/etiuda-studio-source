@@ -91,8 +91,9 @@ async function main(argv) {
         && order.every(([id, ec]) => ec === looks[id].hue) && count(sh, '<article class="tile') === 4,
     "g1e Shelves paints a shelf per category in the catalog's order, in each one's hue, with the 4 cards as tiles");
   check(/<section class="shelf folded" data-shelf="[^"]+" data-ec="\d" aria-label="Workshops">/.test(sh)
-        && /class="cat-dot" data-ec="0"/.test(sh) && /data-act="pick" data-id="[^"]+" data-ec="1"/.test(sh),
-    "g1f the empty category is folded to its spine, each head wears the desk's dot, and a tile is a pick in its shelf's hue");
+        && /class="cat-dot" data-ec="0"/.test(sh) && /data-act="row-pick" data-list="cards" data-id="[^"]+" data-ec="1"/.test(sh),
+    /* moved: a tile is a row of Replies since the owner's notes of 16 December, chosen by a press (was data-act="pick") */
+    "g1f the empty category is folded to its spine, each head wears the desk's dot, and a tile is a row of Replies in its shelf's hue");
 
   P.S.q = "refund"; P.paint();
   const found = mainHtml();

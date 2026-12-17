@@ -32,14 +32,6 @@
       display: "Ctrl+Shift+M"
     },
     {
-      id: "administration",
-      glyph: "administration",
-      label: "Administration",
-      hint: "Open the Administration tab: the licence, its teams and its seats",
-      def: { code: "KeyA", key: "a", ctrl: 1, alt: 0, shift: 1, meta: 0 },
-      display: "Ctrl+Shift+A"
-    },
-    {
       id: "places",
       glyph: "places",
       label: "Overview",

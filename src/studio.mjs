@@ -2964,20 +2964,43 @@ async function deleteTag(dir, id) {
     const at = tags.findIndex(t => t.id === id);
     if (at < 0) throw refuse("no tag {ID} in this catalog", { ID: JSON.stringify(id) });
     const tag = tags[at];
-    const used = cardsUsing(draft, tag);
-    if (used.length) {
-      const name = tagWords(tag, primaryOf(draft), primaryOf(draft)) || tag.id;
-      /* The category half of this sentence is the engine's own, from its Library: the wording a
-         person already meets when they try to delete a category that still has cards in it. */
-      return Object.assign({ refused: "in use", tag: { id: tag.id, kind: tag.kind, name },
-        cards: used },
-        refusalOf(tag.kind === "shelf"
-          ? "{TAG} is on {CARDS}. Move or delete replies in this category first."
-          : "{TAG} is on {CARDS}. Take it off them first.",
-          { TAG: name, CARDS: counted(used.length, "{N} reply", "{N} replies") }));
-    }
+    const held = tagInUse(draft, tag);
+    if (held) return held;
     tags.splice(at, 1);
     return { tag: { id: tag.id, kind: tag.kind }, deleted: true };
+  });
+}
+
+/** The refusal of a tag some reply still uses, or null where none does. */
+function tagInUse(draft, tag) {
+  const used = cardsUsing(draft, tag);
+  if (!used.length) return null;
+  const name = tagWords(tag, primaryOf(draft), primaryOf(draft)) || tag.id;
+  /* The category half of this sentence is the engine's own, from its Library: the wording a
+     person already meets when they try to delete a category that still has cards in it. */
+  return Object.assign({ refused: "in use", tag: { id: tag.id, kind: tag.kind, name },
+    cards: used },
+    refusalOf(tag.kind === "shelf"
+      ? "{TAG} is on {CARDS}. Move or delete replies in this category first."
+      : "{TAG} is on {CARDS}. Take it off them first.",
+      { TAG: name, CARDS: counted(used.length, "{N} reply", "{N} replies") }));
+}
+
+/* SEVERAL SCENARIOS OR CATEGORIES DELETED AS ONE CHANGE, one or many, which the undo bar takes back whole (undoBulk). Those some
+   reply still uses stay, named in `kept`; where every one named is in use nothing is written and the first one's refusal is the
+   answer, as deleteTag gives it. */
+function deleteTags(dir, ids) {
+  return changeMany(dir, (draft) => {
+    const tags = draft.tags || [], list = (Array.isArray(ids) ? ids : []).map(String);
+    const miss = list.find((id) => !tags.some((t) => t.id === id));
+    if (miss !== undefined) throw refuse("no tag {ID} in this catalog", { ID: JSON.stringify(miss) });
+    const named = list.map((id) => tags.find((t) => t.id === id));
+    const held = named.map((t) => tagInUse(draft, t)).filter(Boolean);
+    const gone = named.filter((t) => !tagInUse(draft, t));
+    if (!gone.length) return Object.assign({}, held[0], { kept: held.map((h) => h.tag) });
+    draft.tags = tags.filter((t) => gone.indexOf(t) < 0);
+    return { did: { kind: "tags-delete", of: gone[0].kind, tags: gone.length }, deleted: gone.map((t) => ({ id: t.id, kind: t.kind })),
+      kept: held.map((h) => h.tag) };
   });
 }
 
@@ -7246,7 +7269,7 @@ export { listProjects, openProject, newProject, discardUntouched, saveCard, setP
          listProposals, reviewCounts, openProposal, decideProposal, revertProposalMarks,
          flagsWaiting, flagKeep, flagsAnswered,
          marksShown, INBOX, DECIDED, proposalName,
-         addTag, renameTag, saveTag, moveTag, deleteTag, cardsUsing,
+         addTag, renameTag, saveTag, moveTag, deleteTag, deleteTags, cardsUsing,
          addCard, duplicateCard, deleteCard, undoDelete, retireCard, restoreCard,
          findPlaces, replacePlaces, retireCards, moveCards, deleteCards, undoBulk, exportCards, commitCards, dismissMany, changesCount, changesSince, changedSince, undoChange,
          sheetPlan, sheetLand,

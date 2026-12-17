@@ -46,7 +46,7 @@
  *          its typing and says why the catalog stayed open; edh21b, the middle button the same
  *   edh22  Create whose tab went away while the name was being made still writes the rest (an intent's Name and Comment action)
  *          before its window ends there
- *   edh23  a minimised window brought back after its entry was changed in the table shows the entry as it now stands
+ *   edh23  a minimised window brought back after its entry was changed elsewhere shows the entry as it now stands
  *   edh24  a Jump on a finding about an intent or a category opens that entry's window over the table, on the finding's language,
  *          the field it names focused; an entry no longer in the draft opens none; edh24b the category's, beside the intent's;
  *          edh24c a Jump from inside a window to a card minimises the windows it came from and opens the card's window in front
@@ -124,7 +124,7 @@ async function main(argv) {
   const A = await project("Harbour"), B = await project("Marina");
   const known = {
     addTag: (...a) => wire(S.addTag(...a)), saveTag: (...a) => wire(S.saveTag(...a)), renameTag: (...a) => wire(S.renameTag(...a)),
-    deleteTag: (...a) => wire(S.deleteTag(...a)), cardHistory: (d, i) => wire(S.cardHistory(d, i)),
+    deleteTag: (...a) => wire(S.deleteTag(...a)), deleteTags: (...a) => wire(S.deleteTags(...a)), cardHistory: (d, i) => wire(S.cardHistory(d, i)),
   };
   /* Whatever else the page asks of the shell answers as a shell with nothing to say would. */
   const api = new Proxy(known, { get: (o, k) => (k in o ? o[k] : typeof k === "string" ? async () => ({ error: "not in this leg" }) : undefined) });
@@ -465,13 +465,14 @@ async function main(argv) {
   await press("tw-open", { "data-id": A.r2 });
   const before23 = /id="tw-text-en"[^>]*value="asking about the tide"/.test(html("intent"));
   await press("ed-min", { "data-k": "intent" });
-  const cell = node("#tbl-r2"); cell.attrs["data-tag"] = A.r2; cell.attrs["data-l"] = "en"; cell.value = "asking about the spring tide";
-  h.doc.heard.filter((x) => x.type === "input").forEach((x) => x.fn({ target: cell }));
+  /* the clause changed by the page's own save while the window is minimised (moved: it was typed in the table's field, which went with
+     the owner's notes of 16 December, the table holding none) */
+  get("queueTagSave")(A.r2, "en", "asking about the spring tide");
   await get("flushTag")(); await sleep(0); P.paint(); await sleep(0);
   await press("eds-fab");
   const back23 = html("intent");
   check(before23 && /id="tw-text-en"[^>]*value="asking about the spring tide"/.test(back23) && !/value="asking about the tide"/.test(back23),
-    "edh23 a minimised intent window brought back after its clause was changed in the table shows the clause as it now stands: "
+    "edh23 a minimised intent window brought back after its clause was changed elsewhere shows the clause as it now stands: "
     + J({ before23, back: (/id="tw-text-en"[^>]*value="([^"]*)"/.exec(back23) || [])[1] }));
 
   /* ---- edh24: a Jump on an intent or a category opens its window ------------------------------------------------ */

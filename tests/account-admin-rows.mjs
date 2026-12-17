@@ -135,9 +135,7 @@ async function toAccount(page) {
   await W(150);
 }
 async function toAdmin(page) {
-  /* Administration opens from the Menu (finding 11 of 16 December), its tab pressed where it is already open. */
-  await page.evaluate(() => { const a = document.querySelector('#tabs [data-act="to-admin"]'); if (a) { a.click(); return; }
-    document.querySelector("#btnMenu").click(); const m = document.querySelector('#menuList [data-act="to-admin"]'); if (m) m.click(); });
+  await page.evaluate(() => { const a = document.querySelector('[data-act="to-admin"]'); if (a) a.click(); });
   await page.waitForFunction(() => document.querySelectorAll("#main .team-card, #main .ax-tile").length > 0, { timeout: 8000 }).catch(() => {});
   await W(250);
 }

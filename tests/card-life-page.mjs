@@ -103,10 +103,10 @@ async function main(argv) {
   check(rowsOf().length === 3 && rowsOf().every(r => !/ ret"/.test(r)),
     "pg1c markup: on Active the table lists the three cards that are not retired, none of them marked");
   P.S.cardView = "retired"; P.paintCards();
-  check(rowsOf().length === 1 && / ret"[^>]* data-act="pick"/.test(rowsOf()[0]) && /class="chip ret">retired</.test(rowsOf()[0]),
+  check(rowsOf().length === 1 && / ret"[^>]* data-act="row-pick"/.test(rowsOf()[0]) && /class="chip ret">retired</.test(rowsOf()[0]),
     "pg1d markup: on Retired the one retired card, its row marked and wearing the dashed chip");
   P.S.cardView = "all"; P.paintCards();
-  check(rowsOf().length === 4 && rowsOf().filter(r => / ret"[^>]* data-act="pick"/.test(r)).length === 1,
+  check(rowsOf().length === 4 && rowsOf().filter(r => / ret"[^>]* data-act="row-pick"/.test(r)).length === 1,
     "pg1e markup: on All the four cards, the retired one in its place and the only one marked");
   P.S.cardView = "active";
 

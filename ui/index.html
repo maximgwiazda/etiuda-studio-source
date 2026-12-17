@@ -171,8 +171,9 @@ body:not(.s-max) #winMax .win-g-restore,body.s-max #winMax .win-g-max{display:no
 .pane>h3.t{text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink)}
 .pane.scroll{display:flex;flex-direction:column;min-height:0}
 .pane.scroll>.sc{overflow:auto;min-height:0}
-/* A PAGE'S TITLE IS SETTINGS' TITLE: one weight, size and line for every page (.sx-page h2, .mt-head h1). */
-h1{font:300 30px/1.15 var(--sans-display);margin:0 0 4px}
+h1{font:350 26px/1.2 var(--sans-display);margin:0 0 4px}
+/* A CATALOG PAGE'S TITLE stands 14px over what follows it (the designer's reading of the tables). */
+#main.in-cat .pad > h1{margin-bottom:14px}
 h2{font:600 17px var(--sans);margin:0 0 3px}
 .lede{color:var(--dim);font-size:13.5px;margin:0 0 14px}
 /* A catalog's rail is taller than Studio's 560px window, so it scrolls downwards rather than clip its foot (Archive,
@@ -479,8 +480,15 @@ input.field.naming{height:28px;padding:0 7px;font-weight:inherit}
 /* Read by a screen reader and drawn nowhere: #said, the status line (ui/app.js announce). */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
   white-space:nowrap}
-/* The canvas's tick, its light colour unchanged; the dark block sets --tick. */
-.cbx.on{background:var(--tick,var(--solid));border-color:var(--tick,var(--solid))}
+/* A TICK IS A TICK GLYPH INSIDE ITS BOX, never the box filled (the owner's note): the box keeps its ground, and its edge and the
+   tick take the tick's ink, the canvas's light colour and the dark block's --tick. The glyph is the set's own accept drawing. */
+.cbx{position:relative}
+/* An empty inline box draws as a thin line: a box that stands alone, a table head's above all, is an inline block. */
+.cbx{display:inline-block;vertical-align:middle}
+.cbx.on{background:var(--field);border-color:var(--tick,var(--solid))}
+.cbx.on::after{content:"";position:absolute;inset:0;background:var(--tick,var(--solid));
+  -webkit-mask:var(--tick-glyph) center/13px 13px no-repeat;mask:var(--tick-glyph) center/13px 13px no-repeat}
+:root{--tick-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4.5 12.5l5 5 10-10' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 
 /* ONE RULE FOR `hidden`, FIRST BELOW THE LINE BECAUSE EVERY SCREEN DEPENDS ON IT. The user
    agent's own `[hidden]{display:none}` has the specificity of a bare attribute selector, so any
@@ -680,13 +688,27 @@ input.field:focus-visible,select.field:focus-visible,textarea.ta:focus-visible,i
    would otherwise outrank the field's own focus foot. The three buttons stay in the row
    at opacity 0, so Tab still reaches them, and the row reveals them under the pointer
    or when focus is inside it. */
-tr[data-ctx=tag] td .field{border-color:transparent;background:transparent;box-shadow:none;font-weight:600;padding-left:8px}
-tr[data-ctx=tag]:hover td .field{border-color:var(--edge);background:var(--field);box-shadow:inset 0 -1px 0 0 var(--field-edge)}
-tr[data-ctx=tag] td .field:focus,tr[data-ctx=tag] td .field:focus-visible{border-color:var(--edge);background:var(--field);outline:none;box-shadow:inset 0 -2px 0 0 var(--mark)}
-tr[data-ctx=tag] .row2 .btn.sm{border-color:transparent;background:transparent;color:var(--dim);opacity:0;transition:opacity .15s ease}
-tr[data-ctx=tag]:hover .row2 .btn.sm,tr[data-ctx=tag]:focus-within .row2 .btn.sm{opacity:1}
-tr[data-ctx=tag] .row2 .btn.sm:hover{border-color:var(--line-strong);background:var(--panel);color:var(--ink)}
-tr[data-ctx=tag] td{padding-top:5px;padding-bottom:5px}
+/* THE ROWS OF SCENARIOS AND CATEGORIES ARE READ, NOT EDITED, IN THE TABLE (the owner's notes, 2026-12-16): the name in the
+   weight the fields had, and the editor opened from the row. A row's own buttons, and a reply's edit glyph, stand at full strength
+   at rest in the dim ink, a hairline and the ink coming under the pointer. */
+tr.tag-row td.t-title{font-weight:600}
+tr.tag-row:hover td,tbody tr.tag-row:hover td{background:color-mix(in srgb,var(--ink) 3%,var(--panel))}
+tr.tag-row.sel:hover td{background:#eef1f6}
+:root[data-theme=dark] tr.tag-row.sel:hover td{background:#1b1f27}
+tr.tag-row .row2 .btn.sm,#main td.r-acts .btn.sm{border-color:transparent;background:transparent;color:var(--dim)}
+tr.tag-row .row2 .btn.sm:hover,#main td.r-acts .btn.sm:hover{border-color:var(--line-strong);background:var(--panel);color:var(--ink)}
+/* a row of Scenarios and Categories is as tall as a row of Replies, 43px, whatever its cells hold */
+#main tr.tag-row > td{height:43px;padding-top:0;padding-bottom:0;box-sizing:border-box}
+/* a clause standing for a missing name is read as a stand-in: regular and dim */
+#main tr.tag-row td.t-title .n{font-weight:400;color:var(--dim)}
+#main td.r-acts,#main th.r-acts{width:1%;white-space:nowrap;text-align:right;padding-top:2px;padding-bottom:2px}
+/* A category's look as the table shows it: the icon drawn beside its name, the colour's dot beside its name, and a supporting
+   category's blue tick (the desk's own blue, its first category hue); another's cell is empty. */
+.tg-look{display:inline-flex;align-items:center;gap:8px}
+.tg-ic{width:18px;height:18px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tg-dot{display:block;width:14px;height:14px;border-radius:50%;background:var(--ecat);flex:0 0 auto}
+.tg-sup{display:inline-flex;color:var(--e-c0)}
+:root[data-theme=dark] .tg-sup{color:#74a7ff}   /* the desk's dark accent */
 /* THE PANE THAT HOLDS THE CARDS TABLE SCROLLS SIDEWAYS (polish 02, fault 8): in Polish with a card open the table was wider than its
    half of the row, and .pane clips, so the last column was cut with no way to reach it. The table keeps the whole width since the
    card's editor became a window (board 1018, piece H), and a narrow window can still be narrower than a Polish table. */
@@ -1496,7 +1518,8 @@ table.map td.miss{overflow-wrap:anywhere}
   background:#e4f4ea;border-radius:3px;padding:0 2px;margin-left:2px}
 :root[data-theme=dark] #main td.fp del{color:#f1a79d;background:#3a1f1c}
 :root[data-theme=dark] #main td.fp ins{color:#8fd6a8;background:#16301f}
-.bulk{gap:10px;padding-right:calc(var(--app-pad) + 120px)}   /* ends where the corner's discs begin, as .row2.acts does */
+/* THE BAR'S CONTENT ENDS BEFORE THE CORNER'S DISCS BEGIN, however many stand (body's data-discs, --disc-room below), 8px short of them. */
+.bulk{gap:10px;padding-right:max(calc(var(--app-pad) + 120px),calc(var(--disc-room,0px) + 8px))}
 .bulk>b{font-size:13.5px;margin-right:4px}
 .bulk select.btn{appearance:none;padding-right:10px}
 .bulk .n{font-size:12.5px;color:var(--dim)}
@@ -2982,6 +3005,10 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 :root[data-hand=pointer] :is(.rail,.sx-nav):hover a:focus-visible:not(:hover):not(.on){background:transparent}
 :root[data-hand=keys] :is(.rail,.sx-nav) a:hover:not(:focus-visible):not(.on){background:transparent}
 .sx-page{flex:1 1 auto;min-width:0;overflow:auto;padding:24px 32px 32px}
+.sx-crumb{color:var(--dim);font-size:13px;margin-bottom:2px}
+a.sx-crumb{position:relative;z-index:1;background:var(--bg);box-shadow:0 0 0 3px var(--bg);-webkit-box-decoration-break:clone;box-decoration-break:clone;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}
+a.sx-crumb:hover,a.sx-crumb:focus-visible{color:var(--ink);text-decoration-color:currentColor}
+.sx-crumb+h2{margin-top:10px}
 .sx-page h2{font:300 30px/1.15 var(--sans-display);margin:0 0 4px}
 .sx-page .lede{margin:0 0 20px;font-size:14px}
 /* ALL SETTINGS STANDS IN COLUMNS WHERE THE WINDOW IS WIDE, as the desk's does: one below 1100 px of window, two
@@ -3725,6 +3752,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 #main.adm .adm-note p{margin:0;font-size:13px;text-wrap:pretty}
 /* The acts on one person: the bar's found page (people, then teams), the panel's rows that open an act, and what was pressed, marked
    while its bubble hangs from it. */
+#main.adm .adm-crumb{color:var(--dim);font-size:13px;margin:0 0 2px}
 #main.adm .res-h{font:600 15px var(--sans);margin:22px 0 10px;color:var(--ink)}
 #main.adm .adm-found{list-style:none;margin:0;padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
 #main.adm .adm-none{margin:0;padding:10px 0;font-size:14px;color:var(--dim)}
@@ -3942,16 +3970,16 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
   <!-- THE DISCS IN THE CORNER (board 616). Static, like the band's two buttons and like
        the engine's own pair: ui/app.js gives each its glyph, its title and its state, and the
        element itself stays put so that a disc arriving can fade in rather than appear. Order
-       reads right to left, as the corner does: Publish nearest the corner, then the making act,
-       then the review. -->
+       reads right to left, as the corner does: the making act nearest the corner, then the
+       review. -->
   <div class="discs" id="discs" hidden>
     <button type="button" class="disc q" id="discReview" data-act="disc-review"
             tabindex="-1" aria-hidden="true"></button>
     <button type="button" class="disc q eds" id="discEds" data-act="eds-fab"
             tabindex="-1" aria-hidden="true"></button>
     <button type="button" class="disc" id="discImport" data-act="import"></button>
-    <button type="button" class="disc" id="discNew" data-act="card-new"></button>
     <button type="button" class="disc solid" id="discPublish" data-act="publish"></button>
+    <button type="button" class="disc" id="discNew" data-act="card-new"></button>
   </div>
   <!-- THE MARKER PEN'S PANEL (board 604). Static, like the corner's discs and for the same reason:
        an innerHTML container would re-create these elements on every paint. It sits outside
