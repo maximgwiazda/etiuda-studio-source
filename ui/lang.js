@@ -3122,13 +3122,12 @@
     "Accepted": "Zaakceptowano",
     "Rejected": "Odrzucono",
     "Mend the reply": "Popraw odpowiedź",
-    /* A finding's first act, by what it mends (the designer's words; Replies, Categories and Quick facts are placeholders). */
+    /* A finding's first act, by what it mends (the designer's words). */
     "Mend the scenario": "Popraw sytuację",
     "Mend the category": "Popraw kategorię",
     "Mend the variable": "Popraw zmienną",
     "Mend in Catalog details": "Popraw w Szczegółach katalogu",
-    "Mend in Replies": "Popraw w Odpowiedziach",
-    "Mend in Categories": "Popraw w Kategoriach",
+    "Add a category": "Dodaj kategorię",
     "Mend in Quick facts": "Popraw w Szybkich faktach",
     "To mend": "Do poprawy",
     "Leave as it is": "Zostaw bez zmian",

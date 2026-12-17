@@ -15265,8 +15265,9 @@
   /** One card: its edge (tag, title, source, category) and the body and answers a card in hand shows. */
   /** A likely commitment's card: A and R are answers written at Apply, E opens the reply at the promise. */
   const stkCmt = (x) => !!(x && x.kind === "check" && x.finding && x.finding.kind === "commitment");
-  /** WHAT A FINDING'S OR FLAG'S FIRST ACT MENDS: the thing it names, said, and the jump its press makes; null where nothing in
-   *  Studio opens what the finding is about, and then the card offers Leave as it is and Later only. */
+  /** WHAT A FINDING'S OR FLAG'S FIRST ACT MENDS: the thing it names, said, and the jump its press makes (or, for a catalog with no
+   *  replies or no categories, the new one's editor it opens); null where nothing in Studio opens what the finding is about, and then
+   *  the card offers Leave as it is and Later only. */
   function stkMendOf(x) {
     if (x.kind === "flag") return { said: T("Mend the reply"), at: { "data-sec": "cards", "data-id": x.cardId || "", "data-fld": "body", "data-l": (x.langs && x.langs[0]) || "" } };
     if (x.kind !== "check") return null;
@@ -15276,13 +15277,14 @@
     const at = { "data-sec": go.section, "data-id": go.id || null, "data-fld": go.field, "data-l": go.lang };
     const tag = (id) => tags().some((t) => t.id === id);
     if (go.section === "cards") {
-      if (!go.id) return { said: T("Mend in Replies"), at };
+      if (!go.id) return { said: T("Add a reply"), run: () => ceNewOpen(null) };
       if (!cardById(go.id)) return null;
       at["data-rp"] = ckJumpReply(r) == null ? null : String(ckJumpReply(r)); /* plant:ck-jump-rp */
       return { said: T("Mend the reply"), at };
     }
     if (go.section === "intents") return go.id && tag(go.id) ? { said: T("Mend the scenario"), at } : null;
-    if (go.section === "categories") return !go.id ? { said: T("Mend in Categories"), at } : tag(go.id) ? { said: T("Mend the category"), at } : null;
+    if (go.section === "categories") return !go.id ? { said: T("Add a category"), run: () => { S.section = "categories"; edOpenTag(tagWinNew("shelf")); } }
+      : tag(go.id) ? { said: T("Mend the category"), at } : null;
     if (go.section === "variables") return go.id && (VR_OWN.indexOf(go.id) >= 0 || vrListOf().some((d) => d && d.name === go.id)) ? { said: T("Mend the variable"), at } : null;
     if (go.section === "settings") return { said: T("Mend in Catalog details"), at };
     if (go.section === "facts") return { said: T("Mend in Quick facts"), at };
@@ -15541,10 +15543,11 @@
   }
   /** A finding's or flag's yes, "Mend the reply": its card opens at the finding's field (or body), and it stays waiting. */
   function stkMend(x) {
-    const r = x.finding || {}, go = r.go || {};
+    const r = x.finding || {}, go = r.go || {}, m = stkCmt(x) ? null : stkMendOf(x);
+    if (m && m.run) { S.stack.stale = true; m.run(); return; }
     /* A likely commitment opens at its words, anything else where stkMendOf says, a changed number at the number. */
     const at = stkCmt(x) ? { "data-sec": "cards", "data-id": r.card, "data-fld": "body", "data-l": r.lang || go.lang, "data-find": mgPhrase(r.phrase) } /* plant:stk-mend-find */
-      : (stkMendOf(x) || {}).at;
+      : (m || {}).at;
     if (!at) return;
     S.stack.stale = true;
     ACTS.jump({ getAttribute: (k) => (at[k] == null ? null : at[k]) });
@@ -20182,9 +20185,7 @@
   function focusFinding(sec, id, field, lang, rp) {
     let sel = null;
     /* A finding about the catalog as a whole lands on the control that mends it on its page. */
-    if (!id && sec === "cards") sel = "#discNew";
-    else if (!id && sec === "categories") sel = '[data-act="tag-new"]';
-    else if (sec === "facts") sel = "textarea[data-facts]";
+    if (sec === "facts") sel = "textarea[data-facts]";
     else if (sec === "settings") sel = lang && langs().indexOf(lang) >= 0 ? '[data-ctx="lang"][data-v="' + lang + '"] button' : '[data-act="lang-new"]';
     else if (sec === "cards") {
       const l = lang || langs()[0] || "en";

@@ -462,7 +462,7 @@ async function polish(root) {
  * Studio places, read through Studio's own placing (whereTo): the card's first button names the thing, and its press opens it;
  * where nothing can be opened, the card keeps Leave as it is and Later only, and A leaves it as it is. */
 const MEND = { reply: "Mend the reply", scenario: "Mend the scenario", category: "Mend the category", variable: "Mend the variable",
-  details: "Mend in Catalog details", replies: "Mend in Replies", categories: "Mend in Categories", facts: "Mend in Quick facts" };
+  details: "Mend in Catalog details", replies: "Add a reply", categories: "Add a category", facts: "Mend in Quick facts" };
 /* Lines said after "card N (title): ", the reply's own. */
 const TAILS = new Set(["title ({KEY}) is required", "{LANG} ({KEY}) is required", "unknown category \"{C}\"", "intent link {X} is out of range (0..{MAX})",
   "intent link \"{X}\" is not numeric - fine locally, fragile in a distributed file", "intent link {X} is out of range",
@@ -529,7 +529,7 @@ async function mends(root, src) {
   UNFRAMED.forEach(([line, kind, v]) => lines.push({ frame: line, kind, line, v }));
   const want = (k, l, go) => k === "reply" ? { section: "cards", sel: card1.id } : k === "scenario" ? { section: "intents", tag: (go && go.id) || sc[1] }
     : k === "category" ? { section: "categories", tag: /fav/.test(l.frame) ? "fav" : cat } : k === "variable" ? { section: "variables", vr: l.v || "REPLYBY" }
-    : k === "details" ? { section: "settings" } : k === "replies" ? { section: "cards" } : k === "categories" ? { section: "categories" }
+    : k === "details" ? { section: "settings" } : k === "replies" ? { win: "new-reply" } : k === "categories" ? { win: "new-category" }
     : k === "facts" ? { section: "facts" } : null;
   const R = pageOn(root, "en", null, src), P = R.page;
   const bad = [];
@@ -550,6 +550,7 @@ async function mends(root, src) {
         return !!(w && e && e.win[get(P, "edKeyOf")(get(P, "ED_OF_TAG")[w.kind], tid)]); };
       const w = want(l.kind, l, go);
       opened = !w ? P.S.section === "proposals" && !!st.answers[x.key] && st.answers[x.key].verdict === "no"
+        : w.win ? !!(e && e.win[w.win === "new-reply" ? get(P, "ceNewKey")() : get(P, "edKeyOf")(get(P, "ED_OF_TAG").shelf, null)])
         : P.S.section === w.section && (!w.sel || P.S.sel === w.sel) && (!w.tag || tagOpen(w.tag)) && (!w.vr || (P.S.vr && P.S.vr.name === w.vr));
     } catch (err) { opened = "threw " + err.message; }
     const first = keys[0] || "", ok = l.kind === "none"
@@ -678,7 +679,8 @@ async function main() {
     await noTeam(root);
     const r14 = await mends(root);
     check(r14.ok, "rv14 for every finding the lint can raise (" + r14.lines + " lines), the card's first act names what it mends, a reply,"
-      + " a scenario, a category, a variable, Catalog details, Replies, Categories or Quick facts, and its press opens that thing;"
+      + " a scenario, a category, a variable, Catalog details or Quick facts, and its press opens that thing; a catalog with no replies"
+      + " or no categories offers Add a reply or Add a category, its press opening the new one's editor at once;"
       + " where nothing can be opened the card offers only Leave as it is and Later, and A leaves it as it is", r14.bad);
     /* THE PLANTS: each marked line of ui/app.js replaced, its leg run on that copy, which must turn red. */
     const PLANTS = [
