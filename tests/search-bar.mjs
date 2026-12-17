@@ -12,8 +12,9 @@
  *   sb1 the bar's row stands in the Overview, Catalogs, Team, Settings, Maintenance, Administration, New catalog and a catalog's pages,
  *       one bar each, at one place and height, with its eraser, saying what it searches there in the sheet's words, with no tooltip on
  *       any part of it; English and Polish
- *   sb2 on a catalog's other pages (Review among them) and on New catalog the bar is greyed at the sheet's --off, takes no press and no
- *       focus, and says "No search on this page"; on Replies, Scenarios, Categories and Paths it is live; EN | PL is greyed, never
+ *   sb2 on a catalog's other pages and on New catalog the bar is greyed at the sheet's --off, takes no press and no
+ *       focus, and says "No search on this page"; on Replies, Scenarios, Categories, Paths, Variables, Review, Archive and Statistics
+ *       it is live, and on Review it takes the caret (MOVED: Review's bar was greyed and took no focus); EN | PL is greyed, never
  *       removed, wherever pressing it changes nothing (the lint list and Variables among them), and greyed it marks neither language;
  *       a Tab walk never lands on a greyed control and typing at one changes nothing; at 900px on the lint list EN | PL and the lint's
  *       filter stand whole in the row, on one line, before the row's buttons; English and Polish
@@ -21,10 +22,11 @@
  *       brings them back, and Settings when the menu does; a press that names a section (the About) clears them; a tab closed and opened
  *       again starts empty
  *   sb4 Escape clears the words with the caret kept in the bar and a second Escape leaves it, on every searchable tab: Catalogs, the
- *       Overview, Replies, Scenarios, Categories, Paths, Settings, Maintenance and Administration; the eraser clears and keeps the caret;
+ *       Overview, Replies, Scenarios, Categories, Paths, Variables, Archive, Statistics, Review, Settings, Maintenance and Administration;
+ *       the eraser clears and keeps the caret;
  *       while find and replace is open, Escape in the bar closes it and the words stay
  *   sb5 choosing a section on the left clears the words: a Settings section, a catalog's section and a Repertoire place
- *   sb6 the found page: the tab's name as the crumb, the words as the heading, the results under their sections' names, nothing on the
+ *   sb6 the found page: no crumb above it (MOVED with finding 25: the tab's name stood as the crumb), the words as the heading, the results under their sections' names, nothing on the
  *       left marked, fewer rows than the whole; a section's own name brings it whole; with nothing found, the one line; in Maintenance a
  *       tile that is itself a reading is searched and one that only repeats a reading below is not, and an act row comes only on a match;
  *       English and Polish
@@ -35,7 +37,14 @@
  *   sb9 on a found page the results under a heading are counted as shown: the Library's filters count the catalogs the words leave; a
  *       team on Administration's found page found by a member shows that member and keeps its size, a fact of the team, with the members
  *       not shown in its "more" chip, a team found by its name comes whole, and the full numbers stand when the words go (the Team page's
- *       heading is tests/team-page.mjs tp9's)
+ *       heading is tests/team-page.mjs tp9's); on Review the kinds' counts and the lede count the things the words leave
+ *   sb10 the bar says what it searches on each catalog page, each page its own words: Replies, Scenarios, Categories, Paths,
+ *       Variables, Review, Archive and Statistics; English and Polish. On Variables, Archive, Statistics (Every answer) and Review typing
+ *       narrows the page to fewer rows and words that match nothing leave none, the page saying so in its one line; the catalog's tab keeps
+ *       the words while another tab is in front; choosing a section on the left clears them. Review's line is small and dim, at the top
+ *       of its stack where the first thing would stand, as every page's is. Every answer heads its columns in the language on screen
+ *       (the engine's keys desk and rev said as Team member and Revision), and Archive says its revision as the rest of Studio
+ *       does ("rev 3", "wer. 3") beside the edition's dated name, as every other place shows an edition
  *
  * WHAT IT CANNOT SEE: the real window. Administration's found page and its rows are tests/administration-tab.mjs ad33 and ad33b's, the
  * Team page's member search tests/team-page.mjs tp9's. Studio's sample has no path, so sb8 proves Paths takes the words, not that it
@@ -78,10 +87,17 @@ const wire = (p) => Promise.resolve(p).then((v) => JSON.parse(JSON.stringify(Obj
 /* The sheet's words, each tab's in English and Polish. */
 const SAYS = {
   en: { catalogs: "Search catalogs", team: "Search team members", settings: "Search settings", maintenance: "Search maintenance", admin: "Search people and teams",
-    replies: "Search replies, scenarios and categories", off: "No search on this page", noSetting: "No setting matches this search.",
+    cards: "Search replies", intents: "Search scenarios", categories: "Search categories", paths: "Search replies by title",
+    variables: "Search variables", proposals: "Search what waits", archive: "Search revisions", stats: "Search statistics",
+    none: { variables: "No variable matches this search.", archive: "No revision matches this search.", stats: "Nothing in Statistics matches this search.",
+      proposals: "Nothing that waits matches this search." }, off: "No search on this page", noSetting: "No setting matches this search.",
     noMaint: "Nothing in Maintenance matches this search.", settingsTab: "Settings", maintTab: "Maintenance" },
   pl: { catalogs: "Szukaj katalogów", team: "Szukaj członków zespołu", settings: "Szukaj w ustawieniach", maintenance: "Szukaj w Konserwacji", admin: "Szukaj osób i zespołów",
-    replies: "Szukaj odpowiedzi, sytuacji i kategorii", off: "Na tej stronie nie ma wyszukiwania", noSetting: "Żadne ustawienie nie pasuje do tego wyszukiwania.",
+    cards: "Szukaj odpowiedzi", intents: "Szukaj sytuacji", categories: "Szukaj kategorii", paths: "Szukaj odpowiedzi po tytule",
+    variables: "Szukaj zmiennych", proposals: "Szukaj wśród oczekujących", archive: "Szukaj wydań", stats: "Szukaj w\u00a0Statystykach",
+    none: { variables: "Żadna zmienna nie pasuje do tego wyszukiwania.", archive: "Żadne wydanie nie pasuje do tego wyszukiwania.",
+      stats: "Nic w\u00a0Statystykach nie pasuje do tego wyszukiwania.", proposals: "Nic z\u00a0oczekujących nie pasuje do tego wyszukiwania." },
+    off: "Na tej stronie nie ma wyszukiwania", noSetting: "Żadne ustawienie nie pasuje do tego wyszukiwania.",
     noMaint: "Nic w Konserwacji nie pasuje do tego wyszukiwania.", settingsTab: "Ustawienia", maintTab: "Konserwacja" },
 };
 
@@ -102,6 +118,15 @@ const FOUND = { gre: { people: [
   { person: GRETA, name: "Greta Ilves", address: "greta@example.test", team: { team: TEAMS[0].team, label: "Night shift" }, leader: false, you: false, coadmin: false, owner: false, code: "A1" },
   { person: NADIA, name: "Nadia Greene", address: "nadia@example.test", team: { team: TEAMS[2].team, label: "Returns" }, leader: false, you: false, coadmin: false, owner: false, code: "A2" }], more: false } };
 
+/* THE ARCHIVE AND THE TEAM'S ANSWERS the stub hands every catalog: three revisions and three team members, all invented. */
+/* An edition is the dated name a publish stamps (src/publish.mjs stampEdition): a day, and a letter for a second publish that day. */
+const EDITIONS = [{ edition: "2026-11-02", rev: 1, notes: "First lamps", counts: { cards: 2 } },
+  { edition: "2026-11-20", rev: 2, notes: "Winter wicks", counts: { cards: 3 } },
+  { edition: "2026-11-20a", rev: 3, notes: "Brass hooks", counts: { cards: 4 } }];
+/* The head is the engine's keys, as statsFor hands them; the screen says them in its language. */
+const STATS = { error: null, folder: "S:/team", head: ["desk", "rev"], refused: [], views: null,
+  rows: [{ cells: ["Desk north", "2"] }, { cells: ["Desk south", "3"] }, { cells: ["Desk east", "3"] }] };
+
 async function boot(browser, o) {
   const page = await browser.newPage();
   await page.setViewport({ width: (o.size || [1280, 800])[0], height: (o.size || [1280, 800])[1] });
@@ -118,7 +143,8 @@ async function boot(browser, o) {
       aiSettings: async () => ({ error: null, provider: "", endpoint: "", model: "" }),
       rowFacts: async () => ({ error: null, changes: 0, checks: 0, findings: 0 }),
       open: async (dir) => o.opens[dir] || { error: "no such catalog" },
-      archive: async () => ({ error: null, editions: [] }),
+      archive: async () => JSON.parse(JSON.stringify({ error: null, editions: A.editions })),
+      stats: async () => JSON.parse(JSON.stringify(A.stats)),
       changesSince: async () => ({ error: null, rev: 0, list: [] }),
       licence: async () => lic, licenceCheck: async () => lic,
       licenceSeats: async () => JSON.parse(JSON.stringify({ ok: true, seats: A.seats, counts: { held: 5, of: 15 }, as: "owner", coadmins: [], lapsed: [], transfer: null })),
@@ -132,7 +158,7 @@ async function boot(browser, o) {
       if (typeof k !== "string" || k === "then") return undefined;
       return /^on[A-Z]/.test(k) ? () => {} : async () => ({ error: null });
     } });
-  }, o, { lic: LIC, seats: SEATS, teams: TEAMS, found: FOUND });
+  }, o, { lic: LIC, seats: SEATS, teams: TEAMS, found: FOUND, editions: EDITIONS, stats: STATS });
   await page.goto(URL_, { waitUntil: "load" });
   await page.waitForSelector("#rail a", { timeout: 10000 });
   await page.waitForFunction(() => !document.querySelector(".e-launch-veil"), { timeout: 12000 }).catch(() => {});
@@ -184,7 +210,7 @@ const found = (page) => page.evaluate(() => {
   return { crumb: t(main.querySelector(".sx-page .sx-crumb, .mt-head .sx-crumb")), words: t(main.querySelector("[data-found-words]")),
     heads: Array.from(main.querySelectorAll(".sx-page .sx-group h3, .mt-group h3")).map(t), rows: main.querySelectorAll(".sx-page .sx-row").length,
     mtRows: main.querySelectorAll(".mt-row").length, mtActs: Array.from(main.querySelectorAll(".mt-act-row b")).map(t), tiles: Array.from(main.querySelectorAll(".mt-tile-k")).map(t),
-    none: t(main.querySelector(".sx-none")), marked: document.querySelectorAll(".sx-nav a.on, .sx-nav a[aria-current=\"page\"]").length };
+    none: t(main.querySelector(".sx-none")), noCrumb: !main.querySelector("[data-found-words]") || !main.querySelector("[data-found-words]").previousElementSibling, marked: document.querySelectorAll(".sx-nav a.on, .sx-nav a[aria-current=\"page\"]").length };
 });
 /** The tabs and the page in front: what an Enter that opened something would change. */
 const front = (page) => page.evaluate(() => ({ tabs: document.querySelectorAll("#tabs .tab").length,
@@ -203,6 +229,12 @@ async function main() {
   const opens = {};
   for (const m of made) opens[m.dir] = await wire(Studio.openProject(m.dir));
   opens[seeded.dir] = await wire(Studio.openProject(seeded.dir));
+  /* REVIEW'S PILE on the sample: its one numbers warning, and two more of its kind laid on two other replies, so three findings wait
+     there and one reply's title tells one apart. */
+  { const lint = opens[seeded.dir].lint, one = lint.rows.find((r) => r.severity === "warning");
+    const others = Array.from(new Set(lint.rows.filter((r) => r.card && r.card !== one.card).map((r) => r.card))).slice(0, 2);
+    others.forEach((id) => lint.rows.push(Object.assign({}, one, { card: id, go: Object.assign({}, one.go, { id }) })));
+    lint.warnings = (lint.warnings | 0) + others.length; }
   const entry = (dir, name, langs, i) => ({ id: (opens[dir].project && opens[dir].project.id) || "c" + i, name, dir, rev: 0, editions: 0, counts: { cards: 0 }, langs,
     opened: "2026-12-01T10:00:00.000Z", edited: "2026-12-01T10:00:00.000Z" });
   const cats = [entry(made[0].dir, "Harbour lamps", ["en", "pl"], 0), entry(made[1].dir, "Quay ropes", ["en"], 1), entry(seeded.dir, "Sample catalog", ["en", "pl"], 2)];
@@ -231,7 +263,7 @@ async function main() {
         f[lang + "Row"] = all.every((b) => b.eraser && b.h === 41 && b.x === first.x && b.top === first.top);
         f[lang + "Says"] = at.overview.said === w.catalogs && at.library.said === w.catalogs && at.team.said === w.team && at.settings.said === w.settings
           && at.maintenance.said === w.maintenance && at.admin.said === w.admin && at.newCatalog.said === w.off && at.newCatalog.disabled === true
-          && at.replies.said === w.replies && at.replies.disabled === false && at.facts.said === w.off;
+          && at.replies.said === w.cards && at.replies.disabled === false && at.facts.said === w.off;
         f[lang + "NoTooltip"] = all.every((b) => b.titles === 0);
         f[lang + "Clean"] = errors.length === 0;
         seen[lang] = { at, errors };
@@ -241,7 +273,7 @@ async function main() {
     });
     await leg("sb2", async () => {
       const f = {}, seen = {};
-      const LIVE = ["cards", "intents", "categories", "paths"], OFF = ["facts", "variables", "import", "lint", "changes", "proposals", "archive", "stats", "settings"];
+      const LIVE = ["cards", "intents", "categories", "paths", "variables", "proposals", "archive", "stats"], OFF = ["facts", "import", "lint", "changes", "settings"];
       const LANG_LIVE = ["cards", "intents", "categories", "paths", "proposals"], LANG_OFF = ["facts", "variables", "import", "lint", "changes", "archive", "stats", "settings"];
       for (const lang of ["en", "pl"]) {
         const w = SAYS[lang], { page, errors } = await boot(browser, Object.assign({ pl: lang === "pl" }, O));
@@ -250,7 +282,7 @@ async function main() {
         for (const sec of LIVE.concat(OFF)) {
           await act(page, "section", { "data-v": sec });
           at[sec] = await bar(page);
-          if (OFF.indexOf(sec) >= 0) {
+          if (OFF.indexOf(sec) >= 0 || sec === "proposals") {
             /* a press on the greyed bar gives it no caret, and keys typed at it write nothing */
             const before = await page.evaluate(() => document.querySelector("#main").innerHTML.length);
             await page.evaluate(() => { const q = document.querySelector("#chrome #q"); q.click(); q.focus(); });
@@ -269,10 +301,10 @@ async function main() {
           landed.push(await page.evaluate(() => { const a = document.activeElement; return a ? !!a.closest(".qbar.off, .seg.off") : false; }));
         }
         await page.close();
-        /* Review's stack takes letters as its own keys wherever the caret is not in a field, so there only the bar is read. */
         f[lang + "Off"] = OFF.every((s) => at[s].said === w.off && at[s].disabled === true && at[s].tab === -1 && at[s].opacity === "0.45" && at[s].pressed === false
-          && at[s].typed === "" && (s === "proposals" || at[s].mainSame === true) && at[s].n === 1);
-        f[lang + "Review"] = at.proposals.said === w.off && at.proposals.pressed === false;
+          && at[s].typed === "" && at[s].mainSame === true && at[s].n === 1);
+        /* MOVED: Review's bar takes the caret and the words; its stack's letters are silent while the caret is in it. */
+        f[lang + "Review"] = at.proposals.said === w.proposals && at.proposals.disabled === false && at.proposals.pressed === true && at.proposals.typed === "lamp";
         f[lang + "Live"] = LIVE.every((s) => at[s].disabled === false && at[s].opacity === "1" && at[s].said !== w.off);
         f[lang + "LangLive"] = LANG_LIVE.every((s) => segs[s].here && !segs[s].off && segs[s].acts === segs[s].parts && segs[s].stops === segs[s].parts && segs[s].marked === 1);
         f[lang + "LangOff"] = LANG_OFF.every((s) => segs[s].here && segs[s].off && segs[s].opacity === "0.45" && segs[s].events === "none" && segs[s].acts === 0 && segs[s].stops === 0
@@ -358,6 +390,10 @@ async function main() {
         ["intents", () => act(page, "section", { "data-v": "intents" }), "order"],
         ["categories", () => act(page, "section", { "data-v": "categories" }), "opening"],
         ["paths", () => act(page, "section", { "data-v": "paths" }), "lamp"],
+        ["variables", () => act(page, "section", { "data-v": "variables" }), "greet"],
+        ["archive", () => act(page, "section", { "data-v": "archive" }), "wicks"],
+        ["stats", async () => { await act(page, "section", { "data-v": "stats" }); await act(page, "stats-view", { "data-v": "every" }); }, "south"],
+        ["proposals", () => act(page, "section", { "data-v": "proposals" }), "numbers"],
         ["settings", () => act(page, "to-screen", { "data-v": "settings" }), "theme"],
         ["maintenance", () => act(page, "to-screen", { "data-v": "maintenance" }), "engine"],
         ["admin", () => act(page, "to-admin"), "gre"],
@@ -393,7 +429,7 @@ async function main() {
       f.clean = errors.length === 0;
       await page.close();
       check(held(f), "sb4 Escape clears the words with the caret kept and a second Escape leaves the bar, on Catalogs, the Overview, Replies, Scenarios, Categories,"
-        + " Paths, Settings, Maintenance and Administration; the eraser clears keeping the caret; with find and replace open Escape closes it and the words stay", { f, seen, erased, afterFind, errors });
+        + " Paths, Variables, Archive, Statistics, Review, Settings, Maintenance and Administration; the eraser clears keeping the caret; with find and replace open Escape closes it and the words stay", { f, seen, erased, afterFind, errors });
     });
     await leg("sb5", async () => {
       const { page, errors } = await boot(browser, O);
@@ -440,11 +476,12 @@ async function main() {
         await type(page, lang === "pl" ? "resetuj" : "reset"); const reset = await found(page);
         await type(page, "zzqqxx"); const mtNone = await found(page);
         await page.close();
-        f[lang + "Shape"] = shape.crumb === w.settingsTab && shape.words === own.name.toLowerCase() && shape.heads.indexOf(own.name) >= 0 && shape.marked === 0;
+        /* MOVED (finding 25 of 16 December): no crumb stands above the found page's heading. */
+        f[lang + "Shape"] = shape.crumb === "" && shape.noCrumb && shape.words === own.name.toLowerCase() && shape.heads.indexOf(own.name) >= 0 && shape.marked === 0;
         f[lang + "Hides"] = allRows > own.rows && shape.rows === own.rows && shape.rows < allRows;
         f[lang + "ByName"] = own.rows > 1 && byName === own.rows;
         f[lang + "None"] = none.none === w.noSetting && none.rows === 0;
-        f[lang + "Maint"] = whole.mtRows > 1 && mt.crumb === w.maintTab && mt.words === engine && mt.mtRows >= 1 && mt.mtRows < whole.mtRows && mt.tiles.length === 0 && mt.mtActs.length === 0;
+        f[lang + "Maint"] = whole.mtRows > 1 && mt.crumb === "" && mt.noCrumb && mt.words === engine && mt.mtRows >= 1 && mt.mtRows < whole.mtRows && mt.tiles.length === 0 && mt.mtActs.length === 0;
         f[lang + "MaintByHead"] = whole.mtRows > 0 && byHead.mtRows === whole.mtRows && byHead.heads.indexOf(head) >= 0;
         f[lang + "MaintTiles"] = whole.tiles.length === 6 && relay.tiles.length === 1 && lastStart.tiles.length === 0 && lastStart.mtRows === 1;
         f[lang + "MaintActs"] = whole.mtActs.length === 3 && reset.mtActs.length === 1 && reset.mtActs[0] === whole.mtActs[2];
@@ -452,7 +489,7 @@ async function main() {
         f[lang + "Clean"] = errors.length === 0;
         seen[lang] = { allRows, own, byName, shape, none, whole, mt, head, byHead, relay, lastStart, reset, mtNone, errors };
       }
-      check(held(f), "sb6 the found page: the tab's name as the crumb, the words as the heading, results under their sections' names, nothing on the left marked,"
+      check(held(f), "sb6 the found page: no crumb above it, the words as the heading, results under their sections' names, nothing on the left marked,"
         + " the rest hidden; a section's own name brings it whole; nothing found is one line; in Maintenance a tile that is a reading is searched and one that"
         + " repeats a reading is not, and an act row comes only on a match; English and Polish", { f, seen });
     });
@@ -532,10 +569,120 @@ async function main() {
       f.byName = /team members: 5\b/.test((seen.byName["Night shift"] || {}).text || "") && (seen.byName["Night shift"] || {}).more === "more: 3"
         && names(seen.byName["Night shift"]) === JSON.stringify(["Greta Ilves", "Halina Jorda"]);
       f.back = /team members: 5\b/.test((seen.back["Night shift"] || {}).text || "") && /team members: 2\b/.test((seen.back.Returns || {}).text || "");
+      /* REVIEW: the kinds' counts and the lede count what the words leave, and the whole again once they go */
+      const rv = () => page.evaluate(() => ({ lede: +((/\d+/.exec((document.querySelector("#stkLede") || {}).textContent || "") || [-1])[0]),
+        kinds: Array.from(document.querySelectorAll("#stkKinds .stk-kc b")).reduce((n, b) => n + (+b.textContent || 0), 0),
+        check: +((document.querySelector("#stkKinds .stk-check b") || {}).textContent || -1) }));
+      await act(page, "to-project", { "data-dir": S.dir }); await act(page, "section", { "data-v": "proposals" }); await sleep(600);
+      seen.rvAll = await rv();
+      await type(page, "availability"); await sleep(400); seen.rvFound = await rv();
+      await type(page, ""); await sleep(400); seen.rvBack = await rv();
+      f.review = seen.rvAll.check === 3 && seen.rvAll.lede === seen.rvAll.kinds && seen.rvFound.check >= 1 && seen.rvFound.check < 3
+        && seen.rvFound.lede === seen.rvFound.kinds && seen.rvBack.check === 3 && seen.rvBack.lede === seen.rvAll.lede;
       f.clean = errors.length === 0;
       await page.close();
       check(held(f), "sb9 on a found page the results under a heading are counted as shown: the Library's filters count the catalogs the words leave; a team found by"
-        + " a member shows that member and keeps its size, the rest in its more chip, a team found by its name comes whole, and the numbers stand again when the words go", { f, seen, errors });
+        + " a member shows that member and keeps its size, the rest in its more chip, a team found by its name comes whole, and the numbers stand again when the words go;"
+        + " on Review the kinds' counts and the lede count what the words leave", { f, seen, errors });
+    });
+    await leg("sb10", async () => {
+      const f = {}, seen = {};
+      const PAGES = ["cards", "intents", "categories", "paths", "variables", "proposals", "archive", "stats"];
+      for (const lang of ["en", "pl"]) {
+        const w = SAYS[lang], { page, errors } = await boot(browser, Object.assign({ pl: lang === "pl" }, O));
+        await act(page, "to-project", { "data-dir": S.dir });
+        const said = {};
+        for (const sec of PAGES) { await act(page, "section", { "data-v": sec }); said[sec] = (await bar(page)).said; }
+        /* each page's one line where the words find nothing, in the language on screen */
+        const none = {};
+        for (const sec of ["variables", "archive", "stats", "proposals"]) {
+          await act(page, "section", { "data-v": sec });
+          if (sec === "stats") await act(page, "stats-view", { "data-v": "every" });
+          await sleep(300); await type(page, "zzqqxx"); await sleep(400);
+          none[sec] = await page.evaluate(() => ((document.querySelector("#main [data-none]") || {}).textContent || "").trim());
+          if (sec === "proposals") {
+            /* Review's line where the first thing would stand: small, dim and to the left, as the other pages' */
+            said.rvLine = await page.evaluate(() => { const e = document.querySelector("#stkStage [data-none]"), st = document.querySelector("#stkStage");
+              if (!e || !st) return null; const r = e.getBoundingClientRect(), s = st.getBoundingClientRect(), cs = getComputedStyle(e), p = document.querySelector("#main .lede");
+              return { size: parseFloat(cs.fontSize), color: cs.color, ledeColor: p ? getComputedStyle(p).color : "", align: cs.textAlign,
+                left: Math.round(r.left - s.left), top: Math.round(r.top - s.top) }; });
+          }
+          await type(page, "");
+        }
+        said.none = none;
+        /* Every answer's heads and Archive's revision and date, in the language on screen */
+        await act(page, "section", { "data-v": "stats" }); await act(page, "stats-view", { "data-v": "every" });
+        said.heads = await page.evaluate(() => Array.from(document.querySelectorAll("#main table.desks th")).map((e) => e.textContent.trim()));
+        await act(page, "section", { "data-v": "archive" });
+        said.arch = await page.evaluate(() => Array.from(document.querySelectorAll('#main tr[data-ctx="edition"]')).map((r) =>
+          Array.from(r.querySelectorAll("td")).slice(0, 2).map((d) => d.textContent.replace(/\u00a0/g, " ").trim())));
+        await page.close();
+        f[lang + "Says"] = PAGES.every((sec) => said[sec] === w[sec]) && new Set(PAGES.map((sec) => said[sec])).size === PAGES.length;
+        f[lang + "None"] = Object.keys(none).every((sec) => none[sec] === w.none[sec]);
+        const rl = said.rvLine;
+        f[lang + "ReviewLine"] = !!rl && rl.size <= 15 && rl.align !== "center" && rl.left < 40 && rl.top < 120 && rl.color === rl.ledeColor;
+        f[lang + "Heads"] = JSON.stringify(said.heads) === JSON.stringify(lang === "pl" ? ["Członek zespołu", "Wydanie"] : ["Team member", "Revision"]);
+        f[lang + "Archive"] = said.arch.length === 3 && said.arch.every((r) => (lang === "pl" ? /^wer\. \d$/ : /^rev \d$/).test(r[0]))
+          && JSON.stringify(said.arch.map((r) => r[1])) === JSON.stringify(EDITIONS.map((e) => e.edition).reverse());
+        f[lang + "Clean"] = errors.length === 0;
+        seen[lang] = { said, errors };
+      }
+      /* each new page narrowed by a word from its own rows, and emptied by words that match nothing */
+      const { page, errors } = await boot(browser, O);
+      await act(page, "to-project", { "data-dir": S.dir });
+      const COUNT = { variables: "#main .vr-list .vr-li", archive: '#main tr[data-ctx="edition"]', stats: "#main table.desks tr:not(:first-child)" };
+      const NARROW = { variables: "greet", archive: "wicks", stats: "south" };
+      const count = (sel) => page.evaluate((sel) => document.querySelectorAll(sel).length, sel);
+      for (const sec of Object.keys(COUNT)) {
+        await act(page, "section", { "data-v": sec });
+        if (sec === "stats") await act(page, "stats-view", { "data-v": "every" });
+        await sleep(300);
+        const all = await count(COUNT[sec]);
+        await type(page, NARROW[sec]); await sleep(400);
+        const narrowed = await count(COUNT[sec]);
+        await type(page, "zzqqxx"); await sleep(400);
+        const nothing = await count(COUNT[sec]);
+        const unpublished = await page.evaluate(() => /never published/.test(document.querySelector("#main").textContent));
+        const line = await page.evaluate(() => Array.from(document.querySelectorAll("#main [data-none]")).map((e) => e.textContent.trim()));
+        await type(page, ""); await sleep(300);
+        const lineGone = await page.evaluate(() => document.querySelectorAll("#main [data-none]").length === 0);
+        f[sec] = all > 1 && narrowed >= 1 && narrowed < all && nothing === 0 && !unpublished && line.length === 1 && line[0] === SAYS.en.none[sec] && lineGone;
+        seen[sec] = { all, narrowed, nothing, unpublished, line, lineGone };
+      }
+      /* Review: the pile's things narrowed, and words that match nothing say so in one line */
+      await act(page, "section", { "data-v": "proposals" }); await sleep(600);
+      const lede = () => page.evaluate(() => +((/\d+/.exec((document.querySelector("#stkLede") || {}).textContent || "") || [-1])[0]));
+      const rvAll = await lede();
+      await type(page, "availability"); await sleep(400);
+      const rvFound = await lede();
+      await type(page, "zzqqxx"); await sleep(400);
+      const rvNone = await page.evaluate(() => ({ n: +((/\d+/.exec((document.querySelector("#stkLede") || {}).textContent || "") || [-1])[0]),
+        line: ((document.querySelector("#stkStage [data-none]") || {}).textContent || "").trim() })); /* MOVED: the line was the stack's large h2 */
+      f.review = rvAll === 3 && rvFound >= 1 && rvFound < rvAll && rvNone.n === 0 && rvNone.line === SAYS.en.none.proposals;
+      seen.review = { rvAll, rvFound, rvNone };
+      /* the catalog's tab keeps its words while another tab is in front, on Archive */
+      await act(page, "section", { "data-v": "archive" }); await type(page, "wicks");
+      await act(page, "to-project", { "data-dir": B.dir });
+      const away = await bar(page);
+      await press(page, '#tabs [data-act="to-project"][data-dir="' + S.dir.replace(/\\/g, "\\\\") + '"]');
+      const back = await bar(page), backRows = await count(COUNT.archive);
+      f.kept = away.value === "" && back.value === "wicks" && backRows === 1;
+      seen.kept = { away: away.value, back: back.value, backRows };
+      /* a section named on the left clears them: from Variables to Archive, from Archive to Statistics, from Statistics to Review */
+      const cleared = {};
+      for (const [from, to, words] of [["variables", "archive", "greet"], ["archive", "stats", "wicks"], ["stats", "proposals", "south"]]) {
+        await act(page, "section", { "data-v": from }); await type(page, words);
+        await press(page, '#rail [data-act="section"][data-v="' + to + '"]');
+        cleared[from] = (await bar(page)).value;
+      }
+      f.cleared = Object.values(cleared).every((v) => v === "");
+      seen.cleared = cleared;
+      f.clean = errors.length === 0;
+      seen.errors = errors;
+      await page.close();
+      check(held(f), "sb10 the bar says what it searches on each catalog page, each its own words (Replies, Scenarios, Categories, Paths, Variables, Review,"
+        + " Archive, Statistics), English and Polish; on Variables, Archive, Statistics and Review typing narrows the page and words matching nothing leave"
+        + " none, Review saying so; the tab keeps its words; a section chosen on the left clears them", { f, seen });
     });
   } finally {
     await browser.close();

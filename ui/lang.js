@@ -135,7 +135,19 @@
     "Change catalogs folder": "Zmień folder katalogów",
     "New catalog": "Nowy katalog",
     "Close catalog": "Zamknij katalog",
-    "Search replies, scenarios and categories": "Szukaj odpowiedzi, sytuacji i kategorii",
+    /* What the bar says on each catalog page, and what a page says when its words find nothing: the designer's words. */
+    "Search replies": "Szukaj odpowiedzi",
+    "Search scenarios": "Szukaj sytuacji",
+    "Search categories": "Szukaj kategorii",
+    "Search replies by title": "Szukaj odpowiedzi po tytule",
+    "Search variables": "Szukaj zmiennych",
+    "No variable matches this search.": "Żadna zmienna nie pasuje do tego wyszukiwania.",
+    "Search what waits": "Szukaj wśród oczekujących",
+    "Nothing that waits matches this search.": "Nic z\u00a0oczekujących nie pasuje do tego wyszukiwania.",
+    "Search revisions": "Szukaj wydań",
+    "No revision matches this search.": "Żadne wydanie nie pasuje do tego wyszukiwania.",
+    "Search statistics": "Szukaj w\u00a0Statystykach",
+    "Nothing in Statistics matches this search.": "Nic w\u00a0Statystykach nie pasuje do tego wyszukiwania.",
     "All": "Wszystkie",
     "Published": "Opublikowane",
     "Read by a team": "Czytane przez zespół",
@@ -185,6 +197,8 @@
     "{N} rev": "{N} wersja",
     "{N} revs": "{N} wersji",
     /* The status bar's arrival line counts FILES with a row still waiting. */
+    "{N} file": "{N} plik",
+    "{N} files": "{N} plików",
 
     /* THE REVIEW DISC'S TITLE IS A HEAD LABEL BEHIND A COLON, the count after it bare, as the review door counts. */
     "Review: {WAITING}": "Do przejrzenia: {WAITING}",
@@ -1399,7 +1413,7 @@
       "Każdy komputer w zespole to członek zespołu. Tutaj wyłącza się z zespołu tych, którzy nie powinni już w nim być.",
     "Bring in the replies you already have": "Odpowiedzi, które już istnieją",
     /* S1: tour does not promise Proposals for an empty catalog */
-    "Point this at a spreadsheet or an export and Studio reads it here, on this computer. It shows you what it made of every column and lets you correct the guesses before anything is kept. Into an empty catalog the rows go straight in; once it has replies, they land in <b>Proposals</b>, not in the catalog, so an import you dislike is discarded rather than undone.<br><br>Under Catalogs, <b>Bring in your replies</b> turns any file into a new catalog, a whole catalog file included.":
+    "Point this at a spreadsheet or an export and Studio reads it here, on this computer. It shows you what it made of every column and lets you correct the guesses before anything is kept. Into an empty catalog the rows go straight in; once it has replies, they land in <b>Proposals</b>, not in the catalog, so an import you dislike is discarded rather than undone.<br><br>Under Catalogs, <b>Import replies</b> turns any file into a new catalog, a whole catalog file included.":
       "Wystarczy wskazać arkusz albo eksport, a Studio odczyta go tutaj, na tym komputerze. Pokaże, co rozpoznało w każdej kolumnie, i pozwoli poprawić to przed zapisaniem czegokolwiek. Do pustego katalogu wiersze trafiają od razu; gdy katalog ma już odpowiedzi, trafiają do <b>Propozycji</b>, a nie do katalogu, więc nieudany import wystarczy odrzucić, bez cofania.<br><br>W części Katalogi przycisk <b>Importuj odpowiedzi</b> tworzy z każdego pliku nowy katalog, również z całego pliku katalogu.",
     "Every reply, in every language": "Każda odpowiedź w każdym języku",
     "One row a reply. A language gets a column, and the column says whether that reply has text in it yet, not what the text is. <b>empty</b> is a reply waiting for its translation, which is a state and not a fault: the catalog publishes as it stands and a desk set to that language shows the first language instead of a gap.<br><br>Add or remove a language under <b>Catalog details</b> in the list at the left, and a column appears here.":
@@ -1480,6 +1494,7 @@
     /* The copywriter's words for the shortcuts registry (board 965, S4), 2026-11-09 04:51 and 04:52, word for word. */
     "Rename what is focused, where it stands": "Zmienia nazwę zaznaczonego elementu w miejscu",
     "Open the Maintenance tab: readings about this computer, and its recovery tools": "Otwiera zakładkę Konserwacja: odczyty tego komputera i narzędzia naprawcze",
+    "Open the Administration tab: the licence, its teams and its seats": "Otwiera kartę Administracja: licencja, jej zespoły i miejsca",
     "Go to the Overview: this Studio at a glance": "Przechodzi do Przeglądu: to Studio w skrócie",
     "Find and replace text across the catalog": "Wyszukuje i zamienia tekst w całym katalogu",
     "Take back what was just done, while its Undo button is on screen": "Cofa to, co właśnie zrobiono, dopóki na ekranie jest przycisk Cofnij",
@@ -1691,12 +1706,15 @@
     /* The maker line; "Stardust" in it becomes the link, in either language. */
     "Made by Stardust.": "Etiuda Studio. Tworzy je Stardust.",
     "draft saved": "szkic zapisany",
+    "saving the draft…": "zapisywanie szkicu…",
     "changes waiting to be written to the folder": "zmiany czekają na zapis w folderze",
     "a change was not saved": "nie udało się zapisać zmiany",
     "published rev {REV}": "wersja\u00a0{REV} opublikowana",
     "Catalog folder: {FOLDER}": "Folder katalogu: {FOLDER}",
+    "Etiuda Studio {VERSION}": "Etiuda Studio {VERSION}",
     /* The maximise button's name, the desk's words; "Restore" is the card's own word, and the same. */
     "Maximise": "Maksymalizuj",
+    "Made by Stardust": "Tworzy je Stardust",
 
     /* ---- THE PROJECT'S OWN SETTINGS, AND THE LANGUAGES IT DECLARES (board 579) ---------------
      *
@@ -2856,7 +2874,9 @@
     "Confirm these termini": "Potwierdź stacje końcowe",
     "Termini are listed but not counted: most paths are meant to reach one.": "Stacje końcowe są na liście, ale nie liczą się jako uwagi: większość ścieżek ma do którejś dojechać.",
     "Shift+Enter adds the reply and carries the path on from it.": "Shift+Enter dodaje odpowiedź i od niej prowadzi ścieżkę dalej.",
-    "Bring in your replies": "Importuj odpowiedzi",
+    "Import replies": "Importuj odpowiedzi",
+    /* Where Export replies from a catalog's menu wrote the sheet: the designer's words. */
+    "Replies exported to {FOLDER}.": "Odpowiedzi wyeksportowano do folderu {FOLDER}.",
     "Spreadsheet": "Arkusz",
     "Scenarios, separated by ;": "Sytuacje, rozdzielone średnikiem",
     "This will make {CARDS}, {CATS} and {INTENTS}.": "Powstanie: {CARDS}, {CATS} i {INTENTS}.",
@@ -3110,6 +3130,7 @@
     "Nothing is written until you land them.": "Nic nie trafia do katalogu przed zapisaniem.",
     "Later": "Później",
     "Review ##verb": "Przejrzyj",
+    "Proposals: {FILES}": "Propozycje: {FILES}",
     "Decided": "Rozstrzygnięte",
     /* ---- THE STACK, the Review door's screen: the copywriter's, as
      * written. A key ending " ##door", " ##card" or " ##tag" is her word where the same English already says another
@@ -4293,6 +4314,7 @@
     "{N} months ago": "{N} miesiące temu",
     "{N} years ago": "{N} lata temu",
     "{N} revs": "{N} wersje",
+    "{N} files": "{N} pliki",
     "{N} replies": "{N} odpowiedzi",
     "{N} parts": "{N} części",
     "{N} places": "{N} miejsca",

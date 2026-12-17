@@ -171,7 +171,8 @@ body:not(.s-max) #winMax .win-g-restore,body.s-max #winMax .win-g-max{display:no
 .pane>h3.t{text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink)}
 .pane.scroll{display:flex;flex-direction:column;min-height:0}
 .pane.scroll>.sc{overflow:auto;min-height:0}
-h1{font:350 26px/1.2 var(--sans-display);margin:0 0 4px}
+/* A PAGE'S TITLE IS SETTINGS' TITLE: one weight, size and line for every page (.sx-page h2, .mt-head h1). */
+h1{font:300 30px/1.15 var(--sans-display);margin:0 0 4px}
 h2{font:600 17px var(--sans);margin:0 0 3px}
 .lede{color:var(--dim);font-size:13.5px;margin:0 0 14px}
 /* A catalog's rail is taller than Studio's 560px window, so it scrolls downwards rather than clip its foot (Archive,
@@ -436,45 +437,38 @@ input.field.naming{height:28px;padding:0 7px;font-weight:inherit}
 .ab-legal b{color:var(--ink);font-weight:600}
 .ab-credit{margin:14px 0 2px;font-size:12.5px;line-height:1.6;color:var(--dim)}
 .ab-credit a{color:inherit;text-decoration:underline;text-underline-offset:3px}
-/* THE STATUS TEXT (board 1081): no bar. The words lie over the window from its left edge, over the rail and the page, 12.5px on 17px,
-   7px from the foot; the ticked replies' bar lifts them by its height (--undo-lift). They run on to the action buttons, never
-   under them (--stx-max, set by ui/app.js stxFit), and the folder's path is cut first. Behind the words alone a ::before reaches 8px
-   beyond them and 16px at the sides, blurs a little and tints with --bg, masked to nothing on all four sides: no edge, never a band.
-   It takes no pointer but its one button. An event stands in the lower line, and a problem under it takes that line. */
-.sbar{position:fixed;left:14px;bottom:calc(7px + var(--undo-lift,0px));z-index:3;display:flex;flex-direction:column-reverse;align-items:flex-start;
-  max-width:var(--stx-max,calc(100vw - 28px));margin:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none;
-  font-size:12.5px;line-height:17px;color:var(--ink);white-space:nowrap}
-.sbar .stx{position:relative;display:flex;align-items:center;gap:14px;max-width:100%;height:17px;
-  text-shadow:0 0 2px var(--bg),0 0 4px var(--bg)}
-.sbar .stx[hidden]{display:none}
-.sbar .stx::before{content:"";position:absolute;z-index:-1;inset:-8px -16px;background:color-mix(in srgb,var(--bg) 26%,transparent);
-  backdrop-filter:blur(2.5px);
-  mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.25) 5px,rgba(0,0,0,.75) 11px,#000 16px,#000 calc(100% - 16px),rgba(0,0,0,.75) calc(100% - 11px),rgba(0,0,0,.25) calc(100% - 5px),transparent),linear-gradient(transparent,rgba(0,0,0,.25) 3px,rgba(0,0,0,.75) 7px,#000 10px,#000 calc(100% - 10px),rgba(0,0,0,.75) calc(100% - 7px),rgba(0,0,0,.25) calc(100% - 3px),transparent);
-  mask-composite:intersect}
-.sbar .sb-p{flex:0 1 auto;min-width:0;white-space:nowrap}
-.sbar .sb-dir{flex:0 1000 auto;overflow:hidden;white-space:nowrap;min-width:0;color:color-mix(in srgb,var(--ink) 78%,transparent)}
-.sbar b,.sbar i{font-style:normal;font-weight:600;color:var(--ink)}
+/* F3: the window's last strip, under the work area and any bar above it; the corner discs stand
+   their 22px clear of it rather than of the window's edge. */
+.sbar{flex:0 0 auto;height:26px;display:flex;align-items:center;gap:14px;padding:0 var(--app-pad);
+  background:var(--chrome);border-top:1px solid var(--line);font-size:12px;color:var(--dim);
+  position:relative;z-index:2;white-space:nowrap;overflow:hidden}
+.sbar .sp{flex:1 1 auto}
+.sbar .sb-l{display:flex;align-items:center;gap:14px;min-width:0;overflow:hidden}
+.sbar .sb-dir{overflow:hidden;white-space:nowrap;min-width:0}
+.sbar i{font-style:normal;color:var(--ink)}
+.sbar .chip{margin-left:8px}
+.sbar .btn.sm{height:20px;padding:0 8px;font-size:11.5px}
+.t-title .chip,.cap .nm .chip{margin-left:8px}
 .sbar .dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:1px;
   background:#16a34a}
-.sbar .bad{display:inline-flex;align-items:center;gap:7px;color:#a34a08;font-weight:600}
-:root[data-theme=dark] .sbar .bad,:root[data-theme=dark] .sbar .bad .ic{color:#f5a623}
-.sbar svg{width:14px;height:14px;flex:0 0 auto}
-.sbar .bad .ic,.sbar .bad svg{width:15px;height:15px;color:inherit}
-.sbar .stx-go{pointer-events:auto;border:0;background:none;padding:0;font:600 12.5px var(--sans);color:var(--ink);text-decoration:underline;
-  text-underline-offset:3px;cursor:pointer}
-/* On Review the words take the keys' line while they show. */
-body:has(#sbar .stx:not([hidden])) .stk-hint{visibility:hidden}
-/* The list of pages and the page end 28px lower than their last row, so what lies under a lasting problem can be scrolled clear. */
-.rail{padding-bottom:28px}
-.va .main{padding-bottom:12px} /* with the page's own 16px: 28px below the last row */
+/* On its way, the dot dims; held or refused, it is an empty ring, which asks for a look without a red. */
+.sbar .dot.saving{background:var(--line-strong)}
+.sbar .dot.held,.sbar .dot.refused{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.sbar .sb-st[data-state="held"],.sbar .sb-st[data-state="refused"]{color:var(--ink)}
+.sbar .sb-r{display:flex;align-items:center;gap:5px;flex:0 0 auto}
+.sbar svg{width:14px;height:14px;color:var(--mark);flex:0 0 auto}
+.sbar a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+#discs{bottom:calc(22px + 26px)}
 /* THE UPDATE OFFER (board 991; the product designer's ruling): Overview's strip, one line across the page
    above the number cards, in the look of the Library card's strip (button.lw-rc.more under the cards) on a solid accent-soft
-   ground, the selected section's tint; and the Menu's row for it, an ordinary button. */
+   ground, the selected section's tint; and the status bar's quiet accent mark beside the version, an ordinary button. */
 .up-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 14px;margin:0 0 14px;border:1px solid var(--sx-sel-ring);
   border-radius:var(--radius);background:var(--sx-sel-bg);font-size:13.5px}
 /* The words are never cut: where the window is too narrow for one line, the two buttons go under them. */
 .up-strip b{font:600 14px var(--sans);color:var(--mark)}
 .up-strip .sp{flex:1 1 auto}
+.sbar .sb-up{height:auto;border:0;background:transparent;padding:0 0 0 4px;font:inherit;color:var(--mark)}
+.sbar .sb-up:hover{text-decoration:underline;text-underline-offset:3px}
 
 /* .miss CLEARS 4.5:1 ON A SELECTED ROW IN BOTH THEMES AND STAYS QUIETER THAN --dim: the canvas's
    #9aa4b2 is 2.52:1 on white, and louder than --dim on the dark panel. */
@@ -2005,6 +1999,7 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
   justify-content:center;gap:8px;text-align:center}
 #main .stk-empty h2{font:350 26px/1.2 var(--sans-display);margin:0}
 #main .stk-empty .lede{margin:0}
+.stk-empty.stk-none{display:block;top:0;bottom:auto;padding-top:14px;text-align:left}
 .stk-tray{display:flex;flex-direction:column;min-height:0;padding-bottom:70px}
 .stk-th{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .stk-th h3{margin:0;font:600 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
@@ -2074,7 +2069,8 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 .stk-stage.stk-fresh .stk-card,.stk-stage.stk-fresh .stk-pile{transition:none}
 .roll{display:inline-grid;overflow:hidden;vertical-align:bottom}
 .roll>span{grid-area:1/1}
-/* ---- REVIEW IN PLACE (board 862): the blue bubble for a desk's file and the review beside its list. ---- */
+/* ---- REVIEW IN PLACE (board 862): the blue bubble for a desk's file, the review beside its list, and
+   the status bar's line for a file that came in. ---- */
 #arrive{top:0;left:0;z-index:241;width:min(300px,calc(100vw - 28px))}
 #arrive h3{margin:0 0 6px;font-size:15px;font-weight:700;letter-spacing:-.2px;font-family:var(--sans-display)}
 #arrive p{margin:0 0 8px;font-size:13px;line-height:1.45;color:var(--bub-dim);text-wrap:balance}
@@ -2104,6 +2100,7 @@ button.stk-src:hover,button.stk-src:focus-visible{color:var(--ink);text-decorati
 .rv-in table.rvq .ed{margin:0;font-size:14px;line-height:1.6}
 .rv-in table.rvq .ed del{color:var(--dim);text-decoration-thickness:1.5px}
 .rv-in table.rvq .ed ins{text-decoration:underline 2px var(--mark);text-underline-offset:3px}
+.sbar .sb-in{white-space:nowrap;color:var(--ink)}
 
 /* ---- THE VISION IDEAS (board 862), the designer's three sheets in Studio's own type, panes and hairlines ----
    THE DESK'S CATEGORY HUES, one palette for both themes as the engine's own (src/template.html at the pin, --e-c0 to 7):
@@ -2986,10 +2983,6 @@ body.s-test-service .scrim.press{top:calc(var(--s-tb-h) + var(--band-h))}
 :root[data-hand=pointer] :is(.rail,.sx-nav):hover a:focus-visible:not(:hover):not(.on){background:transparent}
 :root[data-hand=keys] :is(.rail,.sx-nav) a:hover:not(:focus-visible):not(.on){background:transparent}
 .sx-page{flex:1 1 auto;min-width:0;overflow:auto;padding:24px 32px 32px}
-.sx-crumb{color:var(--dim);font-size:13px;margin-bottom:2px}
-a.sx-crumb{position:relative;z-index:1;background:var(--bg);box-shadow:0 0 0 3px var(--bg);-webkit-box-decoration-break:clone;box-decoration-break:clone;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}
-a.sx-crumb:hover,a.sx-crumb:focus-visible{color:var(--ink);text-decoration-color:currentColor}
-.sx-crumb+h2{margin-top:10px}
 .sx-page h2{font:300 30px/1.15 var(--sans-display);margin:0 0 4px}
 .sx-page .lede{margin:0 0 20px;font-size:14px}
 /* ALL SETTINGS STANDS IN COLUMNS WHERE THE WINDOW IS WIDE, as the desk's does: one below 1100 px of window, two
@@ -3321,6 +3314,9 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 [data-rows] [data-rw].ac-me:hover{background-color:color-mix(in srgb,var(--si-ok) 8%,var(--panel))}
 .adm-tab-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--state-look);margin-right:2px}
 #btnAcct.si-ask-dot{position:relative}
+#btnMenu.adm-ask-dot{position:relative}
+#btnMenu.adm-ask-dot::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--state-look);box-shadow:0 0 0 2px var(--chrome)}
+#menuList .mi .adm-tab-dot{margin:0 0 0 6px}
 #btnAcct.si-ask-dot::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--mark);box-shadow:0 0 0 2px var(--chrome)}
 /* The way back to the door at the rail's foot, and the band's account panel. */
 .rail:has(> .si-rf){display:flex;flex-direction:column}
@@ -3433,8 +3429,7 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 .dlg.bub input:focus-visible,.dlg.bub textarea:focus-visible{outline:2px solid #fff;outline-offset:2px}
 /* THE UNDO IS THE DESK'S TOAST (ui/app.js paintUndo): the green pill at the foot of the window, in the toast's own fill, ink, padding,
    width and place, with Undo and the close control inside it. It hangs from no control and takes no room from the work area; it
-   stands over the bulk bar's height (--undo-lift, undoLift) and, in a window too narrow to stand beside the corner's discs, over them.
-   Its 26px foot keeps it clear of the status text's line (7px and 17px tall). */
+   stands over the bulk bar's height (--undo-lift, undoLift) and, in a window too narrow to stand beside the corner's discs, over them. */
 :root{--ok:#0a7d4a;--toast-btn:#fff;--toast-btn-ink:#0a7d4a}
 :root[data-theme=dark]{--ok:#4ec98a;--toast-btn:#d1fae5;--toast-btn-ink:#065f46}
 #undo{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:calc(26px + var(--undo-lift,0px));z-index:300;gap:12px;
@@ -3734,7 +3729,6 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
 #main.adm .adm-note p{margin:0;font-size:13px;text-wrap:pretty}
 /* The acts on one person: the bar's found page (people, then teams), the panel's rows that open an act, and what was pressed, marked
    while its bubble hangs from it. */
-#main.adm .adm-crumb{color:var(--dim);font-size:13px;margin:0 0 2px}
 #main.adm .res-h{font:600 15px var(--sans);margin:22px 0 10px;color:var(--ink)}
 #main.adm .adm-found{list-style:none;margin:0;padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
 #main.adm .adm-none{margin:0;padding:10px 0;font-size:14px;color:var(--dim)}
@@ -3952,16 +3946,16 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
   <!-- THE DISCS IN THE CORNER (board 616). Static, like the band's two buttons and like
        the engine's own pair: ui/app.js gives each its glyph, its title and its state, and the
        element itself stays put so that a disc arriving can fade in rather than appear. Order
-       reads right to left, as the corner does: the making act nearest the corner, then the
-       review. -->
+       reads right to left, as the corner does: Publish nearest the corner, then the making act,
+       then the review. -->
   <div class="discs" id="discs" hidden>
     <button type="button" class="disc q" id="discReview" data-act="disc-review"
             tabindex="-1" aria-hidden="true"></button>
     <button type="button" class="disc q eds" id="discEds" data-act="eds-fab"
             tabindex="-1" aria-hidden="true"></button>
     <button type="button" class="disc" id="discImport" data-act="import"></button>
-    <button type="button" class="disc solid" id="discPublish" data-act="publish"></button>
     <button type="button" class="disc" id="discNew" data-act="card-new"></button>
+    <button type="button" class="disc solid" id="discPublish" data-act="publish"></button>
   </div>
   <!-- THE MARKER PEN'S PANEL (board 604). Static, like the corner's discs and for the same reason:
        an innerHTML container would re-create these elements on every paint. It sits outside
@@ -3976,12 +3970,11 @@ input.field.si-link-f{flex:1 1 auto;min-width:0;width:auto;height:28px;font:400 
     <i aria-hidden="true"></i>
   </div>
   <div class="foot" id="foot" hidden></div>
-  <!-- THE STATUS TEXT (board 1081), words over the page and no bar. Static, like the discs: ui/app.js paintStatus() fills
-       the event's line and the problem's, and says only the save states that need a person into its own polite region,
-       so a keystroke's traffic is never spoken. Neither line is a live region: what a reader hears is that region and #said. -->
+  <!-- THE STATUS BAR (F3, 2026-10-06), the window's last strip. Static, like the discs: ui/app.js
+       paintStatus() fills its two halves and says only the save states that need a person into its
+       own polite region, so a keystroke's traffic is never spoken. -->
   <footer class="sbar" id="sbar">
-    <span class="stx" id="sbProblem" hidden></span>
-    <span class="stx" id="sbEvent" hidden></span>
+    <span class="sb-l" id="sbLeft"></span><span class="sp"></span><span class="sb-r" id="sbRight"></span>
     <span class="sr" id="sbSaid" role="status" aria-live="polite"></span>
   </footer>
   <!-- THE STATUS LINE (sense pass 3, item 26). Static, outside #main, because a live region a

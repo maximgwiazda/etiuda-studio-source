@@ -10,7 +10,7 @@
  *        intent's cards
  *   is3  the wizard's mapping step says what the mapping will make, by count and by name, says what a comma cell does, and
  *        names the separator in the intents field
- *   is4  Projects has one door, "Bring in your replies", in its chrome over the empty state too (whose block keeps no button,
+ *   is4  Projects has one door, "Import replies", in its chrome over the empty state too (whose block keeps no button,
  *        tests/launch-mark.mjs 1b), and Import catalog is gone from the chrome; the door sends a catalog to the upgrade and anything else to the wizard as a new project
  *   is5  the rail's row that holds the spreadsheet export is named for it
  *   is6  every leg ran
@@ -129,7 +129,7 @@ async function main() {
   const toUpgrade = pg.page.S.cover === "upgrade";
   pg.page.S.cover = null;
   await pg.page.ACTS.bring();
-  check(/data-act="bring"[^>]*>[^]*?Bring in your replies/.test(pRail) && !/data-act="bring"/.test(chrome) && !/data-act="v1-pick"/.test(chrome) && !/data-act="open-catalog"/.test(chrome)
+  check(/data-act="bring"[^>]*>[^]*?Import replies/.test(pRail) && !/data-act="bring"/.test(chrome) && !/data-act="v1-pick"/.test(chrome) && !/data-act="open-catalog"/.test(chrome)
         && toUpgrade && said.join(" | ") === "upgrade older.js | wizard replies.csv into \"\""
         && !!pg.page.S.wiz && pg.page.S.wiz.into === false,
     "is4 Projects has one door for any file, in its panel, and it sends a catalog to the upgrade and a"

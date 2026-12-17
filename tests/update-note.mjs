@@ -420,11 +420,9 @@ async function pageLegs(ck) {
     && main.indexOf('<div class="canvas') > main.indexOf('<div class="up-strip">'),
     "un13a Overview's strip, under the head's lede and totals and above the canvas: the version, See what's new with its hover, Later "
     + "(MOVED with the canvas. Was: \"under the lede and above the number cards\"): " + JSON.stringify(text(strip)));
-  /* MOVED (the status bar went, board 1081): the offer's quiet mark was the bar's, beside the version; it is the Menu's row, after About, an
-     ordinary button that opens the same page. */
-  const menu = text(en.P.menuHtml());
-  ck(/About Etiuda Studio\s*0\.1\.0\s*0\.2\.0 available$/.test(menu.trim()) && /data-act="update-open"[^>]*>(?:(?!<\/button>).)*0\.2\.0 available/.test(en.P.menuHtml()),
-    "un13b the Menu's row after About, an ordinary button that opens the page: " + JSON.stringify(menu.trim()));
+  const bar = text(en.P.statusRightHtml());
+  ck(/Etiuda Studio 0\.1\.0 0\.2\.0 available · Made by Stardust/.test(bar) && /class="sb-up" data-act="update-open"/.test(en.P.statusRightHtml()),
+    "un13b the status bar's quiet mark beside the version, an ordinary button that opens the page: " + JSON.stringify(bar));
   /* MOVED (About in Settings): the About is Settings' About section, read from its page (was: the About cover's Version row,
      "This version: 0.1.0" above "Newest available: 0.2.0"); the version stands large, the newest beside it. */
   const aboutOf = (x) => { x.P.S.sx.sec = "about"; x.P.S.sx.q = ""; return text(x.P.sxPageHtml()); };
@@ -435,20 +433,20 @@ async function pageLegs(ck) {
   await en.P.ACTS["update-later"]();
   const after = en.home.node("#main").innerHTML;
   ck(calls.length === 2 && calls[0].length === 1 && calls[0][0] === "open" && calls[1][0] === "later"
-    && after.indexOf("up-strip") < 0 && /0\.2\.0 available/.test(text(en.P.menuHtml())),
-    "un13d See what's new asks the shell by name, with no address; Later asks the shell, the strip goes and the Menu's row stays: " + JSON.stringify(calls));
+    && after.indexOf("up-strip") < 0 && /0\.2\.0 available/.test(text(en.P.statusRightHtml())),
+    "un13d See what's new asks the shell by name, with no address; Later asks the shell, the strip goes and the status bar's mark stays: " + JSON.stringify(calls));
   const pl = pageWith(OFFER, "pl");
   const plStrip = text((/<div class="up-strip">(.*?)<\/div>/.exec(pl.home.node("#main").innerHTML) || [])[1]);
-  ck(plStrip === "Dostępna jest nowa wersja Etiudy Studio: 0.2.0 Co nowego Później" && /dostępna 0\.2\.0/.test(text(pl.P.menuHtml())),
+  ck(plStrip === "Dostępna jest nowa wersja Etiudy Studio: 0.2.0 Co nowego Później" && /dostępna 0\.2\.0/.test(text(pl.P.statusRightHtml())),
     "un13e in Polish, the copywriter's words: " + JSON.stringify(plStrip));
   const newest = pageWith({ running: "0.1.0", about: "newest", offer: null }), unchecked = pageWith({ running: "0.1.0", about: "unchecked", offer: null });
-  ck(newest.home.node("#main").innerHTML.indexOf("up-strip") < 0 && text(newest.P.menuHtml()).indexOf("available") < 0
+  ck(newest.home.node("#main").innerHTML.indexOf("up-strip") < 0 && text(newest.P.statusRightHtml()).indexOf("available") < 0
     && /This is the newest version\./.test(aboutOf(newest))
     && /Whether a newer version exists could not be checked just now\. This one works as it is\./.test(aboutOf(unchecked)),
-    "un13f no offer: no strip, no row, and About says the newest, or that it could not check");
+    "un13f no offer: no strip, no mark, and About says the newest, or that it could not check");
   const none = pageWith(null, "en", true);
   const dlg = aboutOf(none);
-  ck(none.home.node("#main").innerHTML.indexOf("up-strip") < 0 && text(none.P.menuHtml()).indexOf("available") < 0 && none.P.menuHtml().indexOf("update-open") < 0
+  ck(none.home.node("#main").innerHTML.indexOf("up-strip") < 0 && text(none.P.statusRightHtml()) === "Etiuda Studio 0.1.0 · Made by Stardust"
     && dlg.indexOf("newest") < 0 && dlg.indexOf("could not be checked") < 0,
     "un13g with no answer from the shell, nothing anywhere");
 }
