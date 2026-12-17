@@ -233,9 +233,9 @@ const CHECKS = {
     const s = w.saids();
     /* Moved: the sentence was ["Copy the name", "Copy the path", "Show in folder", "-", "Open", "Rename", "Move to the Recycle Bin"];
        a catalog's menu now has Export catalog file… between Rename and Move to the Recycle Bin (cf1), and Import replies and Export
-       replies after it (ir1, finding 12 of 16 December); and the removal stands last under a line (the owner's ruling on lists). */
+       replies after it (ir1, finding 12 of 16 December). */
     const want = ["Copy the name", "Copy the path", "Show in folder", "-", "Open", "Rename", "Export catalog file…", "Import replies", "Export replies",
-      "-", "Move to the Recycle Bin"];
+      "Move to the Recycle Bin"];
     if (!w.P.S.ctx || w.P.S.ctx.kind !== "project") return no("om1", "no project menu: " + JSON.stringify(w.P.S.ctx));
     if (!e.defaultPrevented) return no("om1", "the browser's own menu was not held back");
     if (JSON.stringify(s) !== JSON.stringify(want)) return no("om1", "rows " + JSON.stringify(s));

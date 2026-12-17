@@ -172,10 +172,12 @@ const RETIRED = { INTENT: "{SCENARIO_INSTRUMENTAL}", TOPIC: "{SCENARIO_NOMINATIV
 const retiredSpelling = (name, raw) => Object.prototype.hasOwnProperty.call(RETIRED, name) && !(name === "Z" && /^\{Z:/.test(raw)); /* plant:lint-z-args */
 const retiredAs = (name, args, code) => (RETIRED[name] === "z" ? (code === "pl" ? "z" : "") /* plant:lint-z-outside-polish */
   : RETIRED[name].slice(0, -1) + (args || "") + "}");
+/* A catalog's own variables; a list that is no list (the reader's "variables.list: not a list") is none, so the lint still answers. */
+const ownVars = (catalog) => { const l = catalog && catalog.variables && typeof catalog.variables === "object" ? catalog.variables.list : null; return Array.isArray(l) ? l : []; };
 function tokensMet(catalog, engineTokens, engineLines) {
   const tokens = engineTokens || [];
   const polish = ((catalog && catalog.langs) || []).some((l) => (l && typeof l === "object" ? l.code : l) === "pl");
-  const own = (((catalog && catalog.variables) || {}).list || []).map((d) => d && d.name);
+  const own = ownVars(catalog).map((d) => d && d.name);
   const nearOf = tokens.filter((t) => POLISH_ONLY.indexOf(t) < 0 || polish || own.indexOf(t) >= 0); /* plant:lint-near-polish */
   const said = (engineLines || []).join("\n");
   const out = [];
@@ -213,7 +215,7 @@ function tokensMet(catalog, engineTokens, engineLines) {
   });
   /* A variable's words are filled as a reply's are, so a former spelling there reaches the customer as written too; only
      that spelling is said here, a variable's words being no reply text the other checks read. */
-  (((catalog && catalog.variables) || {}).list || []).forEach((d) => {
+  ownVars(catalog).forEach((d) => {
     if (!d || typeof d.name !== "string" || !Array.isArray(d.rules)) return;
     const seen = new Set();
     d.rules.forEach((r, ri) => Object.keys((r && r.write) || {}).forEach((code) => {
