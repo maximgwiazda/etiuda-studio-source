@@ -34,8 +34,8 @@
  *   bf15 the press that closes it does nothing else: a press on the theme button outside closes the bubble, and the theme is unchanged
  *        and not sent to the shell
  *   bf16 while its own Confirm's act is in flight (Sign out, awaiting the shell) a press elsewhere leaves it standing
- *   WHAT IS CHECKED: a bubble with a Cancel of the cover's own (cover-close). The undo-restore question never closes on a press elsewhere:
- *   its Cancel is Keep. What was typed is read from inputs and textareas; a choice in a select or a radio is not text and is not held.
+ *   WHAT IS CHECKED: a bubble with a Cancel of the cover's own (cover-close). The undo-restore question is no bubble: it is asked under
+ *   its row in the publish window's list. What was typed is read from inputs and textareas; a choice in a select or a radio is not text and is not held.
  *   The account's panel, the proxy's question and the administration's bubble are not here: the first two close by the handlers that were
  *   there (a press elsewhere shuts the panel; the proxy's question is answered, never put away) and the last on its own mousedown hook.
  *

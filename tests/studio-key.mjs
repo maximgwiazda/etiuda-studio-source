@@ -241,7 +241,9 @@ async function main(argv) {
      awaiting language do not), and the request ready for its code (one still to open and one its invitation lets in do
      not): seven. Red before the door, where the disc counted the inbox's three rows and the rail said "2 files".
      P2: the request ready for its code is no card of the Review stack now (a desk is let in by its invitation or by the lead's own adding, and
-     no code is typed), so six wait, and the requests the Desks screen lists are still read on the way in. */
+     no code is typed), so six wait, and the requests the Desks screen lists are still read on the way in.
+     A likely commitment is a Review card of its own since the checks' findings became cards, so seven wait; a path's end, the
+     other suggestion here, is still nothing. */
   const doorOpen = JSON.parse(JSON.stringify(await S.openProject(proj)));
   doorOpen.lint = { errors: 1, warnings: 1, awaiting: 1, suggestions: 1, ends: 1, rows: [
     { severity: "error", what: "e", where: "", card: "c-one", go: null, why: "card 1 (\"One\"): e" },
@@ -280,18 +282,18 @@ async function main(argv) {
     return { n: (/<b class="dn">([^<]*)<\/b>/.exec(rv.innerHTML) || [])[1], title: String(rv.title).replace(NB, " "), on: rv.classList.contains("on"),
       label: String(row[1] || "").replace(/<[^>]*>/g, ""), num: row[2], gather };
   };
-  const doorHolds = (d) => d.n === "6" && d.title === "Review: 6" && d.on && d.label === "Review" && d.num === "6";
+  const doorHolds = (d) => d.n === "7" && d.title === "Review: 7" && d.on && d.label === "Review" && d.num === "7";
   await leg("sk2k the Review disc and the rail's Review row say one number, everything that waits: a teammate's two rows, another"
-    + " catalog's one, a model's draft, an error and a warning (P2: and no longer a request ready for its code); not a suggestion, a path's"
-    + " end, an awaiting language, a decided or unreadable file, or any request", async () => {
+    + " catalog's one, a model's draft, an error, a warning and a likely commitment (P2: and no longer a request ready for its code); not a"
+    + " path's end, an awaiting language, a decided or unreadable file, or any request", async () => {
     const d = doorRead();
     const kinds = (d.gather || []).map((x) => x.kind + ":" + (Array.isArray(x.rows) ? x.rows.length : x.n)).sort().join(",");
-    const ok = doorHolds(d) && kinds === "check:1,check:1,import:1,model:1,team:2";
+    const ok = doorHolds(d) && kinds === "check:1,check:1,check:1,import:1,model:1,team:2";
     if (!ok) process.stderr.write("       sk2k " + JSON.stringify({ n: d.n, title: d.title, on: d.on, label: d.label, num: d.num, kinds }) + NL);
     return ok;
   });
   await leg("sk2l the count is there when a project opens, before the Team screen is visited: the inbox, the drafts and the"
-    + " requests are each read on the way in and the corner and the rail follow each, with no ring for a first read (P2: six, the requests count nothing)", async () => {
+    + " requests are each read on the way in and the corner and the rail follow each, with no ring for a first read (seven, the requests count nothing)", async () => {
     const pg = loadPage({ api: doorApi, uiLang: "en" }), Q = pg.page, rv = pg.node("#discReview");
     classes(rv);
     ["#discBackup", "#discNew"].forEach((s) => classes(pg.node(s)));
@@ -300,7 +302,7 @@ async function main(argv) {
     Q.landOn(JSON.parse(JSON.stringify(doorOpen)));
     for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
     const num = pg.node('#rail a[data-v="proposals"] .num').textContent;
-    const ok = /<b class="dn">6<\/b>/.test(rv.innerHTML) && String(rv.title).replace(NB, " ") === "Review: 6" && num === "6" && rv.ringed === 0
+    const ok = /<b class="dn">7<\/b>/.test(rv.innerHTML) && String(rv.title).replace(NB, " ") === "Review: 7" && num === "7" && rv.ringed === 0
       && Q.S.section === "cards";
     if (!ok) process.stderr.write("       sk2l " + JSON.stringify({ dn: rv.innerHTML.slice(-30), title: rv.title, num, ringed: rv.ringed }) + NL);
     return ok;

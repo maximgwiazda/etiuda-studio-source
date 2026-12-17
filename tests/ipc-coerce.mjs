@@ -683,7 +683,8 @@ function audit() {
       full: pageToMain ? (handler && paramHoles.length === 0 ? "yes" : "no") : "page receives it",
     });
   }
-  const explainedOk = unexplained.length === 0 && explained.length === 1 && explained[0] === "importDropped";
+  /* the closed list of members that shape what the page hands them, each saying why: the drop's path, and the editors' flag as a word */
+  const explainedOk = unexplained.length === 0 && JSON.stringify(explained.slice().sort()) === JSON.stringify(["editorsUnsaved", "importDropped"]);
   const ok = holes.length === 0 && explainedOk && members.length > 40 && pass + explained.length === members.length;
   return { ok, holes, unexplained, explained, guarded, unread, pass, members: members.length, rows,
     handlers: handlers.filter(h => h.channel).length };

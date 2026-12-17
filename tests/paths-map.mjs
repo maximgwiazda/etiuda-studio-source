@@ -2,7 +2,7 @@
  *
  *     node tests/paths-map.mjs [--keep]
  *
- * The map from one card as ui/app.js lays it out (pathsModel: columns, arrows, places, caps, the cards that end a path),
+ * The map from one card as ui/app.js lays it out (pathsModel: columns, arrows, places, caps),
  * where paths start (the index and the rail's number), the team's arrows read from a real statistics answer through
  * statsFor, and the acts: the editor's door, a link made from a card's dot, an arrow taken off, a team arrow adopted or
  * dismissed, the arrow keys. Every link change is read back from the draft on disk; a dismissal from project.json, with
@@ -22,11 +22,12 @@ import { DRAFT_FILE } from "../src/publish.mjs";
 import { clearScratch, dropScratch } from "./scratch.mjs";
 import { loadPage } from "./page-stand-in.mjs";
 import { uiCode, UI_TABLE } from "./ui-code.mjs";
+import { copyPlants } from "./plant-copy.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "paths-map");
-const EXPECTED = 48;
+const EXPECTED = 49;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -71,7 +72,7 @@ async function main(argv) {
 
   const calls = [];
   const api = {};
-  for (const k of ["saveCard", "dismissPair", "dismissEnd", "statsFor"])
+  for (const k of ["saveCard", "dismissPair", "statsFor"])
     api[k] = (...a) => { calls.push([k, a.slice(1)]); return wire(S[k](...a)); };
   api.stats = (d) => api.statsFor(d);
   const home = loadPage({ api, uiLang: "en" });
@@ -95,13 +96,6 @@ async function main(argv) {
     check(arr === "a>b a>c a>d b>e c>e c>f f>a^" && Object.keys(m.nodes).length === 6,
       "pm1b each card is drawn once: two links to one card are two arrows to it, and a link back to the start is an"
       + " arrow back, which is how a loop shows: " + arr);
-    const endsMap = ks(Object.values(m.nodes).filter(x => x.ends).map(x => x.id));
-    const lint = await S.lintProject(dir);
-    const endsLint = lint.rows.filter(r => r.kind === "ends").map(r => r.card).sort().join(",");
-    const endsPage = P.S.open.draft.cards.filter(c => P.pmEnds(c)).map(c => c.id).sort().join(",");
-    check(endsMap === "d" && endsPage === endsLint && endsLint.split(",").length === 11,
-      "pm1c a card that ends a path wears the mark on the map, and the page's rule names the same cards as the Lint"
-      + " list's path-ends rows, over the whole catalog: map " + endsMap + ", " + endsLint.split(",").length + " in both");
     const mz = P.pathsModel(id.z);
     check(Object.values(mz.nodes).filter(x => x.col === 1).length === PM.col && mz.stubs.length === 1
           && mz.stubs[0].n === 9 - PM.col && mz.nodes[id.z].hidden === 9 - PM.col
@@ -380,6 +374,7 @@ async function main(argv) {
       + " leaves A whole (" + (unlinked ? "ok" : "FAIL") + " " + JSON.stringify(one) + "); after Cards, Z chosen and the"
       + " rail back, it takes B off A and leaves Z whole (" + (returned ? "ok" : "FAIL") + " " + JSON.stringify(two) + ")");
 
+
     /* ---- 6. WALK THE MAP (board 862) ------------------------------------------------------------------
        A press on a next card walks on to it; the card left goes into the trail, whose crumbs and Backspace step back;
        the first card's press opens and shuts its panel; Escape shuts it; a link being made still takes the press. Read
@@ -513,7 +508,7 @@ async function main(argv) {
       Object.assign(P.S, keep);
     }
 
-    /* ---- 8. THE NEXT HOP AND A PATH'S ENDS (paths-next-hop, paths-terminus-noise; the Studio batch of 2026-10-12) ------
+    /* ---- 8. THE NEXT HOP (paths-next-hop) -------------------------------------------------------------------------------
        A third project: U links to V, and W and X link to nothing. Every link is read back from its draft on disk. */
     {
       const made3 = await S.newProject(root, "Hops", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }]);
@@ -545,19 +540,7 @@ async function main(argv) {
             && P.pm().trail.slice(-1)[0] === n3.v && P.S.nextPick && P.S.nextPick.id === n3.w,
         "pm8c Shift+Enter in the finder adds the card it stands on and walks on to it, whose own finder then opens: "
         + JSON.stringify({ said, link: disk3("v") === n3.w, root: P.pm().root === n3.w }));
-      const lint3 = await S.lintProject(dir3);
-      check(lint3.suggestions === 0 && lint3.ends === 1 && lint3.rows.filter(r => r.kind === "ends").map(r => r.card).join(",") === n3.w,
-        "pm8d a path's end is listed and kept out of the count: suggestions " + lint3.suggestions + ", ends " + lint3.ends);
       P.ACTS["paths-back"](el({ "data-i": "0" }));
-      const headU = fold(home.node("#main").innerHTML);
-      const marked = await P.ACTS["paths-ends-meant"]();
-      await P.flush();
-      const meant = JSON.parse(fs.readFileSync(path.join(dir3, "project.json"), "utf8")).endsMeant || {};
-      const lint3b = await S.lintProject(dir3);
-      check(P.pm().root === n3.u && /data-act="paths-ends-meant"/.test(headU) && marked === 1 && Object.keys(meant).join(",") === n3.w
-            && lint3b.ends === 0 && !P.pmEnds(P.cardById(n3.w)),
-        "pm8e one press on the map marks every end it shows as meant, in project.json, and the end leaves the list: "
-        + JSON.stringify({ marked, meant: Object.keys(meant).length, ends: lint3b.ends }));
       const hadNew = /data-act="paths-new"/.test(fold(home.node("#main").innerHTML));
       await P.ACTS["paths-new"]();
       check(hadNew && P.pm().root === null && !!P.S.pathsNew && /id="pathsNewFind"/.test(fold(home.node("#main").innerHTML)),
@@ -573,16 +556,16 @@ async function main(argv) {
     check(typeof S.dismissPair === "function" && handler && offered && app.indexOf("API.dismissPair(") >= 0
           && main.split('answer("studio:pair-not-path"').length === 2,
       "pm5a the dismissal is exported, answered on one channel through the worker, offered by the preload and called by the page");
-    const WORDS = ["Paths", "Paths from the reply: {TITLE}", "the team's copies, not yet a link", "terminus",
+    const WORDS = ["Paths", "Paths from the reply: {TITLE}", "the team's copies, not yet a link",
       "Drag from a reply's dot onto another reply to link them.", "onto a reply to link", "Arrow", "The team also copied",
       "link in the catalog", "Link them", "The team: {TIMES}, {P}% of the copies after this reply.",
       "Walked so far", "Press a reply, or Enter, to walk on; Backspace steps back.", "The first reply opens its panel.",
-      "Linked in the draft; the desks have it from the next revision.", "Terminus: nothing comes next on the path.",
+      "Linked in the draft; the desks have it from the next revision.",
       "Thickness shows how often the team went this way.",
       "Thickness shows how often the team went this way, {FROM} to {TO}.", "Click the reply it should lead to. Esc cancels.",
       "Link this reply to another", "Show the paths from this reply", "Take the link off", "Open in the editor", "Starts at",
       "Leads to", "Paths appear here once a reply leads to another.", "{N} more reply", "{N} more replies", "New path",
-      "Find the reply the path starts from", "Add the next reply", "Confirm these termini", "Shift+Enter adds the reply and carries the path on from it."];
+      "Find the reply the path starts from", "Add the next reply", "Shift+Enter adds the reply and carries the path on from it."];
     const missing = WORDS.filter(x => lang.indexOf(JSON.stringify(x) + ":") < 0 || app.indexOf(JSON.stringify(x)) < 0);
     check(missing.length === 0 && /\n {4}paths: \[\],/.test(lang) && /function paintPaths\(\) \{\n {4}onScreen\("paths"\);/.test(app)
           && lang.indexOf('"The Paths map is still being built."') < 0,
@@ -600,11 +583,53 @@ async function main(argv) {
           && /Przebyta droga/.test(plMain) && /<kbd>Backspace<\/kbd> cofa o krok/.test(plMain)
           && !/Paths from|Next cards|The team also|Drag from|Walked so far|walk on/.test(plMain),
       "pm5c the map and its panel turn Polish whole with the screen");
+
+    /* THE MAP WRITES AT ONCE, AS THE PAGE'S OTHER WRITERS DO, while a window holds the card: its panel's Next list writes the saved
+       reply, and the card's open window takes the new list into what it holds, its own typing still held and not written. */
+    P.ACTS.section(el({ "data-v": "cards" }));
+    P.ACTS.pick(el({ "data-id": id.a }));
+    const titleWas = (onDisk(id.a).title || {}).en, hc = P.__get("ceHeld")(id.a);
+    /* a key in the window's title, as its input handler writes the window's copy and queues it */
+    if (hc) hc.title = Object.assign({}, hc.title, { en: "Typed in the window" });
+    P.__get("queueSave")(id.a, { title: { en: "Typed in the window" } });
+    P.pm().panel = true;
+    await P.ACTS["paths-show"](el({ "data-id": id.a }));
+    P.ACTS.section(el({ "data-v": "paths" }));
+    const a3 = ks(diskNext(id.a));
+    P.ACTS["next-remove"](el({ "data-i": "0" }));
+    await P.flush();
+    const held = P.__get("ceHeld")(id.a);
+    const three = { was: a3, disk: ks(diskNext(id.a)), held: held ? ks((held.next || []).map((e) => e.to)) : null,
+      typed: held && held.title ? held.title.en : null, title: (onDisk(id.a).title || {}).en };
+    check(!!three.was && three.disk === three.was.split(",").slice(1).join(",") && three.held === three.disk && three.typed === "Typed in the window" && three.title === titleWas,
+      "pm4n the map's Next list writes the saved reply at once while its window holds other typing, and the window takes the new list in,"
+      + " its typing still held: " + JSON.stringify(three));
+
+    /* INSIDE THE WINDOW the same Next list is the window's: a remove there is held until the window's Save, which writes it. */
+    P.pathsLink(id.a, id.e);
+    await P.flush();
+    const inWin = (attrs) => Object.assign(el(attrs), { closest: (sel) => {
+      const w = P.__get("edsHere")().win, k = Object.keys(w).find((v) => w[v].id === id.a);
+      return sel === ".edw" && k ? { getAttribute: (a) => (a === "data-wk" ? k : null) } : null; } });
+    const a4 = ks(diskNext(id.a));
+    P.ACTS["next-remove"](inWin({ "data-i": String(diskNext(id.a).length - 1) }));
+    await P.flush();
+    const heldNow = P.__get("ceHeld")(id.a), held4 = { disk: ks(diskNext(id.a)), held: heldNow ? ks((heldNow.next || []).map((e) => e.to)) : null };
+    await P.ACTS["ce-save"](inWin({}));
+    await P.flush();
+    const four = { was: a4, held4, saved: ks(diskNext(id.a)), title: (onDisk(id.a).title || {}).en };
+    check(/e$/.test(four.was) && four.held4.disk === four.was && four.held4.held === four.was.split(",").slice(0, -1).join(",")
+          && four.saved === four.held4.held && four.title === "Typed in the window",
+      "pm4o inside the reply's window its Next list is held until the window's Save, which writes it with the window's typing: " + JSON.stringify(four));
   } catch (e) {
     check(false, "the legs stopped after " + asserted + " checks: " + (e && e.stack || e));
   }
 
   if (!argv.includes("--keep")) dropScratch(SCRATCH, "paths-map");
+  /* the map's write on Paths, made the window's in a scratch copy, turns pm4n red */
+  copyPlants({ root: ROOT, self: fileURLToPath(import.meta.url), label: "paths-map", onlyVar: "PATHS_MAP_ONLY", check,
+    skip: (line) => { asserted++; process.stdout.write("  skip " + line + "\n"); },
+    plants: [{ mark: "es-next-page", leg: "pm4n", rel: "ui/app.js", line: "    queueSave(c.id, { next: ids.slice() });" }] });
   const ok = failed === 0 && asserted === EXPECTED;
   console.log("RESULT: " + (ok ? "ok" : "FAIL") + " checks=" + asserted + " failed=" + failed + " expected=" + EXPECTED);
   process.exit(ok ? 0 : 1);

@@ -9,8 +9,10 @@
  * mouseover dispatched on the element. The licence is invented: the owner, four team leaders the owner named, one lead seat not yet
  * proved and one lead the owner did not name.
  *
- *   ad1 the tab stands beside Repertoire with its own glyph for a signed-in owner of an ordinary licence, and is absent for anyone else;
- *       Repertoire stays the first tab
+ *   ad1 Repertoire is the one tab at the start, and the first; the Menu offers Administration, with its key, to a signed-in owner of an
+ *       ordinary licence and to no one else, and Keyboard shortcuts lists that key only for them; the Menu's row and the key each open the
+ *       tab with its own glyph and a cross after the catalogs, and the cross closes it (MOVED with finding 11 of 16 December: the tab
+ *       stood beside Repertoire for good, with no cross); English and Polish
  *   ad2 the small organisation: the licence with its owner under Administrators and its one seat count as one bar, each team as a card with its team
  *       leader, its people by name and its count, a team with no team leader dashed with "No team leader", the heading's Needs a decision strip
  *       naming it, and the team leaders who lead no team on their own shelf
@@ -78,7 +80,7 @@
  *       the licence over requests.mjs's bytes with the licence named, and reads each answer as the service recorded it (no code kept); the
  *       shell answers each, keeping an address it added for its handle
  *   ad33 the bar takes over Find a person, saying it searches people and teams: asked of the shell once the typing rests, the words' found
- *       page with Administration as the crumb, the people first by name over team and role, the chosen row with its acts, Remove from licence never
+ *       page with no crumb above it (MOVED with finding 25: Administration stood as the crumb), the people first by name over team and role, the chosen row with its acts, Remove from licence never
  *       for a co-administrator nor on a licence of the directory's seats, Down from the bar to the first; then the teams whose name, leader
  *       or members match; nothing found is one line; English and Polish
  *   ad33b the found list's rows: Down and Up walk the people from the bar, Enter and a double click show the person's team with the words
@@ -120,14 +122,6 @@
  *   ad47 the directory's administrator who came in by the administrator's card is offered the Administration tab, and finds a person there
  *       (ad33's directory case, ad42, ad42b and ad47 are drawn from tests/fixtures/directory-admin-answers.json, the service's own answers to
  *       a directory administrator, read through Studio's own client)
- *   ad48 a licence whose owner was erased, to a co-administrator: first under Needs a decision one row saying so with Take ownership, the
- *       owner's place reading No owner; the press hangs one bubble from it, titled with the organisation, its body the one for several
- *       co-administrators or for the sole one, ending in Cancel and Confirm; Confirm asks the shell once; the refusal of the second to
- *       confirm said in the bubble with who took it; the others' line, by who took it and the day, with Dismiss asked once by its handle;
- *       English and Polish
- *   ad49 the client signs Take ownership (owner/take) over requests.mjs's bytes with the licence named, and keeps seat/list's notes and
- *       noOwner only whole; the shell answers it through the administrator's one act, saying "owned" with the owner's name and "no-owner"
- *       in the designer's words, English and Polish
  *
  * WHAT IT CANNOT SEE: the real window, the real pointer over the curve or leaving the window, how the blur and the bubble look to the eye,
  * and the real service's answers to the press (tests/licence-service.mjs TL4 holds team/list's waiting team and its put-back). ad43 stands in
@@ -149,9 +143,6 @@ const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const HTML_FILE = path.join(ROOT, "ui", "index.html");
 const ONLY = process.env.ADMIN_TAB_ONLY || "";
-/* ADMIN_TAB_PLANTS=<mark>[,<mark>...] runs only those plants after the legs: a builder's proof of its own marks, since every plant
-   together runs past a gate's wall. */
-const PLANTS_ONLY = process.env.ADMIN_TAB_PLANTS ? process.env.ADMIN_TAB_PLANTS.split(",").filter(Boolean) : null;
 const CHROME = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
   "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
 
@@ -163,7 +154,7 @@ function check(ok, line, detail) {
 }
 const W = (ms) => new Promise((r) => setTimeout(r, ms));
 /* The legs that run in node alone, with no browser. */
-const NODE_LEGS = new Set(["ad10", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41", "ad43", "ad44", "ad46", "ad49"]);
+const NODE_LEGS = new Set(["ad10", "ad19", "ad20", "ad30", "ad31", "ad32", "ad41", "ad43", "ad44", "ad46"]);
 
 /* THE LICENCE: Olga owns it and leads a team herself; Ada and Ben lead teams; Cleo and Dan lead none; Eve's seat is not proved and Finn was
    not named by the owner, so neither may be given a team. Each seat in the shape src/licence-client.mjs seatList hands the page. */
@@ -244,7 +235,7 @@ async function boot(browser, o) {
     window.__shown = [];
     const adm = (k) => async (v, shown) => { window.__adm.push([k, v === undefined ? null : v && typeof v === "object" ? JSON.stringify(v) : v]);
       if (k !== "choose") window.__shown.push([k, shown === undefined ? null : shown]);
-      if (window.__admRefuse && k !== "choose") return window.__admRefuse === true ? { error: "The licence service did not accept this, so nothing was changed." } : { error: window.__admRefuse, said: { frame: window.__admRefuse, vars: window.__admRefuseVars || {} } };
+      if (window.__admRefuse && k !== "choose") return window.__admRefuse === true ? { error: "The licence service did not accept this, so nothing was changed." } : { error: window.__admRefuse, said: { frame: window.__admRefuse, vars: {} } };
       return k === "choose" ? { administers: lic.administers, adminLicence: v } : JSON.parse(JSON.stringify(seats)); };
     window.__finds = [];
     const find = async (q) => { window.__finds.push(q); return JSON.parse(JSON.stringify(found[String(q).toLowerCase()] || found.nobody || { people: [], more: false })); };
@@ -252,7 +243,6 @@ async function boot(browser, o) {
       host: async () => Object.assign({ version: "0.1.0", tour: { offered: true, taken: true, at: 0 }, signIn: ["microsoft", "google"] }, lic.__pl ? { lang: "pl" } : {}),
       licenceChoose: adm("choose"), licenceTransferCancel: adm("cancel"), licenceLapseDismiss: adm("dismiss"), licenceCoadminWithdraw: adm("withdraw"),
       licenceSeatFind: find, licenceCoadminAdd: adm("co-add"), licenceCoadminRemove: adm("co-remove"), licenceTransfer: adm("transfer"), licencePersonRemove: adm("remove"),
-      licenceTake: adm("take"),
       /* `window.__signout` holds the shell's own answers to Sign out everywhere, handed back one per press (ad42). */
       licencePersonSignout: (v) => (Array.isArray(window.__signout) && window.__signout.length
         ? (window.__adm.push(["signout", v]), Promise.resolve(window.__signout.shift())) : adm("signout")(v)),
@@ -273,7 +263,9 @@ async function boot(browser, o) {
   await page.waitForFunction(() => !!document.querySelector('#tabs [data-act="to-projects"]'), { timeout: 8000 }).catch(() => {});
   await W(150);
   if (o.go !== false) {
-    await page.evaluate(() => { const a = document.querySelector('[data-act="to-admin"]'); if (a) a.click(); });
+    /* Administration opens from the Menu (finding 11 of 16 December), its tab pressed where it is already open. */
+    await page.evaluate(() => { const a = document.querySelector('#tabs [data-act="to-admin"]'); if (a) { a.click(); return; }
+      document.querySelector("#btnMenu").click(); const m = document.querySelector('#menuList [data-act="to-admin"]'); if (m) m.click(); });
     await page.waitForFunction(() => document.querySelectorAll("#main .team-card, #main .ax-tile").length > 0, { timeout: 8000 }).catch(() => {});
     await W(250);
   }
@@ -296,17 +288,62 @@ async function pick(page, person) {
 
 const LEGS = {
   async ad1(browser) {
-    const own = await boot(browser, { go: false });
-    const tabs = await own.page.evaluate(() => Array.from(document.querySelectorAll("#tabs > .tab, #tabs > span.tab")).map((t) => ({ act: t.getAttribute("data-act"),
-      text: t.textContent.trim(), glyph: !!t.querySelector("svg") })));
-    await own.page.close();
-    const not = await boot(browser, { go: false, owner: false });
-    const tabsNot = await not.page.evaluate(() => Array.from(document.querySelectorAll("#tabs [data-act]")).map((t) => t.getAttribute("data-act")));
-    await not.page.close();
-    const f = { first: tabs[0] && tabs[0].act === "to-projects" && /Repertoire/.test(tabs[0].text),
-      beside: tabs[1] && tabs[1].act === "to-admin" && tabs[1].text === "Administration" && tabs[1].glyph,
-      absent: tabsNot.indexOf("to-admin") < 0 && tabsNot.indexOf("to-projects") >= 0, clean: own.errors.length === 0 && not.errors.length === 0 };
-    check(Object.values(f).every(Boolean), "ad1 the tab stands beside Repertoire with its glyph for a signed-in owner, and is absent for anyone else", { f, tabs, tabsNot, e: own.errors.concat(not.errors) });
+    const f = {}, seen = {};
+    const tabsOf = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#tabs .tab:not([data-act="new-tab"])')).map((t) => ({ act: t.getAttribute("data-act"),
+      text: t.textContent.trim(), glyph: !!t.querySelector("svg"), cross: !!t.querySelector('.x[data-act="close-screen"]') })));
+    const menuOf = (page) => page.evaluate(() => { document.querySelector("#btnMenu").click();
+      const rows = Array.from(document.querySelectorAll("#menuList [role=menuitem]")).map((r) => ({ act: r.getAttribute("data-act"), text: r.textContent.trim() }));
+      document.querySelector("#btnMenu").click(); return rows; });
+    /* Keyboard shortcuts, by the same press the Menu's Settings row makes */
+    const toKeys = async (page) => { await page.evaluate(() => { const r = document.createElement("button"); r.setAttribute("data-act", "to-screen");
+      r.setAttribute("data-v", "settings"); document.body.appendChild(r); r.click(); r.remove(); }); await W(300);
+      await page.evaluate(() => { const a = document.querySelector('.sx-nav a[data-act="sx-sec"][data-v="keys"]'); if (a) a.click(); }); await W(300); };
+    for (const pl of [false, true]) {
+      const L = pl ? "pl" : "en", name = pl ? "Administracja" : "Administration";
+      const own = await boot(browser, { go: false, pl });
+      const start = await tabsOf(own.page), menu = await menuOf(own.page);
+      /* by the Menu's row */
+      await own.page.evaluate(() => { document.querySelector("#btnMenu").click(); document.querySelector('#menuList [data-act="to-admin"]').click(); });
+      await W(400);
+      const opened = await tabsOf(own.page), onAdmin = await own.page.evaluate(() => !!document.querySelector("#admRoot"));
+      /* the cross closes it */
+      await own.page.evaluate(() => { const x = document.querySelector('#tabs [data-act="to-admin"] .x[data-act="close-screen"]'); if (x) x.click(); });
+      await W(400);
+      const closed = await tabsOf(own.page);
+      /* by its key */
+      await own.page.keyboard.down("Control"); await own.page.keyboard.down("Shift"); await own.page.keyboard.press("KeyA");
+      await own.page.keyboard.up("Shift"); await own.page.keyboard.up("Control");
+      await W(400);
+      const keyed = await tabsOf(own.page), keyedOn = await own.page.evaluate(() => !!document.querySelector("#admRoot"));
+      await toKeys(own.page);
+      const keysRow = await own.page.evaluate(() => !!document.querySelector('#sxPage [data-bind="administration"]'));
+      await own.page.close();
+      const not = await boot(browser, { go: false, owner: false, pl });
+      const tabsNot = await tabsOf(not.page), menuNot = await menuOf(not.page);
+      await not.page.keyboard.down("Control"); await not.page.keyboard.down("Shift"); await not.page.keyboard.press("KeyA");
+      await not.page.keyboard.up("Shift"); await not.page.keyboard.up("Control");
+      await W(300);
+      const tabsNotKeyed = await tabsOf(not.page);
+      await toKeys(not.page);
+      const keysRowNot = await not.page.evaluate(() => !!document.querySelector('#sxPage [data-bind="administration"]'));
+      const keysRowsNot = await not.page.evaluate(() => document.querySelectorAll('#sxPage [data-bind]').length);
+      await not.page.close();
+      const adm = (ts) => ts.filter((t) => t.act === "to-admin");
+      const row = menu.find((r) => r.act === "to-admin");
+      f[L + "Start"] = start.length === 1 && start[0].act === "to-projects" && adm(start).length === 0;
+      f[L + "Menu"] = !!row && row.text.indexOf(name) === 0 && /Ctrl\+Shift\+A/.test(row.text) && menu[0].act === "settings" && menu[1].act === "to-admin";
+      f[L + "Opened"] = onAdmin && opened[0].act === "to-projects" && adm(opened).length === 1 && adm(opened)[0].text === name && adm(opened)[0].glyph && adm(opened)[0].cross
+        && opened.indexOf(adm(opened)[0]) > 0;
+      f[L + "Closed"] = adm(closed).length === 0;
+      f[L + "Keyed"] = keyedOn && adm(keyed).length === 1;
+      f[L + "KeysRow"] = keysRow && !keysRowNot && keysRowsNot > 0;
+      f[L + "NotOffered"] = tabsNot.length === 1 && adm(tabsNot).length === 0 && !menuNot.some((r) => r.act === "to-admin") && adm(tabsNotKeyed).length === 0;
+      f[L + "Clean"] = own.errors.length === 0 && not.errors.length === 0;
+      seen[L] = { start, menu, opened, onAdmin, closed, keyed, keyedOn, keysRow, tabsNot, menuNot, tabsNotKeyed, keysRowNot, e: own.errors.concat(not.errors) };
+    }
+    check(Object.values(f).every(Boolean), "ad1 Repertoire is the one tab at the start; the Menu offers Administration with its key to an owner and to no one else, and"
+      + " Keyboard shortcuts lists the key only for them; the Menu's row and the key open the tab with its glyph and a cross, and the cross closes it;"
+      + " English and Polish", { f, seen });
   },
   async ad2(browser) {
     const { page, errors } = await boot(browser, {});
@@ -1215,7 +1252,8 @@ Object.assign(LEGS, {
       const shape = await page.evaluate(() => { const t = (e) => (e ? e.textContent.replace(/\s+/g, " ").trim() : "");
         const res = document.querySelector("#main [data-adm-results]");
         const at = (sel) => { const e = res && res.querySelector(sel); return e ? Array.from(res.querySelectorAll("*")).indexOf(e) : -1; };
-        return { crumb: t(document.querySelector("#main .adm-crumb")), words: t(document.querySelector("#main [data-found-words]")),
+        return { crumb: t(document.querySelector("#main .adm-crumb")), noCrumb: !!document.querySelector("#main [data-found-words]")
+          && !document.querySelector("#main [data-found-words]").previousElementSibling, words: t(document.querySelector("#main [data-found-words]")),
           heads: res ? Array.from(res.querySelectorAll(".res-h")).map(t) : [], peopleAt: at("#admFound"), teamsAt: at(".tcards"),
           teams: Array.from(document.querySelectorAll("#admRes .team-card")).map((c) => c.getAttribute("data-label")), drawing: !!document.querySelector("#admOrg"),
           actsUnchosen: document.querySelectorAll("#admFound .adm-acts").length }; });
@@ -1236,7 +1274,7 @@ Object.assign(LEGS, {
       await page.close();
       f[L + "Bar"] = !head.field && head.ph === (pl ? "Szukaj osób i zespołów" : "Search people and teams");
       f[L + "Asked"] = asked.join() === "colleague";
-      f[L + "Shape"] = shape.crumb === (pl ? "Administracja" : "Administration") && shape.words === "colleague" && !shape.drawing
+      f[L + "Shape"] = shape.crumb === "" && shape.noCrumb && shape.words === "colleague" && !shape.drawing
         && JSON.stringify(shape.heads) === JSON.stringify(pl ? ["Osoby", "Zespoły"] : ["People", "Teams"]) && JSON.stringify(shape.teams) === JSON.stringify(["Support north"]);
       f[L + "PeopleFirst"] = shape.peopleAt >= 0 && shape.teamsAt > shape.peopleAt;
       f[L + "Rows"] = rows.length === 3 && rows.some((r) => r.indexOf("CC Colleague ca14-ida " + (pl ? "Support north · członek zespołu" : "Support north · team member")) === 0)
@@ -1261,7 +1299,7 @@ Object.assign(LEGS, {
     f.companyNoRemove = coSeen.rows === DIRP.found.colleague.people.length && coSeen.acts.length >= 1 && coSeen.acts.every((v) => v === "signout");
     await co.page.close();
     check(Object.values(f).every((v) => v === true), "ad33 the bar takes over Find a person, saying it searches people and teams: typing asks the shell once the typing rests, and the"
-      + " page is the words' found page, Administration as the crumb, the people first by name over team and role, the chosen row with its acts, never Remove"
+      + " page is the words' found page with no crumb above it, the people first by name over team and role, the chosen row with its acts, never Remove"
       + " for a co-administrator nor on a licence of the directory's seats, the chosen row alone with its acts, Down from the bar to the first; then the teams whose name, leader or members"
       + " match, the others gone; nothing found is one line; English and Polish", { f, seen, coSeen });
   },
@@ -1821,174 +1859,6 @@ Object.assign(LEGS, {
     check(Object.values(held).every(Boolean), "ad47 the directory's administrator who came in by the administrator's card is offered the Administration tab, its seats read,"
       + " and finds a person there with Sign out everywhere alone; English and Polish", f);
   },
-  async ad48(browser) {
-    /* Ola co-administers Harbour Ltd, whose owner was erased; Ada Lark is the other co-administrator, or Ola is the sole one. */
-    const ADA_CO = { person: ADA, name: "Ada Lark", address: "ada@example.test", since: "2026-10-01" };
-    const became = PEOPLE.seats.coadmins.filter((x) => x.person);
-    const coLic = [Object.assign({}, OWNED[0], { role: "coadmin" })];
-    const ownerless = (coadmins) => Object.assign({}, PEOPLE.seats, { as: "coadmin", noOwner: true, transfer: null, lapsed: [], coadmins,
-      seats: PEOPLE.seats.seats.filter((x) => !x.owner).map((x) => Object.assign({}, x, { you: x.person === PEOPLE.ola.person })) });
-    const W_ = {
-      en: { row: "This licence has no owner", why: "The owner's account was deleted. Any co-administrator can take ownership.", none: "No owner", go: "Take ownership",
-        title: "Take ownership of Harbour Ltd", many: "This account becomes the licence's owner at once. The other co-administrators keep their role and see the change in Administration.",
-        sole: "This account becomes the licence's owner at once.", cancel: "Cancel", confirm: "Confirm",
-        owned: "Ada Lark has already taken ownership, so nothing was changed.",
-        line: "Ada Lark took ownership of the licence on 14 December, because the previous owner's account was deleted.", dismiss: "Dismiss",
-        byAddress: "ada@example.test took ownership of the licence on 14 December, because the previous owner's account was deleted.",
-        unnamed: "A co-administrator took ownership of the licence on 14 December, because the previous owner's account was deleted.",
-        ownedUnnamed: "Another co-administrator has already taken ownership, so nothing was changed.",
-        noOwner: "This licence has no owner, so nothing was changed. Take ownership in Administration first." },
-      pl: { row: "Licencja nie ma właściciela", why: "Konto właściciela zostało usunięte. Własność może przejąć każdy współadministrator.", none: "Brak właściciela", go: "Przejmij własność",
-        title: "Przejęcie własności licencji: Harbour Ltd", many: "To konto od razu stanie się właścicielem licencji. Pozostali współadministratorzy zachowają swoją rolę i zobaczą zmianę w Administracji.",
-        sole: "To konto od razu stanie się właścicielem licencji.", cancel: "Anuluj", confirm: "Potwierdź",
-        owned: "Własność ma już Ada Lark, więc nic nie zmieniono.",
-        line: "Ada Lark ma własność licencji od 14 grudnia, ponieważ konto poprzedniego właściciela zostało usunięte.", dismiss: "Pomiń",
-        byAddress: "ada@example.test ma własność licencji od 14 grudnia, ponieważ konto poprzedniego właściciela zostało usunięte.",
-        unnamed: "Współadministrator ma własność licencji od 14 grudnia, ponieważ konto poprzedniego właściciela zostało usunięte.",
-        ownedUnnamed: "Własność przejął już inny współadministrator, więc nic nie zmieniono.",
-        noOwner: "Licencja nie ma właściciela, więc nic nie zmieniono. Najpierw trzeba przejąć własność w Administracji." },
-    };
-    const flat = (v) => String(v || "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
-    const f = {};
-    for (const pl of [false, true]) {
-      const L = pl ? "pl" : "en", w = W_[L];
-      const { page, errors } = await bootPeople(browser, { pl, owner: false, administers: coLic, seats: ownerless(became.concat([ADA_CO])) });
-      const seen = await page.evaluate(() => {
-        const needs = document.querySelector("#main [data-adm-needs]"), row = needs && needs.querySelector("[data-adm-take]");
-        const first = needs ? Array.from(needs.children).find((x) => !x.classList.contains("pc-lbl")) : null;
-        return { row: row ? row.innerText : "", first: !!row && first === row, go: row ? Array.from(row.querySelectorAll('[data-act="adm-act-open"][data-v="take"]')).map((b) => b.textContent.trim()) : [],
-          owner: ((document.querySelector("#admRoot [data-adm-owner]") || {}).innerText || ""), ownerPress: !!document.querySelector("#admRoot [data-adm-owner][data-act]") };
-      });
-      await press(page, '#main [data-adm-take] [data-act="adm-act-open"]');
-      await hung(page);
-      const b = await actBub(page);
-      await press(page, '#admActBub [data-act="adm-act-go"]');
-      await W(400);
-      const asked = await page.evaluate(() => window.__adm.map((x) => x[0]));
-      const gone = await page.evaluate(() => !document.querySelector("#admActBub"));
-      /* The second to confirm: refused with who took it, said in the bubble, which stays. */
-      await page.evaluate((w) => { window.__admRefuse = w; window.__admRefuseVars = { PERSON: "Ada Lark" }; }, "{PERSON} has already taken ownership, so nothing was changed.");
-      await press(page, '#main [data-adm-take] [data-act="adm-act-open"]');
-      await hung(page);
-      await press(page, '#admActBub [data-act="adm-act-go"]');
-      await W(400);
-      const refused = await actBub(page);
-      await page.close();
-      f[L + "Row"] = seen.first && flat(seen.row).startsWith(w.row) && flat(seen.row).includes(w.why) && seen.go.length === 1 && seen.go[0] === w.go;
-      f[L + "None"] = flat(seen.owner).includes(w.none) && !seen.ownerPress;
-      f[L + "Bubble"] = doneAct(b, "take") && b.title === w.title && b.out.length === 1 && flat(b.out[0]) === w.many
-        && b.presses.length === 2 && b.presses[0][0] === w.cancel && b.presses[1][0] === w.confirm && b.presses[1][2] === false;
-      f[L + "Asked"] = asked.join() === "take" && gone;
-      f[L + "Owned"] = !!refused && flat(refused.said) === w.owned;
-      f[L + "Clean"] = errors.length === 0;
-      if (!f[L + "Bubble"] || !f[L + "Row"] || !f[L + "Owned"]) f[L + "Seen"] = { seen, b, refused };
-      /* The sole co-administrator's body. */
-      const sole = await bootPeople(browser, { pl, owner: false, administers: coLic, seats: ownerless(became) });
-      await press(sole.page, '#main [data-adm-take] [data-act="adm-act-open"]');
-      await hung(sole.page);
-      const sb = await actBub(sole.page);
-      await sole.page.close();
-      f[L + "Sole"] = !!sb && sb.out.length === 1 && flat(sb.out[0]) === w.sole;
-      /* The others' line, on a licence with its owner again: who took it and the day, with Dismiss asked once by its handle. */
-      const told = await bootPeople(browser, { pl, owner: false, administers: coLic,
-        seats: Object.assign({}, PEOPLE.asCo, { notes: [{ note: REF("8a"), by: ADA, name: "Ada Lark", at: "2026-12-14" }] }) });
-      const line = await text(told.page, "#admRoot [data-adm-note] p");
-      const words = await text(told.page, '#admRoot [data-adm-note] [data-act="adm-lapse-dismiss"]');
-      const noRow = await told.page.evaluate(() => !document.querySelector("#main [data-adm-take]"));
-      await press(told.page, '#admRoot [data-adm-note] [data-act="adm-lapse-dismiss"]');
-      await W(300);
-      const closed = await told.page.evaluate(() => window.__adm.map((x) => x.join(":")));
-      await told.page.close();
-      f[L + "Line"] = line.length === 1 && flat(line[0]) === w.line && words.join() === w.dismiss && noRow && closed.join() === "dismiss:" + REF("8a");
-      if (!f[L + "Line"]) f[L + "LineSeen"] = { line, words, noRow, closed };
-      /* One who took it with no name kept is named by their address; with neither, the line is a whole sentence of its own. */
-      const bare = await bootPeople(browser, { pl, owner: false, administers: coLic,
-        seats: Object.assign({}, PEOPLE.asCo, { notes: [{ note: REF("8b"), by: ADA, name: null, address: "ada@example.test", at: "2026-12-14" },
-          { note: REF("8c"), by: ADA, name: null, address: null, at: "2026-12-14" }] }) });
-      const bareLines = (await text(bare.page, "#admRoot [data-adm-note] p")).map(flat);
-      await bare.page.close();
-      f[L + "Unnamed"] = bareLines.length === 2 && bareLines[0] === w.byAddress && bareLines[1] === w.unnamed;
-      /* The second to confirm when who took it has neither: the shell's whole sentence, said in the bubble. */
-      const un = await bootPeople(browser, { pl, owner: false, administers: coLic, seats: ownerless(became.concat([ADA_CO])) });
-      await un.page.evaluate((w) => { window.__admRefuse = w; window.__admRefuseVars = {}; }, "Another co-administrator has already taken ownership, so nothing was changed.");
-      await press(un.page, '#main [data-adm-take] [data-act="adm-act-open"]');
-      await hung(un.page);
-      await press(un.page, '#admActBub [data-act="adm-act-go"]');
-      await W(400);
-      const unSaid = await actBub(un.page);
-      await un.page.close();
-      f[L + "OwnedUnnamed"] = !!unSaid && flat(unSaid.said) === w.ownedUnnamed;
-      if (!f[L + "Unnamed"] || !f[L + "OwnedUnnamed"]) f[L + "UnnamedSeen"] = { bareLines, said: unSaid && unSaid.said };
-      /* An act that needs an owner, pressed meanwhile (Sign out everywhere on a team's member): the shell's "no-owner" sentence, said in its bubble. */
-      const act = await bootPeople(browser, { pl, owner: false, administers: coLic, seats: ownerless(became.concat([ADA_CO])) });
-      await act.page.evaluate((w) => { window.__admRefuse = w; window.__admRefuseVars = {}; }, "This licence has no owner, so nothing was changed. Take ownership in Administration first.");
-      const offered = await act.page.evaluate(() => !!document.querySelector('#main [data-act="adm-act-open"][data-v="signout"]'));
-      if (offered) {
-        await press(act.page, '#main [data-act="adm-act-open"][data-v="signout"]');
-        await hung(act.page);
-        await press(act.page, '#admActBub [data-act="adm-act-go"]');
-        await W(400);
-      }
-      const noOwnerSaid = offered ? await actBub(act.page) : null;
-      await act.page.close();
-      f[L + "NoOwner"] = !!noOwnerSaid && flat(noOwnerSaid.said) === w.noOwner;
-      if (!f[L + "NoOwner"]) f[L + "NoOwnerSeen"] = { offered, said: noOwnerSaid && noOwnerSaid.said };
-    }
-    const { enSeen, plSeen, enLineSeen, plLineSeen, enUnnamedSeen, plUnnamedSeen, enNoOwnerSeen, plNoOwnerSeen, ...held } = f;
-    check(Object.values(held).every(Boolean), "ad48 a licence whose owner was erased: one row first under Needs a decision with Take ownership, the owner's place"
-      + " No owner; one bubble hung from the press, the body for several co-administrators or the sole one, Cancel and Confirm; Confirm asked once;"
-      + " the second's refusal said with who took it; the others' line with Dismiss asked once; an act meanwhile said \"no-owner\"; English and Polish", f);
-  },
-  async ad49() {
-    const C = await import(pathToFileURL(path.join(ROOT, "src", "licence-client.mjs")).href);
-    const Q = await import(pathToFileURL(path.join(ROOT, "service", "licence", "requests.mjs")).href);
-    const keys = crypto.generateKeyPairSync("ed25519"), REF1 = REF("1a");
-    const open = { privateKey: keys.privateKey, public: keys.publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex"), licence: REF1 };
-    const sent = [];
-    let reply = { ok: true };
-    const ask = async (route, bytes) => { sent.push({ route, body: JSON.parse(Buffer.from(bytes).toString("utf8")) });
-      return { status: reply.ok ? 200 : 409, bytes: Buffer.from(JSON.stringify(reply)) }; };
-    const took = C.takeOwnership ? await C.takeOwnership(ask, open, 1_800_000_000_000) : null;
-    const b = sent[0] ? sent[0].body : {};
-    reply = { ok: false, reason: "owned", owner: ADA, name: "Ada Lark", address: "ada@example.test" };
-    const owned = C.takeOwnership ? await C.takeOwnership(ask, open, 1_800_000_000_001) : null;
-    reply = { ok: false, reason: "owned", owner: ADA, name: null, address: "ada@example.test" };
-    const ownedAddr = C.takeOwnership ? await C.takeOwnership(ask, open, 1_800_000_000_003) : null;
-    /* seat/list's notes and noOwner, each kept only whole. */
-    reply = { ok: true, seats: [], counts: { held: 1, of: 5 }, as: "coadmin", coadmins: [], lapsed: [], noOwner: true,
-      notes: [{ note: REF("8a"), by: ADA, name: "Ada Lark", at: "2026-12-14" }, { note: "short", by: ADA, name: "x", at: "2026-12-14" },
-        { note: REF("8b"), by: "nobody", name: "y", at: "2026-12-14" }, { note: REF("8c"), by: ADA, name: null, at: "never" },
-        { note: REF("8d"), by: ADA, name: null, address: "ada@example.test", at: "2026-12-15" }] };
-    const list = await C.seatList(ask, open, 1_800_000_000_002);
-    const shell = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"), lang = fs.readFileSync(path.join(ROOT, "ui", "lang.js"), "utf8");
-    const pre = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
-    const said = (k) => { const m = shell.match(new RegExp("\\n  \"" + k + "\": \"([^\"]+)\",")); return m ? m[1] : null; };
-    const pair = (en, pl) => lang.includes(JSON.stringify(en) + ":\n      " + JSON.stringify(pl));
-    const OWNED_EN = "{PERSON} has already taken ownership, so nothing was changed.", OWNED_PL = "Własność ma już {PERSON}, więc nic nie zmieniono.";
-    const UNNAMED_EN = "Another co-administrator has already taken ownership, so nothing was changed.", UNNAMED_PL = "Własność przejął już inny współadministrator, więc nic nie zmieniono.";
-    const LINE_EN = "A co-administrator took ownership of the licence on {DATE}, because the previous owner's account was deleted.";
-    const LINE_PL = "Współadministrator ma własność licencji od {DATE}, ponieważ konto poprzedniego właściciela zostało usunięte.";
-    const NONE_EN = "This licence has no owner, so nothing was changed. Take ownership in Administration first.";
-    const NONE_PL = "Licencja nie ma właściciela, więc nic nie zmieniono. Najpierw trzeba przejąć własność w Administracji.";
-    const f = {
-      sent: sent[0] && sent[0].route === "owner/take" && JSON.stringify(Object.keys(b).sort()) === '["lead","licence","sig","t"]' && b.licence === REF1
-        && crypto.verify(null, Buffer.from(Q.ownerTakeBytes(b)), keys.publicKey, Buffer.from(String(b.sig), "hex")),
-      answered: !!took && took.ok === true && !!owned && owned.ok === false && owned.reason === "owned" && owned.name === "Ada Lark",
-      kept: list.ok === true && list.noOwner === true && Array.isArray(list.notes) && list.notes.length === 2 && list.notes[0].note === REF("8a")
-        && list.notes[0].by === ADA && list.notes[0].name === "Ada Lark" && list.notes[0].at === "2026-12-14"
-        && list.notes[1].note === REF("8d") && list.notes[1].name === null && list.notes[1].address === "ada@example.test",
-      address: !!ownedAddr && ownedAddr.reason === "owned" && ownedAddr.address === "ada@example.test" && !ownedAddr.name,
-      shell: shell.includes('"studio:licence-take"') && /C\.takeOwnership\(wire\.licenceRequest, open, /.test(shell)
-        && pre.includes('licenceTake: (shown) => ipcRenderer.invoke("studio:licence-take", shown)'),
-      owned: said("owned") === OWNED_EN && pair(OWNED_EN, OWNED_PL) && /R\.refuse\(licenceSaid\("owned"\), \{ PERSON: a\.name \|\| a\.address \}\)/.test(shell),
-      unnamed: said("owned-unnamed") === UNNAMED_EN && pair(UNNAMED_EN, UNNAMED_PL) && /R\.refuse\(licenceSaid\("owned-unnamed"\)\)/.test(shell)
-        && pair(LINE_EN, LINE_PL),
-      none: said("no-owner") === NONE_EN && pair(NONE_EN, NONE_PL),
-    };
-    check(Object.values(f).every(Boolean), "ad49 the client signs Take ownership over requests.mjs's bytes with the licence named and keeps seat/list's notes and"
-      + " noOwner only whole; the shell answers it through the administrator's one act, \"owned\" said with the owner's name and \"no-owner\" in the"
-      + " designer's words; English and Polish", { f, b, list: { noOwner: list.noOwner, notes: list.notes } });
-  },
 });
 
 /* SIGN OUT EVERYWHERE THROUGH THE SHELL ITSELF (ad42, ad43): shell/main.js under a stand-in Electron, as tests/sign-in.mjs loads it, from a
@@ -2206,7 +2076,7 @@ const PLANTS = [
   { mark: "adm-transfer", leg: "ad28", rel: "ui/app.js", line: "        + link(\"adm-transfer-cancel\", \"\", T(\"Cancel transfer\")) : \"\") + \"</span></li>\";" },
   { mark: "adm-pending", leg: "ad28", rel: "ui/app.js", line: "        + esc(T(\"Becomes a co-administrator on signing in before {DATE}\", { DATE: x.lapses })) + \"</small>\" + link(\"adm-co-withdraw\", x.coadmin, T(\"Withdraw\")) + \"</span></li>\";" },
   { mark: "adm-lapsed", leg: "ad29", rel: "ui/app.js", line: "    }).slice(1).join(\"\");" },
-  { mark: "adm-tab", leg: "ad1", rel: "ui/app.js", line: "      + '<span class=\"nm\">' + esc(T(\"Administration\")) + \"</span></span>\" && \"\");" },
+  { mark: "adm-tab", leg: "ad1", rel: "ui/app.js", line: "      + \"\"" },
   { mark: "adm-members", leg: "ad2", rel: "ui/app.js", line: "      return { team: t.team, label: t.label || T(\"Team\"), lead, size: t.size | 0, members: [] };" },
   { mark: "adm-wrap-line", leg: "ad3", rel: "ui/app.js", line: "      org.querySelectorAll(\".ax-tile\").forEach((k) => { const r = R(k, O), at = Math.round(r.t); if (!rows.size) rows.set(at, r); });" },
   { mark: "adm-candidates", leg: "ad4", rel: "ui/app.js", line: "    return m.leaders.filter((l) => !!l)" },
@@ -2257,15 +2127,6 @@ const PLANTS = [
   { mark: "find-card", leg: "ad46", rel: "shell/main.js", line: "  if (st.by !== \"signin\" || !administersView(st).administers.length) return { people: [] };" },
   { mark: "teams-directory", leg: "ad46", rel: "shell/main.js", line: "  if (!adminHere(st)) return { teams: [] };" },
   { mark: "team-leader-client", leg: "ad20", rel: "src/licence-client.mjs", line: "  return call(ask, \"team/leader\", { team: String(team), to: String(to), lead, t, sig: \"00\".repeat(64) });" },
-  /* A licence whose owner was erased (ad48, ad49): the take's row and bubble, the owner's place, the others' line, and what the client and the
-     shell carry of the refusal and the lines. */
-  { mark: "adm-take-row", leg: "ad48", rel: "ui/app.js", line: "    + \">\" + esc(T(\"Take ownership\")) + \"</button></div>\" : \"\");" },
-  { mark: "adm-no-owner", leg: "ad48", rel: "ui/app.js", line: "        : \"\")" },
-  { mark: "adm-notes", leg: "ad48", rel: "ui/app.js", line: "      + \"</p></div>\").join(\"\");" },
-  { mark: "adm-take-body", leg: "ad48", rel: "ui/app.js", line: "        : T(\"This account becomes the licence's owner at once.\")) + \"</p>\";" },
-  { mark: "client-owned-name", leg: "ad49", rel: "src/licence-client.mjs", line: "  void 0;" },
-  { mark: "seat-list-client-notes", leg: "ad49", rel: "src/licence-client.mjs", line: "      address: null }));" },
-  { mark: "take-owned-said", leg: "ad49", rel: "shell/main.js", line: "    void by;" },
 ];
 
 async function main() {
@@ -2280,7 +2141,7 @@ async function main() {
   } finally { if (browser) await browser.close(); }
   if (!ONLY) {
     const { copyPlants } = await import("./plant-copy.mjs");
-    copyPlants({ root: ROOT, self: SELF, label: "administration-tab", onlyVar: "ADMIN_TAB_ONLY", plants: PLANTS_ONLY ? PLANTS.filter((p) => PLANTS_ONLY.includes(p.mark)) : PLANTS, check, skip: (line) => { skipped++; process.stdout.write("  SKIP " + line + "\n"); }, timeout: 240000 });
+    copyPlants({ root: ROOT, self: SELF, label: "administration-tab", onlyVar: "ADMIN_TAB_ONLY", plants: PLANTS, check, skip: (line) => { skipped++; process.stdout.write("  SKIP " + line + "\n"); }, timeout: 240000 });
   }
   process.stdout.write("#counts checks=" + checks + " skipped=" + skipped + " failed=" + fails + "\n");
   process.stdout.write("administration-tab: " + (checks - fails) + " of " + checks + " held" + (skipped ? ", " + skipped + " skipped" : "") + "\n");

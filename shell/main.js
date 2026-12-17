@@ -714,7 +714,7 @@ function uiLangNow() {
    half-taken has to survive the program closing - that is the whole point of resuming.
    READ THROUGH A FLOOR AND A CEILING rather than trusted: a stray `at` in a hand-edited store
    would otherwise open the tour on a step that does not exist. */
-const TOUR_STEPS = 10; /* plant:f10-count */
+const TOUR_STEPS = 9; /* plant:f10-count */
 function tourNow() {
   const t = readStore().tour;
   const o = (t && typeof t === "object") ? t : {};
@@ -1120,7 +1120,7 @@ const CLOSED_STOPPED = new Set([
   "studio:save-card", "studio:tag-add", "studio:tag-rename", "studio:tag-save", "studio:tag-move", "studio:tags-delete",
   "studio:lang-add", "studio:lang-move", "studio:lang-remove", "studio:comment-lang", "studio:facts", "studio:variables",
   "studio:card-add", "studio:card-duplicate", "studio:card-delete", "studio:card-retire", "studio:card-restore", "studio:card-undo",
-  "studio:card-not-promise", "studio:pair-not-path", "studio:finding-left", "studio:end-not-path", "studio:number-dismiss",
+  "studio:card-not-promise", "studio:pair-not-path", "studio:finding-left", "studio:number-dismiss",
   "studio:card-history", "studio:card-restore-text", "studio:card-diff", "studio:find-places", "studio:replace-places",
   "studio:cards-retire", "studio:cards-move", "studio:cards-delete", "studio:cards-undo", "studio:cards-commit", "studio:changes", "studio:changed-since",
   "studio:change-undo", "studio:cards-not-promise", "studio:rename", "studio:file-name", "studio:linked-copy", "studio:bring-up",
@@ -1854,6 +1854,12 @@ hear("studio:window", (e, act) => {
   if (act === "minimize") win.minimize();
   else if (act === "maximize") { if (win.isMaximized()) win.unmaximize(); else win.maximize(); }
   else if (act === "close") win.close();
+  /* The page's editors holding changes or not (ui/app.js edReportUnsaved), read by closeHeld before a close hides to the tray. */
+  else if (act === "unsaved" || act === "saved") win.etiudaEditorsUnsaved = act === "unsaved";
+  /* The page's close question confirmed: after a quit or a close the app quits, whatever reset `quitting` while it asked; after the
+     tray's hide, the page has dropped what its editors held and the window hides. */
+  else if (act === "close-quit") { win.etiudaCloseOk = true; quitting = true; try { app.quit(); } catch { /* already leaving */ } } /* plant:es-close-quit */
+  else if (act === "close-hide") hideToTray(win);
 });
 
 /* THE SIZE OF EVERYTHING, which the application menu's zoom roles carried and this window has no menu for (sense pass 3, item
@@ -4994,11 +5000,6 @@ const LICENCE_SAID = {
   refused: "The licence service did not accept this, so nothing was changed. Try again; if it happens again, write to us through etiuda.dev.",
   /* A Remove from the licence of a person who became a co-administrator meanwhile (the service's "coadmin", ownership 9). */
   coadmin: "This person has become a co-administrator, so they were not removed. Take away their co-administrator role first; the owner or any co-administrator can.", /* plant:said-coadmin */
-  /* A licence whose owner was erased: the second co-administrator to take the ownership, {PERSON} the one who took it first by name, else
-     address, and its own sentence where the service keeps neither; and an act that needs an owner, asked meanwhile. The designer's words. */
-  "owned": "{PERSON} has already taken ownership, so nothing was changed.",
-  "owned-unnamed": "Another co-administrator has already taken ownership, so nothing was changed.",
-  "no-owner": "This licence has no owner, so nothing was changed. Take ownership in Administration first.",
   /* An act asked from a sheet of a licence this Studio no longer acts on (ownership 7). */
   "shown-moved": "The licence shown changed while this was open, so nothing was sent. Start again.",
   /* "Nothing changed." added by the copywriter for the sign-in bug hunt, finding 5, so the desk's sentence and Studio's read alike. */
@@ -6214,8 +6215,7 @@ function adminSeatsOf(a) {
   const typed = readTyped().coadmin || {};
   const addr = (h) => (typed[h] && typeof typed[h].address === "string" ? typed[h].address : null);
   return { as: a.as, coadmins: (a.coadmins || []).map((x) => (x.coadmin ? Object.assign({ address: addr(x.coadmin) }, x) : x)),
-    lapsed: (a.lapsed || []).map((x) => (x.coadmin ? Object.assign({ address: addr(x.coadmin) }, x) : x)), transfer: a.transfer || null,
-    notes: a.notes || [], noOwner: a.noOwner === true };
+    lapsed: (a.lapsed || []).map((x) => (x.coadmin ? Object.assign({ address: addr(x.coadmin) }, x) : x)), transfer: a.transfer || null };
 }
 /* AN ACT ASKED FROM A SHEET OF ANOTHER LICENCE (ownership 7): the page hands the licence its tab showed; where this Studio no longer acts on
    it (chosen elsewhere, or authority over it lost and the next check keeping another), the act is refused and nothing is sent. A call
@@ -6258,16 +6258,6 @@ answer("studio:licence-coadmin-add", async (e, who, shown) => guard(async () => 
 }));
 answer("studio:licence-coadmin-remove", async (e, person, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.removeCoadmin(wire.licenceRequest, open, PERSON_ARG(typeof person === "string" ? person : ""), Date.now()), String(shown == null ? "" : shown))));
 answer("studio:licence-transfer", async (e, to, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.transferOwner(wire.licenceRequest, open, PERSON_ARG(typeof to === "string" ? to : ""), Date.now()), String(shown == null ? "" : shown))));
-/* Take ownership of a licence whose owner was erased: refused "owned", the sentence names who took it first, by name or address, or by neither. */
-answer("studio:licence-take", async (e, shown) => guard(async () => {
-  const R = await refusal();
-  return adminAct(R, async (C, open) => {
-    const a = await C.takeOwnership(wire.licenceRequest, open, Date.now());
-    const by = a && (a.name || a.address);
-    if (a && a.ok !== true && a.reason === "owned") throw by ? R.refuse(licenceSaid("owned"), { PERSON: a.name || a.address }) : R.refuse(licenceSaid("owned-unnamed")); /* plant:take-owned-said */
-    return a;
-  }, String(shown == null ? "" : shown));
-}));
 answer("studio:licence-person-remove", async (e, person, shown) => guard(async () => adminAct(await refusal(), (C, open) => C.removePerson(wire.licenceRequest, open, PERSON_ARG(typeof person === "string" ? person : ""), Date.now()), String(shown == null ? "" : shown))));
 /* Sign out everywhere: one person, on the licence the tab shows; this computer's own sign-in is untouched. On a licence of the directory's
    seats, by its directory administrator's tokens (directorySignOut); on any other, by this Studio's key. */
@@ -7991,10 +7981,6 @@ answer("studio:finding-left", async (e, dir, id, why, reason) => guard(async () 
   return thread.call("leaveFinding", projectDir(dir), String(id || ""), String(why || ""), reason == null ? null : String(reason)); /* plant:hold-direct */
 }));
 
-/* A path's end the lead meant: the project keeps it (src/studio.mjs, dismissEnd), never the catalog. */
-answer("studio:end-not-path", async (e, dir, id) => guard(async () => {
-  return thread.call("dismissEnd", projectDir(dir), String(id || ""));
-}));
 answer("studio:number-dismiss", async (e, dir, id, key, from) => guard(async () => {
   return thread.call("dismissChangedNumber", projectDir(dir), String(id || ""), String(key || ""), String(from || ""));
 }));
@@ -8856,6 +8842,10 @@ function trayQuit() {
   quitting = true;
   try { app.quit(); } catch { /* already leaving */ }
 }
+/* A WINDOW LEG PRESSES THE TRAY'S QUIT (tests/tray-quit-window.mjs): each new write to the file STUDIO_TEST_TRAY_QUIT names is one
+   press. Never in a packaged Studio (testOnly). */
+const TRAY_QUIT_TEST = testOnly("STUDIO_TEST_TRAY_QUIT");
+if (TRAY_QUIT_TEST) fs.watchFile(TRAY_QUIT_TEST, { interval: 100 }, (now, was) => { if (now.size > 0 && now.mtimeMs !== was.mtimeMs) trayQuit(); });
 
 let lastWaiting = {
   proposalsWaiting: 0,
@@ -9352,12 +9342,22 @@ function closeHeld(win, e) {
   }
   if (decision === "hide" && ensureTray()) {
     try { if (e && typeof e.preventDefault === "function") e.preventDefault(); } catch { /* already held */ }
-    try { if (win && typeof win.hide === "function") win.hide(); } catch { /* this window cannot hide */ }
-    try { firstCloseNote(win); } catch { /* the note is a courtesy */ }
-    try { goAway(win); } catch { /* the hold is then let go at quit, as it was */ }
+    /* EDITORS HOLDING CHANGES ASK FIRST, as a quit does: the page puts its close question up, and hides nothing it did not ask. */
+    if (win && win.etiudaEditorsUnsaved && !win.etiudaCloseOk) { /* plant:es-tray-asks */
+      askPage(win, "closeAsk", HIDE_WAIT_MS, "hide").then((r) => { if (r !== "held") hideToTray(win); }, () => hideToTray(win));
+      return true;
+    }
+    hideToTray(win);
     return true;
   }
   return false;
+}
+/** The window hidden to the tray, the first close's note, the folder let go; the page told, so a close it was let through is asked again. */
+function hideToTray(win) {
+  try { if (win && typeof win.hide === "function") win.hide(); } catch { /* this window cannot hide */ }
+  try { firstCloseNote(win); } catch { /* the note is a courtesy */ }
+  try { goAway(win); } catch { /* the hold is then let go at quit, as it was */ }
+  try { askPage(win, "hidden", 2000); } catch { /* the page is gone */ } /* plant:es-hidden-reset */
 }
 
 async function isOpenedRecently(dir) {

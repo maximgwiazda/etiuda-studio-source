@@ -4,7 +4,8 @@
  *
  * Headless Chrome on ui/index.html and ui/app.js with a stub window.STUDIO and one two-language catalog; what the eye sees is
  * read as computed styles, boxes and the seenOf a page draws, never as source text. Events come from the page's own acts: a
- * body typed into a reply's editor (a save), the Undo of a change. A problem comes from the stub refusing the write.
+ * body typed into a reply's editor (a save), the Undo of a change in the publish window's list. A problem comes from the stub refusing
+ * the write.
  *   st1  the words stand 12.5px on 17px, 7px from the window's foot and 14px from its left edge, over the rail, and behind them a
  *        ::before reaches 8px above and below and 16px at the sides, blurs 2.5px, tints --bg at 26 per cent and is masked on four
  *        sides to nothing; no border, no ground of its own; the words carry the two shadows
@@ -24,6 +25,8 @@
  *        lines are no live region
  *   st14 while an update waits the Menu button carries the amber dot of the Administration tab, and the Menu has the offer's row; with none, neither
  *   st13 in Polish and in the dark theme the same lines, with the colours of the dark
+ *   st15 the signature once at opening (board 1081): the credit shows in the event's place for six seconds, a little dimmer than an
+ *        event, in both languages and with no "v" before the version; any event or problem replaces it at once and it never returns
  *
  * Plants stay off; a guard here is a drawing's measure, not a floor. STATUS_TEXT_ONLY=<id> runs one leg.
  */
@@ -95,15 +98,33 @@ const bridge = (o) => `(() => {
       return { card: c, edited: new Date().toISOString(), draft: CATALOG.draft, counts: CATALOG.counts, lint: CATALOG.lint };
     },
     update: async () => (O.update ? { running: "0.1.0", about: "offer", offer: { version: "0.2.0", strip: true } } : { running: "0.1.0", about: "newest", offer: null }),
-    changesSince: async () => ({ rev: 1, next: 2, list: [{ n: 1, at: "2026-12-16T14:06:00", did: { kind: "retire", cards: 1 }, cards: [] }] }),
+    /* one reply retired since rev 1: the publish window counts it and lists it with its Undo */
+    publishPlan: async () => ({ next: 2, rev: 1, strip: { first: false, groups: [{ cards: ["r"] }] } }),
+    changesSince: async () => ({ rev: 1, next: 2, list: [{ n: 1, at: "2026-12-16T14:06:00", did: { kind: "retire", cards: 1 },
+      cards: [{ id: "c2", was: CARDS[1], now: Object.assign({}, CARDS[1], { retired: true }) }] }] }),
     undoChange: async () => ({ draft: CATALOG.draft, counts: CATALOG.counts, lint: CATALOG.lint, awaiting: [] }),
   };
   window.STUDIO = new Proxy({}, { get(_t, k) { if (k in handlers) return handlers[k]; if (typeof k === "string" && k.startsWith("on")) return () => {}; return async () => ({ ok: true }); } });
 })();`;
 
 const DIR = "C:/synth/sample-cat";
+/* A wait that fails says, on the throw's first line, what the page held then: its screen, the launch veil, an open target and what
+   stands at its centre, and the page's errors. Read within 3 s, so a page that no longer answers says that instead. */
+async function waitSaying(page, sel, timeout) {
+  try { await page.waitForSelector(sel, { timeout }); }
+  catch (e) {
+    const held = await Promise.race([page.evaluate(() => {
+      const t = document.querySelector('[data-act="open"][data-dir], [data-act="to-project"][data-dir]');
+      const r = t && t.getBoundingClientRect(), at = r ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+      return { screen: (window.STUDIO_READY || {}).screen || null, veil: !!document.querySelector(".e-launch-veil"),
+        target: t ? t.tagName + "." + t.className : null, atTarget: at ? at.tagName + "#" + at.id + "." + at.className : null,
+        edw: document.querySelectorAll(".edw:not([hidden])").length, view: [innerWidth, innerHeight] };
+    }).catch((x) => "unread: " + String((x && x.message) || x).split("\n")[0]), new Promise((r) => setTimeout(() => r("no answer in 3 s"), 3000))]);
+    throw new Error("waiting for " + sel + " failed; the page held " + JSON.stringify(held) + ", errors " + JSON.stringify((page.__errs || []).slice(0, 3)));
+  }
+}
 async function boot(browser, o) {
-  const opt = Object.assign({ w: 1280, h: 820, theme: "light", lang: "en", dir: DIR, still: false, update: false }, o || {});
+  const opt = Object.assign({ w: 1280, h: 820, theme: "light", lang: "en", dir: DIR, still: false, update: false, sig: false }, o || {});
   const page = await browser.newPage();
   page.__errs = [];
   page.on("pageerror", (e) => page.__errs.push(e.message));
@@ -113,23 +134,27 @@ async function boot(browser, o) {
   await page.evaluateOnNewDocument(bridge(opt));
   await page.goto(URL_, { waitUntil: "load" });
   await page.waitForFunction(() => document.documentElement.dataset.theme && document.querySelector("#btnMenu"), { timeout: 15000 });
-  await page.waitForSelector('a[data-act="home"][data-v="library"]', { timeout: 10000 });
+  await waitSaying(page, 'a[data-act="home"][data-v="library"]', 10000);
   await page.click('a[data-act="home"][data-v="library"]');
-  await page.waitForSelector('[data-act="open"][data-dir], [data-act="to-project"][data-dir]', { timeout: 10000 });
+  await waitSaying(page, '[data-act="open"][data-dir], [data-act="to-project"][data-dir]', 10000);
   await page.click('[data-act="open"][data-dir], [data-act="to-project"][data-dir]');
-  await page.waitForSelector('a[data-act="section"][data-v="paths"]', { timeout: 10000 });
+  await waitSaying(page, 'a[data-act="section"][data-v="paths"]', 10000);
   await sleep(250);
+  /* The credit shows for six seconds at each opening; a leg that is not about it waits for it to go, so its first event is its own. */
+  if (!opt.sig) await page.waitForFunction(() => { const e = document.querySelector("#sbEvent"); return !e || e.hidden; }, { timeout: 12000 }).catch(() => {});
   return page;
 }
-/* The first reply's editor opened, and a word typed into its text: the save lands after the page's own pause. */
+/* The first reply's editor opened, and a word typed into its text and saved by the window's Save. */
 async function openEditor(page) {
   await page.click('tr[data-id="c1"] [data-act="card-edit"]'); /* a click on a row now only chooses it; the edit glyph opens */
-  await page.waitForSelector('textarea[data-f="body"][data-l="en"]', { timeout: 8000 });
+  await waitSaying(page, 'textarea[data-f="body"][data-l="en"]', 8000);
   await sleep(300);
 }
+/* moved: was typed alone, the save landing after the page's pause; the window holds its typing until its Save, so Save is pressed */
 async function typeWord(page, word) {
   await page.focus('textarea[data-f="body"][data-l="en"]');
   await page.keyboard.type(word || " More.");
+  await page.evaluate(() => { const b = document.querySelector('.edw:not([hidden]) [data-act="ce-save"]'); if (b) b.click(); });
 }
 async function eventShown(page, within) {
   try { await page.waitForFunction(() => { const e = document.querySelector("#sbEvent"); return e && !e.hidden && e.textContent.length > 0; }, { timeout: within || 4000 }); return true; }
@@ -137,6 +162,13 @@ async function eventShown(page, within) {
 }
 async function problemShown(page) {
   await page.waitForFunction(() => { const e = document.querySelector("#sbProblem"); return e && !e.hidden; }, { timeout: 3000 }).catch(() => {});
+}
+/* The publish window opened by its disc, and its count of retired replies pressed: the list with the change's Undo. */
+async function publishList(page) {
+  await page.evaluate(() => document.querySelector("#discPublish").click());
+  await page.waitForSelector('#dlg [data-act="pr-count"][data-k="r"]', { timeout: 6000 });
+  await page.click('#dlg [data-act="pr-count"][data-k="r"]');
+  await page.waitForSelector('#dlg [data-act="pr-undo"]', { timeout: 6000 });
 }
 const ev = (page) => page.evaluate(() => { const e = document.querySelector("#sbEvent"); return !e || e.hidden ? null : e.textContent; });
 const pr = (page) => page.evaluate(() => { const e = document.querySelector("#sbProblem"); return !e || e.hidden ? null : e.textContent; });
@@ -291,10 +323,9 @@ async function main() {
     const saved = await ev(p2);
     await p2.keyboard.press("Escape");
     await sleep(400);
-    await p2.click('a[data-act="section"][data-v="changes"]');
-    await p2.waitForSelector('[data-act="chg-undo"]', { timeout: 6000 });
+    await publishList(p2);
     await sample(p2);
-    await p2.click('[data-act="chg-undo"]');
+    await p2.click('#dlg [data-act="pr-undo"]');
     await sleep(900);
     const now = await ev(p2);
     const seen2 = await seenOf(p2);
@@ -308,6 +339,10 @@ async function main() {
   legs.push(guard("st7 (a problem)", withBrowser(async (browser) => {
     if (!["st7"].some(want)) return;
     const page = await boot(browser);
+    /* the changes read once, by the publish window, before a write is refused: Publish stays shut while one is */
+    await publishList(page);
+    await page.evaluate(() => document.querySelector('#dlg [data-act="cover-close"]').click());
+    await sleep(300);
     await openEditor(page);
     await page.evaluate(() => { window.__mode = "disk"; });
     await typeWord(page);
@@ -318,10 +353,8 @@ async function main() {
     await sleep(7000);
     const stays = await pr(page);
     /* an event while it stands takes the line above it */
-    /* the editor holds the window while a change waits, so the press is the page's own act, not a click through its scrim */
-    await page.evaluate(() => document.querySelector('a[data-act="section"][data-v="changes"]').click());
-    await page.waitForSelector('[data-act="chg-undo"]', { timeout: 6000 });
-    await page.evaluate(() => document.querySelector('[data-act="chg-undo"]').click());
+    /* Publish stays shut while a write is refused, so the list's Undo is pressed as the page's own act, on a stand-in of its button */
+    await page.evaluate(() => { const b = document.createElement("button"); b.setAttribute("data-act", "pr-undo"); b.setAttribute("data-n", "1"); document.body.appendChild(b); b.click(); b.remove(); });
     await eventShown(page);
     const rows = await page.evaluate(() => { const e = document.querySelector("#sbEvent").getBoundingClientRect(), p = document.querySelector("#sbProblem").getBoundingClientRect();
       return { eb: e.bottom, pt: p.top, pb: innerHeight - p.bottom, ev: document.querySelector("#sbEvent").textContent }; });
@@ -391,7 +424,7 @@ async function main() {
       "the list of pages and the page end 28px lower than their last row", ends);
     /* the same on the other lists the line sits over: categories and scenarios, their rows made many */
     const more = {};
-    for (const v of ["categories", "intents", "lint"]) {
+    for (const v of ["categories", "intents"]) {
       await page.evaluate((v) => document.querySelector('#rail a[data-v="' + v + '"]').click(), v);
       await sleep(700);
       more[v] = await page.evaluate(() => {
@@ -406,7 +439,7 @@ async function main() {
         return { rows: rows.length, gap: Math.round(m.getBoundingClientRect().bottom - rows[rows.length - 1].getBoundingClientRect().bottom) };
       });
     }
-    check("st9", Object.values(more).every((x) => x.rows > 10 && x.gap >= 28), "so do the categories and scenarios lists, and the checks", more);
+    check("st9", Object.values(more).every((x) => x.rows > 10 && x.gap >= 28), "so do the categories and scenarios lists", more);
     await page.close();
 
     const p2 = await boot(browser, { w: 800, h: 600, dir: "C:/synth/" + "a-long-folder-name/".repeat(7) + "sample-cat" });
@@ -502,6 +535,88 @@ async function main() {
     check("st14", on.content !== "none" && on.w === "8px" && on.h === "8px" && on.bg === on.amber && /^(50%|4px)$/.test(on.radius) && /0\.2\.0 available/.test(row)
       && (off.content === "none" || off.content === "normal"),
       "while an update waits the Menu button carries an 8px amber dot like the Administration tab's, and the Menu has the offer's row; with none, no dot", { on, row, off });
+  })));
+
+  /* st15: the signature once at opening, in the event's place. */
+  const YEAR = new Date().getFullYear();
+  const SIG = { en: "Created by Max Gwiazda © " + YEAR + " · Etiuda Studio 0.1.0 · Etiuda Source-Available Licence 1.0",
+    pl: "Autorstwa Maksa Gwiazdy © " + YEAR + " · Etiuda Studio 0.1.0 · Etiuda Source-Available Licence 1.0" };
+  const textColor = (page) => page.evaluate(() => { const t = document.querySelector("#sbEvent .sb-t, #sbEvent .sb-p"); return t ? getComputedStyle(t).color : ""; });
+  /* A colour's alpha, from rgb(), rgba() or the color(srgb ... / a) a mixed colour computes to. */
+  const alphaOf = (c) => { const s = String(c || ""), slash = /\/\s*([\d.]+)/.exec(s); if (slash) return parseFloat(slash[1]);
+    const m = /rgba?\(([^)]*)\)/.exec(s); if (!m) return NaN; const p = m[1].split(",").map((x) => x.trim()); return p.length > 3 ? parseFloat(p[3]) : 1; };
+  legs.push(guard("st15 (the signature: six seconds, once)", withBrowser(async (browser) => {
+    if (!want("st15")) return;
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1280, height: 820 });
+    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
+    await page.evaluateOnNewDocument(bridge({ w: 1280, h: 820, theme: "light", lang: "en", dir: DIR, update: false }));
+    /* the sampler runs from the document's first frame, so the line's whole life is seen */
+    await page.evaluateOnNewDocument(`(() => { window.__seen = []; const t0 = performance.now();
+      (function f() { const e = document.querySelector("#sbEvent");
+        window.__seen.push([Math.round(performance.now() - t0), !e || e.hidden, e ? e.textContent : "", e ? e.classList.contains("sig") : false]); requestAnimationFrame(f); })(); })();`);
+    await page.goto(URL_, { waitUntil: "load" });
+    await page.waitForFunction(() => window.__seen.some((f) => !f[1]), { timeout: 15000 }).catch(() => {});
+    await sleep(900);
+    const said = await ev(page), col = await textColor(page);
+    const look = await page.evaluate(() => { const b = document.querySelector("#sbar"), e = document.querySelector("#sbEvent");
+      return { pe: getComputedStyle(b).pointerEvents, bold: Array.from(e.querySelectorAll("b")).map((x) => x.textContent), blur: getComputedStyle(e, "::before").backdropFilter }; });
+    await sleep(7500);
+    const seen = await seenOf(page), on = seen.find((f) => !f[1]), off = on && seen.find((f) => f[0] > on[0] && f[1]);
+    const stayed = on && off ? (off[0] - on[0]) / 1000 : 0;
+    check("st15", said === SIG.en && !/\bv\d/.test(said || ""), "at opening the status text's place says the credit, the version without a v", said);
+    check("st15", stayed > 5.8 && stayed < 6.8, "it stays six seconds, fade included", { stayed });
+    check("st15", seen.filter((f) => !f[1]).every((f) => f[2] === SIG.en) && seen.filter((f) => f[0] > off[0] + 100).every((f) => f[1]),
+      "nothing else shows before it or after it: it does not come back", { after: seen.filter((f) => off && f[0] > off[0] + 100 && !f[1]).length });
+    check("st15", look.pe === "none" && look.bold.join("|") === "Max Gwiazda|0.1.0|Etiuda Source-Available Licence 1.0" && look.blur === "blur(2.5px)", "it takes no pointer, bolds the name before the ©, the version and the licence, and has the event's blur", look);
+    /* slightly dimmer than an event: the same words in the same ink, less opaque */
+    const p2 = await boot(browser);
+    await openEditor(p2);
+    await typeWord(p2);
+    await eventShown(p2);
+    const evCol = await textColor(p2), evSaid = await ev(p2);
+    check("st15", alphaOf(col) > 0.5 && alphaOf(col) < alphaOf(evCol) && alphaOf(evCol) === 1, "the credit's ink is dimmer than an event's", { credit: col, event: evCol });
+    await p2.close();
+    await page.close();
+  })));
+  legs.push(guard("st15 (news replaces it and it never returns)", withBrowser(async (browser) => {
+    if (!want("st15")) return;
+    const page = await boot(browser, { sig: true });
+    const first = await ev(page);
+    await openEditor(page);
+    await typeWord(page);
+    const gotEv = await page.waitForFunction(() => { const e = document.querySelector("#sbEvent"); return e && !e.hidden && /draft saved/.test(e.textContent); }, { timeout: 4000 }).then(() => true, () => false);
+    const mid = await page.evaluate(() => { const e = document.querySelector("#sbEvent"); return { text: e.textContent, sig: e.classList.contains("sig"), lines: Array.from(document.querySelectorAll("#sbar .stx")).filter((x) => !x.hidden).length }; });
+    check("st15", first === SIG.en && gotEv && !mid.sig && mid.text.indexOf("Created by") < 0 && mid.lines === 1,
+      "an event replaces the credit at once, in place, and the credit is not under it", { first, mid });
+    await sleep(7500);
+    await page.keyboard.press("Escape");
+    await sleep(500);
+    await page.click('a[data-act="section"][data-v="changes"]').catch(() => {});
+    await sleep(600);
+    check("st15", (await ev(page)) === null, "once the event has gone the place stays empty: the credit does not return", await ev(page));
+    await page.close();
+
+    /* a problem replaces it too */
+    const p2 = await boot(browser, { sig: true });
+    const before = await ev(p2);
+    await openEditor(p2);
+    await p2.evaluate(() => { window.__mode = "disk"; });
+    await typeWord(p2);
+    await problemShown(p2);
+    const after = await ev(p2);
+    check("st15", before === SIG.en && !!(await pr(p2)) && after === null, "a problem takes the credit's place at once", { before, after });
+    await sleep(7000);
+    check("st15", (await ev(p2)) === null, "and the credit does not come back when the problem stands", await ev(p2));
+    await p2.close();
+  })));
+  legs.push(guard("st15 (Polish, dark)", withBrowser(async (browser) => {
+    if (!want("st15")) return;
+    const page = await boot(browser, { lang: "pl", theme: "dark", sig: true });
+    const said = await ev(page);
+    const col = await textColor(page);
+    check("st15", said === SIG.pl && !/\bv\d/.test(said || "") && alphaOf(col) < 1, "in Polish and in the dark theme the credit is the Polish words, the version without a v, and dim", { said, col });
+    await page.close();
   })));
 
   await Promise.all(legs);

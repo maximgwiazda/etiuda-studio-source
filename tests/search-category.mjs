@@ -1,4 +1,4 @@
-/* THE CARDS SEARCH FINDS A CARD BY ITS CATEGORY'S NAME, the promise its own box makes ("Search replies, scenarios and categories").
+/* THE CARDS SEARCH FINDS A CARD BY ITS CATEGORY'S NAME, as well as by its own words.
  *
  *     node tests/search-category.mjs
  *

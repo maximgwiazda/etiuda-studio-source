@@ -396,13 +396,13 @@ async function main(argv) {
     .replace(/&amp;/g, "&").replace(/\s+/g, " ");
   const s3html = s3shown(s3page.node("#main").innerHTML);
   const s3lie = /no other copy|nothing else holds a copy/i;
-  const s3backSentence = "The removal can be undone from Changes.";
+  const s3backSentence = "The removal can be undone from the list of changes in the Publish window.";
   checkS3(s3warn.refused === "not confirmed" && !s3lie.test(String(s3warn.message || ""))
         && !s3lie.test(s3html)
-        && /the removal can be undone from Changes/i.test(String(s3warn.message || ""))
+        && /the removal can be undone from the list of changes in the Publish window/i.test(String(s3warn.message || ""))
         && s3html.indexOf(s3backSentence) >= 0,
     "s3a an archived edition holds pl, so the warning drops \"no other copy\" and says the removal"
-    + " can be undone from Changes: " + JSON.stringify(s3warn.message));
+    + " can be undone from the list of changes in the Publish window: " + JSON.stringify(s3warn.message));
   const s3fresh = await S.newProject(s3root, "Never published");
   const s3freshWarn = await S.removeLang(s3fresh.dir, "pl");
   const s3freshOpen = await S.openProject(s3fresh.dir);
@@ -413,7 +413,7 @@ async function main(argv) {
   s3freshPage.page.paintProjectSettings();
   const s3freshHtml = s3shown(s3freshPage.node("#main").innerHTML);
   checkS3(/nothing else holds a copy/.test(String(s3freshWarn.message || ""))
-        && !/the removal can be undone from Changes/i.test(String(s3freshWarn.message || ""))
+        && !/the removal can be undone from the list of changes in the Publish window/i.test(String(s3freshWarn.message || ""))
         && s3freshHtml.indexOf("no other copy") >= 0
         && s3freshHtml.indexOf(s3backSentence) >= 0,
     "s3b a catalog with no edition still says nothing else holds a copy, the refusal frame"

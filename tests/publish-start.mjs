@@ -141,11 +141,13 @@ LEGS.ps2 = async () => {
   /* MOVED (the chief of staff's mend: one lede, no tail): was "Once a team is made, publishing comes back to this step." after the first sentence. */
   const says = html.indexOf("Test Project is not assigned to a team") >= 0 && html.indexOf(">Publishing sends a catalog to a team.</p>") >= 0;
   const offers = /data-act="pr-team-new"/.test(html) && !/pr-team-add/.test(html) && /data-act="cover-close"/.test(html);
-  const noPlan = P.S.plan === null && !called(calls, "publishPlan") && !called(calls, "desks");
+  /* moved: the step lists what is in the draft under "In the draft", so it reads the plan; no roster, there being no team
+     (was: no plan read and S.plan null) */
+  const readsDraft = called(calls, "publishPlan") && !called(calls, "desks");
   const stays = P.S.screen === "project" && P.S.cover === "pr-noteam";
-  check(says && offers && noPlan && stays,
+  check(says && offers && readsDraft && stays,
     "ps2 Publish on a catalog with no team stays the publish step: it names the catalog, says publishing sends a catalog to a team, offers Make a team,"
-    + " asks for no plan and leaves the screen: says=" + says + " offers=" + offers + " noPlan=" + noPlan + " stays=" + stays);
+    + " reads the draft's changes but no team's roster, and leaves the screen: says=" + says + " offers=" + offers + " readsDraft=" + readsDraft + " stays=" + stays);
 
   const pl = pageOf(makeApi([]), "pl");
   pl.page.S.open = mockProject(null);

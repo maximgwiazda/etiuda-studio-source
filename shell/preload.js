@@ -26,6 +26,11 @@ contextBridge.exposeInMainWorld("STUDIO", {
   minimize: () => ipcRenderer.send("studio:window", "minimize"),
   maximize: () => ipcRenderer.send("studio:window", "maximize"),
   close: () => ipcRenderer.send("studio:window", "close"),
+  /* The editors' close question (ui/app.js leaveWindow, STUDIO_HOLD.closeAsk): whether they hold changes, and the question confirmed.
+     The flag is shaped into one of two fixed words here because studio:window takes only its own words, never a page's value. */
+  editorsUnsaved: (on) => ipcRenderer.send("studio:window", on ? "unsaved" : "saved"),
+  closeQuit: () => ipcRenderer.send("studio:window", "close-quit"),
+  closeHide: () => ipcRenderer.send("studio:window", "close-hide"),
   zoom: (how) => ipcRenderer.send("studio:zoom", how),
   size: (how) => ipcRenderer.invoke("studio:size", how),
   onMaximized: (fn) => ipcRenderer.on("studio:maximized", (_e, v) => fn(v)),
@@ -139,7 +144,6 @@ contextBridge.exposeInMainWorld("STUDIO", {
   licenceChoose: (ref) => ipcRenderer.invoke("studio:licence-choose", ref),
   licenceTransferCancel: (to, shown) => ipcRenderer.invoke("studio:licence-transfer-cancel", to, shown),
   licenceLapseDismiss: (lapse, shown) => ipcRenderer.invoke("studio:licence-lapse-dismiss", lapse, shown),
-  licenceTake: (shown) => ipcRenderer.invoke("studio:licence-take", shown),
   licenceCoadminWithdraw: (coadmin, shown) => ipcRenderer.invoke("studio:licence-coadmin-withdraw", coadmin, shown),
   /* The acts on one person: found by name or address; a co-administrator added ({person} or {address}) or removed; ownership transferred; removed.
      Each administrative act carries `shown`, the licence the tab showed, which the shell refuses where it no longer acts on it. */
@@ -213,7 +217,6 @@ contextBridge.exposeInMainWorld("STUDIO", {
   undoDelete: (dir) => ipcRenderer.invoke("studio:card-undo", dir),
   dismissLikely: (dir, id, phrase) => ipcRenderer.invoke("studio:card-not-promise", dir, id, phrase),
   dismissPair: (dir, from, to) => ipcRenderer.invoke("studio:pair-not-path", dir, from, to),
-  dismissEnd: (dir, id) => ipcRenderer.invoke("studio:end-not-path", dir, id),
   leaveFinding: (dir, id, why, reason) => ipcRenderer.invoke("studio:finding-left", dir, id, why, reason),
   dismissChangedNumber: (dir, id, key, from) => ipcRenderer.invoke("studio:number-dismiss", dir, id, key, from),
   cardHistory: (dir, id) => ipcRenderer.invoke("studio:card-history", dir, id),
