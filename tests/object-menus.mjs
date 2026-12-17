@@ -17,11 +17,10 @@
  *   om6  a press anywhere else shuts the menu
  *   om7  the clipboard rows copy from the object they were opened on: a project's path, a card's title, text and id
  *   om8  Show in folder shows the object's own file or folder: a project's folder, an edition's catalog file
- *   om9  a button the object shows is a row of its menu, pressed where it stands; a finding's card in Review copies the finding and
- *        the reply's title and holds its answers, a change in the publish window's list copies the change and holds its Undo
- *   om10 the objects are marked in the screens' own markup: project rows, tabs, card rows, tiles, map nodes,
- *        editions, categories and intents, languages, proposals, desks, variables, Review's finding cards, the publish window's
- *        changes and paths shown as text
+ *   om9  a button the object shows is a row of its menu, pressed where it stands
+ *   om10 the objects are marked in the screens' own markup: project rows, tabs, card rows, tiles, map nodes, lint rows,
+ *        editions, categories and intents, languages, proposals, desks, variables, changes and paths shown as text; a card row and a category row as
+ *        rows of their lists (ui/row-walk.js), their menus the lists' own
  *   om11 a catalog's row, in the Overview and the Library, holds no button that only opens its menu (the three dots were
  *        dropped as redundant with right-click): its actions cell holds Open and Remove and
  *        nothing else, and no act "row-more" is left (Moved: was "holds Open and nothing else"; Remove stands in the row too)
@@ -34,7 +33,8 @@
  *   rn5  a card's title by F2 on its row: Enter keeps it in the language the row shows, Escape sends nothing
  *   rn6  a project's tab renames in place too
  *   rn7  a desk's name is its own: its menu has no Rename, F2 does nothing, and nothing is sent
- *   rn8  a category's name, a field already: Escape puts back the name it had, Enter keeps the typed one
+ *        (rn8, a category's name as a field in its row, went with the field: a category is renamed in its editor, and F2 on its row
+ *        opens that editor with the hand in the name, which tests/tables-select.mjs ts13 holds)
  *   cf1  a catalog's menu has Export catalog file…, by the pointer and by Shift+F10 alike (N14)
  *   cf2  it writes the catalog AS IT STANDS where the save dialog chose, edits since the last edition included
  *        (Moved: it was the newest published edition, byte for byte; changed by decision)
@@ -78,7 +78,7 @@ let tree = null;
 const ONLY = process.env.OBJECT_MENUS_ONLY || "";
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 const IDS = ["om1", "om2", "om3", "om4", "om5", "om6", "om7", "om8", "om9", "om10", "om11", "om12",
-  "rn1", "rn2", "rn3", "rn4", "rn5", "rn6", "rn7", "rn8", "cf1", "cf2", "cf3", "cf4", "cf5", "cf6", "cf7", "cf8", "dsv1"];
+  "rn1", "rn2", "rn3", "rn4", "rn5", "rn6", "rn7", "cf1", "cf2", "cf3", "cf4", "cf5", "cf6", "cf7", "cf8", "dsv1"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function no(id, why) { console.error(id + " " + why); return false; }
 
@@ -342,35 +342,15 @@ const CHECKS = {
   async om9() {
     const w = await world("om9");
     await w.P.openDir(w.lamps.dir);
-    w.P.S.section = "archive";
+    w.P.S.section = "lint";
     const jump = node("button", { class: "btn sm", "data-act": "jump", "data-id": w.card.id, "data-sec": "cards", "data-fld": "title", "data-l": "pl" }, [], "Jump to it");
-    const shown = node("p", { "data-ctx": "path", "data-path": w.lamps.dir }, [
-      node("span", { class: "mono" }, [], w.lamps.dir), node("span", {}, [jump])]);
-    w.fire("contextmenu", ev("contextmenu", shown.children[0]));
+    const lint = node("tr", { "data-ctx": "finding", "data-id": w.card.id }, [
+      node("td", { class: "t-title" }, [], "the Polish title is missing"), node("td", {}, [jump])]);
+    w.fire("contextmenu", ev("contextmenu", lint.children[0]));
     const s = w.saids();
-    if (s.indexOf("Jump to it") < 0 || s.indexOf("Copy the path") !== 0) return no("om9", "rows " + JSON.stringify(s));
+    if (s.indexOf("Jump to it") < 0 || s.indexOf("Copy the finding") !== 0) return no("om9", "rows " + JSON.stringify(s));
     await w.press("Jump to it");
     if (w.P.S.section !== "cards" || w.P.S.sel !== w.card.id) return no("om9", "the row's own Jump did not run: " + w.P.S.section + " " + w.P.S.sel);
-    /* A FINDING'S CARD IN REVIEW: the finding and the reply's title copied, its answers rows of the menu. */
-    const finding = { severity: "warning", kind: "", card: w.card.id, what: "the Polish title is missing", why: "", go: { id: w.card.id, section: "cards", field: "title", lang: "pl" } };
-    w.P.S.section = "proposals";
-    w.P.S.stack = Object.assign(w.P.S.stack || {}, { items: [{ key: "check:x", kind: "check", finding, title: "Wharf lantern" }] });
-    const mend = node("button", { type: "button", class: "stk-k yes", "data-act": "stk-a", "data-a": "yes" }, [], "Mend the reply");
-    const cardEl = node("div", { class: "stk-card stk-check", "data-act": "stk-go", "data-key": "check:x", "data-ctx": "finding", "data-id": w.card.id }, [
-      node("div", { class: "stk-keys" }, [mend])]);
-    w.fire("contextmenu", ev("contextmenu", cardEl.children[0]));
-    const f = w.saids();
-    if (f[0] !== "Copy the finding" || f.indexOf("Copy the reply's title") < 0 || f.indexOf("Mend the reply") < 0) return no("om9", "the finding's card: rows " + JSON.stringify(f));
-    await w.press("Copy the finding");
-    const copied = w.calls.filter((c) => c[0] === "copy").map((c) => c[1]).pop();
-    if (copied !== "the Polish title is missing") return no("om9", "the finding's card copied " + JSON.stringify(copied));
-    /* A CHANGE IN THE PUBLISH WINDOW'S LIST: the change copied, its Undo a row. */
-    w.P.S.chg = { dir: w.P.S.open.dir, list: [{ n: 3, at: "2026-10-15T09:00:00.000Z", facts: { was: "a", now: "b" }, cards: [] }] };
-    const undo = node("button", { type: "button", class: "btn sm", "data-act": "pr-undo", "data-n": "3" }, [], "Undo");
-    const chgEl = node("div", { class: "pwc-chg", "data-ctx": "change", "data-n": "3" }, [node("b", {}, [], "Quick facts"), undo]);
-    w.fire("contextmenu", ev("contextmenu", chgEl.children[0]));
-    const g = w.saids();
-    if (g[0] !== "Copy the change" || g.indexOf("Undo") < 0) return no("om9", "the change's row: rows " + JSON.stringify(g));
     return true;
   },
   async om10() {
@@ -387,6 +367,11 @@ const CHECKS = {
     const tile = P.tileHtml(c, "", { langs: ["en", "pl"] });
     let nodeHtml = "";
     try { nodeHtml = P.pathsCanvasHtml(P.pathsModel(w.card.id)); } catch (e) { nodeHtml = "threw " + e.message; }
+    P.S.lfilter = "all";
+    P.S.open.lint = { rows: [{ severity: "warning", what: "a line", where: "Wharf lantern", why: "", go: { id: w.card.id, section: "cards", field: "title", lang: "pl" } }],
+      errors: 0, warnings: 1, awaiting: 0, suggestions: 0 };
+    P.paintLint();
+    const lint = w.pg.node("#main").innerHTML;
     P.S.arch = { editions: [{ edition: "2026-10-15-quay", rev: 1, counts: { cards: 1 }, notes: "" }] };
     P.paintArchive();
     const arch = w.pg.node("#main").innerHTML;
@@ -398,33 +383,24 @@ const CHECKS = {
     P.paintProposalList();
     const props = w.pg.node("#main").innerHTML;
     const vr = P.__get("vrRow")("NAME_VOCATIVE", true);
-    /* Review's finding cards, placed by the stack itself, and the publish window's rows of changes */
-    await Studio.saveCard(w.lamps.dir, w.card.id, { body: { en: "We will refund the lantern by Friday." } });
-    await P.openDir(w.lamps.dir);
-    P.S.section = "proposals";
-    try { await P.__get("stkLoad")(); } catch (e) { /* read below as unmarked */ }
-    const placed = P.S.stack && P.S.stack.els ? Array.from(P.S.stack.els.values()) : [];
-    const checks = placed.filter((e) => String(e.className || "").indexOf("stk-check") >= 0);
-    P.S.section = "cards";
-    P.S.chg = Object.assign({}, await Studio.changesSince(w.lamps.dir), { dir: w.lamps.dir });
-    P.S.prList = "n";
-    let listHtml = "";
-    try { listHtml = String(P.__get("prListHtml")("")); } catch (e) { listHtml = "threw " + e.message; }
-    P.S.prList = null;
+    const chg = P.__get("chgRowHtml")({ n: 1, at: "2026-10-15T09:00:00.000Z", facts: true, cards: [] });
     const marks = {
       "project rows": (projects.match(/<tr[^>]*data-ctx="project"[^>]*data-where="row"[^>]*data-act="open"/g) || []).length === 2,
       "tabs": /data-ctx="project" data-where="tab"/.test(tabs),
-      "card rows": /data-ctx="card" data-where="card"/.test(row),
-      "tiles": /data-ctx="card" data-where="tile"/.test(tile),
+      /* a card's row and a category's are rows of their lists since the owner's notes of 16 December, their menus the lists' own
+         (ui/row-walk.js; tests/tables-select.mjs reads them), and so is a tile on Shelves. Moved: were data-ctx="card" and data-ctx="tag". */
+      "card rows": /data-ctx="row" data-where="card"/.test(row),
+      "tiles": /data-ctx="row" data-where="tile" data-act="row-pick" data-list="cards"/.test(tile),
       "map nodes": /data-ctx="card" data-where="node"/.test(nodeHtml),
+      "lint rows": /<tr data-ctx="finding" data-id="/.test(lint),
+      "lint rows by kind": /<tr class="bk-row" data-ctx="finding" data-id="/.test(P.__get("bkRowHtml")({ card: w.card.id, lang: "en", phrase: "by Friday", where: "" })),
       "editions": /data-ctx="edition" data-act="arch-pick"/.test(arch),
-      "categories": /<tr data-ctx="tag" data-id="/.test(tagsHtml),
+      "categories": /<tr class="tag-row[^"]*" data-ctx="row" data-act="row-pick" data-list="shelf" data-id="/.test(tagsHtml),
       "languages": /data-ctx="lang" data-v="pl"/.test(langRow),
       "proposals": /data-ctx="proposal" data-file="/.test(props),
       "the inbox path": /data-ctx="path" data-path="/.test(props),
       "variables": /data-ctx="variable"/.test(vr),
-      "Review's finding cards": checks.length > 0 && checks.every((e) => e.getAttribute("data-ctx") === "finding" && e.getAttribute("data-id") === w.card.id),
-      "the publish window's changes": /<div class="pwc-chg[^"]*" data-ctx="change" data-n="\d+"/.test(listHtml),
+      "changes": /data-ctx="change"/.test(chg),
       "the catalog's path": (() => {
         const menu = P.ctxItems({
           getAttribute(k) {
@@ -627,33 +603,6 @@ const CHECKS = {
     if (s.indexOf("Rename") >= 0) return no("rn7", "a desk's menu offers Rename: " + JSON.stringify(s));
     if (s.indexOf("Copy the name") !== 0 || s.indexOf("Remove") < 0 || s.indexOf("Copy the key") >= 0) return no("rn7", "rows " + JSON.stringify(s));
     if (count(w.calls, "renameProject") || count(w.calls, "renameTag") || count(w.calls, "saveCard")) return no("rn7", "something was sent");
-    return true;
-  },
-  async rn8() {
-    const w = await world("rn8");
-    await w.P.openDir(w.lamps.dir);
-    w.P.S.section = "categories";
-    const row = node("tr", { "data-ctx": "tag", "data-id": w.shelf, tabindex: "0" });
-    row.focus();
-    const f2 = ev("keydown", row, { key: "F2" });
-    w.fire("keydown", f2);
-    if (!f2.defaultPrevented) return no("rn8", "F2 on a category did nothing");
-    const field = node("input", { "data-tag": w.shelf, "data-l": "en" });
-    field.value = "Docks";
-    w.fire("focusin", ev("focusin", field));
-    field.value = "Dockside";
-    w.fire("input", ev("input", field));
-    const esc = ev("keydown", field, { key: "Escape" });
-    w.fire("keydown", esc);
-    await sleep(500);
-    const label = () => ((JSON.parse(fs.readFileSync(path.join(w.lamps.dir, DRAFT_FILE), "utf8")).tags || [])
-      .find((t) => t.id === w.shelf) || { label: {} }).label.en;
-    if (field.value !== "Docks" || label() !== "Docks") return no("rn8", "Escape left " + JSON.stringify(field.value) + " on screen, " + label() + " on disk");
-    field.value = "Dockside";
-    w.fire("input", ev("input", field));
-    w.fire("keydown", ev("keydown", field, { key: "Enter" }));
-    await sleep(80);
-    if (label() !== "Dockside") return no("rn8", "Enter did not keep the name at once: " + label());
     return true;
   },
   /* ---- N14: a catalog exported as a catalog file ---- */
@@ -891,7 +840,6 @@ const PLANTS = [
   /* Moved (a desk's menu no longer offers Copy the key): the anchor is the menu's line without it. */
   ["rn7", "ui/app.js", "      return { copy: [[T(\"Copy the name\"), el.getAttribute(\"data-name\") || \"\"]] }; /* plant:txom-rn7 */",
     "      return { copy: [[T(\"Copy the name\"), el.getAttribute(\"data-name\") || \"\"]],\n        rename: () => nameStart(\"row\", el.getAttribute(\"data-name\")), acts: [ctxRow(T(\"Rename\"), \"\", () => nameStart(\"row\", el.getAttribute(\"data-name\")))] };"],
-  ["rn8", "ui/app.js", "    if (was == null || String(t.value) === was) return \"\";\n", "    return \"\";\n"],
   ["cf1", "ui/app.js", 'if (!(p && p.unreadable)) acts.push(ctxRow(T("Export catalog file…")', 'if (false) acts.push(ctxRow(T("Export catalog file…")'],
   ["cf2", "ui/app.js", "const r = await API.exportCatalogFile(dir, to.file); /* plant:cf-write */", "const r = { file: to.file }; /* plant:cf-write */"],
   ["cf3", "src/publish.mjs", "text: json(catalog), base:", "text: json(Object.assign({}, catalog, { hash: \"\" })), base:"],

@@ -10,7 +10,7 @@
  *   15a4 at 1600 px window width, Settings rail and Overview rail have the same width
  *   15a5 at 1600 px window width, a row in Settings rail and a row in Overview rail have the same height
  *   15a6 at 1600 px window width, a row in Settings rail and a row in Overview rail have the same font size and weight
- *   15a7 Settings rail padding is 10px 8px matching Overview rail
+ *   15a7 Settings rail padding is 10px 8px with the 28px end room, matching Overview rail
  *   15a8 Settings rail title is a group head in the work rail's style, and the rail holds no search field: the bar above searches Settings
  *   15a9 Maintenance row at the foot has the same row height and font size
  *
@@ -166,8 +166,8 @@ async function main() {
       { settings: { size: at1600.settings.fontSize, weight: at1600.settings.fontWeight },
         overview: { size: at1600.overview.fontSize, weight: at1600.overview.fontWeight } });
 
-    check(at1280.settings.railPadding === "10px 8px" && at1280.settings.railPadding === at1280.overview.railPadding,
-      "15a7 Settings rail padding is 10px 8px matching Overview rail",
+    check(at1280.settings.railPadding === "10px 8px 28px" && at1280.settings.railPadding === at1280.overview.railPadding,
+      "15a7 Settings rail padding is 10px 8px with the 28px end room, matching Overview rail (MOVED: the status text lies over both, board 1081)",
       { settings: at1280.settings.railPadding, overview: at1280.overview.railPadding });
 
     check(!at1280.settings.hasDisplayH1 && at1280.settings.groupHeadText === "Settings" &&

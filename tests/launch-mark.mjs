@@ -241,9 +241,9 @@ const blockOf = (html) => { const m = /<div class="(?:dashed )?none">/.exec(html
     "7b the empty Projects screen's mark is given the band's own clock, on each paint: " + syncs.length + " ask(s)");
   check(launch.phase === bandClock && launch.still === motionOff, "7c and so is the launch");
   band.outerHTML = '<svg class="mark"><path d="turned"/></svg>';
-  const about = take(P.page, "markHtml")(), status = String(take(P.page, "statusRightHtml")());
-  check(/d="standing"/.test(about) && !/turned/.test(about) && /d="standing"/.test(status) && !/turned/.test(status),
-    "7d the About's head and the status bar keep the band's mark as it stands, while the band's own turns");
+  const about = take(P.page, "markHtml")();
+  check(/d="standing"/.test(about) && !/turned/.test(about),
+    "7d the About's head keeps the band's mark as it stands, while the band's own turns (MOVED: the status bar kept it too and went, board 1081)");
 
   const N = withMark();
   put(N.P.page, "clockModule", () => Promise.reject(new Error("no clock")));

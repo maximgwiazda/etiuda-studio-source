@@ -138,7 +138,7 @@ async function s5UndoHold() {
       (v) => JSON.parse(JSON.stringify(Object.assign({ error: null }, v))),
       (e) => ({ error: e && e.message ? e.message : String(e), said: (e && e.said) || null }));
     const api = {};
-    for (const k of ["saveCard", "saveFacts", "changesSince", "undoChange", "publishPlan"])
+    for (const k of ["saveCard", "saveFacts", "changesSince", "undoChange"])
       api[k] = (...a) => { calls.push(k); return wire(S[k](...a)); };
     const home = loadPage({ api, uiLang: "en" });
     const P = home.page;
@@ -152,46 +152,39 @@ async function s5UndoHold() {
       return ((c && c.body) || {}).en || "";
     };
     const undos = () => calls.filter((k) => k === "undoChange").length;
-    /* The publish window over the catalog on a team, the count holding the restore's row opened. */
-    const pw = async () => {
-      Object.assign(P.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", err: null, undo: null,
-        cover: null, sent: "" });
-      P.S.open.project.sealedTeam = "t-0123456789abcdef";
-      await P.ACTS.publish();
-      const r = (P.S.chg.list || []).find((e) => e.did && e.did.kind === "rollback");
-      const rows = P.__get("prRows")();
-      P.S.prList = ["n", "c", "r", "o"].find((k) => rows[k].some((x) => r && x.e.n === r.n)) || null;
-      P.__get("prRepaint")();
-      return r;
-    };
     await S.restoreEdition(dir, eds[0]);
-    const roll = await pw();
+    Object.assign(P.S, {
+      open: await wire(S.openProject(dir)), screen: "project", section: "changes",
+      lang: "en", err: null, undo: null, cover: null, sent: "",
+    });
+    await P.chgLoad();
+    const roll = (P.S.chg.list || []).find((e) => e.did && e.did.kind === "rollback");
     P.queueSave(card.card.id, { body: { en: "Body typed after the restore." } });
-    await (P.ACTS["pr-undo"] || (() => null))(el({ "data-n": String(roll && roll.n) }));
+    await (P.ACTS["chg-undo"] || (() => null))(el({ "data-n": String(roll && roll.n) }));
     const asked = dlg();
     /* The bubble's question, its line and its two presses, read from the table (Confirm answers the question). */
     const tEn = (k, v) => home.sandbox.STUDIO_T.T(k, v);
     const undoLine = plain(tEn("The changes made after it are dropped too: {N}.", { N: 1 }));
     const sinceAsk = await S.changesSince(dir);
     const laterAsk = sinceAsk.list.filter((e) => roll && e.n > roll.n && e.n > 0);
-    checkU(P.S.cover === "publish" && !!P.S.prRoll && P.S.prRoll.n === roll.n
+    checkU(P.S.cover === "undo-restore"
       && asked.indexOf(tEn("Undo this restore?")) >= 0 && asked.indexOf(undoLine) >= 0
       && asked.indexOf(tEn("Confirm")) >= 0 && asked.indexOf(tEn("Cancel")) >= 0
       && undos() === 0
       && bodyEn() === "Body typed after the restore."
       && laterAsk.length === 1,
-      "s5ua restore, then one card edit, then Undo on the restore in the publish window's list: a confirm under its row names 1"
+      "s5ua restore, then one card edit, then Undo on the restore: a confirm names 1"
       + " and nothing is dropped: " + asked + " / " + bodyEn());
     const keep = P.ACTS["undo-restore-keep"];
     if (typeof keep === "function") await keep();
     const sinceNo = await S.changesSince(dir);
     const laterNo = sinceNo.list.filter((e) => roll && e.n > roll.n && e.n > 0);
-    checkU(P.S.cover === "publish" && !P.S.prRoll && dlg().indexOf(undoLine) < 0
+    checkU(P.S.cover == null && dlg().indexOf(undoLine) < 0
       && undos() === 0
       && bodyEn() === "Body typed after the restore."
       && laterNo.length === 1,
       "s5ub answered no, the later edit and its row stand");
-    await (P.ACTS["pr-undo"] || (() => null))(el({ "data-n": String(roll && roll.n) }));
+    await (P.ACTS["chg-undo"] || (() => null))(el({ "data-n": String(roll && roll.n) }));
     checkU(undos() === 0 && dlg().indexOf(undoLine) >= 0
       && bodyEn() === "Body typed after the restore.",
       "s5uc the confirm is asked again, and still nothing is dropped");
@@ -207,10 +200,12 @@ async function s5UndoHold() {
       "s5ud answered yes, the later edit and its row are dropped and the pre-restore draft is back: "
       + bodyEn());
     await S.restoreEdition(dir, eds[0]);
-    const roll2 = await pw();
+    Object.assign(P.S, { open: await wire(S.openProject(dir)) });
+    await P.chgLoad();
+    const roll2 = (P.S.chg.list || []).find((e) => e.did && e.did.kind === "rollback");
     const undosAt = undos();
-    await (P.ACTS["pr-undo"] || (() => null))(el({ "data-n": String(roll2 && roll2.n) }));
-    checkU(!P.S.prRoll && dlg().indexOf(undoLine) < 0
+    await (P.ACTS["chg-undo"] || (() => null))(el({ "data-n": String(roll2 && roll2.n) }));
+    checkU(P.S.cover !== "undo-restore" && dlg().indexOf(undoLine) < 0
       && undos() === undosAt + 1
       && bodyEn() === "Body typed before the restore.",
       "s5ue with no later edit, Undo acts at once and the draft is back: " + bodyEn()
@@ -279,10 +274,10 @@ async function main(argv) {
     + eds.join(", "));
   const before = eds.map(e => sha(path.join(dir, ARCHIVE, e, CATALOG_IN_ARCHIVE)));
 
-  /* ---- s5. a restore, then a later edit: the list of changes still reaches the pre-restore draft ---------
+  /* ---- s5. a restore, then a later edit: Changes still reaches the pre-restore draft ---------
      Its own directory, so the window's archive fingerprint above is not this project's. The
      cover must not say the draft becomes exactly the edition, and a pending category rename is
-     sent before the restore, so it is part of the draft the list's Undo puts back and not part of the
+     sent before the restore, so it is part of the draft Changes puts back and not part of the
      restored edition. */
   let s5n = 0, s5fail = 0;
   const checkS5 = (cond, line) => {
@@ -362,12 +357,11 @@ async function main(argv) {
   const wayRoll = waySince.list.find((e) => e.did && e.did.kind === "rollback");
   wayP.S.chg = Object.assign({}, waySince, { dir: wayDir });
   wayP.S.open = await wayWire(S.openProject(wayDir));
-  const wayRows = wayP.__get("prRows")();
-  const wayK = ["n", "c", "r", "o"].find((k) => wayRows[k].some((x) => wayRoll && x.e.n === wayRoll.n));
-  wayP.S.prList = wayK || null;
-  const wayChanges = String(wayP.__get("prListHtml")(""));
-  checkS5(!!wayRoll && !!wayK && wayChanges.indexOf('data-act="pr-undo" data-n="' + wayRoll.n + '"') >= 0,
-    "s5d the publish window's list still shows Undo on the restore's row after that later edit");
+  wayP.paintChanges();
+  const wayChanges = wayHome.node("#main").innerHTML;
+  checkS5(!!wayRoll && wayChanges.indexOf('data-act="chg-undo"') >= 0
+        && wayChanges.indexOf('data-n="' + wayRoll.n + '"') >= 0,
+    "s5d Changes still shows Undo on the restore's row after that later edit");
   let wayUndone = null, wayUndoErr = "";
   try { wayUndone = await S.undoChange(wayDir, wayRoll && wayRoll.n); }
   catch (e) { wayUndoErr = e && e.message ? e.message : String(e); }

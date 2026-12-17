@@ -37,7 +37,7 @@
  *   ad12 the heading counts each person once, however many teams they are on, and marks both counts when more teams stand than are
  *       listed; a name's initials keep a joined emoji whole
  *   ad13 at 900 by 560 in the light theme every team's bubble hangs from a team inside #main's box, a team below the fold or under
- *       the status bar or the strip above brought into view first, and the picker's second line takes the bubble's dim ink
+ *       the status text's foot band or the strip above, and the picker's second line takes the bubble's dim ink
  *   ad14 a change the service says a team waits on: the card and the tile say "Changing leader", and the team's bubble says whom the team
  *       waits for, with Withdraw the change and no picker, a team with no former leader too
  *   ad15 Withdraw the change asks the shell's Change team leader once, for the team and its former leader, and the team then says the change
@@ -612,20 +612,25 @@ const LEGS = {
         return { onScreen: !!r && r.top >= m.top && r.bottom <= m.bottom, small: sm ? getComputedStyle(sm).color : null };
       }, t.team);
     }
-    /* #main is the scroller and ends above the status bar and below the strip above it: a team's press scrolled to sit mostly under
-       either, yet inside the window, is brought into #main's box before its bubble hangs. */
+    /* #main is the scroller and ends at the window's foot, where the status text lies (it takes no pointer), and below the strip above it:
+       a team's press scrolled to sit in the foot's 28px band, or mostly under the strip, is inside #main's box and its bubble hangs.
+       (MOVED: the status bar went, board 1081, and #main no longer ends above a strip the team could straddle, so the foot's case is
+       the band the text lies in; room is made under the page, as the tab with few teams has none to scroll a team to the head.) */
+
     const edges = {};
     for (const side of ["foot", "head"]) {
       for (const t of SMALL) {
         await page.evaluate(() => { const c = document.querySelector('#admBub [data-act="adm-close"]'); if (c) c.click(); });
         await W(100);
         const placed = await page.evaluate((id, side) => {
-          const main = document.querySelector("#main"), a = document.querySelector('#main [data-adm-anchor="' + id + '"]');
+          const main = document.querySelector("#main");
+          if (main && !main.querySelector("[data-room]")) { const room = document.createElement("div"); room.setAttribute("data-room", ""); room.style.cssText = "height:600px;flex:none"; main.appendChild(room); }   /* the page is painted again by each bubble, so the room is made each time */
+          const a = document.querySelector('#main [data-adm-anchor="' + id + '"]');
           if (!main || !a) return false;
           const m = main.getBoundingClientRect(), r = a.getBoundingClientRect();
           main.scrollTop += side === "foot" ? r.bottom - (innerHeight - 1) : r.top - (m.top - r.height + 3);
           const n = a.getBoundingClientRect();
-          return side === "foot" ? n.top < m.bottom && n.bottom > m.bottom && n.bottom <= innerHeight : n.top < m.top && n.bottom > m.top && n.top >= 0;
+          return side === "foot" ? n.top < m.bottom && n.bottom > innerHeight - 28 && n.bottom <= innerHeight : n.top < m.top && n.bottom > m.top && n.top >= 0;
         }, t.team, side);
         if (!placed) continue;
         await openTeam(page, t.team);
@@ -642,8 +647,8 @@ const LEGS = {
       foot: !!edges.foot && edges.foot.inMain && edges.foot.hung, head: !!edges.head && edges.head.inMain && edges.head.hung,
       ink: Object.values(seen).every((x) => x.small === null || x.small === "rgba(255, 255, 255, 0.92)") && Object.values(seen).some((x) => x.small !== null),
       clean: errors.length === 0 };
-    check(Object.values(f).every(Boolean), "ad13 at 900 by 560 every team's bubble hangs from a team inside #main's box, one under the status bar or the strip"
-      + " above brought into it first, and the picker's second line takes the bubble's dim ink in the light theme", { f, seen, edges, errors });
+    check(Object.values(f).every(Boolean), "ad13 at 900 by 560 every team's bubble hangs from a team inside #main's box, one in the foot's band under the status text or under the strip"
+      + " above it, and the picker's second line takes the bubble's dim ink in the light theme", { f, seen, edges, errors });
   },
   async ad14(browser) {
     const waits = SMALL.map((t) => (t.team === team(1) ? Object.assign({}, t, { waiting: { order: "cd".repeat(16), to: BEN, name: "Ben Moss", at: 1 } })

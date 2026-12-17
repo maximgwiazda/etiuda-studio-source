@@ -248,7 +248,8 @@ async function main(argv) {
   /* ---- ckw2: the order of the body ------------------------------------------------------------------------------------ */
   const order = at(html1, ['data-fold="content"', 'data-act="ce-tab"', 'data-f="title"', 'data-f="body"', 'data-f="note"', 'data-fold="next"',
     'data-fold="keywords"', 'data-fold="category"', 'data-fold="intents"', 'data-fold="adv"']);
-  const foot = (/<div class="foot">([\s\S]*)<\/div>\s*$/.exec(html1) || [])[1] || "";
+  /* the foot, then the showcase's X, which the window draws last */
+  const foot = (/<div class="foot">([\s\S]*)<\/div><button type="button" class="edw-showx"[^>]*>[\s\S]*<\/button>\s*$/.exec(html1) || [])[1] || "";
   const footOrder = at(foot, ['data-act="card-dup"', 'data-act="card-retire"', 'class="tw-saved"', 'data-act="ce-done"']);
   const heads = {
     category: (/data-fold-v="category">([^<]*)</.exec(html1) || [])[1], keywords: /data-fold-v="keywords">/.test(html1),

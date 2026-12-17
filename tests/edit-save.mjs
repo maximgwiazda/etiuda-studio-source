@@ -117,7 +117,7 @@ async function main(argv) {
 
     await press('#rail [data-act="home"][data-v="library"]', 500); /* the start screen is the Overview: a catalog's row is in Catalogs */
     await press('[data-act="open"]');
-    await press('#main tr[data-act="pick"]');
+    await press('#main [data-act="card-edit"]');
     /* MOVED (board 1018, H): the editor is the card's window over the table; its title is the window's head. Was: #main .cols .pane h3. */
     await settleOn(page, '((document.querySelector("#edw-card .ce-name") || {}).textContent || "").trim() !== ""', { bound: 30000 });
     typed = await page.evaluate(() => {
@@ -135,11 +135,10 @@ async function main(argv) {
     await put('textarea.ta[data-f="body"][data-l="pl"]', NEW_BODY_PL);
     await press('#edw-card [data-act="ce-tab"][data-v="en"]');
 
-    const chips = await page.evaluate(() => Array.from(
-      document.querySelectorAll('[data-chips="en"] .chip')).map(c => c.textContent + (c.classList.contains("err") ? "!" : "")));
-    check(chips.join(" ") === "{AGENT} {NOTATOKEN}!",
-      "1a the field shows the placeholders the engine knows and marks the one it does not: "
-      + JSON.stringify(chips));
+    const chips = await page.evaluate(() => document.querySelectorAll("#edw-card [data-chips], #edw-card .chips .chip").length);
+    check(chips === 0,
+      "1a the window lists no placeholders beside the field (the owner's ruling; moved: it showed the ones the engine knows and"
+      + " marked the one it does not): " + chips);
 
     /* A category and an intent, the two fields that are ids rather than text, so the leg covers
        the half of the patch that the screen refuses on the shell's side. */
@@ -213,7 +212,7 @@ async function main(argv) {
       await press(win + ' [data-act="ce-tab"][data-v="' + l + '"]');
       await settleOn(page, '!!document.querySelector(' + JSON.stringify(win + ' textarea.ta[data-f="note"][data-l="' + l + '"]') + ')', { bound: 30000 });
     };
-    await press('#main tr[data-act="pick"][data-id="' + noted.id + '"]');
+    await press('#main [data-act="card-edit"][data-id="' + noted.id + '"]');
     await settleOn(page, 'Array.from(document.querySelectorAll(' + JSON.stringify(winOf(noted.id) + ' textarea.ta[data-f="note"]') + ')).some(t => t.value === ' + JSON.stringify(noted.note.en) + ')', { bound: 30000 });
     const shownNote = await notesIn(winOf(noted.id));
     await tabTo(winOf(noted.id), "pl");
@@ -222,7 +221,7 @@ async function main(argv) {
     check(shownNote.join("|") === "en=" + noted.note.en + "|pl=",
       "1g a card's imported note is on the screen, one field per language, each by the window's own tab: "
       + JSON.stringify(shownNote).slice(0, 120));
-    await press('#main tr[data-act="pick"][data-id="' + editedId + '"]');
+    await press('#main [data-act="card-edit"][data-id="' + editedId + '"]');
     const ew = winOf(editedId);
     await tabTo(ew, "en");
     await put(ew + ' textarea.ta[data-f="note"][data-l="en"]', NEW_NOTE_EN);

@@ -451,7 +451,7 @@ async function windowHalf() {
     /* A card opens in its own window over the table (board 1018, H), and a window stays up beside the next, so a field is
        read in the window of the card it belongs to, and its language is the window's own tab. */
     const bodyOf = (cid, l) => '.edw[data-card="' + cid + '"] textarea[data-f="body"][data-l="' + l + '"]';
-    await press('tr[data-act="pick"][data-id="' + ids[0] + '"]', 700);
+    await press('#main [data-act="card-edit"][data-id="' + ids[0] + '"]', 700);
     readOnly(draftAt, true);
     await append(bodyOf(ids[0], "en"), " ALPHA");
     await settleOn(page, '((document.querySelector("#main .dashed") || {}).textContent || "").trim() !== ""', { bound: 30000 });
@@ -462,7 +462,7 @@ async function windowHalf() {
       "4a a card save into a read-only draft says so, naming the draft, and the edit stays on the"
       + " screen: " + JSON.stringify(refused));
     readOnly(draftAt, false);
-    await press('tr[data-act="pick"][data-id="' + ids[1] + '"]', 700);
+    await press('#main [data-act="card-edit"][data-id="' + ids[1] + '"]', 700);
     await append(bodyOf(ids[1], "en"), " BETA");
     await sleep(2000);
     const d = readJson(draftAt);
@@ -479,57 +479,78 @@ async function windowHalf() {
     await sleep(1500);
     const lede = await page.evaluate(() =>
       (document.querySelector("#main .pad>.lede") || {}).textContent || "");
-    /* The draft's own reading of the checks, from the open a fresh read makes: its errors and warnings, a language awaiting
-       and the suggestions. The lede must count the first two only; the fixture's cards hold likely commitments, so a reading
-       of no suggestion would pass a lede that forgot them. */
-    const read37 = (await openProject(dir)).lint || {};
-    const rows37 = read37.rows || [];
-    const waiting = rows37.filter((r) => r.severity === "awaiting").length;
-    const suggested = rows37.filter((r) => r.severity === "suggestion").length;
-    const counted = (read37.errors | 0) + (read37.warnings | 0);
+    const rail = +(await page.evaluate(() =>
+      (document.querySelector('#rail a[data-v="lint"] .num') || {}).textContent || "0"));
+    await press('[data-act="section"][data-v="lint"]', 900);
+    await settleOn(page, '(window.STUDIO_READY || {}).screen === "lint"', { bound: 30000 });
+    const waiting = await page.evaluate(() => Array.from(document.querySelectorAll("#main tr"))
+      .filter(r => /Awaiting/.test(r.textContent)).length);
+    /* The test's own created cards hold likely commitments, and each
+       is a suggestion the rail counts and the lede, which counts what is unfixed, does not. With By kind (board 862,
+       tests/vision-gamma.mjs) the Lint page opens with the unanswered likely commitments grouped by kind, each kind's count of
+       what is left in its `.bk-c`, and only the other suggestions keep a `.chip.note` row in the table, so the leg
+       reads both. It also wants one at least: the cards hold them, and a reading of none would pass a rail that
+       forgot suggestions, as the old reading of the table alone would have once By kind took the rows away. */
+    const suggested = await page.evaluate(() => document.querySelectorAll("#main tr .chip.note").length
+      + Array.from(document.querySelectorAll("#main .bk-g .bk-c")).reduce((n, e) => n + (+e.textContent || 0), 0));
     const said37 = +((/(\d+) (?:lint )?finding/.exec(lede) || [])[1] || -1);
-    check(waiting > 0 && suggested > 0 && said37 >= 0 && said37 === counted,
+    check(waiting > 0 && suggested > 0 && said37 >= 0 && said37 + waiting + suggested === rail,
       "6a the cards lede counts errors and warnings and not a language awaiting nor a suggestion: " + said37
-      + " in the lede, " + counted + " errors and warnings, " + waiting + " awaiting, " + suggested + " suggested ("
+      + " in the lede, " + waiting + " awaiting, " + suggested + " suggested, " + rail + " on the rail ("
       + JSON.stringify(lede) + ")");
 
     /* ---- 8. A CATEGORY AND A PROJECT NAME THE DISK REFUSES ---------------------------------- */
     await press('[data-act="section"][data-v="categories"]', 700);
     await press('[data-act="lang"][data-v="en"]', 700);
-    await settleOn(page, 'document.querySelectorAll(\'#main input[data-tag][data-l="en"]\').length > 0', { bound: 30000 });
+    await settleOn(page, 'document.querySelectorAll(\'#main tr.tag-row[data-list="shelf"]\').length > 0', { bound: 30000 });
     const tagIds = await page.evaluate(() => Array.from(
-      document.querySelectorAll('#main input[data-tag][data-l="en"]')).map(e => e.getAttribute("data-tag")));
-    const tagSel = (i) => '#main input[data-tag="' + tagIds[i] + '"][data-l="en"]';
+      document.querySelectorAll('#main tr.tag-row[data-list="shelf"]')).map(e => e.getAttribute("data-id")));
+    /* A CATEGORY IS RENAMED IN ITS EDITOR since the owner's notes of 16 December, the table's rows holding no field (moved: was the
+       row's own input[data-tag]). The row's pencil brings that category's editor forward, and the name's field is the one in the
+       editor in front. */
+    const tagSel = '.edw.ed-front input[data-tw="text"][data-l="en"]';
+    const tagEdit = async (i) => {
+      await press('#main [data-act="tw-open"][data-id="' + tagIds[i] + '"]', 500);
+      await settleOn(page, '!!document.querySelector(' + JSON.stringify(tagSel) + ')', { bound: 30000 });
+    };
     const labelOf = (i) => ((readJson(draftAt).tags.find(t => t.id === tagIds[i]) || {}).label || {}).en;
     readOnly(draftAt, true);
-    await put(tagSel(0), "Kept on a bad day");
+    await tagEdit(0);
+    await put(tagSel, "Kept on a bad day");
     await settleOn(page, '((document.querySelector("#main .dashed") || {}).textContent || "").trim() !== ""', { bound: 30000 });
     const tagSaid = await boxes();
     await press('[data-act="section"][data-v="cards"]', 700);
     await press('[data-act="section"][data-v="categories"]', 700);
     await settleOn(page, '(window.STUDIO_READY || {}).screen === "categories"', { bound: 30000 });
-    const tagKept = await value(tagSel(0));
+    await tagEdit(0);
+    const tagKept = await value(tagSel);
     check(tagIds.length > 1 && tagSaid.indexOf("Could not write to") === 0
           && tagKept === "Kept on a bad day" && labelOf(0) !== tagKept,
-      "8a a category renamed into a read-only draft says so, and the typed name is still in its"
-      + " field after leaving the section and coming back: " + JSON.stringify(tagKept));
+      "8a a category renamed in its editor into a read-only draft says so, and the typed name is still in the editor's field after"
+      + " leaving the section and coming back: " + JSON.stringify(tagKept));
     /* 8a2 THE RACE THE SETTLE ABOVE NO LONGER REACHES: a lead who types and leaves at once, before the refusal has come
        (about 3.6 s of retries). The refusal runs keepTag whichever screen shows, so the name must be there on return. */
-    await put(tagSel(1), "Typed and left at once");
+    await tagEdit(1);
+    await put(tagSel, "Typed and left at once");
     await press('[data-act="section"][data-v="cards"]', 100);
     await press('[data-act="section"][data-v="categories"]', 700);
     await settleOn(page, '(window.STUDIO_READY || {}).screen === "categories"', { bound: 30000 });
-    await settleOn(page, '(document.querySelector(' + JSON.stringify(tagSel(1)) + ') || {}).value === "Typed and left at once"', { bound: 30000 });
-    const leftKept = await value(tagSel(1)), leftSaid = await boxes();
+    await tagEdit(1);
+    await settleOn(page, '(document.querySelector(' + JSON.stringify(tagSel) + ') || {}).value === "Typed and left at once"', { bound: 30000 });
+    await settleOn(page, '/^Could not write to/.test((document.querySelector("#main .dashed") || {}).textContent || "")', { bound: 30000 });
+    const leftKept = await value(tagSel), leftSaid = await boxes();
     check(leftKept === "Typed and left at once" && leftSaid.indexOf("Could not write to") === 0 && labelOf(1) !== leftKept,
-      "8a2 a category name typed into a read-only draft and left at once is still in its field on return, and the refusal"
-      + " is said: " + JSON.stringify([leftKept, leftSaid.slice(0, 40)]));
+      "8a2 a category name typed in its editor into a read-only draft and left at once is still in the editor's field on return,"
+      + " and the refusal is said: " + JSON.stringify([leftKept, leftSaid.slice(0, 40)]));
     readOnly(draftAt, false);
-    await put(tagSel(1), "Saved with it");
+    await put(tagSel, "Saved with it");
     await sleep(1500);
     check(labelOf(0) === "Kept on a bad day" && labelOf(1) === "Saved with it" && !(await boxes()),
       "8b once the draft is writable the next rename saves the refused one with it, and the"
       + " sentence goes");
+    /* the two editors go, so the Catalogs page below is pressed with nothing standing over it */
+    await page.evaluate(() => document.querySelectorAll('.edw [data-act="ed-x"]').forEach((b) => b.click()));
+    await sleep(500);
     const renamed = path.join(projects, "Harbour, kept");
     await press('[data-act="to-projects"]', 700);
     await settleOn(page, 'document.querySelectorAll("#main table tr").length >= 2', { bound: 30000 });
@@ -628,7 +649,7 @@ async function windowHalf() {
     /* ---- 4. A CLOSE WITH AN EDIT STILL WAITING FOR ITS SAVE (finding 13) ---------------------- */
     await press('[data-act="section"][data-v="cards"]', 700);
     await press('[data-act="lang"][data-v="en"]', 700);
-    await press('tr[data-act="pick"][data-id="' + ids[2] + '"]', 700);
+    await press('#main [data-act="card-edit"][data-id="' + ids[2] + '"]', 700);
     readOnly(draftAt, true);
     await append(bodyOf(ids[2], "en"), " DELTA");
     await pressWhen(page, '[data-act="win-close"]', { who: "tests/bad-day.mjs" });
