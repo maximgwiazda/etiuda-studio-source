@@ -14,9 +14,8 @@
  *       any part of it; English and Polish
  *   sb2 on a catalog's other pages (Review among them) and on New catalog the bar is greyed at the sheet's --off, takes no press and no
  *       focus, and says "No search on this page"; on Replies, Scenarios, Categories and Paths it is live; EN | PL is greyed, never
- *       removed, wherever pressing it changes nothing (the lint list and Variables among them), and greyed it marks neither language;
- *       a Tab walk never lands on a greyed control and typing at one changes nothing; at 900px on the lint list EN | PL and the lint's
- *       filter stand whole in the row, on one line, before the row's buttons; English and Polish
+ *       removed, wherever pressing it changes nothing (Variables among them), and greyed it marks neither language;
+ *       a Tab walk never lands on a greyed control and typing at one changes nothing; English and Polish
  *   sb3 one tab is one place: Catalogs, a catalog, Settings, Maintenance and Administration each keep their words when the tab strip
  *       brings them back, and Settings when the menu does; a press that names a section (the About) clears them; a tab closed and opened
  *       again starts empty
@@ -241,8 +240,8 @@ async function main() {
     });
     await leg("sb2", async () => {
       const f = {}, seen = {};
-      const LIVE = ["cards", "intents", "categories", "paths"], OFF = ["facts", "variables", "import", "lint", "changes", "proposals", "archive", "stats", "settings"];
-      const LANG_LIVE = ["cards", "intents", "categories", "paths", "proposals"], LANG_OFF = ["facts", "variables", "import", "lint", "changes", "archive", "stats", "settings"];
+      const LIVE = ["cards", "intents", "categories", "paths"], OFF = ["facts", "variables", "proposals", "archive", "stats", "settings"];
+      const LANG_LIVE = ["cards", "intents", "categories", "paths", "proposals"], LANG_OFF = ["facts", "variables", "archive", "stats", "settings"];
       for (const lang of ["en", "pl"]) {
         const w = SAYS[lang], { page, errors } = await boot(browser, Object.assign({ pl: lang === "pl" }, O));
         await act(page, "to-project", { "data-dir": A.dir });
@@ -281,32 +280,9 @@ async function main() {
         f[lang + "Clean"] = errors.length === 0;
         seen[lang] = { at, segs, landed, errors };
       }
-      /* THE LINT LIST AT 900PX: EN | PL and the lint's filter stand whole in the row, on one line, before the row's buttons, and nothing
-         overflows; the greyed bar takes what is left. */
-      const narrow = await boot(browser, Object.assign({ size: [900, 600] }, O));
-      await act(narrow.page, "to-project", { "data-dir": A.dir });
-      await act(narrow.page, "section", { "data-v": "lint" });
-      const row = await narrow.page.evaluate(() => {
-        const r = (e) => (e ? e.getBoundingClientRect() : null), top = document.querySelector("#topline");
-        const langs = r(document.querySelector("#chrome .seg.langs")), lf = r(Array.from(document.querySelectorAll("#chrome .seg")).find((s) => s.querySelector('[data-act="lfilter"]')));
-        const btns = r(document.querySelector("#tbtns")), q = r(document.querySelector("#chrome #q")), floor = getComputedStyle(document.querySelector("#chrome #q")).minWidth;
-        return { floor, langs: langs && { l: langs.left, r: langs.right, t: langs.top }, lf: lf && { l: lf.left, r: lf.right, t: lf.top }, btns: btns && { l: btns.left },
-          q: q && { w: q.width, t: q.top }, over: top ? top.scrollWidth - top.clientWidth : null };
-      });
-      /* only the lint list's greyed bar gives up its floor; elsewhere a greyed bar keeps the live bar's 180px and the segment wraps */
-      await act(narrow.page, "section", { "data-v": "settings" });
-      const otherFloor = await narrow.page.evaluate(() => getComputedStyle(document.querySelector("#chrome #q")).minWidth);
-      await act(narrow.page, "section", { "data-v": "cards" });
-      const liveFloor = await narrow.page.evaluate(() => getComputedStyle(document.querySelector("#chrome #q")).minWidth);
-      await narrow.page.close();
-      f.floors = row.floor === "0px" && otherFloor === "180px" && liveFloor === "180px";
-      seen.floors = { lint: row.floor, other: otherFloor, live: liveFloor };
-      f.lint900 = !!row.langs && !!row.lf && !!row.btns && row.over <= 0 && row.langs.r <= row.lf.l + 1 && row.lf.r <= row.btns.l + 1 && row.q.w > 0 && Math.abs(row.langs.t - row.lf.t) < 4;
-      f.lint900Clean = narrow.errors.length === 0;
-      seen.lint900 = row;
       check(held(f), "sb2 on a catalog's other pages, Review among them, the bar is greyed at --off, takes no press, no focus and no typing, and says there is no"
         + " search on the page, live on Replies, Scenarios, Categories and Paths; EN | PL greyed where it changes nothing, marking neither language, never removed;"
-        + " a Tab walk never lands on a greyed control; at 900px on the lint list EN | PL and the filter stand whole in the row; English and Polish", { f, seen });
+        + " a Tab walk never lands on a greyed control; English and Polish", { f, seen });
     });
     await leg("sb3", async () => {
       const { page, errors } = await boot(browser, OA);

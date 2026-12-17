@@ -16,7 +16,7 @@ import { publishAt } from "./plain-publish.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SCRATCH = path.join(ROOT, "scratch", "vision-gamma");
-const EXPECTED = 65;
+const EXPECTED = 55;
 
 let asserted = 0, failed = 0;
 function check(cond, line) {
@@ -34,7 +34,7 @@ const count = (html, needle) => String(html).split(needle).length - 1;
 const el = (attrs) => ({ getAttribute: (k) => (attrs[k] == null ? null : attrs[k]), setAttribute() {}, classList: { toggle() {}, add() {}, remove() {} } });
 
 const VERBS = ["moveCards", "undoBulk", "saveCard", "cardHistory", "findPlaces", "replacePlaces", "retireCards", "deleteCards",
-  "dismissLikely", "commitCards", "dismissMany", "changesSince", "undoChange"];
+  "dismissLikely", "commitCards", "dismissMany", "changesSince", "undoChange", "publishPlan"];
 
 async function main(argv) {
   clearScratch(SCRATCH);
@@ -80,8 +80,8 @@ async function main(argv) {
   check(/data-act="cards-as" data-v="table"/.test(chrome) && /aria-label="View"/.test(chrome)
         && /role="radio" aria-checked="true"[^>]*data-act="cards-as" data-v="table"/.test(chrome) && /data-v="shelves" tabindex="0">Shelves</.test(chrome),
     "g1c the cards' chrome offers Table and Shelves, Table chosen: " + text(chrome).slice(0, 120));
-  P.S.section = "lint"; P.paintChrome();
-  check(!/data-act="cards-as"/.test(home.node("#chrome").innerHTML), "g1d CONTROL: the Lint list's chrome does not");
+  P.S.section = "intents"; P.paintChrome();
+  check(!/data-act="cards-as"/.test(home.node("#chrome").innerHTML), "g1d CONTROL: another section's chrome does not");
   P.S.section = "cards";
 
   P.ACTS["cards-as"](el({ "data-v": "shelves" }));
@@ -91,9 +91,8 @@ async function main(argv) {
         && order.every(([id, ec]) => ec === looks[id].hue) && count(sh, '<article class="tile') === 4,
     "g1e Shelves paints a shelf per category in the catalog's order, in each one's hue, with the 4 cards as tiles");
   check(/<section class="shelf folded" data-shelf="[^"]+" data-ec="\d" aria-label="Workshops">/.test(sh)
-        && /class="cat-dot" data-ec="0"/.test(sh) && /data-act="row-pick" data-list="cards" data-id="[^"]+" data-ec="1"/.test(sh),
-    /* moved: a tile is a row of Replies since the owner's notes of 16 December, chosen by a press (was data-act="pick") */
-    "g1f the empty category is folded to its spine, each head wears the desk's dot, and a tile is a row of Replies in its shelf's hue");
+        && /class="cat-dot" data-ec="0"/.test(sh) && /data-act="pick" data-id="[^"]+" data-ec="1"/.test(sh),
+    "g1f the empty category is folded to its spine, each head wears the desk's dot, and a tile is a pick in its shelf's hue");
 
   P.S.q = "refund"; P.paint();
   const found = mainHtml();
@@ -198,88 +197,13 @@ async function main(argv) {
         && /1\sz\s1 · <kbd>F8<\/kbd>: następna/.test(qb),
     "g2g in Polish the bubble is the copywriter's: " + text(qb).slice(0, 90));
 
-  /* ---- 3. BY KIND ------------------------------------------------------------------------------ */
-
-  const dir3 = (await S.newProject(root, "By kind", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }])).dir;
-  const sh3 = (await S.addTag(dir3, "shelf", { en: "Returns", pl: "Zwroty" })).tag.id;
-  const k = {};
-  for (const [key, title, body] of [["d1", "Refund, three days", "The refund leaves us within three days."],
-    ["d2", "Refund, reaching the card", "The refund reaches your card within three days of the parcel."],
-    ["l1", "Postage back", "I'll refund the postage today."],
-    ["d3", "Refund, back the way you paid", "The parcel travels by courier. A refund goes back the way you paid, and the money shows in a few days."],
-    ["n1", "Refund, sent", "I've refunded the full amount."]])
-    k[key] = (await S.addCard(dir3, sh3, title, body)).card.id;
-  const R = loadPage({ api, uiLang: "en" });
-  R.doc.absent = new Set(["#main .after, #dlg .after"]);
-  const B = R.page;
-  Object.assign(B.S, { open: await wire(S.openProject(dir3)), screen: "project", section: "lint", lfilter: "all", lang: "en" });
-  const lint = () => R.node("#main").innerHTML;
-  const kindsOf = (h) => [...h.matchAll(/<section class="bk-g([^"]*)" data-k="(\w+)">/g)].map(m => m[2] + (m[1].includes("done") ? "*" : ""));
-  B.paint();
-  const l0 = lint();
-  check(JSON.stringify(kindsOf(l0)) === JSON.stringify(["dated", "later", "done"])
-        && /<p class="lede" id="bkLede">5\sfindings in\s3\skinds\. Open a kind, untick what is not a commitment, and mark the rest in one press\.<\/p>/.test(l0)
-        && /<b>A thing promised by a date<\/b><small>“The refund leaves us within three days”, and\s2\smore<\/small>/.test(l0)
-        && /<span class="bk-c">3<\/span> of\s3/.test(l0) && count(l0, "reads like a commitment") === 0
-        && /<table><tr><th><\/th><th>Finding/.test(l0) && /Awaiting its PL text on\s5\sreplies\./.test(l0),
-    "g3a the Lint page opens on its likely commitments by kind, the largest first, each named and counted, and the other findings keep their table: "
-    + JSON.stringify(kindsOf(l0)));
-  /* MOVED: old, One list was the table with the five commitment rows behind a promise line, and a switch led to it; new, the kinds are
-     the one list of them (tests/commitment-routes.mjs holds that nothing else lists them). */
-  B.S.lfilter = "suggestions";
-  B.paint();
-  const sug = lint();
-  B.S.lfilter = "all";
-  B.paint();
-  check(/<section class="bk-g" data-k="dated">/.test(sug) && count(sug, "reads like a commitment") === 0 && !/data-act="lint-as"/.test(l0 + sug)
-        && !("lint-as" in B.ACTS),
-    "g3b CONTROL: the Suggestions filter keeps the same kinds, the table lists no commitment, and there is no other arrangement to switch to");
-
-  B.ACTS["bk-open"](el({ "data-k": "dated" }));
-  B.paintMain();
-  const l1 = lint();
-  check(/<section class="bk-g open" data-k="dated">/.test(l1) && count(l1, 'class="bk-row"') === 3 && count(l1, 'data-act="bk-tick"') === 3
-        && /aria-checked="true" data-act="bk-tick" data-id="[^"]+" tabindex="0" aria-label="Commitment: “The refund leaves us within three days”"/.test(l1)
-        && /Mark the ticked as commitments<span class="count">3<\/span>/.test(l1) && /data-act="bk-none">None are commitments</.test(l1),
-    "g3c a kind opens to its findings, all ticked, with Mark the ticked (3) and None are commitments");
-  B.ACTS["bk-tick"](el({ "data-id": k.d2 }));
-  B.paintMain();
-  check(/Mark the ticked as commitments<span class="count">2<\/span>/.test(lint()) && /Unticked:\s1\. They stay, to be answered one by one\./.test(lint()),
-    "g3d unticking one leaves two to mark and says the unticked one stays");
-  const pre = bytes(dir3), journal3 = await listOf(dir3);
-  await B.ACTS["bk-mark"]();
-  const marked = draftOf(dir3).cards.filter(c => c.commits).map(c => c.id).sort();
-  check(JSON.stringify(marked) === JSON.stringify([k.d1, k.d3].sort()) && calls.includes("commitCards")
-        && /^Marked as commitments:\s2\. Still to answer:\s3\.$/.test(R.node("#said").textContent) && B.S.undo && /^Marked as commitments:\s2\.$/.test(B.S.undo.said),
-    "g3e Mark marks exactly the two ticked cards in the file, as one change on the undo bar, and says what is left: " + R.node("#said").textContent);
-  B.paintMain();
-  check(/<section class="bk-g open" data-k="dated">/.test(lint()) && count(lint(), 'class="bk-row"') === 1
-        && /data-act="bk-none">The rest are not commitments</.test(lint()) && /<span class="bk-c">1<\/span> of\s3/.test(lint())
-        && /style="width:66\.7%"/.test(lint()),
-    "g3f the kind stays open on the one left, its meter two thirds full, and offers The rest are not commitments");
-  await B.ACTS["bk-none"]();
-  B.paintMain();
-  const notes3 = JSON.parse(fs.readFileSync(path.join(dir3, "project.json"), "utf8")).notPromises || {};
-  check(notes3[k.d2] === "The refund reaches your card within three days of the parcel" && calls.includes("dismissMany")
-        && JSON.stringify(kindsOf(lint())) === JSON.stringify(["later", "done", "dated*"])
-        && /Answered:\s2\scommitments,\s1\snot\./.test(lint()) && /<span class="bk-c">0<\/span> of\s3/.test(lint()),
-    "g3g the rest are turned down in the project, and the kind, answered, sinks to the foot and says how: " + JSON.stringify(kindsOf(lint())));
-  await B.ACTS["card-undo"]();
-  const journal3now = await listOf(dir3);
-  check(Buffer.compare(bytes(dir3), pre) === 0 && journal3now === journal3,
-    "g3h the undo bar's Undo takes both marks back, the file and the Changes list as they were: " + journal3 + " then " + journal3now);
+  /* ---- 3. THE TWO VERBS REVIEW'S APPLY CALLS FOR LIKELY COMMITMENTS ------------------------------ */
 
   const wires = [["commitCards", "studio:cards-commit"], ["dismissMany", "studio:cards-not-promise"]];
   const mainJs = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"), pre2 = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
   check(wires.every(([v, ch]) => typeof S[v] === "function" && new RegExp('^answer\\("' + ch + '"[^\\n]*\\n\\s*(const[^\\n]*\\n\\s*)?return thread\\.call\\("' + v + '"', "m").test(mainJs)
         && new RegExp("^  " + v + ": [^\\n]*\\n?[^\\n]*ipcRenderer\\.invoke\\(\"" + ch + "\"", "m").test(pre2)),
     "g3i both verbs are wired end to end: src/studio.mjs, a channel in shell/main.js through answer(), and the preload's bridge");
-
-  const RP = loadPage({ api, uiLang: "pl" });
-  Object.assign(RP.page.S, { open: await wire(S.openProject(dir3)), screen: "project", section: "lint", lfilter: "all", lang: "pl" });
-  RP.page.paintMain();
-  check(/4\suwagi w\s3\srodzajach\. W każdym rodzaju wystarczy/.test(RP.node("#main").innerHTML) && /<b>Rzecz obiecana na termin<\/b>/.test(RP.node("#main").innerHTML),
-    "g3j in Polish the lede is the copywriter's, a finding counted as uwaga: " + text(RP.node("#main").innerHTML).slice(0, 120));
 
   /* ---- 4. THE TRAY ----------------------------------------------------------------------------- */
 
@@ -329,7 +253,7 @@ async function main(argv) {
         && P.S.ticks.size === 2,
     "g4g the replace writes the ticked card and leaves the unticked one as it was, the tray still holding its two");
 
-  /* ---- 5. SINCE THE LAST EDITION --------------------------------------------------------------- */
+  /* ---- 5. SINCE THE LAST EDITION, IN THE PUBLISH WINDOW ------------------------------------------ */
 
   const dir5 = (await S.newProject(root, "Since", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }])).dir;
   const s5a = (await S.addTag(dir5, "shelf", { en: "Delivery", pl: "Dostawa" })).tag.id;
@@ -354,64 +278,65 @@ async function main(argv) {
   const H = loadPage({ api, uiLang: "en" });
   H.doc.absent = new Set(["#main .after, #dlg .after"]);
   const V = H.page;
-  Object.assign(V.S, { open: await wire(S.openProject(dir5)), screen: "project", section: "changes", lang: "en" });
-  const chg = () => H.node("#main").innerHTML;
-  await V.chgLoad();
-  V.paint();
-  check(/<h1 id="chgH">The draft is the same as rev\s1 \(\S+\)<\/h1>/.test(chg()) && /data-act="section" data-v="changes" tabindex="0"><span class="rl">[\s\S]*?Changes<\/span><span class="num"><\/span>/.test(H.node("#rail").innerHTML),
-    "g5a after a publish the rail has Changes with no count, and the page says the draft is the same as the edition");
+  /* The publish window over the catalog as it now stands, on a team, its counts and its list read from it. */
+  const pw = async (Vp, d) => {
+    Object.assign(Vp.S, { open: await wire(S.openProject(d)), screen: "project", section: "cards", lang: "en", cover: null, err: null });
+    Vp.S.open.project.sealedTeam = "t-0123456789abcdef";
+    await Vp.ACTS.publish();
+  };
+  const dlg = () => H.node("#dlg").innerHTML;
+  const keysOf = (h) => [...String(h).matchAll(/data-act="pr-count" data-k="([a-z])"/g)].map(m => m[1]).join("");
+  await pw(V, dir5);
+  check(V.S.cover === "publish" && keysOf(dlg()) === "" && V.S.chg.list.length === 0 && !/data-v="changes"/.test(H.node("#rail").innerHTML),
+    "g5a after a publish the publish window's counts open no list, the draft being the edition, and the catalog's list has no Changes row");
 
   await S.saveCard(dir5, c5.c, { body: { en: "We are open until seven." } });
   await S.saveCard(dir5, c5.c, { body: { en: "We are open until seven on weekdays." } });
   await S.saveCard(dir5, c5.a, { body: { en: "The parcel goes today, by courier." } });
   await S.replacePlaces(dir5, { find: "parcel", replace: "package", whole: true }, [c5.a, c5.b]);
   await S.moveCards(dir5, [c5.b], s5b);
-  await V.chgLoad();
-  V.paint();
-  const lines = () => [...chg().matchAll(/<span class="chg-l"><b>([^<]*)<\/b>(?:<small>([^<]*)<\/small>)?/g)].map(m => m[1] + (m[2] ? " | " + m[2] : ""));
-  check(/<h1 id="chgH">4\schanges since rev\s1 \(\S+\)<\/h1>/.test(chg()) && /together they make rev\s2\./.test(chg())
-        && JSON.stringify(lines()) === JSON.stringify(["Moved to “Returns”:\u00a01\u00a0reply.", "Replaced “parcel” with “package” | 4\u00a0places in\u00a02\u00a0replies",
+  await pw(V, dir5);
+  const lines = () => V.S.chg.list.map(e => V.chgLine(e)).map(l => l.line + (l.size ? " | " + l.size : ""));
+  check(JSON.stringify(lines()) === JSON.stringify(["Moved to “Returns”:\u00a01\u00a0reply.", "Replaced “parcel” with “package” | 4\u00a0places in\u00a02\u00a0replies",
           "Edited the English of “Parcel today” | 3\u00a0words", "Edited the English of “Opening hours” | 3\u00a0words"])
-        && V.S.open.changes === 4 && /data-act="publish">[\s\S]*?Publish rev\s2</.test(chg()),
-    "g5b four changes newest first, two saves of one card's text as one, each with its size, and Publish rev 2: " + JSON.stringify(lines()));
+        && V.S.open.changes === 4 && keysOf(dlg()) === "c",
+    "g5b the window's list holds four changes newest first, two saves of one card's text as one, each with its size, under its count"
+    + " of replies changed: " + JSON.stringify(lines()));
 
   const nOf = (re) => (V.S.chg.list.find(e => re.test(V.chgLine(e).line)) || {}).n;
-  const pre5 = draftOf(dir5);
-  await V.ACTS["chg-undo"](el({ "data-n": String(nOf(/Opening hours/)) }));
+  await V.ACTS["pr-undo"](el({ "data-n": String(nOf(/Opening hours/)) }));
   const d5 = draftOf(dir5), byId = (d, id) => d.cards.find(c => c.id === id);
   check(byId(d5, c5.c).body.en === "We are open until six." && byId(d5, c5.b).shelf === s5b && /package/.test(byId(d5, c5.b).body.en)
-        && V.S.chg.list.length === 3 && /^Undone: Edited the English of “Opening hours”$/.test(H.node("#said").textContent),
-    "g5c the oldest change undone on its own: its card's text is back and every newer change stands: " + H.node("#said").textContent);
+        && V.S.chg.list.length === 3 && /^Undone: Edited the English of “Opening hours”$/.test(H.node("#said").textContent) && V.S.cover === "publish",
+    "g5c the oldest change undone on its own from the window: its card's text is back and every newer change stands: " + H.node("#said").textContent);
   const before5 = bytes(dir5);
-  await V.ACTS["chg-undo"](el({ "data-n": String(nOf(/Parcel today/)) }));
+  await V.ACTS["pr-undo"](el({ "data-n": String(nOf(/Parcel today/)) }));
   check(Buffer.compare(bytes(dir5), before5) === 0 && /has changed since/.test(V.errText ? V.errText() : String(V.S.err)),
     "g5d CONTROL: a change whose card has changed since is refused, the file as it was: " + (V.errText ? V.errText() : ""));
   V.S.err = null;
 
   const nRep = nOf(/^Replaced/);
-  V.S.chgSel = nRep; V.paint();
-  check(count(chg(), 'data-act="chg-spot"') === 4 && /<del>parcel<\/del><ins>package<\/ins>/.test(chg()),
-    "g5e the replace's detail lists its four places, each struck and written, each with Undo here");
-  await V.ACTS["chg-spot"](el({ "data-n": String(nRep), "data-i": "1" }));
-  V.S.chgSel = nRep; V.paint();
+  V.ACTS["pr-count"](el({ "data-k": "c" }));
+  check(count(dlg(), 'data-act="pr-spot"') === 4 && /<del>parcel<\/del><ins>package<\/ins>/.test(dlg()),
+    "g5e the replace's places stand in the list, each struck and written, each with Undo here");
+  await V.ACTS["pr-spot"](el({ "data-n": String(nRep), "data-i": "1" }));
   const d5b = draftOf(dir5);
   check(/The parcel goes today/.test(byId(d5b, c5.a).body.en) && byId(d5b, c5.a).title.en === "package today" && /package/.test(byId(d5b, c5.b).body.en)
-        && count(chg(), 'data-act="chg-spot"') === 3 && /<span class="n">undone<\/span>/.test(chg()),
+        && count(dlg(), 'data-act="pr-spot"') === 3 && /<span class="tm">undone<\/span>/.test(dlg()),
     "g5f Undo here puts back that one place and leaves the other three: " + byId(d5b, c5.a).title.en + " / " + byId(d5b, c5.a).body.en);
 
   const raw = JSON.parse(bytes(dir5).toString("utf8"));
   raw.cards.find(c => c.id === c5.c).body.en = "We are open until five.";
   fs.writeFileSync(path.join(dir5, DRAFT_FILE), JSON.stringify(raw, null, 2));
-  await V.chgLoad(); V.paint();
+  await pw(V, dir5);
   check(lines().indexOf("Edited the English of “Opening hours” | 1\u00a0word") >= 0,
     "g5g a card changed outside Studio is found against the last edition and listed as a change of its own");
-  await V.ACTS["chg-undo"](el({ "data-n": String(nOf(/Opening hours/)) }));
+  await V.ACTS["pr-undo"](el({ "data-n": String(nOf(/Opening hours/)) }));
   check(byId(draftOf(dir5), c5.c).body.en === "We are open until six.", "g5h and undoing it puts back the edition's words");
 
   await publishAt(S, dir5, share5, { notes: "second" });
-  Object.assign(V.S, { open: await wire(S.openProject(dir5)) });
-  await V.chgLoad(); V.paint();
-  check(/The draft is the same as rev\s2/.test(chg()) && V.S.open.changes === 0, "g5i a publish starts the list again");
+  await pw(V, dir5);
+  check(keysOf(dlg()) === "" && V.S.open.changes === 0, "g5i a publish starts the list again");
 
   const wires5 = [["changesSince", "studio:changes"], ["undoChange", "studio:change-undo"]];
   const main5 = fs.readFileSync(path.join(ROOT, "shell", "main.js"), "utf8"), pre5b = fs.readFileSync(path.join(ROOT, "shell", "preload.js"), "utf8");
@@ -420,10 +345,12 @@ async function main(argv) {
     "g5j both verbs are wired end to end");
   await S.saveCard(dir5, c5.a, { body: { en: "The parcel goes tomorrow." } });
   const HP = loadPage({ api, uiLang: "pl" });
-  Object.assign(HP.page.S, { open: await wire(S.openProject(dir5)), screen: "project", section: "changes", lang: "pl" });
-  await HP.page.chgLoad(); HP.page.paint();
-  check(/<h1 id="chgH">1\szmiana od wersji\s2 \(\S+\)<\/h1>/.test(HP.node("#main").innerHTML) && /Zmieniono treść EN odpowiedzi „package today”/.test(HP.node("#main").innerHTML),
-    "g5k in Polish the page is the copywriter's: " + text(HP.node("#main").innerHTML).slice(0, 120));
+  HP.doc.absent = new Set(["#main .after, #dlg .after"]);
+  await pw(HP.page, dir5);
+  HP.page.ACTS["pr-count"](el({ "data-k": "c" }));
+  const hpl = HP.node("#dlg").innerHTML;
+  check(keysOf(hpl) === "c" && /package today/.test(hpl) && /Cofnij<\/button>/.test(hpl) && !/reply changed|>Undo</.test(hpl),
+    "g5k in Polish the window's count and its list are the copywriter's: " + text(HP.node("#pwcLegend").innerHTML).slice(0, 120));
 
   /* a journal that cannot be written: its file's place taken by a folder */
   const jAt = path.join(dir5, "changes.json");
@@ -434,8 +361,8 @@ async function main(argv) {
   check(jSaved && !jSaved.error && byId(draftOf(dir5), c5.b).body.en === "A package comes back to the studio.",
     "g5l a journal that cannot be written never fails the save it records: " + (jSaved && jSaved.error ? jSaved.error : "saved"));
 
-  /* THE RAIL'S COUNT IS THE LIST'S (the test architect's read): a save and a save back inside the joining
-     window answered 1 while the page listed 0, and an undone delete answered 2, counted before its entry left. */
+  /* THE COUNT A VERB ANSWERS IS THE LIST'S (the test architect's read): a save and a save back inside the joining
+     window answered 1 while the list held 0, and an undone delete answered 2, counted before its entry left. */
   const dir6 = (await S.newProject(root, "Counts", [{ code: "en", name: "English" }, { code: "pl", name: "Polish" }])).dir;
   const s6 = (await S.addTag(dir6, "shelf", { en: "Delivery", pl: "Dostawa" })).tag.id;
   const c6 = (await S.addCard(dir6, s6, "Opening hours", "We are open until six.")).card.id;
@@ -458,24 +385,24 @@ async function main(argv) {
   await publishAt(S, dir7, share5, { notes: "first" });
   const tags7 = JSON.stringify(draftOf(dir7).tags);
   const renamed7 = await S.renameTag(dir7, s7, { en: "Shipping", pl: "Wysyłka" });
-  Object.assign(V.S, { open: await wire(S.openProject(dir7)), screen: "project", section: "changes", lang: "en", chgSel: null });
-  await V.chgLoad(); V.paint();
-  const said7 = [chg().match(/<h1 id="chgH">([^<]*)</)[1], JSON.stringify(lines()), renamed7.changes, V.S.open.changes];
-  await V.ACTS["chg-undo"](el({ "data-n": String(nOf(/^Changed the categories$/)) }));
-  await V.chgLoad(); V.paint();
-  check(/^1\schange since rev\s1 \(\S+\)$/.test(said7[0]) && said7[1] === JSON.stringify(["Changed the categories"]) && said7[2] === 1 && said7[3] === 1
-        && JSON.stringify(draftOf(dir7).tags) === tags7 && /The draft is the same as rev\s1/.test(chg()) && V.S.open.changes === 0,
-    "g5n a category renamed after a publish is a change, listed and counted, and undone on its own the draft's categories are"
-    + " the edition's again: " + JSON.stringify(said7));
+  await pw(V, dir7);
+  const said7 = [keysOf(dlg()), JSON.stringify(V.S.chg.list.map(e => V.chgLine(e).line)), renamed7.changes, V.S.open.changes];
+  V.ACTS["pr-count"](el({ "data-k": "o" }));
+  const o7 = dlg();
+  await V.ACTS["pr-undo"](el({ "data-n": String(nOf(/^Changed the categories$/)) }));
+  check(said7[0] === "o" && said7[1] === JSON.stringify(["Changed the categories"]) && said7[2] === 1 && said7[3] === 1
+        && /<del>Delivery<\/del><ins>Shipping<\/ins>/.test(o7) && /1 other change/.test(text(o7))
+        && JSON.stringify(draftOf(dir7).tags) === tags7 && keysOf(dlg()) === "" && V.S.open.changes === 0,
+    "g5n a category renamed after a publish is a change, counted as another change and listed, and undone on its own the draft's"
+    + " categories are the edition's again: " + JSON.stringify(said7));
   const raw7 = JSON.parse(bytes(dir7).toString("utf8"));
   raw7.tags[0].label.en = "Post";
   fs.writeFileSync(path.join(dir7, DRAFT_FILE), JSON.stringify(raw7, null, 2));
-  await V.chgLoad(); V.paint();
-  const hand7 = [chg().match(/<h1 id="chgH">([^<]*)</)[1], JSON.stringify(lines())];
-  await V.ACTS["chg-undo"](el({ "data-n": String(nOf(/^Changed the categories$/)) }));
-  check(/^1\schange since rev\s1 \(\S+\)$/.test(hand7[0]) && hand7[1] === JSON.stringify(["Changed the categories"])
-        && JSON.stringify(draftOf(dir7).tags) === tags7,
-    "g5o a category changed outside Studio is found against the edition as one line, and undoing it puts the edition's back: "
+  await pw(V, dir7);
+  const hand7 = [keysOf(dlg()), JSON.stringify(V.S.chg.list.map(e => V.chgLine(e).line))];
+  await V.ACTS["pr-undo"](el({ "data-n": String(nOf(/^Changed the categories$/)) }));
+  check(hand7[0] === "o" && hand7[1] === JSON.stringify(["Changed the categories"]) && JSON.stringify(draftOf(dir7).tags) === tags7,
+    "g5o a category changed outside Studio is found against the edition as one change, and undoing it puts the edition's back: "
     + JSON.stringify(hand7));
 
   /* PLACES IN ONE FIELD, EACH UNDONE ON ITS OWN, IN EVERY ORDER (the test architect's read): a replace with
@@ -505,49 +432,41 @@ async function main(argv) {
   check(wrong8.length === 0, "g5p three places in one body, by a longer and a shorter word, each undone on its own in three"
     + " orders, each step putting back its own place: " + (wrong8.length ? JSON.stringify(wrong8.slice(0, 3)) : "6 of 6 runs right"));
 
-  /* THE DETAIL BESIDE EVERY ROW OF SINCE THE LAST EDITION says what changed (board 908, sense pass finding 6). */
+  /* EVERY ROW OF THE PUBLISH WINDOW'S LIST says what changed: one change put in the list, the count it belongs to opened. */
   const DP = loadPage({ api, uiLang: "en" }).page;
-  Object.assign(DP.S, { open: await wire(S.openProject(dir)), screen: "project", section: "changes" });
-  const detail = (e) => text(DP.__get("chgDetailHtml")(Object.assign({ n: 1, at: "2026-12-01T10:00:00.000Z", hash: "x" }, e)));
+  Object.assign(DP.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards" });
+  const listFor = (e, k) => {
+    DP.S.chg = { dir: DP.S.open.dir, list: [Object.assign({ n: 1, at: "2026-12-01T10:00:00.000Z", hash: "x" }, e)] };
+    DP.S.prList = k;
+    return String(DP.__get("prListHtml")(""));
+  };
   const gift = { id: "c-gift", shelf: shelf.del, title: { en: "Gift cards" }, body: { en: "They do not expire." }, k: "voucher", bodyShape: "steps" };
-  const addedSaid = detail({ cards: [{ id: "c-gift", at: 0, was: null, now: gift }] });
-  const goneSaid = detail({ cards: [{ id: "c-gift", at: 0, was: gift, now: null }] });
-  check(/Gift cards They do not expire\./.test(addedSaid) && /Delivery/.test(addedSaid) && /voucher/.test(addedSaid) && /steps/.test(addedSaid)
-        && /<ins>They do not expire\.<\/ins>/.test(DP.__get("chgDetailHtml")({ n: 1, cards: [{ id: "c-gift", at: 0, was: null, now: gift }] }))
-        && /<del>They do not expire\.<\/del>/.test(DP.__get("chgDetailHtml")({ n: 1, cards: [{ id: "c-gift", at: 0, was: gift, now: null }] }))
-        && /Gift cards They do not expire\./.test(goneSaid) && /Delivery/.test(goneSaid),
-    "g6a an added card's detail shows the card, underlined, and a deleted card's shows the same, struck: " + JSON.stringify([addedSaid, goneSaid]));
-  const markup = DP.__get("chgDetailHtml")({ n: 1, cards: [{ id: card.b, at: 0, was: { id: card.b, body: { en: "Plain." } }, now: { id: card.b, body: { en: "Use <b>bold</b> here." } } }] });
+  const added = listFor({ cards: [{ id: "c-gift", at: 0, was: null, now: gift }] }, "n");
+  const gone = listFor({ cards: [{ id: "c-gift", at: 0, was: gift, now: null }] }, "r");
+  check(/<b>Gift cards<\/b>/.test(added) && /<ins>They do not expire\.<\/ins>/.test(added) && /<b>Gift cards<\/b>/.test(gone) && /<del>They do not expire\.<\/del>/.test(gone),
+    "g6a an added reply stands under new replies whole, underlined, and a deleted one under retired, struck: " + JSON.stringify([text(added), text(gone)]));
+  const markup = listFor({ cards: [{ id: card.b, at: 0, was: { id: card.b, body: { en: "Plain." } }, now: { id: card.b, body: { en: "Use <b>bold</b> here." } } }] }, "c");
   check(/&lt;b&gt;bold&lt;\/b&gt;/.test(markup) && !/<b>bold<\/b>/.test(markup),
-    "g6a2 a tag typed in a changed card's text shows as text and is never markup: " + JSON.stringify(markup.slice(0, 200)));
-  const fieldHtml = DP.__get("chgDetailHtml")({ n: 1, cards: [{ id: card.b, at: 0,
+    "g6a2 a tag typed in a changed reply's text shows as text and is never markup: " + JSON.stringify(markup.slice(0, 200)));
+  const fieldHtml = listFor({ cards: [{ id: card.b, at: 0,
     was: { id: card.b, shelf: shelf.del, title: { en: "Parcel on its way" }, k: "post", next: [], requests: [], bodyShape: "plain" },
-    now: { id: card.b, shelf: shelf.del, title: { en: "Parcel on its way" }, k: "post, courier", next: [{ to: card.a }], requests: ["t-ask-price"], bodyShape: "alts" } }] });
+    now: { id: card.b, shelf: shelf.del, title: { en: "Parcel on its way" }, k: "post, courier", next: [{ to: card.a }], requests: ["t-ask-price"], bodyShape: "alts" } }] }, "c");
   const fieldSaid = text(fieldHtml);
   check(/Keywords/.test(fieldSaid) && /<ins>[^<]*courier[^<]*<\/ins>/.test(fieldHtml) && /Next replies/.test(fieldSaid) && /<ins>Courier, what it costs<\/ins>/.test(fieldHtml)
         && /Advanced/.test(fieldSaid) && /<ins>alternatives<\/ins>/.test(fieldHtml)
         && /Scenarios/.test(fieldSaid) && /<ins>t-ask-price<\/ins>/.test(fieldHtml),
-    "g6b a card whose keywords, next cards and body shape changed shows each before and after: " + JSON.stringify(fieldSaid));
-  const otherHtml = DP.__get("chgDetailHtml")({ n: -1, elsewhere: true, cards: [], other: { keys: ["langs"],
-    was: { langs: [{ code: "en" }] }, now: { langs: [{ code: "en" }, { code: "pl" }] } } });
-  const tagsHtml = DP.__get("chgDetailHtml")({ n: -2, elsewhere: true, cards: [], other: { keys: ["tags"],
-    was: { tags: [{ id: "t-a", kind: "shelf", label: { en: "Old" } }] }, now: { tags: [{ id: "t-a", kind: "shelf", label: { en: "New" } }, { id: "t-b", kind: "shelf", label: { en: "Added" } }] } } });
-  const varsHtml = DP.__get("chgDetailHtml")({ n: -3, elsewhere: true, cards: [], other: { keys: ["variables"], was: { variables: {} }, now: { variables: { SHOP: "Acme" } } } });
-  const restHtml = DP.__get("chgDetailHtml")({ n: -4, elsewhere: true, cards: [], other: { keys: ["footnote"], was: { footnote: "old words" }, now: { footnote: "new words" } } });
+    "g6b a reply whose keywords, next replies and body shape changed shows each before and after: " + JSON.stringify(fieldSaid));
+  const otherHtml = listFor({ n: -1, elsewhere: true, cards: [], other: { keys: ["langs"],
+    was: { langs: [{ code: "en" }] }, now: { langs: [{ code: "en" }, { code: "pl" }] } } }, "o");
+  const tagsHtml = listFor({ n: -2, elsewhere: true, cards: [], other: { keys: ["tags"],
+    was: { tags: [{ id: "t-a", kind: "shelf", label: { en: "Old" } }] }, now: { tags: [{ id: "t-a", kind: "shelf", label: { en: "New" } }, { id: "t-b", kind: "shelf", label: { en: "Added" } }] } } }, "o");
+  const varsHtml = listFor({ n: -3, elsewhere: true, cards: [], other: { keys: ["variables"], was: { variables: {} }, now: { variables: { SHOP: "Acme" } } } }, "o");
+  const restHtml = listFor({ n: -4, elsewhere: true, cards: [], other: { keys: ["footnote"], was: { footnote: "old words" }, now: { footnote: "new words" } } }, "o");
   check(/Variables/.test(text(varsHtml)) && /<ins>SHOP: Acme<\/ins>/.test(varsHtml) && /Catalog/.test(text(restHtml)) && /<del>old<\/del><ins>new<\/ins>/.test(restHtml),
     "g6c2 a variables change and any other key of the catalog show before and after: " + JSON.stringify([text(varsHtml), text(restHtml)]));
   check(/Languages/.test(text(otherHtml)) && /<ins>[^<]*pl[^<]*<\/ins>/.test(otherHtml) && /<del>Old<\/del>/.test(tagsHtml) && /<ins>New<\/ins>/.test(tagsHtml)
         && /<ins>Added<\/ins>/.test(tagsHtml),
-    "g6c a change beyond the cards shows what moved: the languages, and the categories added or renamed: " + JSON.stringify([text(otherHtml), text(tagsHtml)]));
-
-  const many = (n) => Array.from({ length: n }, (_, i) => ({ id: "c-m" + i, at: i, was: { id: "c-m" + i, title: { en: "Was " + i } }, now: { id: "c-m" + i, title: { en: "Now " + i } } }));
-  const PD = loadPage({ api, uiLang: "pl" }).page;
-  Object.assign(PD.S, { open: await wire(S.openProject(dir)), screen: "project", section: "changes" });
-  const moreOf = (page, n) => text(page.__get("chgDetailHtml")({ n: 1, cards: many(n) })).match(/(?:Other changed replies|Pozostałe zmienione odpowiedzi): \d+$/);
-  const m41 = moreOf(DP, 41), m45 = moreOf(DP, 45), m40 = moreOf(DP, 40), p42 = moreOf(PD, 42), p45 = moreOf(PD, 45), p41 = moreOf(PD, 41);
-  check(m41 && m41[0] === "Other changed replies: 1" && m45 && m45[0] === "Other changed replies: 5" && !m40
-        && p41 && p41[0] === "Pozostałe zmienione odpowiedzi: 1" && p42 && p42[0] === "Pozostałe zmienione odpowiedzi: 2" && p45 && p45[0] === "Pozostałe zmienione odpowiedzi: 5",
-    "g6d past forty cards the detail says how many more changed, in one form in both languages: " + JSON.stringify([m41 && m41[0], m45 && m45[0], p41 && p41[0], p42 && p42[0], p45 && p45[0]]));
+    "g6c a change beyond the replies shows what moved: the languages, and the categories added or renamed: " + JSON.stringify([text(otherHtml), text(tagsHtml)]));
 
   /* THE SHELVES TICK CARDS AS THE TABLE DOES, and say the two ways in on a project with no card (board 908, sense pass finding 7). */
   Object.assign(P.S, { open: await wire(S.openProject(dir)), screen: "project", section: "cards", lang: "en", cardsAs: "shelves", sel: null,

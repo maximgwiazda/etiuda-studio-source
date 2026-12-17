@@ -15,7 +15,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "bulk-page");
-const EXPECTED = 71;
+const EXPECTED = 69;
 const NB = String.fromCharCode(160);
 
 let asserted = 0, skipped = 0, failed = 0;
@@ -115,13 +115,12 @@ async function main(argv) {
   [ids[0], ids[1], ids[2]].forEach(id => P.ACTS.tick(el({ "data-id": id })));
   const bar = barHtml();
   /* Since the tray (board 862, tests/vision-gamma.mjs section 4) the bar names the ticked cards, offers Replace in these, says
-     the ticks are kept through searches and unticks all; Shift+click's range is its head's tooltip. Edit leads the acts since the
-     owner's notes of 16 December (moved: the acts began at Move to a category). */
-  check(home.node("#bulk").hidden === false && text(bar).startsWith("3 replies ticked Card A Card B Card C Edit Move to a category Delivery Workshops Replace in these Retire Export replies Kept through searches")
+     the ticks are kept through searches and unticks all; Shift+click's range is its head's tooltip. */
+  check(home.node("#bulk").hidden === false && text(bar).startsWith("3 replies ticked Card A Card B Card C Move to a category Delivery Workshops Replace in these Retire Export replies Kept through searches")
         && !/data-act="bulk-delete"/.test(bar)
         && /title="Shift\+click ticks a range"/.test(bar) && /data-act="bulk-untick">Untick all</.test(bar)
         && /<select class="btn sm" id="bulkMove"/.test(bar) && count(bar, "<option") === 3,
-    "bp2b with 3 ticked the bar says so, offers Edit, each category to move to, Retire, Export replies (published cards only retire, no Delete) and Untick all: " + text(bar));
+    "bp2b with 3 ticked the bar says so, offers each category to move to, Retire, Export replies (published cards only retire, no Delete) and Untick all: " + text(bar));
   P.S.find = { whole: true, matchCase: false, to: "", rows: null, places: 0, off: new Set(), asked: null };
   P.paintBulk();
   check(home.node("#bulk").hidden === true, "bp2c CONTROL: while find and replace is up the bar is not");
@@ -246,21 +245,12 @@ async function main(argv) {
   plp.S.find = { whole: true, matchCase: false, to: "Pozycja", rows: (await S.findPlaces(dir, { find: "Card" })).rows, places: 0, off: new Set(), asked: null };
   check(count(plp.findTable(), '<span class="chip">tytuł</span>') === 6, "bp5l in Polish the mark is tytuł");
 
-  /* ---- 6. THE IMPORT SCREEN ------------------------------------------------------------------ */
+  /* ---- 6. A SHEET BROUGHT IN ------------------------------------------------------------------ */
 
-  P.S.section = "import";
-  P.paintImportAffordance();
-  const imp = mainHtml();
-  check(/<h1>Spreadsheet<\/h1>/.test(imp) && /To a spreadsheet/.test(imp) && /data-act="export-cards">[^]*Export replies/.test(imp)
-        && !/From a spreadsheet|sheet-pick/.test(imp),
-    "bp6a the Spreadsheet page offers export and leaves import to the common entry");
+  P.S.section = "cards";
   const ui = ["app.js", "team-page.js", "index.html"].map(f => fs.readFileSync(path.join(ROOT, "ui", f), "utf8")).join("\n");
   check(!/\b(?:sheet-pick|sheet-cancel|sheet-land|catalog-import|copy-import)\b/.test(ui),
     "bp6a2 the old spreadsheet and desk import acts are gone from the UI");
-  calls.length = 0;
-  P.ACTS.section(el({ "data-v": "import" }));
-  check(!calls.includes("importPick") && P.S.section === "import",
-    "bp6b the Spreadsheet row opens the export page");
 
   await S.exportCards(dir, null, path.join(SCRATCH, "x"));
   const grid = csvRows(fs.readFileSync(path.join(SCRATCH, "x", "macros.csv"), "utf8"), ",");
@@ -341,7 +331,7 @@ async function main(argv) {
   Q.paint();
   [ids[0], ids[1], ids[2]].forEach(id => Q.ACTS.tick(el({ "data-id": id })));
   const pb = text(pl.node("#bulk").innerHTML);
-  check(/3 zaznaczone odpowiedzi Card A Card B Card C Edytuj Przenieś do kategorii/.test(pb) && /Wycofaj/.test(pb)
+  check(/3 zaznaczone odpowiedzi Card A Card B Card C Przenieś do kategorii/.test(pb) && /Wycofaj/.test(pb)
         && /Eksportuj odpowiedzi Zaznaczenie zostaje przy każdym wyszukiwaniu Odznacz wszystkie/.test(pb) && !/Usuń/.test(pb)
         && /title="Shift\+klik zaznacza zakres"/.test(pl.node("#bulk").innerHTML),
     "bp7a the bar in Polish, in the sheet's words: " + pb);
@@ -440,7 +430,7 @@ async function main(argv) {
   await pickSheet();
   const atChoice = count(mainHtml(), choice) === 2 && P.S.wiz?.sheetChoice === true;
   P.ACTS["wiz-cancel"]();
-  check(atChoice && !P.S.wiz && P.S.section === "import" && !calls.includes("importPlan") && !calls.includes("sheetLand")
+  check(atChoice && !P.S.wiz && P.S.section === "cards" && !calls.includes("importPlan") && !calls.includes("sheetLand")
         && Buffer.compare(bytes(dir), before) === 0 && !mainHtml().includes(choice),
     "bp7h Cancel on the choice screen closes the wizard and leaves the draft and the page unchanged");
 
@@ -468,15 +458,14 @@ async function main(argv) {
 
   P.S.section = "cards"; P.S.ticks = new Set(); P.S.find = null; P.S.cardView = "active";
   P.paint();
-  /* each row is also an object since board 901, and wears its two marks before its act; since the owner's notes of 16 December a
-     press chooses the row and its menu is the list's own (moved: was data-ctx="card" and data-act="pick", a press opening the card) */
-  check(rowsOf().length === 6 && rowsOf().every(r => /^<tr class="pick" data-ctx="row" data-where="card" data-act="row-pick" data-list="cards" data-id="/.test(r) && !/ ret"/.test(r)),
-    "bp8a CONTROL: with nothing ticked the table's rows are the same six rows, each still a row of the list");
+  /* each row is also the card's object since board 901, and wears its two marks before its act */
+  check(rowsOf().length === 6 && rowsOf().every(r => /^<tr class="pick" data-ctx="card" data-where="card" data-act="pick" data-id="/.test(r) && !/ ret"/.test(r)),
+    "bp8a CONTROL: with nothing ticked the table's rows are the same six rows, each still a pick");
   check(P.visibleCards().length === 6 && P.S.ticks.size === 0, "bp8b and the page holds no tick it was not given");
 
   /* ---- 9. ONE EXPORT BUTTON ------------------------------------------------------------------ */
 
-  /* The tray and the Spreadsheet page carry the same button: the ticked cards, or every card where none is ticked. It runs on the
+  /* The tray's button and the same act pressed elsewhere: the ticked cards, or every card where none is ticked. It runs on the
      page as it is, or on a copy of ui/app.js with one line replaced (the plants below). */
   let expN = 0;
   const gridOf = (d) => csvRows(fs.readFileSync(path.join(d, "macros.csv"), "utf8"), ",");
@@ -494,13 +483,11 @@ async function main(argv) {
     f.ticked = Array.isArray(got) && got.slice().sort().join() === two && fs.existsSync(path.join(pickTo, "macros.csv"))
       && gridOf(pickTo).slice(1).map(r => r[0]).sort().join() === two && Pg.S.bulkSent === pickTo;
     /* the ticks outlive the tray: leaving the cards table does not clear them */
-    Pg.S.bulkSent = ""; Pg.S.section = "import"; Pg.paintImportAffordance();
+    Pg.S.bulkSent = ""; Pg.S.section = "intents"; Pg.paint();
     pickTo = path.join(SCRATCH, "exp-" + (++expN)); delete lastArgs.exportCards;
     await Pg.ACTS["export-cards"]();
     f.left = Pg.S.ticks.size === 2 && !!lastArgs.exportCards && lastArgs.exportCards[1] === null && Pg.S.sent === pickTo && gridOf(pickTo).length === 7;
     Pg.S.ticks = new Set(); Pg.S.sent = "";
-    const page = h.node("#main").innerHTML;
-    f.page = count(page, 'data-act="export-cards"') === 1 && !/bulk-export|csv-export-all/.test(page);
     pickTo = path.join(SCRATCH, "exp-" + (++expN)); delete lastArgs.exportCards;
     await Pg.ACTS["export-cards"]();
     f.all = !!lastArgs.exportCards && lastArgs.exportCards[1] === null && Pg.S.sent === pickTo && fs.existsSync(path.join(pickTo, "macros.csv"));
@@ -515,10 +502,10 @@ async function main(argv) {
     return f;
   }
   const ex0 = await exportRun();
-  check(ex0.tray && ex0.page && ex0.gone, "bp9a the tray and the Spreadsheet page each carry one export button, the same act, and neither old act is left: " + JSON.stringify(ex0));
+  check(ex0.tray && ex0.gone, "bp9a the tray carries one export button, and neither old act is left: " + JSON.stringify(ex0));
   check(ex0.ticked, "bp9b with cards ticked the button exports those cards alone, and the tray carries where they went: " + JSON.stringify(ex0));
   check(ex0.all && ex0.same, "bp9c with none ticked it exports every card, as the same file as the whole export, and the page carries where it went: " + JSON.stringify(ex0));
-  check(ex0.left, "bp9f ticks left from the tray, then the Spreadsheet page: its Export sends every card, not the ticked ones: " + JSON.stringify(ex0));
+  check(ex0.left, "bp9f ticks left from the tray, then Export pressed on another page (Scenarios) sends every card, not the ticked ones: " + JSON.stringify(ex0));
   for (const [what, line, leg] of [
     ["bp9d plant:export-ids as every card whatever is ticked turns bp9b red", "      const ids = null;", "ticked"],
     ["bp9e plant:export-ids as the ticked cards only turns bp9c red", "      const ids = Array.from(S.ticks);", "all"],

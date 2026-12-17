@@ -609,7 +609,7 @@ async function openProject(dir, o) {
     langs: langState(draft, home),
     editions: editionsIn(home),
     publishedCards: Array.from((await historiesOf(home)).have.keys()),
-    lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.endsMeant, project.findingsLeft, project.changedNumbers),
+    lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.findingsLeft, project.changedNumbers),
     awaiting: awaits.rows,
     tokens: Engine.cardTokens().tokens,
     likely: likelyAll(draft, project.notPromises),
@@ -877,7 +877,7 @@ function emptyReplies(draft) {
   });
   return out;
 }
-function findings(draft, classed, awaits, dismissed, endsMeant, left, changedNumbers) {
+function findings(draft, classed, awaits, dismissed, left, changedNumbers) {
   const held = classed || new Set();
   const all = lintOf(withHash(draft));
   const tokens = Engine.cardTokens().tokens;
@@ -916,11 +916,8 @@ function findings(draft, classed, awaits, dismissed, endsMeant, left, changedNum
     where: "", card: null, go: null,
     why: a.said || "",
   }));
-  const suggested = suggestionsOf(draft, dismissed, endsMeant)
+  const suggested = suggestionsOf(draft, dismissed)
     .concat(changedNumberRows(draft, changedNumbers, cardTitle));
-  /* A PATH'S END IS LISTED AND NOT COUNTED (paths-terminus-noise, the Studio batch of 2026-10-12): most paths are meant to
-     end, so `suggestions` counts the likely commitments alone and `ends` the path ends the list still shows. */
-  const ends = suggested.filter(s => s.kind === "ends").length;
   /* A FINDING LEFT AS IT IS (src/findings-left.mjs) is neither listed nor counted; `left` is project.json's findingsLeft. */
   const keep = leftOut(draft, left);
   /* A NUMBERS WARNING IS LEFT BY THE SAME RULE (not every change requires a correction in both languages): its
@@ -929,7 +926,7 @@ function findings(draft, classed, awaits, dismissed, endsMeant, left, changedNum
   const errors = keep(r.errors.map(l => one(l, "error"))), warnings = keep(r.warnings.map(l => one(l, "warning")));
   return {
     errors: errors.length, warnings: warnings.length + numberWarns.length, awaiting: waiting.length,
-    suggestions: suggested.length - ends, ends,
+    suggestions: suggested.length,
     rows: errors.concat(warnings).concat(numberWarns).concat(waiting).concat(suggested),
   };
 }
@@ -986,55 +983,38 @@ async function leaveFinding(dir, id, why, reason) {
   if (!card) throw refuse(NO_CARD, { ID: JSON.stringify(id) });
   const awaits = await awaitingFor(draft);
   const p = found.project, key = findingKey(lintSaid(String(why)), String(why));
-  const now = findings(draft, awaits.classed, awaits.rows, p.notPromises, p.endsMeant, p.findingsLeft, p.changedNumbers);
+  const now = findings(draft, awaits.classed, awaits.rows, p.notPromises, p.findingsLeft, p.changedNumbers);
   /* A former scenario token is never left: no note publishes over it either (src/placeholders.mjs noteless). */
   const there = !noteless(why) && now.rows.some(r => (r.severity === "error" || r.severity === "warning") && r.card === id
     && findingKey(lintSaid(String(r.why)), r.why) === key);
   if (!there) return { id, left: false, lint: now };
   const kept = withLeft(findingsLeftOf(p), String(id), key, cardHash(FORMAT, undated(card)), reason);
   writeProject(home, Object.assign({}, p, { draft: found.draftName, findingsLeft: kept }));
-  return { id, left: true, lint: findings(draft, awaits.classed, awaits.rows, p.notPromises, p.endsMeant, kept, p.changedNumbers) };
+  return { id, left: true, lint: findings(draft, awaits.classed, awaits.rows, p.notPromises, kept, p.changedNumbers) };
 }
 
 /* THE FOURTH KIND, A SUGGESTION (board 814, S3e), and it is Studio's own: the pinned engine's lint never writes one, so
    none of these comes through `one()` or the engine's sentences, and `errors` and `warnings` count exactly what they
-   counted before. Two findings, in the copywriter's words (L1 to L7):
-     - a likely commitment, src/commitment.mjs's reading through likelyOf(), so a ticked card and one dismissed for the
-       same words have none here either, as they have none in the editor;
-     - a path that ends: a card another card links to and that links to none, the editor's own rule (ui/app.js,
-       nextHtml). A card nothing links to is on no path and gets nothing.
-   A RETIRED CARD GETS NEITHER: no desk offers it, so nobody needs a decision about it; a retired card that links still
-   counts as a card before it on the path, as it does in the editor, because its link comes back with it.
+   counted before. A likely commitment, src/commitment.mjs's reading through likelyOf(), so a ticked card and one dismissed
+   for the same words have none here either, as they have none in the editor. A path's end is no finding: most paths are
+   meant to end. A RETIRED CARD GETS NONE: no desk offers it, so nobody needs a decision about it.
    A SUGGESTION NEVER HOLDS UP PUBLISHING: src/publish.mjs's verdict is the engine's alone and the cover's note is gated
-   on `errors`. `what` and `why` are the English a command line prints; the page words its own row from `phrase`,
-   `ruleKind` and `from`, in the order one card's rows sit together, as the cards table has them. */
+   on `errors`. `what` and `why` are the English a command line prints; the page words its own card from `phrase` and
+   `ruleKind`. */
 const RULE_KIND_EN = { later: "a promise for later", dated: "a thing promised by a date", waived: "a charge waived",
   wording: "a promise in so many words", condition: "a promise on a condition", done: "an act reported as done" };
 
-function suggestionsOf(draft, dismissed, endsMeant) {
-  const cards = draft.cards || [];
-  const linksTo = (x) => (Array.isArray(x.next) ? x.next : []).map(e => e && e.to).filter(t => typeof t === "string");
+function suggestionsOf(draft, dismissed) {
   const out = [];
-  for (const c of cards) {
+  for (const c of draft.cards || []) {
     if (!c || c.retired) continue;
-    const where = cardTitle(draft, c);
     const lk = likelyOf(draft, c, dismissed);
     if (lk) out.push({
       severity: "suggestion", kind: "commitment",
       phrase: lk.phrase, rule: lk.rule, ruleKind: lk.kind, lang: lk.lang,
       what: "“" + lk.phrase + "” reads like a commitment",
-      where, card: c.id, go: { section: "cards", id: c.id, field: "commits", lang: lk.lang },
+      where: cardTitle(draft, c), card: c.id, go: { section: "cards", id: c.id, field: "commits", lang: lk.lang },
       why: "recognised by: " + (RULE_KIND_EN[lk.kind] || lk.rule),
-    });
-    if (linksTo(c).length) continue;
-    const before = cards.filter(x => x && x.id !== c.id && linksTo(x).indexOf(c.id) >= 0);
-    if (!before.length || endCovered(endsMeant, c.id, before.map(x => x.id))) continue;
-    const from = before.map(x => cardTitle(draft, x));
-    out.push({
-      severity: "suggestion", kind: "ends", from, fromIds: before.map(x => x.id),
-      what: "terminus: nothing comes next on the path",
-      where, card: c.id, go: { section: "cards", id: c.id, field: "next", lang: "" },
-      why: "before it on the path: " + from.join(", "),
     });
   }
   return out;
@@ -1061,7 +1041,7 @@ async function lintProject(dir) {
   if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
   const draft = readJson(path.join(home, found.draftName));
   const awaits = await awaitingFor(draft);
-  return findings(draft, awaits.classed, awaits.rows, found.project.notPromises, found.project.endsMeant,
+  return findings(draft, awaits.classed, awaits.rows, found.project.notPromises,
     found.project.findingsLeft, found.project.changedNumbers);
 }
 
@@ -1232,7 +1212,7 @@ async function saveCardOnce(dir, id, patch) {
      count all follow the file rather than waiting for the next open. */
   const awaits = await awaitingFor(draft);
   return { card, hash: draft.hash, counts: countsOf(draft), changes: await changesCount(home),
-           lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.endsMeant, project.findingsLeft, project.changedNumbers), awaiting: awaits.rows,
+           lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.findingsLeft, project.changedNumbers), awaiting: awaits.rows,
            edited: project.edited, likely: likelyOf(draft, card, project.notPromises) };
 }
 
@@ -1272,43 +1252,8 @@ async function dismissLikely(dir, id, phrase) {
   /* THE LINT TRAVELS WITH THE DISMISSAL (S3e): the list's suggestion row for this card goes with it, and the page takes
      the answer's lint rather than waiting for the next verb that happens to carry one. */
   const awaits = await awaitingFor(draft);
-  return { id, dismissed: true, lint: findings(draft, awaits.classed, awaits.rows, kept, found.project.endsMeant,
+  return { id, dismissed: true, lint: findings(draft, awaits.classed, awaits.rows, kept,
     found.project.findingsLeft, found.project.changedNumbers) };
-}
-
-/* ---- a path's end turned down (board 814, S3e-2) ----
- * A card others link to and that links to none is a suggestion (suggestionsOf, "ends"), and the last card of every chain
- * is one by design, so the lead can say "this path is meant to end here". The answer is the project's, as a likely
- * commitment's is (`endsMeant` in project.json, card id to the ids of the cards that linked to it when it was dismissed),
- * never the catalog's. It covers those cards only: a card that links to it later brings the row back, because a new way
- * in is a new question; a card that stops linking keeps it dismissed. */
-function endsMeantOf(project) {
-  const m = project && project.endsMeant;
-  const out = {};
-  if (!m || typeof m !== "object" || Array.isArray(m)) return out;
-  for (const k of Object.keys(m)) if (Array.isArray(m[k])) out[k] = m[k].filter(x => typeof x === "string");
-  return out;
-}
-function endCovered(endsMeant, id, beforeIds) {
-  const kept = endsMeantOf({ endsMeant })[id];
-  return !!kept && beforeIds.every(x => kept.indexOf(x) >= 0);
-}
-async function dismissEnd(dir, id) {
-  const home = path.resolve(dir);
-  const found = projectAt(home);
-  if (!found) throw refuse("no catalog in {DIR}", { DIR: home });
-  const draft = readOrRefuse(path.join(home, found.draftName));
-  const cards = draft.cards || [];
-  if (!cards.some(c => c.id === id)) throw refuse(NO_CARD, { ID: JSON.stringify(id) });
-  const before = cards.filter(x => x && x.id !== id && (Array.isArray(x.next) ? x.next : []).some(e => e && e.to === id))
-    .map(x => x.id);
-  const kept = endsMeantOf(found.project);
-  kept[String(id)] = before;
-  const project = Object.assign({}, found.project, { draft: found.draftName, endsMeant: kept });
-  writeProject(home, project);
-  const awaits = await awaitingFor(draft);
-  return { id, dismissed: true, endsMeant: kept,
-           lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, kept, project.findingsLeft, project.changedNumbers) };
 }
 
 /** Dismisses a changed-number review suggestion for one listed card, kept in project.json and never in the draft. */
@@ -1325,7 +1270,7 @@ async function dismissChangedNumber(dir, id, numberKey, fromId) {
   writeProject(home, project);
   const awaits = await awaitingFor(draft);
   return { id, dismissed: true,
-           lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.endsMeant, project.findingsLeft, project.changedNumbers) };
+           lint: findings(draft, awaits.classed, awaits.rows, project.notPromises, project.findingsLeft, project.changedNumbers) };
 }
 
 /* ---- a team's arrow turned down on the Paths map (board 814, S3c) ----
@@ -2793,7 +2738,7 @@ async function withDraftOnce(dir, act, o) {
   const awaits = await awaitingFor(draft);
   return Object.assign({ refused: null, dir: home, tags: draft.tags || [], looks: looksOf(draft), changes: await changesCount(home),
     counts: countsOf(draft), langs: langState(draft, home),
-    lint: findings(draft, awaits.classed, awaits.rows, found.project.notPromises, found.project.endsMeant,
+    lint: findings(draft, awaits.classed, awaits.rows, found.project.notPromises,
       found.project.findingsLeft, found.project.changedNumbers),
     awaiting: awaits.rows, hash: draft.hash, edited }, out);
 }
@@ -2964,43 +2909,20 @@ async function deleteTag(dir, id) {
     const at = tags.findIndex(t => t.id === id);
     if (at < 0) throw refuse("no tag {ID} in this catalog", { ID: JSON.stringify(id) });
     const tag = tags[at];
-    const held = tagInUse(draft, tag);
-    if (held) return held;
+    const used = cardsUsing(draft, tag);
+    if (used.length) {
+      const name = tagWords(tag, primaryOf(draft), primaryOf(draft)) || tag.id;
+      /* The category half of this sentence is the engine's own, from its Library: the wording a
+         person already meets when they try to delete a category that still has cards in it. */
+      return Object.assign({ refused: "in use", tag: { id: tag.id, kind: tag.kind, name },
+        cards: used },
+        refusalOf(tag.kind === "shelf"
+          ? "{TAG} is on {CARDS}. Move or delete replies in this category first."
+          : "{TAG} is on {CARDS}. Take it off them first.",
+          { TAG: name, CARDS: counted(used.length, "{N} reply", "{N} replies") }));
+    }
     tags.splice(at, 1);
     return { tag: { id: tag.id, kind: tag.kind }, deleted: true };
-  });
-}
-
-/** The refusal of a tag some reply still uses, or null where none does. */
-function tagInUse(draft, tag) {
-  const used = cardsUsing(draft, tag);
-  if (!used.length) return null;
-  const name = tagWords(tag, primaryOf(draft), primaryOf(draft)) || tag.id;
-  /* The category half of this sentence is the engine's own, from its Library: the wording a
-     person already meets when they try to delete a category that still has cards in it. */
-  return Object.assign({ refused: "in use", tag: { id: tag.id, kind: tag.kind, name },
-    cards: used },
-    refusalOf(tag.kind === "shelf"
-      ? "{TAG} is on {CARDS}. Move or delete replies in this category first."
-      : "{TAG} is on {CARDS}. Take it off them first.",
-      { TAG: name, CARDS: counted(used.length, "{N} reply", "{N} replies") }));
-}
-
-/* SEVERAL SCENARIOS OR CATEGORIES DELETED AS ONE CHANGE, one or many, which the undo bar takes back whole (undoBulk). Those some
-   reply still uses stay, named in `kept`; where every one named is in use nothing is written and the first one's refusal is the
-   answer, as deleteTag gives it. */
-function deleteTags(dir, ids) {
-  return changeMany(dir, (draft) => {
-    const tags = draft.tags || [], list = (Array.isArray(ids) ? ids : []).map(String);
-    const miss = list.find((id) => !tags.some((t) => t.id === id));
-    if (miss !== undefined) throw refuse("no tag {ID} in this catalog", { ID: JSON.stringify(miss) });
-    const named = list.map((id) => tags.find((t) => t.id === id));
-    const held = named.map((t) => tagInUse(draft, t)).filter(Boolean);
-    const gone = named.filter((t) => !tagInUse(draft, t));
-    if (!gone.length) return Object.assign({}, held[0], { kept: held.map((h) => h.tag) });
-    draft.tags = tags.filter((t) => gone.indexOf(t) < 0);
-    return { did: { kind: "tags-delete", of: gone[0].kind, tags: gone.length }, deleted: gone.map((t) => ({ id: t.id, kind: t.kind })),
-      kept: held.map((h) => h.tag) };
   });
 }
 
@@ -3767,7 +3689,7 @@ async function dismissMany(dir, pairs) {
   list.forEach(([id, phrase]) => { kept[id] = phrase; });
   writeProject(home, Object.assign({}, found.project, { draft: found.draftName, notPromises: kept }));
   const awaits = await awaitingFor(draft);
-  return { dismissed: list.length, lint: findings(draft, awaits.classed, awaits.rows, kept, found.project.endsMeant,
+  return { dismissed: list.length, lint: findings(draft, awaits.classed, awaits.rows, kept,
     found.project.findingsLeft, found.project.changedNumbers),
            likely: likelyAll(draft, kept) };
 }
@@ -5801,7 +5723,7 @@ async function publishPlan(dir, opts) {
     editions: taken.length,
     counts: countsOf(p.draft),
     /* NO FINDING IS LEFT OUT HERE: the cover asks for the note over every error, as src/publish.mjs refuses without one. */
-    lint: findings(p.draft, awaits.classed, awaits.rows, p.project.notPromises, p.project.endsMeant, null,
+    lint: findings(p.draft, awaits.classed, awaits.rows, p.project.notPromises, null,
       p.project.changedNumbers),
     awaiting,
     /* The codes the lead's note can be written in, one box each on the cover. */
@@ -7269,7 +7191,7 @@ export { listProjects, openProject, newProject, discardUntouched, saveCard, setP
          listProposals, reviewCounts, openProposal, decideProposal, revertProposalMarks,
          flagsWaiting, flagKeep, flagsAnswered,
          marksShown, INBOX, DECIDED, proposalName,
-         addTag, renameTag, saveTag, moveTag, deleteTag, deleteTags, cardsUsing,
+         addTag, renameTag, saveTag, moveTag, deleteTag, cardsUsing,
          addCard, duplicateCard, deleteCard, undoDelete, retireCard, restoreCard,
          findPlaces, replacePlaces, retireCards, moveCards, deleteCards, undoBulk, exportCards, commitCards, dismissMany, changesCount, changesSince, changedSince, undoChange,
          sheetPlan, sheetLand,
@@ -7282,6 +7204,6 @@ export { listProjects, openProject, newProject, discardUntouched, saveCard, setP
          desksFor, removeMember, moveEpoch, moveEpoch as moveTeamKey, resealBehind, resealAside, setTeamExports, setTeamSharing, setTeamName, teamKeyBack, teamKeyFromFile,
          inviteTarget, watchAdmit, takeUpHandUps, seatProofs, savePolicy, policyValues,
          storeCopy, storeOpen,
-         dismissLikely, dismissPair, dismissEnd, leaveFinding, dismissChangedNumber, alsoOf,
+         dismissLikely, dismissPair, leaveFinding, dismissChangedNumber, alsoOf,
          readAllTeams, makeLinkedCopy, linkedState, bringUpToOriginal, takeBase, endLedTeam,
          modelJobParts, modelDrafts, modelDraftKeep, modelDraftDiscard, modelDraftAccept, modelImportKeep };
