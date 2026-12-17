@@ -846,8 +846,8 @@ let ovFill = 0, ovFront = "", ovRevGen = 0, ovVisitOpen = false, ovPass = null;
       const r = await API.updateLater();
       if (r && !r.error && typeof r.about === "string") S.update = r;
       paint();
-      /* The strip and its buttons are gone, so the keyboard's place goes to the status bar's mark, which stays while the offer does. */
-      try { const mark = document.querySelector(".sb-up"); if (mark) mark.focus({ preventScroll: true }); } catch { /* no mark: nothing to hold */ }
+      /* The strip and its buttons are gone, so the keyboard's place goes to the Menu's button, where the offer's row stays while the offer does. */
+      try { const menu = document.querySelector("#btnMenu"); if (menu) menu.focus({ preventScroll: true }); } catch { /* no button: nothing to hold */ }
     },
   };
 

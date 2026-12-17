@@ -1,0 +1,454 @@
+/* THE STATUS TEXT, WHICH REPLACED THE STATUS BAR (board 1081): node tests/status-text.mjs
+ *
+ * gate-kind: node
+ *
+ * Headless Chrome on ui/index.html and ui/app.js with a stub window.STUDIO and one two-language catalog; what the eye sees is
+ * read as computed styles, boxes and the seenOf a page draws, never as source text. Events come from the page's own acts: a
+ * body typed into a reply's editor (a save), the Undo of a change. A problem comes from the stub refusing the write.
+ *   st1  the words stand 12.5px on 17px, 7px from the window's foot and 14px from its left edge, over the rail, and behind them a
+ *        ::before reaches 8px above and below and 16px at the sides, blurs 2.5px, tints --bg at 26 per cent and is masked on four
+ *        sides to nothing; no border, no ground of its own; the words carry the two shadows
+ *   st2  the line takes no pointer: a press at its words reaches what lies beneath; only its one button takes one
+ *   st3  an event stays six seconds and fades in and out on the surface tier
+ *   st4  the pointer over an event holds it, and it goes once the pointer has left
+ *   st5  the same event again restarts the clock and does not blink: no change to the line, no dip in its opacity
+ *   st6  the newest event replaces the last, in place
+ *   st7  a problem stays (past an event's six seconds) with its glyph and its colour in each theme, an event during it stands in
+ *        the line above, and it goes when it is solved; a refusal can be put away with Close
+ *   st8  under reduced motion the event comes and goes with no fade
+ *   st9  no bar: the work area runs to the window's foot, nothing is drawn behind the words, the rail and the page end 28px lower
+ *        than their last row
+ *   st10 the action buttons stand 22px from the foot and no text moves them; the words stop short of them, the folder cut first
+ *   st11 the ticked replies' bar lifts the words by its height
+ *   st12 a screen reader hears what it did: the polite region says the two states that need a person and is empty after, the
+ *        lines are no live region
+ *   st13 in Polish and in the dark theme the same lines, with the colours of the dark
+ *
+ * Plants stay off; a guard here is a drawing's measure, not a floor. STATUS_TEXT_ONLY=<id> runs one leg.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import puppeteer from "puppeteer-core";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const URL_ = "file:///" + path.join(ROOT, "ui", "index.html").split(path.sep).join("/");
+const ONLY = process.env.STATUS_TEXT_ONLY || "";
+const executablePath = [process.env.ETIUDA_CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/usr/bin/chromium",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean).find((p) => fs.existsSync(p));
+if (!executablePath) { process.stderr.write("No Chrome browser found to drive\n"); process.exit(1); }
+
+let checks = 0, fails = 0;
+const want = (id) => !ONLY || ONLY === id;
+function check(id, ok, line, detail) {
+  if (!want(id)) return;
+  checks++;
+  if (!ok) { fails++; process.stdout.write("  FAIL " + id + " " + line + (detail !== undefined ? ": " + JSON.stringify(detail) : "") + "\n"); }
+  else process.stdout.write("  ok   " + id + " " + line + "\n");
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* A leg that throws is one failure, named, and the others go on. */
+const guard = (name, p) => p.catch((e) => { checks++; fails++; process.stdout.write("  FAIL " + name + " threw: " + String((e && e.message) || e).split("\n")[0] + "\n"); });
+
+/* The stub window.STUDIO: one catalog of two replies. window.__mode is what a write answers ("ok", "disk" or "no"). */
+const bridge = (o) => `(() => {
+  const O = ${JSON.stringify(o)};
+  const CARDS = [
+    { id: "c1", intents: ["greeting"], shelf: "intro", title: { en: "First card" }, body: { en: "Hello.", pl: "Witaj." }, next: [{ to: "c2" }] },
+    { id: "c2", intents: ["follow_up"], shelf: "intro", title: { en: "Second card" }, body: { en: "Next step." } }
+  ];
+  const CATALOG = {
+    dir: O.dir, name: "Sample Catalog", fileName: "sample-cat",
+    project: { id: "sample", rev: 1, langs: ["en", "pl"], name: "Sample Catalog", endsMeant: [] },
+    draft: { id: "sample", name: "Sample Catalog", lang: "en", langs: [{ code: "en", name: "EN" }, { code: "pl", name: "PL" }],
+      tags: [ { id: "greeting", kind: "intent", label: { en: "Greeting" } }, { id: "follow_up", kind: "intent", label: { en: "Follow up" } }, { id: "intro", kind: "shelf", label: { en: "Intro" } } ],
+      cards: CARDS, facts: "", variables: { list: [] } },
+    langs: { rows: [{ code: "en", name: "EN", active: true }, { code: "pl", name: "PL", active: true }], primary: "en" },
+    counts: { cards: 2, intents: 2, cats: 1, trash: 0 }, editions: [],
+    lint: { errors: 0, warnings: 0, awaiting: 0, suggestions: 0, list: [] }, awaiting: [], tokens: [], likely: [],
+    looks: { intro: { hue: "blue", icon: "cards" } }, changes: 0, linked: null,
+  };
+  window.__mode = "ok";
+  const handlers = {
+    prefs: async () => ({ theme: O.theme, lang: O.lang, tourSeen: true }),
+    projects: async () => ({ root: "C:/synth", made: true, projects: [{ dir: CATALOG.dir, name: CATALOG.name, counts: CATALOG.counts }] }),
+    open: async () => JSON.parse(JSON.stringify(CATALOG)),
+    tabs: async () => [],
+    host: async () => ({ version: "0.1.0", theme: O.theme, signIn: ["google"], providers: ["google"], tour: { offered: true, taken: true }, lang: O.lang }),
+    licence: async () => ({ ok: true, by: "signin", provider: "google", email: "alex@example.invalid", name: "Alex" }),
+    teams: async () => ({ ok: true, teams: [] }),
+    proposals: async () => [], aiDrafts: async () => [], aiSettings: async () => ({}),
+    tour: async () => ({ offered: true, taken: true }), maker: async () => ({ ok: true }), signing: async () => ({ ok: true }),
+    seatNames: async () => [], lintProject: async () => [], shortcuts: async () => ({}),
+    saveCard: async (dir, id, patch) => {
+      window.__saves = (window.__saves || 0) + 1;
+      if (window.__mode === "disk") return { error: "disk", disk: true };
+      if (window.__mode === "no") return { error: "no" };
+      const c = JSON.parse(JSON.stringify(CARDS.find((x) => x.id === id)));
+      Object.assign(c, patch);
+      return { card: c, edited: new Date().toISOString(), draft: CATALOG.draft, counts: CATALOG.counts, lint: CATALOG.lint };
+    },
+    changesSince: async () => ({ rev: 1, next: 2, list: [{ n: 1, at: "2026-12-16T14:06:00", did: { kind: "retire", cards: 1 }, cards: [] }] }),
+    undoChange: async () => ({ draft: CATALOG.draft, counts: CATALOG.counts, lint: CATALOG.lint, awaiting: [] }),
+  };
+  window.STUDIO = new Proxy({}, { get(_t, k) { if (k in handlers) return handlers[k]; if (typeof k === "string" && k.startsWith("on")) return () => {}; return async () => ({ ok: true }); } });
+})();`;
+
+const DIR = "C:/synth/sample-cat";
+async function boot(browser, o) {
+  const opt = Object.assign({ w: 1280, h: 820, theme: "light", lang: "en", dir: DIR, still: false }, o || {});
+  const page = await browser.newPage();
+  page.__errs = [];
+  page.on("pageerror", (e) => page.__errs.push(e.message));
+  await page.setViewport({ width: opt.w, height: opt.h });
+  if (opt.still) await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await page.evaluateOnNewDocument(bridge(opt));
+  await page.goto(URL_, { waitUntil: "load" });
+  await page.waitForFunction(() => document.documentElement.dataset.theme && document.querySelector("#btnMenu"), { timeout: 15000 });
+  await page.waitForSelector('a[data-act="home"][data-v="library"]', { timeout: 10000 });
+  await page.click('a[data-act="home"][data-v="library"]');
+  await page.waitForSelector('[data-act="open"][data-dir], [data-act="to-project"][data-dir]', { timeout: 10000 });
+  await page.click('[data-act="open"][data-dir], [data-act="to-project"][data-dir]');
+  await page.waitForSelector('a[data-act="section"][data-v="paths"]', { timeout: 10000 });
+  await sleep(250);
+  return page;
+}
+/* The first reply's editor opened, and a word typed into its text: the save lands after the page's own pause. */
+async function openEditor(page) {
+  await page.click('tr[data-id="c1"] td:nth-child(2)');
+  await page.waitForSelector('textarea[data-f="body"][data-l="en"]', { timeout: 8000 });
+  await sleep(300);
+}
+async function typeWord(page, word) {
+  await page.focus('textarea[data-f="body"][data-l="en"]');
+  await page.keyboard.type(word || " More.");
+}
+async function eventShown(page, within) {
+  try { await page.waitForFunction(() => { const e = document.querySelector("#sbEvent"); return e && !e.hidden && e.textContent.length > 0; }, { timeout: within || 4000 }); return true; }
+  catch { return false; }
+}
+async function problemShown(page) {
+  await page.waitForFunction(() => { const e = document.querySelector("#sbProblem"); return e && !e.hidden; }, { timeout: 3000 }).catch(() => {});
+}
+const ev = (page) => page.evaluate(() => { const e = document.querySelector("#sbEvent"); return !e || e.hidden ? null : e.textContent; });
+const pr = (page) => page.evaluate(() => { const e = document.querySelector("#sbProblem"); return !e || e.hidden ? null : e.textContent; });
+/* Every frame the page draws, from now: [ms, event hidden, event opacity, text]. */
+const sample = (page) => page.evaluate(() => {
+  window.__seen = []; const t0 = performance.now();
+  (function f() { const e = document.querySelector("#sbEvent"); window.__seen.push(e ? [Math.round(performance.now() - t0), e.hidden, +getComputedStyle(e).opacity, e.textContent] : [Math.round(performance.now() - t0), true, 0, ""]); requestAnimationFrame(f); })();
+});
+const seenOf = (page) => page.evaluate(() => window.__seen);
+const rectOf = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }, sel);
+
+/* One browser a leg: a page that is not in front gets no frames, so its presses and its clock would stall beside others. */
+const launch = () => puppeteer.launch({ executablePath, headless: true, protocolTimeout: 30000, args: ["--hide-scrollbars", "--no-sandbox", "--allow-file-access-from-files"] });
+async function withBrowser(fn) {
+  const browser = await launch();
+  try { return await fn(browser); }
+  finally { await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 10000))]); }
+}
+
+async function main() {
+  const legs = [];
+
+  /* st1, st2, st12: the look, the pointer and the reader, on the one saved event. */
+  legs.push(guard("st1, st2, st12 (the look)", withBrowser(async (browser) => {
+    if (!["st1", "st2", "st12"].some(want)) return;
+    const page = await boot(browser);
+    await openEditor(page);
+    await typeWord(page);
+    const shown = await eventShown(page);
+    await sleep(400);
+    const look = !shown ? { b: {}, shadow: "" } : await page.evaluate(() => {
+      const bar = document.querySelector("#sbar"), el = document.querySelector("#sbEvent"), cs = getComputedStyle(el), b = getComputedStyle(el, "::before");
+      const r = el.getBoundingClientRect(), rail = document.querySelector("#rail").getBoundingClientRect(), bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+      const probe = Object.assign(document.createElement("i"), {}); probe.style.color = bg; document.body.appendChild(probe);
+      const bgRgb = getComputedStyle(probe).color; probe.remove();
+      return { text: el.textContent, fs: cs.fontSize, lh: cs.lineHeight, pos: getComputedStyle(bar).position, left: r.left, gapFoot: innerHeight - r.bottom, h: r.height,
+        railRight: rail.right, bgRgb, shadow: cs.textShadow,
+        b: { top: b.top, left: b.left, right: b.right, bottom: b.bottom, w: parseFloat(b.width), h: parseFloat(b.height), blur: b.backdropFilter, bg: b.backgroundColor,
+          mask: b.maskImage || b.webkitMaskImage, comp: b.maskComposite || b.webkitMaskComposite, bw: b.borderTopWidth + b.borderLeftWidth, z: b.zIndex, content: b.content },
+        ew: r.width, border: cs.borderTopWidth, ground: cs.backgroundColor };
+    });
+    const m = look.b || {}, shadows = (look.shadow.match(/rgb[a]?\([^)]*\)\s+0px 0px (\d+)px/g) || []);
+    check("st1", shown && look.fs === "12.5px" && look.lh === "17px" && look.pos === "fixed" && look.left === 14 && Math.abs(look.gapFoot - 7) < 0.6 && look.left < look.railRight,
+      "the words stand 12.5px on 17px, 14px from the window's left edge and 7px from its foot, over the rail", look);
+    check("st1", m.top === "-8px" && m.left === "-16px" && m.right === "-16px" && m.bottom === "-8px" && Math.abs(m.w - (look.ew + 32)) < 1 && Math.abs(m.h - (look.h + 16)) < 1 && m.z === "-1",
+      "behind the words a ::before 8px beyond them above and below and 16px at the sides", m);
+    check("st1", m.blur === "blur(2.5px)" && /0\.26/.test((m.bg || "")),
+      "the blur is 2.5px and the tint is --bg at 26 per cent", m);
+    const stops = ["rgba(0, 0, 0, 0.25) 5px", "rgba(0, 0, 0, 0.75) 11px", "rgb(0, 0, 0) 16px", "rgba(0, 0, 0, 0.25) 3px", "rgba(0, 0, 0, 0.75) 7px", "rgb(0, 0, 0) 10px"];
+    check("st1", ((m.mask || "").match(/linear-gradient/g) || []).length === 2 && stops.every((s) => (m.mask || "").indexOf(s) >= 0) && ((m.mask || "").match(/rgba\(0, 0, 0, 0\)/g) || []).length === 4
+      && /intersect/.test(m.comp || "") && m.bw === "0px0px" && look.border === "0px" && look.ground === "rgba(0, 0, 0, 0)",
+      "two gradients intersected fade it to nothing on all four sides; no border, no ground of its own", { mask: (m.mask || "").slice(0, 120), comp: m.comp });
+    check("st1", look.shadow.split(/,\s(?=rgb)/).length === 2 && look.shadow.indexOf(look.bgRgb || "?") >= 0 && /2px/.test(look.shadow) && /4px/.test(look.shadow),
+      "the words carry the text-shadow 0 0 2px and 0 0 4px of --bg", look.shadow);
+
+    const hit = !shown ? { pe: "none shown" } : await page.evaluate(() => {
+      const el = document.querySelector("#sbEvent"), r = el.getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + 30, r.top + r.height / 2);
+      return { pe: getComputedStyle(document.querySelector("#sbar")).pointerEvents, line: getComputedStyle(el).pointerEvents, hits: at && !at.closest("#sbar") };
+    });
+    check("st2", hit.pe === "none" && hit.hits === true, "the line takes no pointer: a press at its words reaches what lies beneath", hit);
+
+    const saysHeld = await ev(page);
+    check("st12", shown && (await page.evaluate(() => !document.querySelector("#sbEvent").closest("[aria-live],[role=status],[role=alert]")))
+      && (await page.evaluate(() => { const s = document.querySelector("#sbSaid"); return s.getAttribute("role") === "status" && s.getAttribute("aria-live") === "polite"; }))
+      && (await page.evaluate(() => document.querySelector("#sbSaid").textContent)) === "" && saysHeld.indexOf("draft saved") > 0,
+      "the saved event is drawn and not said: its line is no live region, and the polite region stays empty", saysHeld);
+    await page.close();
+  })));
+
+  /* st3, st4: six seconds, and the pointer's hold. */
+  legs.push(guard("st3, st4 (six seconds, the hold)", withBrowser(async (browser) => {
+    if (!["st3", "st4"].some(want)) return;
+    const page = await boot(browser);
+    await openEditor(page);
+    await sample(page);
+    await typeWord(page);
+    await eventShown(page);
+    await page.mouse.move(640, 300);
+    await sleep(5200);
+    const still = await ev(page);
+    await sleep(2000);
+    const gone = await ev(page);
+    const seen = await seenOf(page);
+    const on = seen.find((f) => !f[1]), off = seen.find((f) => on && f[0] > on[0] && f[1]);
+    const dips = seen.filter((f) => !f[1] && f[2] < 1);
+    const stayed = on && off ? (off[0] - on[0]) / 1000 : 0;
+    check("st3", !!still && gone === null && stayed > 5.8 && stayed < 6.6 && dips.length > 1,
+      "an event stays six seconds and fades in and out", { stayed, dips: dips.length, still, gone });
+    const inFirst = seen.find((f) => !f[1]);
+    check("st3", inFirst && inFirst[2] < 1, "it comes in on a fade from nothing", inFirst);
+    await page.close();
+
+    /* the hold: a pointer over the words keeps the event past its time, and it goes when the pointer has left */
+    const p2 = await boot(browser);
+    await openEditor(p2);
+    await typeWord(p2);
+    await eventShown(p2);
+    const r = await rectOf(p2, "#sbEvent");
+    await p2.mouse.move(r.l + 40, r.t + r.h / 2);
+    await sleep(8200);
+    const held = await ev(p2);
+    await p2.mouse.move(640, 300);
+    await sleep(900);
+    const after = await ev(p2);
+    check("st4", !!held && after === null, "the pointer over an event holds it past six seconds, and it goes once the pointer has left", { held, after });
+    await p2.close();
+  })));
+
+  /* st5, st6: the same event again, and the newest. */
+  legs.push(guard("st5, st6 (restart, newest)", withBrowser(async (browser) => {
+    if (!["st5", "st6"].some(want)) return;
+    const page = await boot(browser);
+    await openEditor(page);
+    await typeWord(page);
+    await eventShown(page);
+    const first = await ev(page);
+    await sleep(3600);
+    await page.evaluate(() => { window.__muts = []; new MutationObserver((l) => l.forEach((r) => window.__muts.push(r.type + ":" + (r.attributeName || "") + ":" + (r.target.className || r.target.id))))
+      .observe(document.querySelector("#sbEvent"), { childList: true, attributes: true, characterData: true, subtree: true }); });
+    await sample(page);
+    const saves0 = await page.evaluate(() => window.__saves);
+    await typeWord(page, " Again.");
+    await sleep(900);
+    const saves1 = await page.evaluate(() => window.__saves);
+    await sleep(3600);
+    const mid = await ev(page), midMuts = await page.evaluate(() => window.__muts.slice());
+    await sleep(2900);
+    const gone = await ev(page);
+    const seen = await seenOf(page), muts = midMuts;
+    const wentAt = (seen.find((f) => f[1]) || [0])[0];
+    const live = seen.filter((f) => f[0] > 900 && f[0] < wentAt - 400);
+    check("st5", saves1 > saves0 && mid === first && muts.length === 0 && live.every((f) => !f[1] && f[2] === 1) && gone === null && wentAt > 6000 && wentAt < 7300,
+      "the same event again restarts the clock and does not blink: no write to the line, no dip, gone six seconds after the second", { saves0, saves1, muts, wentAt, mid, dips: live.filter((f) => f[1] || f[2] !== 1).length });
+
+    /* the newest replaces the last: a save, then an Undo, in one line */
+    const p2 = await boot(browser);
+    await openEditor(p2);
+    await typeWord(p2);
+    await eventShown(p2);
+    const saved = await ev(p2);
+    await p2.keyboard.press("Escape");
+    await sleep(400);
+    await p2.click('a[data-act="section"][data-v="changes"]');
+    await p2.waitForSelector('[data-act="chg-undo"]', { timeout: 6000 });
+    await sample(p2);
+    await p2.click('[data-act="chg-undo"]');
+    await sleep(900);
+    const now = await ev(p2);
+    const seen2 = await seenOf(p2);
+    const lines = await p2.evaluate(() => Array.from(document.querySelectorAll("#sbar .stx")).filter((e) => !e.hidden).length);
+    check("st6", saved && saved.indexOf("draft saved") > 0 && (now || "").replace(/\u00a0/g, " ") === "Undone: Retired: 1 reply." && lines === 1 && seen2.every((f) => !f[1]),
+      "the newest event replaces the last, in place and in one line", { saved, now, lines, hidden: seen2.filter((f) => f[1]).slice(0, 2) });
+    await page.close(); await p2.close();
+  })));
+
+  /* st7: a problem. */
+  legs.push(guard("st7 (a problem)", withBrowser(async (browser) => {
+    if (!["st7"].some(want)) return;
+    const page = await boot(browser);
+    await openEditor(page);
+    await page.evaluate(() => { window.__mode = "disk"; });
+    await typeWord(page);
+    await problemShown(page);
+    const look = !(await pr(page)) ? { text: "no problem line" } : await page.evaluate(() => { const p = document.querySelector("#sbProblem"), b = p.querySelector(".bad"), cs = getComputedStyle(b);
+      return { text: p.textContent, color: cs.color, weight: cs.fontWeight, glyph: !!b.querySelector("svg"), btn: (p.querySelector("button") || {}).textContent, btnPe: getComputedStyle(p.querySelector("button")).pointerEvents, barPe: getComputedStyle(document.querySelector("#sbar")).pointerEvents,
+        foot: innerHeight - p.getBoundingClientRect().bottom }; });
+    await sleep(7000);
+    const stays = await pr(page);
+    /* an event while it stands takes the line above it */
+    /* the editor holds the window while a change waits, so the press is the page's own act, not a click through its scrim */
+    await page.evaluate(() => document.querySelector('a[data-act="section"][data-v="changes"]').click());
+    await page.waitForSelector('[data-act="chg-undo"]', { timeout: 6000 });
+    await page.evaluate(() => document.querySelector('[data-act="chg-undo"]').click());
+    await eventShown(page);
+    const rows = await page.evaluate(() => { const e = document.querySelector("#sbEvent").getBoundingClientRect(), p = document.querySelector("#sbProblem").getBoundingClientRect();
+      return { eb: e.bottom, pt: p.top, pb: innerHeight - p.bottom, ev: document.querySelector("#sbEvent").textContent }; });
+    check("st7", look.text === "Sample Catalog · changes waiting to be written to the folderTry again" && look.color === "rgb(163, 74, 8)" && look.weight === "600" && look.glyph
+      && look.btn === "Try again" && look.btnPe === "auto" && look.barPe === "none" && Math.abs(look.foot - 7) < 0.6 && !!stays,
+      "a problem stays past an event's six seconds, with its glyph, weight 600 and #a34a08 in the light, and takes a pointer at its one button alone", { look, stays });
+    check("st7", rows.eb <= rows.pt + 0.5 && Math.abs(rows.pb - 7) < 0.6 && /^Undone:/.test(rows.ev), "an event during a problem takes the line above it", rows);
+    await page.evaluate(() => { window.__mode = "ok"; });
+    await page.evaluate(() => document.querySelector(".stx-go").click());
+    await page.waitForFunction(() => { const e = document.querySelector("#sbProblem"); return !e || e.hidden; }, { timeout: 3000 }).catch(() => {});
+    await sleep(300);
+    check("st7", (await pr(page)) === null && /draft saved/.test((await ev(page)) || ""), "Try again sends the held change, the problem goes and the save is the event");
+    /* a refusal that is not the disk's can be put away */
+    await page.evaluate(() => { window.__mode = "no"; });
+    await page.keyboard.press("Escape");
+    await page.click('a[data-act="section"][data-v="cards"]');
+    await sleep(300);
+    await openEditor(page);
+    await typeWord(page, " No.");
+    await problemShown(page);
+    const refused = await pr(page);
+    await page.evaluate(() => document.querySelector(".stx-go").click());
+    await sleep(300);
+    check("st7", refused === "Sample Catalog · a change was not savedClose" && (await pr(page)) === null, "a refusal stays until it is put away with Close", refused);
+    await page.close();
+  })));
+
+  /* st8: reduced motion. */
+  legs.push(guard("st8 (reduced motion)", withBrowser(async (browser) => {
+    if (!want("st8")) return;
+    const page = await boot(browser, { still: true });
+    await openEditor(page);
+    await sample(page);
+    await typeWord(page);
+    await eventShown(page);
+    await sleep(7000);
+    const seen = await seenOf(page);
+    const on = seen.find((f) => !f[1]), after = seen.filter((f) => f[0] > on[0]);
+    const off = after.find((f) => f[1]);
+    check("st8", !!on && on[2] === 1 && after.filter((f) => !f[1]).every((f) => f[2] === 1) && !!off,
+      "under reduced motion the event comes and goes with no fade", { on, off });
+    await page.close();
+  })));
+
+  /* st9, st10, st11: the bar's absence, the buttons, the lift. */
+  legs.push(guard("st9, st10, st11 (the bar's absence)", withBrowser(async (browser) => {
+    if (!["st9", "st10", "st11"].some(want)) return;
+    const page = await boot(browser, { w: 1000, h: 520 });
+    const bar = await page.evaluate(() => {
+      const bar = document.querySelector("#sbar"), cs = getComputedStyle(bar), w = document.querySelector(".work").getBoundingClientRect();
+      return { gone: !document.querySelector("#sbLeft") && !document.querySelector("#sbRight"), pos: cs.position, bt: cs.borderTopWidth, bg: cs.backgroundColor, workBottom: w.bottom, vh: innerHeight, h: bar.getBoundingClientRect().height };
+    });
+    check("st9", bar.gone && bar.pos === "fixed" && bar.bt === "0px" && bar.bg === "rgba(0, 0, 0, 0)" && bar.workBottom === bar.vh && bar.h <= 1,
+      "no bar: nothing in the window's flow, no edge, no ground, and the work area runs to the foot", bar);
+    /* the scroll's ends: the rail and the page end 28px lower than their last row */
+    await page.evaluate(() => { const tb = document.querySelector("#main tbody"), r = tb.querySelector("tr"); for (let i = 0; i < 40; i++) tb.appendChild(r.cloneNode(true)); });
+    const ends = await page.evaluate(() => {
+      const out = {};
+      for (const [k, sel, last] of [["main", "#main", "#main tbody tr:last-child"], ["rail", "#rail", "#rail a:last-of-type"]]) {
+        const e = document.querySelector(sel); e.scrollTop = e.scrollHeight;
+        const lr = document.querySelector(last).getBoundingClientRect();
+        out[k] = { scrolls: e.scrollHeight > e.clientHeight, gap: Math.round(e.getBoundingClientRect().bottom - lr.bottom) };
+      }
+      return out;
+    });
+    check("st9", ends.main.scrolls && ends.rail.scrolls && ends.main.gap >= 28 && ends.rail.gap >= 28,
+      "the list of pages and the page end 28px lower than their last row", ends);
+    await page.close();
+
+    const p2 = await boot(browser, { w: 800, h: 600, dir: "C:/synth/" + "a-long-folder-name/".repeat(7) + "sample-cat" });
+    const discs0 = await p2.evaluate(() => Array.from(document.querySelectorAll("#discs .disc")).filter((d) => getComputedStyle(d).display !== "none" && d.getAttribute("aria-hidden") !== "true").map((d) => { const r = d.getBoundingClientRect(); return [r.left, r.bottom]; }));
+    await openEditor(p2);
+    await typeWord(p2);
+    await eventShown(p2);
+    await p2.keyboard.press("Escape");
+    await sleep(400);
+    const discs1 = await p2.evaluate(() => Array.from(document.querySelectorAll("#discs .disc")).filter((d) => getComputedStyle(d).display !== "none" && d.getAttribute("aria-hidden") !== "true").map((d) => { const r = d.getBoundingClientRect(); return [r.left, r.bottom]; }));
+    const room = await p2.evaluate(() => {
+      const el = document.querySelector("#sbEvent"), dir = el.querySelector(".sb-dir"), nm = el.querySelector(".sb-p");
+      const shown = Array.from(document.querySelectorAll("#discs .disc")).filter((d) => getComputedStyle(d).display !== "none" && getComputedStyle(d).visibility !== "hidden" && d.getAttribute("aria-hidden") !== "true");
+      const left = Math.min(...shown.map((d) => d.getBoundingClientRect().left));
+      const nr = nm.getBoundingClientRect();
+      return { right: el.getBoundingClientRect().right, left, cut: dir.scrollWidth > dir.clientWidth, nameWhole: nm.scrollWidth <= nm.clientWidth + 1, nameW: nr.width, vh: innerHeight };
+    });
+    check("st10", discs0.length > 0 && discs0.every((d) => Math.abs(innerHeight0(d, 600) - 22) < 0.6) && JSON.stringify(discs0) === JSON.stringify(discs1),
+      "the action buttons stand 22px from the foot, and the text does not move them", { discs0, discs1 });
+    check("st10", room.right <= room.left - 12 + 0.5 && room.cut && room.nameWhole,
+      "the words run on to the buttons and never under them, the folder's path cut first and the name whole", room);
+    await p2.close();
+
+    /* the ticked replies' bar lifts the words by its height */
+    const p3 = await boot(browser);
+    await openEditor(p3);
+    await typeWord(p3);
+    await eventShown(p3);
+    await p3.keyboard.press("Escape");
+    await sleep(300);
+    const rest = await p3.evaluate(() => innerHeight - document.querySelector("#sbEvent").getBoundingClientRect().bottom);
+    await p3.click('tr[data-id="c2"] .cbx');
+    await sleep(500);
+    const lifted = await p3.evaluate(() => { const b = document.querySelector("#bulk"), e = document.querySelector("#sbEvent");
+      return { shown: !!b && !b.hidden, bulk: b.getBoundingClientRect().height, foot: innerHeight - e.getBoundingClientRect().bottom, ev: !e.hidden }; });
+    check("st11", Math.abs(rest - 7) < 0.6 && lifted.shown && lifted.ev && Math.abs(lifted.foot - (7 + lifted.bulk)) < 1.5,
+      "the ticked replies' bar lifts the words by its height", { rest, lifted });
+    await p3.close();
+  })));
+
+  /* st12 (the held and refused words, said once) and st13: Polish and the dark theme. */
+  legs.push(guard("st12, st13 (the reader, Polish and dark)", withBrowser(async (browser) => {
+    if (!["st12", "st13"].some(want)) return;
+    const page = await boot(browser);
+    await openEditor(page);
+    await page.evaluate(() => { window.__mode = "disk"; });
+    await typeWord(page);
+    await problemShown(page);
+    const said = await page.evaluate(() => document.querySelector("#sbSaid").textContent);
+    const probHidden = await page.evaluate(() => { const t = document.querySelector("#sbProblem .bad > span"); return !!t && t.closest("[aria-hidden=true]") === null; });
+    await page.evaluate(() => { window.__mode = "ok"; });
+    await page.evaluate(() => document.querySelector(".stx-go").click());
+    await sleep(600);
+    const after = await page.evaluate(() => document.querySelector("#sbSaid").textContent);
+    check("st12", said === "changes waiting to be written to the folder" && after === "" && probHidden,
+      "a reader is told the held change once, the region empties when it is solved, and the problem's button stays reachable", { said, after, probHidden });
+    await page.close();
+
+    if (!want("st13")) return;
+    const pl = await boot(browser, { lang: "pl", theme: "dark" });
+    await openEditor(pl);
+    await typeWord(pl);
+    await eventShown(pl);
+    const saved = await ev(pl);
+    await pl.evaluate(() => { window.__mode = "disk"; });
+    await typeWord(pl, " Jeszcze.");
+    await problemShown(pl);
+    const dark = await pl.evaluate(() => { const b = document.querySelector("#sbProblem .bad"); return { text: document.querySelector("#sbProblem").textContent, color: getComputedStyle(b).color,
+      svg: getComputedStyle(b.querySelector("svg")).color, shadow: getComputedStyle(document.querySelector("#sbEvent")).textShadow }; });
+    check("st13", /szkic zapisany/.test(saved || "") && dark.text === "Sample Catalog · zmiany czekają na zapis w folderzeSpróbuj ponownie"
+      && dark.color === "rgb(245, 166, 35)" && dark.svg === "rgb(245, 166, 35)",
+      "in Polish and in the dark theme: the same lines, the problem in #f5a623", { saved, dark });
+    await pl.close();
+  })));
+
+  await Promise.all(legs);
+  process.stdout.write("#counts checks=" + checks + " failures=" + fails + "\n");
+  process.exit(fails ? 1 : 0);
+}
+const innerHeight0 = (d, vh) => vh - d[1];
+main().catch((err) => { process.stderr.write(String((err && err.stack) || err) + "\n"); process.exit(2); });

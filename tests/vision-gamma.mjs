@@ -175,12 +175,10 @@ async function main(argv) {
         && /class="bub mg-bub"/.test(winOf(card.f)) && /<span class="mg-w">zwrócę<\/span>/.test(winOf(card.f)),
     "g2d F8 opens the next finding's card in its language, Polish, draws its wave and says where it is: " + home.node("#said").textContent);
   P.ACTS["mg-mark"]();
-  /* moved: the mark is the card window's, held until its Save, as the desk's editor holds its flags */
-  await P.ACTS["ce-save"]({ getAttribute: () => null });
   await P.flush();
   check(draftOf(dir2).cards.find(c => c.id === card.f).commits === true && /^Marked as a commitment\. Still to answer:\s1\. F8: next$/.test(P.S.mgDone.said)
         && /<p class="mg-said" id="mgBub">/.test(P.mgSlot(P.S.open.draft.cards.find(c => c.id === card.f), "pl")),
-    "g2e Mark as a commitment, then the window's Save, ticks the card's own commitment in the file, and the bubble folds to a line: " + P.S.mgDone.said);
+    "g2e Mark as a commitment ticks the card's own commitment in the file, and the bubble folds to a line: " + P.S.mgDone.said);
 
   P.S.sel = card.e; P.S.lang = "en"; P.paint();
   const draftBefore = bytes(dir2);

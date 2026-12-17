@@ -19,20 +19,18 @@
  *   twb6   an intent's window holds what the file holds, and "Replies linked to it" lists them with Jump and their category's dot (the fold
  *          was headed "Answered by" until the copywriter's words)
  *   twb7   the category body at one, two and three languages: a name each (the others' example the primary), the icon grid and the
- *          colour swatches as the engine offers them, no pill of its name, and the supporting tick; no Both at any count
+ *          colour swatches as the engine offers them, the pill wearing the look, and the supporting tick; no Both at any count
  *          (was: Both at two only)
- *   twb8   edit saves at Save (moved: it saved as typed): a topic goes through the one save verb, a name alone as a rename, nothing but the table's name
+ *   twb8   edit saves as it is typed: a topic goes through the one save verb, a name alone as a rename, nothing but the table's name
  *          field answers `input[data-tag]`
- *   twb9   a category's icon, colour and mark are written by the window's Save, and Automatic and the second press clear them
+ *   twb9   a category's icon, colour and mark are written by the window and Automatic and the second press clear them
  *   twb10  NEW is staged: typed and picked, the draft's file is byte for byte what it was until Create, and a tab keeps the window
  *   twb11  Create makes the intent and the category in one go, and the file is byte for byte the one a second implementation writes
  *   twb12  a refused Create keeps everything typed, says why in the window, and leaves the file as it was; either form alone makes a
  *          scenario, and neither is refused
  *   twb13  Delete refuses where cards use the tag, listing them with Jump and leaving the file, and deletes where none does
- *   twb14  Save sends what is typed and the window stays, as the desk's Save does (moved: Done sent it and ended the window);
- *          Cancel ends a new one with nothing written
- *   twb15  the foot says nothing while the window holds its typing (moved: Saving while it waited to save), Saved to the draft
- *          when nothing waits, and Not saved yet; Studio tries again while
+ *   twb14  Done sends what is typed and ends the window; Cancel ends a new one with nothing written
+ *   twb15  the foot says Saving while its own save waits, Saved to the draft when none does, and Not saved yet; Studio tries again while
  *          the disk's refusal of it waits for a retry; another save moves nothing (was: read from the page's global saving and disk
  *          flags, set by hand)
  *   twb16  the window New scenario and New category open stands in the editors' host, not the cover; the old one-field cover is gone,
@@ -70,7 +68,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const SELF = fileURLToPath(import.meta.url);
 const SCRATCH = path.join(ROOT, "scratch", "tag-window");
-const EXPECTED = 41 + 4 + 3 + 2 + 1 + 1 + 1 + 3 + 3 + 5 + 4 + 1 + 1 + 2 + 5 + 3 + 3 + 2 + 3 + 1 + 2 + 1 - 1;
+const EXPECTED = 41 + 4 + 3 + 2 + 1 + 1 + 1 + 3 + 3 + 5 + 4 + 1 + 1 + 2 + 5 + 3 + 3 + 2 + 3 + 1 + 2 + 1;
 const PLANTS_OFF = process.env.ETIUDA_PLANTS === "off";
 
 let asserted = 0, failed = 0, skipped = 0;
@@ -307,18 +305,18 @@ async function main(argv) {
         && J(hueSlots) === J([""].concat(offered.hues.map((h) => String(h.slot)))) && J(hueNames) === J(offered.hues.map((h) => h.name))
         && (icons2.match(/<svg viewBox="0 0 20 20"/g) || []).length === offered.icons.length && !/<svg viewBox="0 0 20 20"[^>]*><\/svg>/.test(icons2)
         && Object.keys(PIN_ICON).length > 20 && offered.icons.every((k) => !PIN_ICON[k] || icons2.includes(PIN_ICON[k]))
-        && !/tw-pill|tw-prev/.test(bodies[2].body)
+        && new RegExp('<span class="tw-pill" data-ec="' + own2.hue + '"><svg class="tw-pill-i"[^>]*>').test(bodies[2].body)
         && /<span class="cbx" role="checkbox" aria-checked="false" data-act="tw-sup" tabindex="0" aria-label="Supporting category"><\/span><span data-act="tw-sup">Supporting category<\/span>/.test(bodies[2].body),
     "twb7b the icon grid is Automatic then every icon the engine offers, each drawn, the colours are Automatic then its swatches in its order"
-    + " and by its names, no pill of its name stands under the tabs (the owner's ruling; moved: the pill wore the look the desk works out),"
-    + " and the supporting tick is off: " + J([iconKeys.length, hueSlots, hueNames, own2.hue]));
+    + " and by its names, the pill wears the look the desk works out, and the supporting tick is off: " + J([iconKeys.length, hueSlots, hueNames, own2.hue]));
   await S.saveTag(w2.dir, w2.shelf, { icon: offered.icons[4], hue: offered.hues[3].slot, supporting: true });
   await w2.open();
   const p7 = w2.win(w2.shelf);
   check(new RegExp('class="tw-ic on" role="radio" aria-checked="true" data-act="tw-icon" data-v="' + offered.icons[4] + '"').test(p7.body) && !/class="tw-ic on" role="radio" aria-checked="true" data-act="tw-icon" data-v=""/.test(p7.body)
         && new RegExp('class="tw-sw on" role="radio" aria-checked="true" data-act="tw-hue" data-v="' + offered.hues[3].slot + '"').test(p7.body)
+        && new RegExp('<span class="tw-pill" data-ec="' + offered.hues[3].slot + '"><svg class="tw-pill-i"[^>]*>' + String(PIN_ICON[offered.icons[4]] || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(p7.body)
         && /<span class="cbx on" role="checkbox" aria-checked="true" data-act="tw-sup"/.test(p7.body),
-    "twb7c a category with a chosen icon, colour and mark shows each as chosen (moved: its pill wore that icon's drawing in that colour)");
+    "twb7c a category with a chosen icon, colour and mark shows each as chosen, and its pill wears that icon's drawing in that colour");
 
   /* ---- twb8: edit saves as it is typed ------------------------------------------------------------ */
   w2.win(w2.r2);
@@ -326,7 +324,6 @@ async function main(argv) {
   calls.length = 0;
   w2.type(null, "#tw-topic-en", "en", "topic", "Tide times");
   w2.type(null, "#tw-topic-pl", "pl", "topic", "Pływy");
-  await w2.press("tw-save");
   await w2.flush();
   const viaVerb = calls.find((c) => c[0] === "saveTag");
   check(viaVerb && J(viaVerb[2]) === J({ topic: { en: "Tide times", pl: "Pływy" } }) && J(w2.tag(w2.r2).topic) === J({ en: "Tide times", pl: "Pływy" })
@@ -335,7 +332,6 @@ async function main(argv) {
   calls.length = 0;
   w2.type(null, "#tw-text-en", "en", "text", "asking about the tides");
   w2.type(null, "#tw-action-en", "en", "action", "tide asked");
-  await w2.press("tw-save");
   await w2.flush();
   const both = calls.find((c) => c[0] === "saveTag");
   check(both && J(both[2]) === J({ text: { en: "asking about the tides" }, action: { en: "tide asked" } })
@@ -344,7 +340,6 @@ async function main(argv) {
   calls.length = 0;
   w2.win(w2.shelf);
   w2.type(null, "#tw-text-en", "en", "text", "Moorings and berths");
-  await w2.press("tw-save");
   await w2.flush();
   const lone = w2.tag(w2.shelf);
   check(calls.length === 1 && calls[0][0] === "renameTag" && lone.label.en === "Moorings and berths" && lone.icon === offered.icons[4],
@@ -357,19 +352,19 @@ async function main(argv) {
   w2.win(w2.other);
   const icon = offered.icons[5], hue = offered.hues[4].slot;
   calls.length = 0;
-  await w2.press("tw-icon", { "data-v": icon }); await w2.press("tw-hue", { "data-v": hue }); await w2.press("tw-sup"); await w2.press("tw-save");
+  await w2.press("tw-icon", { "data-v": icon }); await w2.press("tw-hue", { "data-v": hue }); await w2.press("tw-sup");
   const t9 = w2.tag(w2.other), pt = w2.P.S.open.draft.tags.find((t) => t.id === w2.other);
   check(t9.icon === icon && t9.hue === hue && t9.supporting === true && pt.icon === icon && pt.hue === hue && pt.supporting === true && calls.every((c) => c[0] === "saveTag"),
     "twb9a an icon, a colour and the mark chosen in the window land in the file through the one verb, and the page's tag follows: " + J([t9.icon, t9.hue, t9.supporting]));
-  await w2.press("tw-hue", { "data-v": "" }); await w2.press("tw-icon", { "data-v": "" }); await w2.press("tw-sup"); await w2.press("tw-save");
+  await w2.press("tw-hue", { "data-v": "" }); await w2.press("tw-icon", { "data-v": "" }); await w2.press("tw-sup");
   const t9b = w2.tag(w2.other);
   check(!("hue" in t9b) && !("icon" in t9b) && !("supporting" in t9b) && J(t9b.label) === J(t9.label),
     "twb9b Automatic takes the colour and the icon off and a second press takes the mark off: " + J(Object.keys(t9b)));
   w2.P.S.tagWin.lang = "en";
-  await w2.press("tw-hue", { "data-v": 0 }); await w2.press("tw-save");
+  await w2.press("tw-hue", { "data-v": 0 });
   check(w2.tag(w2.other).hue === 0 && /class="tw-sw on" role="radio" aria-checked="true" data-act="tw-hue" data-v="0"/.test(w2.P.tagWinParts().body),
     "twb9c slot 0 is a colour like the others, and not Automatic: " + J(w2.tag(w2.other).hue));
-  await w2.press("tw-hue", { "data-v": "" }); await w2.press("tw-save");
+  await w2.press("tw-hue", { "data-v": "" });
 
   /* ---- twb10: new is staged ----------------------------------------------------------------------- */
   const wn = await world(2, "Staged");
@@ -405,9 +400,9 @@ async function main(argv) {
   const staged = wn.h.node("#edw-category").innerHTML;
   check(Buffer.compare(beforeNew, wn.bytes()) === 0 && calls.length === calls0
         && wn.P.S.tagWin.staged.icon === catIcon && wn.P.S.tagWin.staged.hue === catHue && wn.P.S.tagWin.staged.supporting === true
-        && new RegExp('class="tw-ic on" role="radio" aria-checked="true" data-act="tw-icon" data-v="' + catIcon + '"').test(staged) && !/tw-pill/.test(staged)
-        && wn.P.S.tagWin.staged.text.en === "Crane hire" && />New category<\/h2>/.test(staged),
-    "twb10b a new category's icon, colour and mark are staged too, with the name typed, and nothing reaches the file (moved: a pill wore them): "
+        && new RegExp('class="tw-ic on" role="radio" aria-checked="true" data-act="tw-icon" data-v="' + catIcon + '"').test(staged) && new RegExp('<span class="tw-pill" data-ec="' + catHue + '">').test(staged)
+        && /<span class="tw-pill-l">Crane hire<\/span>/.test(staged) && />New category<\/h2>/.test(staged),
+    "twb10b a new category's icon, colour and mark are staged too, the pill wears them and the name typed, and nothing reaches the file: "
     + J(wn.P.S.tagWin.staged));
 
   /* ---- twb11: Create, in one go, byte for byte ------------------------------------------------------ */
@@ -513,10 +508,9 @@ async function main(argv) {
   wf.win(wf.r2);
   wf.P.S.tagWin.lang = "en";
   wf.type(null, "#tw-topic-en", "en", "topic", "Tides");
-  await wf.press("tw-save");
-  check(wf.tag(wf.r2).topic && wf.tag(wf.r2).topic.en === "Tides" && !!wf.P.S.tagWin && wf.P.S.tagWin.id === wf.r2,
-    "twb14a Save sends what is typed and the window stays: " + J(wf.tag(wf.r2).topic));
-  await wf.press("tw-cancel");
+  await wf.press("tw-done");
+  check(wf.tag(wf.r2).topic && wf.tag(wf.r2).topic.en === "Tides" && wf.P.S.tagWin === null,
+    "twb14a Done sends what is typed before it ends the window: " + J(wf.tag(wf.r2).topic));
   const bytesF = wf.bytes();
   wf.P.S.section = "intents";
   await wf.press("tag-new");
@@ -527,8 +521,7 @@ async function main(argv) {
 
   /* ---- twb15: what the foot says -------------------------------------------------------------------------- */
   const wsv = await world(2, "Saying");
-  wsv.win(wsv.r2);
-  const foot = () => (/<span class="tw-saved" role="status">([^<]*)<\/span>/.exec(wsv.P.tagWinParts().foot) || [])[1];
+  const foot = () => (/<span class="tw-saved" role="status">([^<]*)<\/span>/.exec(wsv.win(wsv.r2).foot) || [])[1];
   const rest = foot();
   /* Was: the foot read the page's global flags (S.saving, S.diskErr), set here by hand. It reads the entry's own place in the tag
      save queue now (pending, in flight, kept after a refusal), so each state is made the way the page makes it. */
@@ -536,20 +529,19 @@ async function main(argv) {
   wsv.P.S.diskErr = true; const otherRefused = foot(); wsv.P.S.diskErr = false;
   wsv.type(null, "#tw-topic-en", "en", "topic", "Tide");
   const waiting = foot();
-  await wsv.press("tw-save");
+  await wsv.flush();
   const after = foot();
   wsv.P.S.tagWin.lang = "en";
   wsv.type(null, "#tw-text-en", "en", "text", "asking about the tide twice");
   diskRefuses = true;
-  await wsv.press("tw-save");
+  await wsv.flush();
   const retry = foot();
   diskRefuses = false;
   await wsv.flush();
   const mended = foot();
-  /* Moved: the foot said Saving while the typing waited to save; the window holds it now, and the foot says nothing until Save. */
-  check(rest === "Saved to the draft" && otherSaving === rest && otherRefused === rest && waiting === "" && after === "Saved to the draft"
+  check(rest === "Saved to the draft" && otherSaving === rest && otherRefused === rest && waiting === "Saving" && after === "Saved to the draft"
         && retry === "Not saved yet; Studio tries again" && mended === "Saved to the draft",
-    "twb15 the foot says Saved to the draft at rest, nothing while the window holds its typing, the retry line while the disk's refusal of its Save waits for"
+    "twb15 the foot says Saved to the draft at rest, Saving while its own typing waits, the retry line while the disk's refusal waits for"
     + " a retry, and Saved to the draft again once it took; a card's or another entry's save moves nothing here: " + J([rest, otherSaving, otherRefused, waiting, after, retry, mended]));
 
   /* ---- twb16: the cover ---------------------------------------------------------------------------------------- */
@@ -592,11 +584,11 @@ async function main(argv) {
   await wrq.press("tw-open", { "data-id": wrq.r2 });
   const was18c = sha(wrq.bytes());
   wrq.type(null, "#tw-text-en", "en", "text", "");
-  await wrq.press("tw-save");
+  await wrq.press("tw-done");
   const html18c = wrq.h.node("#edw-intent").innerHTML;
   check(!!wrq.P.S.tagWin && wrq.P.S.tagWin.lang === "en" && /<input class="field" id="tw-text-en" data-tw="text" data-l="en"[^>]*aria-invalid="true"/.test(html18c)
         && /^A scenario needs its nominative or its instrumental/.test(wrq.P.__get("tagWinSaid")(wrq.P.S.tagWin)) && !wrq.P.S.err && sha(wrq.bytes()) === was18c,
-    "twb18c Save on a saved intent whose primary clause was emptied keeps the window, marks the field and says the shell's sentence, the file unchanged: "
+    "twb18c Done on a saved intent whose primary clause was emptied keeps the window, marks the field and says the shell's sentence, the file unchanged: "
     + J({ win: !!wrq.P.S.tagWin, lang: wrq.P.S.tagWin && wrq.P.S.tagWin.lang, marked: /aria-invalid="true"/.test(html18c), said: wrq.P.__get("tagWinSaid")(wrq.P.S.tagWin), same: sha(wrq.bytes()) === was18c }));
   const wkq = await world(2, "Required shelf");
   wkq.P.S.section = "cards";
@@ -619,13 +611,17 @@ async function main(argv) {
   check(onEmpty === "" && onFree === "",
     "twb19b a category with no card and an intent on none show Delete as it was, on and with no reason: " + J([onEmpty, onFree]));
 
-  /* ---- twb20: a category's window has no fold of its replies (the owner's ruling), saved or new ---------------------------------- */
+  /* ---- twb20: the category's own fold of the cards on its shelf ------------------------------------------------------------- */
   const wsf = await world(2, "Shelf fold");
-  const shelfHtml = (wsf.win(wsf.shelf), wsf.P.tagWinParts().body), emptyHtml = (wsf.win(wsf.empty), wsf.P.tagWinParts().body);
-  const newHtml = (() => { wsf.P.S.tagWin = wsf.P.tagWinNew("shelf"); return wsf.P.tagWinParts().body; })();
-  check([shelfHtml, emptyHtml, newHtml].every((h) => !!h && !/tw-fold|tw-chip/.test(h) && h.indexOf("Replies in this category") < 0),
-    "twb20 a category's window, with replies in it, with none and new, folds none of its replies (moved: a saved one's folded the cards on its"
-    + " shelf, the head and its count, a Jump chip each)");
+  const foldOf = (id, open) => { const p = wsf.win(id); wsf.P.S.tagWin.fold = open; return wsf.P.tagWinParts().body; };
+  const shelfHtml = foldOf(wsf.shelf, true), emptyHtml = foldOf(wsf.empty, true), shutHtml = foldOf(wsf.shelf, false);
+  const headOf = (h) => (/<button type="button" class="tw-fold-h"[^>]*><span class="tw-chev"[^>]*><\/span>([^<]*)<\/button><span class="tw-fold-n">([^<]*)<\/span>/.exec(h) || []).slice(1, 3).map(unesc);
+  const chipsOf = (h) => Array.from(h.matchAll(/<button type="button" class="tw-chip" data-act="jump" data-id="([^"]+)">([^<]*)<\/button>/g), (m) => m[1] + ":" + m[2]);
+  check(J(headOf(shelfHtml).map((x) => x.replace(/[\s\u00a0]+/g, " "))) === J(["Replies in this category", "1 reply"]) && J(chipsOf(shelfHtml)) === J([wsf.ca + ":Berths"])
+        && J(headOf(emptyHtml).map((x) => x.replace(/[\s\u00a0]+/g, " "))) === J(["Replies in this category", "0 replies"]) && chipsOf(emptyHtml).length === 0
+        && J(chipsOf(shutHtml)) === J([]) && /aria-expanded="false"/.test(shutHtml) && !/tw-fold/.test((() => { wsf.P.S.tagWin = wsf.P.tagWinNew("shelf"); return wsf.P.tagWinParts().body; })()),
+    "twb20 a saved category's window folds the cards on its shelf as an intent's folds the cards that answer it: the head and its count, a Jump chip"
+    + " each by the card's title, none while shut, and a new category has no fold: " + J([headOf(shelfHtml), chipsOf(shelfHtml), headOf(emptyHtml)]));
 
   /* ---- twb21: a refused save of another window does not take the caret ------------------------------------------------------ */
   const wtw = await world(2, "Two windows");
@@ -637,15 +633,13 @@ async function main(argv) {
   wtw.h.node("#tw-text-en").focus = () => asked21.push("first window's clause");
   hand("intent");
   wtw.type(null, "#tw-text-en", "en", "text", "");
-  const save21 = wtw.press("tw-save");               /* the first window's Save, its answer still on the way */
   hand("intent-2");
   wtw.type(null, "#tw-text-en-w2", "en", "text", "asking about the tide, today");
-  await save21; await sleep(30);
+  await sleep(30);
   const first21 = wtw.h.node("#edw-intent").innerHTML, second21 = wtw.h.node("#edw-intent-2").innerHTML;
   check(asked21.length === 0 && /id="tw-text-en" data-tw="text" data-l="en"[^>]*aria-invalid="true"/.test(first21) && !/aria-invalid/.test(second21)
         && eds21().st.active.key === "intent-2",
-    "twb21 the refusal of the first window's emptied clause, its Save answered while the person types in the second (moved: sent by that"
-    + " typing), marks the first window and leaves the caret in the"
+    "twb21 the refusal of the first window's emptied clause, sent by typing in the second, marks the first window and leaves the caret in the"
     + " second: " + J({ asked: asked21, firstMarked: /aria-invalid/.test(first21), secondMarked: /aria-invalid/.test(second21), active: eds21().st.active.key }));
 
   /* ---- twb22: the sentence before the press is the sentence after it -------------------------------------------------------- */
@@ -665,7 +659,7 @@ async function main(argv) {
   wf2.P.S.section = "intents";
   await wf2.press("tw-open", { "data-id": wf2.r2 });
   wf2.type(null, "#tw-text-en", "en", "text", "");
-  await wf2.press("tw-save");
+  await wf2.press("tw-done");
   const marked23 = /aria-invalid="true"/.test(wf2.h.node("#edw-intent").innerHTML);
   wf2.P.queueTagSave(wf2.r2, "en", "asking about the weather", "text");
   wf2.P.tagWinPaint();
@@ -809,7 +803,7 @@ async function main(argv) {
     "twb28a the refusal of a window that is not in hand is said once and is not the page's: it is not left in the other window: " + J({ said: said28(), err: wtw.P.S.err }));
   wrq.h.node("#said").textContent = "";
   wrq.type(null, "#tw-text-en", "en", "text", "");
-  await wrq.press("tw-save");
+  await wrq.press("tw-done");
   await sleep(10);
   check(wrq.P.S.err === null && !/A scenario needs/.test(String(wrq.h.node("#said").textContent)) && /aria-describedby="twMiss"/.test(wrq.h.node("#edw-intent").innerHTML),
     "twb28b a saved window's refusal, read with its field's description as the caret lands, is not said again by the page's live line: " + J({ err: wrq.P.S.err, said: wrq.h.node("#said").textContent }));
@@ -871,7 +865,7 @@ async function main(argv) {
   wo.type(null, "#tw-topic-pl", "pl", "topic", "zmiana miejsca");
   wo.type(null, "#tw-text-pl", "pl", "text", "");
   await wo.flush();
-  await wo.press("tw-save");
+  await wo.press("tw-done");
   await sleep(10);
   const kept31 = wo.tag(wo.r1);
   const note31 = paneNote(wo.win(wo.r1).body, "pl");
@@ -899,6 +893,7 @@ async function main(argv) {
       { mark: "rq-focus", leg: "twb18a", rel: "ui/app.js", line: "    if (false) void 0;" },
       { mark: "rq-tell", leg: "twb28a", rel: "ui/app.js", line: "    else void 0;" },
       { mark: "ndl-why", leg: "twb19a", rel: "ui/app.js", line: "    const why = \"\";" },
+      { mark: "shf-fold", leg: "twb20", rel: "ui/app.js", line: "    if (t && req) {" },
       { mark: "rq-front", leg: "twb21", rel: "ui/app.js", line: "    const front = true;" },
       { mark: "ndl-name", leg: "twb22", rel: "ui/app.js", line: "    const nameOf = t ? label(t, langs()) : \"\";" },
       { mark: "rq-filled", leg: "twb23", rel: "ui/app.js", line: "    void 0;" },

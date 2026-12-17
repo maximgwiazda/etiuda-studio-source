@@ -185,8 +185,6 @@
     "{N} rev": "{N} wersja",
     "{N} revs": "{N} wersji",
     /* The status bar's arrival line counts FILES with a row still waiting. */
-    "{N} file": "{N} plik",
-    "{N} files": "{N} plików",
 
     /* THE REVIEW DISC'S TITLE IS A HEAD LABEL BEHIND A COLON, the count after it bare, as the review door counts. */
     "Review: {WAITING}": "Do przejrzenia: {WAITING}",
@@ -1258,10 +1256,6 @@
     "New scenario": "Nowa sytuacja",
     "New category": "Nowa kategoria",
     "New reply": "Nowa odpowiedź",
-    /* The reply window's fold, the owner's English; its Polish the engine's own pair, as the designer confirms. */
-    "Linked scenarios": "Powiązane sytuacje",
-    /* The reply window's other fold, the owner's English and the designer's Polish. */
-    "Parent category": "Kategoria nadrzędna",
     /* Studio's own: the desk says Load for opening a catalog and leaves Import to Studio. */
     "A catalog file": "Plik katalogu",
     "It becomes a catalog here, ready to edit and publish.": "Stanie się tu katalogiem, gotowym do edycji i publikacji.",
@@ -1298,6 +1292,7 @@
     "Edit category": "Edytuj kategorię",
     "Create": "Utwórz",
     "Replies linked to it": "Odpowiedzi powiązane z tą sytuacją",
+    "Replies in this category": "Odpowiedzi w tej kategorii",
     "Saved to the draft": "Zapisano w szkicu",
     "Saving": "Zapisywanie",
     "Not saved yet; Studio tries again": "Jeszcze nie zapisano; Studio spróbuje ponownie",
@@ -1310,8 +1305,7 @@
        says Changed of one intent, category or card, all three feminine in Polish, so it is "Changed ##card", „Zmieniona”; the
        list's chip keeps the plural. */
     "Minimise this editor": "Zminimalizuj ten edytor",
-    /* Every editor's X: the designer's words. */
-    "Close this editor": "Zamknij ten edytor",
+    "Close this screen": "Zamknij ten ekran",
     "Bring back the minimised editor": "Przywróć zminimalizowany edytor",
     "Choose a minimised editor": "Wybierz zminimalizowany edytor",
     "Its unsaved changes are kept": "Jego niezapisane zmiany są zachowane",
@@ -1352,21 +1346,6 @@
     "Editors closed": "Edytory zamknięte",
     /* A tab kept because one of its editors holds a new entry not yet created: a placeholder for the copywriter. */
     "This catalog stays open while an editor holds a new entry not yet created": "Katalog zostaje otwarty, bo w edytorze jest nowy, jeszcze nieutworzony wpis",
-    /* SAVE AND CANCEL (the owner's note on Done): Cancel and Save, and Studio's own close over unsaved editors, are the designer's words. */
-    "Save": "Zapisz",
-    "Close Etiuda Studio?": "Zamknąć Etiudę Studio?",
-    "Unsaved changes in “{TITLE}” will be lost.": "Niezapisane zmiany w edytorze „{TITLE}” zostaną utracone.",
-    "Editors with unsaved changes that will be lost: {N}.": "Edytory z niezapisanymi zmianami, które zostaną utracone: {N}.",
-    /* Placeholder words, the designer's to write: the head's dot on a saved entry, a reply deleted elsewhere, a tab kept for a saved
-       entry's changes, and Save's question where another writer changed the same field. */
-    "Unsaved changes": "Niezapisane zmiany",
-    "“{TITLE}” was deleted elsewhere, so its editor closed.": "Wpis „{TITLE}” usunięto w innym miejscu, więc jego edytor został zamknięty.",
-    "This catalog stays open while an editor holds unsaved changes": "Katalog zostaje otwarty, bo w edytorze są niezapisane zmiany",
-    "Changed here and elsewhere": "Zmienione tu i w innym miejscu",
-    "Since this editor opened, something it changed was also changed elsewhere. Which changes are kept?":
-      "Od otwarcia tego edytora coś, co w nim zmieniono, zmieniono też w innym miejscu. Które zmiany zachować?",
-    "Keep the other changes": "Zachowaj tamte zmiany",
-    "Keep this editor's changes": "Zachowaj zmiany z tego edytora",
     /* A card's own flags, address and language (board 1018, piece B): the desk's own pairs, checked the same way. */
     "Wears {INT} under every scenario": "Oznaczenie {INT} przy każdej sytuacji",
     "First among the replies marked {INT}": "Pierwsza wśród odpowiedzi oznaczonych {INT}",
@@ -1712,15 +1691,12 @@
     /* The maker line; "Stardust" in it becomes the link, in either language. */
     "Made by Stardust.": "Etiuda Studio. Tworzy je Stardust.",
     "draft saved": "szkic zapisany",
-    "saving the draft…": "zapisywanie szkicu…",
     "changes waiting to be written to the folder": "zmiany czekają na zapis w folderze",
     "a change was not saved": "nie udało się zapisać zmiany",
     "published rev {REV}": "wersja\u00a0{REV} opublikowana",
     "Catalog folder: {FOLDER}": "Folder katalogu: {FOLDER}",
-    "Etiuda Studio {VERSION}": "Etiuda Studio {VERSION}",
     /* The maximise button's name, the desk's words; "Restore" is the card's own word, and the same. */
     "Maximise": "Maksymalizuj",
-    "Made by Stardust": "Tworzy je Stardust",
 
     /* ---- THE PROJECT'S OWN SETTINGS, AND THE LANGUAGES IT DECLARES (board 579) ---------------
      *
@@ -3081,6 +3057,9 @@
     "words by the hour": "słowa według pory dnia",
     "As {NAME} would read them on {DAY} at {TIME}": "Tak przeczyta je {NAME}: {DAY}, {TIME}",
     "Another customer": "Inny klient",
+    "{TOKEN} gives this reply's own words to each rule of {VAR}, in order:": "{TOKEN} daje kolejnym regułom zmiennej {VAR} własne słowa tej odpowiedzi:",
+    "{RULE}: {WORDS}": "{RULE}: {WORDS}",
+    "{RULE}: the first words stand in": "{RULE}: wstawiane są pierwsze słowa",
     "This reply gives {VAR} fewer words than it has rules; the rest write the first.": "Ta odpowiedź podaje dla {VAR} mniej słów, niż zmienna ma reguł; w pozostałych wstawiane są pierwsze.",
     "This reply gives {GENDER} no words for nonbinary, so for a nonbinary customer the desk leaves that place to the agent.": "Ta odpowiedź nie podaje słów {GENDER} dla płci niebinarnej, więc przy płci niebinarnej stanowisko zostawi to miejsce agentowi.",
     /* ---- STUDIO'S LEFTOVERS (T3, W3, R2). The copywriter's words;
@@ -3131,7 +3110,6 @@
     "Nothing is written until you land them.": "Nic nie trafia do katalogu przed zapisaniem.",
     "Later": "Później",
     "Review ##verb": "Przejrzyj",
-    "Proposals: {FILES}": "Propozycje: {FILES}",
     "Decided": "Rozstrzygnięte",
     /* ---- THE STACK, the Review door's screen: the copywriter's, as
      * written. A key ending " ##door", " ##card" or " ##tag" is her word where the same English already says another
@@ -4315,7 +4293,6 @@
     "{N} months ago": "{N} miesiące temu",
     "{N} years ago": "{N} lata temu",
     "{N} revs": "{N} wersje",
-    "{N} files": "{N} pliki",
     "{N} replies": "{N} odpowiedzi",
     "{N} parts": "{N} części",
     "{N} places": "{N} miejsca",

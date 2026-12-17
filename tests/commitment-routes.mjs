@@ -8,7 +8,7 @@
  *   cr1  the Checks table lists no likely commitment, whatever the filter, and offers no per-row Dismiss for one, no
  *        arrangement switch and no promise line; the page has no act for any of them; the code and the word table carry
  *        none of their words or state
- *   cr2  at the open and after each answer (Not from the bubble, Mark from the bubble and its window's Save, a kind's ticked marked, the rest
+ *   cr2  at the open and after each answer (Not from the bubble, Mark from the bubble, a kind's ticked marked, the rest
  *        turned down), the walk's commitments, the kinds' count and lede, and a fresh open of the project name the same
  *        number, and the rail's number is the table's rows plus the kinds' count and equals a fresh open's rail
  *   cr3  every likely commitment stands both on the walk and under its kind
@@ -141,8 +141,6 @@ async function cr2run(source) {
   Object.assign(P.S, { section: "cards", sel: id.n1 });
   P.paint();
   P.ACTS["mg-mark"]();
-  /* moved: the mark from the margin is the card window's, held until that window's Save, as the desk's editor holds its flags */
-  await P.ACTS["ce-save"]({ getAttribute: () => null });
   await P.flush();
   steps.push(["after Mark from the bubble", await counts(P, R, dir)]);
   /* in bulk, under a kind: the ticked marked, then the rest turned down */

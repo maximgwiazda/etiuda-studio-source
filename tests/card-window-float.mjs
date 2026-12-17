@@ -23,8 +23,8 @@
  *   cwf5 Advanced open, a plain card, two languages: no taller than the desk's own Advanced for the same card, the desk's measured on the
  *        pinned engine's built page's own stylesheet at the same width; both heights are printed
  *   cwf7 a reply whose numbers differ from the other language's has its label waved and a Warning pill beside it whose tooltip says
- *        the finding; untouched, with the pointer on the pill, in hand and left, no control under its bubble; typed to agree and
- *        saved, the wave, the bubble and the pill go in place, the box not drawn again (moved: they went at the key)
+ *        the finding; untouched, with the pointer on the pill, in hand and left, no control under its bubble; typed to agree, the wave,
+ *        the bubble and the pill go in place, the box not drawn again
  *   cwf10 a plain card whose numbers differ, alternatives, steps and four alternatives, each with a finding: a severity pill beside
  *        the label; untouched and after the hand leaves, no control of the window shown in its view has its centre under a findings
  *        bubble, nor in hand, the box itself included
@@ -429,8 +429,6 @@ const SCENES = {
         ta.focus(); ta.select();
         document.execCommand("insertText", false, "Open at 9.");
       }, win);
-      /* moved: the checks read the saved reply, so the finding goes at the window's Save, not at the key */
-      await press(page, win + ' [data-act="ce-save"]');
       await page.waitForFunction((w) => { const l = document.querySelector(w + ' [data-ck-lab="r"]'); return !!l && !l.querySelector(".mg-w"); }, { timeout: 6000 }, win).catch(() => {});
       const mended = await look();
       await shot(page, "cwf7-marks");

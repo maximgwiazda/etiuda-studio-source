@@ -402,15 +402,16 @@ async function main(argv) {
   fs.writeFileSync(draftAt(dir), bytes10);
   await wire(S.deleteCard(dir, fresh10del.card.id));
 
-  /* ---- 12. THE EDITOR LISTS NO VARIABLES (the owner's ruling: the list above the Note is not wanted) ---- */
+  /* ---- 12. THE EDITOR'S CHIPS ---- */
 
   P.S.open = await wire(S.openProject(dir));
-  const word = (P.S.open.tokens || [])[0], odd = "nic", card12 = (P.S.open.draft.cards || [])[0];
-  const body12 = card12 ? Object.keys(card12.title || { en: "" }).reduce((o, l) => Object.assign(o, { [l]: "{" + word + "} {" + odd + "}" }), {}) : {};
-  const ed12 = card12 ? String(P.editorHtml(Object.assign({}, card12, { body: body12 }))) : "";
-  check(!!word && !!ed12 && ed12.indexOf("data-chips") < 0 && ed12.indexOf('class="chips"') < 0 && ed12.indexOf('class="chip err"') < 0,
-    "pg12a the card editor lists no variables, known or not, for a reply that holds both (moved: was its chips showing a token the engine"
-    + " knows plain and a brace pair it does not know in the error class)");
+  const word = (P.S.open.tokens || [])[0], odd = "nic";
+  const chips12 = P.chipsFor("{" + word + "} {" + odd + "}");
+  check(!!word && (P.S.open.tokens || []).indexOf(odd) < 0
+        && chips12.includes('<span class="chip">{' + word + '}</span>') && chips12.includes('<span class="chip err">{' + odd + '}</span>')
+        && !chips12.includes('<span class="chip err">{' + word + '}</span>'),
+    "pg12a the card editor's chips show a token the engine knows plain and a brace pair it does not know in the error class: "
+    + chips12.replace(/<\/?div[^>]*>/g, ""));
 
   /* ---- 13. A WHOLE EDITION BACK INTO THE DRAFT, FROM THE ARCHIVE ---- */
 
